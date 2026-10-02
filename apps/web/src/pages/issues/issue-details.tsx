@@ -2,9 +2,9 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { Badge } from '@thom/ui/badge'
 import { Tag } from '_/components/issue/tag'
 import { PriorityIcon } from '_/components/issue/priority-icon'
-import { StatusIcon } from '_/components/issue/status-icon'
 import { IssueRef } from '_/components/issue/issue-ref'
 import { CopyId } from '_/components/issue/copy-id'
+import { StatusMenu } from '_/components/issue/status-menu'
 import { IssueMenu } from '_/components/issue/issue-menu'
 import { PlanRef } from '_/components/issue/plan-ref'
 import { RecordGone } from '_/components/record/record-gone'
@@ -13,7 +13,6 @@ import { Markdown } from '_/components/markdown'
 import { cn } from '@thom/libs/cn'
 import { useIssueById } from '_/app/use-issue'
 import { ISSUE_STATUS, type Issue } from '_/core/domain/issue'
-import { ISSUE_STATUS_LABELS } from './status-labels'
 import { Status } from '_/lib/async-status'
 import { useScope } from '_/routing/use-scope'
 import { usePreviewStore } from '_/app/preview-store'
@@ -76,10 +75,7 @@ const Body = ({ todo, project, linked = false }: { readonly todo: Issue; readonl
 				</h2>
 
 				<div className='flex flex-wrap items-center gap-2'>
-					<span className='text-dim flex items-center gap-1.5 text-xs'>
-						<StatusIcon status={todo.status} />
-						{ISSUE_STATUS_LABELS[todo.status]}
-					</span>
+					<StatusMenu issue={todo} />
 					{todo.archived && <Badge color='neutral'>Archived</Badge>}
 					{todo.tags.map(tag => (
 						<Tag key={tag} tag={tag} />

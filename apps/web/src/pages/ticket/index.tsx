@@ -5,7 +5,6 @@ import { IssueLine } from '_/components/issue/issue-line';
 import { Flash } from '_/components/motion/flash';
 import { CycleChip } from '_/components/issue/cycle-chip';
 import { PriorityIcon } from '_/components/issue/priority-icon';
-import { StatusIcon } from '_/components/issue/status-icon';
 import { Heading } from '@thom/ui/heading';
 import { useCycles } from '_/app/use-cycles';
 import { useEntries } from '_/app/use-entries';
@@ -18,7 +17,7 @@ import { RecordGone } from '_/components/record/record-gone';
 import { openBlockers } from '_/core/domain/blocked';
 import { newestFirst } from '_/core/domain/cycle-progress';
 import { ADDRESSABLE_KINDS } from '_/core/domain/entry';
-import { ISSUE_KIND, type Issue, type IssueStatus } from '_/core/domain/issue';
+import { ISSUE_KIND, type Issue } from '_/core/domain/issue';
 import { Status } from '_/lib/async-status';
 import { ENTRY_KIND_LABELS } from '_/pages/journal/kind-labels';
 import { useScope } from '_/routing/use-scope';
@@ -30,15 +29,8 @@ import { SHARE_KIND } from '_/core/domain/share';
 import { LoadError } from '_/components/load-error';
 import { ExternalRef } from '_/components/issue/external-ref';
 import { CopyId } from '_/components/issue/copy-id';
+import { StatusMenu } from '_/components/issue/status-menu';
 import { IssueMenu } from '_/components/issue/issue-menu';
-
-const statusLabels: Record<IssueStatus, string> = {
-	open: 'Open',
-	in_progress: 'In progress',
-	blocked: 'Blocked',
-	done: 'Done',
-	cancelled: 'Cancelled',
-}
 
 // Each section lists the ticket's own slice of an entity. The hooks take the
 // ticket id, so a ticket with no work of a given kind renders nothing rather
@@ -139,10 +131,7 @@ const TicketBody = ({ project, ticket }: BodyProps) => {
 				</div>
 
 				<div className='flex flex-wrap items-center gap-2'>
-					<span className='text-dim flex items-center gap-1.5 text-xs'>
-						<StatusIcon status={ticket.status} />
-						{statusLabels[ticket.status]}
-					</span>
+					<StatusMenu issue={ticket} />
 					<span className='text-dim flex items-center gap-1.5 text-xs capitalize'>
 						<PriorityIcon priority={ticket.priority} />
 						{ticket.priority}

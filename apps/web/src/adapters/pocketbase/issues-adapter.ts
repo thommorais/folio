@@ -270,6 +270,14 @@ export const createIssuesAdapter = (): IssuesPort => {
 			return error ? err(new Error(`Could not save the issue: ${error.message}`, { cause: error })) : ok(undefined)
 		},
 
+		setStatus: async (id, status): Promise<Result<void>> => {
+			const { error } = await tryCatch(
+				client.send(`/api/folio/issues/${encodeURIComponent(id)}`, { method: 'PATCH', body: { status } }),
+			)
+
+			return error ? err(new Error(error.message, { cause: error })) : ok(undefined)
+		},
+
 		setArchived: async (id, archived): Promise<Result<void>> => {
 			const { error } = await tryCatch(
 				client.send(`/api/folio/issues/${encodeURIComponent(id)}`, { method: 'PATCH', body: { archived } }),
