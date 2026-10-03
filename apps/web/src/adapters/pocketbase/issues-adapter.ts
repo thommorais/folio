@@ -5,6 +5,7 @@ import { planId as toPlanId } from '_/core/domain/plan'
 import type { Issue, IssueKind, IssueStatus, Priority, Size, WayfinderType } from '_/core/domain/issue'
 import { isSize, issueId as toIssueId } from '_/core/domain/issue'
 import { withBlocked } from '_/core/domain/blocked'
+import { inScope } from '_/core/domain/issue-scope'
 import { entryId as toEntryId } from '_/core/domain/entry'
 import type { Unsubscribe } from '_/core/ports/subscription'
 import type { IssueFilter, IssuesPort } from '_/core/ports/issues'
@@ -107,15 +108,6 @@ const columns = (project: string, filter: IssueFilter) =>
 		{ field: 'archived', comparator: 'eq', value: filter.archived === true },
 	])
 
-const matchesTags = (issue: Issue, tags: readonly string[] | undefined): boolean => {
-	if (!tags || tags.length === 0) return true
-	const have = new Set(issue.tags.map(tag => tag.toLowerCase()))
-	return tags.every(tag => have.has(tag.toLowerCase()))
-}
-
-const childrenOf = (issues: readonly Issue[], parentId: string | undefined): readonly Issue[] =>
-	parentId === undefined ? issues : issues.filter(issue => issue.parentId === parentId)
-
 export const createIssuesAdapter = (): IssuesPort => {
 	const client = getPocketBaseClient()
 	const collection = () => client.collection(Collections.JournIssues)
@@ -158,7 +150,7 @@ export const createIssuesAdapter = (): IssuesPort => {
 				return err(new Error(`Failed to load issue relations: ${hydrated.error.message}`, { cause: hydrated.error }))
 			}
 
-			return ok(childrenOf(hydrated.data, filter.parentId).filter(issue => matchesTags(issue, filter.tags)))
+			return ok(hydrated.data.filter(issue => inScope(issue, filter)))
 		},
 
 		get: async (project, slug): Promise<Result<Issue>> => {
@@ -227,7 +219,7 @@ export const createIssuesAdapter = (): IssuesPort => {
 					.getFirstListItem<IssueRecord>(client.filter(scoped.expr, scoped.params), keyed(`issues.relink.${id}`, {}))
 					.then(record => hydrateOne(toIssue(record)))
 					.then(issue => {
-						update(issue, 'update')
+						update(issue, inScope(issue, filter) ? 'update' : 'delete')
 					})
 					// Not in this list, or the link outlived the issue. Either way
 					// there is nothing to fold in.
@@ -240,7 +232,7 @@ export const createIssuesAdapter = (): IssuesPort => {
 						'*',
 						event => {
 							void hydrateOne(toIssue(event.record)).then(issue => {
-								update(issue, event.action as ActionEvent)
+								update(issue, inScope(issue, filter) ? (event.action as ActionEvent) : 'delete')
 							})
 						},
 						{ filter: client.filter(expr, params) },
