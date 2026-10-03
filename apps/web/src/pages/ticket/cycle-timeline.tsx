@@ -12,6 +12,9 @@ import { isResolved } from '_/core/domain/cycle'
 import { cycleProgress, newestFirst } from '_/core/domain/cycle-progress'
 import { Status } from '_/lib/async-status'
 import { ENTRY_KIND } from '_/core/domain/entry'
+import { Button } from '@thom/ui/button'
+import { useState } from 'react'
+import { AdvanceButton, ResolveForm, useAdvance } from './cycle-controls'
 
 type Props = {
 	readonly project: string
@@ -52,21 +55,87 @@ const CyclePlan = ({
 	)
 }
 
-const PhaseRail = ({ cycle }: { readonly cycle: Cycle }) => (
+type RailProps = {
+	readonly cycle: Cycle
+	readonly step?: ReturnType<typeof useAdvance>
+}
+
+const PhaseRail = ({ cycle, step }: RailProps) => (
 	<ol className='flex items-center gap-1' aria-label={`Phase ${cycle.phase}`}>
-		{cycleProgress(cycle).map((step, index) => (
-			<li key={step.phase} className='flex items-center gap-1'>
-				{index > 0 && <span className={cn('h-px w-3', step.reached ? 'bg-foreground' : 'bg-border')} aria-hidden />}
-				<Badge
-					color={step.current ? 'active' : step.reached ? 'neutral' : 'muted'}
-					aria-current={step.current ? 'step' : undefined}
-				>
-					{step.phase}
-				</Badge>
+		{cycleProgress(cycle).map((entry, index) => (
+			<li key={entry.phase} className='flex items-center gap-1'>
+				{index > 0 && <span className={cn('h-px w-3', entry.reached ? 'bg-foreground' : 'bg-border')} aria-hidden />}
+				{step !== undefined && step.phase === entry.phase ? (
+					<AdvanceButton step={step} />
+				) : (
+					<Badge
+						color={entry.current ? 'active' : entry.reached ? 'neutral' : 'muted'}
+						aria-current={entry.current ? 'step' : undefined}
+					>
+						{entry.phase}
+					</Badge>
+				)}
 			</li>
 		))}
 	</ol>
 )
+
+const holdReason = (holding: number): string | undefined =>
+	holding > 0 ? `${holding} open ${holding === 1 ? 'decision holds' : 'decisions hold'} the plan` : undefined
+
+const OpenHeader = ({
+	cycle,
+	holding,
+	resolving,
+	onResolve,
+}: {
+	readonly cycle: Cycle
+	readonly holding: number
+	readonly resolving: boolean
+	readonly onResolve: () => void
+}) => {
+	const held = holdReason(holding)
+	const step = useAdvance(cycle, held)
+
+	return (
+		<div className='space-y-1.5'>
+			<div className='flex flex-wrap items-center gap-x-3 gap-y-2'>
+				<span className='text-dim font-mono text-xs'>cycle {cycle.ordinal}</span>
+				<PhaseRail cycle={cycle} step={step} />
+				<span className='text-dim text-xs'>open</span>
+				{!resolving && (
+					<Button variant='ghost' size='sm' className='ml-auto' disabled={held !== undefined} onClick={onResolve}>
+						Resolve
+					</Button>
+				)}
+			</div>
+			{held !== undefined && (
+				<p className='text-dim text-xs'>
+					{held}. Decide or rule them out on the map to continue.
+				</p>
+			)}
+		</div>
+	)
+}
+
+const HeldHeader = ({
+	project,
+	cycle,
+	map,
+	resolving,
+	onResolve,
+}: {
+	readonly project: string
+	readonly cycle: Cycle
+	readonly map: Issue
+	readonly resolving: boolean
+	readonly onResolve: () => void
+}) => {
+	const children = useIssues(project, { kind: ISSUE_KIND.TICKET, parentId: map.id })
+	const holding = children.status === Status.Ready ? planHold(cycle, children.issues) : 0
+
+	return <OpenHeader cycle={cycle} holding={holding} resolving={resolving} onResolve={onResolve} />
+}
 
 // Work logs are stamped with the cycle that was open when they landed, so each
 // round loads its own rather than the ticket's whole log being split up here.
@@ -80,6 +149,7 @@ const CycleBlock = ({
 	readonly maps: readonly Issue[]
 }) => {
 	const logs = useEntries(project, { kind: ENTRY_KIND.LOG, cycleId: cycle.id })
+	const [resolving, setResolving] = useState(false)
 	const resolved = isResolved(cycle)
 	const map = cycle.mapId === undefined ? undefined : maps.find(candidate => candidate.id === cycle.mapId)
 
@@ -94,11 +164,18 @@ const CycleBlock = ({
 			/>
 
 			<div className='space-y-3 pb-6'>
-				<div className='flex flex-wrap items-center gap-x-3 gap-y-2'>
-					<span className='text-dim font-mono text-xs'>cycle {cycle.ordinal}</span>
-					<PhaseRail cycle={cycle} />
-					{!resolved && <span className='text-dim text-xs'>open</span>}
-				</div>
+				{resolved ? (
+					<div className='flex flex-wrap items-center gap-x-3 gap-y-2'>
+						<span className='text-dim font-mono text-xs'>cycle {cycle.ordinal}</span>
+						<PhaseRail cycle={cycle} />
+					</div>
+				) : map !== undefined ? (
+					<HeldHeader project={project} cycle={cycle} map={map} resolving={resolving} onResolve={() => setResolving(true)} />
+				) : (
+					<OpenHeader cycle={cycle} holding={0} resolving={resolving} onResolve={() => setResolving(true)} />
+				)}
+
+				{resolving && <ResolveForm cycle={cycle} onDone={() => setResolving(false)} />}
 
 				{map !== undefined && <CyclePlan project={project} cycle={cycle} map={map} />}
 

@@ -48,7 +48,20 @@ export const createCyclesAdapter = (): CyclesPort => {
 	const client = getPocketBaseClient()
 	const collection = client.collection(Collections.JournCycles)
 
+	const send = async (path: string, method: 'POST' | 'PATCH', body?: Record<string, unknown>): Promise<Result<void>> => {
+		const { error } = await tryCatch(client.send(path, { method, body }))
+
+		return error ? err(new Error(error.message, { cause: error })) : ok(undefined)
+	}
+
 	return {
+		open: ticketId => send(`/api/folio/issues/${encodeURIComponent(ticketId)}/cycles`, 'POST'),
+
+		advance: (cycleId, phase) => send(`/api/folio/cycles/${encodeURIComponent(cycleId)}`, 'PATCH', { phase }),
+
+		resolve: (cycleId, resolution) =>
+			send(`/api/folio/cycles/${encodeURIComponent(cycleId)}`, 'PATCH', { resolution }),
+
 		list: async (project, filter = {}): Promise<Result<readonly Cycle[]>> => {
 			const { expr, params } = columns(project, filter)
 

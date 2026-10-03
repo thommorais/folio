@@ -1,6 +1,6 @@
 import type { Result } from '_/lib/result'
 import type { ActionEvent } from '_/types'
-import type { Cycle } from '../domain/cycle'
+import type { Cycle, Phase } from '../domain/cycle'
 import type { Unsubscribe } from './subscription'
 
 export type CycleFilter = {
@@ -11,6 +11,9 @@ export type CycleFilter = {
 }
 
 export type CyclesPort = {
+	readonly open: (ticketId: string) => Promise<Result<void>>
+	readonly advance: (cycleId: string, phase: Phase) => Promise<Result<void>>
+	readonly resolve: (cycleId: string, resolution: string) => Promise<Result<void>>
 	readonly list: (project: string, filter?: CycleFilter) => Promise<Result<ReadonlyArray<Cycle>>>
 	readonly subscribeToList: (
 		project: string,
