@@ -343,6 +343,15 @@ func (s *IssueService) UpdateIssue(ctx context.Context, actor ports.Actor, id do
 				return domain.Issue{}, err
 			}
 		}
+		if issue.Wayfinder == domain.WayfinderMap && *in.Status == domain.IssueDone {
+			children, err := s.repo.ListByParent(ctx, issue.ID)
+			if err != nil {
+				return domain.Issue{}, err
+			}
+			if err := rules.CheckMapClear(issue, *in.Status, liveIssues(children)); err != nil {
+				return domain.Issue{}, err
+			}
+		}
 		issue = rules.ApplyIssueStatus(issue, *in.Status)
 	}
 	if in.Kind != nil {

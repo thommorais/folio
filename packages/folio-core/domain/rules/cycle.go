@@ -111,6 +111,16 @@ func OpenDecisions(children []domain.Issue) int {
 	return open
 }
 
+func CheckMapClear(m domain.Issue, to domain.IssueStatus, children []domain.Issue) error {
+	if m.Wayfinder != domain.WayfinderMap || to != domain.IssueDone {
+		return nil
+	}
+	if open := OpenDecisions(children); open > 0 {
+		return domain.Invalid("status", "a map is done once its decisions are: "+strconv.Itoa(open)+" decision(s) are still open; resolve them or rule them out of scope first")
+	}
+	return nil
+}
+
 func HeldByMap(c domain.Cycle) bool {
 	return c.MapID != "" && c.Phase == domain.PhasePlan && !c.IsClosed()
 }

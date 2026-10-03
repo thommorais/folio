@@ -206,6 +206,8 @@ Rules the server holds you to:
 - A cycle planned by a map stays in plan, and cannot be resolved, while any
   decision on the map is open. The refusal names how many are left.
   Leaving plan marks the map done: its job was to clear the way.
+- A map cannot be set done while any decision under it is open; cancelling it
+  is allowed.
 - Decisions never run cycles of their own; open the cycle on the work ticket
   the decision serves.
 - Closing a ticket needs a resolution on its **current** cycle. A ticket that

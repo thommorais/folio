@@ -291,3 +291,80 @@ func TestAnArchivedDecisionNoLongerHoldsTheCycleInPlan(t *testing.T) {
 		t.Fatalf("an archived decision is out of the way, got %v", err)
 	}
 }
+
+func (f *ticketFixture) setStatus(t *testing.T, id domain.IssueID, status domain.IssueStatus, resolution string) error {
+	t.Helper()
+	in := ports.UpdateIssueInput{Status: ptr(status)}
+	if resolution != "" {
+		in.Resolution = ptr(resolution)
+	}
+	_, err := f.issueSvc.UpdateIssue(t.Context(), f.owner, id, in)
+	return err
+}
+
+func TestAMapCannotBeDoneWhileADecisionIsOpen(t *testing.T) {
+	f := newTicketFixture(t)
+	work := f.ticket(t, f.project, "Wayfinder view")
+	theMap := f.child(t, work.ID, domain.WayfinderMap, "Plan the wayfinder view")
+	question := f.child(t, theMap.ID, domain.WayfinderGrilling, "Tree or graph")
+
+	if err := f.setStatus(t, theMap.ID, domain.IssueDone, ""); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("a map with an open decision must not close, got %v", err)
+	}
+
+	if err := f.setStatus(t, question.ID, domain.IssueDone, "A graph."); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.setStatus(t, theMap.ID, domain.IssueDone, ""); err != nil {
+		t.Fatalf("every decision is closed, got %v", err)
+	}
+}
+
+func TestARuledOutDecisionDoesNotHoldTheMap(t *testing.T) {
+	f := newTicketFixture(t)
+	work := f.ticket(t, f.project, "Wayfinder view")
+	theMap := f.child(t, work.ID, domain.WayfinderMap, "Plan the wayfinder view")
+	question := f.child(t, theMap.ID, domain.WayfinderResearch, "How dense does it get")
+
+	if err := f.setStatus(t, question.ID, domain.IssueCancelled, "Out of scope."); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.setStatus(t, theMap.ID, domain.IssueDone, ""); err != nil {
+		t.Fatalf("a cancelled decision is cleared, got %v", err)
+	}
+}
+
+func TestAMapCanBeCancelledWithOpenDecisions(t *testing.T) {
+	f := newTicketFixture(t)
+	work := f.ticket(t, f.project, "Wayfinder view")
+	theMap := f.child(t, work.ID, domain.WayfinderMap, "Plan the wayfinder view")
+	f.child(t, theMap.ID, domain.WayfinderGrilling, "Tree or graph")
+
+	if err := f.setStatus(t, theMap.ID, domain.IssueCancelled, ""); err != nil {
+		t.Fatalf("abandoning a map is not the same as claiming it is cleared, got %v", err)
+	}
+}
+
+func TestAnArchivedDecisionDoesNotHoldTheMap(t *testing.T) {
+	f := newTicketFixture(t)
+	work := f.ticket(t, f.project, "Wayfinder view")
+	theMap := f.child(t, work.ID, domain.WayfinderMap, "Plan the wayfinder view")
+	question := f.child(t, theMap.ID, domain.WayfinderGrilling, "Tree or graph")
+
+	if _, err := f.issueSvc.UpdateIssue(t.Context(), f.owner, question.ID, ports.UpdateIssueInput{Archived: ptr(true)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.setStatus(t, theMap.ID, domain.IssueDone, ""); err != nil {
+		t.Fatalf("an archived decision is out of the way, got %v", err)
+	}
+}
+
+func TestOnlyAMapIsHeldByItsChildren(t *testing.T) {
+	f := newTicketFixture(t)
+	work := f.ticket(t, f.project, "Wayfinder view")
+	f.child(t, work.ID, domain.WayfinderGrilling, "Tree or graph")
+
+	if err := f.setStatus(t, work.ID, domain.IssueDone, ""); err != nil {
+		t.Fatalf("plain work closes on its own terms, got %v", err)
+	}
+}
