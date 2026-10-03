@@ -50,7 +50,7 @@ const Body = ({ todo, project, linked = false }: { readonly todo: Issue; readonl
 					</span>
 					<span className='flex items-center gap-3'>
 						{formatDate(todo.createdAt)}
-						<CopyId issue={todo} />
+						<CopyId id={todo.id} />
 						<IssueMenu
 							issue={todo}
 							onDeleted={leave}
