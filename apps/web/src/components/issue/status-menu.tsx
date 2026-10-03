@@ -12,9 +12,10 @@ import { ISSUE_STATUS_LABELS } from '_/pages/issues/status-labels'
 type Props = {
 	readonly issue: Issue
 	readonly openDecisions?: number
+	readonly unresolvedCycle?: number
 }
 
-export const StatusMenu = ({ issue, openDecisions }: Props) => {
+export const StatusMenu = ({ issue, openDecisions, unresolvedCycle }: Props) => {
 	const setStatus = useSetIssueStatus()
 	const [open, setOpen] = useState(false)
 	const [pending, setPending] = useState<IssueStatus>()
@@ -27,7 +28,7 @@ export const StatusMenu = ({ issue, openDecisions }: Props) => {
 		</>
 	)
 
-	const choices = statusChoices(issue, openDecisions)
+	const choices = statusChoices(issue, { openDecisions, unresolvedCycle })
 	if (issue.status === ISSUE_STATUS.CANCELLED) {
 		return <span className='text-dim flex items-center gap-1.5 text-xs'>{label}</span>
 	}
@@ -68,7 +69,6 @@ export const StatusMenu = ({ issue, openDecisions }: Props) => {
 							key={choice.status}
 							className='gap-2'
 							disabled={choice.disabled !== undefined}
-							title={choice.disabled}
 							onSelect={event => {
 								event.preventDefault()
 								if (choice.current) return setOpen(false)
@@ -77,7 +77,12 @@ export const StatusMenu = ({ issue, openDecisions }: Props) => {
 							}}
 						>
 							<StatusIcon status={choice.status} />
-							{ISSUE_STATUS_LABELS[choice.status]}
+							<span className='flex min-w-0 flex-col'>
+								{ISSUE_STATUS_LABELS[choice.status]}
+								{choice.disabled !== undefined && (
+									<span className='text-dimmer max-w-56 text-xs whitespace-normal'>{choice.disabled}</span>
+								)}
+							</span>
 							{choice.current && <Check className='ml-auto size-4' />}
 						</DropdownMenuItem>
 					))

@@ -14,6 +14,7 @@ import { Status } from '_/lib/async-status'
 import { ENTRY_KIND } from '_/core/domain/entry'
 import { Button } from '@thom/ui/button'
 import { useState } from 'react'
+import { Why } from '_/components/why'
 import { AdvanceButton, ResolveForm, useAdvance } from './cycle-controls'
 
 type Props = {
@@ -123,9 +124,13 @@ const OpenHeader = ({
 				<PhaseRail cycle={cycle} step={step} />
 				<span className='text-dim text-xs'>open</span>
 				{!resolving && (
-					<Button variant='ghost' size='sm' className='ml-auto' disabled={held !== undefined} onClick={onResolve}>
-						Resolve
-					</Button>
+					<span className='ml-auto'>
+						<Why reason={held}>
+							<Button variant='ghost' size='sm' disabled={held !== undefined} onClick={onResolve}>
+								Resolve
+							</Button>
+						</Why>
+					</span>
 				)}
 			</div>
 			{held !== undefined && (

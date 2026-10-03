@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Button } from '@thom/ui/button'
 import { toast } from '@thom/ui/toast'
 import { useCycleActions } from '_/app/use-cycle-actions'
+import { Why } from '_/components/why'
 import type { Cycle, Phase } from '_/core/domain/cycle'
 import { nextPhase } from '_/core/domain/cycle-actions'
 import type { Result } from '_/lib/result'
@@ -108,15 +109,17 @@ export const ResolveForm = ({ cycle, onDone }: ResolveProps) => {
 }
 
 export const AdvanceButton = ({ step }: { readonly step: AdvanceStep }) => (
-	<button
-		type='button'
-		onClick={() => void step.advance()}
-		disabled={step.advancing || step.held !== undefined}
-		title={step.held ?? `Move to ${step.phase}`}
-		aria-label={`Move to ${step.phase}`}
-		className='border-border text-dim hover:border-foreground hover:text-foreground flex h-6 items-center gap-1 border border-dashed px-2 text-xs transition-colors disabled:pointer-events-none disabled:opacity-50'
-	>
-		{step.phase}
-		<ArrowRight className='size-3' aria-hidden />
-	</button>
+	<Why reason={step.held}>
+		<button
+			type='button'
+			onClick={() => void step.advance()}
+			disabled={step.advancing || step.held !== undefined}
+			title={step.held === undefined ? `Move to ${step.phase}` : undefined}
+			aria-label={`Move to ${step.phase}`}
+			className='border-border text-dim hover:border-foreground hover:text-foreground flex h-6 items-center gap-1 border border-dashed px-2 text-xs transition-colors disabled:pointer-events-none disabled:opacity-50'
+		>
+			{step.phase}
+			<ArrowRight className='size-3' aria-hidden />
+		</button>
+	</Why>
 )

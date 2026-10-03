@@ -118,6 +118,7 @@ const TicketBody = ({ project, ticket }: BodyProps) => {
 	const openDecisions =
 		childTickets.status === Status.Ready ? childTickets.issues.filter(child => !isTerminal(child.status)).length : 0
 	const current = cycles.status === Status.Ready ? newestFirst(cycles.cycles).at(0) : undefined
+	const unresolvedCycle = current !== undefined && current.closedAt === undefined ? current.ordinal : undefined
 	const siblings = useIssues(project)
 	const waiting = siblings.status === Status.Ready ? openBlockers(ticket, siblings.issues) : 0
 
@@ -139,7 +140,7 @@ const TicketBody = ({ project, ticket }: BodyProps) => {
 				</div>
 
 				<div className='flex flex-wrap items-center gap-2'>
-					<StatusMenu issue={ticket} openDecisions={openDecisions} />
+					<StatusMenu issue={ticket} openDecisions={openDecisions} unresolvedCycle={unresolvedCycle} />
 					<span className='text-dim flex items-center gap-1.5 text-xs capitalize'>
 						<PriorityIcon priority={ticket.priority} />
 						{ticket.priority}
