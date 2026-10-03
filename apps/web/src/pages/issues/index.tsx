@@ -2,9 +2,7 @@ import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { cn } from '@thom/libs/cn';
 import { Badge } from '@thom/ui/badge';
 import { useIssues } from '_/app/use-issues';
-import { usePlans } from '_/app/use-plans';
-import { GroupHeader } from '_/components/group/group-header';
-import { groupTodos } from '_/core/domain/grouping';
+import { looseTodos } from '_/core/domain/loose-todos';
 import { MarkdownPreview } from '_/components/markdown/preview';
 import { ISSUE_LINE_INSET, IssueLine } from '_/components/issue/issue-line';
 import { StaggerItem } from '_/components/motion/stagger';
@@ -138,25 +136,25 @@ const Tree = ({ issues, context, project, kind }: TreeProps) => {
 	)
 }
 
-const GroupedTodos = ({ issues, context, project }: Omit<TreeProps, 'kind'>) => {
-	const plans = usePlans(project)
+const LooseTodos = ({ issues, context, project }: Omit<TreeProps, 'kind'>) => {
+	const everyTodo = useIssues(project, { kind: ISSUE_KIND.TODO })
 	const tickets = useIssues(project, { kind: ISSUE_KIND.TICKET })
 
-	const groups = groupTodos(
-		issues,
-		plans.status === Status.Ready ? plans.plans : [],
-		tickets.status === Status.Ready ? tickets.issues : [],
-	)
+	if (everyTodo.status !== Status.Ready || tickets.status !== Status.Ready) return null
+
+	const loose = looseTodos(issues, everyTodo.issues, tickets.issues)
+
+	if (loose.length === 0) {
+		return <p className='text-dim text-sm'>Every todo here sits under a ticket or a plan.</p>
+	}
 
 	return (
-		<div className='space-y-6'>
-			{groups.map(({ target, items }) => (
-				<section key={target ? `${target.kind}:${target.id}` : 'none'} className='space-y-2'>
-					{(target !== undefined || groups.length > 1) && <GroupHeader target={target} slug={project} />}
-					<Tree issues={items} context={context} project={project} kind={ISSUE_KIND.TODO} />
-				</section>
-			))}
-		</div>
+		<Tree
+			issues={loose}
+			context={looseTodos(context, everyTodo.issues, tickets.issues)}
+			project={project}
+			kind={ISSUE_KIND.TODO}
+		/>
 	)
 }
 
@@ -207,7 +205,7 @@ const Issues = ({ kind, emptyLabel, defaultStatuses }: IssuesProps) => {
 		const context = narrowed && !search.archived && everything.status === Status.Ready ? everything.issues : []
 
 		if (kind === ISSUE_KIND.TODO) {
-			return <GroupedTodos issues={state.issues} context={context} project={slug} />
+			return <LooseTodos issues={state.issues} context={context} project={slug} />
 		}
 
 		return <Tree issues={state.issues} context={context} project={slug} kind={kind} />
