@@ -9,7 +9,7 @@ export type StatusChoice = {
 const needsAnswer = (issue: Issue): boolean =>
 	issue.wayfinder !== undefined && issue.wayfinder !== 'map' && issue.resolution.trim() === ''
 
-export const statusChoices = (issue: Issue): readonly StatusChoice[] =>
+export const statusChoices = (issue: Issue, openDecisions = 0): readonly StatusChoice[] =>
 	ISSUE_STATUSES.map(status => {
 		const current = status === issue.status
 
@@ -17,6 +17,11 @@ export const statusChoices = (issue: Issue): readonly StatusChoice[] =>
 
 		if (issue.status === ISSUE_STATUS.CANCELLED) {
 			return { status, current, disabled: 'A cancelled issue cannot be reopened.' }
+		}
+
+		if (status === ISSUE_STATUS.DONE && issue.wayfinder === 'map' && openDecisions > 0) {
+			const noun = openDecisions === 1 ? 'decision is' : 'decisions are'
+			return { status, current, disabled: `${openDecisions} ${noun} still open on this map.` }
 		}
 
 		if (isTerminal(status) && needsAnswer(issue)) {

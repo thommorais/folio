@@ -11,9 +11,10 @@ import { ISSUE_STATUS_LABELS } from '_/pages/issues/status-labels'
 
 type Props = {
 	readonly issue: Issue
+	readonly openDecisions?: number
 }
 
-export const StatusMenu = ({ issue }: Props) => {
+export const StatusMenu = ({ issue, openDecisions }: Props) => {
 	const setStatus = useSetIssueStatus()
 	const [open, setOpen] = useState(false)
 	const [pending, setPending] = useState<IssueStatus>()
@@ -26,7 +27,7 @@ export const StatusMenu = ({ issue }: Props) => {
 		</>
 	)
 
-	const choices = statusChoices(issue)
+	const choices = statusChoices(issue, openDecisions)
 	if (issue.status === ISSUE_STATUS.CANCELLED) {
 		return <span className='text-dim flex items-center gap-1.5 text-xs'>{label}</span>
 	}

@@ -40,18 +40,37 @@ const CyclePlan = ({
 	const { decided } = mapLedger(children.issues)
 
 	return (
-		<Link
-			to='/$client/$domain/$slug/tickets/$ticket'
-			params={{ client, domain, slug: project, ticket: map.slug }}
-			className='border-border hover:bg-accent/40 active:bg-accent/60 flex max-w-xl items-center gap-4 border px-4 py-2.5 transition-colors'
-		>
-			<span className='flex min-w-0 flex-1 flex-col'>
-				<span className='text-dim text-xs'>Planned by</span>
-				<span className='truncate text-sm'>{map.title}</span>
-			</span>
-			<span className='text-dim shrink-0 text-xs'>{decided.length} decided</span>
-			{holding > 0 && <Badge color='neutral'>{holding} open, plan holds</Badge>}
-		</Link>
+		<div className='max-w-xl space-y-2'>
+			<Link
+				to='/$client/$domain/$slug/tickets/$ticket'
+				params={{ client, domain, slug: project, ticket: map.slug }}
+				className='border-border hover:bg-accent/40 active:bg-accent/60 flex items-center gap-4 border px-4 py-2.5 transition-colors'
+			>
+				<span className='flex min-w-0 flex-1 flex-col'>
+					<span className='text-dim text-xs'>Planned by</span>
+					<span className='truncate text-sm'>{map.title}</span>
+				</span>
+				<span className='text-dim shrink-0 text-xs'>{decided.length} decided</span>
+				{holding > 0 && <Badge color='neutral'>{holding} open, plan holds</Badge>}
+			</Link>
+
+			{decided.length > 0 && (
+				<ul className='border-border space-y-1.5 border-l pl-4'>
+					{decided.map(decision => (
+						<li key={decision.id} className='text-sm'>
+							<Link
+								to='/$client/$domain/$slug/tickets/$ticket'
+								params={{ client, domain, slug: project, ticket: decision.slug }}
+								className='text-dim hover:text-foreground underline-offset-2 hover:underline'
+							>
+								{decision.title}
+							</Link>
+							{decision.resolution && <span>: {decision.resolution}</span>}
+						</li>
+					))}
+				</ul>
+			)}
+		</div>
 	)
 }
 

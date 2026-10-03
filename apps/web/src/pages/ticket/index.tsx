@@ -15,7 +15,7 @@ import { WorkLog } from '_/components/record/work-log';
 import { RecordGone } from '_/components/record/record-gone';
 import { openBlockers } from '_/core/domain/blocked';
 import { newestFirst } from '_/core/domain/cycle-progress';
-import { ISSUE_KIND, type Issue } from '_/core/domain/issue';
+import { ISSUE_KIND, isTerminal, type Issue } from '_/core/domain/issue';
 import { Status } from '_/lib/async-status';
 import { useScope } from '_/routing/use-scope';
 import { useSlugSync } from '_/routing/use-slug-sync';
@@ -113,6 +113,8 @@ const TicketBody = ({ project, ticket }: BodyProps) => {
 	const childTickets = useIssues(project, { kind: ISSUE_KIND.TICKET, parentId: ticketId })
 	const maps =
 		childTickets.status === Status.Ready ? childTickets.issues.filter(child => child.wayfinder === 'map') : []
+	const openDecisions =
+		childTickets.status === Status.Ready ? childTickets.issues.filter(child => !isTerminal(child.status)).length : 0
 	const current = cycles.status === Status.Ready ? newestFirst(cycles.cycles).at(0) : undefined
 	const siblings = useIssues(project)
 	const parent =
@@ -138,7 +140,7 @@ const TicketBody = ({ project, ticket }: BodyProps) => {
 				</div>
 
 				<div className='flex flex-wrap items-center gap-2'>
-					<StatusMenu issue={ticket} />
+					<StatusMenu issue={ticket} openDecisions={openDecisions} />
 					<span className='text-dim flex items-center gap-1.5 text-xs capitalize'>
 						<PriorityIcon priority={ticket.priority} />
 						{ticket.priority}
