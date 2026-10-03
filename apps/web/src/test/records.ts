@@ -1,6 +1,7 @@
 import type { Cycle, CycleId } from '_/core/domain/cycle'
 import type { Entry, EntryId } from '_/core/domain/entry'
 import type { Issue, IssueId } from '_/core/domain/issue'
+import type { Plan, PlanId } from '_/core/domain/plan'
 import type { ProjectId } from '_/core/domain/project'
 
 const at = new Date('2026-01-01')
@@ -32,6 +33,20 @@ export const anIssue = (id: string, over: Partial<Issue> = {}): Issue => ({
 	relatedTo: [],
 	blocked: false,
 	archived: false,
+	...over,
+})
+
+export const aPlan = (id: string, over: Partial<Plan> = {}): Plan => ({
+	id: id as PlanId,
+	projectId: 'p1' as ProjectId,
+	ticketId: undefined,
+	title: id,
+	goal: '',
+	status: 'draft',
+	tags: [],
+	createdBy: undefined,
+	createdAt: at,
+	updatedAt: at,
 	...over,
 })
 

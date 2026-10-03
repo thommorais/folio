@@ -4,6 +4,8 @@ import { Tag } from '_/components/issue/tag'
 import { PriorityIcon } from '_/components/issue/priority-icon'
 import { IssueRef } from '_/components/issue/issue-ref'
 import { CopyId } from '_/components/issue/copy-id'
+import { ParentLine } from '_/components/record/parent-line'
+import { parentOfIssue } from '_/core/domain/parent-target'
 import { StatusMenu } from '_/components/issue/status-menu'
 import { IssueMenu } from '_/components/issue/issue-menu'
 import { PlanRef } from '_/components/issue/plan-ref'
@@ -59,7 +61,11 @@ const Body = ({ todo, project, linked = false }: { readonly todo: Issue; readonl
 					</span>
 				</div>
 
-				<h2 className={cn('mt-6 mb-3 text-lg', todo.status === ISSUE_STATUS.DONE && 'text-dim line-through')}>
+				<div className='mt-6'>
+					<ParentLine project={project} target={parentOfIssue(todo)} />
+				</div>
+
+				<h2 className={cn('mt-1 mb-3 text-lg', todo.status === ISSUE_STATUS.DONE && 'text-dim line-through')}>
 					{linked ? (
 						<Link
 							to='/$client/$domain/$slug/todos/$todo'

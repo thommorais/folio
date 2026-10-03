@@ -14,7 +14,7 @@ import type { Issue } from '_/core/domain/issue'
 import type { CycleFilter } from '_/core/ports/cycles'
 import type { EntryFilter } from '_/core/ports/entries'
 import type { IssueFilter } from '_/core/ports/issues'
-import { ok } from '_/lib/result'
+import { err, ok } from '_/lib/result'
 import { afterEach } from 'vitest'
 
 afterEach(cleanup)
@@ -55,7 +55,13 @@ const containerOf = ({ issues = [], entries = [], cycles = [] }: Records): Conta
 		connection: { onReconnect: () => () => {} },
 		issues: {
 			list: async (_project: string, filter?: IssueFilter) => ok(issuesMatching(issues, filter)),
+			getById: async (_project: string, id: string) => {
+				const found = issues.find(issue => issue.id === id)
+
+				return found ? ok(found) : err(new Error(`no issue ${id}`))
+			},
 			subscribeToList: unsubscribed,
+			subscribeToRecord: unsubscribed,
 		},
 		entries: {
 			list: async (_project: string, filter?: EntryFilter) => ok(entriesMatching(entries, filter)),

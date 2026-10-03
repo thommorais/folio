@@ -28,6 +28,8 @@ import { SHARE_KIND } from '_/core/domain/share';
 import { LoadError } from '_/components/load-error';
 import { ExternalRef } from '_/components/issue/external-ref';
 import { CopyId } from '_/components/issue/copy-id';
+import { ParentLine } from '_/components/record/parent-line';
+import { parentOfIssue } from '_/core/domain/parent-target';
 import { StatusMenu } from '_/components/issue/status-menu';
 import { IssueMenu } from '_/components/issue/issue-menu';
 
@@ -117,15 +119,12 @@ const TicketBody = ({ project, ticket }: BodyProps) => {
 		childTickets.status === Status.Ready ? childTickets.issues.filter(child => !isTerminal(child.status)).length : 0
 	const current = cycles.status === Status.Ready ? newestFirst(cycles.cycles).at(0) : undefined
 	const siblings = useIssues(project)
-	const parent =
-		ticket.parentId !== undefined && siblings.status === Status.Ready
-			? siblings.issues.find(candidate => candidate.id === ticket.parentId)
-			: undefined
 	const waiting = siblings.status === Status.Ready ? openBlockers(ticket, siblings.issues) : 0
 
 	return (
 		<div className='space-y-8'>
 			<header className='space-y-3'>
+				<ParentLine project={project} target={parentOfIssue(ticket)} />
 				<div className='flex items-start justify-between gap-4'>
 					<Heading>{ticket.title}</Heading>
 					<div className='flex shrink-0 items-center gap-2'>
@@ -158,20 +157,9 @@ const TicketBody = ({ project, ticket }: BodyProps) => {
 
 				{ticket.resolution && <Answer project={project} ticket={ticket} />}
 
-				{(parent !== undefined || waiting > 0) && (
+				{(planned !== undefined || waiting > 0) && (
 					<div className='text-dimmer flex flex-wrap items-center gap-3 text-xs'>
-						{parent !== undefined && (
-							<span>
-								{planned !== undefined && planned.ticketId === parent.id ? `plans cycle ${planned.ordinal} of ` : 'under '}
-								<Link
-									to='/$client/$domain/$slug/tickets/$ticket'
-									params={{ client, domain, slug: project, ticket: parent.slug }}
-									className='hover:text-foreground underline underline-offset-2 transition-colors'
-								>
-									{parent.title}
-								</Link>
-							</span>
-						)}
+						{planned !== undefined && <span>plans cycle {planned.ordinal}</span>}
 						{waiting > 0 && <span>waits on {waiting}</span>}
 					</div>
 				)}
@@ -244,7 +232,7 @@ const TicketBody = ({ project, ticket }: BodyProps) => {
 				</Section>
 			)}
 
-			<WorkLog project={project} issueId={ticketId} />
+			<WorkLog project={project} issueId={ticketId} uncycled />
 		</div>
 	)
 }
