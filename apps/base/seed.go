@@ -19,6 +19,9 @@ import (
 const (
 	seedEmail    = "user@test.com"
 	seedPassword = "pass@test"
+
+	editorEmail = "editor@test.com"
+	viewerEmail = "viewer@test.com"
 )
 
 func newSeedCommand(app *pocketbase.PocketBase) *cobra.Command {
@@ -46,7 +49,7 @@ func newSeedCommand(app *pocketbase.PocketBase) *cobra.Command {
 				}
 			}
 
-			user, err := ensureSeedUser(app)
+			user, err := ensureUser(app, seedEmail, "Demo User")
 			if err != nil {
 				return fmt.Errorf("seed user: %w", err)
 			}
@@ -63,8 +66,15 @@ func newSeedCommand(app *pocketbase.PocketBase) *cobra.Command {
 				return err
 			}
 
+			actor := ports.Actor{UserID: domain.UserID(user.Id), Email: user.Email()}
+			if err := addScenarioMembers(context.Background(), app, useCases.Projects, actor); err != nil {
+				return err
+			}
+
 			fmt.Printf("seeded %s\n", report)
-			fmt.Printf("sign in as %s / %s\n", seedEmail, seedPassword)
+			fmt.Printf("sign in as %s / %s (owner)\n", seedEmail, seedPassword)
+			fmt.Printf("or %s / %s (editor) and %s / %s (viewer) on the %q project\n",
+				editorEmail, seedPassword, viewerEmail, seedPassword, services.ScenariosSlug)
 			return nil
 		},
 	}
@@ -73,8 +83,8 @@ func newSeedCommand(app *pocketbase.PocketBase) *cobra.Command {
 	return cmd
 }
 
-func ensureSeedUser(app core.App) (*core.Record, error) {
-	existing, err := app.FindAuthRecordByEmail("users", seedEmail)
+func ensureUser(app core.App, email, name string) (*core.Record, error) {
+	existing, err := app.FindAuthRecordByEmail("users", email)
 	if err == nil {
 		existing.SetPassword(seedPassword)
 		existing.SetVerified(true)
@@ -92,12 +102,36 @@ func ensureSeedUser(app core.App) (*core.Record, error) {
 		return nil, err
 	}
 	record := core.NewRecord(collection)
-	record.SetEmail(seedEmail)
+	record.SetEmail(email)
 	record.SetPassword(seedPassword)
 	record.SetVerified(true)
-	record.Set("name", "Demo User")
+	record.Set("name", name)
 	if err := app.Save(record); err != nil {
 		return nil, err
 	}
 	return record, nil
+}
+
+// addScenarioMembers gives the scenarios project a read-only and a read-write
+// member, so a screen can be checked as someone who may not change things.
+func addScenarioMembers(ctx context.Context, app core.App, projects ports.ProjectUseCase, owner ports.Actor) error {
+	project, err := projects.GetProject(ctx, owner, services.ScenariosSlug)
+	if err != nil {
+		return fmt.Errorf("scenarios project: %w", err)
+	}
+	for _, member := range []struct {
+		email, name string
+		role        domain.Role
+	}{
+		{editorEmail, "Demo Editor", domain.RoleEditor},
+		{viewerEmail, "Demo Viewer", domain.RoleViewer},
+	} {
+		if _, err := ensureUser(app, member.email, member.name); err != nil {
+			return fmt.Errorf("%s: %w", member.email, err)
+		}
+		if _, err := projects.AddMember(ctx, owner, project.ID, member.email, member.role); err != nil && !errors.Is(err, domain.ErrConflict) {
+			return fmt.Errorf("add %s: %w", member.email, err)
+		}
+	}
+	return nil
 }

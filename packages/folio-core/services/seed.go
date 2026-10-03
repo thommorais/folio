@@ -144,6 +144,10 @@ func Seed(ctx context.Context, uc SeedUseCases, actor ports.Actor) (SeedReport, 
 		}
 	}
 
+	if err := seedScenarios(ctx, uc, actor, &report); err != nil {
+		return report, err
+	}
+
 	return report, nil
 }
 
