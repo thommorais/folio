@@ -7,7 +7,6 @@ import { CycleChip } from '_/components/issue/cycle-chip';
 import { PriorityIcon } from '_/components/issue/priority-icon';
 import { Heading } from '@thom/ui/heading';
 import { useCycles } from '_/app/use-cycles';
-import { useEntries } from '_/app/use-entries';
 import { useIssue } from '_/app/use-issue';
 import { useIssues } from '_/app/use-issues';
 import { usePlans } from '_/app/use-plans';
@@ -16,14 +15,14 @@ import { WorkLog } from '_/components/record/work-log';
 import { RecordGone } from '_/components/record/record-gone';
 import { openBlockers } from '_/core/domain/blocked';
 import { newestFirst } from '_/core/domain/cycle-progress';
-import { ADDRESSABLE_KINDS } from '_/core/domain/entry';
 import { ISSUE_KIND, type Issue } from '_/core/domain/issue';
 import { Status } from '_/lib/async-status';
-import { ENTRY_KIND_LABELS } from '_/pages/journal/kind-labels';
 import { useScope } from '_/routing/use-scope';
 import { useSlugSync } from '_/routing/use-slug-sync';
 import { Answer } from './answer';
 import { CycleTimeline } from './cycle-timeline';
+import { OpenCycleButton } from './cycle-controls';
+import { canOpenCycle } from '_/core/domain/cycle-actions';
 import { MapFrontier } from './map-frontier';
 import { SHARE_KIND } from '_/core/domain/share';
 import { LoadError } from '_/components/load-error';
@@ -35,14 +34,23 @@ import { IssueMenu } from '_/components/issue/issue-menu';
 // Each section lists the ticket's own slice of an entity. The hooks take the
 // ticket id, so a ticket with no work of a given kind renders nothing rather
 // than the project's whole list.
-const Section = ({ title, children }: { readonly title: string; readonly children: React.ReactNode }) => (
+const Section = ({
+	title,
+	action,
+	children,
+}: {
+	readonly title: string
+	readonly action?: React.ReactNode
+	readonly children: React.ReactNode
+}) => (
 	<section className='space-y-2'>
-		<h2 className='text-base font-medium'>{title}</h2>
+		<div className='flex items-center justify-between gap-4'>
+			<h2 className='text-base font-medium'>{title}</h2>
+			{action}
+		</div>
 		{children}
 	</section>
 )
-
-const Empty = ({ what }: { readonly what: string }) => <p className='text-dim text-sm'>No {what} on this ticket.</p>
 
 const TicketDetail = () => {
 	const {
@@ -99,7 +107,6 @@ const TicketBody = ({ project, ticket }: BodyProps) => {
 	const leave = () => void navigate({ to: '/$client/$domain/$slug/tickets', params: { client, domain, slug: project } })
 	const plans = usePlans(project, { ticketId })
 	const todos = useIssues(project, { kind: ISSUE_KIND.TODO, parentId: ticketId })
-	const journal = useEntries(project, { kinds: ADDRESSABLE_KINDS, issueId: ticketId })
 	const cycles = useCycles(project, { ticketId })
 	const planning = useCycles(project, { mapId: ticketId })
 	const planned = planning.status === Status.Ready ? newestFirst(planning.cycles).at(0) : undefined
@@ -170,15 +177,40 @@ const TicketBody = ({ project, ticket }: BodyProps) => {
 
 			{ticket.wayfinder === 'map' && <MapFrontier project={project} map={ticket} />}
 
-			{cycles.status === Status.Ready && cycles.cycles.length > 0 && (
-				<Section title='Cycles'>
+			{cycles.status === Status.Ready && (cycles.cycles.length > 0 || canOpenCycle(ticket, cycles.cycles)) && (
+				<Section
+					title='Cycles'
+					action={canOpenCycle(ticket, cycles.cycles) ? <OpenCycleButton ticketId={ticket.id} /> : undefined}
+				>
 					<CycleTimeline project={project} cycles={cycles.cycles} maps={maps} />
 				</Section>
 			)}
 
-			<Section title='Plans'>
-				{plans.status === Status.Ready && plans.plans.length === 0 && <Empty what='plans' />}
-				{plans.status === Status.Ready && plans.plans.length > 0 && (
+			{childTickets.status === Status.Ready && childTickets.issues.length > 0 && (
+				<Section title='Tickets'>
+					<ul className='border-border divide-border divide-y border'>
+						{childTickets.issues.map(child => (
+							<li key={child.id}>
+								<Link
+									to='/$client/$domain/$slug/tickets/$ticket'
+									params={{ client, domain, slug: project, ticket: child.slug }}
+									data-row
+									className='hover:bg-accent/40 active:bg-accent/60 relative block px-4 py-2.5 transition-colors'
+								>
+									<Flash on={child.updatedAt.getTime()} />
+									<IssueLine
+										issue={child}
+										extra={child.wayfinder && <Badge color='muted'>{child.wayfinder}</Badge>}
+									/>
+								</Link>
+							</li>
+						))}
+					</ul>
+				</Section>
+			)}
+
+			{plans.status === Status.Ready && plans.plans.length > 0 && (
+				<Section title='Plans'>
 					<ul className='border-border divide-border divide-y border'>
 						{plans.plans.map(plan => (
 							<li key={plan.id} className='flex items-center justify-between gap-4 px-4 py-3 text-sm'>
@@ -187,12 +219,11 @@ const TicketBody = ({ project, ticket }: BodyProps) => {
 							</li>
 						))}
 					</ul>
-				)}
-			</Section>
+				</Section>
+			)}
 
-			<Section title='Todos'>
-				{todos.status === Status.Ready && todos.issues.length === 0 && <Empty what='todos' />}
-				{todos.status === Status.Ready && todos.issues.length > 0 && (
+			{todos.status === Status.Ready && todos.issues.length > 0 && (
+				<Section title='Todos'>
 					<ul className='border-border divide-border divide-y border'>
 						{todos.issues.map(todo => (
 							<li key={todo.id}>
@@ -208,29 +239,8 @@ const TicketBody = ({ project, ticket }: BodyProps) => {
 							</li>
 						))}
 					</ul>
-				)}
-			</Section>
-
-			<Section title='Journal'>
-				{journal.status === Status.Ready && journal.entries.length === 0 && <Empty what='entries' />}
-				{journal.status === Status.Ready && journal.entries.length > 0 && (
-					<ul className='border-border divide-border divide-y border'>
-						{journal.entries.map(entry => (
-							<li key={entry.id}>
-								<Link
-									to='/$client/$domain/$slug/journal/$entry'
-									params={{ client, domain, slug: project, entry: entry.slug }}
-									data-row
-									className='hover:bg-accent/40 active:bg-accent/60 flex items-center justify-between gap-4 px-4 py-3 text-sm transition-colors'
-								>
-									<span className='min-w-0 flex-1 truncate'>{entry.title}</span>
-									<Badge color='muted'>{ENTRY_KIND_LABELS[entry.kind]}</Badge>
-								</Link>
-							</li>
-						))}
-					</ul>
-				)}
-			</Section>
+				</Section>
+			)}
 
 			<WorkLog project={project} issueId={ticketId} />
 		</div>
