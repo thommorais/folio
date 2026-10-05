@@ -2,12 +2,11 @@ import { Link } from '@tanstack/react-router'
 import { ArrowUp } from 'lucide-react'
 import { useIssueById } from '_/app/use-issue'
 import { usePlan } from '_/app/use-plan'
-import { ISSUE_KIND } from '_/core/domain/issue'
 import type { ParentTarget } from '_/core/domain/parent-target'
 import { Status } from '_/lib/async-status'
 import { useScope } from '_/routing/use-scope'
 
-const LIST_LABELS = { tickets: 'Tickets', todos: 'Todos', plans: 'Plans' } as const
+const LIST_LABELS = { tickets: 'Tickets', plans: 'Plans' } as const
 
 const className = 'text-dim hover:text-foreground flex min-w-0 items-center gap-1.5 text-xs transition-colors'
 
@@ -24,8 +23,8 @@ const ToIssue = ({ project, id }: { readonly project: string; readonly id: strin
 	return (
 		<Row>
 			<Link
-				to={issue.kind === ISSUE_KIND.TODO ? '/$client/$domain/$slug/todos/$todo' : '/$client/$domain/$slug/tickets/$ticket'}
-				params={{ client, domain, slug: project, ticket: issue.slug, todo: issue.slug }}
+				to='/$client/$domain/$slug/tickets/$ticket'
+				params={{ client, domain, slug: project, ticket: issue.slug }}
 				className={className}
 			>
 				<ArrowUp className='size-3 shrink-0' aria-hidden />

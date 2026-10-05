@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { listMemory } from '_/adapters/browser/list-memory'
-import { DEFAULT_ISSUE_STATUSES, ISSUE_STATUSES, PRIORITIES, ISSUE_KIND, type IssueStatus, type Priority } from '_/core/domain/issue'
+import { DEFAULT_ISSUE_STATUSES, ISSUE_STATUSES, PRIORITIES, type IssueStatus, type Priority } from '_/core/domain/issue'
 import { TICKET_SORT_FIELDS, type Sort, type TicketSortField } from '_/core/ports/sort'
 import { Issues } from '_/pages/issues'
 import { asFlag, asMember, asMembers, asSort, asString, asStrings } from '_/routes/search-params'
@@ -28,5 +28,5 @@ export const Route = createFileRoute('/_authenticated/$client/$domain/$slug/tick
 		archived: asFlag(search.archived),
 		sort: asSort(TICKET_SORT_FIELDS, search.sort),
 	}),
-	component: () => <Issues kind={ISSUE_KIND.TICKET} emptyLabel='tickets' defaultStatuses={DEFAULT_ISSUE_STATUSES} />,
+	component: () => <Issues emptyLabel='tickets' defaultStatuses={DEFAULT_ISSUE_STATUSES} />,
 })

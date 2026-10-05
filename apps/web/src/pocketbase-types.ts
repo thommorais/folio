@@ -187,7 +187,6 @@ export type JournIssueTagsRecord = {
 
 export const JournIssuesKindOptions = {
 	"ticket": "ticket",
-	"todo": "todo",
 } as const
 export type JournIssuesKindOptions = typeof JournIssuesKindOptions[keyof typeof JournIssuesKindOptions]
 

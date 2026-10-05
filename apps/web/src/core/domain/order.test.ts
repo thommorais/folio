@@ -97,20 +97,10 @@ describe('sortIssues', () => {
 		])
 	})
 
-	it('keeps todos in their manual position when no sort is chosen', () => {
-		const rows = [
-			anIssue('third', { kind: 'todo', position: 3, createdAt: day(3) }),
-			anIssue('first', { kind: 'todo', position: 1, createdAt: day(1) }),
-			anIssue('second', { kind: 'todo', position: 2, createdAt: day(2) }),
-		]
-
-		expect(ids(sortIssues(rows, undefined, 'todo'))).toEqual(['first', 'second', 'third'])
-	})
-
 	it('lets a chosen sort override the default order', () => {
 		const rows = [anIssue('a', { title: 'b', position: 1 }), anIssue('b', { title: 'a', position: 2 })]
 
-		expect(ids(sortIssues(rows, { field: 'title', direction: 'asc' }, 'todo'))).toEqual(['b', 'a'])
+		expect(ids(sortIssues(rows, { field: 'title', direction: 'asc' }, 'ticket'))).toEqual(['b', 'a'])
 	})
 
 	it('does not mutate its input', () => {

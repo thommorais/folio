@@ -12,7 +12,7 @@ import { Markdown } from '_/components/markdown'
 import { WorkLog } from '_/components/record/work-log';
 import { RecordGone } from '_/components/record/record-gone';
 import { openBlockers } from '_/core/domain/blocked';
-import { ISSUE_KIND, isTerminal, type Issue } from '_/core/domain/issue';
+import { isTerminal, type Issue } from '_/core/domain/issue';
 import { Status } from '_/lib/async-status';
 import { useScope } from '_/routing/use-scope';
 import { useSlugSync } from '_/routing/use-slug-sync';
@@ -102,8 +102,7 @@ const TicketBody = ({ project, ticket }: BodyProps) => {
 	const ticketId = ticket.id
 	const leave = () => void navigate({ to: '/$client/$domain/$slug/tickets', params: { client, domain, slug: project } })
 	const plans = usePlans(project, { ticketId })
-	const todos = useIssues(project, { kind: ISSUE_KIND.TODO, parentId: ticketId })
-	const childTickets = useIssues(project, { kind: ISSUE_KIND.TICKET, parentId: ticketId })
+	const childTickets = useIssues(project, { parentId: ticketId })
 	const openDecisions =
 		childTickets.status === Status.Ready ? childTickets.issues.filter(child => !isTerminal(child.status)).length : 0
 	const siblings = useIssues(project)
@@ -183,26 +182,6 @@ const TicketBody = ({ project, ticket }: BodyProps) => {
 							<li key={plan.id} className='flex items-center justify-between gap-4 px-4 py-3 text-sm'>
 								<span>{plan.title}</span>
 								<span className='text-dim shrink-0 text-xs'>{plan.status}</span>
-							</li>
-						))}
-					</ul>
-				</Section>
-			)}
-
-			{todos.status === Status.Ready && todos.issues.length > 0 && (
-				<Section title='Todos'>
-					<ul className='border-border divide-border divide-y border'>
-						{todos.issues.map(todo => (
-							<li key={todo.id}>
-								<Link
-									to='/$client/$domain/$slug/todos/$todo'
-									params={{ client, domain, slug: project, todo: todo.slug }}
-									data-row
-									className='hover:bg-accent/40 active:bg-accent/60 relative block px-4 py-2.5 transition-colors'
-								>
-									<Flash on={todo.updatedAt.getTime()} />
-									<IssueLine issue={todo} strike />
-								</Link>
 							</li>
 						))}
 					</ul>

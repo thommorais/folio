@@ -3,7 +3,7 @@ import { createSharesAdapter } from './shares-adapter'
 
 const issue = (id: string, title: string) => ({
 	id,
-	kind: 'todo',
+	kind: 'ticket',
 	title,
 	body: '',
 	status: 'open',
@@ -45,7 +45,7 @@ const planShare = {
 		progress: { total: 1, done: 0, percent: 0 },
 		updated_at: '2026-09-01T10:00:00Z',
 	},
-	todos: [issue('c1', 'add tokens')],
+	tickets: [issue('c1', 'add tokens')],
 }
 
 const respond = (status: number, body: unknown) =>
@@ -78,7 +78,7 @@ describe('shares adapter', () => {
 				kind: 'issue',
 				label: 'vendor',
 				issue: { title: 'Checkout flow', body: 'use stripe', externalRef: 'WEL-12', updatedAt: new Date('2026-09-01T10:00:00Z') },
-				todos: [{ id: 'c1', title: 'wire webhooks' }],
+				tickets: [{ id: 'c1', title: 'wire webhooks' }],
 				plans: [{ id: 'p1', title: 'Payments', goal: '' }],
 				journal: [{ title: 'Picked stripe', createdAt: new Date('2026-09-02T10:00:00Z') }],
 				docs: [],
@@ -97,7 +97,7 @@ describe('shares adapter', () => {
 				kind: 'plan',
 				label: 'reviewer',
 				plan: { title: 'Migrate auth', goal: 'drop sessions', progress: { total: 1, done: 0 } },
-				todos: [{ id: 'c1', title: 'add tokens' }],
+				tickets: [{ id: 'c1', title: 'add tokens' }],
 			},
 		})
 	})

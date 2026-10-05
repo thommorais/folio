@@ -12,23 +12,19 @@ describe('parentOfIssue', () => {
 	})
 
 	it('prefers the parent issue over the plan', () => {
-		const got = parentOfIssue(anIssue('a', { kind: 'todo', parentId: 'p' as IssueId, planId: 'pl' as PlanId }))
+		const got = parentOfIssue(anIssue('a', { parentId: 'p' as IssueId, planId: 'pl' as PlanId }))
 
 		expect(got).toEqual({ type: 'issue', id: 'p' })
 	})
 
-	it('is the plan for a todo with no parent issue', () => {
-		const got = parentOfIssue(anIssue('a', { kind: 'todo', planId: 'pl' as PlanId }))
+	it('is the plan for a ticket with no parent issue', () => {
+		const got = parentOfIssue(anIssue('a', { planId: 'pl' as PlanId }))
 
 		expect(got).toEqual({ type: 'plan', id: 'pl' })
 	})
 
 	it('is the tickets list for a top-level ticket', () => {
 		expect(parentOfIssue(anIssue('a'))).toEqual({ type: 'list', list: 'tickets' })
-	})
-
-	it('is the todos list for a loose todo', () => {
-		expect(parentOfIssue(anIssue('a', { kind: 'todo' }))).toEqual({ type: 'list', list: 'todos' })
 	})
 })
 

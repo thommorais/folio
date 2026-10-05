@@ -5,10 +5,10 @@ export type Progress = {
 	readonly total: number
 }
 
-export const todoProgress = (todos: readonly Issue[]): Progress => {
-	const counted = todos.filter(todo => todo.status !== 'cancelled')
+export const stepProgress = (steps: readonly Issue[]): Progress => {
+	const counted = steps.filter(step => step.status !== 'cancelled')
 
-	return { done: counted.filter(todo => todo.status === 'done').length, total: counted.length }
+	return { done: counted.filter(step => step.status === 'done').length, total: counted.length }
 }
 
 export const progressLabel = ({ done, total }: Progress): string | undefined =>

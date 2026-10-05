@@ -45,10 +45,10 @@ describe('EditIssueSheet', () => {
 		expect(field('Size').value).toBe('')
 	})
 
-	it('titles the sheet by kind', () => {
-		open(vi.fn(), anIssue('i1', { kind: 'todo' }))
+	it('titles the sheet', () => {
+		open(vi.fn(), anIssue('i1'))
 
-		expect(screen.getByText('Edit todo')).toBeDefined()
+		expect(screen.getByText('Edit ticket')).toBeDefined()
 	})
 
 	it('saves the trimmed title with the other fields and closes', async () => {

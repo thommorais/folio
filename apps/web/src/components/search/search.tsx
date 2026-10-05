@@ -1,14 +1,12 @@
 import { useNavigate } from '@tanstack/react-router'
-import { BookText, FolderKanban, Lightbulb, ListTodo, NotebookPen, Search as SearchIcon, Ticket } from 'lucide-react'
+import { BookText, FolderKanban, Lightbulb, NotebookPen, Search as SearchIcon, Ticket } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@thom/ui/command'
 import { SEARCH_KIND, SEARCH_KINDS, type SearchHit, type SearchKind } from '_/core/ports/search'
 import { useSearch } from '_/app/use-search'
-import { usePreviewStore } from '_/app/preview-store'
 import { useSearchStore } from '_/app/search-store'
-import { ISSUE_KIND } from '_/core/domain/issue'
 import { pastedPath } from './pasted-path'
 
 type Shortcut = {
@@ -20,7 +18,6 @@ type Shortcut = {
 const kindIcons: Record<SearchKind, typeof BookText> = {
 	knowledge: Lightbulb,
 	ticket: Ticket,
-	todo: ListTodo,
 	plan: FolderKanban,
 	doc: NotebookPen,
 	journal: BookText,
@@ -32,7 +29,6 @@ const groupLabels: Record<SearchKind | 'shortcut', string> = {
 	shortcut: 'Shortcuts',
 	knowledge: 'Knowledge',
 	ticket: 'Tickets',
-	todo: 'Todos',
 	plan: 'Plans',
 	doc: 'Docs',
 	journal: 'Journal',
@@ -70,7 +66,6 @@ const HitRow = ({ hit, index }: { hit: SearchHit; index: number }) => {
 export const Search = () => {
 	const navigate = useNavigate()
 	const setOpen = useSearchStore(state => state.setOpen)
-	const openPreview = usePreviewStore(state => state.openPreview)
 	const [term, setTerm] = useState('')
 	const [debounced, setDebounced] = useState('')
 	const wrapper = useRef<HTMLDivElement>(null)
@@ -109,11 +104,6 @@ export const Search = () => {
 		// other kinds route by and lives at the top level instead.
 		if (hit.kind === SEARCH_KIND.KNOWLEDGE) {
 			void navigate({ to: '/knowledge/$note', params: { note: hit.slug } })
-			return
-		}
-
-		if (hit.kind === SEARCH_KIND.TODO) {
-			openPreview({ kind: ISSUE_KIND.TODO, project: hit.projectSlug, id: hit.id })
 			return
 		}
 

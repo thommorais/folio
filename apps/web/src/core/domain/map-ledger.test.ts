@@ -35,10 +35,4 @@ describe('mapLedger', () => {
 		])
 		expect(got.outOfScope.map(d => d.id)).toEqual(['dropped'])
 	})
-
-	it('leaves todos out: they are steps, not decisions', () => {
-		const got = mapLedger([issue('step', { kind: 'todo', status: 'done' })])
-
-		expect(got.decided).toHaveLength(0)
-	})
 })

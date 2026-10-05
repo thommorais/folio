@@ -15,7 +15,7 @@ describe('listMemory', () => {
 		const memory = createListMemory()
 		memory.remember('tickets', { tags: ['web'] })
 
-		expect(memory.restore('todos', {})).toBeUndefined()
+		expect(memory.restore('plans', {})).toBeUndefined()
 	})
 
 	it('leaves a link that already carries filters alone', () => {
@@ -35,9 +35,9 @@ describe('listMemory', () => {
 
 	it('forgets the search text and record ids, which belong to one visit or one project', () => {
 		const memory = createListMemory()
-		memory.remember('todos', { q: 'nav', ticket: 'abc', plan: 'def', tags: ['web'] })
+		memory.remember('plans', { q: 'nav', ticket: 'abc', plan: 'def', tags: ['web'] })
 
-		expect(memory.restore('todos', {})).toEqual({ tags: ['web'] })
+		expect(memory.restore('plans', {})).toEqual({ tags: ['web'] })
 	})
 
 	it('ignores a corrupt stored value', () => {

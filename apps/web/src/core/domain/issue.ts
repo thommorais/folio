@@ -9,10 +9,9 @@ export const issueId = (value: string): IssueId => value as IssueId
 
 export const ISSUE_KIND = {
 	TICKET: 'ticket',
-	TODO: 'todo',
 } as const
 
-export const ISSUE_KINDS = [ISSUE_KIND.TICKET, ISSUE_KIND.TODO] as const
+export const ISSUE_KINDS = [ISSUE_KIND.TICKET] as const
 
 export type IssueKind = (typeof ISSUE_KINDS)[number]
 

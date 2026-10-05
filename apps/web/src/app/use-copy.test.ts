@@ -19,10 +19,10 @@ describe('useCopy', () => {
 		const { result } = renderHook(() => useCopy())
 
 		await act(async () => {
-			await result.current.copy('folio todo create')
+			await result.current.copy('folio ticket create')
 		})
 
-		expect(writeText).toHaveBeenCalledWith('folio todo create')
+		expect(writeText).toHaveBeenCalledWith('folio ticket create')
 		expect(result.current.copied).toBe(true)
 	})
 

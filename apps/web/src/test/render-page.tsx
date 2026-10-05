@@ -28,6 +28,7 @@ const issuesMatching = (issues: readonly Issue[], filter: IssueFilter = {}) =>
 	issues.filter(
 		issue =>
 			(filter.kind === undefined || issue.kind === filter.kind) &&
+			(filter.planId === undefined || issue.planId === filter.planId) &&
 			(filter.parentId === undefined || issue.parentId === filter.parentId),
 	)
 

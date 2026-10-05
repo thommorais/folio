@@ -17,12 +17,6 @@ describe('logTarget', () => {
 		expect(got).toEqual({ kind: 'ticket', ref: 'k1-slug', title: 'k1 title' })
 	})
 
-	it('points a log written against a todo at the todo', () => {
-		const got = logTarget(entry({ issueId: 't1' as IssueId }), [issue('t1', ISSUE_KIND.TODO)], [])
-
-		expect(got).toEqual({ kind: 'todo', ref: 't1-slug', title: 't1 title' })
-	})
-
 	it('points a log written against a plan at the plan by id', () => {
 		const got = logTarget(entry({ planId: 'p1' as PlanId }), [], [plan('p1')])
 

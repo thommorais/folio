@@ -2,18 +2,18 @@ import { ActionEvent } from '_/types'
 
 type Entity = Record<'id', unknown>
 
-const foldUpdates = <T extends Entity>(todos: ReadonlyArray<T>, todo: T, action: ActionEvent) => {
+const foldUpdates = <T extends Entity>(items: ReadonlyArray<T>, item: T, action: ActionEvent) => {
 	if (action === 'delete') {
-		return todos.filter(existing => existing.id !== todo.id)
+		return items.filter(existing => existing.id !== item.id)
 	}
 
-	const index = todos.findIndex(existing => existing.id === todo.id)
+	const index = items.findIndex(existing => existing.id === item.id)
 
 	if (index === -1) {
-		return [...todos, todo]
+		return [...items, item]
 	}
 
-	return todos.map((existing, at) => (at === index ? todo : existing))
+	return items.map((existing, at) => (at === index ? item : existing))
 }
 
 export { foldUpdates }

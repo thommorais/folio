@@ -31,7 +31,6 @@ export const DEFAULT_ISSUE_ORDER: Record<IssueKind, readonly Sort<IssueSortField
 		{ field: 'status', direction: SORT_DIRECTION.ASC },
 		{ field: 'priority', direction: SORT_DIRECTION.DESC },
 	],
-	[ISSUE_KIND.TODO]: [{ field: 'position', direction: SORT_DIRECTION.ASC }],
 }
 
 const compareKeys = (a: Key, b: Key): number => {

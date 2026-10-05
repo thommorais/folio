@@ -25,14 +25,6 @@ const TargetLink = ({ scope, target }: { readonly scope: Scope; readonly target:
 		)
 	}
 
-	if (target.kind === 'todo') {
-		return (
-			<Link to='/$client/$domain/$slug/todos/$todo' params={{ ...scope, todo: target.ref }} className={className}>
-				{target.title}
-			</Link>
-		)
-	}
-
 	return (
 		<Link to='/$client/$domain/$slug/tickets/$ticket' params={{ ...scope, ticket: target.ref }} className={className}>
 			{target.title}

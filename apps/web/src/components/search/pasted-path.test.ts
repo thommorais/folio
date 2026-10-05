@@ -9,7 +9,7 @@ describe('pastedPath', () => {
 	})
 
 	it('keeps the query string', () => {
-		expect(pastedPath('https://folio.journ.app/acme/web/site/todos?q=nav', origin)).toBe('/acme/web/site/todos?q=nav')
+		expect(pastedPath('https://folio.journ.app/acme/web/site/tickets?q=nav', origin)).toBe('/acme/web/site/tickets?q=nav')
 	})
 
 	it('tolerates surrounding whitespace', () => {

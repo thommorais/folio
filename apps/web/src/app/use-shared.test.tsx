@@ -11,7 +11,7 @@ const plan = (title: string): SharedItem => ({
 	kind: 'plan',
 	label: 'vendor',
 	plan: { title, goal: '', status: 'active', tags: [], progress: { total: 0, done: 0 }, updatedAt: new Date(0) },
-	todos: [],
+	tickets: [],
 })
 
 type Answer = Result<SharedItem | undefined>

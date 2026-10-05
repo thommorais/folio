@@ -105,7 +105,7 @@ const SharePanel = ({ target }: { readonly target: ShareTarget }) => {
 	const [error, setError] = useState<string>()
 	const [creating, setCreating] = useState(false)
 
-	const what = target.kind === SHARE_KIND.ISSUE ? 'ticket, with its todos, plans, docs and journal,' : 'plan and its todos'
+	const what = target.kind === SHARE_KIND.ISSUE ? 'ticket, with its tickets, plans, docs and journal,' : 'plan and its tickets'
 
 	const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
 		event.preventDefault()

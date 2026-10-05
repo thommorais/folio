@@ -10,7 +10,6 @@ import type { ProjectId } from '../domain/project'
 export const SEARCH_KIND = {
 	KNOWLEDGE: 'knowledge',
 	TICKET: 'ticket',
-	TODO: 'todo',
 	PLAN: 'plan',
 	DOC: 'doc',
 	JOURNAL: 'journal',
@@ -19,7 +18,6 @@ export const SEARCH_KIND = {
 export const SEARCH_KINDS = [
 	SEARCH_KIND.KNOWLEDGE,
 	SEARCH_KIND.TICKET,
-	SEARCH_KIND.TODO,
 	SEARCH_KIND.PLAN,
 	SEARCH_KIND.DOC,
 	SEARCH_KIND.JOURNAL,

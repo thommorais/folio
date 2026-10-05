@@ -12,7 +12,6 @@ import { collapseCrumbs } from './collapse-crumbs'
 const sectionLabels: Record<string, string> = {
 	tickets: 'Tickets',
 	plans: 'Plans',
-	todos: 'Todos',
 	journal: 'Journal',
 }
 
@@ -33,7 +32,7 @@ const Separator = () => (
 // A record's title only exists after its fetch resolves, so a leaf crumb falls
 // back to the slug already in the URL rather than collapsing the trail.
 const useLeafLabel = (project: string | undefined, params: LeafParams) => {
-	const issueSlug = params.ticket ?? params.todo
+	const issueSlug = params.ticket
 	const issue = useIssue(project ?? '', issueSlug ?? '')
 	const entry = useEntry(project ?? '', params.entry ?? '')
 	const plan = usePlan(project ?? '', params.plan)
@@ -57,7 +56,6 @@ const useLeafLabel = (project: string | undefined, params: LeafParams) => {
 
 type LeafParams = {
 	readonly ticket: string | undefined
-	readonly todo: string | undefined
 	readonly entry: string | undefined
 	readonly plan: string | undefined
 }
@@ -70,7 +68,6 @@ export const Breadcrumbs = () => {
 	const slug = typeof params.slug === 'string' ? params.slug : undefined
 	const leaf: LeafParams = {
 		ticket: typeof params.ticket === 'string' ? params.ticket : undefined,
-		todo: typeof params.todo === 'string' ? params.todo : undefined,
 		entry: typeof params.entry === 'string' ? params.entry : undefined,
 		plan: typeof params.plan === 'string' ? params.plan : undefined,
 	}

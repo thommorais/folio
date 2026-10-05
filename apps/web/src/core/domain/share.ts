@@ -44,7 +44,7 @@ export type SharedItem =
 			readonly kind: typeof SHARE_KIND.ISSUE
 			readonly label: string
 			readonly issue: SharedIssue
-			readonly todos: readonly (SharedIssue & { readonly id: string })[]
+			readonly tickets: readonly (SharedIssue & { readonly id: string })[]
 			readonly plans: readonly (SharedPlan & { readonly id: string })[]
 			readonly journal: readonly SharedEntry[]
 			readonly docs: readonly SharedEntry[]
@@ -53,7 +53,7 @@ export type SharedItem =
 			readonly kind: typeof SHARE_KIND.PLAN
 			readonly label: string
 			readonly plan: SharedPlan
-			readonly todos: readonly (SharedIssue & { readonly id: string })[]
+			readonly tickets: readonly (SharedIssue & { readonly id: string })[]
 	  }
 
 export type ShareId = Branded<string, 'ShareId'>

@@ -101,8 +101,6 @@ const Ledger = ({
 }
 
 const MapFrontier = ({ project, map }: Props) => {
-	// A map's decisions are tickets. Todos filed under the same ticket are its
-	// steps, not places the work can go next, and they have their own section.
 	const children = useIssues(project, { kind: ISSUE_KIND.TICKET, parentId: map.id })
 
 	if (children.status !== Status.Ready) return null

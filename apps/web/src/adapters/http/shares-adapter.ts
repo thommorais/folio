@@ -56,7 +56,7 @@ const responseSchema = z.discriminatedUnion('kind', [
 		kind: z.literal(SHARE_KIND.PLAN),
 		label: z.string(),
 		plan: planSchema,
-		todos: z.array(issueSchema).default([]),
+		tickets: z.array(issueSchema).default([]),
 	}),
 ])
 
@@ -87,7 +87,7 @@ const toPlan = (wire: PlanWire): SharedPlan & { readonly id: string } => ({
 
 const toItem = (wire: z.infer<typeof responseSchema>): SharedItem => {
 	if (wire.kind === SHARE_KIND.PLAN) {
-		return { kind: SHARE_KIND.PLAN, label: wire.label, plan: toPlan(wire.plan), todos: wire.todos.map(toIssue) }
+		return { kind: SHARE_KIND.PLAN, label: wire.label, plan: toPlan(wire.plan), tickets: wire.tickets.map(toIssue) }
 	}
 
 	const { brief } = wire
@@ -96,7 +96,7 @@ const toItem = (wire: z.infer<typeof responseSchema>): SharedItem => {
 		kind: SHARE_KIND.ISSUE,
 		label: wire.label,
 		issue: toIssue(brief.issue),
-		todos: brief.children.map(toIssue),
+		tickets: brief.children.map(toIssue),
 		plans: brief.plans.map(toPlan),
 		journal: brief.journal.map(entry => ({ ...entry, createdAt: entry.created_at })),
 		docs: brief.docs.map(entry => ({ ...entry, createdAt: entry.created_at })),
