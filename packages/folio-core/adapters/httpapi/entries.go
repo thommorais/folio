@@ -18,7 +18,6 @@ func (h *Handler) listEntries(e *core.RequestEvent) error {
 		Kind:        domain.EntryKind(e.Request.URL.Query().Get("kind")),
 		IssueID:     domain.IssueID(e.Request.URL.Query().Get("issue_id")),
 		PlanID:      domain.PlanID(e.Request.URL.Query().Get("plan_id")),
-		CycleID:     domain.CycleID(e.Request.URL.Query().Get("cycle_id")),
 		Branch:      e.Request.URL.Query().Get("branch"),
 		ExternalRef: e.Request.URL.Query().Get("external_ref"),
 		Tags:        csv(e, "tags"),
@@ -72,7 +71,6 @@ type entryBody struct {
 	Kind        *string         `json:"kind"`
 	IssueID     *string         `json:"issue_id"`
 	PlanID      *string         `json:"plan_id"`
-	CycleID     *string         `json:"cycle_id"`
 	Slug        *string         `json:"slug"`
 	Title       *string         `json:"title"`
 	Body        *string         `json:"body"`
@@ -102,9 +100,6 @@ func (h *Handler) writeEntry(e *core.RequestEvent) error {
 	}
 	if body.PlanID != nil {
 		in.PlanID = domain.PlanID(*body.PlanID)
-	}
-	if body.CycleID != nil {
-		in.CycleID = domain.CycleID(*body.CycleID)
 	}
 	if body.Slug != nil {
 		in.Slug = *body.Slug

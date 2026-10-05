@@ -44,7 +44,7 @@ func seedScenarios(ctx context.Context, uc SeedUseCases, actor ports.Actor, repo
 	s := &scenarioSeed{ctx: ctx, uc: uc, actor: actor, project: project.ID, report: report}
 
 	s.plainTickets()
-	s.cycles()
+	s.logs()
 	s.hierarchy()
 	s.wayfinder()
 	s.plans()
@@ -163,49 +163,10 @@ func (s *scenarioSeed) plan(in ports.CreatePlanInput) domain.Plan {
 	return created
 }
 
-// cycle replays a round through the API: phases move one step at a time and a
-// round is resolved before the next opens. Logs are written while it is open,
-// which is what stamps them with it.
-func (s *scenarioSeed) cycle(ticket domain.Issue, phase domain.Phase, mapID domain.IssueID, resolution string, logs ...string) {
-	if s.err != nil {
-		return
-	}
-	cycle, err := s.uc.Cycles.OpenCycle(s.ctx, s.actor, ticket.ID)
-	if err != nil {
-		s.fail(ticket.Title+": open cycle", err)
-		return
-	}
-	s.report.Cycles++
-
-	if mapID != "" {
-		if cycle, err = s.uc.Cycles.SetCycleMap(s.ctx, s.actor, cycle.ID, mapID); err != nil {
-			s.fail(ticket.Title+": plan with map", err)
-			return
-		}
-	}
-	for _, next := range phaseOrder[1:] {
-		if cycle.Phase == phase {
-			break
-		}
-		if cycle, err = s.uc.Cycles.AdvancePhase(s.ctx, s.actor, cycle.ID, next); err != nil {
-			s.fail(ticket.Title+": advance to "+string(next), err)
-			return
-		}
-	}
-	for _, body := range logs {
-		s.log(ports.WriteEntryInput{IssueID: ticket.ID, CycleID: cycle.ID, Body: body})
-	}
-	if resolution != "" {
-		if _, err := s.uc.Cycles.ResolveCycle(s.ctx, s.actor, cycle.ID, resolution); err != nil {
-			s.fail(ticket.Title+": resolve cycle", err)
-		}
-	}
-}
-
 func (s *scenarioSeed) plainTickets() {
 	s.ticket(ports.CreateIssueInput{
 		Slug: "open-ticket-with-nothing-under-it", Title: "Open ticket with nothing under it",
-		Body: "Situation: the emptiest ticket. No cycle, no children, no plans, no todos, no logs.",
+		Body: "Situation: the emptiest ticket. No children, no plans, no todos, no logs.",
 	})
 	s.ticket(ports.CreateIssueInput{
 		Slug: "ticket-with-every-field-set", Title: "Ticket with every field set",
@@ -229,7 +190,7 @@ func (s *scenarioSeed) plainTickets() {
 	})
 	s.ticket(ports.CreateIssueInput{
 		Slug: "done-ticket", Title: "Done ticket", Status: domain.IssueDone,
-		Body: "Situation: finished work with no cycle.",
+		Body: "Situation: finished work.",
 	})
 	s.ticket(ports.CreateIssueInput{
 		Slug: "cancelled-ticket", Title: "Cancelled ticket", Status: domain.IssueCancelled,
@@ -245,38 +206,22 @@ func (s *scenarioSeed) plainTickets() {
 	s.archive(archived)
 }
 
-func (s *scenarioSeed) cycles() {
-	open := s.ticket(ports.CreateIssueInput{
-		Slug: "ticket-with-an-open-cycle", Title: "Ticket with an open cycle",
+func (s *scenarioSeed) logs() {
+	logged := s.ticket(ports.CreateIssueInput{
+		Slug: "ticket-with-work-logs", Title: "Ticket with work logs",
 		Status: domain.IssueInProgress,
-		Body:   "Situation: cycle 1 is open at do. Marking the ticket done is refused until the cycle is resolved.",
+		Body:   "Situation: three work logs written while the work went on. They list on the ticket, newest first.",
 	})
-	s.cycle(open, domain.PhaseDo, "", "", "Started the work. Nothing resolved yet.")
-
-	rounds := s.ticket(ports.CreateIssueInput{
-		Slug: "ticket-with-two-rounds", Title: "Ticket with two rounds",
-		Status: domain.IssueInProgress,
-		Body:   "Situation: cycle 1 resolved, cycle 2 open at check. One log sits outside any cycle and shows in the Work log; the others show in their cycle.",
-	})
-	s.log(ports.WriteEntryInput{IssueID: rounds.ID, Body: "Written before any cycle opened, so it belongs to no round."})
-	s.cycle(rounds, domain.PhaseAct, "", "Shipped the first pass. It works but hides the structure.",
-		"First pass landed behind a flag.", "Checked it against real data.")
-	s.cycle(rounds, domain.PhaseCheck, "", "", "Second round: rebuilding the structure view.")
-
-	closed := s.ticket(ports.CreateIssueInput{
-		Slug: "done-ticket-with-a-resolved-cycle", Title: "Done ticket with a resolved cycle",
-		Status: domain.IssueInProgress,
-		Body:   "Situation: closing needs a resolution on the current cycle. This one has it.",
-	})
-	s.cycle(closed, domain.PhaseAct, "", "Shipped and verified.", "Verified on production data.")
-	s.setStatus(closed, domain.IssueDone)
+	s.log(ports.WriteEntryInput{IssueID: logged.ID, Body: "First pass landed behind a flag."})
+	s.log(ports.WriteEntryInput{IssueID: logged.ID, Body: "Checked it against real data."})
+	s.log(ports.WriteEntryInput{IssueID: logged.ID, Body: "Rebuilding the structure view."})
 
 	resume := s.ticket(ports.CreateIssueInput{
 		Slug: "ticket-with-a-handoff", Title: "Ticket with a handoff note",
 		Status: domain.IssueInProgress,
 		Body:   "Situation: a session ended mid-task and left a handoff for the next one.",
 	})
-	s.cycle(resume, domain.PhaseDo, "", "", "Wired the endpoint. The pagination test still fails.")
+	s.log(ports.WriteEntryInput{IssueID: resume.ID, Body: "Wired the endpoint. The pagination test still fails."})
 	if s.err == nil {
 		if _, err := s.uc.Entries.WriteEntry(s.ctx, s.actor, ports.WriteEntryInput{
 			ProjectID: s.project, Kind: domain.EntryHandoff, IssueID: resume.ID,
@@ -303,13 +248,13 @@ func (s *scenarioSeed) wayfinder() {
 	work := s.ticket(ports.CreateIssueInput{
 		Slug: "work-planned-by-two-maps", Title: "Work planned by two maps",
 		Status: domain.IssueInProgress, Priority: domain.PriorityHigh,
-		Body: "Situation: the full wayfinder shape. Cycle 1 was planned by a cleared map and resolved; cycle 2 is held in plan by a second map with open decisions.",
+		Body: "Situation: the full wayfinder shape. A first map with every decision closed and done, and a second map with open decisions.",
 	})
 
 	cleared := s.ticket(ports.CreateIssueInput{
 		Slug: "first-map-cleared", Title: "First map, cleared", ParentID: work.ID,
 		Wayfinder: domain.WayfinderMap, Status: domain.IssueInProgress,
-		Body: "Situation: every decision closed, so the cycle could leave plan and the map went done.",
+		Body: "Situation: every decision closed, so the map is done.",
 	})
 	shape := s.ticket(ports.CreateIssueInput{Slug: "decide-the-shape", Title: "Decide the shape", ParentID: cleared.ID, Wayfinder: domain.WayfinderGrilling})
 	size := s.ticket(ports.CreateIssueInput{Slug: "how-big-can-it-get", Title: "How big can it get", ParentID: cleared.ID, Wayfinder: domain.WayfinderResearch})
@@ -322,13 +267,13 @@ func (s *scenarioSeed) wayfinder() {
 		Wayfinder: domain.WayfinderPrototype, DependsOn: []domain.IssueID{shape.ID},
 	})
 	s.answer(rail, "Vertical rail works.", "Four phases read cleanly top to bottom.")
-	s.cycle(work, domain.PhaseAct, cleared.ID, "Shipped the flat list. Useful, but it hides the graph.",
-		"Planning with the first map.", "Closed the round.")
+	s.setStatus(cleared, domain.IssueDone)
+	s.log(ports.WriteEntryInput{IssueID: work.ID, Body: "Planning with the first map."})
 
 	held := s.ticket(ports.CreateIssueInput{
 		Slug: "second-map-with-open-decisions", Title: "Second map, decisions open", ParentID: work.ID,
 		Wayfinder: domain.WayfinderMap, Status: domain.IssueInProgress,
-		Body: "Situation: plan holds. The cycle cannot leave plan or resolve, and the map cannot be set done, until the open decisions close.",
+		Body: "Situation: the map cannot be set done until the open decisions close.",
 	})
 	s.ticket(ports.CreateIssueInput{
 		Slug: "open-research-takeable", Title: "Open research, ready to take", ParentID: held.ID,
@@ -350,46 +295,27 @@ func (s *scenarioSeed) wayfinder() {
 	s.ruleOut(ruled, "Out of scope for this round.")
 	gone := s.ticket(ports.CreateIssueInput{
 		Slug: "archived-decision", Title: "Archived decision", ParentID: held.ID, Wayfinder: domain.WayfinderResearch,
-		Body: "Situation: archived while open. It must not hold the plan.",
+		Body: "Situation: archived while open. It must not hold the map open.",
 	})
 	s.archive(gone)
-	s.cycle(work, domain.PhasePlan, held.ID, "")
 	s.todo(ports.CreateIssueInput{Title: "Build step under the work ticket", ParentID: work.ID, Status: domain.IssueInProgress})
 	s.todo(ports.CreateIssueInput{Title: "Build step waiting on the plan", ParentID: work.ID})
-
-	legacy := s.ticket(ports.CreateIssueInput{
-		Slug: "work-with-a-map-marked-done-early", Title: "Work with a map marked done early",
-		Status: domain.IssueInProgress,
-		Body:   "Situation: a state the server no longer lets you reach by editing. The map is done while its decisions are open.",
-	})
-	early := s.ticket(ports.CreateIssueInput{
-		Slug: "map-marked-done-early", Title: "Map marked done early", ParentID: legacy.ID,
-		Wayfinder: domain.WayfinderMap, Status: domain.IssueDone,
-	})
-	s.ticket(ports.CreateIssueInput{Slug: "decision-under-a-done-map", Title: "Decision under a done map", ParentID: early.ID, Wayfinder: domain.WayfinderResearch})
-	s.ticket(ports.CreateIssueInput{
-		Slug: "second-decision-under-a-done-map", Title: "Second decision under a done map", ParentID: early.ID,
-		Wayfinder: domain.WayfinderGrilling, Status: domain.IssueInProgress,
-	})
-	s.cycle(legacy, domain.PhasePlan, early.ID, "")
 
 	empty := s.ticket(ports.CreateIssueInput{
 		Slug: "work-with-an-empty-map", Title: "Work with an empty map",
 		Status: domain.IssueInProgress,
-		Body:   "Situation: a map with no decisions yet. Nothing holds the plan, so the cycle can move on.",
+		Body:   "Situation: a map with no decisions yet. Nothing holds it open.",
 	})
-	nothing := s.ticket(ports.CreateIssueInput{Slug: "empty-map", Title: "Empty map", ParentID: empty.ID, Wayfinder: domain.WayfinderMap, Status: domain.IssueInProgress})
-	s.cycle(empty, domain.PhasePlan, nothing.ID, "")
+	s.ticket(ports.CreateIssueInput{Slug: "empty-map", Title: "Empty map", ParentID: empty.ID, Wayfinder: domain.WayfinderMap, Status: domain.IssueInProgress})
 
 	clear := s.ticket(ports.CreateIssueInput{
 		Slug: "work-with-every-decision-closed", Title: "Work with every decision closed",
 		Status: domain.IssueInProgress,
-		Body:   "Situation: all decisions are answered but the cycle is still in plan and the map still in progress. Both can move on.",
+		Body:   "Situation: all decisions are answered but the map is still in progress. It can be set done.",
 	})
 	ready := s.ticket(ports.CreateIssueInput{Slug: "map-ready-to-close", Title: "Map ready to close", ParentID: clear.ID, Wayfinder: domain.WayfinderMap, Status: domain.IssueInProgress})
 	last := s.ticket(ports.CreateIssueInput{Slug: "last-decision", Title: "Last decision", ParentID: ready.ID, Wayfinder: domain.WayfinderResearch})
 	s.answer(last, "Settled.", "Nothing left to find out.")
-	s.cycle(clear, domain.PhasePlan, ready.ID, "")
 
 	orphan := s.ticket(ports.CreateIssueInput{
 		Slug: "orphan-decision-with-an-answer", Title: "Orphan decision with an answer", Wayfinder: domain.WayfinderGrilling,
@@ -498,6 +424,6 @@ func (s *scenarioSeed) entries() {
 	})
 	write(ports.WriteEntryInput{
 		Kind: domain.EntryDoc, Slug: "how-the-scenarios-are-organised", Title: "How the scenarios are organised",
-		Body: "Every record here opens with a Situation line. Tickets are grouped by what they exercise: plain states, cycles, hierarchy, wayfinder maps, plans and todos.",
+		Body: "Every record here opens with a Situation line. Tickets are grouped by what they exercise: plain states, logs, hierarchy, wayfinder maps, plans and todos.",
 	})
 }

@@ -13,7 +13,6 @@ type (
 	PlanID      string
 	TicketID    string
 	TodoID      string
-	CycleID     string
 	ShareID     string
 	KnowledgeID string
 	InterviewID string

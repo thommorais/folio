@@ -21,7 +21,6 @@ type Handler struct {
 	plans      ports.PlanUseCase
 	issues     ports.IssueUseCase
 	entries    ports.EntryUseCase
-	cycles     ports.CycleUseCase
 	search     ports.SearchUseCase
 	knowledge  ports.KnowledgeUseCase
 	shares     ports.ShareUseCase
@@ -36,7 +35,6 @@ type Deps struct {
 	Plans      ports.PlanUseCase
 	Issues     ports.IssueUseCase
 	Entries    ports.EntryUseCase
-	Cycles     ports.CycleUseCase
 	Knowledge  ports.KnowledgeUseCase
 	Search     ports.SearchUseCase
 	Shares     ports.ShareUseCase
@@ -49,7 +47,7 @@ type Deps struct {
 
 func New(d Deps) *Handler {
 	return &Handler{
-		projects: d.Projects, clients: d.Clients, domains: d.Domains, plans: d.Plans, issues: d.Issues, entries: d.Entries, cycles: d.Cycles, search: d.Search,
+		projects: d.Projects, clients: d.Clients, domains: d.Domains, plans: d.Plans, issues: d.Issues, entries: d.Entries, search: d.Search,
 		knowledge: d.Knowledge, shares: d.Shares, interviews: d.Interviews, webURL: d.WebURL,
 	}
 }
@@ -92,13 +90,6 @@ func (h *Handler) Mount(e *core.ServeEvent) {
 
 	// The slug route is registered before the ID route so a project-scoped
 	// slug lookup is not shadowed by it.
-	g.GET("/issues/{issue}/cycles", h.listCycles)
-	g.POST("/issues/{issue}/cycles", h.openCycle)
-	g.GET("/issues/{issue}/cycles/current", h.currentCycle)
-	g.PATCH("/issues/{issue}/cycles/current", h.updateCurrentCycle)
-	g.POST("/issues/{issue}/cycles/current/next", h.nextPhase)
-	g.PATCH("/cycles/{cycle}", h.updateCycle)
-
 	g.GET("/issues/{issue}/interviews", h.listInterviews)
 	g.POST("/issues/{issue}/interview", h.startInterview)
 	g.GET("/issues/{issue}/interview", h.currentInterview)

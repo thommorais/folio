@@ -102,8 +102,6 @@ type Issue struct {
 	RelatedTo []IssueID
 	Blocked   bool
 	Progress  Progress
-	Cycle     int
-	Phase     Phase
 }
 
 // An unsized issue scores 0 and sorts last: an estimate never made should not
@@ -146,8 +144,6 @@ type IssueBrief struct {
 	Plans    []Plan
 	Journal  []Entry
 	Docs     []Entry
-	Cycles   []Cycle
-	Map      *MapBrief
 }
 
 type IssueResume struct {
@@ -157,13 +153,5 @@ type IssueResume struct {
 	Open    []Issue
 	Closed  int
 	Plans   []Plan
-	Cycle   *Cycle
-	Map     *MapBrief
 	Docs    []Entry
-}
-
-type MapBrief struct {
-	Map      Issue
-	Open     int
-	Frontier []Issue
 }

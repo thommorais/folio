@@ -19,6 +19,7 @@ const (
 	legacyTicketLogs = "journ_ticket_logs"
 	legacyPlanLogs   = "journ_plan_logs"
 	legacyTodoLogs   = "journ_todo_logs"
+	legacyCycles     = "journ_cycles"
 )
 
 // dropLegacy removes the superseded collections from a database that still
@@ -55,6 +56,28 @@ func dropLegacy(app core.App) error {
 		}
 	}
 
+	return nil
+}
+
+// dropCycles removes the cycle collection and the relation entries held to it.
+// Work logs stay on their ticket; only the stamp that tied them to a round is
+// lost. The relation goes first: PocketBase refuses to delete a collection
+// another one still references.
+func dropCycles(app core.App) error {
+	if entries, ok := find(app, ColEntries); ok && entries.Fields.GetByName("cycle") != nil {
+		entries.Fields.RemoveByName("cycle")
+		if err := app.Save(entries); err != nil {
+			return fmt.Errorf("drop %s.cycle: %w", ColEntries, err)
+		}
+	}
+
+	cycles, ok := find(app, legacyCycles)
+	if !ok {
+		return nil
+	}
+	if err := app.Delete(cycles); err != nil {
+		return fmt.Errorf("drop %s: %w", legacyCycles, err)
+	}
 	return nil
 }
 
@@ -100,7 +123,6 @@ func verifyCopied(app core.App) error {
 func dropSupersededColumns(app core.App) error {
 	for _, target := range []struct{ collection, field string }{
 		{ColPlans, "ticket"},
-		{ColCycles, "ticket"},
 		{ColEntries, "issue_todo"},
 		{ColEntries, "todo"},
 	} {

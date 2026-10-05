@@ -35,24 +35,10 @@ type wayfinderNode struct {
 	dependsOn []string
 	relatedTo []string
 	issue     ports.CreateIssueInput
-	// cycles are PDCA rounds on this ticket, oldest first. Every cycle but the
-	// last must carry a resolution, since a new one cannot open over an
-	// unresolved round.
-	cycles []cycleSpec
-	logs   []ports.WriteEntryInput
+	logs      []ports.WriteEntryInput
 	// todos are steps filed directly under this ticket rather than under a
 	// plan, which is how work on a ticket usually accumulates.
 	todos []ports.CreateIssueInput
-}
-
-type cycleSpec struct {
-	// phase is where the round stopped; the seed advances one step at a time
-	// to reach it, the way the API requires.
-	phase      domain.Phase
-	resolution string
-	mapKey     string
-	// logs are work log entries stamped with this cycle.
-	logs []ports.WriteEntryInput
 }
 
 // seedProjects is the demo dataset: two projects mid-flight, written the way
@@ -210,7 +196,7 @@ the timestamps are trustworthy.`,
 						Status:   domain.IssueInProgress,
 						Priority: domain.PriorityHigh,
 						Tags:     []string{"design", "web"},
-						Body: `Tickets carry a wayfinder type, a parent, blockers and PDCA cycles, and
+						Body: `Tickets carry a wayfinder type, a parent and blockers, and
 none of it shows anywhere. The lists render a flat badge, so the shape of
 the work and what is actually takeable right now are invisible.`,
 					},
@@ -285,27 +271,15 @@ fallback for a map with no relations worth drawing.`,
 							Body:     `Blocked on the shapes landing: the focus ring has to follow the node outline.`,
 						},
 					},
-					cycles: []cycleSpec{
-						{
-							phase:      domain.PhaseAct,
-							resolution: "Shipped the flat list. Useful, but it hides the graph.",
-							logs: []ports.WriteEntryInput{
-								{Body: `First pass grouped the children by takeable / blocked / claimed / done.
+					logs: []ports.WriteEntryInput{
+						{Body: `First pass grouped the children by takeable / blocked / claimed / done.
 Better than nothing and it answers "what now", but it says nothing about
 why a thing is blocked or what it unblocks.`},
-								{Body: `Closing this round. The grouping stays as a fallback; the next round is
-about drawing the relations rather than listing them.`},
-							},
-						},
-						{
-							phase:  domain.PhasePlan,
-							mapKey: "map",
-							logs: []ports.WriteEntryInput{
-								{Body: `Planning the graph on its own map. Cycle 1 answered "what now" but not
+						{Body: `The grouping stays as a fallback; the next pass is about drawing the
+relations rather than listing them.`},
+						{Body: `Planning the graph on its own map. The flat list answered "what now" but not
 "why can I not start this", and the layout choice decides everything
 drawn after it, so the decisions close before any of the build todos move.`},
-							},
-						},
 					},
 				},
 				nodes: []wayfinderNode{
@@ -319,7 +293,7 @@ drawn after it, so the decisions close before any of the build todos move.`},
 							Priority:  domain.PriorityHigh,
 							Wayfinder: domain.WayfinderMap,
 							Tags:      []string{"design", "web"},
-							Body:      `The decisions that get cycle 2 to a view worth looking at.`,
+							Body:      `The decisions that get the graph view to something worth looking at.`,
 						},
 					},
 					{
@@ -371,13 +345,13 @@ enough. Revisit only if someone builds a map that big.`},
 						parent:    "map",
 						dependsOn: []string{"shape"},
 						issue: ports.CreateIssueInput{
-							Slug:      "prototype-the-cycle-rail",
-							Title:     "Prototype the cycle rail",
+							Slug:      "prototype-the-rail",
+							Title:     "Prototype the rail",
 							Status:    domain.IssueOpen,
 							Priority:  domain.PriorityMedium,
 							Wayfinder: domain.WayfinderPrototype,
 							Tags:      []string{"design", "web"},
-							Body: `Four phases, several rounds, work logs hanging off each. Try it as a
+							Body: `Parents, children and blockers hanging off one line. Try it as a
 vertical rail before building it properly.`,
 						},
 					},

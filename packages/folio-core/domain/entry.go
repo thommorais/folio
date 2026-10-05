@@ -22,7 +22,6 @@ type Entry struct {
 	ProjectID ProjectID
 	IssueID   IssueID
 	PlanID    PlanID
-	CycleID   CycleID
 	Slug      string
 	Title     string
 	Body      string
@@ -40,7 +39,6 @@ type EntryFilter struct {
 	Kind        EntryKind
 	IssueID     IssueID
 	PlanID      PlanID
-	CycleID     CycleID
 	Branch      string
 	ExternalRef string
 	Tags        []string

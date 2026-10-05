@@ -13,17 +13,15 @@ func newSeedUseCases() services.SeedUseCases {
 	issues := newFakeIssues()
 	plans := newFakePlans()
 	entries := newFakeEntries()
-	cycles := newFakeCycles()
 	guard := services.NewProjectGuard(projects)
 	clock := &fakeClock{now: testNow}
 
-	issueSvc := services.NewIssueService(issues, plans, entries, cycles, guard, clock, &seqIDs{prefix: "is"}, nopLogger{})
+	issueSvc := services.NewIssueService(issues, plans, entries, guard, clock, &seqIDs{prefix: "is"}, nopLogger{})
 	uc := services.SeedUseCases{
 		Projects: services.NewProjectService(projects, newFakeDomains(), guard, clock, &seqIDs{prefix: "pr"}, nopLogger{}),
 		Plans:    services.NewPlanService(plans, issues, issueSvc, guard, clock, &seqIDs{prefix: "pl"}, nopLogger{}),
 		Issues:   issueSvc,
-		Entries:  services.NewEntryService(entries, issues, plans, newFakeCycles(), guard, clock, &seqIDs{prefix: "e"}, nopLogger{}),
-		Cycles:   services.NewCycleService(cycles, issues, guard, clock, &seqIDs{prefix: "cy"}, nopLogger{}),
+		Entries:  services.NewEntryService(entries, issues, plans, guard, clock, &seqIDs{prefix: "e"}, nopLogger{}),
 	}
 	return uc
 }
@@ -36,7 +34,7 @@ func TestSeedWritesTheDemoAndReruns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.Projects == 0 || report.Tickets == 0 || report.Cycles == 0 {
+	if report.Projects == 0 || report.Tickets == 0 {
 		t.Fatalf("report = %+v", report)
 	}
 
@@ -55,14 +53,7 @@ func TestSeedWritesTheDemoAndReruns(t *testing.T) {
 	if work.Wayfinder != "" {
 		t.Fatalf("the work ticket is not itself a map, got wayfinder %q", work.Wayfinder)
 	}
-	current, err := uc.Cycles.CurrentCycle(t.Context(), actor, work.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if current.Ordinal != 2 || current.MapID == "" {
-		t.Fatalf("cycle 2 should be planned by a map, got %+v", current)
-	}
-	theMap, err := uc.Issues.GetIssue(t.Context(), actor, current.MapID)
+	theMap, err := uc.Issues.GetIssueBySlug(t.Context(), actor, project.ID, "plan-the-graph-view")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,8 +134,8 @@ func TestScenariosCoverEverySituation(t *testing.T) {
 		if _, err := s.uc.Issues.SetIssueStatus(t.Context(), s.actor, s.issue("cancelled-ticket").ID, domain.IssueOpen); err == nil {
 			t.Error("a cancelled ticket must not reopen")
 		}
-		if _, err := s.uc.Issues.SetIssueStatus(t.Context(), s.actor, s.issue("ticket-with-an-open-cycle").ID, domain.IssueDone); err == nil {
-			t.Error("a ticket with an unresolved cycle must not close")
+		if _, err := s.uc.Issues.SetIssueStatus(t.Context(), s.actor, s.issue("ticket-with-sub-tickets").ID, domain.IssueDone); err == nil {
+			t.Error("a ticket with an open sub-ticket must not close")
 		}
 		if _, err := s.uc.Issues.SetIssueStatus(t.Context(), s.actor, s.issue("open-research-takeable").ID, domain.IssueDone); err == nil {
 			t.Error("a decision with no answer must not close")
@@ -175,40 +166,12 @@ func TestScenariosCoverEverySituation(t *testing.T) {
 		}
 	})
 
-	t.Run("plan hold", func(t *testing.T) {
-		work := s.issue("work-planned-by-two-maps")
-		current, err := s.uc.Cycles.CurrentCycle(t.Context(), s.actor, work.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if current.Phase != domain.PhasePlan || current.MapID != s.issue("second-map-with-open-decisions").ID {
-			t.Fatalf("cycle = %+v, want one in plan held by the second map", current)
-		}
-		if _, err := s.uc.Cycles.AdvancePhase(t.Context(), s.actor, current.ID, domain.PhaseDo); err == nil {
-			t.Error("open decisions must hold the plan")
-		}
+	t.Run("a cleared map is done and a held map is not", func(t *testing.T) {
 		if got := s.issue("first-map-cleared"); got.Status != domain.IssueDone {
-			t.Errorf("the cleared map is %q, want done once its cycle left plan", got.Status)
+			t.Errorf("the cleared map is %q, want done", got.Status)
 		}
-	})
-
-	t.Run("a map done early still has open decisions", func(t *testing.T) {
-		early := s.issue("map-marked-done-early")
-		if early.Status != domain.IssueDone {
-			t.Fatalf("status = %q", early.Status)
-		}
-		brief, err := s.uc.Issues.GetIssueBrief(t.Context(), s.actor, early.ID, ports.BriefOptions{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		open := 0
-		for _, child := range brief.Children {
-			if !child.Status.IsTerminal() {
-				open++
-			}
-		}
-		if open != 2 {
-			t.Errorf("open decisions = %d, want 2", open)
+		if got := s.issue("second-map-with-open-decisions"); got.Status.IsTerminal() {
+			t.Errorf("the held map is %q, want it open", got.Status)
 		}
 	})
 

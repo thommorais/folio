@@ -8,6 +8,27 @@ import (
 	"folio/folio-core/ports"
 )
 
+func (f *ticketFixture) child(t *testing.T, parent domain.IssueID, w domain.WayfinderType, title string) domain.Issue {
+	t.Helper()
+	issue, err := f.issueSvc.CreateIssue(t.Context(), f.owner, ports.CreateIssueInput{
+		ProjectID: f.project, Kind: domain.IssueTicket, Title: title, Wayfinder: w, ParentID: parent,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return issue
+}
+
+func (f *ticketFixture) setStatus(t *testing.T, id domain.IssueID, status domain.IssueStatus, resolution string) error {
+	t.Helper()
+	in := ports.UpdateIssueInput{Status: ptr(status)}
+	if resolution != "" {
+		in.Resolution = ptr(resolution)
+	}
+	_, err := f.issueSvc.UpdateIssue(t.Context(), f.owner, id, in)
+	return err
+}
+
 func (f *ticketFixture) todoUnder(t *testing.T, parent domain.IssueID, title string) domain.Issue {
 	t.Helper()
 	issue, err := f.issueSvc.CreateIssue(t.Context(), f.owner, ports.CreateIssueInput{
@@ -80,29 +101,22 @@ func TestOnlyDirectChildrenHoldATicket(t *testing.T) {
 	}
 }
 
-func TestLeavingPlanKeepsAMapOpenWhileATodoIsOpen(t *testing.T) {
+func TestAMapClosesOnceItsDecisionsAreRuledOutOrAnswered(t *testing.T) {
 	f := newTicketFixture(t)
-	ctx := t.Context()
-	work := f.ticket(t, f.project, "Wayfinder view")
-	theMap := f.child(t, work.ID, domain.WayfinderMap, "Plan the wayfinder view")
-	f.todoUnder(t, theMap.ID, "Step")
+	theMap := f.child(t, "", domain.WayfinderMap, "Plan the wayfinder view")
+	asked := f.child(t, theMap.ID, domain.WayfinderGrilling, "Tree or graph")
+	ruled := f.child(t, theMap.ID, domain.WayfinderResearch, "How dense does it get")
 
-	cycle, err := f.cycleSvc.OpenCycle(ctx, f.owner, work.ID)
-	if err != nil {
+	if err := f.setStatus(t, theMap.ID, domain.IssueDone, ""); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("a map with open decisions must not close, got %v", err)
+	}
+	if err := f.setStatus(t, asked.ID, domain.IssueDone, "A graph."); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.cycleSvc.SetCycleMap(ctx, f.owner, cycle.ID, theMap.ID); err != nil {
+	if err := f.setStatus(t, ruled.ID, domain.IssueCancelled, "Out of scope."); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.cycleSvc.AdvancePhase(ctx, f.owner, cycle.ID, domain.PhaseDo); err != nil {
-		t.Fatal(err)
-	}
-
-	got, err := f.issueSvc.GetIssue(ctx, f.owner, theMap.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Status.IsTerminal() {
-		t.Fatalf("map status = %s, want it held open by its todo", got.Status)
+	if err := f.setStatus(t, theMap.ID, domain.IssueDone, ""); err != nil {
+		t.Fatalf("every decision is closed, got %v", err)
 	}
 }

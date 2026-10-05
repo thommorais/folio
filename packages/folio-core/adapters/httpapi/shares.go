@@ -48,12 +48,6 @@ func toSharedView(item domain.SharedItem) sharedView {
 		b.Plans = anonPlans(b.Plans)
 		b.Journal = anonEntries(b.Journal)
 		b.Docs = anonEntries(b.Docs)
-		cycles := make([]domain.Cycle, len(b.Cycles))
-		for i, c := range b.Cycles {
-			c.ProjectID, c.CreatedBy = "", ""
-			cycles[i] = c
-		}
-		b.Cycles = cycles
 		view := toIssueBriefView(b)
 		out.Kind, out.Brief = "issue", &view
 		return out

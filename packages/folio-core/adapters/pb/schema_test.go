@@ -16,15 +16,12 @@ func TestSchemaKeepsTheRelationsTheRepositoriesRead(t *testing.T) {
 
 	for _, want := range []struct{ collection, field string }{
 		{pb.ColPlans, "issue"},
-		{pb.ColCycles, "issue"},
-		{pb.ColCycles, "map"},
 		{pb.ColInterviews, "issue"},
 		{pb.ColInterviews, "project"},
 		{pb.ColInterviewEvents, "interview"},
 		{pb.ColInterviewEvents, "project"},
 		{pb.ColEntries, "issue"},
 		{pb.ColEntries, "plan"},
-		{pb.ColEntries, "cycle"},
 		{pb.ColIssues, "plan"},
 		{pb.ColIssues, "resolution"},
 		{pb.ColIssues, "resolution_entry"},

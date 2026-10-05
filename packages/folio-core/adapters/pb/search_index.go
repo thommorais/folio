@@ -184,18 +184,6 @@ var sources = []indexed{
 		Tags: noTags,
 	},
 	{
-		Collection: ColCycles,
-		Kind:       quote(domain.SearchKindCycle),
-		// The ordinal is what names a cycle, and the index is the only place
-		// that can read it at write time, so it is baked into the title.
-		Title: `'Cycle ' || {a}.ordinal || ' resolution'`,
-		Body:  `{a}.resolution`,
-		Slug:  noSlug,
-		Tags:  noTags,
-		// A cycle is only searchable once it has closed with a resolution.
-		Where: `{a}.resolution != ''`,
-	},
-	{
 		Collection: ColKnowledge,
 		Kind:       quote(domain.SearchKindKnowledge),
 		Title:      `{a}.title`,

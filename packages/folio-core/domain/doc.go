@@ -38,7 +38,6 @@ const (
 	SearchKindPlan     SearchKind = "plan"
 	SearchKindTicket   SearchKind = "ticket"
 	SearchKindWorkLog  SearchKind = "worklog"
-	SearchKindCycle    SearchKind = "resolution"
 	SearchKindDecision SearchKind = "decision"
 	// SearchKindKnowledge is the one kind not fenced by a project: a note
 	// answers any caller's search.

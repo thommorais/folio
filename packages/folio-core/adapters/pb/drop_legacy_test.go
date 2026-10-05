@@ -12,6 +12,7 @@ import (
 const (
 	legacyTickets = "journ_tickets"
 	legacyJournal = "journ_journal"
+	legacyCycles  = "journ_cycles"
 )
 
 // seedLegacy recreates enough of the retired schema to stand in for a database
@@ -117,7 +118,7 @@ func TestRegisterLeavesTheLiveCollectionsAlone(t *testing.T) {
 
 	for _, name := range []string{
 		pb.ColIssues, pb.ColEntries, pb.ColLinks, pb.ColTags,
-		pb.ColIssueTags, pb.ColEntryTags, pb.ColPlans, pb.ColCycles,
+		pb.ColIssueTags, pb.ColEntryTags, pb.ColPlans,
 		pb.ColProjects, pb.ColDomains, pb.ColClients, pb.ColMembers,
 	} {
 		if _, err := s.app.FindCollectionByNameOrId(name); err != nil {
@@ -135,5 +136,55 @@ func TestRegisterIsIdempotentOnADatabaseWithNoLegacyCollections(t *testing.T) {
 		if err := pb.Register(s.app); err != nil {
 			t.Fatalf("second run failed: %v", err)
 		}
+	}
+}
+
+func TestRegisterDropsCyclesAndKeepsTheLogsThatPointedAtThem(t *testing.T) {
+	s := setup(t)
+
+	issues, err := s.app.FindCollectionByNameOrId(pb.ColIssues)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cycles := seedLegacy(t, s.app, legacyCycles)
+	cycles.Fields.Add(&core.RelationField{Name: "issue", CollectionId: issues.Id, MaxSelect: 1})
+	if err := s.app.Save(cycles); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := s.app.FindCollectionByNameOrId(pb.ColEntries)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries.Fields.Add(&core.RelationField{Name: "cycle", CollectionId: cycles.Id, MaxSelect: 1})
+	if err := s.app.Save(entries); err != nil {
+		t.Fatal(err)
+	}
+
+	round := newRecord(t, s.app, legacyCycles, map[string]any{"project": s.project.Id, "title": "round 1"})
+	log := newRecord(t, s.app, pb.ColEntries, map[string]any{
+		"domain": s.domain.Id, "project": s.project.Id, "kind": "log",
+		"issue": s.ticket.Id, "cycle": round.Id, "body": "written during round 1",
+	})
+
+	if err := pb.Register(s.app); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.app.FindCollectionByNameOrId(legacyCycles); err == nil {
+		t.Error("journ_cycles survived the drop")
+	}
+	entries, err = s.app.FindCollectionByNameOrId(pb.ColEntries)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entries.Fields.GetByName("cycle") != nil {
+		t.Error("journ_entries still has a cycle field")
+	}
+	kept, err := s.app.FindRecordById(pb.ColEntries, log.Id)
+	if err != nil {
+		t.Fatalf("the log was lost: %v", err)
+	}
+	if kept.GetString("issue") != s.ticket.Id || kept.GetString("body") != "written during round 1" {
+		t.Errorf("log = issue %q body %q, want it kept on its ticket", kept.GetString("issue"), kept.GetString("body"))
 	}
 }

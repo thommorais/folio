@@ -32,8 +32,8 @@ func Register(app core.App) error {
 	if err := ensureMembers(app); err != nil {
 		return fmt.Errorf("members: %w", err)
 	}
-	// Plans come before issues, cycles before entries: each carries a
-	// relation to the one above it, so the target has to exist first.
+	// Plans come before issues: issues carry a relation to the plan above
+	// them, so the target has to exist first.
 	if err := ensurePlans(app); err != nil {
 		return fmt.Errorf("plans: %w", err)
 	}
@@ -48,12 +48,6 @@ func Register(app core.App) error {
 	}
 	if err := ensureShares(app); err != nil {
 		return fmt.Errorf("shares: %w", err)
-	}
-	if err := ensureCycles(app); err != nil {
-		return fmt.Errorf("cycles: %w", err)
-	}
-	if err := ensureCycleMap(app); err != nil {
-		return fmt.Errorf("cycle map: %w", err)
 	}
 	if err := ensureInterviews(app); err != nil {
 		return fmt.Errorf("interviews: %w", err)
@@ -93,6 +87,10 @@ func Register(app core.App) error {
 	}
 	if err := ensureProjectGrants(app); err != nil {
 		return fmt.Errorf("project grants: %w", err)
+	}
+	// Before dropLegacy: a legacy ticket relation on cycles would block that drop.
+	if err := dropCycles(app); err != nil {
+		return fmt.Errorf("drop cycles: %w", err)
 	}
 	// Last of the data steps: it refuses unless every legacy row was copied.
 	if err := dropLegacy(app); err != nil {

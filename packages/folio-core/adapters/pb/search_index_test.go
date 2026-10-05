@@ -61,10 +61,6 @@ func TestIndexCoversEveryKind(t *testing.T) {
 		"domain": s.domain.Id, "project": s.project.Id, "kind": "log",
 		"body": "moved the realtime handler",
 	})
-	cycle := newRecord(t, s.app, pb.ColCycles, map[string]any{
-		"project": s.project.Id, "issue": s.ticket.Id, "ordinal": 2,
-		"phase": "act", "resolution": "realtime settled",
-	})
 	decision := newRecord(t, s.app, pb.ColEntries, map[string]any{
 		"domain": s.domain.Id, "project": s.project.Id, "kind": "resolution",
 		"issue": s.ticket.Id, "body": "realtime over polling",
@@ -81,7 +77,6 @@ func TestIndexCoversEveryKind(t *testing.T) {
 		{"todo", todo.Id, domain.SearchKindTodo},
 		{"doc", doc.Id, domain.SearchKindDoc},
 		{"work log", log.Id, domain.SearchKindWorkLog},
-		{"cycle resolution", cycle.Id, domain.SearchKindCycle},
 		{"decision", decision.Id, domain.SearchKindDecision},
 	} {
 		t.Run(want.name, func(t *testing.T) {
@@ -97,18 +92,13 @@ func TestIndexCoversEveryKind(t *testing.T) {
 }
 
 // A log has no title, and a hit with an empty one is unreadable in a list.
-func TestWorkLogGetsATitleAndACycleKeepsItsOrdinal(t *testing.T) {
+func TestWorkLogGetsATitle(t *testing.T) {
 	s := setup(t)
 
 	log := newRecord(t, s.app, pb.ColEntries, map[string]any{
 		"domain": s.domain.Id, "project": s.project.Id, "kind": "log",
 		"body": "rewrote the pagination",
 	})
-	cycle := newRecord(t, s.app, pb.ColCycles, map[string]any{
-		"project": s.project.Id, "issue": s.ticket.Id, "ordinal": 3,
-		"phase": "act", "resolution": "pagination settled",
-	})
-
 	decision := newRecord(t, s.app, pb.ColEntries, map[string]any{
 		"domain": s.domain.Id, "project": s.project.Id, "kind": "resolution",
 		"issue": s.ticket.Id, "body": "cursor pagination",
@@ -121,35 +111,6 @@ func TestWorkLogGetsATitleAndACycleKeepsItsOrdinal(t *testing.T) {
 	}
 	if hit, ok := find(hits, decision.Id); !ok || hit.Title != "Resolution" {
 		t.Errorf("decision title = %q (found %v), want %q", hit.Title, ok, "Resolution")
-	}
-	if hit, ok := find(hits, cycle.Id); !ok || hit.Title != "Cycle 3 resolution" {
-		t.Errorf("cycle title = %q (found %v), want %q", hit.Title, ok, "Cycle 3 resolution")
-	}
-}
-
-// A cycle is only searchable once it has closed, and closing one has to add it
-// to the index that the insert trigger skipped.
-func TestCycleEntersTheIndexOnlyOnceResolved(t *testing.T) {
-	s := setup(t)
-
-	cycle := newRecord(t, s.app, pb.ColCycles, map[string]any{
-		"project": s.project.Id, "issue": s.ticket.Id, "ordinal": 1, "phase": "do",
-	})
-
-	// Searching the title rather than the body: an unresolved cycle has no
-	// resolution text, so a body term would report nothing either way and the
-	// assertion would hold even if the row had been indexed.
-	if hits := search(t, s.app, s.project.Id, domain.SearchQuery{Text: "cycle resolution"}); len(hits) != 0 {
-		t.Fatalf("an unresolved cycle is indexed: %v", ids(hits))
-	}
-
-	cycle.Set("resolution", "throughput doubled")
-	if err := s.app.Save(cycle); err != nil {
-		t.Fatal(err)
-	}
-
-	if _, ok := find(search(t, s.app, s.project.Id, domain.SearchQuery{Text: "throughput"}), cycle.Id); !ok {
-		t.Error("resolving a cycle did not index it")
 	}
 }
 
