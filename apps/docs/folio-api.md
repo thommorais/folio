@@ -61,8 +61,8 @@ curl -X POST localhost:8090/api/folio/projects/search-rewrite/members \
 ## Tickets
 
 A ticket is a unit of work under a project: a bug, a feature, an
-investigation. Plans, todos, journal and docs each carry an optional `ticket_id`,
-so the same four kinds of record hang off a ticket or sit loose under the
+investigation. Plans, journal and docs each carry an optional `ticket_id`,
+so the same three kinds of record hang off a ticket or sit loose under the
 project.
 
 | Method | Path | Role |
@@ -81,11 +81,11 @@ Status: `open`, `in_progress`, `blocked`, `closed`, `cancelled`. Priority:
 `low`, `medium`, `high`.
 
 The slug is derived from the title when omitted, and is unique per project.
-Every read reports `progress`, counted from the ticket's todos the same way a
+Every read reports `progress`, counted from the ticket's children the same way a
 plan's is. `external_ref` names the same work in another tracker.
 
 A closed ticket reopens; a cancelled one does not. Deleting a ticket detaches
-its plans, todos, journal and docs rather than deleting them: they fall back to
+its plans, journal and docs rather than deleting them: they fall back to
 the project.
 
 ```bash
@@ -99,7 +99,7 @@ curl -X PATCH localhost:8090/api/folio/tickets/$ID -H "Authorization: $TOKEN" \
 ```
 
 `brief` returns the ticket with everything filed under it in one response:
-`ticket`, `plans`, `todos`, `journal`, `docs`. Todos come back open first, so the
+`ticket`, `children`, `plans`, `journal`, `docs`. Children come back open first, so the
 next step is the first row. Journal entries are capped at the 10 most recent; `recent_journal`
 overrides that. Empty collections are `[]`, never `null`.
 
@@ -120,47 +120,20 @@ reference cannot pull a record across a project boundary.
 | PATCH | `/plans/{plan}` | editor |
 | DELETE | `/plans/{plan}` | editor |
 
-A plan carries its todos in the same call, and every read reports `progress`
-(cancelled todos excluded). Deleting a plan detaches its todos. A plan filed
-under a ticket passes its `ticket_id` down to the todos created with it, so
+A plan carries its tickets in the same call, under `issues`, and every read
+reports `progress` (cancelled tickets excluded). Deleting a plan detaches its
+tickets. A plan filed under a ticket passes its `ticket_id` down to the tickets
+created with it, so
 the ticket's progress counts work planned under it.
 
 ```bash
 curl -X POST localhost:8090/api/folio/projects/search-rewrite/plans \
   -H "Authorization: $TOKEN" -d '{
     "title":"Ship full text search","status":"active",
-    "todos":[{"title":"design the index"},{"title":"write the adapter","priority":"high"}]}'
+    "issues":[{"title":"design the index"},{"title":"write the adapter","priority":"high"}]}'
 ```
 
 Status: `draft`, `active`, `done`, `abandoned`.
-
-## Todos
-
-| Method | Path | Role |
-| --- | --- | --- |
-| GET | `/projects/{project}/todos` | member |
-| POST | `/projects/{project}/todos` | editor |
-| GET | `/todos/{todo}` | member |
-| PATCH | `/todos/{todo}` | editor |
-| DELETE | `/todos/{todo}` | editor |
-
-Filters: `plan_id`, `ticket_id`, `status`, `priority`, `tags`, `q`, `limit`,
-`offset`.
-Status: `pending`, `in_progress`, `done`, `blocked`, `cancelled`. Priority:
-`low`, `medium`, `high`.
-
-POST takes one todo, or a batch under `items`. `blocked` is derived from
-`depends_on`: true while any dependency is still open. A cancelled todo cannot
-be reopened.
-
-```bash
-curl -X POST localhost:8090/api/folio/projects/search-rewrite/todos \
-  -H "Authorization: $TOKEN" \
-  -d '{"items":[{"title":"write the docs"},{"title":"deploy"}]}'
-
-curl -X PATCH localhost:8090/api/folio/todos/$ID -H "Authorization: $TOKEN" \
-  -d '{"status":"done"}'
-```
 
 ## Logs
 
@@ -203,7 +176,7 @@ curl -X POST localhost:8090/api/folio/journal/$ID/append -H "Authorization: $TOK
 ```
 
 Filters: `q` (title and body), `branch`, `external_ref`, `ticket_id`,
-`plan_id`, `todo_id`, `tags`, `since`, `until` (RFC 3339), `limit`, `offset`.
+`plan_id`, `tags`, `since`, `until` (RFC 3339), `limit`, `offset`.
 Newest first.
 
 `created_at` and `updated_at` come from the server clock, never the caller.
@@ -251,7 +224,7 @@ per-domain tag vocabulary the other resources use.
 `GET /projects/{project}/search?q=FTS5&kind=doc,log&tags=&limit=&offset=`
 `GET /search?q=FTS5&kind=&tags=&limit=&offset=`
 
-Spans `log`, `doc`, `todo`, `plan`, `ticket`, `resolution` and `knowledge`;
+Spans `log`, `doc`, `plan`, `ticket`, `resolution` and `knowledge`;
 omit `kind` for all of them. Hits match on title and body, so a decision
 recorded weeks ago is findable by a phrase from it.
 
@@ -289,7 +262,7 @@ carries the `token`.
 
 The link itself is `GET /api/share/{token}`, outside `/api/folio` and with no
 `Authorization` header. It answers `kind` (`issue` or `plan`), `label`, and
-either `brief` (the ticket brief) or `plan` plus `todos`. Account and project
+either `brief` (the ticket brief) or `plan` plus `tickets`. Account and project
 IDs are blanked. An unknown and a revoked token both get 404.
 
 ```bash

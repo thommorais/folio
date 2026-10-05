@@ -1,6 +1,6 @@
 # folio-core
 
-The folio domain: projects, tickets, plans, todos, logs and docs for a code
+The folio domain: projects, tickets, plans, logs and docs for a code
 agent to
 write to and search. Hexagonal, so the same use cases back every client.
 
@@ -21,8 +21,8 @@ wire.go            assembles the whole thing
 A **project** is the unit of tenancy and has many **members**, each an owner,
 editor or viewer. A project always keeps at least one owner.
 
-A **plan** is the agent's stated intent for a piece of work. A **todo** is a
-step, optionally under a plan. Deleting a plan detaches its todos rather than
+A **plan** is the agent's stated intent for a piece of work. Its steps are
+tickets filed under it. Deleting a plan detaches its tickets rather than
 destroying them.
 
 A **log entry** documents a piece of work: what was built, how, where it
@@ -36,11 +36,11 @@ it, and the project it may name is a label rather than a fence. That is why
 `KnowledgeUseCase` takes no project and `KnowledgeService` holds no membership
 check beyond one on an attached project.
 
-A **ticket** is a unit of work carrying its own plans, todos, logs and docs.
-Each of those four holds an optional ticket, so a record either hangs off a
+A **ticket** is a unit of work carrying its own plans, child tickets, logs and docs.
+Plans, logs and docs each hold an optional ticket, so a record either hangs off a
 ticket or sits directly under the project; a ticket in another project is
 refused, so the reference cannot cross a tenancy boundary. A ticket's
-progress counts its todos, and deleting one detaches its contents. **Search**
+progress counts its child tickets, and deleting one detaches its contents. **Search**
 spans every kind, knowledge included.
 
 ## Adding a client
@@ -61,7 +61,7 @@ permission check by forgetting one.
 - A non-member gets `ErrNotFound`, not `ErrForbidden`: confirming a project
   exists is itself a leak.
 - `Blocked` and `Progress` are derived on read, never persisted.
-- Cancelled todos leave the progress denominator and cannot be reopened.
+- Cancelled tickets leave the progress denominator and cannot be reopened.
 - Log dates come from the server clock; an edit moves `UpdatedAt` and never
   `CreatedAt`.
 - Batch writes are partial: a rejected item is reported by index, the rest go

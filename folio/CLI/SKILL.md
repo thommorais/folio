@@ -79,7 +79,7 @@ stdin for `worklog write -`, `ticket resolve --detail -`,
 
 ## Tickets are the one unit of work
 
-There is no separate todo: a small step is a ticket. A ticket sits under
+A small step is a ticket. A ticket sits under
 another with `--parent <id>`, and is a step of a plan with `--plan <id>` on
 `ticket create` or `ticket update`. `--due` takes an RFC 3339 date.
 `ticket list --parent <id>` and `ticket list --plan <id>` list the children and
