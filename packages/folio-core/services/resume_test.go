@@ -88,7 +88,7 @@ func TestResumeListsOpenChildrenAndCountsTheRest(t *testing.T) {
 		title  string
 		status domain.IssueStatus
 	}{{"Coverage", domain.IssueOpen}, {"Icons", domain.IssueDone}, {"Palette", domain.IssueInProgress}, {"Dropped", domain.IssueCancelled}} {
-		child, err := f.issueSv.CreateIssue(ctx, f.owner, ports.CreateIssueInput{ProjectID: f.project, Kind: domain.IssueTodo, Title: c.title, ParentID: work.ID})
+		child, err := f.issueSv.CreateIssue(ctx, f.owner, ports.CreateIssueInput{ProjectID: f.project, Kind: domain.IssueTicket, Title: c.title, ParentID: work.ID})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -135,7 +135,7 @@ func TestResumeLeavesArchivedChildrenOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, title := range []string{"Coverage", "Shelved"} {
-		child, err := f.issueSv.CreateIssue(ctx, f.owner, ports.CreateIssueInput{ProjectID: f.project, Kind: domain.IssueTodo, Title: title, ParentID: work.ID})
+		child, err := f.issueSv.CreateIssue(ctx, f.owner, ports.CreateIssueInput{ProjectID: f.project, Kind: domain.IssueTicket, Title: title, ParentID: work.ID})
 		if err != nil {
 			t.Fatal(err)
 		}

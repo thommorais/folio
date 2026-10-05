@@ -6,7 +6,6 @@ type IssueKind string
 
 const (
 	IssueTicket IssueKind = "ticket"
-	IssueTodo   IssueKind = "todo"
 )
 
 type Priority string

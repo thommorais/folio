@@ -66,8 +66,8 @@ func TestSeedWritesTheDemoAndReruns(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if step.Kind != domain.IssueTodo || step.ParentID != work.ID {
-			t.Errorf("%s is build work: want a todo under the work ticket, got kind %s under %s", slug, step.Kind, step.ParentID)
+		if step.Kind != domain.IssueTicket || step.ParentID != work.ID {
+			t.Errorf("%s is build work: want a ticket under the work ticket, got kind %s under %s", slug, step.Kind, step.ParentID)
 		}
 	}
 }
@@ -159,7 +159,7 @@ func TestScenariosCoverEverySituation(t *testing.T) {
 
 	t.Run("archived records leave the default view", func(t *testing.T) {
 		live, archived := s.titles(domain.ArchiveLive), s.titles(domain.ArchiveOnly)
-		for _, title := range []string{"Archived ticket with todos under it", "Archived decision", "Archived loose todo"} {
+		for _, title := range []string{"Archived ticket with tickets under it", "Archived decision", "Archived loose ticket"} {
 			if contains(live, title) || !contains(archived, title) {
 				t.Errorf("%q should be archived only", title)
 			}
@@ -181,7 +181,7 @@ func TestScenariosCoverEverySituation(t *testing.T) {
 			t.Fatal(err)
 		}
 		if len(brief.Children) != 3 {
-			t.Errorf("sub-ticket children = %d, want 2 tickets and a todo", len(brief.Children))
+			t.Errorf("sub-ticket children = %d, want 3 tickets", len(brief.Children))
 		}
 		if got := s.issue("grandchild-ticket"); got.ParentID != s.issue("sub-ticket-open").ID {
 			t.Errorf("the grandchild sits under %q", got.ParentID)
@@ -191,11 +191,11 @@ func TestScenariosCoverEverySituation(t *testing.T) {
 		}
 	})
 
-	t.Run("loose and nested todos", func(t *testing.T) {
+	t.Run("loose and nested tickets", func(t *testing.T) {
 		live := s.titles(domain.ArchiveLive)
-		for _, title := range []string{"Loose todo", "Loose todo with nested todos", "Nested todo, open", "Todo blocked by another todo", "Todo in a plan with a parent todo as well"} {
+		for _, title := range []string{"Loose ticket", "Loose ticket with nested tickets", "Nested ticket, open", "Ticket blocked by a loose ticket", "Ticket in a plan with a parent ticket as well"} {
 			if !contains(live, title) {
-				t.Errorf("todo %q is missing", title)
+				t.Errorf("ticket %q is missing", title)
 			}
 		}
 	})

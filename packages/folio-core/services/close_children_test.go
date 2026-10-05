@@ -32,7 +32,7 @@ func (f *ticketFixture) setStatus(t *testing.T, id domain.IssueID, status domain
 func (f *ticketFixture) todoUnder(t *testing.T, parent domain.IssueID, title string) domain.Issue {
 	t.Helper()
 	issue, err := f.issueSvc.CreateIssue(t.Context(), f.owner, ports.CreateIssueInput{
-		ProjectID: f.project, Kind: domain.IssueTodo, Title: title, ParentID: parent,
+		ProjectID: f.project, Kind: domain.IssueTicket, Title: title, ParentID: parent,
 	})
 	if err != nil {
 		t.Fatal(err)

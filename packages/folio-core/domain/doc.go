@@ -34,7 +34,6 @@ type SearchKind string
 const (
 	SearchKindJournal  SearchKind = "journal"
 	SearchKindDoc      SearchKind = "doc"
-	SearchKindTodo     SearchKind = "todo"
 	SearchKindPlan     SearchKind = "plan"
 	SearchKindTicket   SearchKind = "ticket"
 	SearchKindWorkLog  SearchKind = "worklog"
@@ -58,7 +57,7 @@ type SearchHit struct {
 	ClientSlug  string
 	DomainSlug  string
 	// Slug addresses the record in its own routes. Empty for kinds that have
-	// none, such as todos and plans.
+	// none, such as plans.
 	Slug      string
 	Title     string
 	Snippet   string

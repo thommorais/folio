@@ -48,7 +48,7 @@ func seedScenarios(ctx context.Context, uc SeedUseCases, actor ports.Actor, repo
 	s.hierarchy()
 	s.wayfinder()
 	s.plans()
-	s.todos()
+	s.looseTickets()
 	s.entries()
 
 	return s.err
@@ -65,11 +65,6 @@ func (s *scenarioSeed) ticket(in ports.CreateIssueInput) domain.Issue {
 	return s.issue(in)
 }
 
-func (s *scenarioSeed) todo(in ports.CreateIssueInput) domain.Issue {
-	in.Kind = domain.IssueTodo
-	return s.issue(in)
-}
-
 func (s *scenarioSeed) issue(in ports.CreateIssueInput) domain.Issue {
 	if s.err != nil {
 		return domain.Issue{}
@@ -80,11 +75,7 @@ func (s *scenarioSeed) issue(in ports.CreateIssueInput) domain.Issue {
 		s.fail(in.Title, err)
 		return domain.Issue{}
 	}
-	if in.Kind == domain.IssueTicket {
-		s.report.Tickets++
-	} else {
-		s.report.Todos++
-	}
+	s.report.Tickets++
 	return created
 }
 
@@ -149,9 +140,8 @@ func (s *scenarioSeed) plan(in ports.CreatePlanInput) domain.Plan {
 		return domain.Plan{}
 	}
 	in.ProjectID = s.project
-	for i := range in.Todos {
-		in.Todos[i].ProjectID = s.project
-		in.Todos[i].Kind = domain.IssueTodo
+	for i := range in.Tickets {
+		in.Tickets[i].ProjectID = s.project
 	}
 	created, err := s.uc.Plans.CreatePlan(s.ctx, s.actor, in)
 	if err != nil {
@@ -159,14 +149,14 @@ func (s *scenarioSeed) plan(in ports.CreatePlanInput) domain.Plan {
 		return domain.Plan{}
 	}
 	s.report.Plans++
-	s.report.Todos += len(in.Todos)
+	s.report.Tickets += len(in.Tickets)
 	return created
 }
 
 func (s *scenarioSeed) plainTickets() {
 	s.ticket(ports.CreateIssueInput{
 		Slug: "open-ticket-with-nothing-under-it", Title: "Open ticket with nothing under it",
-		Body: "Situation: the emptiest ticket. No children, no plans, no todos, no logs.",
+		Body: "Situation: the emptiest ticket. No children, no plans, no logs.",
 	})
 	s.ticket(ports.CreateIssueInput{
 		Slug: "ticket-with-every-field-set", Title: "Ticket with every field set",
@@ -198,11 +188,11 @@ func (s *scenarioSeed) plainTickets() {
 	})
 
 	archived := s.ticket(ports.CreateIssueInput{
-		Slug: "archived-ticket", Title: "Archived ticket with todos under it",
-		Body: "Situation: archived. Open the Archived filter to find it. Its todos hang under it and must not appear on the todos page.",
+		Slug: "archived-ticket", Title: "Archived ticket with tickets under it",
+		Body: "Situation: archived. Open the Archived filter to find it. Its children hang under it and must not appear in the default list.",
 	})
-	s.todo(ports.CreateIssueInput{Title: "Todo under an archived ticket", ParentID: archived.ID})
-	s.todo(ports.CreateIssueInput{Title: "Another todo under an archived ticket", ParentID: archived.ID, Status: domain.IssueDone})
+	s.ticket(ports.CreateIssueInput{Title: "Ticket under an archived ticket", ParentID: archived.ID})
+	s.ticket(ports.CreateIssueInput{Title: "Another ticket under an archived ticket", ParentID: archived.ID, Status: domain.IssueDone})
 	s.archive(archived)
 }
 
@@ -241,7 +231,7 @@ func (s *scenarioSeed) hierarchy() {
 	first := s.ticket(ports.CreateIssueInput{Slug: "sub-ticket-open", Title: "Sub-ticket, open", ParentID: parent.ID})
 	s.ticket(ports.CreateIssueInput{Slug: "sub-ticket-done", Title: "Sub-ticket, done", ParentID: parent.ID, Status: domain.IssueDone})
 	s.ticket(ports.CreateIssueInput{Slug: "grandchild-ticket", Title: "Grandchild ticket", ParentID: first.ID})
-	s.todo(ports.CreateIssueInput{Title: "Todo filed directly under the parent ticket", ParentID: parent.ID})
+	s.ticket(ports.CreateIssueInput{Title: "Ticket filed directly under the parent ticket", ParentID: parent.ID})
 }
 
 func (s *scenarioSeed) wayfinder() {
@@ -298,8 +288,8 @@ func (s *scenarioSeed) wayfinder() {
 		Body: "Situation: archived while open. It must not hold the map open.",
 	})
 	s.archive(gone)
-	s.todo(ports.CreateIssueInput{Title: "Build step under the work ticket", ParentID: work.ID, Status: domain.IssueInProgress})
-	s.todo(ports.CreateIssueInput{Title: "Build step waiting on the plan", ParentID: work.ID})
+	s.ticket(ports.CreateIssueInput{Title: "Build step under the work ticket", ParentID: work.ID, Status: domain.IssueInProgress})
+	s.ticket(ports.CreateIssueInput{Title: "Build step waiting on the plan", ParentID: work.ID})
 
 	empty := s.ticket(ports.CreateIssueInput{
 		Slug: "work-with-an-empty-map", Title: "Work with an empty map",
@@ -332,42 +322,42 @@ func (s *scenarioSeed) plans() {
 	host := s.ticket(ports.CreateIssueInput{
 		Slug: "ticket-with-a-plan", Title: "Ticket with a plan",
 		Status: domain.IssueInProgress,
-		Body:   "Situation: a plan filed under a ticket, with todos in every status.",
+		Body:   "Situation: a plan filed under a ticket, with steps in every status.",
 	})
 	mixed := s.plan(ports.CreatePlanInput{
-		IssueID: host.ID, Title: "Plan with todos in every status", Status: domain.PlanActive,
+		IssueID: host.ID, Title: "Plan with steps in every status", Status: domain.PlanActive,
 		Goal: "Situation: progress counts done against everything not cancelled.",
-		Todos: []ports.CreateIssueInput{
-			{Title: "Plan todo, done", Status: domain.IssueDone},
-			{Title: "Plan todo, in progress", Status: domain.IssueInProgress},
-			{Title: "Plan todo, open"},
-			{Title: "Plan todo, blocked by hand", Status: domain.IssueBlocked},
-			{Title: "Plan todo, cancelled", Status: domain.IssueCancelled},
+		Tickets: []ports.CreateIssueInput{
+			{Title: "Plan step, done", Status: domain.IssueDone},
+			{Title: "Plan step, in progress", Status: domain.IssueInProgress},
+			{Title: "Plan step, open"},
+			{Title: "Plan step, blocked by hand", Status: domain.IssueBlocked},
+			{Title: "Plan step, cancelled", Status: domain.IssueCancelled},
 		},
 	})
 	if s.err == nil {
-		todos, err := s.uc.Issues.ListIssues(s.ctx, s.actor, s.project, domain.IssueFilter{PlanID: mixed.ID})
+		steps, err := s.uc.Issues.ListIssues(s.ctx, s.actor, s.project, domain.IssueFilter{PlanID: mixed.ID})
 		if err != nil {
-			s.fail("plan todos", err)
-		} else if len(todos) > 0 {
-			s.todo(ports.CreateIssueInput{
-				Title: "Todo in a plan with a parent todo as well", PlanID: mixed.ID, ParentID: todos[0].ID,
+			s.fail("plan steps", err)
+		} else if len(steps) > 0 {
+			s.ticket(ports.CreateIssueInput{
+				Title: "Ticket in a plan with a parent ticket as well", PlanID: mixed.ID, ParentID: steps[0].ID,
 			})
 		}
 	}
 	s.log(ports.WriteEntryInput{PlanID: mixed.ID, Body: "A log written against the plan itself."})
 
 	s.plan(ports.CreatePlanInput{
-		Title: "Loose draft plan with no todos", Status: domain.PlanDraft,
+		Title: "Loose draft plan with no steps", Status: domain.PlanDraft,
 		Goal: "Situation: a plan under no ticket and holding nothing yet.",
 	})
 	s.plan(ports.CreatePlanInput{
-		Title: "Finished plan", Status: domain.PlanDone, Goal: "Situation: done, with every todo done.",
-		Todos: []ports.CreateIssueInput{{Title: "Finished plan step one", Status: domain.IssueDone}, {Title: "Finished plan step two", Status: domain.IssueDone}},
+		Title: "Finished plan", Status: domain.PlanDone, Goal: "Situation: done, with every step done.",
+		Tickets: []ports.CreateIssueInput{{Title: "Finished plan step one", Status: domain.IssueDone}, {Title: "Finished plan step two", Status: domain.IssueDone}},
 	})
 	s.plan(ports.CreatePlanInput{
-		Title: "Abandoned plan", Status: domain.PlanAbandoned, Goal: "Situation: abandoned with todos left open.",
-		Todos: []ports.CreateIssueInput{{Title: "Abandoned plan step"}},
+		Title: "Abandoned plan", Status: domain.PlanAbandoned, Goal: "Situation: abandoned with steps left open.",
+		Tickets: []ports.CreateIssueInput{{Title: "Abandoned plan step"}},
 	})
 
 	held, err := s.uc.Issues.GetIssueBySlug(s.ctx, s.actor, s.project, "second-map-with-open-decisions")
@@ -381,24 +371,24 @@ func (s *scenarioSeed) plans() {
 	})
 }
 
-func (s *scenarioSeed) todos() {
-	loose := s.todo(ports.CreateIssueInput{Title: "Loose todo", Body: "Situation: no ticket and no plan, so it is on the todos page."})
-	nested := s.todo(ports.CreateIssueInput{Title: "Loose todo with nested todos"})
-	child := s.todo(ports.CreateIssueInput{Title: "Nested todo, open", ParentID: nested.ID})
-	s.todo(ports.CreateIssueInput{Title: "Nested todo, done", ParentID: nested.ID, Status: domain.IssueDone})
-	s.todo(ports.CreateIssueInput{Title: "Todo nested two levels deep", ParentID: child.ID})
-	s.todo(ports.CreateIssueInput{
-		Title: "Todo blocked by another todo", DependsOn: []domain.IssueID{loose.ID},
-		Body: "Situation: derived blocked. The blocker is the first loose todo.",
+func (s *scenarioSeed) looseTickets() {
+	loose := s.ticket(ports.CreateIssueInput{Title: "Loose ticket", Body: "Situation: no parent and no plan."})
+	nested := s.ticket(ports.CreateIssueInput{Title: "Loose ticket with nested tickets"})
+	child := s.ticket(ports.CreateIssueInput{Title: "Nested ticket, open", ParentID: nested.ID})
+	s.ticket(ports.CreateIssueInput{Title: "Nested ticket, done", ParentID: nested.ID, Status: domain.IssueDone})
+	s.ticket(ports.CreateIssueInput{Title: "Ticket nested two levels deep", ParentID: child.ID})
+	s.ticket(ports.CreateIssueInput{
+		Title: "Ticket blocked by a loose ticket", DependsOn: []domain.IssueID{loose.ID},
+		Body: "Situation: derived blocked. The blocker is the first loose ticket.",
 	})
-	s.todo(ports.CreateIssueInput{Title: "Todo with the blocked status", Status: domain.IssueBlocked})
-	s.todo(ports.CreateIssueInput{Title: "Todo, in progress and assigned", Status: domain.IssueInProgress, Assignee: s.actor.UserID})
-	s.todo(ports.CreateIssueInput{Title: "Todo, done", Status: domain.IssueDone})
-	s.todo(ports.CreateIssueInput{Title: "Todo, cancelled", Status: domain.IssueCancelled, Body: "Situation: cancelled, so its status is locked."})
-	s.todo(ports.CreateIssueInput{Title: "Todo, overdue and sized", DueDate: new(overdue), Size: domain.SizeM, Priority: domain.PriorityHigh})
-	gone := s.todo(ports.CreateIssueInput{Title: "Archived loose todo", Body: "Situation: archived, so it only shows under the Archived filter."})
+	s.ticket(ports.CreateIssueInput{Title: "Loose ticket with the blocked status", Status: domain.IssueBlocked})
+	s.ticket(ports.CreateIssueInput{Title: "Loose ticket, in progress and assigned", Status: domain.IssueInProgress, Assignee: s.actor.UserID})
+	s.ticket(ports.CreateIssueInput{Title: "Loose ticket, done", Status: domain.IssueDone})
+	s.ticket(ports.CreateIssueInput{Title: "Loose ticket, cancelled", Status: domain.IssueCancelled, Body: "Situation: cancelled, so its status is locked."})
+	s.ticket(ports.CreateIssueInput{Title: "Loose ticket, overdue and sized", DueDate: new(overdue), Size: domain.SizeM, Priority: domain.PriorityHigh})
+	gone := s.ticket(ports.CreateIssueInput{Title: "Archived loose ticket", Body: "Situation: archived, so it only shows under the Archived filter."})
 	s.archive(gone)
-	s.log(ports.WriteEntryInput{IssueID: nested.ID, Body: "A work log written against a todo."})
+	s.log(ports.WriteEntryInput{IssueID: nested.ID, Body: "A work log written against a nested ticket."})
 }
 
 func (s *scenarioSeed) entries() {
@@ -424,6 +414,6 @@ func (s *scenarioSeed) entries() {
 	})
 	write(ports.WriteEntryInput{
 		Kind: domain.EntryDoc, Slug: "how-the-scenarios-are-organised", Title: "How the scenarios are organised",
-		Body: "Every record here opens with a Situation line. Tickets are grouped by what they exercise: plain states, logs, hierarchy, wayfinder maps, plans and todos.",
+		Body: "Every record here opens with a Situation line. Tickets are grouped by what they exercise: plain states, logs, hierarchy, wayfinder maps, plans and loose tickets.",
 	})
 }

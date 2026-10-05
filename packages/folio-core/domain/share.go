@@ -18,5 +18,5 @@ type SharedItem struct {
 	Share Share
 	Brief *IssueBrief
 	Plan  *Plan
-	Todos []Issue
+	Tickets []Issue
 }

@@ -70,7 +70,7 @@ type CreatePlanInput struct {
 	Goal      string
 	Status    domain.PlanStatus
 	Tags      []string
-	Todos     []CreateIssueInput
+	Tickets   []CreateIssueInput
 }
 
 type UpdatePlanInput struct {

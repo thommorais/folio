@@ -33,7 +33,7 @@ func TestIssueRoundTrip(t *testing.T) {
 
 	due := s.ticket.GetDateTime("created").Time()
 	created, err := repo.Create(t.Context(), domain.Issue{
-		Kind:      domain.IssueTodo,
+		Kind:      domain.IssueTicket,
 		ProjectID: domain.ProjectID(s.project.Id),
 		Slug:      "write-tests",
 		Title:     "Write tests",
@@ -53,8 +53,8 @@ func TestIssueRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Kind != domain.IssueTodo {
-		t.Errorf("kind = %q, want todo", got.Kind)
+	if got.Kind != domain.IssueTicket {
+		t.Errorf("kind = %q, want ticket", got.Kind)
 	}
 	if got.Size != domain.SizeM {
 		t.Errorf("size = %d, want 3", got.Size)
@@ -70,37 +70,12 @@ func TestIssueRoundTrip(t *testing.T) {
 	}
 }
 
-func TestTicketsAndTodosShareOneCollection(t *testing.T) {
-	s := setup(t)
-	repo := pb.NewIssueRepository(s.app)
-
-	newIssue(t, s, domain.IssueTicket, "a-ticket")
-	newIssue(t, s, domain.IssueTodo, "a-todo")
-
-	all, err := repo.List(t.Context(), domain.ProjectID(s.project.Id), domain.IssueFilter{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	// The fixture seeds one ticket of its own.
-	if len(all) != 3 {
-		t.Fatalf("listed %d issues, want 3", len(all))
-	}
-
-	todos, err := repo.List(t.Context(), domain.ProjectID(s.project.Id), domain.IssueFilter{Kind: domain.IssueTodo})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(todos) != 1 || todos[0].Kind != domain.IssueTodo {
-		t.Errorf("kind filter returned %d rows, want 1 todo", len(todos))
-	}
-}
-
-func TestLinksAcrossKinds(t *testing.T) {
+func TestLinksJoinChildToParent(t *testing.T) {
 	s := setup(t)
 	repo := pb.NewIssueRepository(s.app)
 
 	ticket := newIssue(t, s, domain.IssueTicket, "parent-ticket")
-	todo := newIssue(t, s, domain.IssueTodo, "child-todo")
+	todo := newIssue(t, s, domain.IssueTicket, "child-todo")
 
 	if err := repo.Link(t.Context(), todo.ID, ticket.ID, domain.LinkParent); err != nil {
 		t.Fatal(err)
@@ -266,8 +241,8 @@ func TestArchivedFlagRoundTripsAndFiltersTheListing(t *testing.T) {
 	repo := pb.NewIssueRepository(s.app)
 	project := domain.ProjectID(s.project.Id)
 
-	live := newIssue(t, s, domain.IssueTodo, "live-one")
-	shelved := newIssue(t, s, domain.IssueTodo, "shelved-one")
+	live := newIssue(t, s, domain.IssueTicket, "live-one")
+	shelved := newIssue(t, s, domain.IssueTicket, "shelved-one")
 
 	shelved.Archived = true
 	if _, err := repo.Update(t.Context(), shelved); err != nil {

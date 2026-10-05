@@ -50,7 +50,7 @@ func TestIndexCoversEveryKind(t *testing.T) {
 		"goal": "keep subscriptions alive", "status": "active",
 	})
 	todo := newRecord(t, s.app, pb.ColIssues, map[string]any{
-		"domain": s.domain.Id, "project": s.project.Id, "kind": "todo",
+		"domain": s.domain.Id, "project": s.project.Id, "kind": "ticket",
 		"slug": "wire-realtime", "title": "Wire realtime", "status": "open", "priority": "low",
 	})
 	doc := newRecord(t, s.app, pb.ColEntries, map[string]any{
@@ -74,7 +74,7 @@ func TestIndexCoversEveryKind(t *testing.T) {
 		kind domain.SearchKind
 	}{
 		{"plan", plan.Id, domain.SearchKindPlan},
-		{"todo", todo.Id, domain.SearchKindTodo},
+		{"todo", todo.Id, domain.SearchKindTicket},
 		{"doc", doc.Id, domain.SearchKindDoc},
 		{"work log", log.Id, domain.SearchKindWorkLog},
 		{"decision", decision.Id, domain.SearchKindDecision},
@@ -209,7 +209,7 @@ func TestExternalRefAndSlugFindTheRecord(t *testing.T) {
 	s := setup(t)
 
 	todo := newRecord(t, s.app, pb.ColIssues, map[string]any{
-		"domain": s.domain.Id, "project": s.project.Id, "kind": "todo",
+		"domain": s.domain.Id, "project": s.project.Id, "kind": "ticket",
 		"slug": "search-ranking-ignores-recency", "title": "Search ranking ignores recency",
 		"status": "open", "priority": "high", "external_ref": "FOLIO-31",
 	})
@@ -276,7 +276,7 @@ func TestKindAndTagFilters(t *testing.T) {
 		t.Fatal(err)
 	}
 	newRecord(t, s.app, pb.ColIssues, map[string]any{
-		"domain": s.domain.Id, "project": s.project.Id, "kind": "todo",
+		"domain": s.domain.Id, "project": s.project.Id, "kind": "ticket",
 		"slug": "indexing-todo", "title": "Indexing", "status": "open", "priority": "low",
 	})
 

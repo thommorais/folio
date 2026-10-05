@@ -3,7 +3,7 @@ package domain
 import "time"
 
 // PlanStatus tracks a plan through its life. A plan is the agent's stated
-// intent for a piece of work; the todos under it are the steps.
+// intent for a piece of work; the tickets under it are the steps.
 type PlanStatus string
 
 const (
@@ -32,11 +32,11 @@ type Plan struct {
 	CreatedAt time.Time
 	UpdatedAt time.Time
 
-	// Progress is derived from the plan's todos on read, never persisted.
+	// Progress is derived from the plan's tickets on read, never persisted.
 	Progress Progress
 }
 
-// Progress counts a plan's todos by completion, for clients that render a bar
+// Progress counts a plan's tickets by completion, for clients that render a bar
 // without fetching the whole list.
 type Progress struct {
 	Total int

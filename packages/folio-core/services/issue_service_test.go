@@ -1,6 +1,7 @@
 package services_test
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -63,7 +64,7 @@ func (f *issueFixture) create(t *testing.T, kind domain.IssueKind, title string)
 func TestTodoCanYieldATicket(t *testing.T) {
 	f := newIssueFixture(t)
 
-	todo := f.create(t, domain.IssueTodo, "Investigate the bug")
+	todo := f.create(t, domain.IssueTicket, "Investigate the bug")
 	ticket, err := f.svc.CreateIssue(t.Context(), f.owner, ports.CreateIssueInput{
 		ProjectID: f.project,
 		Kind:      domain.IssueTicket,
@@ -92,7 +93,7 @@ func TestTicketCanYieldATodo(t *testing.T) {
 
 	ticket := f.create(t, domain.IssueTicket, "Ship the feature")
 	todo, err := f.svc.CreateIssue(t.Context(), f.owner, ports.CreateIssueInput{
-		ProjectID: f.project, Kind: domain.IssueTodo, Title: "Write the migration", ParentID: ticket.ID,
+		ProjectID: f.project, Kind: domain.IssueTicket, Title: "Write the migration", ParentID: ticket.ID,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -105,7 +106,7 @@ func TestTicketCanYieldATodo(t *testing.T) {
 func TestBlockingAcrossKinds(t *testing.T) {
 	f := newIssueFixture(t)
 
-	blocker := f.create(t, domain.IssueTodo, "Blocker todo")
+	blocker := f.create(t, domain.IssueTicket, "Blocker todo")
 	blocked, err := f.svc.CreateIssue(t.Context(), f.owner, ports.CreateIssueInput{
 		ProjectID: f.project, Kind: domain.IssueTicket, Title: "Blocked ticket",
 		DependsOn: []domain.IssueID{blocker.ID},
@@ -196,7 +197,7 @@ func TestViewerCannotWrite(t *testing.T) {
 	f := newIssueFixture(t)
 
 	_, err := f.svc.CreateIssue(t.Context(), f.viewer, ports.CreateIssueInput{
-		ProjectID: f.project, Kind: domain.IssueTodo, Title: "Nope",
+		ProjectID: f.project, Kind: domain.IssueTicket, Title: "Nope",
 	})
 	if err == nil {
 		t.Error("a viewer should not create issues")
@@ -241,34 +242,12 @@ func TestSizeIsValidatedAndScored(t *testing.T) {
 	}
 }
 
-func TestKindFilterSeparatesTicketsAndTodos(t *testing.T) {
-	f := newIssueFixture(t)
-	f.create(t, domain.IssueTicket, "A ticket")
-	f.create(t, domain.IssueTodo, "A todo")
-
-	todos, err := f.svc.ListIssues(t.Context(), f.owner, f.project, domain.IssueFilter{Kind: domain.IssueTodo})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(todos) != 1 || todos[0].Kind != domain.IssueTodo {
-		t.Errorf("kind filter returned %d issues, want 1 todo", len(todos))
-	}
-
-	all, err := f.svc.ListIssues(t.Context(), f.owner, f.project, domain.IssueFilter{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(all) != 2 {
-		t.Errorf("unfiltered listing returned %d issues, want 2", len(all))
-	}
-}
-
 func TestSlugCollidesAcrossKinds(t *testing.T) {
 	f := newIssueFixture(t)
 	f.create(t, domain.IssueTicket, "Same name")
 
 	_, err := f.svc.CreateIssue(t.Context(), f.owner, ports.CreateIssueInput{
-		ProjectID: f.project, Kind: domain.IssueTodo, Title: "Same name",
+		ProjectID: f.project, Kind: domain.IssueTicket, Title: "Same name",
 	})
 	if err == nil {
 		t.Error("a todo must not reuse a ticket's slug: they now share one namespace")
@@ -279,9 +258,9 @@ func TestBatchKeepsGoodItems(t *testing.T) {
 	f := newIssueFixture(t)
 
 	result, err := f.svc.CreateIssues(t.Context(), f.owner, f.project, []ports.CreateIssueInput{
-		{Kind: domain.IssueTodo, Title: "Good one"},
-		{Kind: domain.IssueTodo, Title: "Bad size", Size: 7},
-		{Kind: domain.IssueTodo, Title: "Another good"},
+		{Kind: domain.IssueTicket, Title: "Good one"},
+		{Kind: domain.IssueTicket, Title: "Bad size", Size: 7},
+		{Kind: domain.IssueTicket, Title: "Another good"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -299,7 +278,7 @@ func TestDeleteDetachesRatherThanCascades(t *testing.T) {
 
 	parent := f.create(t, domain.IssueTicket, "Parent")
 	child, err := f.svc.CreateIssue(t.Context(), f.owner, ports.CreateIssueInput{
-		ProjectID: f.project, Kind: domain.IssueTodo, Title: "Child", ParentID: parent.ID,
+		ProjectID: f.project, Kind: domain.IssueTicket, Title: "Child", ParentID: parent.ID,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -390,7 +369,7 @@ func TestArchivedIssueIsStillReadableByID(t *testing.T) {
 
 func TestArchiveLeavesStatusAlone(t *testing.T) {
 	f := newIssueFixture(t)
-	issue := f.create(t, domain.IssueTodo, "Half done")
+	issue := f.create(t, domain.IssueTicket, "Half done")
 	if _, err := f.svc.UpdateIssue(t.Context(), f.owner, issue.ID, ports.UpdateIssueInput{Status: ptr(domain.IssueInProgress)}); err != nil {
 		t.Fatal(err)
 	}
@@ -411,13 +390,13 @@ func TestArchivedChildLeavesTheBrief(t *testing.T) {
 	f := newIssueFixture(t)
 	parent := f.create(t, domain.IssueTicket, "Parent")
 	kept, err := f.svc.CreateIssue(t.Context(), f.owner, ports.CreateIssueInput{
-		ProjectID: f.project, Kind: domain.IssueTodo, Title: "Kept", ParentID: parent.ID,
+		ProjectID: f.project, Kind: domain.IssueTicket, Title: "Kept", ParentID: parent.ID,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	shelved, err := f.svc.CreateIssue(t.Context(), f.owner, ports.CreateIssueInput{
-		ProjectID: f.project, Kind: domain.IssueTodo, Title: "Shelved", ParentID: parent.ID,
+		ProjectID: f.project, Kind: domain.IssueTicket, Title: "Shelved", ParentID: parent.ID,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -435,9 +414,9 @@ func TestArchivedChildLeavesTheBrief(t *testing.T) {
 
 func TestArchivedBlockerNoLongerBlocks(t *testing.T) {
 	f := newIssueFixture(t)
-	blocker := f.create(t, domain.IssueTodo, "Blocker")
+	blocker := f.create(t, domain.IssueTicket, "Blocker")
 	blocked, err := f.svc.CreateIssue(t.Context(), f.owner, ports.CreateIssueInput{
-		ProjectID: f.project, Kind: domain.IssueTodo, Title: "Blocked", DependsOn: []domain.IssueID{blocker.ID},
+		ProjectID: f.project, Kind: domain.IssueTicket, Title: "Blocked", DependsOn: []domain.IssueID{blocker.ID},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -480,7 +459,7 @@ func TestArchivedChildDoesNotCountTowardProgress(t *testing.T) {
 	parent := f.create(t, domain.IssueTicket, "Parent")
 	for _, title := range []string{"Done one", "Shelved one"} {
 		if _, err := f.svc.CreateIssue(t.Context(), f.owner, ports.CreateIssueInput{
-			ProjectID: f.project, Kind: domain.IssueTodo, Title: title, ParentID: parent.ID,
+			ProjectID: f.project, Kind: domain.IssueTicket, Title: title, ParentID: parent.ID,
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -503,5 +482,22 @@ func TestArchivedChildDoesNotCountTowardProgress(t *testing.T) {
 	}
 	if got.Progress.Total != 1 || got.Progress.Done != 1 {
 		t.Errorf("progress = %d/%d, want 1/1 with the archived child left out", got.Progress.Done, got.Progress.Total)
+	}
+}
+
+func TestAnIssueWithNoKindIsATicket(t *testing.T) {
+	f := newIssueFixture(t)
+
+	created, err := f.svc.CreateIssue(t.Context(), f.owner, ports.CreateIssueInput{ProjectID: f.project, Title: "No kind given"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.Kind != domain.IssueTicket {
+		t.Errorf("kind = %q, want ticket", created.Kind)
+	}
+
+	_, err = f.svc.CreateIssue(t.Context(), f.owner, ports.CreateIssueInput{ProjectID: f.project, Title: "Old kind", Kind: "todo"})
+	if !errors.Is(err, domain.ErrValidation) {
+		t.Errorf("a todo kind must be refused, got %v", err)
 	}
 }

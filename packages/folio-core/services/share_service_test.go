@@ -31,7 +31,7 @@ func (f *shareFixture) plan(t *testing.T, title string, todos ...string) domain.
 	t.Helper()
 	in := ports.CreatePlanInput{ProjectID: f.project, Title: title}
 	for _, todo := range todos {
-		in.Todos = append(in.Todos, ports.CreateIssueInput{Title: todo})
+		in.Tickets = append(in.Tickets, ports.CreateIssueInput{Title: todo})
 	}
 	plan, err := f.planSvc.CreatePlan(t.Context(), f.owner, in)
 	if err != nil {
@@ -87,8 +87,8 @@ func TestSharedPlanOpensWithItsTodos(t *testing.T) {
 	if item.Plan == nil || item.Plan.ID != plan.ID {
 		t.Fatalf("opened %+v, want the plan", item)
 	}
-	if item.Plan.Progress.Total != 2 || len(item.Todos) != 2 {
-		t.Errorf("plan has progress %+v and %d todos, want 2 of each", item.Plan.Progress, len(item.Todos))
+	if item.Plan.Progress.Total != 2 || len(item.Tickets) != 2 {
+		t.Errorf("plan has progress %+v and %d tickets, want 2 of each", item.Plan.Progress, len(item.Tickets))
 	}
 	if item.Brief != nil {
 		t.Error("a plan share opened an issue brief")
@@ -218,11 +218,11 @@ func TestOnlyWritersCanRevoke(t *testing.T) {
 	}
 }
 
-func TestArchivedTodoDoesNotCountTowardPlanProgress(t *testing.T) {
+func TestArchivedStepDoesNotCountTowardPlanProgress(t *testing.T) {
 	f := newTicketFixture(t)
 	plan, err := f.planSvc.CreatePlan(t.Context(), f.owner, ports.CreatePlanInput{
 		ProjectID: f.project, Title: "Ship it",
-		Todos: []ports.CreateIssueInput{{Title: "Kept"}, {Title: "Shelved"}},
+		Tickets: []ports.CreateIssueInput{{Title: "Kept"}, {Title: "Shelved"}},
 	})
 	if err != nil {
 		t.Fatal(err)

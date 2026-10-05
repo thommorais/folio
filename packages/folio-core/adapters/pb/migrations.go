@@ -104,6 +104,10 @@ func Register(app core.App) error {
 	if err := ensureSearchIndex(app); err != nil {
 		return fmt.Errorf("search index: %w", err)
 	}
+	// After the index: retagging fires its triggers, which need the table.
+	if err := migrateTodosToTickets(app); err != nil {
+		return fmt.Errorf("todos to tickets: %w", err)
+	}
 	return nil
 }
 

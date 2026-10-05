@@ -36,7 +36,7 @@ type sharedView struct {
 	Label string          `json:"label"`
 	Brief *issueBriefView `json:"brief,omitempty"`
 	Plan  *planView       `json:"plan,omitempty"`
-	Todos []issueView     `json:"todos,omitempty"`
+	Tickets []issueView   `json:"tickets,omitempty"`
 }
 
 func toSharedView(item domain.SharedItem) sharedView {
@@ -53,11 +53,11 @@ func toSharedView(item domain.SharedItem) sharedView {
 		return out
 	}
 	plan := toPlanView(anonPlans([]domain.Plan{*item.Plan})[0])
-	todos := make([]issueView, 0, len(item.Todos))
-	for _, t := range anonIssues(item.Todos) {
-		todos = append(todos, toIssueView(t))
+	tickets := make([]issueView, 0, len(item.Tickets))
+	for _, t := range anonIssues(item.Tickets) {
+		tickets = append(tickets, toIssueView(t))
 	}
-	out.Kind, out.Plan, out.Todos = "plan", &plan, todos
+	out.Kind, out.Plan, out.Tickets = "plan", &plan, tickets
 	return out
 }
 

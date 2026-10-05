@@ -143,13 +143,13 @@ func (s *IssueService) create(ctx context.Context, actor ports.Actor, in ports.C
 
 	kind := in.Kind
 	if kind == "" {
-		kind = domain.IssueTodo
+		kind = domain.IssueTicket
 	}
 	slug := strings.TrimSpace(in.Slug)
 	if slug == "" {
 		slug = rules.Slugify(in.Title)
 	}
-	if position == 0 && kind == domain.IssueTodo {
+	if position == 0 && in.PlanID != "" {
 		existing, err := s.repo.List(ctx, in.ProjectID, domain.IssueFilter{PlanID: in.PlanID, Limit: MaxPageSize})
 		if err != nil {
 			return domain.Issue{}, err

@@ -25,15 +25,14 @@ type SeedReport struct {
 	Projects int
 	Tickets  int
 	Plans    int
-	Todos    int
 	Journal  int
 	Docs     int
 	WorkLogs int
 }
 
 func (r SeedReport) String() string {
-	return fmt.Sprintf("%d projects, %d tickets, %d plans, %d todos, %d journal, %d docs, %d work logs",
-		r.Projects, r.Tickets, r.Plans, r.Todos, r.Journal, r.Docs, r.WorkLogs)
+	return fmt.Sprintf("%d projects, %d tickets, %d plans, %d journal, %d docs, %d work logs",
+		r.Projects, r.Tickets, r.Plans, r.Journal, r.Docs, r.WorkLogs)
 }
 
 // Seed writes the demo dataset as the given actor, who becomes the owner of
@@ -73,7 +72,7 @@ func Seed(ctx context.Context, uc SeedUseCases, actor ports.Actor) (SeedReport, 
 			issueIDs = append(issueIDs, created.ID)
 		}
 
-		// Plans are created with their todos in one call, the same way an
+		// Plans are created with their tickets in one call, the same way an
 		// agent drafting a plan would.
 		planIDs := make([]domain.PlanID, 0, len(spec.plans))
 		for i, plan := range spec.plans {
@@ -88,25 +87,25 @@ func Seed(ctx context.Context, uc SeedUseCases, actor ports.Actor) (SeedReport, 
 				return report, fmt.Errorf("plan %q: %w", plan.Title, err)
 			}
 			report.Plans++
-			report.Todos += len(plan.Todos)
+			report.Tickets += len(plan.Tickets)
 			planIDs = append(planIDs, created.ID)
 		}
 
-		// Advance some todos so plans show real progress rather than 0%.
+		// Advance some steps so plans show real progress rather than 0%.
 		for i, planID := range planIDs {
 			if i >= len(spec.done) {
 				break
 			}
-			todos, err := uc.Issues.ListIssues(ctx, actor, project.ID, domain.IssueFilter{PlanID: planID})
+			steps, err := uc.Issues.ListIssues(ctx, actor, project.ID, domain.IssueFilter{PlanID: planID})
 			if err != nil {
 				return report, err
 			}
 			for j, status := range spec.done[i] {
-				if j >= len(todos) {
+				if j >= len(steps) {
 					break
 				}
-				if _, err := uc.Issues.SetIssueStatus(ctx, actor, todos[j].ID, status); err != nil {
-					return report, fmt.Errorf("todo %q: %w", todos[j].Title, err)
+				if _, err := uc.Issues.SetIssueStatus(ctx, actor, steps[j].ID, status); err != nil {
+					return report, fmt.Errorf("step %q: %w", steps[j].Title, err)
 				}
 			}
 		}
@@ -190,13 +189,13 @@ func seedWayfinder(
 			}
 			// Already seeded. Its id still has to reach the nodes below that
 			// name it as a parent or blocker, and its relations are
-			// already written, so only the todos are worth revisiting.
+			// already written, so only the steps are worth revisiting.
 			existing, err := uc.Issues.GetIssueBySlug(ctx, actor, project, in.Slug)
 			if err != nil {
 				return fmt.Errorf("wayfinder %q: %w", node.key, err)
 			}
 			ids[node.key] = existing.ID
-			if err := seedTodos(ctx, uc, actor, project, existing.ID, node, report); err != nil {
+			if err := seedSteps(ctx, uc, actor, project, existing.ID, node, report); err != nil {
 				return err
 			}
 			continue
@@ -214,7 +213,7 @@ func seedWayfinder(
 			}
 		}
 
-		if err := seedTodos(ctx, uc, actor, project, created.ID, node, report); err != nil {
+		if err := seedSteps(ctx, uc, actor, project, created.ID, node, report); err != nil {
 			return err
 		}
 
@@ -227,10 +226,11 @@ func seedWayfinder(
 	return nil
 }
 
-// seedTodos files the node's steps directly under its ticket. A todo carries
+// seedSteps files the node's steps directly under its ticket. A step carries
 // no slug of its own, so a re-run cannot tell one apart by conflict the way a
-// ticket can; it writes nothing when the ticket already has todos instead.
-func seedTodos(
+// wayfinder node can; it writes nothing when the ticket already has children
+// instead.
+func seedSteps(
 	ctx context.Context,
 	uc SeedUseCases,
 	actor ports.Actor,
@@ -239,26 +239,25 @@ func seedTodos(
 	node wayfinderNode,
 	report *SeedReport,
 ) error {
-	if len(node.todos) == 0 {
+	if len(node.steps) == 0 {
 		return nil
 	}
 
-	existing, err := uc.Issues.ListIssues(ctx, actor, project, domain.IssueFilter{Kind: domain.IssueTodo, ParentID: ticket})
+	existing, err := uc.Issues.ListIssues(ctx, actor, project, domain.IssueFilter{ParentID: ticket})
 	if err != nil {
-		return fmt.Errorf("wayfinder %q: list todos: %w", node.key, err)
+		return fmt.Errorf("wayfinder %q: list steps: %w", node.key, err)
 	}
 	if len(existing) > 0 {
 		return nil
 	}
 
-	for _, todo := range node.todos {
-		todo.ProjectID = project
-		todo.Kind = domain.IssueTodo
-		todo.ParentID = ticket
-		if _, err := uc.Issues.CreateIssue(ctx, actor, todo); err != nil {
-			return fmt.Errorf("wayfinder %q: todo %q: %w", node.key, todo.Title, err)
+	for _, step := range node.steps {
+		step.ProjectID = project
+		step.ParentID = ticket
+		if _, err := uc.Issues.CreateIssue(ctx, actor, step); err != nil {
+			return fmt.Errorf("wayfinder %q: step %q: %w", node.key, step.Title, err)
 		}
-		report.Todos++
+		report.Tickets++
 	}
 
 	return nil

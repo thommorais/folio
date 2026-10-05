@@ -218,7 +218,7 @@ func ensureIssues(app core.App) error {
 	c.Fields.Add(
 		&core.RelationField{Name: "domain", Required: true, CollectionId: domains.Id, CascadeDelete: true, MaxSelect: 1},
 		&core.RelationField{Name: "project", Required: true, CollectionId: projects.Id, CascadeDelete: true, MaxSelect: 1},
-		&core.SelectField{Name: "kind", Required: true, MaxSelect: 1, Values: []string{"ticket", "todo"}},
+		&core.SelectField{Name: "kind", Required: true, MaxSelect: 1, Values: []string{"ticket"}},
 		&core.RelationField{Name: "plan", CollectionId: plans.Id, CascadeDelete: false, MaxSelect: 1},
 		&core.TextField{Name: "slug", Required: true, Max: rules.SlugMaxLen, Pattern: `^[a-z0-9]+(-[a-z0-9]+)*$`},
 		&core.TextField{Name: "title", Required: true, Max: rules.TitleMaxLen, Presentable: true},
@@ -327,6 +327,25 @@ func ensureEntries(app core.App) error {
 }
 
 var entryKinds = []string{"journal", "doc", "log", "resolution", "handoff"}
+
+func migrateTodosToTickets(app core.App) error {
+	c, err := app.FindCollectionByNameOrId(ColIssues)
+	if err != nil {
+		return err
+	}
+	field, ok := c.Fields.GetByName("kind").(*core.SelectField)
+	if !ok {
+		return fmt.Errorf("%s.kind is not a select field", ColIssues)
+	}
+	if _, err := app.DB().NewQuery(`UPDATE ` + ColIssues + ` SET kind = 'ticket' WHERE kind = 'todo'`).Execute(); err != nil {
+		return fmt.Errorf("retag todos: %w", err)
+	}
+	if slices.Equal(field.Values, []string{"ticket"}) {
+		return nil
+	}
+	field.Values = []string{"ticket"}
+	return app.Save(c)
+}
 
 func ensureEntryKinds(app core.App) error {
 	c, err := app.FindCollectionByNameOrId(ColEntries)

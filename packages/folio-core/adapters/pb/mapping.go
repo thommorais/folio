@@ -91,26 +91,6 @@ func setDate(rec *core.Record, field string, t *time.Time) {
 	rec.Set(field, dt)
 }
 
-// toIDs converts a stored JSON string array into typed todo IDs.
-func toTodoIDs(raw []string) []domain.TodoID {
-	if len(raw) == 0 {
-		return nil
-	}
-	out := make([]domain.TodoID, 0, len(raw))
-	for _, s := range raw {
-		out = append(out, domain.TodoID(s))
-	}
-	return out
-}
-
-func fromTodoIDs(ids []domain.TodoID) []string {
-	out := make([]string, 0, len(ids))
-	for _, id := range ids {
-		out = append(out, string(id))
-	}
-	return out
-}
-
 func toTicketIDs(raw []string) []domain.TicketID {
 	if len(raw) == 0 {
 		return nil

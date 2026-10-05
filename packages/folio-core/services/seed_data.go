@@ -12,7 +12,7 @@ type seedSpec struct {
 	tickets []ports.CreateIssueInput
 	journal []ports.WriteEntryInput
 	docs    []ports.WriteEntryInput
-	// done advances the first todos of plan i to the given statuses, so the
+	// done advances the first steps of plan i to the given statuses, so the
 	// demo shows plans in progress rather than every one at 0%.
 	done [][]domain.IssueStatus
 	// wayfinder is a work ticket, its map and the decisions under it. Parents
@@ -36,9 +36,9 @@ type wayfinderNode struct {
 	relatedTo []string
 	issue     ports.CreateIssueInput
 	logs      []ports.WriteEntryInput
-	// todos are steps filed directly under this ticket rather than under a
+	// steps are tickets filed directly under this ticket rather than under a
 	// plan, which is how work on a ticket usually accumulates.
-	todos []ports.CreateIssueInput
+	steps []ports.CreateIssueInput
 }
 
 // seedProjects is the demo dataset: two projects mid-flight, written the way
@@ -50,7 +50,7 @@ func seedProjects() []seedSpec {
 			project: ports.CreateProjectInput{
 				Slug:  "folio",
 				Name:  "folio",
-				Descr: "Shared workspace an agent writes to: plans, todos, work logs and docs.",
+				Descr: "Shared workspace an agent writes to: plans, tickets, work logs and docs.",
 			},
 			tickets: []ports.CreateIssueInput{
 				{
@@ -68,10 +68,10 @@ matches three times. Needs a score that combines match count with age.`,
 			plans: []ports.CreatePlanInput{
 				{
 					Title:  "Ship full text search",
-					Goal:   "One query across logs, docs, todos and plans, scoped to a project.",
+					Goal:   "One query across logs, docs, tickets and plans, scoped to a project.",
 					Status: domain.PlanActive,
 					Tags:   []string{"search"},
-					Todos: []ports.CreateIssueInput{
+					Tickets: []ports.CreateIssueInput{
 						{Title: "Decide on the index strategy", Priority: domain.PriorityHigh, Tags: []string{"search"}},
 						{Title: "Write the search repository", Priority: domain.PriorityHigh, Tags: []string{"search"}},
 						{Title: "Expose the search endpoint", Priority: domain.PriorityMedium},
@@ -84,7 +84,7 @@ matches three times. Needs a score that combines match count with age.`,
 					Goal:   "Expose the same use cases as MCP tools so Claude can read and write the workspace directly.",
 					Status: domain.PlanDraft,
 					Tags:   []string{"mcp", "adapters"},
-					Todos: []ports.CreateIssueInput{
+					Tickets: []ports.CreateIssueInput{
 						{Title: "Map use cases to MCP tool definitions", Priority: domain.PriorityHigh, Tags: []string{"mcp"}},
 						{Title: "Decide auth: static token or OAuth", Priority: domain.PriorityHigh, Tags: []string{"mcp", "auth"}},
 						{Title: "Write the streamable HTTP transport", Priority: domain.PriorityMedium},
@@ -102,7 +102,7 @@ matches three times. Needs a score that combines match count with age.`,
 					Tags:        []string{"decision", "architecture", "search"},
 					Body: `## Context
 
-Search has to span logs, docs, todos and plans, scoped to one project, and
+Search has to span logs, docs, tickets and plans, scoped to one project, and
 stay useful at the volume an agent generates (logs grow without bound).
 
 ## Options
@@ -200,7 +200,7 @@ the timestamps are trustworthy.`,
 none of it shows anywhere. The lists render a flat badge, so the shape of
 the work and what is actually takeable right now are invisible.`,
 					},
-					todos: []ports.CreateIssueInput{
+					steps: []ports.CreateIssueInput{
 						{
 							Title:    "Rank the graph by longest path",
 							Status:   domain.IssueDone,
@@ -279,7 +279,7 @@ why a thing is blocked or what it unblocks.`},
 relations rather than listing them.`},
 						{Body: `Planning the graph on its own map. The flat list answered "what now" but not
 "why can I not start this", and the layout choice decides everything
-drawn after it, so the decisions close before any of the build todos move.`},
+drawn after it, so the decisions close before any of the build steps move.`},
 					},
 				},
 				nodes: []wayfinderNode{
@@ -445,7 +445,7 @@ starts.`,
 					Goal:   "Both views usable at tablet width without horizontal scroll.",
 					Status: domain.PlanActive,
 					Tags:   []string{"ux", "responsive"},
-					Todos: []ports.CreateIssueInput{
+					Tickets: []ports.CreateIssueInput{
 						{Title: "Audit both views at 820x1180", Priority: domain.PriorityHigh, Tags: []string{"ux"}},
 						{Title: "Fix filter bar overflow with no scroll affordance", Priority: domain.PriorityHigh, Tags: []string{"ux"}},
 						{Title: "Stop KPI cards truncating values on tablet", Priority: domain.PriorityMedium},

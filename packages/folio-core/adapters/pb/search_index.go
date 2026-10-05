@@ -51,7 +51,7 @@ func indexDefinition() string {
 //
 // A collection maps to several search kinds when it discriminates by a column,
 // so Kind is an expression rather than a constant: journ_entries carries
-// journal, doc and log rows, and journ_issues carries tickets and todos.
+// journal, doc and log rows, and journ_issues carries tickets.
 type indexed struct {
 	Collection string
 	Kind       string

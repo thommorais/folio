@@ -160,8 +160,8 @@ func ValidateIssue(i domain.Issue) error {
 	if i.ProjectID == "" {
 		return domain.Invalid("project", "is required")
 	}
-	if i.Kind != domain.IssueTicket && i.Kind != domain.IssueTodo {
-		return domain.Invalid("kind", "must be ticket or todo")
+	if i.Kind != domain.IssueTicket {
+		return domain.Invalid("kind", "must be ticket")
 	}
 	if err := ValidateSlug("slug", i.Slug); err != nil {
 		return err
