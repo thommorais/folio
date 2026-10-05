@@ -26,7 +26,7 @@ func writeServer(t *testing.T, record string) {
 
 func TestWritesPrintOnlyWhatTheServerDecided(t *testing.T) {
 	const open = `{"id":"x1","project_id":"p1","kind":"ticket","slug":"s1","title":"The title","body":"The body","status":"open","priority":"high","tags":["cli"],"depends_on":[],"blocked":false}`
-	const blocked = `{"id":"x1","project_id":"p1","kind":"todo","slug":"s1","title":"The title","status":"open","priority":"high","tags":["cli"],"depends_on":["x2"],"blocked":true}`
+	const blocked = `{"id":"x1","project_id":"p1","kind":"ticket","slug":"s1","title":"The title","status":"open","priority":"high","tags":["cli"],"depends_on":["x2"],"blocked":true}`
 	const resolved = `{"id":"x1","project_id":"p1","kind":"ticket","slug":"s1","title":"The title","body":"The body","status":"done","priority":"high","tags":[],"depends_on":[],"resolution":"A graph."}`
 
 	cases := []struct {
@@ -40,9 +40,6 @@ func TestWritesPrintOnlyWhatTheServerDecided(t *testing.T) {
 		{"ticket update", ticketCommand, []string{"update", "x1", "--priority", "high"}, open, "x1\n"},
 		{"ticket update blocked", ticketCommand, []string{"update", "x1", "--depends-on", "x2"}, blocked, "x1\nblocked\n"},
 		{"ticket resolve", ticketCommand, []string{"resolve", "x1", "A graph."}, resolved, "x1\nstatus: done\n"},
-		{"todo create", todoCommand, []string{"create", "The title", "--tags", "cli"}, open, "x1\n"},
-		{"todo done", todoCommand, []string{"done", "x1"}, open, "x1\n"},
-		{"todo block", todoCommand, []string{"block", "x1", "--on", "x2"}, blocked, "x1\nblocked\n"},
 		{"plan create", planCommand, []string{"create", "The title"}, `{"id":"x1","title":"The title","status":"draft","tags":[]}`, "x1\n"},
 		{"journal write", journalCommand, []string{"write", "The title", "--branch", "", "--pr", ""}, `{"id":"x1","slug":"s1","title":"The title","tags":[]}`, "x1\nslug: s1\n"},
 		{"journal update", journalCommand, []string{"update", "x1", "--title", "New"}, `{"id":"x1","slug":"s1","title":"New","tags":[]}`, "x1\n"},

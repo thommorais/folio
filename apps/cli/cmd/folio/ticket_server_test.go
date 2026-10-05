@@ -8,12 +8,19 @@ import (
 	"testing"
 )
 
+type request struct {
+	method string
+	path   string
+	query  string
+	body   map[string]any
+}
+
 func ticketServer(t *testing.T, project string) *[]request {
 	t.Helper()
 
 	var got []request
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		req := request{method: r.Method, path: r.URL.Path}
+		req := request{method: r.Method, path: r.URL.Path, query: r.URL.RawQuery}
 		if raw, _ := io.ReadAll(r.Body); len(raw) > 0 {
 			_ = json.Unmarshal(raw, &req.body)
 		}

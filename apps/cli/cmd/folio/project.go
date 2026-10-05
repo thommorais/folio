@@ -144,7 +144,7 @@ func projectDeleteCommand() *cobra.Command {
 		Short: "Delete a project and everything under it",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
-			// Deleting a project cascades to its plans, todos, logs and docs,
+			// Deleting a project cascades to its tickets, plans, logs and docs,
 			// so it takes an explicit flag rather than a prompt an agent
 			// cannot answer.
 			if !confirm {

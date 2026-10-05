@@ -185,11 +185,6 @@ func (m model) selectedDetail() (title, body string, ok bool) {
 			plan := m.rows.plans[at]
 			return plan.Title, plan.Goal, true
 		}
-	case tabTodos:
-		if at < len(m.rows.todos) {
-			todo := m.rows.todos[at]
-			return todo.Title, todo.Details, true
-		}
 	}
 	return "", "", false
 }

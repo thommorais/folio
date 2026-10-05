@@ -15,7 +15,7 @@ import (
 func workLogCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "worklog",
-		Short:   "Record what happened while working a ticket, plan or todo",
+		Short:   "Record what happened while working a ticket or plan",
 		Aliases: []string{"worklogs", "wl"},
 	}
 
@@ -28,28 +28,24 @@ func workLogCommand() *cobra.Command {
 type workLogTarget struct {
 	ticket string
 	plan   string
-	todo   string
 }
 
 func (t workLogTarget) resolve() (kind, id string, err error) {
 	switch {
-	case t.ticket != "" && t.plan == "" && t.todo == "":
+	case t.ticket != "" && t.plan == "":
 		return "ticket", t.ticket, nil
-	case t.plan != "" && t.ticket == "" && t.todo == "":
+	case t.plan != "" && t.ticket == "":
 		return "plan", t.plan, nil
-	case t.todo != "" && t.ticket == "" && t.plan == "":
-		return "todo", t.todo, nil
-	case t.ticket == "" && t.plan == "" && t.todo == "":
-		return "", "", errors.New("pass exactly one of --ticket, --plan or --todo")
+	case t.ticket == "" && t.plan == "":
+		return "", "", errors.New("pass exactly one of --ticket or --plan")
 	default:
-		return "", "", errors.New("pass only one of --ticket, --plan or --todo")
+		return "", "", errors.New("pass only one of --ticket or --plan")
 	}
 }
 
 func (t *workLogTarget) register(cmd *cobra.Command) {
 	cmd.Flags().StringVar(&t.ticket, "ticket", "", "ticket id")
 	cmd.Flags().StringVar(&t.plan, "plan", "", "plan id")
-	cmd.Flags().StringVar(&t.todo, "todo", "", "todo id")
 }
 
 func workLogListCommand() *cobra.Command {
@@ -58,7 +54,7 @@ func workLogListCommand() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "list",
-		Short: "List the work log of one ticket, plan or todo",
+		Short: "List the work log of one ticket or plan",
 		Example: `  folio worklog list --ticket $ID
   folio worklog list --plan $ID --json`,
 		RunE: func(_ *cobra.Command, _ []string) error {

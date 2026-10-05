@@ -70,6 +70,8 @@ func ticketListCommand() *cobra.Command {
 	cmd.Flags().StringVar(&filter.Assignee, "assignee", "", assigneeHelp)
 	cmd.Flags().StringVar(&tags, "tags", "", "comma separated tags")
 	registerTagCompletion(cmd)
+	cmd.Flags().StringVar(&filter.ParentID, "parent", "", "only tickets under this ticket")
+	cmd.Flags().StringVar(&filter.PlanID, "plan", "", "only tickets under this plan")
 	cmd.Flags().StringVarP(&filter.Search, "query", "q", "", "match the title and body")
 	cmd.Flags().BoolVar(&filter.Archived, "archived", false, "list only archived tickets")
 	cmd.Flags().IntVar(&filter.Limit, "limit", 0, "maximum rows")
@@ -106,10 +108,10 @@ func ticketBriefCommand() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "brief <id-or-slug>",
-		Short: "Show a ticket with its plans, todos, journal and docs; a slug needs --project",
+		Short: "Show a ticket with its children, plans, journal and docs; a slug needs --project",
 		Long: `Everything filed under a ticket in one call, for opening a session on it.
 
-Todos come back open first, so the next step is the first row. Logs are the
+Children come back open first, so the next step is the first row. Logs are the
 most recent only.
 
   folio ticket brief mobile-nav
@@ -193,7 +195,7 @@ func section(title string, rows []string) {
 func ticketCreateCommand() *cobra.Command {
 	var slug, body, status, priority, assignee, externalRef, tags string
 	var size string
-	var parent, wayfinder, dependsOn string
+	var parent, wayfinder, dependsOn, plan, due string
 
 	cmd := &cobra.Command{
 		Use:   "create <title>",
@@ -223,6 +225,8 @@ func ticketCreateCommand() *cobra.Command {
 			setIf(&in.Assignee, assignee)
 			setIf(&in.ExternalRef, externalRef)
 			setIf(&in.ParentID, parent)
+			setIf(&in.PlanID, plan)
+			setIf(&in.DueDate, due)
 			setIf(&in.Wayfinder, wayfinder)
 			setList(&in.DependsOn, dependsOn)
 			if err := setTags(&in.Tags, tags); err != nil {
@@ -254,6 +258,8 @@ func ticketCreateCommand() *cobra.Command {
 	cmd.Flags().StringVar(&externalRef, "external-ref", "", "key in another tracker, e.g. JIRA-123")
 	cmd.Flags().StringVar(&tags, "tags", "", tagHelp())
 	cmd.Flags().StringVar(&parent, "parent", "", "id of the ticket this one sits under")
+	cmd.Flags().StringVar(&plan, "plan", "", "id of the plan this ticket is a step of")
+	cmd.Flags().StringVar(&due, "due", "", "due date, RFC 3339")
 	cmd.Flags().StringVar(&wayfinder, "wayfinder", "", wayfinderHelp)
 	cmd.Flags().StringVar(&dependsOn, "depends-on", "", "comma separated ticket ids that block this one")
 	registerTagCompletion(cmd)
@@ -264,7 +270,7 @@ func ticketCreateCommand() *cobra.Command {
 func ticketUpdateCommand() *cobra.Command {
 	var slug, title, body, status, priority, assignee, externalRef, tags string
 	var size string
-	var parent, wayfinder, dependsOn string
+	var parent, wayfinder, dependsOn, plan, due string
 	var archive, unarchive bool
 
 	cmd := &cobra.Command{
@@ -294,6 +300,8 @@ func ticketUpdateCommand() *cobra.Command {
 			setFlag(cmd, "assignee", &in.Assignee, assignee)
 			setFlag(cmd, "external-ref", &in.ExternalRef, externalRef)
 			setFlag(cmd, "parent", &in.ParentID, parent)
+			setFlag(cmd, "plan", &in.PlanID, plan)
+			setFlag(cmd, "due", &in.DueDate, due)
 			setFlag(cmd, "wayfinder", &in.Wayfinder, wayfinder)
 			setListFlag(cmd, "depends-on", &in.DependsOn, dependsOn)
 			if err := setTagsFlag(cmd, &in.Tags, tags); err != nil {
@@ -332,6 +340,8 @@ func ticketUpdateCommand() *cobra.Command {
 	cmd.Flags().StringVar(&externalRef, "external-ref", "", "key in another tracker")
 	cmd.Flags().StringVar(&tags, "tags", "", "replace the tags; "+tagHelp())
 	cmd.Flags().StringVar(&parent, "parent", "", "id of the ticket this one sits under")
+	cmd.Flags().StringVar(&plan, "plan", "", "id of the plan this ticket is a step of")
+	cmd.Flags().StringVar(&due, "due", "", "due date, RFC 3339")
 	cmd.Flags().StringVar(&wayfinder, "wayfinder", "", wayfinderHelp)
 	cmd.Flags().StringVar(&dependsOn, "depends-on", "", "replace the blockers; comma separated ticket ids")
 	cmd.Flags().BoolVar(&archive, "archive", false, "archive the ticket")
@@ -446,7 +456,7 @@ func setList(dst **[]string, value string) {
 func ticketDeleteCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "delete <id-or-slug>",
-		Short: "Delete a ticket, detaching its plans, todos, journal and docs; a slug needs --project",
+		Short: "Delete a ticket, detaching its plans, journal and docs; a slug needs --project",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			folio, err := api()

@@ -47,9 +47,6 @@ func loadTab(api *client.Client, which tab, project string) tea.Cmd {
 		case tabPlans:
 			plans, err := api.ListPlans(project, client.PlanFilter{})
 			return tabLoaded{tab: which, rows: rows{plans: plans}, err: err}
-		case tabTodos:
-			todos, err := api.ListTodos(project, client.TodoFilter{})
-			return tabLoaded{tab: which, rows: rows{todos: todos}, err: err}
 		case tabLogs:
 			logs, err := api.ListJournal(project, client.JournalFilter{})
 			return tabLoaded{tab: which, rows: rows{logs: logs}, err: err}

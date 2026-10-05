@@ -58,7 +58,6 @@ func TestWorkLogDerivesTheProjectFromTheTarget(t *testing.T) {
 		method string
 	}{
 		{"write to a ticket", []string{"write", "a note", "--ticket", "tk1"}, "/api/folio/issues/tk1", http.MethodPost},
-		{"write to a todo", []string{"write", "a note", "--todo", "tk1"}, "/api/folio/issues/tk1", http.MethodPost},
 		{"write to a plan", []string{"write", "a note", "--plan", "pl1"}, "/api/folio/plans/pl1", http.MethodPost},
 		{"list a ticket", []string{"list", "--ticket", "tk1"}, "/api/folio/issues/tk1", http.MethodGet},
 		{"list a plan", []string{"list", "--plan", "pl1"}, "/api/folio/plans/pl1", http.MethodGet},

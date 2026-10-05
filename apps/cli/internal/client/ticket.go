@@ -13,6 +13,7 @@ type Ticket struct {
 	ProjectID       string   `json:"project_id"`
 	ParentID        string   `json:"parent_id,omitempty"`
 	PlanID          string   `json:"plan_id,omitempty"`
+	DueDate         string   `json:"due_date,omitempty"`
 	Size            int      `json:"size,omitempty"`
 	Score           float64  `json:"score"`
 	RelatedTo       []string `json:"related_to"`
@@ -39,6 +40,7 @@ type TicketInput struct {
 	Kind            *string   `json:"kind,omitempty"`
 	ParentID        *string   `json:"parent_id,omitempty"`
 	PlanID          *string   `json:"plan_id,omitempty"`
+	DueDate         *string   `json:"due_date,omitempty"`
 	Size            *int      `json:"size,omitempty"`
 	DependsOn       *[]string `json:"depends_on,omitempty"`
 	Wayfinder       *string   `json:"wayfinder,omitempty"`
@@ -58,6 +60,7 @@ type TicketInput struct {
 type TicketFilter struct {
 	Kind     string
 	ParentID string
+	PlanID   string
 	Status   []string
 	Priority string
 	Assignee string
@@ -73,6 +76,7 @@ func (f TicketFilter) query() string {
 	for key, value := range map[string]string{
 		"kind":     f.Kind,
 		"parent":   f.ParentID,
+		"plan_id":  f.PlanID,
 		"priority": f.Priority,
 		"assignee": f.Assignee,
 		"q":        f.Search,
@@ -117,7 +121,6 @@ func (c *Client) ListTickets(project string, filter TicketFilter) ([]Ticket, err
 
 const (
 	KindTicket     = "ticket"
-	KindTodo       = "todo"
 	KindJournal    = "journal"
 	KindDoc        = "doc"
 	KindLog        = "log"

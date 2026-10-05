@@ -28,21 +28,6 @@ func bodyFrom(value string) (string, error) {
 	return string(piped), nil
 }
 
-// issueRef collapses --ticket and --todo onto the one issue id the API takes.
-// A todo and a ticket are the same record under different kinds
-// (domain/issue.go:8-9), so both flags address the same field; passing two
-// different ids is a mistake rather than a filter the API could honour, and
-// silently keeping one of them would file the entry against the wrong issue.
-func issueRef(ticket, todo string) (string, error) {
-	if ticket != "" && todo != "" && ticket != todo {
-		return "", errors.New("--ticket and --todo name the same field: pass only one")
-	}
-	if ticket != "" {
-		return ticket, nil
-	}
-	return todo, nil
-}
-
 func journalCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "journal",
@@ -64,7 +49,7 @@ func journalCommand() *cobra.Command {
 
 func journalListCommand() *cobra.Command {
 	var filter client.JournalFilter
-	var tags, ticket, todo string
+	var tags, ticket string
 
 	cmd := &cobra.Command{
 		Use:   "list",
@@ -74,7 +59,7 @@ func journalListCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			issue, err := issueRef(ticket, todo)
+			issue := ticket
 			if err != nil {
 				return err
 			}
@@ -101,7 +86,6 @@ func journalListCommand() *cobra.Command {
 	cmd.Flags().StringVar(&ticket, "ticket", "", "entries filed under this ticket")
 	cmd.Flags().StringVar(&filter.ExternalRef, "external-ref", "", "entries carrying this external tracker key")
 	cmd.Flags().StringVar(&filter.PlanID, "plan", "", "entries under this plan")
-	cmd.Flags().StringVar(&todo, "todo", "", "entries under this todo")
 	cmd.Flags().StringVar(&tags, "tags", "", "comma separated tags")
 	registerTagCompletion(cmd)
 	cmd.Flags().StringVarP(&filter.Search, "query", "q", "", "match the title and body")
@@ -137,7 +121,7 @@ func journalGetCommand() *cobra.Command {
 }
 
 func journalWriteCommand() *cobra.Command {
-	var slug, body, branch, pr, ticket, externalRef, plan, todo, tags string
+	var slug, body, branch, pr, ticket, externalRef, plan, tags string
 
 	cmd := &cobra.Command{
 		Use:   "write <title>",
@@ -169,7 +153,7 @@ func journalWriteCommand() *cobra.Command {
 				pr = git.PR(wd)
 			}
 
-			issue, err := issueRef(ticket, todo)
+			issue := ticket
 			if err != nil {
 				return err
 			}
@@ -206,7 +190,6 @@ func journalWriteCommand() *cobra.Command {
 	cmd.Flags().StringVar(&ticket, "ticket", "", "ticket this belongs to")
 	cmd.Flags().StringVar(&externalRef, "external-ref", "", "key in another tracker, e.g. JIRA-123")
 	cmd.Flags().StringVar(&plan, "plan", "", "plan this documents")
-	cmd.Flags().StringVar(&todo, "todo", "", "todo this documents")
 	cmd.Flags().StringVar(&tags, "tags", "", tagHelp())
 	registerTagCompletion(cmd)
 

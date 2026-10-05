@@ -82,7 +82,6 @@ Exit codes: 0 ok, 1 other failure, 2 not signed in or not allowed, 3 not found,
 		stopCommand(),
 		tagsCommand(),
 		ticketCommand(),
-		todoCommand(),
 		useCommand(),
 		workLogCommand(),
 	)
