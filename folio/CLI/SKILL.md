@@ -1,25 +1,25 @@
 ---
 name: folio-cli
-description: How to drive the folio CLI — the `folio` command for projects, tickets, plans, todos, work logs, journal and docs. Use when reading or writing anything in a folio workspace, when a task mentions folio tickets/todos/plans/worklogs/journal/docs, when resuming or ending a session on a ticket, when running wayfinder against folio, or when `folio` appears in a command.
+description: How to drive the folio CLI — the `folio` command for projects, tickets, plans, work logs, journal and docs. Use when reading or writing anything in a folio workspace, when a task mentions folio tickets/plans/worklogs/journal/docs, when resuming or ending a session on a ticket, when running wayfinder against folio, or when `folio` appears in a command.
 ---
 
 # folio CLI
 
 `folio` is a Go/cobra CLI over the folio HTTP API. Record kinds under a project:
-**tickets** (units of work, sluggable), **plans** (intent), **todos** (steps),
+**tickets** (units of work, sluggable), **plans** (intent, with tickets as steps),
 **journal** (what happened, newest first), **docs** (reference, sluggable).
-Under a ticket: **work logs**; plans and todos carry work logs too.
+Under a ticket: **work logs**; plans carry work logs too.
 
 The journal and the work log are not the same thing. The journal is yours,
 kept per project, and nothing requires you to write one. A work log hangs off a
-single ticket, plan or todo and carries the context needed to resume that work.
+single ticket or plan and carries the context needed to resume that work.
 
 Run `folio <command> --help` for the current flag list. This skill covers what
 help output does not say.
 
 ## Before anything else: select a project
 
-Tickets, todos, plans, journal, docs, tags and search need a project; without
+Tickets, plans, journal, docs, tags and search need a project; without
 one they fail with an error naming the three ways to give one. Commands that
 address a record by its global id need none: `worklog`, `interview`,
 `kb`, and `ticket get`, `ticket brief`, `doc get`, `resume` and `stop` given an
@@ -77,11 +77,13 @@ stdin for `worklog write -`, `ticket resolve --detail -`,
 `interview finish --doc -` and `stop <ticket> -`.
 `journal append --section -` adds to an existing entry without rewriting it.
 
-## Tickets and todos are the same record
+## Tickets are the one unit of work
 
-A ticket and a todo differ only by kind. Either can sit under the other, so a
-todo that grows can carry tickets beneath it, and `--ticket <id>` on `todo
-create` files the todo under any issue, not only a ticket.
+There is no separate todo: a small step is a ticket. A ticket sits under
+another with `--parent <id>`, and is a step of a plan with `--plan <id>` on
+`ticket create` or `ticket update`. `--due` takes an RFC 3339 date.
+`ticket list --parent <id>` and `ticket list --plan <id>` list the children and
+the steps.
 
 `--size` takes 1, 2, 3, 5 or 8. Paired with priority it ranks work by value per
 unit of effort, so a small high-priority ticket outranks a large one. Leave it
@@ -96,7 +98,7 @@ suggestion. Two axes, and a record usually carries one of each:
 - **kind** (what sort of work): bug, chore, decision, deploy, dx, perf, refactor, release, security, spike, test
 
 ```bash
-folio tags            # tally across todos, plans, journal and docs
+folio tags            # tally across tickets, plans, journal and docs
 folio tags --unused   # also list known tags nothing carries yet
 ```
 
@@ -106,8 +108,7 @@ or came in through the API directly.
 `--tags` on a **write** replaces the whole set, it does not merge. Read the
 current tags first if you mean to add one.
 
-`todo create` without `--tags` warns on stderr but succeeds: an untagged todo is
-findable only by title. Tag todos you create.
+An untagged ticket is findable only by title. Tag the tickets you create.
 
 ## Sessions on a ticket
 
@@ -142,7 +143,7 @@ first row, and each row names its kind; journal entries are the 10 most recent,
 `--recent-journal` overrides. On a map, the open decisions are the first rows;
 `folio ticket frontier <map>` lists only the takeable ones.
 
-`folio search` hits tickets, todos, plans, docs, journal, work logs, resolutions,
+`folio search` hits tickets, plans, docs, journal, work logs, resolutions,
 decisions and knowledge in one call, each hit with a snippet. With a term, hits
 rank by relevance; with only `--tags`, newest first. `--all` searches every
 project you can read. Reach for it when you do not know where something lives;
@@ -160,7 +161,7 @@ the exact set. `--status` and `--tags` are comma separated.
 Journal, work log, doc and kb lists come back newest first, so `--limit N` is
 the newest N.
 
-Tickets and todos are one kind of record and share one status set:
+Tickets share one status set:
 `open,in_progress,blocked,done,cancelled`. Plans keep their own:
 `draft,active,done,abandoned`.
 
@@ -182,7 +183,7 @@ replaces the whole set.
 field of its own, not a tag. A ticket with none of them is **work**; `map` is a
 map; the other four are **decisions**.
 
-Closing a ticket or todo, as done or cancelled, is refused while any of its
+Closing a ticket, as done or cancelled, is refused while any of its
 live direct children is still open; archived children do not count. The
 refusal names how many are left. A decision still needs its answer to close,
 cancelled included.
@@ -288,7 +289,7 @@ EOF
 folio worklog list --ticket <id>
 ```
 
-`list` and `write` take exactly one of `--ticket`, `--plan` or `--todo`;
+`list` and `write` take exactly one of `--ticket` or `--plan`;
 `delete` takes only the entry id. Deleting the ticket or plan detaches its work logs, the way it detaches plans
 and docs.
 
@@ -307,33 +308,23 @@ next command.
 
 ```bash
 folio ticket create "Mobile nav" --body "No nav below md." --tags frontend,bug
-folio todo create "Add the hamburger" --ticket <id> --tags frontend,bug
-folio todo done <id>
+folio ticket create "Add the hamburger" --parent <id> --tags frontend,bug
+folio ticket update <id> --status done
 folio journal write "Shipped mobile nav" --branch develop --pr 42 --ticket <id> --tags frontend,release
 ```
 
-`todo start`, `todo done` and `todo cancel` are shortcuts over the same patch
-`--status` writes, so either spelling does the same thing. `--status` stays the
-way to reach the statuses without a shortcut, `open` and `blocked`.
+`--depends-on` on `ticket create` and `ticket update` records the blockers: `blocked` on a read is derived from them and never persisted. The explicit `--status blocked` is independent, so a ticket can carry the status without a dependency, or derive blocked without the status.
 
-`todo block <id> --on <ids>` is the exception: it records a dependency rather
-than writing the blocked status, since `blocked` on a read is derived from
-`depends_on` and never persisted. It appends to the set rather than replacing
-it, `--off` drops a blocker, and the two flags are mutually exclusive. The
-explicit status is still `todo update <id> --status blocked`, and the two are
-independent: a todo can carry the status without a dependency, or derive
-blocked without the status.
-
-`ticket update` and `todo update` take `--archive` and `--unarchive`, which are
+`ticket update` takes `--archive` and `--unarchive`, which are
 mutually exclusive. An archived issue keeps its status and drops out of every
 list, `ticket brief` children, `ticket frontier` and `search`; `ticket list
---archived` and `todo list --archived` show only the archived ones. `ticket get`
+--archived` shows only the archived ones. `ticket get`
 still finds it by id or slug. An archived blocker no longer blocks, and restoring it
 blocks again. Archiving does not touch an issue's children.
 
 Deletes are not prompted, since an agent cannot answer a prompt.
-`ticket delete` detaches its plans, todos, journal and docs; `plan delete`
-detaches its todos.
+`ticket delete` detaches its plans, journal and docs; `plan delete`
+detaches its tickets.
 `project delete` destroys everything under the project and refuses to run
 without `--yes`.
 
