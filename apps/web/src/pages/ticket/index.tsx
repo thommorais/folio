@@ -3,10 +3,8 @@ import { Badge } from '@thom/ui/badge';
 import { Tag } from '_/components/issue/tag';
 import { IssueLine } from '_/components/issue/issue-line';
 import { Flash } from '_/components/motion/flash';
-import { CycleChip } from '_/components/issue/cycle-chip';
 import { PriorityIcon } from '_/components/issue/priority-icon';
 import { Heading } from '@thom/ui/heading';
-import { useCycles } from '_/app/use-cycles';
 import { useIssue } from '_/app/use-issue';
 import { useIssues } from '_/app/use-issues';
 import { usePlans } from '_/app/use-plans';
@@ -14,15 +12,11 @@ import { Markdown } from '_/components/markdown'
 import { WorkLog } from '_/components/record/work-log';
 import { RecordGone } from '_/components/record/record-gone';
 import { openBlockers } from '_/core/domain/blocked';
-import { newestFirst } from '_/core/domain/cycle-progress';
 import { ISSUE_KIND, isTerminal, type Issue } from '_/core/domain/issue';
 import { Status } from '_/lib/async-status';
 import { useScope } from '_/routing/use-scope';
 import { useSlugSync } from '_/routing/use-slug-sync';
 import { Answer } from './answer';
-import { CycleTimeline } from './cycle-timeline';
-import { OpenCycleButton } from './cycle-controls';
-import { canOpenCycle } from '_/core/domain/cycle-actions';
 import { MapFrontier } from './map-frontier';
 import { SHARE_KIND } from '_/core/domain/share';
 import { LoadError } from '_/components/load-error';
@@ -109,16 +103,9 @@ const TicketBody = ({ project, ticket }: BodyProps) => {
 	const leave = () => void navigate({ to: '/$client/$domain/$slug/tickets', params: { client, domain, slug: project } })
 	const plans = usePlans(project, { ticketId })
 	const todos = useIssues(project, { kind: ISSUE_KIND.TODO, parentId: ticketId })
-	const cycles = useCycles(project, { ticketId })
-	const planning = useCycles(project, { mapId: ticketId })
-	const planned = planning.status === Status.Ready ? newestFirst(planning.cycles).at(0) : undefined
 	const childTickets = useIssues(project, { kind: ISSUE_KIND.TICKET, parentId: ticketId })
-	const maps =
-		childTickets.status === Status.Ready ? childTickets.issues.filter(child => child.wayfinder === 'map') : []
 	const openDecisions =
 		childTickets.status === Status.Ready ? childTickets.issues.filter(child => !isTerminal(child.status)).length : 0
-	const current = cycles.status === Status.Ready ? newestFirst(cycles.cycles).at(0) : undefined
-	const unresolvedCycle = current !== undefined && current.closedAt === undefined ? current.ordinal : undefined
 	const siblings = useIssues(project)
 	const waiting = siblings.status === Status.Ready ? openBlockers(ticket, siblings.issues) : 0
 
@@ -140,14 +127,13 @@ const TicketBody = ({ project, ticket }: BodyProps) => {
 				</div>
 
 				<div className='flex flex-wrap items-center gap-2'>
-					<StatusMenu issue={ticket} openDecisions={openDecisions} unresolvedCycle={unresolvedCycle} />
+					<StatusMenu issue={ticket} openDecisions={openDecisions} />
 					<span className='text-dim flex items-center gap-1.5 text-xs capitalize'>
 						<PriorityIcon priority={ticket.priority} />
 						{ticket.priority}
 					</span>
 					{ticket.archived && <Badge color='neutral'>Archived</Badge>}
 					{ticket.wayfinder && <Badge color='neutral'>{ticket.wayfinder}</Badge>}
-					{current && <CycleChip cycle={current} />}
 					{ticket.externalRef && <ExternalRef value={ticket.externalRef} />}
 					{ticket.tags.map(tag => (
 						<Tag key={tag} tag={tag} />
@@ -158,24 +144,14 @@ const TicketBody = ({ project, ticket }: BodyProps) => {
 
 				{ticket.resolution && <Answer project={project} ticket={ticket} />}
 
-				{(planned !== undefined || waiting > 0) && (
+				{waiting > 0 && (
 					<div className='text-dimmer flex flex-wrap items-center gap-3 text-xs'>
-						{planned !== undefined && <span>plans cycle {planned.ordinal}</span>}
-						{waiting > 0 && <span>waits on {waiting}</span>}
+						<span>waits on {waiting}</span>
 					</div>
 				)}
 			</header>
 
 			{ticket.wayfinder === 'map' && <MapFrontier project={project} map={ticket} />}
-
-			{cycles.status === Status.Ready && (cycles.cycles.length > 0 || canOpenCycle(ticket, cycles.cycles)) && (
-				<Section
-					title='Cycles'
-					action={canOpenCycle(ticket, cycles.cycles) ? <OpenCycleButton ticketId={ticket.id} /> : undefined}
-				>
-					<CycleTimeline project={project} cycles={cycles.cycles} maps={maps} />
-				</Section>
-			)}
 
 			{childTickets.status === Status.Ready && childTickets.issues.length > 0 && (
 				<Section title='Tickets'>
@@ -233,7 +209,7 @@ const TicketBody = ({ project, ticket }: BodyProps) => {
 				</Section>
 			)}
 
-			<WorkLog project={project} issueId={ticketId} uncycled />
+			<WorkLog project={project} issueId={ticketId} />
 		</div>
 	)
 }

@@ -1,7 +1,5 @@
-import type { Cycle } from './cycle'
-import { isResolved, PHASE } from './cycle'
 import type { Issue } from './issue'
-import { ISSUE_KIND, ISSUE_STATUS, isTerminal } from './issue'
+import { ISSUE_KIND, ISSUE_STATUS } from './issue'
 
 export type Ledger = {
 	readonly decided: readonly Issue[]
@@ -19,10 +17,4 @@ export const mapLedger = (children: readonly Issue[]): Ledger => {
 		decided: tickets.filter(child => child.status === ISSUE_STATUS.DONE).sort(oldestFirst),
 		outOfScope: tickets.filter(child => child.status === ISSUE_STATUS.CANCELLED).sort(oldestFirst),
 	}
-}
-
-export const planHold = (cycle: Cycle, mapChildren: readonly Issue[]): number => {
-	if (cycle.mapId === undefined || cycle.phase !== PHASE.PLAN || isResolved(cycle)) return 0
-
-	return decisions(mapChildren).filter(child => !isTerminal(child.status)).length
 }

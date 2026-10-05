@@ -30,7 +30,6 @@ const issueShare = {
 		],
 		journal: [{ id: 'j1', kind: 'journal', title: 'Picked stripe', body: 'cheaper', created_at: '2026-09-02T10:00:00Z' }],
 		docs: [],
-		cycles: [{ id: 'cy1', ordinal: 1, phase: 'check', closed_at: '2026-09-03T10:00:00Z' }],
 	},
 }
 
@@ -83,7 +82,6 @@ describe('shares adapter', () => {
 				plans: [{ id: 'p1', title: 'Payments', goal: '' }],
 				journal: [{ title: 'Picked stripe', createdAt: new Date('2026-09-02T10:00:00Z') }],
 				docs: [],
-				cycles: [{ ordinal: 1, resolution: '', closedAt: new Date('2026-09-03T10:00:00Z') }],
 			},
 		})
 	})

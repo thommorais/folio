@@ -1,4 +1,3 @@
-import type { Cycle, CycleId } from '_/core/domain/cycle'
 import type { Entry, EntryId } from '_/core/domain/entry'
 import type { Issue, IssueId } from '_/core/domain/issue'
 import type { Plan, PlanId } from '_/core/domain/plan'
@@ -56,7 +55,6 @@ export const anEntry = (id: string, over: Partial<Entry> = {}): Entry => ({
 	projectId: 'p1' as ProjectId,
 	issueId: undefined,
 	planId: undefined,
-	cycleId: undefined,
 	slug: '',
 	title: '',
 	body: '',
@@ -67,20 +65,5 @@ export const anEntry = (id: string, over: Partial<Entry> = {}): Entry => ({
 	createdBy: undefined,
 	createdAt: at,
 	updatedAt: at,
-	...over,
-})
-
-export const aCycle = (id: string, over: Partial<Cycle> = {}): Cycle => ({
-	id: id as CycleId,
-	projectId: 'p1' as ProjectId,
-	ticketId: 'work' as IssueId,
-	ordinal: 1,
-	phase: 'plan',
-	resolution: '',
-	mapId: undefined,
-	createdBy: undefined,
-	createdAt: at,
-	updatedAt: at,
-	closedAt: undefined,
 	...over,
 })

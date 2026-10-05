@@ -2,7 +2,6 @@ import { SHARE_KIND, type SharedIssue, type SharedItem, type SharedPlan } from '
 import type { SharesPort } from '_/core/ports/shares'
 import { ENTRY_KINDS } from '_/core/domain/entry'
 import { ISSUE_KINDS, ISSUE_STATUSES, PRIORITIES } from '_/core/domain/issue'
-import { PHASES } from '_/core/domain/cycle'
 import { PLAN_STATUSES } from '_/core/domain/plan'
 import { ENVS } from '_/envs'
 import { err, ok, type Result } from '_/lib/result'
@@ -10,10 +9,6 @@ import { tryCatch } from '_/lib/try-catch'
 import { z } from '_/lib/zod'
 
 const date = z.string().transform(value => new Date(value))
-const optionalDate = z
-	.string()
-	.optional()
-	.transform(value => (value ? new Date(value) : undefined))
 
 const issueSchema = z.object({
 	id: z.string(),
@@ -45,14 +40,6 @@ const entrySchema = z.object({
 	created_at: date,
 })
 
-const cycleSchema = z.object({
-	id: z.string(),
-	ordinal: z.number(),
-	phase: z.enum(PHASES),
-	resolution: z.string().default(''),
-	closed_at: optionalDate,
-})
-
 const responseSchema = z.discriminatedUnion('kind', [
 	z.object({
 		kind: z.literal(SHARE_KIND.ISSUE),
@@ -63,7 +50,6 @@ const responseSchema = z.discriminatedUnion('kind', [
 			plans: z.array(planSchema).default([]),
 			journal: z.array(entrySchema).default([]),
 			docs: z.array(entrySchema).default([]),
-			cycles: z.array(cycleSchema).default([]),
 		}),
 	}),
 	z.object({
@@ -114,7 +100,6 @@ const toItem = (wire: z.infer<typeof responseSchema>): SharedItem => {
 		plans: brief.plans.map(toPlan),
 		journal: brief.journal.map(entry => ({ ...entry, createdAt: entry.created_at })),
 		docs: brief.docs.map(entry => ({ ...entry, createdAt: entry.created_at })),
-		cycles: brief.cycles.map(cycle => ({ ...cycle, closedAt: cycle.closed_at })),
 	}
 }
 

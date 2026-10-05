@@ -1,7 +1,6 @@
 import { sortExpr } from './sort'
 import { projectId as toProjectId, userId as toUserId } from '_/core/domain/project'
 import { planId as toPlanId } from '_/core/domain/plan'
-import { cycleId as toCycleId } from '_/core/domain/cycle'
 import { issueId as toIssueId } from '_/core/domain/issue'
 import type { Entry, EntryKind } from '_/core/domain/entry'
 import { entryId as toEntryId } from '_/core/domain/entry'
@@ -26,7 +25,6 @@ type EntryColumns = {
 	kind: EntryKind
 	issue: string
 	plan: string
-	cycle: string
 	branch: string
 	external_ref: string
 	slug: string
@@ -44,7 +42,6 @@ const toEntry = (record: EntryRecord): Entry => ({
 	projectId: toProjectId(record.project),
 	issueId: record.issue ? toIssueId(record.issue) : undefined,
 	planId: record.plan ? toPlanId(record.plan) : undefined,
-	cycleId: record.cycle ? toCycleId(record.cycle) : undefined,
 	slug: record.slug ?? '',
 	title: record.title ?? '',
 	body: record.body ?? '',
@@ -80,7 +77,6 @@ const columns = (project: string, filter: EntryFilter) =>
 		{ field: 'kind', comparator: 'anyOf', value: filter.kinds },
 		{ field: 'issue', comparator: 'eq', value: filter.issueId },
 		{ field: 'plan', comparator: 'eq', value: filter.planId },
-		{ field: 'cycle', comparator: 'eq', value: filter.cycleId },
 		{ field: 'branch', comparator: 'eq', value: filter.branch },
 		{ field: 'external_ref', comparator: 'eq', value: filter.externalRef },
 		{ field: 'title', comparator: 'contains', value: filter.search },

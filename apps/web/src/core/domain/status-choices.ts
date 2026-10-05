@@ -1,4 +1,4 @@
-import { ISSUE_KIND, ISSUE_STATUS, ISSUE_STATUSES, isTerminal, type Issue, type IssueStatus } from './issue'
+import { ISSUE_STATUS, ISSUE_STATUSES, isTerminal, type Issue, type IssueStatus } from './issue'
 
 export type StatusChoice = {
 	readonly status: IssueStatus
@@ -8,13 +8,12 @@ export type StatusChoice = {
 
 export type StatusContext = {
 	readonly openDecisions?: number
-	readonly unresolvedCycle?: number
 }
 
 const needsAnswer = (issue: Issue): boolean =>
 	issue.wayfinder !== undefined && issue.wayfinder !== 'map' && issue.resolution.trim() === ''
 
-const holdReason = (issue: Issue, status: IssueStatus, { openDecisions = 0, unresolvedCycle }: StatusContext): string | undefined => {
+const holdReason = (issue: Issue, status: IssueStatus, { openDecisions = 0 }: StatusContext): string | undefined => {
 	if (issue.status === ISSUE_STATUS.CANCELLED) return 'A cancelled issue cannot be reopened.'
 
 	if (status === ISSUE_STATUS.DONE && issue.wayfinder === 'map' && openDecisions > 0) {
@@ -24,10 +23,6 @@ const holdReason = (issue: Issue, status: IssueStatus, { openDecisions = 0, unre
 
 	if (isTerminal(status) && needsAnswer(issue)) {
 		return `Record the answer to this ${issue.wayfinder} ticket first.`
-	}
-
-	if (isTerminal(status) && issue.kind === ISSUE_KIND.TICKET && unresolvedCycle !== undefined) {
-		return `Resolve cycle ${unresolvedCycle} first. Closing a ticket needs a resolution on its current cycle.`
 	}
 
 	return undefined

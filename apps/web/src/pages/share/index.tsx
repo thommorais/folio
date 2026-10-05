@@ -5,7 +5,7 @@ import { Tag } from '_/components/issue/tag'
 import { Heading } from '@thom/ui/heading'
 import { useShared } from '_/app/use-shared'
 import { Markdown } from '_/components/markdown'
-import { SHARE_KIND, type SharedCycle, type SharedEntry, type SharedIssue, type SharedItem, type SharedPlan } from '_/core/domain/share'
+import { SHARE_KIND, type SharedEntry, type SharedIssue, type SharedItem, type SharedPlan } from '_/core/domain/share'
 import { Status } from '_/lib/async-status'
 import { ISSUE_STATUS_LABELS } from '_/pages/issues/status-labels'
 import { PLAN_STATUS_LABELS } from '_/pages/plans/status-labels'
@@ -59,18 +59,6 @@ const EntryList = ({ entries }: { readonly entries: readonly SharedEntry[] }) =>
 	</ul>
 )
 
-const CycleList = ({ cycles }: { readonly cycles: readonly SharedCycle[] }) => (
-	<ul className='border-border divide-border divide-y border'>
-		{cycles.map(cycle => (
-			<li key={cycle.id} className='flex items-baseline gap-3 px-4 py-3 text-sm'>
-				<span className='text-dimmer font-mono text-xs'>#{cycle.ordinal}</span>
-				<span className={cn('flex-1', !cycle.resolution && 'text-dim')}>{cycle.resolution || 'Open'}</span>
-				<span className='text-dim shrink-0 text-xs'>{cycle.closedAt ? 'resolved' : cycle.phase}</span>
-			</li>
-		))}
-	</ul>
-)
-
 const planProgress = (plan: SharedPlan): string =>
 	plan.progress.total === 0 ? 'no todos' : `${plan.progress.done} of ${plan.progress.total} done`
 
@@ -89,12 +77,6 @@ const IssueView = ({ item }: { readonly item: Extract<SharedItem, { kind: typeof
 				</div>
 				{issue.body && <Markdown>{issue.body}</Markdown>}
 			</header>
-
-			{item.cycles.length > 0 && (
-				<Section title='Cycles'>
-					<CycleList cycles={item.cycles} />
-				</Section>
-			)}
 
 			{item.plans.length > 0 && (
 				<Section title='Plans'>
