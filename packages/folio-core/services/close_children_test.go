@@ -29,7 +29,7 @@ func (f *ticketFixture) setStatus(t *testing.T, id domain.IssueID, status domain
 	return err
 }
 
-func (f *ticketFixture) todoUnder(t *testing.T, parent domain.IssueID, title string) domain.Issue {
+func (f *ticketFixture) stepUnder(t *testing.T, parent domain.IssueID, title string) domain.Issue {
 	t.Helper()
 	issue, err := f.issueSvc.CreateIssue(t.Context(), f.owner, ports.CreateIssueInput{
 		ProjectID: f.project, Kind: domain.IssueTicket, Title: title, ParentID: parent,
@@ -58,19 +58,19 @@ func TestATicketCannotCloseWhileASubTicketIsOpen(t *testing.T) {
 	}
 }
 
-func TestATicketCannotCloseWhileATodoIsOpen(t *testing.T) {
+func TestATicketCannotCloseWhileAStepIsOpen(t *testing.T) {
 	f := newTicketFixture(t)
 	parent := f.ticket(t, f.project, "Parent")
-	todo := f.todoUnder(t, parent.ID, "Step")
+	step := f.stepUnder(t, parent.ID, "Step")
 
 	if err := f.setStatus(t, parent.ID, domain.IssueDone, ""); !errors.Is(err, domain.ErrValidation) {
-		t.Fatalf("done with an open todo must be refused, got %v", err)
+		t.Fatalf("done with an open step must be refused, got %v", err)
 	}
-	if err := f.setStatus(t, todo.ID, domain.IssueCancelled, ""); err != nil {
+	if err := f.setStatus(t, step.ID, domain.IssueCancelled, ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.setStatus(t, parent.ID, domain.IssueDone, ""); err != nil {
-		t.Fatalf("a cancelled todo does not hold the ticket, got %v", err)
+		t.Fatalf("a cancelled step does not hold the ticket, got %v", err)
 	}
 }
 

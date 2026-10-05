@@ -27,11 +27,11 @@ func newShareFixture(t *testing.T) *shareFixture {
 	}
 }
 
-func (f *shareFixture) plan(t *testing.T, title string, todos ...string) domain.Plan {
+func (f *shareFixture) plan(t *testing.T, title string, steps ...string) domain.Plan {
 	t.Helper()
 	in := ports.CreatePlanInput{ProjectID: f.project, Title: title}
-	for _, todo := range todos {
-		in.Tickets = append(in.Tickets, ports.CreateIssueInput{Title: todo})
+	for _, step := range steps {
+		in.Tickets = append(in.Tickets, ports.CreateIssueInput{Title: step})
 	}
 	plan, err := f.planSvc.CreatePlan(t.Context(), f.owner, in)
 	if err != nil {
@@ -72,7 +72,7 @@ func TestSharedTicketOpensItsBriefWithoutAnActor(t *testing.T) {
 	}
 }
 
-func TestSharedPlanOpensWithItsTodos(t *testing.T) {
+func TestSharedPlanOpensWithItsTickets(t *testing.T) {
 	f := newShareFixture(t)
 	plan := f.plan(t, "Migrate auth", "drop sessions", "add tokens")
 
@@ -227,13 +227,13 @@ func TestArchivedStepDoesNotCountTowardPlanProgress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	todos, err := f.issues.ListByPlan(t.Context(), plan.ID)
+	steps, err := f.issues.ListByPlan(t.Context(), plan.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, todo := range todos {
-		if todo.Title == "Shelved" {
-			if _, err := f.issueSvc.UpdateIssue(t.Context(), f.owner, todo.ID, ports.UpdateIssueInput{Archived: ptr(true)}); err != nil {
+	for _, step := range steps {
+		if step.Title == "Shelved" {
+			if _, err := f.issueSvc.UpdateIssue(t.Context(), f.owner, step.ID, ports.UpdateIssueInput{Archived: ptr(true)}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -244,6 +244,6 @@ func TestArchivedStepDoesNotCountTowardPlanProgress(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got.Progress.Total != 1 {
-		t.Errorf("plan progress total = %d, want 1 with the archived todo left out", got.Progress.Total)
+		t.Errorf("plan progress total = %d, want 1 with the archived ticket left out", got.Progress.Total)
 	}
 }

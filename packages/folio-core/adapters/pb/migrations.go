@@ -275,16 +275,6 @@ func backfillMemberDomains(app core.App) error {
 	return nil
 }
 
-var ticketStatusToIssue = map[string]string{
-	"open": "open", "in_progress": "in_progress", "blocked": "blocked",
-	"closed": "done", "cancelled": "cancelled",
-}
-
-var todoStatusToIssue = map[string]string{
-	"pending": "open", "in_progress": "in_progress", "blocked": "blocked",
-	"done": "done", "cancelled": "cancelled",
-}
-
 func backfillTags(app core.App) error {
 	tags, err := app.FindCollectionByNameOrId(ColTags)
 	if err != nil {

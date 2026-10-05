@@ -13,7 +13,7 @@ type PlanService struct {
 	repo    ports.PlanRepository
 	issueRepo   ports.IssueRepository
 	issues ports.IssueRepository
-	// todoUC creates the tickets nested in a CreatePlan call, so their defaults
+	// issueUC creates the tickets nested in a CreatePlan call, so their defaults
 	// and validation stay in one place.
 	issueUC ports.IssueUseCase
 	guard  ports.Guard
@@ -59,11 +59,11 @@ func (s *PlanService) GetPlan(ctx context.Context, actor ports.Actor, id domain.
 }
 
 func (s *PlanService) progress(ctx context.Context, id domain.PlanID) (domain.Progress, error) {
-	todos, err := s.issues.ListByPlan(ctx, id)
+	steps, err := s.issues.ListByPlan(ctx, id)
 	if err != nil {
 		return domain.Progress{}, err
 	}
-	return rules.ProgressOfIssues(liveIssues(todos)), nil
+	return rules.ProgressOfIssues(liveIssues(steps)), nil
 }
 
 // CreatePlan writes the plan and any tickets supplied with it. The plan is
@@ -181,12 +181,12 @@ func (s *PlanService) DeletePlan(ctx context.Context, actor ports.Actor, id doma
 		return err
 	}
 
-	todos, err := s.issues.ListByPlan(ctx, id)
+	steps, err := s.issues.ListByPlan(ctx, id)
 	if err != nil {
 		return err
 	}
 	now := s.clock.Now()
-	for _, t := range todos {
+	for _, t := range steps {
 		t.PlanID = ""
 		t.UpdatedAt = now
 		if _, err := s.issues.Update(ctx, t); err != nil {

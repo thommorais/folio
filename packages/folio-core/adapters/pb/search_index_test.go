@@ -49,7 +49,7 @@ func TestIndexCoversEveryKind(t *testing.T) {
 		"project": s.project.Id, "title": "Ship the realtime work",
 		"goal": "keep subscriptions alive", "status": "active",
 	})
-	todo := newRecord(t, s.app, pb.ColIssues, map[string]any{
+	step := newRecord(t, s.app, pb.ColIssues, map[string]any{
 		"domain": s.domain.Id, "project": s.project.Id, "kind": "ticket",
 		"slug": "wire-realtime", "title": "Wire realtime", "status": "open", "priority": "low",
 	})
@@ -74,7 +74,7 @@ func TestIndexCoversEveryKind(t *testing.T) {
 		kind domain.SearchKind
 	}{
 		{"plan", plan.Id, domain.SearchKindPlan},
-		{"todo", todo.Id, domain.SearchKindTicket},
+		{"ticket", step.Id, domain.SearchKindTicket},
 		{"doc", doc.Id, domain.SearchKindDoc},
 		{"work log", log.Id, domain.SearchKindWorkLog},
 		{"decision", decision.Id, domain.SearchKindDecision},
@@ -208,7 +208,7 @@ func TestIdentifiersSurviveTokenizing(t *testing.T) {
 func TestExternalRefAndSlugFindTheRecord(t *testing.T) {
 	s := setup(t)
 
-	todo := newRecord(t, s.app, pb.ColIssues, map[string]any{
+	step := newRecord(t, s.app, pb.ColIssues, map[string]any{
 		"domain": s.domain.Id, "project": s.project.Id, "kind": "ticket",
 		"slug": "search-ranking-ignores-recency", "title": "Search ranking ignores recency",
 		"status": "open", "priority": "high", "external_ref": "FOLIO-31",
@@ -222,9 +222,9 @@ func TestExternalRefAndSlugFindTheRecord(t *testing.T) {
 		term string
 		id   string
 	}{
-		{"FOLIO-31", todo.Id},
-		{"folio-31", todo.Id},
-		{"search-ranking-ignores-recency", todo.Id},
+		{"FOLIO-31", step.Id},
+		{"folio-31", step.Id},
+		{"search-ranking-ignores-recency", step.Id},
 		{"XWWP-4501", entry.Id},
 		{"deploy-day", entry.Id},
 	} {
@@ -277,7 +277,7 @@ func TestKindAndTagFilters(t *testing.T) {
 	}
 	newRecord(t, s.app, pb.ColIssues, map[string]any{
 		"domain": s.domain.Id, "project": s.project.Id, "kind": "ticket",
-		"slug": "indexing-todo", "title": "Indexing", "status": "open", "priority": "low",
+		"slug": "indexing-step", "title": "Indexing", "status": "open", "priority": "low",
 	})
 
 	byKind := search(t, s.app, s.project.Id, domain.SearchQuery{

@@ -75,14 +75,13 @@ func TestLinksJoinChildToParent(t *testing.T) {
 	repo := pb.NewIssueRepository(s.app)
 
 	ticket := newIssue(t, s, domain.IssueTicket, "parent-ticket")
-	todo := newIssue(t, s, domain.IssueTicket, "child-todo")
+	child := newIssue(t, s, domain.IssueTicket, "child-ticket")
 
-	if err := repo.Link(t.Context(), todo.ID, ticket.ID, domain.LinkParent); err != nil {
+	if err := repo.Link(t.Context(), child.ID, ticket.ID, domain.LinkParent); err != nil {
 		t.Fatal(err)
 	}
-	// A todo yielding a ticket is the direction the old schema could not express.
 	spawned := newIssue(t, s, domain.IssueTicket, "spawned-ticket")
-	if err := repo.Link(t.Context(), spawned.ID, todo.ID, domain.LinkParent); err != nil {
+	if err := repo.Link(t.Context(), spawned.ID, child.ID, domain.LinkParent); err != nil {
 		t.Fatal(err)
 	}
 
@@ -90,16 +89,16 @@ func TestLinksJoinChildToParent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(children) != 1 || children[0].ID != todo.ID {
-		t.Errorf("ticket has %d children, want the todo", len(children))
+	if len(children) != 1 || children[0].ID != child.ID {
+		t.Errorf("ticket has %d children, want the child", len(children))
 	}
 
-	under, err := repo.ListByParent(t.Context(), todo.ID)
+	under, err := repo.ListByParent(t.Context(), child.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(under) != 1 || under[0].ID != spawned.ID {
-		t.Errorf("todo has %d children, want the spawned ticket", len(under))
+		t.Errorf("child has %d children, want the spawned ticket", len(under))
 	}
 }
 

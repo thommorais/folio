@@ -61,52 +61,37 @@ func (f *issueFixture) create(t *testing.T, kind domain.IssueKind, title string)
 	return issue
 }
 
-func TestTodoCanYieldATicket(t *testing.T) {
+func TestATicketCanYieldAChild(t *testing.T) {
 	f := newIssueFixture(t)
 
-	todo := f.create(t, domain.IssueTicket, "Investigate the bug")
+	parent := f.create(t, domain.IssueTicket, "Investigate the bug")
 	ticket, err := f.svc.CreateIssue(t.Context(), f.owner, ports.CreateIssueInput{
 		ProjectID: f.project,
 		Kind:      domain.IssueTicket,
 		Title:     "Fix the bug",
-		ParentID:  todo.ID,
+		ParentID:  parent.ID,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if ticket.ParentID != todo.ID {
-		t.Errorf("ticket parent is %q, want the todo %q", ticket.ParentID, todo.ID)
+	if ticket.ParentID != parent.ID {
+		t.Errorf("ticket parent is %q, want %q", ticket.ParentID, parent.ID)
 	}
 
-	children, err := f.svc.Frontier(t.Context(), f.owner, todo.ID)
+	children, err := f.svc.Frontier(t.Context(), f.owner, parent.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(children) != 1 || children[0].ID != ticket.ID {
-		t.Errorf("todo's frontier has %d issues, want the spawned ticket", len(children))
+		t.Errorf("frontier has %d issues, want the spawned ticket", len(children))
 	}
 }
 
-func TestTicketCanYieldATodo(t *testing.T) {
+func TestAnOpenBlockerBlocksUntilItIsDone(t *testing.T) {
 	f := newIssueFixture(t)
 
-	ticket := f.create(t, domain.IssueTicket, "Ship the feature")
-	todo, err := f.svc.CreateIssue(t.Context(), f.owner, ports.CreateIssueInput{
-		ProjectID: f.project, Kind: domain.IssueTicket, Title: "Write the migration", ParentID: ticket.ID,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if todo.ParentID != ticket.ID {
-		t.Errorf("todo parent is %q, want the ticket", todo.ParentID)
-	}
-}
-
-func TestBlockingAcrossKinds(t *testing.T) {
-	f := newIssueFixture(t)
-
-	blocker := f.create(t, domain.IssueTicket, "Blocker todo")
+	blocker := f.create(t, domain.IssueTicket, "Blocker")
 	blocked, err := f.svc.CreateIssue(t.Context(), f.owner, ports.CreateIssueInput{
 		ProjectID: f.project, Kind: domain.IssueTicket, Title: "Blocked ticket",
 		DependsOn: []domain.IssueID{blocker.ID},
@@ -115,7 +100,7 @@ func TestBlockingAcrossKinds(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !blocked.Blocked {
-		t.Error("ticket should be blocked by an open todo")
+		t.Error("ticket should be blocked by an open ticket")
 	}
 
 	if _, err := f.svc.SetIssueStatus(t.Context(), f.owner, blocker.ID, domain.IssueDone); err != nil {
@@ -126,7 +111,7 @@ func TestBlockingAcrossKinds(t *testing.T) {
 		t.Fatal(err)
 	}
 	if after.Blocked {
-		t.Error("ticket should unblock once the todo is done")
+		t.Error("ticket should unblock once the blocker is done")
 	}
 }
 
@@ -242,7 +227,7 @@ func TestSizeIsValidatedAndScored(t *testing.T) {
 	}
 }
 
-func TestSlugCollidesAcrossKinds(t *testing.T) {
+func TestSlugCollides(t *testing.T) {
 	f := newIssueFixture(t)
 	f.create(t, domain.IssueTicket, "Same name")
 
@@ -250,7 +235,7 @@ func TestSlugCollidesAcrossKinds(t *testing.T) {
 		ProjectID: f.project, Kind: domain.IssueTicket, Title: "Same name",
 	})
 	if err == nil {
-		t.Error("a todo must not reuse a ticket's slug: they now share one namespace")
+		t.Error("a ticket must not reuse another ticket's slug")
 	}
 }
 
