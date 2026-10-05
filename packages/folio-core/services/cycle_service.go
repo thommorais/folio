@@ -135,6 +135,14 @@ func (s *CycleService) closeMap(ctx context.Context, mapID domain.IssueID) {
 	if rules.CheckClosableIssue(domain.IssueDone, own) != nil {
 		return
 	}
+	children, err := s.issues.ListByParent(ctx, theMap.ID)
+	if err != nil {
+		s.log.Warn("map not closed", map[string]any{"map": string(mapID), "error": err.Error()})
+		return
+	}
+	if rules.CheckChildrenClosed(domain.IssueDone, liveIssues(children)) != nil {
+		return
+	}
 	theMap.Status = domain.IssueDone
 	theMap.UpdatedAt = s.clock.Now()
 	if _, err := s.issues.Update(ctx, theMap); err != nil {

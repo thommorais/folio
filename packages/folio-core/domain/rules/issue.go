@@ -2,6 +2,7 @@ package rules
 
 import (
 	"sort"
+	"strconv"
 	"strings"
 
 	"folio/folio-core/domain"
@@ -156,6 +157,22 @@ func CheckResolvedIssue(i domain.Issue, to domain.IssueStatus) error {
 	}
 	if strings.TrimSpace(i.Resolution) == "" {
 		return domain.Invalid("resolution", "is required to close a "+string(i.Wayfinder)+" ticket: record the answer")
+	}
+	return nil
+}
+
+func CheckChildrenClosed(to domain.IssueStatus, children []domain.Issue) error {
+	if !to.IsTerminal() {
+		return nil
+	}
+	open := 0
+	for _, child := range children {
+		if !child.Status.IsTerminal() {
+			open++
+		}
+	}
+	if open > 0 {
+		return domain.Invalid("status", strconv.Itoa(open)+" child issue(s) are still open; finish or cancel them first")
 	}
 	return nil
 }

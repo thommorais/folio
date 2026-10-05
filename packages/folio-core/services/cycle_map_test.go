@@ -334,14 +334,14 @@ func TestARuledOutDecisionDoesNotHoldTheMap(t *testing.T) {
 	}
 }
 
-func TestAMapCanBeCancelledWithOpenDecisions(t *testing.T) {
+func TestAMapCannotBeCancelledWithOpenDecisions(t *testing.T) {
 	f := newTicketFixture(t)
 	work := f.ticket(t, f.project, "Wayfinder view")
 	theMap := f.child(t, work.ID, domain.WayfinderMap, "Plan the wayfinder view")
 	f.child(t, theMap.ID, domain.WayfinderGrilling, "Tree or graph")
 
-	if err := f.setStatus(t, theMap.ID, domain.IssueCancelled, ""); err != nil {
-		t.Fatalf("abandoning a map is not the same as claiming it is cleared, got %v", err)
+	if err := f.setStatus(t, theMap.ID, domain.IssueCancelled, ""); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("a cancelled map must not leave open decisions behind, got %v", err)
 	}
 }
 
@@ -359,12 +359,12 @@ func TestAnArchivedDecisionDoesNotHoldTheMap(t *testing.T) {
 	}
 }
 
-func TestOnlyAMapIsHeldByItsChildren(t *testing.T) {
+func TestPlainWorkIsHeldByItsChildren(t *testing.T) {
 	f := newTicketFixture(t)
 	work := f.ticket(t, f.project, "Wayfinder view")
 	f.child(t, work.ID, domain.WayfinderGrilling, "Tree or graph")
 
-	if err := f.setStatus(t, work.ID, domain.IssueDone, ""); err != nil {
-		t.Fatalf("plain work closes on its own terms, got %v", err)
+	if err := f.setStatus(t, work.ID, domain.IssueDone, ""); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("plain work with an open child must not close, got %v", err)
 	}
 }
