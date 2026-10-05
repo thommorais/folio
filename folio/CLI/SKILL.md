@@ -1,6 +1,6 @@
 ---
 name: folio-cli
-description: How to drive the folio CLI — the `folio` command for projects, tickets, plans, todos, cycles, work logs, journal and docs. Use when reading or writing anything in a folio workspace, when a task mentions folio tickets/todos/plans/cycles/worklogs/journal/docs, when resuming or ending a session on a ticket, when running wayfinder or a PDCA cycle against folio, or when `folio` appears in a command.
+description: How to drive the folio CLI — the `folio` command for projects, tickets, plans, todos, work logs, journal and docs. Use when reading or writing anything in a folio workspace, when a task mentions folio tickets/todos/plans/worklogs/journal/docs, when resuming or ending a session on a ticket, when running wayfinder against folio, or when `folio` appears in a command.
 ---
 
 # folio CLI
@@ -8,8 +8,7 @@ description: How to drive the folio CLI — the `folio` command for projects, ti
 `folio` is a Go/cobra CLI over the folio HTTP API. Record kinds under a project:
 **tickets** (units of work, sluggable), **plans** (intent), **todos** (steps),
 **journal** (what happened, newest first), **docs** (reference, sluggable).
-Under a ticket: **cycles** (PDCA rounds) and **work logs**; plans and todos
-carry work logs too.
+Under a ticket: **work logs**; plans and todos carry work logs too.
 
 The journal and the work log are not the same thing. The journal is yours,
 kept per project, and nothing requires you to write one. A work log hangs off a
@@ -22,7 +21,7 @@ help output does not say.
 
 Tickets, todos, plans, journal, docs, tags and search need a project; without
 one they fail with an error naming the three ways to give one. Commands that
-address a record by its global id need none: `cycle`, `worklog`, `interview`,
+address a record by its global id need none: `worklog`, `interview`,
 `kb`, and `ticket get`, `ticket brief`, `doc get`, `resume` and `stop` given an
 id.
 
@@ -140,9 +139,8 @@ EOF
 journal and docs in one call, closed children included: the full picture when
 `resume` is not enough. Children come back open first, so the next step is the
 first row, and each row names its kind; journal entries are the 10 most recent,
-`--recent-journal` overrides. When the current cycle is planned by a map, a
-`cycle plan` section names the map, how many decisions are open, and the
-takeable ones as `next` rows, so the next decision needs no second call.
+`--recent-journal` overrides. On a map, the open decisions are the first rows;
+`folio ticket frontier <map>` lists only the takeable ones.
 
 `folio search` hits tickets, todos, plans, docs, journal, work logs, resolutions,
 decisions and knowledge in one call, each hit with a snippet. With a term, hits
@@ -176,7 +174,7 @@ argument is tried as a slug first and then as an id, so either works.
 A ticket can sit under another (`--parent`) and can be blocked by others
 (`--depends-on`, comma separated ids). `blocked` is derived on read from whether
 any blocker is still open, so it is never set by hand; the separate `blocked`
-*status* is the one you set yourself. Cycles in either the parent chain or the
+*status* is the one you set yourself. Loops in either the parent chain or the
 dependency graph are refused at write time. `--depends-on` on `ticket update`
 replaces the whole set.
 
@@ -184,37 +182,10 @@ replaces the whole set.
 field of its own, not a tag. A ticket with none of them is **work**; `map` is a
 map; the other four are **decisions**.
 
-## The PDCA loop
-
-Work runs in cycles: plan, do, check, act, then resolve. A ticket that ships,
-gets a bug and comes back opens cycle 2 rather than overwriting cycle 1. Every
-cycle command takes the ticket's id, or its slug with a project selected.
-
-```bash
-folio cycle open <ticket>                    # cycle N at plan
-folio cycle open <ticket> --map "<title>"    # same, planned by a new wayfinder map
-folio cycle next <ticket>                    # one phase forward
-folio cycle resolve <ticket> "<what happened>"           # add --close on the last round
-folio cycle list <ticket>
-```
-
-Rules the server holds you to:
-
-- Phases move one step at a time, forward only. `next` after act is refused:
-  resolve instead.
-- A new cycle opens only once the current one is resolved.
-- A cycle planned by a map stays in plan, and cannot be resolved, while any
-  decision on the map is open. The refusal names how many are left.
-  Leaving plan marks the map done: its job was to clear the way.
-- A map cannot be set done while any decision under it is open; cancelling it
-  is allowed.
-- Decisions never run cycles of their own; open the cycle on the work ticket
-  the decision serves.
-- Closing a ticket needs a resolution on its **current** cycle. A ticket that
-  never opened a cycle needs none, though a decision still needs its answer.
-
-A second pass is a new cycle with a new map: `cycle open <ticket> --map` on
-cycle 2 files the map beside cycle 1's, under the same work ticket.
+Closing a ticket or todo, as done or cancelled, is refused while any of its
+live direct children is still open; archived children do not count. The
+refusal names how many are left. A decision still needs its answer to close,
+cancelled included.
 
 ## Wayfinding operations
 
@@ -222,7 +193,7 @@ The wayfinder skill asks the tracker for these. In folio:
 
 | Wayfinder | folio |
 |---|---|
-| Create the map | `folio cycle open <work> --map "<title>"` when it plans a cycle, else `folio ticket create "<title>" --wayfinder map --parent <work>` |
+| Create the map | `folio ticket create "<title>" --wayfinder map --parent <work>` |
 | Map body: Destination, Notes, Not yet specified, Out of scope | `folio ticket update <map> --body -` with the markdown on stdin |
 | Decisions so far | derived: `folio ticket brief <map>` ends each answered child's row with `title: answer`; keep no such section in the body |
 | Create a ticket | `folio ticket create "<title>" --parent <map> --wayfinder <type> --body -` with `## Question` on stdin |
@@ -314,13 +285,11 @@ folio worklog write "Mapbox rejects feature-state in a filter" --ticket <id>
 folio worklog write - --plan <id> <<'EOF'
 Longer note from stdin.
 EOF
-folio worklog list --ticket <id> --cycle <cycle-id>
+folio worklog list --ticket <id>
 ```
 
 `list` and `write` take exactly one of `--ticket`, `--plan` or `--todo`;
-`delete` takes only the entry id. A ticket work log written while a cycle is
-open is stamped with that cycle, which is what `list --cycle` filters on.
-Deleting the ticket or plan detaches its work logs, the way it detaches plans
+`delete` takes only the entry id. Deleting the ticket or plan detaches its work logs, the way it detaches plans
 and docs.
 
 ## Writing
