@@ -60,7 +60,6 @@ func workLogListCommand() *cobra.Command {
 		Use:   "list",
 		Short: "List the work log of one ticket, plan or todo",
 		Example: `  folio worklog list --ticket $ID
-  folio worklog list --ticket $ID --cycle $CYCLE_ID
   folio worklog list --plan $ID --json`,
 		RunE: func(_ *cobra.Command, _ []string) error {
 			kind, id, err := target.resolve()
@@ -95,16 +94,15 @@ func workLogListCommand() *cobra.Command {
 				return nil
 			}
 			out := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-			fmt.Fprintln(out, "ID\tCYCLE\tWHEN\tBODY")
+			fmt.Fprintln(out, "ID\tWHEN\tBODY")
 			for _, e := range entries {
-				fmt.Fprintf(out, "%s\t%s\t%s\t%s\n", e.ID, e.CycleID, e.CreatedAt, firstLine(e.Body))
+				fmt.Fprintf(out, "%s\t%s\t%s\n", e.ID, e.CreatedAt, firstLine(e.Body))
 			}
 			return out.Flush()
 		},
 	}
 
 	target.register(cmd)
-	cmd.Flags().StringVar(&filter.Cycle, "cycle", "", "only entries from this cycle; tickets only")
 	cmd.Flags().StringVarP(&filter.Search, "query", "q", "", "match the body")
 	cmd.Flags().IntVar(&filter.Limit, "limit", 0, "maximum rows")
 
@@ -166,9 +164,6 @@ func workLogWriteCommand() *cobra.Command {
 				return encode(entry)
 			}
 			fmt.Println(entry.ID)
-			if entry.CycleID != "" {
-				fmt.Println("cycle: " + entry.CycleID)
-			}
 			return nil
 		},
 	}

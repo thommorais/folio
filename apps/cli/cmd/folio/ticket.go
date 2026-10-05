@@ -149,8 +149,6 @@ func renderBrief(b client.TicketBrief) error {
 		return err
 	}
 
-	section("cycle plan", mapRows(b.Map))
-
 	plans := make([]string, 0, len(b.Plans))
 	for _, p := range b.Plans {
 		plans = append(plans, fmt.Sprintf("%s  %-8s %d/%d  %s", p.ID, p.Status, p.Progress.Done, p.Progress.Total, p.Title))
@@ -173,16 +171,6 @@ func renderBrief(b client.TicketBrief) error {
 	}
 	section("journal", journal)
 
-	cycles := make([]string, 0, len(b.Cycles))
-	for _, c := range b.Cycles {
-		state := c.Phase
-		if c.ClosedAt != "" {
-			state += " (resolved)"
-		}
-		cycles = append(cycles, fmt.Sprintf("%s  %d  %-16s %s", c.ID, c.Ordinal, state, c.Resolution))
-	}
-	section("cycles", cycles)
-
 	docs := make([]string, 0, len(b.Docs))
 	for _, d := range b.Docs {
 		docs = append(docs, fmt.Sprintf("%s  %-24s %s", d.ID, d.Slug, d.Title))
@@ -200,21 +188,6 @@ func section(title string, rows []string) {
 	for _, row := range rows {
 		fmt.Println("  " + row)
 	}
-}
-
-func mapRows(m *client.MapBrief) []string {
-	if m == nil {
-		return nil
-	}
-	state := fmt.Sprintf("%d open", m.Open)
-	if m.Open == 0 {
-		state = "the way is clear"
-	}
-	rows := []string{fmt.Sprintf("%s  %s  %s", m.Ticket.ID, m.Ticket.Title, state)}
-	for _, next := range m.Frontier {
-		rows = append(rows, fmt.Sprintf("next  %s  %s  %s", next.ID, next.Wayfinder, next.Title))
-	}
-	return rows
 }
 
 func ticketCreateCommand() *cobra.Command {
@@ -524,9 +497,6 @@ func renderTicketDetail(ticket client.Ticket) error {
 	fmt.Println(ticket.Title)
 	fmt.Printf("%s  %s  %s  %d/%d done\n",
 		ticket.ID, ticket.Status, ticket.Priority, ticket.Progress.Done, ticket.Progress.Total)
-	if ticket.Cycle > 0 {
-		fmt.Printf("cycle %d: %s\n", ticket.Cycle, ticket.Phase)
-	}
 
 	for _, field := range []struct{ label, value string }{
 		{"assignee", ticket.Assignee}, {"external ref", ticket.ExternalRef},

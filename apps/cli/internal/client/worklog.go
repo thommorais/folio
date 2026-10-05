@@ -12,14 +12,12 @@ type WorkLog struct {
 	ProjectID string `json:"project_id"`
 	TicketID  string `json:"issue_id,omitempty"`
 	PlanID    string `json:"plan_id,omitempty"`
-	CycleID   string `json:"cycle_id,omitempty"`
 	Body      string `json:"body"`
 	CreatedAt string `json:"created_at"`
 	UpdatedAt string `json:"updated_at"`
 }
 
 type WorkLogFilter struct {
-	Cycle  string
 	Search string
 	Limit  int
 }
@@ -28,9 +26,6 @@ func (f WorkLogFilter) query(target, id string) string {
 	values := url.Values{}
 	values.Set("kind", KindLog)
 	values.Set(target, id)
-	if f.Cycle != "" {
-		values.Set("cycle_id", f.Cycle)
-	}
 	if f.Search != "" {
 		values.Set("q", f.Search)
 	}

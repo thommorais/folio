@@ -30,8 +30,6 @@ type Ticket struct {
 	ResolutionEntry string   `json:"resolution_entry_id,omitempty"`
 	Blocked         bool     `json:"blocked"`
 	Archived        bool     `json:"archived"`
-	Cycle           int      `json:"cycle,omitempty"`
-	Phase           string   `json:"phase,omitempty"`
 	Progress        Progress `json:"progress"`
 	CreatedAt       string   `json:"created_at"`
 	UpdatedAt       string   `json:"updated_at"`
@@ -204,15 +202,7 @@ type TicketBrief struct {
 	Children []Ticket       `json:"children"`
 	Plans    []Plan         `json:"plans"`
 	Journal  []JournalEntry `json:"journal"`
-	Cycles   []Cycle        `json:"cycles"`
 	Docs     []Doc          `json:"docs"`
-	Map      *MapBrief      `json:"map,omitempty"`
-}
-
-type MapBrief struct {
-	Ticket   Ticket   `json:"issue"`
-	Open     int      `json:"open"`
-	Frontier []Ticket `json:"frontier"`
 }
 
 func (c *Client) GetTicketBrief(id string, recentJournal int) (TicketBrief, error) {
@@ -234,8 +224,6 @@ type TicketResume struct {
 	Open    []Ticket      `json:"open"`
 	Closed  int           `json:"closed"`
 	Plans   []Plan        `json:"plans"`
-	Cycle   *Cycle        `json:"cycle,omitempty"`
-	Map     *MapBrief     `json:"map,omitempty"`
 	Docs    []Doc         `json:"docs"`
 }
 

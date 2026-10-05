@@ -55,7 +55,7 @@ func runCommand(t *testing.T, cmd *cobra.Command, args ...string) error {
 
 func TestIDResolvesWithAProjectSelected(t *testing.T) {
 	const ticket = `{"id":"abc123","kind":"ticket","title":"x","status":"open","tags":[],"depends_on":[]}`
-	const brief = `{"issue":` + ticket + `,"children":[],"plans":[],"journal":[],"cycles":[],"docs":[]}`
+	const brief = `{"issue":` + ticket + `,"children":[],"plans":[],"journal":[],"docs":[]}`
 	const doc = `{"id":"abc123","slug":"x","title":"x","tags":[]}`
 
 	cases := []struct {
