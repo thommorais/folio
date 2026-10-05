@@ -24,16 +24,4 @@ describe('isTopLevel', () => {
 	it('keeps a ticket that belongs to a plan but has no parent', () => {
 		expect(isTopLevel(issue({ planId: 'pl' as PlanId }))).toBe(true)
 	})
-
-	it('keeps a todo with no plan and no parent', () => {
-		expect(isTopLevel(issue({ kind: ISSUE_KIND.TODO }))).toBe(true)
-	})
-
-	it('drops a todo under a ticket', () => {
-		expect(isTopLevel(issue({ kind: ISSUE_KIND.TODO, parentId: 'p' as IssueId }))).toBe(false)
-	})
-
-	it('drops a todo under a plan', () => {
-		expect(isTopLevel(issue({ kind: ISSUE_KIND.TODO, planId: 'pl' as PlanId }))).toBe(false)
-	})
 })

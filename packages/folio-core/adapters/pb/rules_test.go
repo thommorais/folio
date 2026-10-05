@@ -339,7 +339,7 @@ func TestEveryContentCollectionHasRules(t *testing.T) {
 
 	for _, name := range []string{
 		pb.ColIssues, pb.ColEntries, pb.ColLinks, pb.ColTags,
-		pb.ColIssueTags, pb.ColEntryTags, pb.ColPlans, pb.ColCycles,
+		pb.ColIssueTags, pb.ColEntryTags, pb.ColPlans,
 	} {
 		c, err := app.FindCollectionByNameOrId(name)
 		if err != nil {

@@ -5,7 +5,6 @@ import (
 	"sort"
 
 	"folio/folio-core/domain"
-	"folio/folio-core/domain/rules"
 	"folio/folio-core/ports"
 )
 
@@ -70,17 +69,6 @@ func (s *IssueService) resume(ctx context.Context, issue domain.Issue) (domain.I
 		if !p.Status.IsTerminal() {
 			out.Plans = append(out.Plans, p)
 		}
-	}
-
-	cycles, err := s.cycles.ListByIssue(ctx, issue.ID)
-	if err != nil {
-		return domain.IssueResume{}, err
-	}
-	if current, ok := rules.CurrentCycle(cycles); ok {
-		out.Cycle = &current
-	}
-	if out.Map, err = s.mapBrief(ctx, issue.ProjectID, cycles); err != nil {
-		return domain.IssueResume{}, err
 	}
 
 	if out.Docs, err = s.entries.List(ctx, issue.ProjectID, domain.EntryFilter{Kind: domain.EntryDoc, IssueID: issue.ID, Limit: MaxPageSize}); err != nil {

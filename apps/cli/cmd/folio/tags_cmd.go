@@ -15,7 +15,7 @@ import (
 type tagCount struct {
 	Tag     string `json:"tag"`
 	Total   int    `json:"total"`
-	Todos   int    `json:"todos"`
+	Tickets int    `json:"tickets"`
 	Plans   int    `json:"plans"`
 	Journal int    `json:"journal"`
 	Docs    int    `json:"docs"`
@@ -26,7 +26,7 @@ func tagsCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "tags",
 		Short: "Show the tags in use across a project",
-		Long: `Tally every tag on the project's todos, plans, logs and docs, so the
+		Long: `Tally every tag on the project's tickets, plans, logs and docs, so the
 vocabulary already in use is visible before adding to it.
 
 Tags carry the context a title cannot. A tag says where the work lives
@@ -99,13 +99,13 @@ func collectTags(folio *client.Client, project string) ([]tagCount, error) {
 		}
 	}
 
-	todos, err := folio.ListTodos(project, client.TodoFilter{Limit: client.MaxPageSize})
+	tickets, err := folio.ListTickets(project, client.TicketFilter{Limit: client.MaxPageSize})
 	if err != nil {
 		return nil, err
 	}
-	atCap("todos", len(todos))
-	for _, todo := range todos {
-		add(todo.Tags, func(c *tagCount) { c.Todos++ })
+	atCap("tickets", len(tickets))
+	for _, ticket := range tickets {
+		add(ticket.Tags, func(c *tagCount) { c.Tickets++ })
 	}
 
 	plans, err := folio.ListPlans(project, client.PlanFilter{Limit: client.MaxPageSize})
@@ -175,7 +175,7 @@ func renderTags(counts []tagCount) error {
 	}
 
 	out := tabwriter.NewWriter(os.Stdout, 0, 8, 2, ' ', 0)
-	fmt.Fprintln(out, "TAG\tTOTAL\tTODOS\tPLANS\tLOGS\tDOCS")
+	fmt.Fprintln(out, "TAG\tTOTAL\tTICKETS\tPLANS\tLOGS\tDOCS")
 	for _, entry := range counts {
 		tag := entry.Tag
 		// An unknown tag predates the vocabulary or came in through the API;
@@ -183,7 +183,7 @@ func renderTags(counts []tagCount) error {
 		if !entry.Known {
 			tag += " *"
 		}
-		fmt.Fprintf(out, "%s\t%d\t%d\t%d\t%d\t%d\n", tag, entry.Total, entry.Todos, entry.Plans, entry.Journal, entry.Docs)
+		fmt.Fprintf(out, "%s\t%d\t%d\t%d\t%d\t%d\n", tag, entry.Total, entry.Tickets, entry.Plans, entry.Journal, entry.Docs)
 	}
 	if err := out.Flush(); err != nil {
 		return err

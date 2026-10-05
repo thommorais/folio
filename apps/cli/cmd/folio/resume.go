@@ -21,8 +21,8 @@ func resumeCommand() *cobra.Command {
 		Use:   "resume <ticket>",
 		Short: "Pick a ticket back up: last handoff, logs since, open work, body",
 		Long: `Everything the next session needs in one call: the latest handoff from
-folio stop, work logs written after it, open children, live plans, the cycle
-map's next steps, doc pointers and the ticket body. Warns when the checkout
+folio stop, work logs written after it, open children, live plans, doc
+pointers and the ticket body. Warns when the checkout
 differs from the one handed off.
 
 End the session with folio stop.`,
@@ -89,8 +89,6 @@ func renderResume(r client.TicketResume, here checkout) error {
 		}
 	}
 	section(logsTitle, logs)
-
-	section("cycle plan", mapRows(r.Map))
 
 	open := make([]string, 0, len(r.Open))
 	for _, t := range r.Open {

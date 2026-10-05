@@ -131,23 +131,6 @@ func (m model) rowLines() []string {
 		}
 		return lines
 
-	case tabTodos:
-		lines := make([]string, 0, len(m.rows.todos))
-		for _, todo := range m.rows.todos {
-			mark := "○"
-			style := lipgloss.NewStyle()
-			switch todo.Status {
-			case "done":
-				mark, style = "●", ok
-			case "in_progress":
-				mark = "◐"
-			case "blocked", "cancelled":
-				mark, style = "◌", warn
-			}
-			lines = append(lines, fmt.Sprintf("%s %-42s %s", style.Render(mark), truncate(todo.Title, 42), dim.Render(todo.Priority)))
-		}
-		return lines
-
 	case tabLogs:
 		lines := make([]string, 0, len(m.rows.logs))
 		for _, entry := range m.rows.logs {

@@ -49,7 +49,7 @@ func main() {
 
 		// Serve the built SPA when a directory is configured. Registered last
 		// so /api and /_ win, and with indexFallback so a deep link like
-		// /folio/todos reaches the client router instead of 404ing.
+		// /folio/tickets reaches the client router instead of 404ing.
 		if dir := publicDir(); dir != "" {
 			e.Router.GET("/{path...}", spa(os.DirFS(dir)))
 		}

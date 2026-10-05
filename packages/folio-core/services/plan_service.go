@@ -13,7 +13,7 @@ type PlanService struct {
 	repo    ports.PlanRepository
 	issueRepo   ports.IssueRepository
 	issues ports.IssueRepository
-	// todoUC creates the todos nested in a CreatePlan call, so their defaults
+	// issueUC creates the tickets nested in a CreatePlan call, so their defaults
 	// and validation stay in one place.
 	issueUC ports.IssueUseCase
 	guard  ports.Guard
@@ -59,16 +59,16 @@ func (s *PlanService) GetPlan(ctx context.Context, actor ports.Actor, id domain.
 }
 
 func (s *PlanService) progress(ctx context.Context, id domain.PlanID) (domain.Progress, error) {
-	todos, err := s.issues.ListByPlan(ctx, id)
+	steps, err := s.issues.ListByPlan(ctx, id)
 	if err != nil {
 		return domain.Progress{}, err
 	}
-	return rules.ProgressOfIssues(liveIssues(todos)), nil
+	return rules.ProgressOfIssues(liveIssues(steps)), nil
 }
 
-// CreatePlan writes the plan and any todos supplied with it. The plan is
-// persisted first so the todos have something to attach to; a failure part-way
-// leaves a plan with fewer todos than asked for, which the returned progress
+// CreatePlan writes the plan and any tickets supplied with it. The plan is
+// persisted first so the tickets have something to attach to; a failure part-way
+// leaves a plan with fewer tickets than asked for, which the returned progress
 // makes visible.
 func (s *PlanService) CreatePlan(ctx context.Context, actor ports.Actor, in ports.CreatePlanInput) (domain.Plan, error) {
 	if _, err := s.guard.EnsureWrite(ctx, actor, in.ProjectID); err != nil {
@@ -100,13 +100,13 @@ func (s *PlanService) CreatePlan(ctx context.Context, actor ports.Actor, in port
 		return domain.Plan{}, err
 	}
 
-	if len(in.Todos) > 0 {
-		nested := make([]ports.CreateIssueInput, len(in.Todos))
-		for i, t := range in.Todos {
+	if len(in.Tickets) > 0 {
+		nested := make([]ports.CreateIssueInput, len(in.Tickets))
+		for i, t := range in.Tickets {
 			t.ProjectID = created.ProjectID
 			t.PlanID = created.ID
 			if t.Kind == "" {
-				t.Kind = domain.IssueTodo
+				t.Kind = domain.IssueTicket
 			}
 			// A plan's issues inherit its parent, so that issue's progress
 			// counts work planned under it.
@@ -118,7 +118,7 @@ func (s *PlanService) CreatePlan(ctx context.Context, actor ports.Actor, in port
 			return domain.Plan{}, err
 		}
 		for _, e := range batch.Errors {
-			s.log.Warn("plan todo rejected", map[string]any{"plan": string(created.ID), "title": e.Title, "reason": e.Reason})
+			s.log.Warn("plan ticket rejected", map[string]any{"plan": string(created.ID), "title": e.Title, "reason": e.Reason})
 		}
 	}
 
@@ -169,7 +169,7 @@ func (s *PlanService) UpdatePlan(ctx context.Context, actor ports.Actor, id doma
 	return saved, nil
 }
 
-// DeletePlan detaches its todos rather than deleting them: the plan is the
+// DeletePlan detaches its tickets rather than deleting them: the plan is the
 // agent's framing of the work, and dropping it should not silently destroy
 // the work itself.
 func (s *PlanService) DeletePlan(ctx context.Context, actor ports.Actor, id domain.PlanID) error {
@@ -181,12 +181,12 @@ func (s *PlanService) DeletePlan(ctx context.Context, actor ports.Actor, id doma
 		return err
 	}
 
-	todos, err := s.issues.ListByPlan(ctx, id)
+	steps, err := s.issues.ListByPlan(ctx, id)
 	if err != nil {
 		return err
 	}
 	now := s.clock.Now()
-	for _, t := range todos {
+	for _, t := range steps {
 		t.PlanID = ""
 		t.UpdatedAt = now
 		if _, err := s.issues.Update(ctx, t); err != nil {

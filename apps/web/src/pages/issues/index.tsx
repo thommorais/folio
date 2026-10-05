@@ -2,14 +2,11 @@ import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { cn } from '@thom/libs/cn';
 import { Badge } from '@thom/ui/badge';
 import { useIssues } from '_/app/use-issues';
-import { usePlans } from '_/app/use-plans';
-import { GroupHeader } from '_/components/group/group-header';
-import { groupTodos } from '_/core/domain/grouping';
 import { MarkdownPreview } from '_/components/markdown/preview';
 import { ISSUE_LINE_INSET, IssueLine } from '_/components/issue/issue-line';
 import { StaggerItem } from '_/components/motion/stagger';
 import { Flash } from '_/components/motion/flash';
-import { isTerminal, ISSUE_KIND, type Issue, type IssueKind, type IssueStatus, type Priority } from '_/core/domain/issue';
+import { isTerminal, ISSUE_KIND, type Issue, type IssueStatus, type Priority } from '_/core/domain/issue';
 import { buildIssueTree, type IssueRow } from '_/core/domain/issue-tree';
 import type { IssueSortField, Sort } from '_/core/ports/sort';
 import { Status } from '_/lib/async-status';
@@ -67,11 +64,9 @@ const Guides = ({ row }: { readonly row: IssueRow }) => {
 const Row = ({
 	row,
 	project,
-	kind,
 }: {
 	readonly row: IssueRow
 	readonly project: string
-	readonly kind: IssueKind
 }) => {
 	const { issue } = row
 	const { client, domain } = useScope()
@@ -86,11 +81,10 @@ const Row = ({
 				<IssueLine
 					issue={row.isContext ? { ...issue, tags: [] } : issue}
 					muted={muted}
-					strike={kind === ISSUE_KIND.TODO}
 					title={
 						<Link
-							to={kind === ISSUE_KIND.TODO ? '/$client/$domain/$slug/todos/$todo' : '/$client/$domain/$slug/tickets/$ticket'}
-							params={{ client, domain, slug: project, ticket: issue.slug, todo: issue.slug }}
+							to='/$client/$domain/$slug/tickets/$ticket'
+							params={{ client, domain, slug: project, ticket: issue.slug }}
 							data-row
 							className='after:absolute after:inset-0'
 						>
@@ -119,10 +113,9 @@ type TreeProps = {
 	readonly issues: readonly Issue[]
 	readonly context: readonly Issue[]
 	readonly project: string
-	readonly kind: IssueKind
 }
 
-const Tree = ({ issues, context, project, kind }: TreeProps) => {
+const Tree = ({ issues, context, project }: TreeProps) => {
 	const rows = buildIssueTree(issues, { context })
 
 	return (
@@ -130,7 +123,7 @@ const Tree = ({ issues, context, project, kind }: TreeProps) => {
 			{rows.map((row, index) => (
 				<StaggerItem key={row.issue.id} index={index}>
 					<div className={cn(index > 0 && row.depth === 0 && 'border-border border-t')}>
-						<Row row={row} project={project} kind={kind} />
+						<Row row={row} project={project} />
 					</div>
 				</StaggerItem>
 			))}
@@ -138,41 +131,18 @@ const Tree = ({ issues, context, project, kind }: TreeProps) => {
 	)
 }
 
-const GroupedTodos = ({ issues, context, project }: Omit<TreeProps, 'kind'>) => {
-	const plans = usePlans(project)
-	const tickets = useIssues(project, { kind: ISSUE_KIND.TICKET })
-
-	const groups = groupTodos(
-		issues,
-		plans.status === Status.Ready ? plans.plans : [],
-		tickets.status === Status.Ready ? tickets.issues : [],
-	)
-
-	return (
-		<div className='space-y-6'>
-			{groups.map(({ target, items }) => (
-				<section key={target ? `${target.kind}:${target.id}` : 'none'} className='space-y-2'>
-					{(target !== undefined || groups.length > 1) && <GroupHeader target={target} slug={project} />}
-					<Tree issues={items} context={context} project={project} kind={ISSUE_KIND.TODO} />
-				</section>
-			))}
-		</div>
-	)
-}
-
 type IssuesProps = {
-	readonly kind: IssueKind
 	readonly emptyLabel: string
 	readonly defaultStatuses?: readonly IssueStatus[]
 }
 
-const Issues = ({ kind, emptyLabel, defaultStatuses }: IssuesProps) => {
+const Issues = ({ emptyLabel, defaultStatuses }: IssuesProps) => {
 	const { slug } = useParams({ strict: false }) as { readonly slug: string }
 	const search = useSearch({ strict: false }) as IssuesSearch
 	const statuses = search.archived ? search.statuses : (search.statuses ?? defaultStatuses)
 
 	const state = useIssues(slug, {
-		kind,
+		kind: ISSUE_KIND.TICKET,
 		status: statuses,
 		priority: search.priority,
 		tags: search.tags,
@@ -189,7 +159,7 @@ const Issues = ({ kind, emptyLabel, defaultStatuses }: IssuesProps) => {
 		search.archived !== undefined
 	const narrowed = filtered || statuses !== undefined
 
-	const everything = useIssues(slug, { kind, sort: search.sort })
+	const everything = useIssues(slug, { kind: ISSUE_KIND.TICKET, sort: search.sort })
 
 	const list = (() => {
 		if (state.status === Status.Loading) return null
@@ -201,21 +171,17 @@ const Issues = ({ kind, emptyLabel, defaultStatuses }: IssuesProps) => {
 		if (state.issues.length === 0) {
 			if (filtered) return <p className='text-dim text-sm'>No {emptyLabel} match.</p>
 
-			return <EmptyState message={`No ${emptyLabel} yet.`} command={`folio ${kind} create "<title>" -p ${slug}`} />
+			return <EmptyState message={`No ${emptyLabel} yet.`} command={`folio ticket create "<title>" -p ${slug}`} />
 		}
 
 		const context = narrowed && !search.archived && everything.status === Status.Ready ? everything.issues : []
 
-		if (kind === ISSUE_KIND.TODO) {
-			return <GroupedTodos issues={state.issues} context={context} project={slug} />
-		}
-
-		return <Tree issues={state.issues} context={context} project={slug} kind={kind} />
+		return <Tree issues={state.issues} context={context} project={slug} />
 	})()
 
 	return (
 		<div className='space-y-4'>
-			<IssueFilters kind={kind} project={slug} defaultStatuses={defaultStatuses} />
+			<IssueFilters project={slug} defaultStatuses={defaultStatuses} />
 			{list}
 		</div>
 	)

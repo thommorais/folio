@@ -70,7 +70,7 @@ type CreatePlanInput struct {
 	Goal      string
 	Status    domain.PlanStatus
 	Tags      []string
-	Todos     []CreateIssueInput
+	Tickets   []CreateIssueInput
 }
 
 type UpdatePlanInput struct {
@@ -162,7 +162,6 @@ type WriteEntryInput struct {
 	Kind        domain.EntryKind
 	IssueID     domain.IssueID
 	PlanID      domain.PlanID
-	CycleID     domain.CycleID
 	Slug        string
 	Title       string
 	Body        string
@@ -184,16 +183,6 @@ type UpdateEntryInput struct {
 	ExternalRef *string
 	Tags        *[]string
 	Meta        *map[string]any
-}
-
-type CycleUseCase interface {
-	ListCycles(ctx context.Context, actor Actor, issue domain.IssueID) ([]domain.Cycle, error)
-	OpenCycle(ctx context.Context, actor Actor, issue domain.IssueID) (domain.Cycle, error)
-	AdvancePhase(ctx context.Context, actor Actor, id domain.CycleID, phase domain.Phase) (domain.Cycle, error)
-	ResolveCycle(ctx context.Context, actor Actor, id domain.CycleID, resolution string) (domain.Cycle, error)
-	SetCycleMap(ctx context.Context, actor Actor, id domain.CycleID, mapID domain.IssueID) (domain.Cycle, error)
-	CurrentCycle(ctx context.Context, actor Actor, issue domain.IssueID) (domain.Cycle, error)
-	NextPhase(ctx context.Context, actor Actor, id domain.CycleID) (domain.Cycle, error)
 }
 
 // BatchResult reports a partial success: what was written, and why the rest

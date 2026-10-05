@@ -10,7 +10,6 @@ export type EntryFilter = {
 	readonly kinds?: readonly EntryKind[]
 	readonly issueId?: string
 	readonly planId?: string
-	readonly cycleId?: string
 	readonly branch?: string
 	readonly externalRef?: string
 	readonly tags?: readonly string[]

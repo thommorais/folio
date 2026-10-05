@@ -66,9 +66,9 @@ describe('subscribeToRecord', () => {
 			}),
 		}
 
-		const result = await subscribeToRecord(collection, 'abc', toRow, vi.fn(), vi.fn(), 'todo')
+		const result = await subscribeToRecord(collection, 'abc', toRow, vi.fn(), vi.fn(), 'ticket')
 
 		expect(result.success).toBe(false)
-		if (!result.success) expect(result.error.message).toBe('Failed to subscribe to todo abc: offline')
+		if (!result.success) expect(result.error.message).toBe('Failed to subscribe to ticket abc: offline')
 	})
 })

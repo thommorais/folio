@@ -43,21 +43,6 @@ const ticketTarget = (tickets: ReadonlyMap<string, Issue>, id: string | undefine
 	return found === undefined ? undefined : { kind: 'ticket', id: found.id, ticket: found }
 }
 
-export const groupTodos = (
-	todos: readonly Issue[],
-	plans: readonly Plan[],
-	tickets: readonly Issue[],
-): readonly Group<Issue>[] => {
-	const planById = new Map<string, Plan>(plans.map(plan => [plan.id, plan]))
-	const ticketById = new Map<string, Issue>(tickets.map(ticket => [ticket.id, ticket]))
-
-	return group(todos, todo => {
-		const found = todo.planId === undefined ? undefined : planById.get(todo.planId)
-
-		return found === undefined ? ticketTarget(ticketById, todo.parentId) : { kind: 'plan', id: found.id, plan: found }
-	})
-}
-
 export const groupPlans = (plans: readonly Plan[], tickets: readonly Issue[]): readonly Group<Plan>[] => {
 	const ticketById = new Map<string, Issue>(tickets.map(ticket => [ticket.id, ticket]))
 

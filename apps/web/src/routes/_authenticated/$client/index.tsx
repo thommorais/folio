@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useParams } from '@tanstack/react-router'
+import { createFileRoute, Link, Navigate, useParams } from '@tanstack/react-router'
 import { Card, CardDescription, CardHeader, CardTitle } from '@thom/ui/card'
 import { StaggerItem } from '_/components/motion/stagger'
 import { useClient } from '_/app/use-client'
@@ -24,6 +24,11 @@ const ClientPage = () => {
 				</Link>
 			</RecordGone>
 		)
+	}
+
+	const onlyDomain = state.status === Status.Ready && state.domains.length === 1 ? state.domains[0] : undefined
+	if (onlyDomain) {
+		return <Navigate to='/$client/$domain' params={{ client: slug, domain: onlyDomain.slug }} replace />
 	}
 
 	return (

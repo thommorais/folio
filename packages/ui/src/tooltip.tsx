@@ -59,9 +59,11 @@ type TooltipProps = {
 
 export const Tooltip = ({ children, content, side = 'top', delayDuration = 200 }: TooltipProps) => {
 	return (
-		<TooltipRoot delayDuration={delayDuration}>
-			<TooltipTrigger asChild>{children}</TooltipTrigger>
-			<TooltipContent side={side}>{content}</TooltipContent>
-		</TooltipRoot>
+		<TooltipProvider>
+			<TooltipRoot delayDuration={delayDuration}>
+				<TooltipTrigger asChild>{children}</TooltipTrigger>
+				<TooltipContent side={side}>{content}</TooltipContent>
+			</TooltipRoot>
+		</TooltipProvider>
 	)
 }

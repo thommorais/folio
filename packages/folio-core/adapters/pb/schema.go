@@ -218,7 +218,7 @@ func ensureIssues(app core.App) error {
 	c.Fields.Add(
 		&core.RelationField{Name: "domain", Required: true, CollectionId: domains.Id, CascadeDelete: true, MaxSelect: 1},
 		&core.RelationField{Name: "project", Required: true, CollectionId: projects.Id, CascadeDelete: true, MaxSelect: 1},
-		&core.SelectField{Name: "kind", Required: true, MaxSelect: 1, Values: []string{"ticket", "todo"}},
+		&core.SelectField{Name: "kind", Required: true, MaxSelect: 1, Values: []string{"ticket"}},
 		&core.RelationField{Name: "plan", CollectionId: plans.Id, CascadeDelete: false, MaxSelect: 1},
 		&core.TextField{Name: "slug", Required: true, Max: rules.SlugMaxLen, Pattern: `^[a-z0-9]+(-[a-z0-9]+)*$`},
 		&core.TextField{Name: "title", Required: true, Max: rules.TitleMaxLen, Presentable: true},
@@ -293,10 +293,6 @@ func ensureEntries(app core.App) error {
 	if err != nil {
 		return err
 	}
-	cycles, err := app.FindCollectionByNameOrId(ColCycles)
-	if err != nil {
-		return err
-	}
 	users, err := app.FindCollectionByNameOrId(ColUsers)
 	if err != nil {
 		return err
@@ -309,7 +305,6 @@ func ensureEntries(app core.App) error {
 		&core.SelectField{Name: "kind", Required: true, MaxSelect: 1, Values: entryKinds},
 		&core.RelationField{Name: "issue", CollectionId: issues.Id, CascadeDelete: false, MaxSelect: 1},
 		&core.RelationField{Name: "plan", CollectionId: plans.Id, CascadeDelete: false, MaxSelect: 1},
-		&core.RelationField{Name: "cycle", CollectionId: cycles.Id, CascadeDelete: false, MaxSelect: 1},
 		&core.TextField{Name: "slug", Max: rules.SlugMaxLen, Pattern: `^[a-z0-9]+(-[a-z0-9]+)*$`},
 		&core.TextField{Name: "title", Max: rules.TitleMaxLen, Presentable: true},
 		&core.EditorField{Name: "body", MaxSize: rules.BodyMaxLen},
@@ -332,6 +327,25 @@ func ensureEntries(app core.App) error {
 }
 
 var entryKinds = []string{"journal", "doc", "log", "resolution", "handoff"}
+
+func migrateTodosToTickets(app core.App) error {
+	c, err := app.FindCollectionByNameOrId(ColIssues)
+	if err != nil {
+		return err
+	}
+	field, ok := c.Fields.GetByName("kind").(*core.SelectField)
+	if !ok {
+		return fmt.Errorf("%s.kind is not a select field", ColIssues)
+	}
+	if _, err := app.DB().NewQuery(`UPDATE ` + ColIssues + ` SET kind = 'ticket' WHERE kind = 'todo'`).Execute(); err != nil {
+		return fmt.Errorf("retag todos: %w", err)
+	}
+	if slices.Equal(field.Values, []string{"ticket"}) {
+		return nil
+	}
+	field.Values = []string{"ticket"}
+	return app.Save(c)
+}
 
 func ensureEntryKinds(app core.App) error {
 	c, err := app.FindCollectionByNameOrId(ColEntries)
@@ -386,22 +400,6 @@ func ensureIssueArchived(app core.App) error {
 	}
 	c.Fields.Add(&core.BoolField{Name: "archived"})
 
-	return app.Save(c)
-}
-
-func ensureCycleMap(app core.App) error {
-	c, err := app.FindCollectionByNameOrId(ColCycles)
-	if err != nil {
-		return err
-	}
-	if c.Fields.GetByName("map") != nil {
-		return nil
-	}
-	issues, err := app.FindCollectionByNameOrId(ColIssues)
-	if err != nil {
-		return err
-	}
-	c.Fields.Add(&core.RelationField{Name: "map", CollectionId: issues.Id, CascadeDelete: false, MaxSelect: 1})
 	return app.Save(c)
 }
 
@@ -566,39 +564,6 @@ func ensureShares(app core.App) error {
 	return app.Save(c)
 }
 
-func ensureCycles(app core.App) error {
-	if _, ok := find(app, ColCycles); ok {
-		return nil
-	}
-	projects, err := app.FindCollectionByNameOrId(ColProjects)
-	if err != nil {
-		return err
-	}
-	users, err := app.FindCollectionByNameOrId(ColUsers)
-	if err != nil {
-		return err
-	}
-	issues, err := app.FindCollectionByNameOrId(ColIssues)
-	if err != nil {
-		return err
-	}
-
-	c := core.NewBaseCollection(ColCycles)
-	c.Fields.Add(
-		&core.RelationField{Name: "project", Required: true, CollectionId: projects.Id, CascadeDelete: true, MaxSelect: 1},
-		&core.RelationField{Name: "issue", Required: true, CollectionId: issues.Id, CascadeDelete: true, MaxSelect: 1},
-		&core.NumberField{Name: "ordinal", Required: true},
-		&core.SelectField{Name: "phase", Required: true, MaxSelect: 1, Values: []string{"plan", "do", "check", "act"}},
-		&core.TextField{Name: "resolution", Max: rules.ResolutionMaxLen},
-		&core.DateField{Name: "closed_at"},
-		&core.RelationField{Name: "created_by", CollectionId: users.Id, MaxSelect: 1},
-	)
-	c.Fields.Add(autodates()...)
-	c.AddIndex("idx_journ_cycles_issue", false, "issue, ordinal", "")
-
-	return app.Save(c)
-}
-
 // applyRules sets the access rules once every collection exists. Splitting
 // this from creation is what lets a rule reference journ_members: PocketBase
 // resolves @collection references at save time, so the target must already be
@@ -732,7 +697,7 @@ func applyRules(app core.App) error {
 		return err
 	}
 
-	for _, name := range []string{ColPlans, ColIssues, ColEntries, ColCycles} {
+	for _, name := range []string{ColPlans, ColIssues, ColEntries} {
 		c, err := app.FindCollectionByNameOrId(name)
 		if err != nil {
 			return err

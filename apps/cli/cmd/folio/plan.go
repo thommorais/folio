@@ -172,7 +172,7 @@ func planUpdateCommand() *cobra.Command {
 func planDeleteCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "delete <id>",
-		Short: "Delete a plan, detaching its todos",
+		Short: "Delete a plan, detaching its tickets",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			folio, err := api()

@@ -1,5 +1,4 @@
 import type { Branded } from './branded';
-import type { CycleId } from './cycle';
 import type { IssueId } from './issue';
 import type { PlanId } from './plan';
 import type { ProjectId, UserId } from './project';
@@ -25,7 +24,6 @@ export type Entry = {
 	readonly projectId: ProjectId
 	readonly issueId: IssueId | undefined
 	readonly planId: PlanId | undefined
-	readonly cycleId: CycleId | undefined
 	readonly slug: string
 	readonly title: string
 	readonly body: string

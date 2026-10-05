@@ -75,7 +75,7 @@ func (h *Handler) createPlan(e *core.RequestEvent) error {
 	plan, err := h.plans.CreatePlan(e.Request.Context(), actorOf(e), ports.CreatePlanInput{
 		ProjectID: project, IssueID: domain.IssueID(body.IssueID),
 		Title: body.Title, Goal: body.Goal,
-		Status: domain.PlanStatus(body.Status), Tags: body.Tags, Todos: issues,
+		Status: domain.PlanStatus(body.Status), Tags: body.Tags, Tickets: issues,
 	})
 	if err != nil {
 		return fail(e, err)

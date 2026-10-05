@@ -1,7 +1,6 @@
 import type { Branded } from './branded'
 import type { EntryKind } from './entry'
 import type { IssueKind, IssueStatus, Priority } from './issue'
-import type { Phase } from './cycle'
 import type { PlanStatus } from './plan'
 import type { ProjectId } from './project'
 
@@ -40,30 +39,21 @@ export type SharedEntry = {
 	readonly createdAt: Date
 }
 
-export type SharedCycle = {
-	readonly id: string
-	readonly ordinal: number
-	readonly phase: Phase
-	readonly resolution: string
-	readonly closedAt: Date | undefined
-}
-
 export type SharedItem =
 	| {
 			readonly kind: typeof SHARE_KIND.ISSUE
 			readonly label: string
 			readonly issue: SharedIssue
-			readonly todos: readonly (SharedIssue & { readonly id: string })[]
+			readonly tickets: readonly (SharedIssue & { readonly id: string })[]
 			readonly plans: readonly (SharedPlan & { readonly id: string })[]
 			readonly journal: readonly SharedEntry[]
 			readonly docs: readonly SharedEntry[]
-			readonly cycles: readonly SharedCycle[]
 	  }
 	| {
 			readonly kind: typeof SHARE_KIND.PLAN
 			readonly label: string
 			readonly plan: SharedPlan
-			readonly todos: readonly (SharedIssue & { readonly id: string })[]
+			readonly tickets: readonly (SharedIssue & { readonly id: string })[]
 	  }
 
 export type ShareId = Branded<string, 'ShareId'>

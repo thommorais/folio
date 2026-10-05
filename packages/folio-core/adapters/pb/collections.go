@@ -20,7 +20,6 @@ const (
 	ColClientMembers   = "journ_client_members"
 	ColProjectGrants   = "journ_project_grants"
 	ColPlans           = "journ_plans"
-	ColCycles          = "journ_cycles"
 	ColShares          = "journ_shares"
 	ColKnowledge       = "journ_knowledge"
 	ColInterviews      = "journ_interviews"

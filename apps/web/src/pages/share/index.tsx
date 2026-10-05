@@ -5,7 +5,7 @@ import { Tag } from '_/components/issue/tag'
 import { Heading } from '@thom/ui/heading'
 import { useShared } from '_/app/use-shared'
 import { Markdown } from '_/components/markdown'
-import { SHARE_KIND, type SharedCycle, type SharedEntry, type SharedIssue, type SharedItem, type SharedPlan } from '_/core/domain/share'
+import { SHARE_KIND, type SharedEntry, type SharedIssue, type SharedItem, type SharedPlan } from '_/core/domain/share'
 import { Status } from '_/lib/async-status'
 import { ISSUE_STATUS_LABELS } from '_/pages/issues/status-labels'
 import { PLAN_STATUS_LABELS } from '_/pages/plans/status-labels'
@@ -28,18 +28,18 @@ const Tags = ({ tags }: { readonly tags: readonly string[] }) =>
 		<Tag key={tag} tag={tag} />
 	))
 
-const TodoList = ({ todos }: { readonly todos: readonly (SharedIssue & { readonly id: string })[] }) => (
+const TicketList = ({ tickets }: { readonly tickets: readonly (SharedIssue & { readonly id: string })[] }) => (
 	<ul className='border-border divide-border divide-y border'>
-		{todos.map(todo => (
-			<li key={todo.id} className='flex items-center gap-3 px-4 py-3'>
+		{tickets.map(ticket => (
+			<li key={ticket.id} className='flex items-center gap-3 px-4 py-3'>
 				<span
-					className={cn('border-border size-4 shrink-0 border', todo.status === ISSUE_STATUS.DONE && 'bg-foreground border-foreground')}
+					className={cn('border-border size-4 shrink-0 border', ticket.status === ISSUE_STATUS.DONE && 'bg-foreground border-foreground')}
 				/>
-				<span className={cn('flex-1 truncate text-sm', todo.status === ISSUE_STATUS.DONE && 'text-dim line-through')}>
-					{todo.title}
+				<span className={cn('flex-1 truncate text-sm', ticket.status === ISSUE_STATUS.DONE && 'text-dim line-through')}>
+					{ticket.title}
 				</span>
-				{todo.status === ISSUE_STATUS.BLOCKED && <Badge color='destructive'>Blocked</Badge>}
-				<span className='text-dim w-24 shrink-0 text-right text-xs'>{ISSUE_STATUS_LABELS[todo.status]}</span>
+				{ticket.status === ISSUE_STATUS.BLOCKED && <Badge color='destructive'>Blocked</Badge>}
+				<span className='text-dim w-24 shrink-0 text-right text-xs'>{ISSUE_STATUS_LABELS[ticket.status]}</span>
 			</li>
 		))}
 	</ul>
@@ -59,20 +59,8 @@ const EntryList = ({ entries }: { readonly entries: readonly SharedEntry[] }) =>
 	</ul>
 )
 
-const CycleList = ({ cycles }: { readonly cycles: readonly SharedCycle[] }) => (
-	<ul className='border-border divide-border divide-y border'>
-		{cycles.map(cycle => (
-			<li key={cycle.id} className='flex items-baseline gap-3 px-4 py-3 text-sm'>
-				<span className='text-dimmer font-mono text-xs'>#{cycle.ordinal}</span>
-				<span className={cn('flex-1', !cycle.resolution && 'text-dim')}>{cycle.resolution || 'Open'}</span>
-				<span className='text-dim shrink-0 text-xs'>{cycle.closedAt ? 'resolved' : cycle.phase}</span>
-			</li>
-		))}
-	</ul>
-)
-
 const planProgress = (plan: SharedPlan): string =>
-	plan.progress.total === 0 ? 'no todos' : `${plan.progress.done} of ${plan.progress.total} done`
+	plan.progress.total === 0 ? 'no tickets' : `${plan.progress.done} of ${plan.progress.total} done`
 
 const IssueView = ({ item }: { readonly item: Extract<SharedItem, { kind: typeof SHARE_KIND.ISSUE }> }) => {
 	const { issue } = item
@@ -90,12 +78,6 @@ const IssueView = ({ item }: { readonly item: Extract<SharedItem, { kind: typeof
 				{issue.body && <Markdown>{issue.body}</Markdown>}
 			</header>
 
-			{item.cycles.length > 0 && (
-				<Section title='Cycles'>
-					<CycleList cycles={item.cycles} />
-				</Section>
-			)}
-
 			{item.plans.length > 0 && (
 				<Section title='Plans'>
 					<ul className='border-border divide-border divide-y border'>
@@ -109,9 +91,9 @@ const IssueView = ({ item }: { readonly item: Extract<SharedItem, { kind: typeof
 				</Section>
 			)}
 
-			{item.todos.length > 0 && (
-				<Section title='Todos'>
-					<TodoList todos={item.todos} />
+			{item.tickets.length > 0 && (
+				<Section title='Tickets'>
+					<TicketList tickets={item.tickets} />
 				</Section>
 			)}
 
@@ -147,9 +129,9 @@ const PlanView = ({ item }: { readonly item: Extract<SharedItem, { kind: typeof 
 
 			{plan.goal ? <Markdown>{plan.goal}</Markdown> : <p className='text-dim text-sm'>This plan has no goal yet.</p>}
 
-			{item.todos.length > 0 && (
-				<Section title='Todos'>
-					<TodoList todos={item.todos} />
+			{item.tickets.length > 0 && (
+				<Section title='Tickets'>
+					<TicketList tickets={item.tickets} />
 				</Section>
 			)}
 		</>
@@ -203,4 +185,4 @@ const SharedPage = () => {
 	)
 }
 
-export { SharedPage }
+export { IssueView, PlanView, SharedPage }

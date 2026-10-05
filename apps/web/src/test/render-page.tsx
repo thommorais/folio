@@ -8,13 +8,11 @@ import {
 	RouterProvider,
 } from '@tanstack/react-router'
 import { ContainerProvider, type Container } from '_/app/container'
-import type { Cycle } from '_/core/domain/cycle'
 import type { Entry } from '_/core/domain/entry'
 import type { Issue } from '_/core/domain/issue'
-import type { CycleFilter } from '_/core/ports/cycles'
 import type { EntryFilter } from '_/core/ports/entries'
 import type { IssueFilter } from '_/core/ports/issues'
-import { ok } from '_/lib/result'
+import { err, ok } from '_/lib/result'
 import { afterEach } from 'vitest'
 
 afterEach(cleanup)
@@ -22,7 +20,6 @@ afterEach(cleanup)
 type Records = {
 	readonly issues?: readonly Issue[]
 	readonly entries?: readonly Entry[]
-	readonly cycles?: readonly Cycle[]
 }
 
 const unsubscribed = async () => ok(async () => {})
@@ -31,6 +28,7 @@ const issuesMatching = (issues: readonly Issue[], filter: IssueFilter = {}) =>
 	issues.filter(
 		issue =>
 			(filter.kind === undefined || issue.kind === filter.kind) &&
+			(filter.planId === undefined || issue.planId === filter.planId) &&
 			(filter.parentId === undefined || issue.parentId === filter.parentId),
 	)
 
@@ -39,30 +37,24 @@ const entriesMatching = (entries: readonly Entry[], filter: EntryFilter = {}) =>
 		entry =>
 			(filter.kind === undefined || entry.kind === filter.kind) &&
 			(filter.kinds === undefined || filter.kinds.includes(entry.kind)) &&
-			(filter.issueId === undefined || entry.issueId === filter.issueId) &&
-			(filter.cycleId === undefined || entry.cycleId === filter.cycleId),
+			(filter.issueId === undefined || entry.issueId === filter.issueId),
 	)
 
-const cyclesMatching = (cycles: readonly Cycle[], filter: CycleFilter = {}) =>
-	cycles.filter(
-		cycle =>
-			(filter.ticketId === undefined || cycle.ticketId === filter.ticketId) &&
-			(filter.mapId === undefined || cycle.mapId === filter.mapId),
-	)
-
-const containerOf = ({ issues = [], entries = [], cycles = [] }: Records): Container =>
+const containerOf = ({ issues = [], entries = [] }: Records): Container =>
 	({
 		connection: { onReconnect: () => () => {} },
 		issues: {
 			list: async (_project: string, filter?: IssueFilter) => ok(issuesMatching(issues, filter)),
+			getById: async (_project: string, id: string) => {
+				const found = issues.find(issue => issue.id === id)
+
+				return found ? ok(found) : err(new Error(`no issue ${id}`))
+			},
 			subscribeToList: unsubscribed,
+			subscribeToRecord: unsubscribed,
 		},
 		entries: {
 			list: async (_project: string, filter?: EntryFilter) => ok(entriesMatching(entries, filter)),
-			subscribeToList: unsubscribed,
-		},
-		cycles: {
-			list: async (_project: string, filter?: CycleFilter) => ok(cyclesMatching(cycles, filter)),
 			subscribeToList: unsubscribed,
 		},
 		plans: {

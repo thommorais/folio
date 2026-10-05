@@ -5,7 +5,7 @@ import { Sheet, SheetContent, SheetHeader } from '@thom/ui/sheet'
 import { toast } from '@thom/ui/toast'
 import { useUpdateIssue } from '_/app/use-update-issue'
 import { controlClasses, FieldLabel, Hint } from '_/components/issue/form-fields'
-import { ISSUE_KIND, PRIORITIES, SIZES, isSize, type Issue, type Priority } from '_/core/domain/issue'
+import { PRIORITIES, SIZES, isSize, type Issue, type Priority } from '_/core/domain/issue'
 
 type FormProps = {
 	readonly issue: Issue
@@ -46,12 +46,10 @@ const EditIssueForm = ({ issue, onSaved }: FormProps) => {
 		onSaved()
 	}
 
-	const noun = issue.kind === ISSUE_KIND.TICKET ? 'ticket' : 'todo'
-
 	return (
 		<form onSubmit={onSubmit} className='flex h-full flex-col gap-8'>
 			<SheetHeader>
-				<h2 className='font-serif text-lg'>Edit {noun}</h2>
+				<h2 className='font-serif text-lg'>Edit ticket</h2>
 			</SheetHeader>
 
 			<div className='min-h-0 flex-1 space-y-8 overflow-y-auto'>

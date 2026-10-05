@@ -51,15 +51,9 @@ func TestUpdateCommandsClearAFieldPassedEmpty(t *testing.T) {
 	}{
 		{
 			"ticket", ticketCommand,
-			[]string{"update", "tk1", "--body", "", "--assignee", "", "--parent", "", "--external-ref", "", "--wayfinder", "", "--depends-on", "", "--tags", ""},
-			[]string{"body", "assignee", "parent_id", "external_ref", "wayfinder"},
+			[]string{"update", "tk1", "--body", "", "--assignee", "", "--parent", "", "--plan", "", "--due", "", "--external-ref", "", "--wayfinder", "", "--depends-on", "", "--tags", ""},
+			[]string{"body", "assignee", "parent_id", "plan_id", "due_date", "external_ref", "wayfinder"},
 			[]string{"depends_on", "tags"},
-		},
-		{
-			"todo", todoCommand,
-			[]string{"update", "tk1", "--details", "", "--plan", "", "--ticket", "", "--due", "", "--tags", ""},
-			[]string{"body", "plan_id", "parent_id", "due_date"},
-			[]string{"tags"},
 		},
 		{
 			"plan", planCommand,

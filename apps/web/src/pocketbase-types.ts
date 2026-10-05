@@ -12,7 +12,6 @@ export const Collections = {
 	Otps: "_otps",
 	Superusers: "_superusers",
 	JournClients: "journ_clients",
-	JournCycles: "journ_cycles",
 	JournDomains: "journ_domains",
 	JournEntries: "journ_entries",
 	JournEntryTags: "journ_entry_tags",
@@ -117,27 +116,6 @@ export type JournClientsRecord = {
 	updated: IsoAutoDateString
 }
 
-export const JournCyclesPhaseOptions = {
-	"plan": "plan",
-	"do": "do",
-	"check": "check",
-	"act": "act",
-} as const
-export type JournCyclesPhaseOptions = typeof JournCyclesPhaseOptions[keyof typeof JournCyclesPhaseOptions]
-export type JournCyclesRecord = {
-	closed_at?: IsoDateString
-	created: IsoAutoDateString
-	created_by?: RecordIdString
-	id: string
-	issue: RecordIdString
-	map?: RecordIdString
-	ordinal: number
-	phase: JournCyclesPhaseOptions
-	project: RecordIdString
-	resolution?: string
-	updated: IsoAutoDateString
-}
-
 export type JournDomainsRecord = {
 	client: RecordIdString
 	created: IsoAutoDateString
@@ -160,7 +138,6 @@ export type JournEntriesRecord<Tmeta = unknown, Ttags = unknown> = {
 	branch?: string
 	created: IsoAutoDateString
 	created_by?: RecordIdString
-	cycle?: RecordIdString
 	domain: RecordIdString
 	external_ref?: string
 	id: string
@@ -210,7 +187,6 @@ export type JournIssueTagsRecord = {
 
 export const JournIssuesKindOptions = {
 	"ticket": "ticket",
-	"todo": "todo",
 } as const
 export type JournIssuesKindOptions = typeof JournIssuesKindOptions[keyof typeof JournIssuesKindOptions]
 
@@ -353,7 +329,6 @@ export type MfasResponse<Texpand = unknown> = Required<MfasRecord> & BaseSystemF
 export type OtpsResponse<Texpand = unknown> = Required<OtpsRecord> & BaseSystemFields<Texpand>
 export type SuperusersResponse<Texpand = unknown> = Required<SuperusersRecord> & AuthSystemFields<Texpand>
 export type JournClientsResponse<Texpand = unknown> = Required<JournClientsRecord> & BaseSystemFields<Texpand>
-export type JournCyclesResponse<Texpand = unknown> = Required<JournCyclesRecord> & BaseSystemFields<Texpand>
 export type JournDomainsResponse<Texpand = unknown> = Required<JournDomainsRecord> & BaseSystemFields<Texpand>
 export type JournEntriesResponse<Tmeta = unknown, Ttags = unknown, Texpand = unknown> = Required<JournEntriesRecord<Tmeta, Ttags>> & BaseSystemFields<Texpand>
 export type JournEntryTagsResponse<Texpand = unknown> = Required<JournEntryTagsRecord> & BaseSystemFields<Texpand>
@@ -376,7 +351,6 @@ export type CollectionRecords = {
 	_otps: OtpsRecord
 	_superusers: SuperusersRecord
 	journ_clients: JournClientsRecord
-	journ_cycles: JournCyclesRecord
 	journ_domains: JournDomainsRecord
 	journ_entries: JournEntriesRecord
 	journ_entry_tags: JournEntryTagsRecord
@@ -398,7 +372,6 @@ export type CollectionResponses = {
 	_otps: OtpsResponse
 	_superusers: SuperusersResponse
 	journ_clients: JournClientsResponse
-	journ_cycles: JournCyclesResponse
 	journ_domains: JournDomainsResponse
 	journ_entries: JournEntriesResponse
 	journ_entry_tags: JournEntryTagsResponse

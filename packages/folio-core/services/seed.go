@@ -18,7 +18,6 @@ type SeedUseCases struct {
 	Plans    ports.PlanUseCase
 	Issues   ports.IssueUseCase
 	Entries  ports.EntryUseCase
-	Cycles   ports.CycleUseCase
 }
 
 // SeedReport counts what a seed run wrote.
@@ -26,16 +25,14 @@ type SeedReport struct {
 	Projects int
 	Tickets  int
 	Plans    int
-	Todos    int
 	Journal  int
 	Docs     int
-	Cycles   int
 	WorkLogs int
 }
 
 func (r SeedReport) String() string {
-	return fmt.Sprintf("%d projects, %d tickets, %d plans, %d todos, %d journal, %d docs, %d cycles, %d work logs",
-		r.Projects, r.Tickets, r.Plans, r.Todos, r.Journal, r.Docs, r.Cycles, r.WorkLogs)
+	return fmt.Sprintf("%d projects, %d tickets, %d plans, %d journal, %d docs, %d work logs",
+		r.Projects, r.Tickets, r.Plans, r.Journal, r.Docs, r.WorkLogs)
 }
 
 // Seed writes the demo dataset as the given actor, who becomes the owner of
@@ -75,7 +72,7 @@ func Seed(ctx context.Context, uc SeedUseCases, actor ports.Actor) (SeedReport, 
 			issueIDs = append(issueIDs, created.ID)
 		}
 
-		// Plans are created with their todos in one call, the same way an
+		// Plans are created with their tickets in one call, the same way an
 		// agent drafting a plan would.
 		planIDs := make([]domain.PlanID, 0, len(spec.plans))
 		for i, plan := range spec.plans {
@@ -90,25 +87,25 @@ func Seed(ctx context.Context, uc SeedUseCases, actor ports.Actor) (SeedReport, 
 				return report, fmt.Errorf("plan %q: %w", plan.Title, err)
 			}
 			report.Plans++
-			report.Todos += len(plan.Todos)
+			report.Tickets += len(plan.Tickets)
 			planIDs = append(planIDs, created.ID)
 		}
 
-		// Advance some todos so plans show real progress rather than 0%.
+		// Advance some steps so plans show real progress rather than 0%.
 		for i, planID := range planIDs {
 			if i >= len(spec.done) {
 				break
 			}
-			todos, err := uc.Issues.ListIssues(ctx, actor, project.ID, domain.IssueFilter{PlanID: planID})
+			steps, err := uc.Issues.ListIssues(ctx, actor, project.ID, domain.IssueFilter{PlanID: planID})
 			if err != nil {
 				return report, err
 			}
 			for j, status := range spec.done[i] {
-				if j >= len(todos) {
+				if j >= len(steps) {
 					break
 				}
-				if _, err := uc.Issues.SetIssueStatus(ctx, actor, todos[j].ID, status); err != nil {
-					return report, fmt.Errorf("todo %q: %w", todos[j].Title, err)
+				if _, err := uc.Issues.SetIssueStatus(ctx, actor, steps[j].ID, status); err != nil {
+					return report, fmt.Errorf("step %q: %w", steps[j].Title, err)
 				}
 			}
 		}
@@ -144,13 +141,16 @@ func Seed(ctx context.Context, uc SeedUseCases, actor ports.Actor) (SeedReport, 
 		}
 	}
 
+	if err := seedScenarios(ctx, uc, actor, &report); err != nil {
+		return report, err
+	}
+
 	return report, nil
 }
 
 // seedWayfinder writes a work ticket, the map that plans it and the graph
 // under the map. Keys resolve to ids as it goes, so a node can name a parent
 // or blocker declared above it; the spec is ordered so that always holds.
-// Cycles wait until every node exists, since a round can name its map.
 func seedWayfinder(
 	ctx context.Context,
 	uc SeedUseCases,
@@ -160,7 +160,6 @@ func seedWayfinder(
 	report *SeedReport,
 ) error {
 	ids := make(map[string]domain.IssueID, len(spec.nodes)+1)
-	var written []wayfinderNode
 
 	for _, node := range append([]wayfinderNode{spec.root}, spec.nodes...) {
 		in := node.issue
@@ -189,14 +188,14 @@ func seedWayfinder(
 				return fmt.Errorf("wayfinder %q: %w", node.key, err)
 			}
 			// Already seeded. Its id still has to reach the nodes below that
-			// name it as a parent or blocker, and its cycles and relations are
-			// already written, so only the todos are worth revisiting.
+			// name it as a parent or blocker, and its relations are
+			// already written, so only the steps are worth revisiting.
 			existing, err := uc.Issues.GetIssueBySlug(ctx, actor, project, in.Slug)
 			if err != nil {
 				return fmt.Errorf("wayfinder %q: %w", node.key, err)
 			}
 			ids[node.key] = existing.ID
-			if err := seedTodos(ctx, uc, actor, project, existing.ID, node, report); err != nil {
+			if err := seedSteps(ctx, uc, actor, project, existing.ID, node, report); err != nil {
 				return err
 			}
 			continue
@@ -214,30 +213,24 @@ func seedWayfinder(
 			}
 		}
 
-		if err := seedTodos(ctx, uc, actor, project, created.ID, node, report); err != nil {
+		if err := seedSteps(ctx, uc, actor, project, created.ID, node, report); err != nil {
 			return err
 		}
 
-		if err := seedLogs(ctx, uc, actor, project, created.ID, "", node, node.logs, report); err != nil {
+		if err := seedLogs(ctx, uc, actor, project, created.ID, node, node.logs, report); err != nil {
 			return err
 		}
 
-		written = append(written, node)
-	}
-
-	for _, node := range written {
-		if err := seedCycles(ctx, uc, actor, project, ids, node, report); err != nil {
-			return err
-		}
 	}
 
 	return nil
 }
 
-// seedTodos files the node's steps directly under its ticket. A todo carries
+// seedSteps files the node's steps directly under its ticket. A step carries
 // no slug of its own, so a re-run cannot tell one apart by conflict the way a
-// ticket can; it writes nothing when the ticket already has todos instead.
-func seedTodos(
+// wayfinder node can; it writes nothing when the ticket already has children
+// instead.
+func seedSteps(
 	ctx context.Context,
 	uc SeedUseCases,
 	actor ports.Actor,
@@ -246,79 +239,25 @@ func seedTodos(
 	node wayfinderNode,
 	report *SeedReport,
 ) error {
-	if len(node.todos) == 0 {
+	if len(node.steps) == 0 {
 		return nil
 	}
 
-	existing, err := uc.Issues.ListIssues(ctx, actor, project, domain.IssueFilter{Kind: domain.IssueTodo, ParentID: ticket})
+	existing, err := uc.Issues.ListIssues(ctx, actor, project, domain.IssueFilter{ParentID: ticket})
 	if err != nil {
-		return fmt.Errorf("wayfinder %q: list todos: %w", node.key, err)
+		return fmt.Errorf("wayfinder %q: list steps: %w", node.key, err)
 	}
 	if len(existing) > 0 {
 		return nil
 	}
 
-	for _, todo := range node.todos {
-		todo.ProjectID = project
-		todo.Kind = domain.IssueTodo
-		todo.ParentID = ticket
-		if _, err := uc.Issues.CreateIssue(ctx, actor, todo); err != nil {
-			return fmt.Errorf("wayfinder %q: todo %q: %w", node.key, todo.Title, err)
+	for _, step := range node.steps {
+		step.ProjectID = project
+		step.ParentID = ticket
+		if _, err := uc.Issues.CreateIssue(ctx, actor, step); err != nil {
+			return fmt.Errorf("wayfinder %q: step %q: %w", node.key, step.Title, err)
 		}
-		report.Todos++
-	}
-
-	return nil
-}
-
-var phaseOrder = []domain.Phase{domain.PhasePlan, domain.PhaseDo, domain.PhaseCheck, domain.PhaseAct}
-
-// seedCycles replays the PDCA rounds through the API rather than writing the
-// end state: phases only advance one step, and a round has to be resolved
-// before the next can open, so the sequence is the only way to reach it.
-func seedCycles(
-	ctx context.Context,
-	uc SeedUseCases,
-	actor ports.Actor,
-	project domain.ProjectID,
-	ids map[string]domain.IssueID,
-	node wayfinderNode,
-	report *SeedReport,
-) error {
-	ticket := ids[node.key]
-	for _, round := range node.cycles {
-		cycle, err := uc.Cycles.OpenCycle(ctx, actor, ticket)
-		if err != nil {
-			return fmt.Errorf("wayfinder %q: open cycle: %w", node.key, err)
-		}
-		report.Cycles++
-
-		if round.mapKey != "" {
-			if cycle, err = uc.Cycles.SetCycleMap(ctx, actor, cycle.ID, ids[round.mapKey]); err != nil {
-				return fmt.Errorf("wayfinder %q: plan with %q: %w", node.key, round.mapKey, err)
-			}
-		}
-
-		for _, phase := range phaseOrder[1:] {
-			if cycle.Phase == round.phase {
-				break
-			}
-			if cycle, err = uc.Cycles.AdvancePhase(ctx, actor, cycle.ID, phase); err != nil {
-				return fmt.Errorf("wayfinder %q: advance to %s: %w", node.key, phase, err)
-			}
-		}
-
-		// Written before the round is resolved, since a work log is stamped
-		// with the cycle that is open when it lands.
-		if err := seedLogs(ctx, uc, actor, project, ticket, cycle.ID, node, round.logs, report); err != nil {
-			return err
-		}
-
-		if round.resolution != "" {
-			if _, err := uc.Cycles.ResolveCycle(ctx, actor, cycle.ID, round.resolution); err != nil {
-				return fmt.Errorf("wayfinder %q: resolve cycle: %w", node.key, err)
-			}
-		}
+		report.Tickets++
 	}
 
 	return nil
@@ -330,7 +269,6 @@ func seedLogs(
 	actor ports.Actor,
 	project domain.ProjectID,
 	ticket domain.IssueID,
-	cycle domain.CycleID,
 	node wayfinderNode,
 	logs []ports.WriteEntryInput,
 	report *SeedReport,
@@ -339,7 +277,6 @@ func seedLogs(
 		log.ProjectID = project
 		log.Kind = domain.EntryLog
 		log.IssueID = ticket
-		log.CycleID = cycle
 		if log.Title == "" {
 			log.Title = fmt.Sprintf("%s, note %d", node.issue.Title, i+1)
 		}

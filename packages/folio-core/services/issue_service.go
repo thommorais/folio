@@ -14,15 +14,14 @@ type IssueService struct {
 	repo    ports.IssueRepository
 	plans   ports.PlanRepository
 	entries ports.EntryRepository
-	cycles  ports.CycleRepository
 	guard   ports.Guard
 	clock   ports.Clock
 	ids     ports.IDGenerator
 	log     ports.Logger
 }
 
-func NewIssueService(repo ports.IssueRepository, plans ports.PlanRepository, entries ports.EntryRepository, cycles ports.CycleRepository, guard ports.Guard, clock ports.Clock, ids ports.IDGenerator, log ports.Logger) *IssueService {
-	return &IssueService{repo: repo, plans: plans, entries: entries, cycles: cycles, guard: guard, clock: clock, ids: ids, log: log}
+func NewIssueService(repo ports.IssueRepository, plans ports.PlanRepository, entries ports.EntryRepository, guard ports.Guard, clock ports.Clock, ids ports.IDGenerator, log ports.Logger) *IssueService {
+	return &IssueService{repo: repo, plans: plans, entries: entries, guard: guard, clock: clock, ids: ids, log: log}
 }
 
 var _ ports.IssueUseCase = (*IssueService)(nil)
@@ -123,15 +122,6 @@ func (s *IssueService) hydrate(ctx context.Context, issue domain.Issue) (domain.
 	}
 	issue = one[0]
 
-	if issue.Kind == domain.IssueTicket {
-		cycles, err := s.cycles.ListByIssue(ctx, issue.ID)
-		if err != nil {
-			return domain.Issue{}, err
-		}
-		if current, ok := rules.CurrentCycle(cycles); ok {
-			issue.Cycle, issue.Phase = current.Ordinal, current.Phase
-		}
-	}
 	return issue, nil
 }
 
@@ -153,13 +143,13 @@ func (s *IssueService) create(ctx context.Context, actor ports.Actor, in ports.C
 
 	kind := in.Kind
 	if kind == "" {
-		kind = domain.IssueTodo
+		kind = domain.IssueTicket
 	}
 	slug := strings.TrimSpace(in.Slug)
 	if slug == "" {
 		slug = rules.Slugify(in.Title)
 	}
-	if position == 0 && kind == domain.IssueTodo {
+	if position == 0 && in.PlanID != "" {
 		existing, err := s.repo.List(ctx, in.ProjectID, domain.IssueFilter{PlanID: in.PlanID, Limit: MaxPageSize})
 		if err != nil {
 			return domain.Issue{}, err
@@ -334,12 +324,12 @@ func (s *IssueService) UpdateIssue(ctx context.Context, actor ports.Actor, id do
 		if err := rules.CanTransitionIssue(issue.Status, *in.Status); err != nil {
 			return domain.Issue{}, err
 		}
-		if in.Status.IsTerminal() && issue.Kind == domain.IssueTicket {
-			cycles, err := s.cycles.ListByIssue(ctx, issue.ID)
+		if in.Status.IsTerminal() {
+			children, err := s.repo.ListByParent(ctx, issue.ID)
 			if err != nil {
 				return domain.Issue{}, err
 			}
-			if err := rules.CheckClosableIssue(*in.Status, cycles); err != nil {
+			if err := rules.CheckChildrenClosed(*in.Status, liveIssues(children)); err != nil {
 				return domain.Issue{}, err
 			}
 		}
@@ -643,51 +633,13 @@ func (s *IssueService) brief(ctx context.Context, issue domain.Issue, in ports.B
 		return domain.IssueBrief{}, err
 	}
 
-	cycles, err := s.cycles.ListByIssue(ctx, issue.ID)
-	if err != nil {
-		return domain.IssueBrief{}, err
-	}
-	if cycles == nil {
-		cycles = []domain.Cycle{}
-	}
-
-	plan, err := s.mapBrief(ctx, issue.ProjectID, cycles)
-	if err != nil {
-		return domain.IssueBrief{}, err
-	}
-
 	return domain.IssueBrief{
 		Issue:    issue,
 		Children: children,
 		Plans:    plans,
 		Journal:  journal,
 		Docs:     docs,
-		Cycles:   cycles,
-		Map:      plan,
 	}, nil
-}
-
-func (s *IssueService) mapBrief(ctx context.Context, project domain.ProjectID, cycles []domain.Cycle) (*domain.MapBrief, error) {
-	current, ok := rules.CurrentCycle(cycles)
-	if !ok || current.MapID == "" {
-		return nil, nil
-	}
-	theMap, err := s.repo.GetByID(ctx, current.MapID)
-	if err != nil {
-		if notFound(err) {
-			return nil, nil
-		}
-		return nil, err
-	}
-	children, err := s.repo.ListByParent(ctx, theMap.ID)
-	if err != nil {
-		return nil, err
-	}
-	children = liveIssues(children)
-	if err := s.decorate(ctx, project, children); err != nil {
-		return nil, err
-	}
-	return &domain.MapBrief{Map: theMap, Open: rules.OpenDecisions(children), Frontier: rules.Takeable(children)}, nil
 }
 
 func liveIssues(issues []domain.Issue) []domain.Issue {

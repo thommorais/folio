@@ -7,14 +7,14 @@ const keyOf = (scope: string, options: Record<string, unknown>, distinguish?: un
 describe('keyed', () => {
 	it('separates two queries against the same collection', () => {
 		const tickets = keyOf('issues.count', { filter: 'kind = "ticket"' })
-		const todos = keyOf('issues.count', { filter: 'kind = "todo"' })
+		const plans = keyOf('issues.count', { filter: 'kind = "plan"' })
 
-		expect(tickets).not.toBe(todos)
+		expect(tickets).not.toBe(plans)
 	})
 
 	it('gives the same query the same key, so a repeat still cancels the one in flight', () => {
-		const first = keyOf('issues.list', { filter: 'kind = "todo"', sort: '-created' })
-		const second = keyOf('issues.list', { filter: 'kind = "todo"', sort: '-created' })
+		const first = keyOf('issues.list', { filter: 'kind = "ticket"', sort: '-created' })
+		const second = keyOf('issues.list', { filter: 'kind = "ticket"', sort: '-created' })
 
 		expect(first).toBe(second)
 	})

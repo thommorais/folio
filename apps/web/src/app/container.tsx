@@ -4,7 +4,6 @@ import { createSharesAdapter } from '_/adapters/http/shares-adapter'
 import { createAuthAdapter } from '_/adapters/pocketbase/auth-adapter'
 import { createClientsAdapter } from '_/adapters/pocketbase/clients-adapter'
 import { createConnectionAdapter } from '_/adapters/pocketbase/connection-adapter'
-import { createCyclesAdapter } from '_/adapters/pocketbase/cycles-adapter'
 import { createDomainsAdapter } from '_/adapters/pocketbase/domains-adapter'
 import { createEntriesAdapter } from '_/adapters/pocketbase/entries-adapter'
 import { createInterviewsAdapter } from '_/adapters/pocketbase/interviews-adapter'
@@ -17,7 +16,6 @@ import { createShareLinksAdapter } from '_/adapters/pocketbase/share-links-adapt
 import type { AuthPort } from '_/core/ports/auth'
 import type { ClientsPort } from '_/core/ports/clients'
 import type { ConnectionPort } from '_/core/ports/connection'
-import type { CyclesPort } from '_/core/ports/cycles'
 import type { DomainsPort } from '_/core/ports/domains'
 import type { EntriesPort } from '_/core/ports/entries'
 import type { InterviewsPort } from '_/core/ports/interviews'
@@ -34,7 +32,6 @@ export type Container = {
 	readonly auth: AuthPort
 	readonly clients: ClientsPort
 	readonly connection: ConnectionPort
-	readonly cycles: CyclesPort
 	readonly domains: DomainsPort
 	readonly entries: EntriesPort
 	readonly interviews: InterviewsPort
@@ -52,7 +49,6 @@ export const createContainer = (): Container => ({
 	auth: createAuthAdapter(),
 	clients: createClientsAdapter(),
 	connection: createConnectionAdapter(),
-	cycles: createCyclesAdapter(),
 	domains: createDomainsAdapter(),
 	entries: createEntriesAdapter(),
 	interviews: createInterviewsAdapter(),

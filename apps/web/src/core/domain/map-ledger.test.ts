@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Cycle, CycleId } from './cycle'
 import type { Issue, IssueId } from './issue'
-import { mapLedger, planHold } from './map-ledger'
+import { mapLedger } from './map-ledger'
 
 const issue = (id: string, over: Partial<Issue> = {}): Issue =>
 	({
@@ -21,17 +20,6 @@ const issue = (id: string, over: Partial<Issue> = {}): Issue =>
 		...over,
 	}) as Issue
 
-const cycle = (over: Partial<Cycle> = {}): Cycle =>
-	({
-		id: 'c1' as CycleId,
-		ordinal: 1,
-		phase: 'plan',
-		resolution: '',
-		mapId: 'map' as IssueId,
-		closedAt: undefined,
-		...over,
-	}) as Cycle
-
 describe('mapLedger', () => {
 	it('lists done decisions as decided and cancelled ones as out of scope, oldest first', () => {
 		const got = mapLedger([
@@ -46,27 +34,5 @@ describe('mapLedger', () => {
 			['late', 'B'],
 		])
 		expect(got.outOfScope.map(d => d.id)).toEqual(['dropped'])
-	})
-
-	it('leaves todos out: they are steps, not decisions', () => {
-		const got = mapLedger([issue('step', { kind: 'todo', status: 'done' })])
-
-		expect(got.decided).toHaveLength(0)
-	})
-})
-
-describe('planHold', () => {
-	it('counts the open decisions holding a mapped cycle in plan', () => {
-		const children = [issue('a'), issue('b', { status: 'in_progress' }), issue('c', { status: 'done' })]
-
-		expect(planHold(cycle(), children)).toBe(2)
-	})
-
-	it('holds nothing once the cycle has left plan, is resolved, or has no map', () => {
-		const children = [issue('a')]
-
-		expect(planHold(cycle({ phase: 'do' }), children)).toBe(0)
-		expect(planHold(cycle({ closedAt: new Date() }), children)).toBe(0)
-		expect(planHold(cycle({ mapId: undefined }), children)).toBe(0)
 	})
 })

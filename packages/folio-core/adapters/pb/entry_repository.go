@@ -29,7 +29,6 @@ func toEntry(rec *core.Record) domain.Entry {
 		ProjectID:   domain.ProjectID(rec.GetString("project")),
 		IssueID:     domain.IssueID(rec.GetString("issue")),
 		PlanID:      domain.PlanID(rec.GetString("plan")),
-		CycleID:     domain.CycleID(rec.GetString("cycle")),
 		Slug:        rec.GetString("slug"),
 		Title:       rec.GetString("title"),
 		Body:        rec.GetString("body"),
@@ -48,7 +47,6 @@ func applyEntry(rec *core.Record, e domain.Entry) {
 	rec.Set("project", string(e.ProjectID))
 	rec.Set("issue", string(e.IssueID))
 	rec.Set("plan", string(e.PlanID))
-	rec.Set("cycle", string(e.CycleID))
 	rec.Set("slug", e.Slug)
 	rec.Set("title", e.Title)
 	rec.Set("body", e.Body)
@@ -71,9 +69,6 @@ func (r *EntryRepository) List(ctx context.Context, project domain.ProjectID, f 
 	}
 	if f.PlanID != "" {
 		exprs = append(exprs, dbx.HashExp{"plan": string(f.PlanID)})
-	}
-	if f.CycleID != "" {
-		exprs = append(exprs, dbx.HashExp{"cycle": string(f.CycleID)})
 	}
 	if f.Branch != "" {
 		exprs = append(exprs, dbx.HashExp{"branch": f.Branch})

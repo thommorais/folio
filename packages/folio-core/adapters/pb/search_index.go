@@ -51,7 +51,7 @@ func indexDefinition() string {
 //
 // A collection maps to several search kinds when it discriminates by a column,
 // so Kind is an expression rather than a constant: journ_entries carries
-// journal, doc and log rows, and journ_issues carries tickets and todos.
+// journal, doc and log rows, and journ_issues carries tickets.
 type indexed struct {
 	Collection string
 	Kind       string
@@ -182,18 +182,6 @@ var sources = []indexed{
 		// A plan has a tags column, but nothing writes it and there is no
 		// join table, so a plan carries no tags rather than a stale array.
 		Tags: noTags,
-	},
-	{
-		Collection: ColCycles,
-		Kind:       quote(domain.SearchKindCycle),
-		// The ordinal is what names a cycle, and the index is the only place
-		// that can read it at write time, so it is baked into the title.
-		Title: `'Cycle ' || {a}.ordinal || ' resolution'`,
-		Body:  `{a}.resolution`,
-		Slug:  noSlug,
-		Tags:  noTags,
-		// A cycle is only searchable once it has closed with a resolution.
-		Where: `{a}.resolution != ''`,
 	},
 	{
 		Collection: ColKnowledge,

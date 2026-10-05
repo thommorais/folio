@@ -6,14 +6,14 @@ import (
 	"testing"
 )
 
-func TestTodoUpdateArchivesAndRestores(t *testing.T) {
+func TestTicketUpdateArchivesAndRestores(t *testing.T) {
 	cases := map[string]bool{"--archive": true, "--unarchive": false}
 
 	for flag, want := range cases {
 		t.Run(flag, func(t *testing.T) {
-			got := todoServer(t, pendingTodo)
+			got := ticketServer(t, "folio")
 
-			if err := run(t, "update", "t1", flag); err != nil {
+			if err := runTicket(t, "", "update", "tk1", flag); err != nil {
 				t.Fatal(err)
 			}
 
@@ -21,7 +21,7 @@ func TestTodoUpdateArchivesAndRestores(t *testing.T) {
 				t.Fatalf("requests = %d, want 1", len(*got))
 			}
 			req := (*got)[0]
-			if req.method != http.MethodPatch || req.path != "/api/folio/issues/t1" {
+			if req.method != http.MethodPatch || req.path != "/api/folio/issues/tk1" {
 				t.Errorf("request = %s %s", req.method, req.path)
 			}
 			if archived, ok := req.body["archived"].(bool); !ok || archived != want {
@@ -31,68 +31,8 @@ func TestTodoUpdateArchivesAndRestores(t *testing.T) {
 	}
 }
 
-func TestTodoUpdateRejectsArchiveWithUnarchive(t *testing.T) {
-	got := todoServer(t, pendingTodo)
-
-	err := run(t, "update", "t1", "--archive", "--unarchive")
-	if err == nil || !strings.Contains(err.Error(), "mutually exclusive") {
-		t.Errorf("error = %v, want a mutually exclusive complaint", err)
-	}
-	if len(*got) != 0 {
-		t.Errorf("sent %d requests, want none", len(*got))
-	}
-}
-
-func TestTodoListArchivedAsksForTheArchivedView(t *testing.T) {
-	got := todoServer(t, `{"issues":[]}`)
-	t.Setenv("FOLIO_PROJECT", "folio")
-
-	if err := run(t, "list", "--archived"); err != nil {
-		t.Fatal(err)
-	}
-
-	if q := (*got)[len(*got)-1].query; !strings.Contains(q, "archived=only") {
-		t.Errorf("query = %q, want archived=only", q)
-	}
-}
-
-func TestTodoListHidesArchivedByDefault(t *testing.T) {
-	got := todoServer(t, `{"issues":[]}`)
-	t.Setenv("FOLIO_PROJECT", "folio")
-
-	if err := run(t, "list"); err != nil {
-		t.Fatal(err)
-	}
-
-	if q := (*got)[len(*got)-1].query; strings.Contains(q, "archived") {
-		t.Errorf("query = %q, want no archived parameter", q)
-	}
-}
-
-func TestTicketUpdateArchivesAndRestores(t *testing.T) {
-	cases := map[string]bool{"--archive": true, "--unarchive": false}
-
-	for flag, want := range cases {
-		t.Run(flag, func(t *testing.T) {
-			got := resolveServer(t)
-
-			if err := runTicket(t, "", "update", "tk1", flag); err != nil {
-				t.Fatal(err)
-			}
-
-			patch := (*got)[len(*got)-1]
-			if patch.method != http.MethodPatch {
-				t.Fatalf("last request = %s %s, want a patch", patch.method, patch.path)
-			}
-			if archived, ok := patch.body["archived"].(bool); !ok || archived != want {
-				t.Errorf("archived = %v, want %v", patch.body["archived"], want)
-			}
-		})
-	}
-}
-
 func TestTicketUpdateRejectsArchiveWithUnarchive(t *testing.T) {
-	got := resolveServer(t)
+	got := ticketServer(t, "folio")
 
 	err := runTicket(t, "", "update", "tk1", "--archive", "--unarchive")
 	if err == nil || !strings.Contains(err.Error(), "mutually exclusive") {
@@ -104,12 +44,43 @@ func TestTicketUpdateRejectsArchiveWithUnarchive(t *testing.T) {
 }
 
 func TestTicketListArchivedAsksForTheArchivedView(t *testing.T) {
-	got := resolveServer(t)
-	t.Setenv("FOLIO_PROJECT", "folio")
+	got := ticketServer(t, "folio")
 
-	_ = runTicket(t, "", "list", "--archived")
+	if err := runTicket(t, "", "list", "--archived"); err != nil {
+		t.Fatal(err)
+	}
 
-	if len(*got) == 0 || !strings.Contains((*got)[len(*got)-1].query, "archived=only") {
-		t.Errorf("requests = %+v, want a list with archived=only", *got)
+	if q := (*got)[len(*got)-1].query; !strings.Contains(q, "archived=only") {
+		t.Errorf("query = %q, want archived=only", q)
+	}
+}
+
+func TestTicketListHidesArchivedByDefault(t *testing.T) {
+	got := ticketServer(t, "folio")
+
+	if err := runTicket(t, "", "list"); err != nil {
+		t.Fatal(err)
+	}
+
+	if q := (*got)[len(*got)-1].query; strings.Contains(q, "archived") {
+		t.Errorf("query = %q, want no archived parameter", q)
+	}
+}
+
+func TestTicketCreateAndListCarryThePlan(t *testing.T) {
+	got := ticketServer(t, "folio")
+
+	if err := runTicket(t, "", "create", "A step", "--plan", "pl1", "--tags", "cli"); err != nil {
+		t.Fatal(err)
+	}
+	if plan := (*got)[0].body["plan_id"]; plan != "pl1" {
+		t.Errorf("plan_id = %v, want pl1", plan)
+	}
+
+	if err := runTicket(t, "", "list", "--plan", "pl1", "--parent", "tk1"); err != nil {
+		t.Fatal(err)
+	}
+	if q := (*got)[len(*got)-1].query; !strings.Contains(q, "plan_id=pl1") || !strings.Contains(q, "parent=tk1") {
+		t.Errorf("query = %q, want plan_id and parent", q)
 	}
 }

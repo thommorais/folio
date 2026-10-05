@@ -11,7 +11,6 @@ const router = createRouter({ routeTree })
 
 const LISTS: ReadonlySet<string> = new Set([
 	'/_authenticated/$client/$domain/$slug/tickets/',
-	'/_authenticated/$client/$domain/$slug/todos/',
 	'/_authenticated/$client/$domain/$slug/plans/',
 	'/_authenticated/$client/$domain/$slug/journal/',
 	'/_authenticated/$client/$domain/$slug/work',

@@ -12,7 +12,7 @@ import (
 // tag of its own that nothing will ever query again.
 //
 // Two axes. Context says where the work lives, so `--tags frontend` narrows a
-// whole project to one surface. Kind says what sort of work it is. A todo
+// whole project to one surface. Kind says what sort of work it is. A ticket
 // usually carries one of each.
 var (
 	contextTags = []string{

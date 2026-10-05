@@ -17,7 +17,6 @@ type tab int
 const (
 	tabTickets tab = iota
 	tabPlans
-	tabTodos
 	tabLogs
 	tabDocs
 )
@@ -25,17 +24,15 @@ const (
 var tabNames = map[tab]string{
 	tabTickets: "tickets",
 	tabPlans:   "plans",
-	tabTodos:   "todos",
 	tabLogs:    "logs",
 	tabDocs:    "docs",
 }
 
-const tabCount = 5
+const tabCount = 4
 
 type rows struct {
 	tickets []client.Ticket
 	plans   []client.Plan
-	todos   []client.Todo
 	logs    []client.JournalEntry
 	docs    []client.Doc
 }
@@ -98,8 +95,6 @@ func (m model) rowCount() int {
 		return len(m.rows.tickets)
 	case tabPlans:
 		return len(m.rows.plans)
-	case tabTodos:
-		return len(m.rows.todos)
 	case tabLogs:
 		return len(m.rows.logs)
 	case tabDocs:

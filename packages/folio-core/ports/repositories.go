@@ -106,14 +106,6 @@ type InterviewRepository interface {
 	Finish(ctx context.Context, i domain.Interview, ticket domain.Issue, resolution domain.Entry) error
 }
 
-type CycleRepository interface {
-	ListByIssue(ctx context.Context, issue domain.IssueID) ([]domain.Cycle, error)
-	GetByID(ctx context.Context, id domain.CycleID) (domain.Cycle, error)
-	Create(ctx context.Context, c domain.Cycle) (domain.Cycle, error)
-	Update(ctx context.Context, c domain.Cycle) (domain.Cycle, error)
-	Delete(ctx context.Context, id domain.CycleID) error
-}
-
 type SearchRepository interface {
 	Search(ctx context.Context, project domain.ProjectID, q domain.SearchQuery) ([]domain.SearchHit, error)
 	// SearchAcross ranks one result set over several projects at once.

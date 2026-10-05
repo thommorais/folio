@@ -119,33 +119,6 @@ func toPlanView(p domain.Plan) planView {
 	}
 }
 
-type cycleView struct {
-	ID         string `json:"id"`
-	ProjectID  string `json:"project_id"`
-	IssueID    string `json:"issue_id,omitempty"`
-	Ordinal    int    `json:"ordinal"`
-	Phase      string `json:"phase"`
-	Resolution string `json:"resolution,omitempty"`
-	MapID      string `json:"map_id,omitempty"`
-	CreatedBy  string `json:"created_by,omitempty"`
-	CreatedAt  string `json:"created_at"`
-	UpdatedAt  string `json:"updated_at"`
-	ClosedAt   string `json:"closed_at,omitempty"`
-}
-
-func toCycleView(c domain.Cycle) cycleView {
-	out := cycleView{
-		ID: string(c.ID), ProjectID: string(c.ProjectID), IssueID: string(c.IssueID),
-		Ordinal: c.Ordinal, Phase: string(c.Phase), Resolution: c.Resolution, MapID: string(c.MapID),
-		CreatedBy: string(c.CreatedBy),
-		CreatedAt: rfc3339(c.CreatedAt), UpdatedAt: rfc3339(c.UpdatedAt),
-	}
-	if c.ClosedAt != nil {
-		out.ClosedAt = rfc3339(*c.ClosedAt)
-	}
-	return out
-}
-
 type searchHitView struct {
 	Kind        string   `json:"kind"`
 	ID          string   `json:"id"`
@@ -217,8 +190,6 @@ type issueView struct {
 	ResolutionEntry string       `json:"resolution_entry_id,omitempty"`
 	Blocked         bool         `json:"blocked"`
 	Archived        bool         `json:"archived"`
-	Cycle           int          `json:"cycle,omitempty"`
-	Phase           string       `json:"phase,omitempty"`
 	Progress        progressView `json:"progress"`
 	CreatedBy       string       `json:"created_by,omitempty"`
 	CreatedAt       string       `json:"created_at"`
@@ -240,7 +211,6 @@ func toIssueView(i domain.Issue) issueView {
 		DependsOn: fromIssueIDs(i.DependsOn), RelatedTo: fromIssueIDs(i.RelatedTo),
 		Wayfinder: string(i.Wayfinder), Blocked: i.Blocked, Archived: i.Archived,
 		Resolution: i.Resolution, ResolutionEntry: string(i.ResolutionEntry),
-		Cycle: i.Cycle, Phase: string(i.Phase),
 		Progress:  progressView{Total: i.Progress.Total, Done: i.Progress.Done, Percent: i.Progress.Percent()},
 		CreatedBy: string(i.CreatedBy),
 		CreatedAt: rfc3339(i.CreatedAt), UpdatedAt: rfc3339(i.UpdatedAt),
@@ -264,19 +234,11 @@ func toIssueIDs(raw []string) []domain.IssueID {
 }
 
 type issueBriefView struct {
-	Issue    issueView     `json:"issue"`
-	Children []issueView   `json:"children"`
-	Plans    []planView    `json:"plans"`
-	Journal  []entryView   `json:"journal"`
-	Docs     []entryView   `json:"docs"`
-	Cycles   []cycleView   `json:"cycles"`
-	Map      *mapBriefView `json:"map,omitempty"`
-}
-
-type mapBriefView struct {
 	Issue    issueView   `json:"issue"`
-	Open     int         `json:"open"`
-	Frontier []issueView `json:"frontier"`
+	Children []issueView `json:"children"`
+	Plans    []planView  `json:"plans"`
+	Journal  []entryView `json:"journal"`
+	Docs     []entryView `json:"docs"`
 }
 
 func toIssueBriefView(b domain.IssueBrief) issueBriefView {
@@ -296,16 +258,9 @@ func toIssueBriefView(b domain.IssueBrief) issueBriefView {
 	for _, d := range b.Docs {
 		docs = append(docs, toEntryView(d))
 	}
-	cycles := make([]cycleView, 0, len(b.Cycles))
-	for _, c := range b.Cycles {
-		cycles = append(cycles, toCycleView(c))
-	}
 	out := issueBriefView{
 		Issue: toIssueView(b.Issue), Children: children, Plans: plans,
-		Journal: journal, Docs: docs, Cycles: cycles,
-	}
-	if b.Map != nil {
-		out.Map = &mapBriefView{Issue: toIssueView(b.Map.Map), Open: b.Map.Open, Frontier: issueViews(b.Map.Frontier)}
+		Journal: journal, Docs: docs,
 	}
 	return out
 }
@@ -317,8 +272,6 @@ type issueResumeView struct {
 	Open    []issueRefView `json:"open"`
 	Closed  int            `json:"closed"`
 	Plans   []planView     `json:"plans"`
-	Cycle   *cycleView     `json:"cycle,omitempty"`
-	Map     *mapBriefView  `json:"map,omitempty"`
 	Docs    []entryRefView `json:"docs"`
 }
 
@@ -363,13 +316,6 @@ func toIssueResumeView(r domain.IssueResume) issueResumeView {
 	for _, p := range r.Plans {
 		out.Plans = append(out.Plans, toPlanView(p))
 	}
-	if r.Cycle != nil {
-		cycle := toCycleView(*r.Cycle)
-		out.Cycle = &cycle
-	}
-	if r.Map != nil {
-		out.Map = &mapBriefView{Issue: toIssueView(r.Map.Map), Open: r.Map.Open, Frontier: issueViews(r.Map.Frontier)}
-	}
 	for _, d := range r.Docs {
 		out.Docs = append(out.Docs, entryRefView{ID: string(d.ID), Slug: d.Slug, Title: d.Title})
 	}
@@ -382,7 +328,6 @@ type entryView struct {
 	ProjectID   string         `json:"project_id"`
 	IssueID     string         `json:"issue_id,omitempty"`
 	PlanID      string         `json:"plan_id,omitempty"`
-	CycleID     string         `json:"cycle_id,omitempty"`
 	Slug        string         `json:"slug,omitempty"`
 	Title       string         `json:"title,omitempty"`
 	Body        string         `json:"body"`
@@ -399,7 +344,7 @@ type entryView struct {
 func toEntryView(e domain.Entry) entryView {
 	return entryView{
 		ID: string(e.ID), Kind: string(e.Kind), ProjectID: string(e.ProjectID),
-		IssueID: string(e.IssueID), PlanID: string(e.PlanID), CycleID: string(e.CycleID),
+		IssueID: string(e.IssueID), PlanID: string(e.PlanID),
 		Slug: e.Slug, Title: e.Title, Body: e.Body,
 		Branch: e.Branch, PR: e.PR, ExternalRef: e.ExternalRef,
 		Tags: orEmpty(e.Tags), Meta: e.Meta, CreatedBy: string(e.CreatedBy),

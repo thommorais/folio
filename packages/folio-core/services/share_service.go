@@ -100,12 +100,12 @@ func (s *ShareService) OpenShare(ctx context.Context, token string) (domain.Shar
 		if err != nil {
 			return domain.SharedItem{}, err
 		}
-		todos, err := s.issueUC.ListIssues(ctx, holder, plan.ProjectID, domain.IssueFilter{PlanID: plan.ID, Limit: MaxPageSize})
+		tickets, err := s.issueUC.ListIssues(ctx, holder, plan.ProjectID, domain.IssueFilter{PlanID: plan.ID, Limit: MaxPageSize})
 		if err != nil {
 			return domain.SharedItem{}, err
 		}
 		item.Plan = &plan
-		item.Todos = todos
+		item.Tickets = tickets
 	}
 
 	if err := s.repo.Touch(ctx, share.ID, s.clock.Now()); err != nil {

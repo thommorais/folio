@@ -2,6 +2,7 @@ package rules
 
 import (
 	"sort"
+	"strconv"
 	"strings"
 
 	"folio/folio-core/domain"
@@ -49,6 +50,42 @@ func ApplyLinks(issues []domain.Issue, links []domain.IssueLink) {
 			}
 		}
 	}
+}
+
+func Ancestors(links []domain.IssueLink, id domain.IssueID) []domain.IssueID {
+	parent := make(map[domain.IssueID]domain.IssueID)
+	for _, l := range links {
+		if l.Kind == domain.LinkParent {
+			parent[l.From] = l.To
+		}
+	}
+	var out []domain.IssueID
+	seen := map[domain.IssueID]bool{id: true}
+	for next, ok := parent[id]; ok && !seen[next]; next, ok = parent[next] {
+		seen[next] = true
+		out = append(out, next)
+	}
+	return out
+}
+
+func Subtree(links []domain.IssueLink, id domain.IssueID) []domain.IssueID {
+	children := make(map[domain.IssueID][]domain.IssueID)
+	for _, l := range links {
+		if l.Kind == domain.LinkParent {
+			children[l.To] = append(children[l.To], l.From)
+		}
+	}
+	out := []domain.IssueID{id}
+	seen := map[domain.IssueID]bool{id: true}
+	for i := 0; i < len(out); i++ {
+		for _, c := range children[out[i]] {
+			if !seen[c] {
+				seen[c] = true
+				out = append(out, c)
+			}
+		}
+	}
+	return out
 }
 
 // SortByScore orders issues by value per unit of effort, highest first. Ties
@@ -123,8 +160,8 @@ func ValidateIssue(i domain.Issue) error {
 	if i.ProjectID == "" {
 		return domain.Invalid("project", "is required")
 	}
-	if i.Kind != domain.IssueTicket && i.Kind != domain.IssueTodo {
-		return domain.Invalid("kind", "must be ticket or todo")
+	if i.Kind != domain.IssueTicket {
+		return domain.Invalid("kind", "must be ticket")
 	}
 	if err := ValidateSlug("slug", i.Slug); err != nil {
 		return err
@@ -156,6 +193,22 @@ func CheckResolvedIssue(i domain.Issue, to domain.IssueStatus) error {
 	}
 	if strings.TrimSpace(i.Resolution) == "" {
 		return domain.Invalid("resolution", "is required to close a "+string(i.Wayfinder)+" ticket: record the answer")
+	}
+	return nil
+}
+
+func CheckChildrenClosed(to domain.IssueStatus, children []domain.Issue) error {
+	if !to.IsTerminal() {
+		return nil
+	}
+	open := 0
+	for _, child := range children {
+		if !child.Status.IsTerminal() {
+			open++
+		}
+	}
+	if open > 0 {
+		return domain.Invalid("status", strconv.Itoa(open)+" child issue(s) are still open; finish or cancel them first")
 	}
 	return nil
 }

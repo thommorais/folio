@@ -113,7 +113,7 @@ func TestTagCensusAsksForTheFullPage(t *testing.T) {
 	}
 
 	if len(queries) != 4 {
-		t.Fatalf("requests = %d, want 4 (todos, plans, journal, docs)", len(queries))
+		t.Fatalf("requests = %d, want 4 (tickets, plans, journal, docs)", len(queries))
 	}
 	want := strconv.Itoa(client.MaxPageSize)
 	for i, limit := range queries {
