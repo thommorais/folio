@@ -443,6 +443,11 @@ func (s *IssueService) UpdateIssue(ctx context.Context, actor ports.Actor, id do
 }
 
 func (s *IssueService) setParent(ctx context.Context, issue domain.Issue, parent domain.IssueID) error {
+	if parent != "" {
+		if err := s.checkNoHeldMapAbove(ctx, issue, parent); err != nil {
+			return err
+		}
+	}
 	links, err := s.repo.Links(ctx, issue.ID)
 	if err != nil {
 		return err
@@ -461,6 +466,29 @@ func (s *IssueService) setParent(ctx context.Context, issue domain.Issue, parent
 		return nil
 	}
 	return s.link(ctx, issue.ID, parent, domain.LinkParent, issue.ProjectID)
+}
+
+func (s *IssueService) checkNoHeldMapAbove(ctx context.Context, issue domain.Issue, parent domain.IssueID) error {
+	links, err := s.repo.LinksOfProject(ctx, issue.ProjectID)
+	if err != nil {
+		return err
+	}
+	above := map[domain.IssueID]bool{parent: true}
+	for _, a := range rules.Ancestors(links, parent) {
+		above[a] = true
+	}
+	for _, id := range rules.Subtree(links, issue.ID) {
+		cycles, err := s.cycles.ListByIssue(ctx, id)
+		if err != nil {
+			return err
+		}
+		for _, c := range cycles {
+			if rules.HeldByMap(c) && above[c.MapID] {
+				return domain.Invalid("parent", "cannot sit under the map holding a cycle of this issue or one below it")
+			}
+		}
+	}
+	return nil
 }
 
 func (s *IssueService) setBlockers(ctx context.Context, issue domain.Issue, deps []domain.IssueID) error {

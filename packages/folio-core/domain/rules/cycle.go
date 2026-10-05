@@ -111,6 +111,15 @@ func OpenDecisions(children []domain.Issue) int {
 	return open
 }
 
+func CheckMapNotAbove(c domain.Cycle, mapID domain.IssueID, links []domain.IssueLink) error {
+	for _, ancestor := range Ancestors(links, c.IssueID) {
+		if ancestor == mapID {
+			return domain.Invalid("map", "is above the ticket, so its decisions would wait on the ticket the cycle holds")
+		}
+	}
+	return nil
+}
+
 func HeldByMap(c domain.Cycle) bool {
 	return c.MapID != "" && c.Phase == domain.PhasePlan && !c.IsClosed()
 }

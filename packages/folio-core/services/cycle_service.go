@@ -202,6 +202,13 @@ func (s *CycleService) SetCycleMap(ctx context.Context, actor ports.Actor, id do
 	if err := rules.CheckCycleMap(cycle, found); err != nil {
 		return domain.Cycle{}, err
 	}
+	links, err := s.issues.LinksOfProject(ctx, cycle.ProjectID)
+	if err != nil {
+		return domain.Cycle{}, err
+	}
+	if err := rules.CheckMapNotAbove(cycle, mapID, links); err != nil {
+		return domain.Cycle{}, err
+	}
 	cycle.MapID = mapID
 	cycle.UpdatedAt = s.clock.Now()
 	return s.repo.Update(ctx, cycle)

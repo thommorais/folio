@@ -52,6 +52,42 @@ func ApplyLinks(issues []domain.Issue, links []domain.IssueLink) {
 	}
 }
 
+func Ancestors(links []domain.IssueLink, id domain.IssueID) []domain.IssueID {
+	parent := make(map[domain.IssueID]domain.IssueID)
+	for _, l := range links {
+		if l.Kind == domain.LinkParent {
+			parent[l.From] = l.To
+		}
+	}
+	var out []domain.IssueID
+	seen := map[domain.IssueID]bool{id: true}
+	for next, ok := parent[id]; ok && !seen[next]; next, ok = parent[next] {
+		seen[next] = true
+		out = append(out, next)
+	}
+	return out
+}
+
+func Subtree(links []domain.IssueLink, id domain.IssueID) []domain.IssueID {
+	children := make(map[domain.IssueID][]domain.IssueID)
+	for _, l := range links {
+		if l.Kind == domain.LinkParent {
+			children[l.To] = append(children[l.To], l.From)
+		}
+	}
+	out := []domain.IssueID{id}
+	seen := map[domain.IssueID]bool{id: true}
+	for i := 0; i < len(out); i++ {
+		for _, c := range children[out[i]] {
+			if !seen[c] {
+				seen[c] = true
+				out = append(out, c)
+			}
+		}
+	}
+	return out
+}
+
 // SortByScore orders issues by value per unit of effort, highest first. Ties
 // keep a stable order by id so a listing does not shuffle between reads.
 func SortByScore(issues []domain.Issue) {
