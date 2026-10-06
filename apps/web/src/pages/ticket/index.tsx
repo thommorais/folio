@@ -25,6 +25,10 @@ import { CopyId } from '_/components/issue/copy-id';
 import { ParentLine } from '_/components/record/parent-line';
 import { parentOfIssue } from '_/core/domain/parent-target';
 import { StatusMenu } from '_/components/issue/status-menu';
+import { ResolveSheet } from '_/components/issue/resolve-sheet';
+import { needsAnswer } from '_/core/domain/status-choices';
+import { useState } from 'react';
+import { Button } from '@thom/ui/button';
 import { IssueMenu } from '_/components/issue/issue-menu';
 
 // Each section lists the ticket's own slice of an entity. The hooks take the
@@ -106,6 +110,8 @@ const TicketBody = ({ project, ticket }: BodyProps) => {
 	const openDecisions =
 		childTickets.status === Status.Ready ? childTickets.issues.filter(child => !isTerminal(child.status)).length : 0
 	const siblings = useIssues(project)
+	const [resolving, setResolving] = useState(false)
+	const canResolve = needsAnswer(ticket) && !isTerminal(ticket.status)
 	const waiting = siblings.status === Status.Ready ? openBlockers(ticket, siblings.issues) : 0
 
 	return (
@@ -127,6 +133,14 @@ const TicketBody = ({ project, ticket }: BodyProps) => {
 
 				<div className='flex flex-wrap items-center gap-2'>
 					<StatusMenu issue={ticket} openDecisions={openDecisions} />
+					{canResolve && (
+						<>
+							<Button variant='outline' size='sm' onClick={() => setResolving(true)}>
+								Record the answer
+							</Button>
+							<ResolveSheet issue={ticket} open={resolving} onOpenChange={setResolving} />
+						</>
+					)}
 					<span className='text-dim flex items-center gap-1.5 text-xs capitalize'>
 						<PriorityIcon priority={ticket.priority} />
 						{ticket.priority}

@@ -17,7 +17,7 @@ func (h *Handler) listProjects(e *core.RequestEvent) error {
 	}
 	out := make([]projectView, 0, len(projects))
 	for _, p := range projects {
-		out = append(out, toProjectView(p))
+		out = append(out, toProjectView(p, actorOf(e)))
 	}
 	return e.JSON(http.StatusOK, map[string]any{"projects": out})
 }
@@ -27,7 +27,7 @@ func (h *Handler) getProject(e *core.RequestEvent) error {
 	if err != nil {
 		return fail(e, err)
 	}
-	return e.JSON(http.StatusOK, toProjectView(project))
+	return e.JSON(http.StatusOK, toProjectView(project, actorOf(e)))
 }
 
 type createProjectBody struct {
@@ -55,7 +55,7 @@ func (h *Handler) createProject(e *core.RequestEvent) error {
 	if err != nil {
 		return fail(e, err)
 	}
-	return e.JSON(http.StatusCreated, toProjectView(project))
+	return e.JSON(http.StatusCreated, toProjectView(project, actorOf(e)))
 }
 
 type updateProjectBody struct {
@@ -80,7 +80,7 @@ func (h *Handler) updateProject(e *core.RequestEvent) error {
 	if err != nil {
 		return fail(e, err)
 	}
-	return e.JSON(http.StatusOK, toProjectView(project))
+	return e.JSON(http.StatusOK, toProjectView(project, actorOf(e)))
 }
 
 func (h *Handler) deleteProject(e *core.RequestEvent) error {
@@ -116,7 +116,7 @@ func (h *Handler) addMember(e *core.RequestEvent) error {
 	if err != nil {
 		return fail(e, err)
 	}
-	return e.JSON(http.StatusOK, toProjectView(project))
+	return e.JSON(http.StatusOK, toProjectView(project, actorOf(e)))
 }
 
 func (h *Handler) setMemberRole(e *core.RequestEvent) error {
@@ -134,7 +134,7 @@ func (h *Handler) setMemberRole(e *core.RequestEvent) error {
 	if err != nil {
 		return fail(e, err)
 	}
-	return e.JSON(http.StatusOK, toProjectView(project))
+	return e.JSON(http.StatusOK, toProjectView(project, actorOf(e)))
 }
 
 func (h *Handler) removeMember(e *core.RequestEvent) error {
@@ -147,5 +147,5 @@ func (h *Handler) removeMember(e *core.RequestEvent) error {
 	if err != nil {
 		return fail(e, err)
 	}
-	return e.JSON(http.StatusOK, toProjectView(project))
+	return e.JSON(http.StatusOK, toProjectView(project, actorOf(e)))
 }

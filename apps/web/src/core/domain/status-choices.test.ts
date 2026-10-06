@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { anIssue } from '_/test/records'
-import { statusChoices } from './status-choices'
+import { needsAnswer, statusChoices } from './status-choices'
 
 const byStatus = (choices: ReturnType<typeof statusChoices>) => new Map(choices.map(choice => [choice.status, choice]))
 
@@ -84,5 +84,21 @@ describe('statusChoices', () => {
 		it('ignores the count for any other ticket', () => {
 			expect(byStatus(statusChoices(anIssue('a'), { openDecisions: 3 })).get('done')?.disabled).toBeUndefined()
 		})
+	})
+})
+
+describe('needsAnswer', () => {
+	it('is true for a decision without an answer', () => {
+		expect(needsAnswer(anIssue('a', { wayfinder: 'research' }))).toBe(true)
+		expect(needsAnswer(anIssue('a', { wayfinder: 'research', resolution: '  ' }))).toBe(true)
+	})
+
+	it('is false once answered', () => {
+		expect(needsAnswer(anIssue('a', { wayfinder: 'research', resolution: 'A graph.' }))).toBe(false)
+	})
+
+	it('is false for work and maps', () => {
+		expect(needsAnswer(anIssue('a'))).toBe(false)
+		expect(needsAnswer(anIssue('a', { wayfinder: 'map' }))).toBe(false)
 	})
 })

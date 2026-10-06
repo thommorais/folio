@@ -33,6 +33,12 @@ export type UpdateIssueInput = {
 	readonly size: Size | null
 }
 
+export type ResolveIssueInput = {
+	readonly answer: string
+	readonly detail: string
+	readonly status: 'done' | 'cancelled'
+}
+
 export type IssuesPort = {
 	readonly count: (project: string, filter?: IssueFilter) => Promise<Result<number>>
 	readonly list: (project: string, filter?: IssueFilter) => Promise<Result<ReadonlyArray<Issue>>>
@@ -41,6 +47,7 @@ export type IssuesPort = {
 	readonly create: (project: string, input: CreateIssueInput) => Promise<Result<{ readonly slug: string }>>
 	readonly update: (id: string, input: UpdateIssueInput) => Promise<Result<void>>
 	readonly setStatus: (id: string, status: IssueStatus) => Promise<Result<void>>
+	readonly resolve: (projectId: string, id: string, input: ResolveIssueInput) => Promise<Result<void>>
 	readonly setArchived: (id: string, archived: boolean) => Promise<Result<void>>
 	readonly remove: (id: string) => Promise<Result<void>>
 	readonly subscribeToList: (
