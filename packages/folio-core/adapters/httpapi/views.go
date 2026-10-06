@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"folio/folio-core/domain"
+	"folio/folio-core/domain/rules"
+	"folio/folio-core/ports"
 )
 
 // The view types are the API contract. They are deliberately separate from
@@ -27,16 +29,25 @@ type projectView struct {
 	Name      string       `json:"name"`
 	Descr     string       `json:"descr,omitempty"`
 	Archived  bool         `json:"archived"`
+	Role      string       `json:"role,omitempty"`
 	Members   []memberView `json:"members"`
 	CreatedAt string       `json:"created_at"`
 	UpdatedAt string       `json:"updated_at"`
 }
 
-func toProjectView(p domain.Project) projectView {
+func roleOf(p domain.Project, actor ports.Actor) domain.Role {
+	if actor.Superuser {
+		return domain.RoleOwner
+	}
+	role, _ := rules.EffectiveRole(p.Access(), actor.UserID)
+	return role
+}
+
+func toProjectView(p domain.Project, actor ports.Actor) projectView {
 	members := toMemberViews(p.Members)
 	return projectView{
 		ID: string(p.ID), DomainID: string(p.DomainID), Slug: p.Slug, Name: p.Name, Descr: p.Descr,
-		Archived: p.Archived, Members: members,
+		Archived: p.Archived, Role: string(roleOf(p, actor)), Members: members,
 		CreatedAt: rfc3339(p.CreatedAt), UpdatedAt: rfc3339(p.UpdatedAt),
 	}
 }
