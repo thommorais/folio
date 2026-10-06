@@ -10,7 +10,7 @@ export type StatusContext = {
 	readonly openDecisions?: number
 }
 
-const needsAnswer = (issue: Issue): boolean =>
+export const needsAnswer = (issue: Issue): boolean =>
 	issue.wayfinder !== undefined && issue.wayfinder !== 'map' && issue.resolution.trim() === ''
 
 const holdReason = (issue: Issue, status: IssueStatus, { openDecisions = 0 }: StatusContext): string | undefined => {

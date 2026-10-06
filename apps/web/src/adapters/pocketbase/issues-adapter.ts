@@ -41,6 +41,8 @@ const message = (error: unknown): string => (error instanceof Error ? error.mess
 
 const createdSchema = z.object({ slug: z.string() })
 
+const entrySchema = z.object({ id: z.string() })
+
 const toIssue = (record: IssueRecord): Issue => ({
 	id: toIssueId(record.id),
 	kind: record.kind as IssueKind,
@@ -268,6 +270,41 @@ export const createIssuesAdapter = (): IssuesPort => {
 			)
 
 			return error ? err(new Error(error.message, { cause: error })) : ok(undefined)
+		},
+
+		resolve: async (projectId, id, input): Promise<Result<void>> => {
+			const detail = input.detail.trim()
+			let entryId: string | undefined
+
+			if (detail !== '') {
+				const created = await tryCatch(
+					client.send(`/api/folio/projects/${encodeURIComponent(projectId)}/entries`, {
+						method: 'POST',
+						body: { kind: 'resolution', issue_id: id, body: detail },
+					}),
+				)
+				if (created.error) {
+					return err(new Error(`Could not save the detail: ${created.error.message}`, { cause: created.error }))
+				}
+
+				const parsed = entrySchema.safeParse(created.data)
+				if (!parsed.success) return err(new Error('The server sent an unexpected answer.'))
+				entryId = parsed.data.id
+			}
+
+			const { error } = await tryCatch(
+				client.send(`/api/folio/issues/${encodeURIComponent(id)}`, {
+					method: 'PATCH',
+					body: { status: input.status, resolution: input.answer, resolution_entry_id: entryId },
+				}),
+			)
+			if (!error) return ok(undefined)
+
+			if (entryId) {
+				await tryCatch(client.send(`/api/folio/entries/${encodeURIComponent(entryId)}`, { method: 'DELETE' }))
+			}
+
+			return err(new Error(error.message, { cause: error }))
 		},
 
 		setArchived: async (id, archived): Promise<Result<void>> => {
