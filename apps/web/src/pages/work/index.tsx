@@ -5,6 +5,7 @@ import { DEFAULT_ISSUE_STATUSES, ISSUE_KIND, type Issue } from '_/core/domain/is
 import { isTopLevel } from '_/core/domain/top-level';
 import { Status } from '_/lib/async-status';
 import { useScope } from '_/routing/use-scope';
+import { Handoffs } from './handoffs';
 import { LastLog } from './last-log';
 import { Section, type WorkItem } from './section';
 import { WorkFilters } from './work-filters';
@@ -51,6 +52,8 @@ const Work = () => {
 			<WorkFilters />
 
 			<LastLog scope={scope} />
+
+			<Handoffs scope={scope} />
 
 			<Section
 				title='Tickets'

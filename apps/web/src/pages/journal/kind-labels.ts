@@ -5,4 +5,5 @@ export const ENTRY_KIND_LABELS: Record<EntryKind, string> = {
 	doc: 'Doc',
 	log: 'Log',
 	resolution: 'Resolution',
+	handoff: 'Handoff',
 }
