@@ -40,6 +40,7 @@ type LogInput struct {
 }
 
 type JournalFilter struct {
+	Kind        string
 	TicketID    string
 	PlanID      string
 	Branch      string
@@ -54,7 +55,11 @@ type JournalFilter struct {
 
 func (f JournalFilter) query() string {
 	params := url.Values{}
-	params.Set("kind", KindJournal)
+	kind := f.Kind
+	if kind == "" {
+		kind = KindJournal
+	}
+	params.Set("kind", kind)
 	for key, value := range map[string]string{
 		"issue_id":     f.TicketID,
 		"plan_id":      f.PlanID,
@@ -91,6 +96,11 @@ func (c *Client) ListJournal(project string, filter JournalFilter) ([]JournalEnt
 		return nil, err
 	}
 	return body.Entries, nil
+}
+
+func (c *Client) ListHandoffs(project string, filter JournalFilter) ([]JournalEntry, error) {
+	filter.Kind = KindHandoff
+	return c.ListJournal(project, filter)
 }
 
 func (c *Client) GetJournalEntry(id string) (JournalEntry, error) {
