@@ -1,6 +1,7 @@
 import type { Entry } from '_/core/domain/entry'
 import { useLiveRecord } from './realtime/use-live-record'
 import { useContainer } from './container'
+import { useProjectRef } from '_/routing/use-project-ref'
 import { Status } from '_/lib/async-status'
 
 type EntryState =
@@ -12,12 +13,13 @@ type EntryState =
 
 export const useEntry = (project: string, slug: string): EntryState => {
 	const { entries, connection } = useContainer()
+	const ref = useProjectRef(project)
 
 	const state = useLiveRecord<Entry>({
-		load: () => entries.get(project, slug),
-		subscribe: (id, onChange, onGone) => entries.subscribeToRecord(project, id, onChange, onGone),
+		load: () => entries.get(ref, slug),
+		subscribe: (id, onChange, onGone) => entries.subscribeToRecord(ref, id, onChange, onGone),
 		connection,
-		deps: [project, slug],
+		deps: [ref, slug],
 		skip: !slug,
 	})
 

@@ -1,6 +1,7 @@
 import type { Plan } from '_/core/domain/plan'
 import { useLiveRecord } from './realtime/use-live-record'
 import { useContainer } from './container'
+import { useProjectRef } from '_/routing/use-project-ref'
 import { Status } from '_/lib/async-status'
 
 type PlanState =
@@ -12,12 +13,13 @@ type PlanState =
 
 export const usePlan = (project: string, id: string | undefined): PlanState => {
 	const { plans, connection } = useContainer()
+	const ref = useProjectRef(project)
 
 	const state = useLiveRecord<Plan>({
-		load: () => plans.get(project, id ?? ''),
-		subscribe: (recordId, onChange, onGone) => plans.subscribeToRecord(project, recordId, onChange, onGone),
+		load: () => plans.get(ref, id ?? ''),
+		subscribe: (recordId, onChange, onGone) => plans.subscribeToRecord(ref, recordId, onChange, onGone),
 		connection,
-		deps: [project, id],
+		deps: [ref, id],
 		skip: !id,
 	})
 

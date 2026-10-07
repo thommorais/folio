@@ -13,6 +13,7 @@ import { getPocketBaseClient } from './client'
 import { keyed } from './request-key'
 import { subscribeToRecord as subscribe } from './subscribe-to-record'
 import { filterFor } from './filter-builder'
+import { projectClauses } from './project-clauses'
 import { countRows } from './count-rows'
 import { paginate } from './paginate'
 
@@ -20,6 +21,8 @@ type PlanRecord = JournPlansResponse<string[]>
 
 type PlanColumns = {
 	'project.slug': string
+	'project.domain.slug': string
+	'project.domain.client.slug': string
 	id: string
 	issue: string
 	title: string
@@ -47,7 +50,7 @@ const toPlan = (record: PlanRecord): Plan => ({
 
 const columns = (project: string, filter: PlanFilter) =>
 	filterFor<PlanColumns>()([
-		{ field: 'project.slug', comparator: 'eq', value: project },
+		...projectClauses(project),
 		{ field: 'issue', comparator: 'eq', value: filter.ticketId },
 		{ field: 'status', comparator: 'anyOf', value: filter.status },
 		{ field: 'tags', comparator: 'containsAll', value: filter.tags },
@@ -71,7 +74,7 @@ export const createPlansAdapter = (): PlansPort => {
 
 		get: async (project, id): Promise<Result<Plan>> => {
 			const { expr, params } = filterFor<PlanColumns>()([
-				{ field: 'project.slug', comparator: 'eq', value: project },
+				...projectClauses(project),
 				{ field: 'id', comparator: 'eq', value: id },
 			])
 

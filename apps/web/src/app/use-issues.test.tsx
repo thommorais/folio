@@ -7,17 +7,23 @@ import { Status } from '_/lib/async-status'
 import { ok } from '_/lib/result'
 import { anIssue } from '_/test/records'
 import type { ActionEvent } from '_/types'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ContainerProvider, type Container } from './container'
 import { useIssues } from './use-issues'
+
+vi.mock('_/routing/use-scope', () => ({ useScope: () => ({ client: 'acme', domain: 'web' }) }))
 
 const connection: ConnectionPort = { onReconnect: () => () => {}, retry: () => {}, onStatusChange: () => () => {} }
 
 const setup = (rows: Issue[]) => {
 	let push: (issue: Issue, action: ActionEvent) => void = () => {}
+	const listed: string[] = []
 
 	const issues = {
-		list: async () => ok(rows as readonly Issue[]),
+		list: async (project: string) => {
+			listed.push(project)
+			return ok(rows as readonly Issue[])
+		},
 		subscribeToList: async (_project: string, update: (issue: Issue, action: ActionEvent) => void) => {
 			push = update
 			return ok((async () => {}) as Unsubscribe)
@@ -29,12 +35,21 @@ const setup = (rows: Issue[]) => {
 		<ContainerProvider container={container}>{children}</ContainerProvider>
 	)
 
-	return { wrapper, push: (issue: Issue, action: ActionEvent) => act(() => push(issue, action)) }
+	return { wrapper, listed, push: (issue: Issue, action: ActionEvent) => act(() => push(issue, action)) }
 }
 
 const ids = (state: ReturnType<typeof useIssues>) => (state.status === Status.Ready ? state.issues.map(row => row.id) : [])
 
 describe('useIssues', () => {
+	it('reads the project by client, domain and slug, since a slug repeats across domains', async () => {
+		const io = setup([anIssue('a')])
+
+		const { result } = renderHook(() => useIssues('p1'), { wrapper: io.wrapper })
+
+		await waitFor(() => expect(ids(result.current)).toEqual(['a']))
+		expect([...new Set(io.listed)]).toEqual(['acme/web/p1'])
+	})
+
 	it('orders priority by rank, not by the stored text', async () => {
 		const io = setup([anIssue('m', { priority: 'medium' }), anIssue('h', { priority: 'high' }), anIssue('l', { priority: 'low' })])
 

@@ -5,6 +5,7 @@ import type { PlanFilter } from '_/core/ports/plans'
 import { useFilterKey } from './realtime/use-filter-key'
 import { useLiveList } from './realtime/use-live-list'
 import { useContainer } from './container'
+import { useProjectRef } from '_/routing/use-project-ref'
 import { Status } from '_/lib/async-status'
 
 type PlansState =
@@ -14,19 +15,20 @@ type PlansState =
 
 export const usePlans = (project: string, filter?: PlanFilter): PlansState => {
 	const { plans, connection } = useContainer()
+	const ref = useProjectRef(project)
 	const key = useFilterKey(filter)
 
 	const current = JSON.parse(key) as PlanFilter | undefined
 
 	const state = useLiveList<Plan>({
 		load: async () => {
-			const result = await plans.list(project, current)
+			const result = await plans.list(ref, current)
 			return result.success ? { ...result, value: sortPlans(result.value, current?.sort) } : result
 		},
-		subscribe: update => plans.subscribeToList(project, update, current),
+		subscribe: update => plans.subscribeToList(ref, update, current),
 		fold: (rows, row, action) => sortPlans(foldUpdates(rows, row, action), current?.sort),
 		connection,
-		deps: [project, key, plans],
+		deps: [ref, key, plans],
 	})
 
 	return state.status === Status.Ready ? { status: Status.Ready, plans: state.data } : state

@@ -1,6 +1,7 @@
 import type { Issue } from '_/core/domain/issue'
 import { useLiveRecord } from './realtime/use-live-record'
 import { useContainer } from './container'
+import { useProjectRef } from '_/routing/use-project-ref'
 import { Status } from '_/lib/async-status'
 
 type IssueState =
@@ -12,12 +13,13 @@ type IssueState =
 
 export const useIssue = (project: string, slug: string): IssueState => {
 	const { issues, connection } = useContainer()
+	const ref = useProjectRef(project)
 
 	const state = useLiveRecord<Issue>({
-		load: () => issues.get(project, slug),
-		subscribe: (id, onChange, onGone) => issues.subscribeToRecord(project, id, onChange, onGone),
+		load: () => issues.get(ref, slug),
+		subscribe: (id, onChange, onGone) => issues.subscribeToRecord(ref, id, onChange, onGone),
 		connection,
-		deps: [project, slug],
+		deps: [ref, slug],
 		skip: !slug,
 	})
 
@@ -26,12 +28,13 @@ export const useIssue = (project: string, slug: string): IssueState => {
 
 export const useIssueById = (project: string, id: string): IssueState => {
 	const { issues, connection } = useContainer()
+	const ref = useProjectRef(project)
 
 	const state = useLiveRecord<Issue>({
-		load: () => issues.getById(project, id),
-		subscribe: (recordId, onChange, onGone) => issues.subscribeToRecord(project, recordId, onChange, onGone),
+		load: () => issues.getById(ref, id),
+		subscribe: (recordId, onChange, onGone) => issues.subscribeToRecord(ref, recordId, onChange, onGone),
 		connection,
-		deps: [project, id],
+		deps: [ref, id],
 		skip: !id,
 	})
 

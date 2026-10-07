@@ -18,6 +18,7 @@ import { keyed } from './request-key'
 import { subscribeToRecord as subscribe } from './subscribe-to-record'
 import { countRows } from './count-rows'
 import { filterFor } from './filter-builder'
+import { projectClauses } from './project-clauses'
 import { paginate } from './paginate'
 import { linksOf, tagsByTarget } from './relations'
 
@@ -25,6 +26,8 @@ type IssueRecord = JournIssuesResponse<string[]>
 
 type IssueColumns = {
 	'project.slug': string
+	'project.domain.slug': string
+	'project.domain.client.slug': string
 	kind: IssueKind
 	plan: string
 	slug: string
@@ -101,7 +104,7 @@ const hydrateOne = async (issue: Issue): Promise<Issue> => {
 
 const columns = (project: string, filter: IssueFilter) =>
 	filterFor<IssueColumns>()([
-		{ field: 'project.slug', comparator: 'eq', value: project },
+		...projectClauses(project),
 		{ field: 'kind', comparator: 'eq', value: filter.kind },
 		{ field: 'plan', comparator: 'eq', value: filter.planId },
 		{ field: 'status', comparator: 'anyOf', value: filter.status },
@@ -157,7 +160,7 @@ export const createIssuesAdapter = (): IssuesPort => {
 
 		get: async (project, slug): Promise<Result<Issue>> => {
 			const { expr, params } = filterFor<IssueColumns>()([
-				{ field: 'project.slug', comparator: 'eq', value: project },
+				...projectClauses(project),
 				{ field: 'slug', comparator: 'eq', value: slug },
 			])
 
@@ -173,7 +176,7 @@ export const createIssuesAdapter = (): IssuesPort => {
 		},
 
 		getById: async (project, id): Promise<Result<Issue>> => {
-			const { expr, params } = filterFor<IssueColumns>()([{ field: 'project.slug', comparator: 'eq', value: project }])
+			const { expr, params } = filterFor<IssueColumns>()([...projectClauses(project)])
 
 			const { data, error } = await tryCatch(
 				collection().getOne<IssueRecord>(id, keyed(`issues.getById.${id}`, { filter: client.filter(expr, params) })),
@@ -212,7 +215,7 @@ export const createIssuesAdapter = (): IssuesPort => {
 			const refresh = (id: string) => {
 				const scoped = filterFor<IssueColumns & { id: string }>()([
 					{ field: 'id', comparator: 'eq', value: id },
-					{ field: 'project.slug', comparator: 'eq', value: project },
+					...projectClauses(project),
 					{ field: 'kind', comparator: 'eq', value: filter.kind },
 					{ field: 'archived', comparator: 'eq', value: filter.archived === true },
 				])

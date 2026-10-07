@@ -15,6 +15,7 @@ import { keyed } from './request-key'
 import { subscribeToRecord as subscribe } from './subscribe-to-record'
 import { countRows } from './count-rows'
 import { filterFor } from './filter-builder'
+import { projectClauses } from './project-clauses'
 import { paginate } from './paginate'
 import { tagsByTarget } from './relations'
 
@@ -22,6 +23,8 @@ type EntryRecord = JournEntriesResponse<unknown, string[]>
 
 type EntryColumns = {
 	'project.slug': string
+	'project.domain.slug': string
+	'project.domain.client.slug': string
 	kind: EntryKind
 	issue: string
 	plan: string
@@ -72,7 +75,7 @@ const withTagsOne = async (entry: Entry): Promise<Entry> => {
 
 const columns = (project: string, filter: EntryFilter) =>
 	filterFor<EntryColumns>()([
-		{ field: 'project.slug', comparator: 'eq', value: project },
+		...projectClauses(project),
 		{ field: 'kind', comparator: 'eq', value: filter.kind },
 		{ field: 'kind', comparator: 'anyOf', value: filter.kinds },
 		{ field: 'issue', comparator: 'eq', value: filter.issueId },
@@ -132,7 +135,7 @@ export const createEntriesAdapter = (): EntriesPort => {
 
 		get: async (project, slug): Promise<Result<Entry>> => {
 			const { expr, params } = filterFor<EntryColumns>()([
-				{ field: 'project.slug', comparator: 'eq', value: project },
+				...projectClauses(project),
 				{ field: 'slug', comparator: 'eq', value: slug },
 			])
 
@@ -148,7 +151,7 @@ export const createEntriesAdapter = (): EntriesPort => {
 		},
 
 		getById: async (project, id): Promise<Result<Entry>> => {
-			const { expr, params } = filterFor<EntryColumns>()([{ field: 'project.slug', comparator: 'eq', value: project }])
+			const { expr, params } = filterFor<EntryColumns>()([...projectClauses(project)])
 
 			const { data, error } = await tryCatch(
 				collection().getOne<EntryRecord>(id, keyed(`entries.getById.${id}`, { filter: client.filter(expr, params) })),
