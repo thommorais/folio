@@ -334,6 +334,16 @@ func (r *fakeDomains) GetBySlug(_ context.Context, client domain.ClientID, slug 
 	return domain.Domain{}, domain.ErrNotFound
 }
 
+func (r *fakeDomains) Create(_ context.Context, d domain.Domain) (domain.Domain, error) {
+	for _, existing := range r.items {
+		if existing.ClientID == d.ClientID && existing.Slug == d.Slug {
+			return domain.Domain{}, domain.ErrConflict
+		}
+	}
+	r.items[d.ID] = d
+	return d, nil
+}
+
 func (r *fakeDomains) Update(_ context.Context, d domain.Domain) (domain.Domain, error) {
 	r.items[d.ID] = d
 	return d, nil

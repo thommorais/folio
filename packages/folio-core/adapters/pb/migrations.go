@@ -108,6 +108,9 @@ func Register(app core.App) error {
 	if err := dropLegacy(app); err != nil {
 		return fmt.Errorf("drop legacy: %w", err)
 	}
+	if err := ensureDefaultProjects(app); err != nil {
+		return fmt.Errorf("default projects: %w", err)
+	}
 	if err := applyRules(app); err != nil {
 		return fmt.Errorf("rules: %w", err)
 	}

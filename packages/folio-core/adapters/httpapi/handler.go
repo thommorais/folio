@@ -69,6 +69,7 @@ func (h *Handler) Mount(e *core.ServeEvent) {
 
 	g.GET("/clients", h.listClients)
 	g.PATCH("/clients/{client}", h.updateClient)
+	g.POST("/clients/{client}/domains", h.createDomain)
 	g.PATCH("/clients/{client}/domains/{domain}", h.updateDomain)
 	g.GET("/domains", h.listDomains)
 

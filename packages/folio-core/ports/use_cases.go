@@ -33,7 +33,14 @@ type UpdateClientInput struct {
 
 type DomainUseCase interface {
 	ListDomains(ctx context.Context, actor Actor) ([]domain.Domain, error)
+	CreateDomain(ctx context.Context, actor Actor, clientRef string, in CreateDomainInput) (domain.Domain, error)
 	UpdateDomain(ctx context.Context, actor Actor, clientRef, domainRef string, in UpdateDomainInput) (domain.Domain, error)
+}
+
+type CreateDomainInput struct {
+	Slug  string
+	Name  string
+	Descr string
 }
 
 type UpdateDomainInput struct {

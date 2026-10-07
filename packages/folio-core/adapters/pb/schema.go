@@ -1,13 +1,18 @@
 package pb
 
 import (
+	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
 	"strings"
 
 	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/types"
 
+	"folio/folio-core/domain"
 	"folio/folio-core/domain/rules"
 )
 
@@ -462,6 +467,42 @@ func ensureProjectNameScope(app core.App) error {
 	}
 	c.AddIndex("idx_journ_projects_name", true, "domain, lower(trim(name))", "")
 	return app.Save(c)
+}
+
+const DefaultProjectsParam = "folio_default_projects"
+
+func ensureDefaultProjects(app core.App) error {
+	marker := &core.Param{}
+	err := app.ModelQuery(marker).Model(DefaultProjectsParam, marker)
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+
+	domains, err := app.FindAllRecords(ColDomains)
+	if err != nil {
+		return err
+	}
+	repo := NewProjectRepository(app)
+	for _, d := range domains {
+		if existing, err := app.FindFirstRecordByData(ColProjects, "domain", d.Id); err == nil && existing != nil {
+			continue
+		}
+		_, err := repo.Create(context.Background(), domain.Project{
+			ID: domain.ProjectID(core.GenerateDefaultRandomId()), DomainID: domain.DomainID(d.Id), Slug: "default", Name: "default",
+		})
+		if err != nil {
+			return fmt.Errorf("default project for domain %s: %w", d.Id, err)
+		}
+	}
+
+	marker = &core.Param{}
+	marker.Id = DefaultProjectsParam
+	marker.Value = types.JSONRaw("true")
+	marker.MarkAsNew()
+	return app.Save(marker)
 }
 
 func ensureIssueStatuses(app core.App) error {

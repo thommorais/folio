@@ -31,10 +31,19 @@ Every project read carries its `ref`.
 | --- | --- | --- |
 | GET | `/clients` | client member, domain member, or granted a project under it |
 | PATCH | `/clients/{client}` | client owner |
+| POST | `/clients/{client}/domains` | client owner |
 | PATCH | `/clients/{client}/domains/{domain}` | domain owner or client owner |
 | GET | `/domains` | domain member, client owner, or granted a project in it |
 
 Each domain carries `client_id`, `client_slug` and its roster in `members`.
+
+`POST /clients/{client}/domains` takes `name`, optional `slug` (derived from the
+name) and `descr`. Every domain created this way starts with a project named
+`default`, owned by the creator. The first boot after this shipped gave one to
+each existing domain that had no projects, once; a domain whose projects are all
+deleted later stays empty. A project created without a domain still gets its own
+new client and domain, and that project is the domain's first, with no extra
+`default`.
 
 ## Projects
 

@@ -85,6 +85,26 @@ func (r *DomainRepository) GetBySlug(ctx context.Context, client domain.ClientID
 	return r.toDomain(rec)
 }
 
+func (r *DomainRepository) Create(ctx context.Context, d domain.Domain) (domain.Domain, error) {
+	if _, err := r.GetBySlug(ctx, d.ClientID, d.Slug); err == nil {
+		return domain.Domain{}, domain.ErrConflict
+	}
+	collection, err := r.app.FindCollectionByNameOrId(ColDomains)
+	if err != nil {
+		return domain.Domain{}, mapErr(err)
+	}
+	rec := core.NewRecord(collection)
+	rec.Id = string(d.ID)
+	rec.Set("client", string(d.ClientID))
+	rec.Set("slug", d.Slug)
+	rec.Set("name", d.Name)
+	rec.Set("descr", d.Descr)
+	if err := r.app.Save(rec); err != nil {
+		return domain.Domain{}, mapErr(err)
+	}
+	return r.toDomain(rec)
+}
+
 func (r *DomainRepository) Update(ctx context.Context, d domain.Domain) (domain.Domain, error) {
 	rec, err := r.app.FindRecordById(ColDomains, string(d.ID))
 	if err != nil {

@@ -39,6 +39,7 @@ func TestResumeOverTheAPI(t *testing.T) {
 	client := record(t, app, pb.ColClients, map[string]any{"slug": "acme", "name": "Acme"})
 	dom := record(t, app, pb.ColDomains, map[string]any{"client": client.Id, "slug": "web", "name": "Web"})
 	project := record(t, app, pb.ColProjects, map[string]any{"slug": "redesign", "name": "Redesign", "domain": dom.Id})
+	record(t, app, pb.ColClientMembers, map[string]any{"client": client.Id, "user": owner.Id, "role": "owner"})
 	record(t, app, pb.ColMembers, map[string]any{"domain": dom.Id, "project": project.Id, "user": owner.Id, "role": "owner"})
 	record(t, app, pb.ColProjectGrants, map[string]any{"project": project.Id, "user": owner.Id, "role": "owner"})
 	ticket := record(t, app, pb.ColIssues, map[string]any{
@@ -80,6 +81,14 @@ func TestResumeOverTheAPI(t *testing.T) {
 	res := do(http.MethodGet, "/api/folio/projects/acme%2Fweb%2Fredesign", "")
 	if err := json.Unmarshal(res.Body.Bytes(), &shown); err != nil || shown.Ref != "acme/web/redesign" {
 		t.Fatalf("project ref = %q (%v), want acme/web/redesign: %s", shown.Ref, err, res.Body)
+	}
+
+	created := do(http.MethodPost, "/api/folio/clients/acme/domains", `{"name":"Data Platform"}`)
+	if created.Code != http.StatusCreated {
+		t.Fatalf("create domain = %d %s", created.Code, created.Body)
+	}
+	if res := do(http.MethodGet, "/api/folio/projects/acme%2Fdata-platform%2Fdefault", ""); res.Code != http.StatusOK {
+		t.Fatalf("the new domain's default project = %d %s, want 200", res.Code, res.Body)
 	}
 
 	handoff := fmt.Sprintf(`{"kind":"handoff","issue_id":%q,"body":"Next: login form.","branch":"feat/auth","meta":{"commit":"abc123"}}`, ticket.Id)

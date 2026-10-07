@@ -26,7 +26,7 @@ func newDomainFixture() (*services.DomainService, *fakeDomains) {
 	}
 	domains.items["d-ops"] = domain.Domain{ID: "d-ops", ClientID: "c-globex", ClientSlug: "globex", Slug: "ops", Name: "Ops"}
 	domains.visible["u-dev"] = []domain.DomainID{"d-web"}
-	return services.NewDomainService(domains, clients, &fakeClock{now: testNow}), domains
+	return services.NewDomainService(domains, clients, nil, &seqIDs{prefix: "gen"}, &fakeClock{now: testNow}), domains
 }
 
 func TestUpdateDomainChangesOnlyGivenFields(t *testing.T) {

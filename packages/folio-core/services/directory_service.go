@@ -72,19 +72,68 @@ func resolveClient(ctx context.Context, repo ports.ClientRepository, ref string)
 }
 
 type DomainService struct {
-	repo    ports.DomainRepository
-	clients ports.ClientRepository
-	clock   ports.Clock
+	repo     ports.DomainRepository
+	clients  ports.ClientRepository
+	projects ports.ProjectUseCase
+	ids      ports.IDGenerator
+	clock    ports.Clock
 }
 
-func NewDomainService(repo ports.DomainRepository, clients ports.ClientRepository, clock ports.Clock) *DomainService {
-	return &DomainService{repo: repo, clients: clients, clock: clock}
+const DefaultProjectName = "default"
+
+func NewDomainService(repo ports.DomainRepository, clients ports.ClientRepository, projects ports.ProjectUseCase, ids ports.IDGenerator, clock ports.Clock) *DomainService {
+	return &DomainService{repo: repo, clients: clients, projects: projects, ids: ids, clock: clock}
 }
 
 var _ ports.DomainUseCase = (*DomainService)(nil)
 
 func (s *DomainService) ListDomains(ctx context.Context, actor ports.Actor) ([]domain.Domain, error) {
 	return s.repo.List(ctx, actor.UserID)
+}
+
+func (s *DomainService) CreateDomain(ctx context.Context, actor ports.Actor, clientRef string, in ports.CreateDomainInput) (domain.Domain, error) {
+	c, err := resolveClient(ctx, s.clients, clientRef)
+	if err != nil {
+		return domain.Domain{}, err
+	}
+	if !actor.Superuser && !rules.CanAdminClient(c, actor.UserID) {
+		visible, err := s.clients.List(ctx, actor.UserID)
+		if err != nil {
+			return domain.Domain{}, err
+		}
+		if slices.ContainsFunc(visible, func(v domain.Client) bool { return v.ID == c.ID }) {
+			return domain.Domain{}, domain.ErrForbidden
+		}
+		return domain.Domain{}, domain.ErrNotFound
+	}
+
+	now := s.clock.Now()
+	d := domain.Domain{
+		ID:           domain.DomainID(s.ids.NewID()),
+		ClientID:     c.ID,
+		ClientSlug:   c.Slug,
+		Slug:         strings.TrimSpace(in.Slug),
+		Name:         strings.TrimSpace(in.Name),
+		Descr:        in.Descr,
+		ClientOwners: c.Owners,
+		CreatedAt:    now,
+		UpdatedAt:    now,
+	}
+	if d.Slug == "" {
+		d.Slug = rules.Slugify(d.Name)
+	}
+	if err := rules.ValidateDomain(d); err != nil {
+		return domain.Domain{}, err
+	}
+
+	created, err := s.repo.Create(ctx, d)
+	if err != nil {
+		return domain.Domain{}, err
+	}
+	if _, err := s.projects.CreateProject(ctx, actor, ports.CreateProjectInput{DomainID: created.ID, Name: DefaultProjectName}); err != nil {
+		return domain.Domain{}, err
+	}
+	return created, nil
 }
 
 func (s *DomainService) UpdateDomain(ctx context.Context, actor ports.Actor, clientRef, domainRef string, in ports.UpdateDomainInput) (domain.Domain, error) {

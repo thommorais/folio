@@ -51,10 +51,12 @@ func New(app pbcore.App, logger *slog.Logger) *App {
 	issues := services.NewIssueService(issueRepo, planRepo, entryRepo, guard, clock, ids, log)
 	plans := services.NewPlanService(planRepo, issueRepo, issues, guard, clock, ids, log)
 
+	projects := services.NewProjectService(projectRepo, domainRepo, clientRepo, guard, clock, ids, log)
+
 	return &App{
-		Projects:   services.NewProjectService(projectRepo, domainRepo, clientRepo, guard, clock, ids, log),
+		Projects:   projects,
 		Clients:    services.NewClientService(clientRepo, clock),
-		Domains:    services.NewDomainService(domainRepo, clientRepo, clock),
+		Domains:    services.NewDomainService(domainRepo, clientRepo, projects, ids, clock),
 		Plans:      plans,
 		Issues:     issues,
 		Entries:    services.NewEntryService(entryRepo, issueRepo, planRepo, guard, clock, ids, log),
