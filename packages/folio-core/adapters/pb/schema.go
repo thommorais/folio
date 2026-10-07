@@ -3,6 +3,7 @@ package pb
 import (
 	"fmt"
 	"slices"
+	"sort"
 	"strings"
 
 	"github.com/pocketbase/pocketbase/core"
@@ -411,6 +412,55 @@ func ensureProjectSlugScope(app core.App) error {
 	}
 	c.RemoveIndex("idx_journ_projects_slug")
 	c.AddIndex("idx_journ_projects_slug", true, "domain, slug", "")
+	return app.Save(c)
+}
+
+func numberDuplicateProjectNames(app core.App) error {
+	records, err := app.FindAllRecords(ColProjects)
+	if err != nil {
+		return err
+	}
+	sort.SliceStable(records, func(i, j int) bool {
+		a, b := records[i].GetDateTime("created").Time(), records[j].GetDateTime("created").Time()
+		if !a.Equal(b) {
+			return a.Before(b)
+		}
+		return records[i].Id < records[j].Id
+	})
+
+	byDomain := map[string][]string{}
+	for _, rec := range records {
+		domainID := rec.GetString("domain")
+		name := rules.NumberedName(rec.GetString("name"), byDomain[domainID])
+		if name != rec.GetString("name") {
+			rec.Set("name", name)
+			if err := app.Save(rec); err != nil {
+				return err
+			}
+		}
+		byDomain[domainID] = append(byDomain[domainID], name)
+	}
+	return nil
+}
+
+func ensureProjectNameScope(app core.App) error {
+	c, err := app.FindCollectionByNameOrId(ColProjects)
+	if err != nil {
+		return err
+	}
+	for _, idx := range c.Indexes {
+		if strings.Contains(idx, "idx_journ_projects_name") {
+			return nil
+		}
+	}
+	if err := numberDuplicateProjectNames(app); err != nil {
+		return err
+	}
+	c, err = app.FindCollectionByNameOrId(ColProjects)
+	if err != nil {
+		return err
+	}
+	c.AddIndex("idx_journ_projects_name", true, "domain, lower(trim(name))", "")
 	return app.Save(c)
 }
 

@@ -96,6 +96,16 @@ func (r *fakeProjects) GetBySlug(_ context.Context, in domain.DomainID, slug str
 	return domain.Project{}, domain.ErrNotFound
 }
 
+func (r *fakeProjects) NamesIn(_ context.Context, in domain.DomainID, except domain.ProjectID) ([]string, error) {
+	out := []string{}
+	for _, p := range r.items {
+		if p.DomainID == in && p.ID != except {
+			out = append(out, p.Name)
+		}
+	}
+	return out, nil
+}
+
 func (r *fakeProjects) Create(_ context.Context, p domain.Project) (domain.Project, error) {
 	if err := r.fail("Create"); err != nil {
 		return domain.Project{}, err

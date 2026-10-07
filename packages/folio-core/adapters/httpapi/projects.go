@@ -6,7 +6,6 @@ import (
 	"github.com/pocketbase/pocketbase/core"
 
 	"folio/folio-core/domain"
-	"folio/folio-core/domain/rules"
 	"folio/folio-core/ports"
 )
 
@@ -42,12 +41,6 @@ func (h *Handler) createProject(e *core.RequestEvent) error {
 	if err := e.BindBody(&body); err != nil {
 		return e.BadRequestError("invalid request body", err)
 	}
-	// A missing slug is derived from the name, so a caller that only has a
-	// human-readable name still gets a stable address.
-	if body.Slug == "" {
-		body.Slug = rules.Slugify(body.Name)
-	}
-
 	project, err := h.projects.CreateProject(e.Request.Context(), actorOf(e), ports.CreateProjectInput{
 		DomainID: domain.DomainID(body.DomainID),
 		Slug:     body.Slug, Name: body.Name, Descr: body.Descr,

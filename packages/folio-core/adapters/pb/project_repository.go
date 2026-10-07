@@ -232,6 +232,20 @@ func (r *ProjectRepository) GetBySlug(ctx context.Context, in domain.DomainID, s
 	return r.toProject(rec)
 }
 
+func (r *ProjectRepository) NamesIn(ctx context.Context, in domain.DomainID, except domain.ProjectID) ([]string, error) {
+	records, err := r.app.FindAllRecords(ColProjects, dbx.HashExp{"domain": string(in)})
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	out := make([]string, 0, len(records))
+	for _, rec := range records {
+		if rec.Id != string(except) {
+			out = append(out, rec.GetString("name"))
+		}
+	}
+	return out, nil
+}
+
 func (r *ProjectRepository) Create(ctx context.Context, p domain.Project) (domain.Project, error) {
 	if p.DomainID != "" {
 		if _, err := r.GetBySlug(ctx, p.DomainID, p.Slug); err == nil {

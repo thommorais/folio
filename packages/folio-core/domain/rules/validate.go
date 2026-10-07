@@ -234,3 +234,20 @@ func ValidateKnowledge(k domain.Knowledge) error {
 	}
 	return optional("body", k.Body, BodyMaxLen)
 }
+
+func NumberedName(name string, taken []string) string {
+	name = strings.TrimSpace(name)
+	used := make(map[string]bool, len(taken))
+	for _, t := range taken {
+		used[strings.ToLower(strings.TrimSpace(t))] = true
+	}
+	if !used[strings.ToLower(name)] {
+		return name
+	}
+	for n := 2; ; n++ {
+		candidate := fmt.Sprintf("%s #%d", name, n)
+		if !used[strings.ToLower(candidate)] {
+			return candidate
+		}
+	}
+}

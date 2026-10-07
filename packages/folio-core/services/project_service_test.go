@@ -310,3 +310,90 @@ func TestStorageErrorsPropagate(t *testing.T) {
 		t.Fatal("a storage failure must not be swallowed")
 	}
 }
+
+func newProject(t *testing.T, f *projectFixture, domainID domain.DomainID, name string, slug string) domain.Project {
+	t.Helper()
+
+	got, err := f.svc.CreateProject(context.Background(), f.owner, ports.CreateProjectInput{DomainID: domainID, Name: name, Slug: slug})
+	if err != nil {
+		t.Fatalf("create %q: %v", name, err)
+	}
+	return got
+}
+
+func TestADuplicateNameIsNumberedAndKeepsTheFirstOne(t *testing.T) {
+	f := newProjectFixture(t)
+
+	second := newProject(t, f, "d-web", "API", "")
+	third := newProject(t, f, "d-web", " api ", "")
+
+	if second.Name != "API #2" || second.Slug != "api-2" {
+		t.Errorf("second = %q / %q, want API #2 / api-2", second.Name, second.Slug)
+	}
+	if third.Name != "api #3" || third.Slug != "api-3" {
+		t.Errorf("third = %q / %q, want api #3 / api-3", third.Name, third.Slug)
+	}
+	if first, _ := f.repo.GetByID(context.Background(), "p001"); first.Name != "API" {
+		t.Errorf("the existing project was renamed to %q", first.Name)
+	}
+}
+
+func TestTheSameNameInAnotherDomainIsNotNumbered(t *testing.T) {
+	f := newProjectFixture(t)
+
+	got := newProject(t, f, "d-infra", "API", "")
+
+	if got.Name != "API" || got.Slug != "api" {
+		t.Errorf("got %q / %q, want API / api", got.Name, got.Slug)
+	}
+}
+
+func TestAnExplicitSlugIsNeverRewrittenByNumbering(t *testing.T) {
+	f := newProjectFixture(t)
+
+	got := newProject(t, f, "d-web", "API", "api-v2")
+	if got.Name != "API #2" || got.Slug != "api-v2" {
+		t.Errorf("got %q / %q, want API #2 / api-v2", got.Name, got.Slug)
+	}
+
+	_, err := f.svc.CreateProject(context.Background(), f.owner, ports.CreateProjectInput{DomainID: "d-web", Name: "API", Slug: "api"})
+	if !errors.Is(err, domain.ErrConflict) {
+		t.Errorf("an explicit slug that is taken = %v, want a conflict", err)
+	}
+}
+
+func TestRenamingIntoATakenNameNumbersIt(t *testing.T) {
+	f := newProjectFixture(t)
+	other := newProject(t, f, "d-web", "Billing", "")
+
+	taken := "api"
+	renamed, err := f.svc.UpdateProject(context.Background(), f.owner, other.ID, ports.UpdateProjectInput{Name: &taken})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if renamed.Name != "api #2" {
+		t.Errorf("renamed to %q, want api #2", renamed.Name)
+	}
+
+	same := "Billing #2"
+	again, err := f.svc.UpdateProject(context.Background(), f.owner, "p001", ports.UpdateProjectInput{Name: &same})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Name != "Billing #2" {
+		t.Errorf("a free name was changed to %q", again.Name)
+	}
+}
+
+func TestSavingAProjectUnderItsOwnNameDoesNotNumberIt(t *testing.T) {
+	f := newProjectFixture(t)
+
+	own := "API"
+	got, err := f.svc.UpdateProject(context.Background(), f.owner, "p001", ports.UpdateProjectInput{Name: &own})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Name != "API" {
+		t.Errorf("name = %q, want API", got.Name)
+	}
+}

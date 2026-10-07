@@ -80,12 +80,21 @@ func (s *ProjectService) CreateProject(ctx context.Context, actor ports.Actor, i
 			return domain.Project{}, domain.ErrNotFound
 		}
 	}
+	name, err := s.numberedName(ctx, in.DomainID, strings.TrimSpace(in.Name), "")
+	if err != nil {
+		return domain.Project{}, err
+	}
+	slug := strings.TrimSpace(in.Slug)
+	if slug == "" {
+		slug = rules.Slugify(name)
+	}
+
 	now := s.clock.Now()
 	project := domain.Project{
 		ID:       domain.ProjectID(s.ids.NewID()),
 		DomainID: in.DomainID,
-		Slug:     strings.TrimSpace(in.Slug),
-		Name:     strings.TrimSpace(in.Name),
+		Slug:     slug,
+		Name:     name,
 		Descr:    in.Descr,
 		// The creator becomes the first owner; without this a project would be
 		// born unadministrable.
@@ -110,7 +119,11 @@ func (s *ProjectService) UpdateProject(ctx context.Context, actor ports.Actor, i
 		return domain.Project{}, err
 	}
 	if in.Name != nil {
-		project.Name = strings.TrimSpace(*in.Name)
+		name, err := s.numberedName(ctx, project.DomainID, strings.TrimSpace(*in.Name), project.ID)
+		if err != nil {
+			return domain.Project{}, err
+		}
+		project.Name = name
 	}
 	if in.Descr != nil {
 		project.Descr = *in.Descr
@@ -123,6 +136,17 @@ func (s *ProjectService) UpdateProject(ctx context.Context, actor ports.Actor, i
 	}
 	project.UpdatedAt = s.clock.Now()
 	return s.repo.Update(ctx, project)
+}
+
+func (s *ProjectService) numberedName(ctx context.Context, in domain.DomainID, name string, except domain.ProjectID) (string, error) {
+	if in == "" || name == "" {
+		return name, nil
+	}
+	taken, err := s.repo.NamesIn(ctx, in, except)
+	if err != nil {
+		return "", err
+	}
+	return rules.NumberedName(name, taken), nil
 }
 
 func (s *ProjectService) DeleteProject(ctx context.Context, actor ports.Actor, id domain.ProjectID) error {

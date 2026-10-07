@@ -50,14 +50,18 @@ Each domain carries `client_id`, `client_slug` and its roster in `members`.
 | DELETE | `/projects/{project}/members/{user}` | owner |
 
 `POST /projects` derives the slug from the name when one is not supplied.
-Members are added by email, and the last owner can be neither removed nor
+Project names are unique within a domain, ignoring case and surrounding
+spaces. A duplicate is numbered rather than refused: creating "API" where "API"
+exists makes "API #2" (slug `api-2`), then "API #3", and the existing project
+keeps its name. A rename into a taken name is numbered the same way. A slug you
+supply is never rewritten, so one that is taken is a 409. Members are added by email, and the last owner can be neither removed nor
 demoted.
 
 ```bash
 curl -X POST localhost:8090/api/folio/projects -H "Authorization: $TOKEN" \
   -d '{"name":"Search Rewrite"}'          # -> slug "search-rewrite"
 
-curl -X POST localhost:8090/api/folio/projects/search-rewrite/members \
+curl -X POST localhost:8090/api/folio/projects/acme%2Fweb%2Fsearch-rewrite/members \
   -H "Authorization: $TOKEN" -d '{"email":"bob@example.com","role":"editor"}'
 ```
 
