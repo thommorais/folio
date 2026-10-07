@@ -32,6 +32,14 @@ func toKnowledge(rec *core.Record) domain.Knowledge {
 		Title:     rec.GetString("title"),
 		Body:      rec.GetString("body"),
 		Tags:      strSlice(rec, "tags"),
+
+		Symptom:      rec.GetString("symptom"),
+		Errors:       strSlice(rec, "errors"),
+		Cause:        rec.GetString("cause"),
+		Fix:          rec.GetString("fix"),
+		Verification: rec.GetString("verification"),
+		Source:       rec.GetString("source"),
+
 		CreatedBy: domain.UserID(rec.GetString("created_by")),
 		CreatedAt: rec.GetDateTime("created").Time(),
 		UpdatedAt: rec.GetDateTime("updated").Time(),
@@ -47,6 +55,12 @@ func applyKnowledge(rec *core.Record, k domain.Knowledge) {
 	rec.Set("title", k.Title)
 	rec.Set("body", k.Body)
 	setJSON(rec, "tags", k.Tags)
+	rec.Set("symptom", k.Symptom)
+	setJSON(rec, "errors", k.Errors)
+	rec.Set("cause", k.Cause)
+	rec.Set("fix", k.Fix)
+	rec.Set("verification", k.Verification)
+	rec.Set("source", k.Source)
 	if k.CreatedBy != "" {
 		rec.Set("created_by", string(k.CreatedBy))
 	}
@@ -64,6 +78,10 @@ func (r *KnowledgeRepository) List(ctx context.Context, f domain.KnowledgeFilter
 		exprs = append(exprs, dbx.Or(
 			dbx.Like("title", search),
 			dbx.Like("body", search),
+			dbx.Like("symptom", search),
+			dbx.Like("errors", search),
+			dbx.Like("cause", search),
+			dbx.Like("fix", search),
 		))
 	}
 

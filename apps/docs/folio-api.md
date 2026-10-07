@@ -210,7 +210,16 @@ Knowledge is durable, reusable notes: a tip, a snippet, a fix worth keeping.
 It is the one resource with no project segment and no role, because it is not
 scoped to a project at all. Every signed-in user reads and writes all of it.
 
-Filters: `project`, `unattached`, `tags`, `q`, `limit`, `offset`.
+Filters: `project`, `unattached`, `tags`, `q`, `limit`, `offset`. `q` matches
+the title, body and the structured fields below.
+
+A note can carry a bug writeup in optional fields: `symptom`, `errors` (an
+array of verbatim error texts, since one cause surfaces as several messages,
+at most 20 of up to 20000 characters, none blank), `cause`, `fix`,
+`verification` and `source`. A snippet is the same record with these empty.
+On PATCH an omitted field is left alone, an empty string clears a text field
+and `"errors": []` clears the texts. Search indexes the error texts, so a
+pasted error finds the note that holds it.
 
 `project_id` is optional and records where a note was learned; it does not
 restrict who may read it, and deleting a project detaches its notes rather

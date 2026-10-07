@@ -198,3 +198,51 @@ func TestDeletingAProjectKeepsItsKnowledge(t *testing.T) {
 		t.Errorf("project = %q, want it detached", got.ProjectID)
 	}
 }
+
+func TestKnowledgeIsFoundByAPastedErrorText(t *testing.T) {
+	s := setup(t)
+
+	note := newKnowledge(t, s.app, domain.Knowledge{
+		ID: "know00000000020", Slug: "railway-sse", Title: "Realtime hangs",
+		Errors:       []string{"net::ERR_INCOMPLETE_CHUNKED_ENCODING", "EventSource failed"},
+		Symptom:      "subscriptions never connect",
+		Cause:        "proxy buffering",
+		Fix:          "disable response buffering",
+		Verification: "curl streams",
+		Source:       "https://docs.example.dev/sse",
+		CreatedBy:    domain.UserID(s.owner.Id),
+	})
+
+	for _, text := range []string{"ERR_INCOMPLETE_CHUNKED_ENCODING", "never connect", "buffering"} {
+		hits := search(t, s.app, s.project.Id, domain.SearchQuery{Text: text})
+		if _, ok := find(hits, string(note.ID)); !ok {
+			t.Errorf("%q does not reach the note; got %v", text, ids(hits))
+		}
+	}
+
+	got, err := pb.NewKnowledgeRepository(s.app).GetByID(context.Background(), note.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Symptom != note.Symptom || got.Cause != note.Cause || got.Fix != note.Fix ||
+		got.Verification != note.Verification || got.Source != note.Source ||
+		len(got.Errors) != 2 || got.Errors[0] != "net::ERR_INCOMPLETE_CHUNKED_ENCODING" {
+		t.Errorf("round trip lost a field: %+v", got)
+	}
+}
+
+func TestKnowledgeListQueryMatchesTheStructuredFields(t *testing.T) {
+	s := setup(t)
+	note := newKnowledge(t, s.app, domain.Knowledge{
+		ID: "know00000000021", Slug: "a-note", Title: "A note",
+		Errors: []string{"ECONNRESET at socket"}, CreatedBy: domain.UserID(s.owner.Id),
+	})
+
+	got, err := pb.NewKnowledgeRepository(s.app).List(context.Background(), domain.KnowledgeFilter{Search: "ECONNRESET"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].ID != note.ID {
+		t.Errorf("list q did not match the error text: %v", got)
+	}
+}

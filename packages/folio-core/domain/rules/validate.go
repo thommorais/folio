@@ -4,6 +4,7 @@
 package rules
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 
@@ -21,6 +22,9 @@ const (
 	BodyMaxLen  = 500000
 	// RefMaxLen bounds a branch name, PR number or ticket key.
 	RefMaxLen = 200
+
+	KnowledgeErrorsMax   = 20
+	KnowledgeErrorMaxLen = 20000
 )
 
 // slugPattern is lowercase kebab-case: the identifier a human types in a CLI
@@ -203,6 +207,30 @@ func ValidateKnowledge(k domain.Knowledge) error {
 	// note nobody can be asked about.
 	if k.CreatedBy == "" {
 		return domain.Invalid("created_by", "is required")
+	}
+	for field, value := range map[string]string{
+		"cause": k.Cause, "fix": k.Fix, "verification": k.Verification,
+	} {
+		if err := optional(field, value, BodyMaxLen); err != nil {
+			return err
+		}
+	}
+	if err := optional("symptom", k.Symptom, DescrMaxLen); err != nil {
+		return err
+	}
+	if err := optional("source", k.Source, RefMaxLen); err != nil {
+		return err
+	}
+	if len(k.Errors) > KnowledgeErrorsMax {
+		return domain.Invalid("errors", fmt.Sprintf("takes at most %d texts", KnowledgeErrorsMax))
+	}
+	for _, text := range k.Errors {
+		if strings.TrimSpace(text) == "" {
+			return domain.Invalid("errors", "cannot hold a blank text")
+		}
+		if len(text) > KnowledgeErrorMaxLen {
+			return domain.Invalid("errors", fmt.Sprintf("a text is at most %d characters", KnowledgeErrorMaxLen))
+		}
 	}
 	return optional("body", k.Body, BodyMaxLen)
 }

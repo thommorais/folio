@@ -186,3 +186,65 @@ func TestKnowledgeListFilters(t *testing.T) {
 		})
 	}
 }
+
+func TestKnowledgeAddSendsTheStructuredFields(t *testing.T) {
+	got := knowledgeServer(t, aNote)
+
+	err := runKnowledge(t, "add", "A note",
+		"--symptom", "subscriptions hang",
+		"--error", "EventSource failed, retrying", "--error", "ERR_INCOMPLETE_CHUNKED_ENCODING",
+		"--cause", "proxy buffering", "--fix", "disable it", "--verify", "curl -N streams",
+		"--source", "https://docs.example.dev/sse")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	body := (*got)[0].body
+	for field, want := range map[string]string{
+		"symptom": "subscriptions hang", "cause": "proxy buffering", "fix": "disable it",
+		"verification": "curl -N streams", "source": "https://docs.example.dev/sse",
+	} {
+		if body[field] != want {
+			t.Errorf("%s = %v, want %q", field, body[field], want)
+		}
+	}
+	errs, _ := body["errors"].([]any)
+	if len(errs) != 2 || errs[0] != "EventSource failed, retrying" {
+		t.Errorf("errors = %v, want two texts with the comma kept", errs)
+	}
+}
+
+func TestKnowledgeUpdateReplacesOrClearsTheErrorTexts(t *testing.T) {
+	got := knowledgeServer(t, aNote)
+
+	if err := runKnowledge(t, "update", "k1", "--error", "new message"); err != nil {
+		t.Fatal(err)
+	}
+	errs, _ := (*got)[len(*got)-1].body["errors"].([]any)
+	if len(errs) != 1 || errs[0] != "new message" {
+		t.Errorf("errors = %v, want [new message]", errs)
+	}
+
+	if err := runKnowledge(t, "update", "k1", "--error", ""); err != nil {
+		t.Fatal(err)
+	}
+	errs, present := (*got)[len(*got)-1].body["errors"].([]any)
+	if !present || len(errs) != 0 {
+		t.Errorf("errors = %v, want an empty list to clear", errs)
+	}
+}
+
+func TestKnowledgeUpdateSendsOnlyTheFieldsPassed(t *testing.T) {
+	got := knowledgeServer(t, aNote)
+
+	if err := runKnowledge(t, "update", "k1", "--fix", ""); err != nil {
+		t.Fatal(err)
+	}
+	body := (*got)[len(*got)-1].body
+	if v, ok := body["fix"]; !ok || v != "" {
+		t.Errorf("fix = %v, want an explicit empty string", v)
+	}
+	if _, ok := body["cause"]; ok {
+		t.Errorf("cause was sent though no flag named it: %v", body)
+	}
+}

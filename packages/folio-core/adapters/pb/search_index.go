@@ -187,9 +187,11 @@ var sources = []indexed{
 		Collection: ColKnowledge,
 		Kind:       quote(domain.SearchKindKnowledge),
 		Title:      `{a}.title`,
-		Body:       `{a}.body`,
-		Slug:       `{a}.slug`,
-		Refs:       `{a}.slug`,
+		Body: `COALESCE({a}.body, '') || char(10) || COALESCE({a}.symptom, '') || char(10) || ` +
+			`COALESCE((SELECT group_concat(value, char(10)) FROM json_each(COALESCE(NULLIF({a}.errors, ''), '[]'))), '') || char(10) || ` +
+			`COALESCE({a}.cause, '') || char(10) || COALESCE({a}.fix, '') || char(10) || COALESCE({a}.verification, '')`,
+		Slug: `{a}.slug`,
+		Refs: `{a}.slug`,
 		// The one global source: a note is readable by every signed-in user,
 		// so it must answer a search whether or not it names a project, and
 		// whichever project the caller happens to be scoped to.

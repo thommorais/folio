@@ -234,6 +234,13 @@ type WriteKnowledgeInput struct {
 	Title string
 	Body  string
 	Tags  []string
+
+	Symptom      string
+	Errors       []string
+	Cause        string
+	Fix          string
+	Verification string
+	Source       string
 }
 
 // UpdateKnowledgeInput leaves a nil field alone, so a caller can change one
@@ -244,6 +251,13 @@ type UpdateKnowledgeInput struct {
 	Title     *string
 	Body      *string
 	Tags      *[]string
+
+	Symptom      *string
+	Errors       *[]string
+	Cause        *string
+	Fix          *string
+	Verification *string
+	Source       *string
 }
 
 type InterviewUseCase interface {

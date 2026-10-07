@@ -96,3 +96,39 @@ func TestIssuesAcceptThePendingStatus(t *testing.T) {
 		t.Fatal("Register did not add the pending status to an existing collection")
 	}
 }
+
+func TestKnowledgeGainsTheStructuredFieldsOnAnExistingDatabase(t *testing.T) {
+	s := setup(t)
+	names := []string{"symptom", "errors", "cause", "fix", "verification", "source"}
+
+	for _, suffix := range []string{"ai", "ad", "au"} {
+		if _, err := s.app.DB().NewQuery("DROP TRIGGER IF EXISTS fts_" + pb.ColKnowledge + "_" + suffix).Execute(); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	c, err := s.app.FindCollectionByNameOrId(pb.ColKnowledge)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range names {
+		c.Fields.RemoveByName(name)
+	}
+	if err := s.app.Save(c); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := pb.Register(s.app); err != nil {
+		t.Fatal(err)
+	}
+
+	c, err = s.app.FindCollectionByNameOrId(pb.ColKnowledge)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range names {
+		if c.Fields.GetByName(name) == nil {
+			t.Errorf("Register did not add %s to an existing knowledge collection", name)
+		}
+	}
+}

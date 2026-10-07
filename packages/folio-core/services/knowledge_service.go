@@ -82,6 +82,14 @@ func (s *KnowledgeService) WriteKnowledge(ctx context.Context, actor ports.Actor
 		Title:     strings.TrimSpace(in.Title),
 		Body:      in.Body,
 		Tags:      in.Tags,
+
+		Symptom:      in.Symptom,
+		Errors:       in.Errors,
+		Cause:        in.Cause,
+		Fix:          in.Fix,
+		Verification: in.Verification,
+		Source:       in.Source,
+
 		CreatedBy: actor.UserID,
 		CreatedAt: now,
 		UpdatedAt: now,
@@ -123,6 +131,24 @@ func (s *KnowledgeService) UpdateKnowledge(ctx context.Context, actor ports.Acto
 	}
 	if in.Tags != nil {
 		note.Tags = *in.Tags
+	}
+	if in.Symptom != nil {
+		note.Symptom = *in.Symptom
+	}
+	if in.Errors != nil {
+		note.Errors = *in.Errors
+	}
+	if in.Cause != nil {
+		note.Cause = *in.Cause
+	}
+	if in.Fix != nil {
+		note.Fix = *in.Fix
+	}
+	if in.Verification != nil {
+		note.Verification = *in.Verification
+	}
+	if in.Source != nil {
+		note.Source = *in.Source
 	}
 	if in.Slug != nil && strings.TrimSpace(*in.Slug) != note.Slug {
 		slug, err := s.freeSlug(ctx, *in.Slug, note.Title)

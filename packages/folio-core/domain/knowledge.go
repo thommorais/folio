@@ -19,6 +19,13 @@ type Knowledge struct {
 	Title     string
 	Body      string
 	Tags      []string
+
+	Symptom      string
+	Errors       []string
+	Cause        string
+	Fix          string
+	Verification string
+	Source       string
 	// CreatedBy is always set, though nothing filters on it: attribution here
 	// tells a reader whom to ask, it does not decide who may look.
 	CreatedBy UserID

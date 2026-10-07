@@ -16,9 +16,17 @@ type Knowledge struct {
 	Body      string   `json:"body"`
 	ProjectID string   `json:"project_id,omitempty"`
 	Tags      []string `json:"tags"`
-	CreatedBy string   `json:"created_by"`
-	CreatedAt string   `json:"created_at"`
-	UpdatedAt string   `json:"updated_at"`
+
+	Symptom      string   `json:"symptom,omitempty"`
+	Errors       []string `json:"errors"`
+	Cause        string   `json:"cause,omitempty"`
+	Fix          string   `json:"fix,omitempty"`
+	Verification string   `json:"verification,omitempty"`
+	Source       string   `json:"source,omitempty"`
+
+	CreatedBy string `json:"created_by"`
+	CreatedAt string `json:"created_at"`
+	UpdatedAt string `json:"updated_at"`
 }
 
 type KnowledgeInput struct {
@@ -27,6 +35,13 @@ type KnowledgeInput struct {
 	Title     *string   `json:"title,omitempty"`
 	Body      *string   `json:"body,omitempty"`
 	Tags      *[]string `json:"tags,omitempty"`
+
+	Symptom      *string   `json:"symptom,omitempty"`
+	Errors       *[]string `json:"errors,omitempty"`
+	Cause        *string   `json:"cause,omitempty"`
+	Fix          *string   `json:"fix,omitempty"`
+	Verification *string   `json:"verification,omitempty"`
+	Source       *string   `json:"source,omitempty"`
 }
 
 type KnowledgeFilter struct {

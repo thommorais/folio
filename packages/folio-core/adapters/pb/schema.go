@@ -369,6 +369,35 @@ func ensureEntryKinds(app core.App) error {
 	return app.Save(c)
 }
 
+func knowledgeFields() []core.Field {
+	return []core.Field{
+		&core.TextField{Name: "symptom", Max: rules.DescrMaxLen},
+		&core.JSONField{Name: "errors", MaxSize: rules.KnowledgeErrorsMax*rules.KnowledgeErrorMaxLen + 4000},
+		&core.EditorField{Name: "cause", MaxSize: rules.BodyMaxLen},
+		&core.EditorField{Name: "fix", MaxSize: rules.BodyMaxLen},
+		&core.EditorField{Name: "verification", MaxSize: rules.BodyMaxLen},
+		&core.TextField{Name: "source", Max: rules.RefMaxLen},
+	}
+}
+
+func ensureKnowledgeFields(app core.App) error {
+	c, err := app.FindCollectionByNameOrId(ColKnowledge)
+	if err != nil {
+		return err
+	}
+	missing := false
+	for _, field := range knowledgeFields() {
+		if c.Fields.GetByName(field.GetName()) == nil {
+			c.Fields.Add(field)
+			missing = true
+		}
+	}
+	if !missing {
+		return nil
+	}
+	return app.Save(c)
+}
+
 func ensureIssueStatuses(app core.App) error {
 	c, err := app.FindCollectionByNameOrId(ColIssues)
 	if err != nil {
@@ -803,6 +832,7 @@ func ensureKnowledge(app core.App) error {
 		&core.JSONField{Name: "tags", MaxSize: 4000},
 		&core.RelationField{Name: "created_by", Required: true, CollectionId: users.Id, MaxSelect: 1},
 	)
+	c.Fields.Add(knowledgeFields()...)
 	c.Fields.Add(autodates()...)
 	// The slug namespace is global, not per project: there is no project to
 	// scope it by, and `folio kb get <slug>` has to resolve without one.

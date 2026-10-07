@@ -70,6 +70,9 @@ func Register(app core.App) error {
 	if err := ensureKnowledge(app); err != nil {
 		return fmt.Errorf("knowledge: %w", err)
 	}
+	if err := ensureKnowledgeFields(app); err != nil {
+		return fmt.Errorf("knowledge fields: %w", err)
+	}
 	if err := ensureTags(app); err != nil {
 		return fmt.Errorf("tags: %w", err)
 	}

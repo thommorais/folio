@@ -192,3 +192,65 @@ func TestKnowledgeListingIsClamped(t *testing.T) {
 			f.repo.lastLimit, services.MaxPageSize)
 	}
 }
+
+func TestKnowledgeKeepsTheStructuredFields(t *testing.T) {
+	f := newKnowledgeFixture(t)
+
+	written := f.write(t, f.author, ports.WriteKnowledgeInput{
+		Title:        "Realtime on Railway",
+		Symptom:      "subscriptions hang",
+		Errors:       []string{"EventSource failed", "ERR_INCOMPLETE_CHUNKED_ENCODING"},
+		Cause:        "the proxy buffers SSE",
+		Fix:          "disable buffering",
+		Verification: "curl -N streams events",
+		Source:       "https://docs.railway.com/x",
+	})
+
+	got, err := f.svc.GetKnowledge(context.Background(), f.author, written.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Symptom != "subscriptions hang" || got.Cause != "the proxy buffers SSE" ||
+		got.Fix != "disable buffering" || got.Verification != "curl -N streams events" ||
+		got.Source != "https://docs.railway.com/x" {
+		t.Errorf("structured fields not kept: %+v", got)
+	}
+	if len(got.Errors) != 2 || got.Errors[1] != "ERR_INCOMPLETE_CHUNKED_ENCODING" {
+		t.Errorf("errors = %v, want both texts in order", got.Errors)
+	}
+}
+
+func TestKnowledgeUpdateChangesOneStructuredFieldAndClearsOnEmpty(t *testing.T) {
+	f := newKnowledgeFixture(t)
+	written := f.write(t, f.author, ports.WriteKnowledgeInput{
+		Title: "Realtime on Railway", Cause: "the proxy buffers SSE", Fix: "disable buffering",
+		Errors: []string{"EventSource failed"},
+	})
+
+	fix, none := "set X-Accel-Buffering: no", []string{}
+	updated, err := f.svc.UpdateKnowledge(context.Background(), f.someone, written.ID,
+		ports.UpdateKnowledgeInput{Fix: &fix, Errors: &none})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.Fix != fix {
+		t.Errorf("fix = %q, want %q", updated.Fix, fix)
+	}
+	if updated.Cause != "the proxy buffers SSE" {
+		t.Errorf("cause = %q, an update that did not name it must leave it alone", updated.Cause)
+	}
+	if len(updated.Errors) != 0 {
+		t.Errorf("errors = %v, want cleared", updated.Errors)
+	}
+}
+
+func TestKnowledgeRefusesABlankErrorText(t *testing.T) {
+	f := newKnowledgeFixture(t)
+
+	_, err := f.svc.WriteKnowledge(context.Background(), f.author, ports.WriteKnowledgeInput{
+		Title: "Realtime on Railway", Errors: []string{"  "},
+	})
+	if !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("err = %v, want a validation error", err)
+	}
+}

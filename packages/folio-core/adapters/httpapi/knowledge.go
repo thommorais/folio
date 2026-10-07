@@ -93,6 +93,13 @@ type knowledgeBody struct {
 	Title     *string   `json:"title"`
 	Body      *string   `json:"body"`
 	Tags      *[]string `json:"tags"`
+
+	Symptom      *string   `json:"symptom"`
+	Errors       *[]string `json:"errors"`
+	Cause        *string   `json:"cause"`
+	Fix          *string   `json:"fix"`
+	Verification *string   `json:"verification"`
+	Source       *string   `json:"source"`
 }
 
 func (b knowledgeBody) write() ports.WriteKnowledgeInput {
@@ -112,11 +119,33 @@ func (b knowledgeBody) write() ports.WriteKnowledgeInput {
 	if b.Tags != nil {
 		in.Tags = *b.Tags
 	}
+	if b.Symptom != nil {
+		in.Symptom = *b.Symptom
+	}
+	if b.Errors != nil {
+		in.Errors = *b.Errors
+	}
+	if b.Cause != nil {
+		in.Cause = *b.Cause
+	}
+	if b.Fix != nil {
+		in.Fix = *b.Fix
+	}
+	if b.Verification != nil {
+		in.Verification = *b.Verification
+	}
+	if b.Source != nil {
+		in.Source = *b.Source
+	}
 	return in
 }
 
 func (b knowledgeBody) update() ports.UpdateKnowledgeInput {
-	in := ports.UpdateKnowledgeInput{Slug: b.Slug, Title: b.Title, Body: b.Body, Tags: b.Tags}
+	in := ports.UpdateKnowledgeInput{
+		Slug: b.Slug, Title: b.Title, Body: b.Body, Tags: b.Tags,
+		Symptom: b.Symptom, Errors: b.Errors, Cause: b.Cause,
+		Fix: b.Fix, Verification: b.Verification, Source: b.Source,
+	}
 	if b.ProjectID != nil {
 		id := domain.ProjectID(*b.ProjectID)
 		in.ProjectID = &id

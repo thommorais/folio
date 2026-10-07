@@ -38,6 +38,29 @@ func TestValidateKnowledge(t *testing.T) {
 		{"slug is kebab-case", func(k *domain.Knowledge) { k.Slug = "Not A Slug" }, "slug"},
 		{"body is bounded", func(k *domain.Knowledge) { k.Body = strings.Repeat("x", rules.BodyMaxLen+1) }, "body"},
 
+		{"structured fields are optional", func(k *domain.Knowledge) {
+			k.Symptom, k.Cause, k.Fix, k.Verification, k.Source, k.Errors = "", "", "", "", "", nil
+		}, ""},
+		{"structured fields are accepted", func(k *domain.Knowledge) {
+			k.Symptom, k.Cause, k.Fix, k.Verification, k.Source = "hangs", "buffering", "disable it", "curl streams", "https://x.dev/a"
+			k.Errors = []string{"EventSource failed", "net::ERR_INCOMPLETE_CHUNKED_ENCODING"}
+		}, ""},
+		{"symptom is bounded", func(k *domain.Knowledge) { k.Symptom = strings.Repeat("x", rules.DescrMaxLen+1) }, "symptom"},
+		{"cause is bounded", func(k *domain.Knowledge) { k.Cause = strings.Repeat("x", rules.BodyMaxLen+1) }, "cause"},
+		{"fix is bounded", func(k *domain.Knowledge) { k.Fix = strings.Repeat("x", rules.BodyMaxLen+1) }, "fix"},
+		{"verification is bounded", func(k *domain.Knowledge) { k.Verification = strings.Repeat("x", rules.BodyMaxLen+1) }, "verification"},
+		{"source is bounded", func(k *domain.Knowledge) { k.Source = strings.Repeat("x", rules.RefMaxLen+1) }, "source"},
+		{"an error text cannot be blank", func(k *domain.Knowledge) { k.Errors = []string{"boom", "  "} }, "errors"},
+		{"an error text is bounded", func(k *domain.Knowledge) {
+			k.Errors = []string{strings.Repeat("x", rules.KnowledgeErrorMaxLen+1)}
+		}, "errors"},
+		{"error texts are counted", func(k *domain.Knowledge) {
+			k.Errors = make([]string, rules.KnowledgeErrorsMax+1)
+			for i := range k.Errors {
+				k.Errors[i] = "boom"
+			}
+		}, "errors"},
+
 		// Knowledge is readable by everyone, so the author is the only record
 		// of where it came from and cannot be dropped.
 		{"author is required", func(k *domain.Knowledge) { k.CreatedBy = "" }, "created_by"},

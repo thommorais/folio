@@ -284,6 +284,31 @@ Before running it, show the user the proposed one-line answer and the locked dec
 
 The doc is self-contained: summary, Terms with their Avoid lists, Why, Locked decisions with the options rejected and why, Routine choices, Verified facts, Risks, Deferred, Open threads. It must stay under 500000 characters, so summarise routine choices instead of pasting threads. For each deferred question and open thread, ask whether it becomes a decision ticket on the map, fog in the map's Not yet specified, or stays in the doc only.
 
+## Knowledge base
+
+`folio kb` holds notes that outlive a project: a fix, a snippet, a tool quirk.
+No project needed, and any signed-in user reads and writes all of it. Run
+`folio search "<error text>"` before debugging an error, and write the note
+while the fix is fresh.
+
+```bash
+folio kb add "Realtime hangs behind Railway" --tags pocketbase,railway \
+  --symptom "subscriptions never connect" \
+  --error "net::ERR_INCOMPLETE_CHUNKED_ENCODING" --error "EventSource failed" \
+  --cause "the proxy buffers the SSE response" \
+  --fix "disable response buffering" \
+  --verify "curl -N streams events" --source https://docs.example.dev/sse
+```
+
+`--symptom`, `--error`, `--cause`, `--fix`, `--verify` and `--source` are all
+optional, and `--body -` still takes anything that fits no field. A snippet is
+a note with none of them. Pass `--error` once per message, with the text
+verbatim and never paraphrased: search matches the words, so a pasted error
+only finds the note if they are the same. A comma inside an `--error` stays
+part of the text. On `kb update` a field you pass replaces it and `--fix ""`
+clears it; `--error` replaces the whole set and `--error ""` clears it.
+`kb get` prints every field that is set.
+
 ## Work logs
 
 ```bash
