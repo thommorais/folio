@@ -1,6 +1,9 @@
 package client
 
-import "net/http"
+import (
+	"net/http"
+	"net/url"
+)
 
 type Member struct {
 	UserID string `json:"user_id"`
@@ -12,6 +15,7 @@ type Member struct {
 type Project struct {
 	ID        string   `json:"id"`
 	DomainID  string   `json:"domain_id,omitempty"`
+	Ref       string   `json:"ref"`
 	Slug      string   `json:"slug"`
 	Name      string   `json:"name"`
 	Descr     string   `json:"descr,omitempty"`
@@ -38,7 +42,7 @@ func (c *Client) ListProjects(includeArchived bool) ([]Project, error) {
 
 func (c *Client) GetProject(ref string) (Project, error) {
 	var project Project
-	err := c.do(http.MethodGet, "/api/folio/projects/"+ref, nil, &project)
+	err := c.do(http.MethodGet, projectPath(ref), nil, &project)
 	return project, err
 }
 
@@ -63,12 +67,12 @@ func (c *Client) CreateProject(in CreateProjectInput) (Project, error) {
 
 func (c *Client) UpdateProject(ref string, in ProjectInput) (Project, error) {
 	var project Project
-	err := c.do(http.MethodPatch, "/api/folio/projects/"+ref, in, &project)
+	err := c.do(http.MethodPatch, projectPath(ref), in, &project)
 	return project, err
 }
 
 func (c *Client) DeleteProject(ref string) error {
-	return c.do(http.MethodDelete, "/api/folio/projects/"+ref, nil, nil)
+	return c.do(http.MethodDelete, projectPath(ref), nil, nil)
 }
 
 func (c *Client) AddMember(ref, email, role string) (Project, error) {
@@ -77,7 +81,7 @@ func (c *Client) AddMember(ref, email, role string) (Project, error) {
 		Email string `json:"email"`
 		Role  string `json:"role,omitempty"`
 	}{Email: email, Role: role}
-	err := c.do(http.MethodPost, "/api/folio/projects/"+ref+"/members", body, &project)
+	err := c.do(http.MethodPost, projectPath(ref)+"/members", body, &project)
 	return project, err
 }
 
@@ -86,12 +90,16 @@ func (c *Client) SetMemberRole(ref, user, role string) (Project, error) {
 	body := struct {
 		Role string `json:"role"`
 	}{Role: role}
-	err := c.do(http.MethodPatch, "/api/folio/projects/"+ref+"/members/"+user, body, &project)
+	err := c.do(http.MethodPatch, projectPath(ref)+"/members/"+user, body, &project)
 	return project, err
 }
 
 func (c *Client) RemoveMember(ref, user string) (Project, error) {
 	var project Project
-	err := c.do(http.MethodDelete, "/api/folio/projects/"+ref+"/members/"+user, nil, &project)
+	err := c.do(http.MethodDelete, projectPath(ref)+"/members/"+user, nil, &project)
 	return project, err
+}
+
+func projectPath(ref string) string {
+	return "/api/folio/projects/" + url.PathEscape(ref)
 }

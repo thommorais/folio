@@ -87,9 +87,9 @@ func (r *fakeProjects) GetByID(_ context.Context, id domain.ProjectID) (domain.P
 	return p, nil
 }
 
-func (r *fakeProjects) GetBySlug(_ context.Context, slug string) (domain.Project, error) {
+func (r *fakeProjects) GetBySlug(_ context.Context, in domain.DomainID, slug string) (domain.Project, error) {
 	for _, p := range r.items {
-		if p.Slug == slug {
+		if p.DomainID == in && p.Slug == slug {
 			return p, nil
 		}
 	}
@@ -101,7 +101,7 @@ func (r *fakeProjects) Create(_ context.Context, p domain.Project) (domain.Proje
 		return domain.Project{}, err
 	}
 	for _, existing := range r.items {
-		if existing.Slug == p.Slug {
+		if existing.DomainID == p.DomainID && existing.Slug == p.Slug {
 			return domain.Project{}, domain.ErrConflict
 		}
 	}

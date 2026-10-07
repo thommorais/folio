@@ -39,7 +39,7 @@ func (c *Client) listWorkLogs(project, target, id string, f WorkLogFilter) ([]Wo
 	var body struct {
 		Entries []WorkLog `json:"entries"`
 	}
-	if err := c.do(http.MethodGet, "/api/folio/projects/"+project+"/entries"+f.query(target, id), nil, &body); err != nil {
+	if err := c.do(http.MethodGet, projectPath(project)+"/entries"+f.query(target, id), nil, &body); err != nil {
 		return nil, err
 	}
 	return body.Entries, nil
@@ -55,7 +55,7 @@ func (c *Client) writeWorkLog(project, target, id, text string) (WorkLog, error)
 	}
 
 	var entry WorkLog
-	err := c.do(http.MethodPost, "/api/folio/projects/"+project+"/entries", in, &entry)
+	err := c.do(http.MethodPost, projectPath(project)+"/entries", in, &entry)
 	return entry, err
 }
 
@@ -100,6 +100,6 @@ func (c *Client) WriteHandoff(project, issue string, h Handoff) (WorkLog, error)
 	}
 
 	var entry WorkLog
-	err := c.do(http.MethodPost, "/api/folio/projects/"+project+"/entries", in, &entry)
+	err := c.do(http.MethodPost, projectPath(project)+"/entries", in, &entry)
 	return entry, err
 }

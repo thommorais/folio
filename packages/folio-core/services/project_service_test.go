@@ -3,6 +3,7 @@ package services_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -16,6 +17,7 @@ var testNow = time.Date(2026, 9, 10, 12, 0, 0, 0, time.UTC)
 type projectFixture struct {
 	repo    *fakeProjects
 	domains *fakeDomains
+	clients *fakeClients
 	svc     *services.ProjectService
 	guard   ports.Guard
 	owner   ports.Actor
@@ -32,7 +34,7 @@ func newProjectFixture(t *testing.T) *projectFixture {
 	repo.emails["newbie@example.com"] = "u-newbie"
 
 	project := domain.Project{
-		ID: "p001", Slug: "api", Name: "API",
+		ID: "p001", DomainID: "d-web", Slug: "api", Name: "API",
 		Members: []domain.Member{
 			{UserID: "u-owner", Role: domain.RoleOwner},
 			{UserID: "u-editor", Role: domain.RoleEditor},
@@ -43,11 +45,21 @@ func newProjectFixture(t *testing.T) *projectFixture {
 	repo.items[project.ID] = project
 
 	guard := services.NewProjectGuard(repo)
+	clients := newFakeClients()
+	clients.items["c-acme"] = domain.Client{ID: "c-acme", Slug: "acme", Name: "Acme"}
 	domains := newFakeDomains()
-	svc := services.NewProjectService(repo, domains, guard, &fakeClock{now: testNow}, &seqIDs{prefix: "p"}, nopLogger{})
+	domains.items["d-web"] = domain.Domain{
+		ID: "d-web", ClientID: "c-acme", ClientSlug: "acme", Slug: "web", Name: "Web",
+		Members: []domain.Member{{UserID: "u-owner", Role: domain.RoleOwner}},
+	}
+	domains.items["d-infra"] = domain.Domain{
+		ID: "d-infra", ClientID: "c-acme", ClientSlug: "acme", Slug: "infra", Name: "Infra",
+		Members: []domain.Member{{UserID: "u-owner", Role: domain.RoleOwner}},
+	}
+	svc := services.NewProjectService(repo, domains, clients, guard, &fakeClock{now: testNow}, &seqIDs{prefix: "gen"}, nopLogger{})
 
 	return &projectFixture{
-		repo: repo, domains: domains, svc: svc, guard: guard, project: project,
+		repo: repo, domains: domains, clients: clients, svc: svc, guard: guard, project: project,
 		owner:   ports.Actor{UserID: "u-owner"},
 		editor:  ports.Actor{UserID: "u-editor"},
 		viewer:  ports.Actor{UserID: "u-viewer"},
@@ -87,9 +99,28 @@ func TestCreateProjectValidates(t *testing.T) {
 func TestCreateProjectRejectsDuplicateSlug(t *testing.T) {
 	f := newProjectFixture(t)
 
-	_, err := f.svc.CreateProject(context.Background(), f.owner, ports.CreateProjectInput{Slug: "api", Name: "Another"})
+	_, err := f.svc.CreateProject(context.Background(), f.owner, ports.CreateProjectInput{DomainID: "d-web", Slug: "api", Name: "Another"})
 	if !errors.Is(err, domain.ErrConflict) {
 		t.Fatalf("want conflict, got %v", err)
+	}
+}
+
+func TestTheSameSlugCanLiveInAnotherDomain(t *testing.T) {
+	f := newProjectFixture(t)
+
+	got, err := f.svc.CreateProject(context.Background(), f.owner, ports.CreateProjectInput{DomainID: "d-infra", Slug: "api", Name: "API"})
+	if err != nil {
+		t.Fatalf("the same slug in another domain was refused: %v", err)
+	}
+
+	for ref, want := range map[string]domain.ProjectID{"acme/web/api": "p001", "acme/infra/api": got.ID} {
+		project, err := f.svc.GetProject(context.Background(), f.owner, ref)
+		if err != nil {
+			t.Fatalf("%s: %v", ref, err)
+		}
+		if project.ID != want {
+			t.Errorf("%s resolved to %s, want %s", ref, project.ID, want)
+		}
 	}
 }
 
@@ -107,12 +138,12 @@ func TestListProjectsOnlyReturnsMemberships(t *testing.T) {
 	}
 }
 
-func TestGetProjectResolvesSlugOrID(t *testing.T) {
+func TestGetProjectResolvesClientDomainSlugOrID(t *testing.T) {
 	f := newProjectFixture(t)
 
-	bySlug, err := f.svc.GetProject(context.Background(), f.viewer, "api")
+	bySlug, err := f.svc.GetProject(context.Background(), f.viewer, "acme/web/api")
 	if err != nil {
-		t.Fatalf("by slug: %v", err)
+		t.Fatalf("by client/domain/slug: %v", err)
 	}
 	byID, err := f.svc.GetProject(context.Background(), f.viewer, "p001")
 	if err != nil {
@@ -123,10 +154,42 @@ func TestGetProjectResolvesSlugOrID(t *testing.T) {
 	}
 }
 
+func TestGetProjectRefusesABareSlugAndSaysWhatToUse(t *testing.T) {
+	f := newProjectFixture(t)
+
+	_, err := f.svc.GetProject(context.Background(), f.viewer, "api")
+	if !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("a bare slug must be refused, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "client/domain/slug") {
+		t.Errorf("error %q does not name the form to use", err)
+	}
+}
+
+func TestGetProjectRefusesAMalformedRef(t *testing.T) {
+	f := newProjectFixture(t)
+
+	for _, ref := range []string{"acme/web", "acme/web/api/extra", "acme//api", "/web/api"} {
+		if _, err := f.svc.GetProject(context.Background(), f.viewer, ref); !errors.Is(err, domain.ErrValidation) {
+			t.Errorf("%q: want a validation error, got %v", ref, err)
+		}
+	}
+}
+
+func TestGetProjectNamesNothingThatDoesNotExist(t *testing.T) {
+	f := newProjectFixture(t)
+
+	for _, ref := range []string{"acme/web/missing", "acme/nowhere/api", "nobody/web/api"} {
+		if _, err := f.svc.GetProject(context.Background(), f.viewer, ref); !errors.Is(err, domain.ErrNotFound) {
+			t.Errorf("%q: want not found, got %v", ref, err)
+		}
+	}
+}
+
 func TestNonMemberIsDeniedNotLeaked(t *testing.T) {
 	f := newProjectFixture(t)
 
-	_, err := f.svc.GetProject(context.Background(), f.outside, "api")
+	_, err := f.svc.GetProject(context.Background(), f.outside, "acme/web/api")
 	if !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("a non-member must get not-found rather than a forbidden that confirms existence, got %v", err)
 	}
@@ -231,7 +294,7 @@ func TestSuperuserBypassesMembership(t *testing.T) {
 	f := newProjectFixture(t)
 	root := ports.Actor{UserID: "u-root", Superuser: true}
 
-	if _, err := f.svc.GetProject(context.Background(), root, "api"); err != nil {
+	if _, err := f.svc.GetProject(context.Background(), root, "acme/web/api"); err != nil {
 		t.Fatalf("superuser read: %v", err)
 	}
 	if err := f.svc.DeleteProject(context.Background(), root, "p001"); err != nil {

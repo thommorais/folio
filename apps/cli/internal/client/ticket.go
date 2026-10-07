@@ -113,7 +113,7 @@ func (c *Client) ListTickets(project string, filter TicketFilter) ([]Ticket, err
 	var body struct {
 		Issues []Ticket `json:"issues"`
 	}
-	if err := c.do(http.MethodGet, "/api/folio/projects/"+project+"/issues"+filter.query(), nil, &body); err != nil {
+	if err := c.do(http.MethodGet, projectPath(project)+"/issues"+filter.query(), nil, &body); err != nil {
 		return nil, err
 	}
 	return body.Issues, nil
@@ -146,7 +146,7 @@ func (c *Client) GetTicket(id string) (Ticket, error) {
 
 func (c *Client) GetTicketBySlug(project, slug string) (Ticket, error) {
 	var ticket Ticket
-	err := c.do(http.MethodGet, "/api/folio/projects/"+project+"/issues/"+slug, nil, &ticket)
+	err := c.do(http.MethodGet, projectPath(project)+"/issues/"+slug, nil, &ticket)
 	return ticket, err
 }
 
@@ -156,7 +156,7 @@ func (c *Client) CreateTicket(project string, in TicketInput) (Ticket, error) {
 		in.Kind = &kind
 	}
 	var ticket Ticket
-	err := c.do(http.MethodPost, "/api/folio/projects/"+project+"/issues", in, &ticket)
+	err := c.do(http.MethodPost, projectPath(project)+"/issues", in, &ticket)
 	return ticket, err
 }
 
@@ -182,7 +182,7 @@ func (c *Client) ResolveTicket(project, id string, r Resolution) (Ticket, error)
 	var detail WorkLog
 	if r.Detail != "" {
 		kind := KindResolution
-		if err := c.do(http.MethodPost, "/api/folio/projects/"+project+"/entries",
+		if err := c.do(http.MethodPost, projectPath(project)+"/entries",
 			LogInput{Kind: &kind, TicketID: &id, Body: &r.Detail}, &detail); err != nil {
 			return Ticket{}, err
 		}
@@ -216,7 +216,7 @@ func (c *Client) GetTicketBrief(id string, recentJournal int) (TicketBrief, erro
 
 func (c *Client) GetTicketBriefBySlug(project, slug string, recentJournal int) (TicketBrief, error) {
 	var brief TicketBrief
-	err := c.do(http.MethodGet, "/api/folio/projects/"+project+"/issues/"+slug+"/brief"+recentJournalQuery(recentJournal), nil, &brief)
+	err := c.do(http.MethodGet, projectPath(project)+"/issues/"+slug+"/brief"+recentJournalQuery(recentJournal), nil, &brief)
 	return brief, err
 }
 
@@ -238,7 +238,7 @@ func (c *Client) GetTicketResume(id string) (TicketResume, error) {
 
 func (c *Client) GetTicketResumeBySlug(project, slug string) (TicketResume, error) {
 	var resume TicketResume
-	err := c.do(http.MethodGet, "/api/folio/projects/"+project+"/issues/"+slug+"/resume", nil, &resume)
+	err := c.do(http.MethodGet, projectPath(project)+"/issues/"+slug+"/resume", nil, &resume)
 	return resume, err
 }
 

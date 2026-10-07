@@ -13,14 +13,15 @@ import (
 type ProjectService struct {
 	repo    ports.ProjectRepository
 	domains ports.DomainRepository
+	clients ports.ClientRepository
 	guard   ports.Guard
 	clock   ports.Clock
 	ids     ports.IDGenerator
 	log     ports.Logger
 }
 
-func NewProjectService(repo ports.ProjectRepository, domains ports.DomainRepository, guard ports.Guard, clock ports.Clock, ids ports.IDGenerator, log ports.Logger) *ProjectService {
-	return &ProjectService{repo: repo, domains: domains, guard: guard, clock: clock, ids: ids, log: log}
+func NewProjectService(repo ports.ProjectRepository, domains ports.DomainRepository, clients ports.ClientRepository, guard ports.Guard, clock ports.Clock, ids ports.IDGenerator, log ports.Logger) *ProjectService {
+	return &ProjectService{repo: repo, domains: domains, clients: clients, guard: guard, clock: clock, ids: ids, log: log}
 }
 
 var _ ports.ProjectUseCase = (*ProjectService)(nil)
@@ -29,8 +30,8 @@ func (s *ProjectService) ListProjects(ctx context.Context, actor ports.Actor, in
 	return s.repo.List(ctx, actor.UserID, includeArchived)
 }
 
-// GetProject accepts either an ID or a slug, so an agent that only knows the
-// project by the name a human used can still address it.
+// GetProject accepts an ID or client/domain/slug. A slug is only unique within
+// its domain, so a bare one is refused rather than guessed at.
 func (s *ProjectService) GetProject(ctx context.Context, actor ports.Actor, ref string) (domain.Project, error) {
 	project, err := s.resolve(ctx, ref)
 	if err != nil {
@@ -40,6 +41,9 @@ func (s *ProjectService) GetProject(ctx context.Context, actor ports.Actor, ref 
 }
 
 func (s *ProjectService) resolve(ctx context.Context, ref string) (domain.Project, error) {
+	if strings.Contains(ref, "/") {
+		return s.resolvePath(ctx, ref)
+	}
 	project, err := s.repo.GetByID(ctx, domain.ProjectID(ref))
 	if err == nil {
 		return project, nil
@@ -47,7 +51,23 @@ func (s *ProjectService) resolve(ctx context.Context, ref string) (domain.Projec
 	if !notFound(err) {
 		return domain.Project{}, err
 	}
-	return s.repo.GetBySlug(ctx, ref)
+	return domain.Project{}, domain.Invalid("project", "a slug is only unique within its domain; use client/domain/slug or the project id")
+}
+
+func (s *ProjectService) resolvePath(ctx context.Context, ref string) (domain.Project, error) {
+	parts := strings.Split(ref, "/")
+	if len(parts) != 3 || parts[0] == "" || parts[1] == "" || parts[2] == "" {
+		return domain.Project{}, domain.Invalid("project", "must be client/domain/slug or the project id")
+	}
+	client, err := s.clients.GetBySlug(ctx, parts[0])
+	if err != nil {
+		return domain.Project{}, err
+	}
+	d, err := s.domains.GetBySlug(ctx, client.ID, parts[1])
+	if err != nil {
+		return domain.Project{}, err
+	}
+	return s.repo.GetBySlug(ctx, d.ID, parts[2])
 }
 
 func (s *ProjectService) CreateProject(ctx context.Context, actor ports.Actor, in ports.CreateProjectInput) (domain.Project, error) {

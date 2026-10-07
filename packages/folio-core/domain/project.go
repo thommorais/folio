@@ -31,12 +31,14 @@ func (r Role) CanAdmin() bool {
 }
 
 type Project struct {
-	ID       ProjectID
-	DomainID DomainID
-	Slug     string
-	Name     string
-	Descr    string
-	Archived bool
+	ID         ProjectID
+	DomainID   DomainID
+	ClientSlug string
+	DomainSlug string
+	Slug       string
+	Name       string
+	Descr      string
+	Archived   bool
 
 	ClientOwners []UserID
 	DomainGrants []DomainGrant
@@ -70,6 +72,13 @@ type Domain struct {
 	ClientOwners []UserID
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+}
+
+func (p Project) Ref() string {
+	if p.ClientSlug == "" || p.DomainSlug == "" {
+		return string(p.ID)
+	}
+	return p.ClientSlug + "/" + p.DomainSlug + "/" + p.Slug
 }
 
 func (p Project) Access() ProjectAccess {

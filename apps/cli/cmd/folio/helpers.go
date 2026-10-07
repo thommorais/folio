@@ -14,7 +14,7 @@ import (
 )
 
 var errProjectRequired = errors.New(
-	`no project: pass --project <slug>, bind this directory with: folio use <project> --here, or select one in this shell with: eval "$(folio use <project>)"`,
+	`no project: pass --project <client/domain/slug>, bind this directory with: folio use <project> --here, or select one in this shell with: eval "$(folio use <project>)"`,
 )
 
 func resolveProject() (string, error) {

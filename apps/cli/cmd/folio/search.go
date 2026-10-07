@@ -95,7 +95,7 @@ func renderHits(hits []client.SearchHit) error {
 	// than one, which is what --all does.
 	spansProjects := false
 	for _, hit := range hits {
-		if hit.ProjectSlug != hits[0].ProjectSlug {
+		if hit.ProjectRef() != hits[0].ProjectRef() {
 			spansProjects = true
 			break
 		}
@@ -108,7 +108,7 @@ func renderHits(hits []client.SearchHit) error {
 	}
 	for _, hit := range hits {
 		if spansProjects {
-			project := hit.ProjectSlug
+			project := hit.ProjectRef()
 			if project == "" {
 				project = "-"
 			}

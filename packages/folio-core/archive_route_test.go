@@ -67,7 +67,7 @@ func TestArchiveAndRestoreOverTheAPI(t *testing.T) {
 
 	listed := func(query string) []string {
 		t.Helper()
-		res := do(http.MethodGet, "/api/folio/projects/redesign/issues"+query, "")
+		res := do(http.MethodGet, "/api/folio/projects/acme%2Fweb%2Fredesign/issues"+query, "")
 		if res.Code != http.StatusOK {
 			t.Fatalf("list%s = %d %s", query, res.Code, res.Body)
 		}
@@ -91,7 +91,7 @@ func TestArchiveAndRestoreOverTheAPI(t *testing.T) {
 		ID   string `json:"id"`
 		Slug string `json:"slug"`
 	}
-	res := do(http.MethodPost, "/api/folio/projects/redesign/issues", `{"kind":"ticket","title":"Old plan"}`)
+	res := do(http.MethodPost, "/api/folio/projects/acme%2Fweb%2Fredesign/issues", `{"kind":"ticket","title":"Old plan"}`)
 	if res.Code != http.StatusCreated {
 		t.Fatalf("create = %d %s", res.Code, res.Body)
 	}
@@ -119,7 +119,7 @@ func TestArchiveAndRestoreOverTheAPI(t *testing.T) {
 		t.Errorf("default list after restore = %v, want one", got)
 	}
 
-	if res := do(http.MethodGet, "/api/folio/projects/redesign/issues?archived=nope", ""); res.Code != http.StatusBadRequest {
+	if res := do(http.MethodGet, "/api/folio/projects/acme%2Fweb%2Fredesign/issues?archived=nope", ""); res.Code != http.StatusBadRequest {
 		t.Errorf("bad archived value = %d, want 400", res.Code)
 	}
 }

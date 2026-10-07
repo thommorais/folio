@@ -3,6 +3,7 @@ package pb
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/pocketbase/pocketbase/core"
 
@@ -395,6 +396,21 @@ func ensureKnowledgeFields(app core.App) error {
 	if !missing {
 		return nil
 	}
+	return app.Save(c)
+}
+
+func ensureProjectSlugScope(app core.App) error {
+	c, err := app.FindCollectionByNameOrId(ColProjects)
+	if err != nil {
+		return err
+	}
+	for _, idx := range c.Indexes {
+		if strings.Contains(idx, "idx_journ_projects_slug") && strings.Contains(idx, "domain") {
+			return nil
+		}
+	}
+	c.RemoveIndex("idx_journ_projects_slug")
+	c.AddIndex("idx_journ_projects_slug", true, "domain, slug", "")
 	return app.Save(c)
 }
 

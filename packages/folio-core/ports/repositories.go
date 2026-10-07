@@ -17,7 +17,7 @@ import (
 type ProjectRepository interface {
 	List(ctx context.Context, actor domain.UserID, includeArchived bool) ([]domain.Project, error)
 	GetByID(ctx context.Context, id domain.ProjectID) (domain.Project, error)
-	GetBySlug(ctx context.Context, slug string) (domain.Project, error)
+	GetBySlug(ctx context.Context, in domain.DomainID, slug string) (domain.Project, error)
 	Create(ctx context.Context, p domain.Project) (domain.Project, error)
 	Update(ctx context.Context, p domain.Project) (domain.Project, error)
 	Delete(ctx context.Context, id domain.ProjectID) error

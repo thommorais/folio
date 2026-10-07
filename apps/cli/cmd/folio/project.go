@@ -71,7 +71,7 @@ func projectCreateCommand() *cobra.Command {
 			if err := renderProjectDetail(project); err != nil {
 				return err
 			}
-			fmt.Fprintf(os.Stderr, "\n%s\n", selectHint(project.Slug))
+			fmt.Fprintf(os.Stderr, "\n%s\n", selectHint(project.Ref))
 			return nil
 		},
 	}
@@ -271,8 +271,8 @@ func projectMemberCommand() *cobra.Command {
 }
 
 // eval only lives as long as one shell, so the directory binding comes first.
-func selectHint(slug string) string {
-	return fmt.Sprintf("select it with: folio use %s --here, or in this shell: eval \"$(folio use %s)\"", slug, slug)
+func selectHint(ref string) string {
+	return fmt.Sprintf("select it with: folio use %s --here, or in this shell: eval \"$(folio use %s)\"", ref, ref)
 }
 
 // projectRef takes a positional argument when given, else the selection.
@@ -349,17 +349,17 @@ func renderProjects(projects []client.Project) error {
 	selected := config.Project(flagProject)
 
 	out := tabwriter.NewWriter(os.Stdout, 0, 8, 2, ' ', 0)
-	fmt.Fprintln(out, "\tSLUG\tNAME\tMEMBERS")
+	fmt.Fprintln(out, "\tREF\tNAME\tMEMBERS")
 	for _, project := range projects {
 		marker := " "
-		if project.Slug == selected || project.ID == selected {
+		if project.Ref == selected || project.ID == selected {
 			marker = "*"
 		}
 		name := project.Name
 		if project.Archived {
 			name += " (archived)"
 		}
-		fmt.Fprintf(out, "%s\t%s\t%s\t%d\n", marker, project.Slug, name, len(project.Members))
+		fmt.Fprintf(out, "%s\t%s\t%s\t%d\n", marker, project.Ref, name, len(project.Members))
 	}
 	return out.Flush()
 }
@@ -367,7 +367,7 @@ func renderProjects(projects []client.Project) error {
 func renderProjectDetail(project client.Project) error {
 	fmt.Println(project.Name)
 	fmt.Println(strings.Repeat("=", len(project.Name)))
-	fmt.Printf("slug: %s\n", project.Slug)
+	fmt.Printf("ref: %s\n", project.Ref)
 	if project.Descr != "" {
 		fmt.Printf("\n%s\n", project.Descr)
 	}

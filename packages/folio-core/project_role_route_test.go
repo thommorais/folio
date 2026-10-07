@@ -76,7 +76,7 @@ func TestProjectViewCarriesTheCallersRole(t *testing.T) {
 		var one struct {
 			Role string `json:"role"`
 		}
-		if err := json.Unmarshal(get(who, "/api/folio/projects/redesign").Body.Bytes(), &one); err != nil {
+		if err := json.Unmarshal(get(who, "/api/folio/projects/acme%2Fweb%2Fredesign").Body.Bytes(), &one); err != nil {
 			t.Fatal(err)
 		}
 		if one.Role != people[who] {

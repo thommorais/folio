@@ -70,18 +70,30 @@ func TestResumeOverTheAPI(t *testing.T) {
 		return rec
 	}
 
+	if res := do(http.MethodGet, "/api/folio/projects/redesign", ""); res.Code != http.StatusBadRequest || !strings.Contains(res.Body.String(), "client/domain/slug") {
+		t.Fatalf("a bare slug = %d %s, want 400 naming client/domain/slug", res.Code, res.Body)
+	}
+
+	var shown struct {
+		Ref string `json:"ref"`
+	}
+	res := do(http.MethodGet, "/api/folio/projects/acme%2Fweb%2Fredesign", "")
+	if err := json.Unmarshal(res.Body.Bytes(), &shown); err != nil || shown.Ref != "acme/web/redesign" {
+		t.Fatalf("project ref = %q (%v), want acme/web/redesign: %s", shown.Ref, err, res.Body)
+	}
+
 	handoff := fmt.Sprintf(`{"kind":"handoff","issue_id":%q,"body":"Next: login form.","branch":"feat/auth","meta":{"commit":"abc123"}}`, ticket.Id)
-	if res := do(http.MethodPost, "/api/folio/projects/redesign/entries", handoff); res.Code != http.StatusCreated {
+	if res := do(http.MethodPost, "/api/folio/projects/acme%2Fweb%2Fredesign/entries", handoff); res.Code != http.StatusCreated {
 		t.Fatalf("write handoff = %d %s", res.Code, res.Body)
 	}
 	doc := fmt.Sprintf(`{"kind":"doc","issue_id":%q,"title":"Auth notes","body":"a long body"}`, ticket.Id)
-	if res := do(http.MethodPost, "/api/folio/projects/redesign/entries", doc); res.Code != http.StatusCreated {
+	if res := do(http.MethodPost, "/api/folio/projects/acme%2Fweb%2Fredesign/entries", doc); res.Code != http.StatusCreated {
 		t.Fatalf("write doc = %d %s", res.Code, res.Body)
 	}
 
 	for _, path := range []string{
 		"/api/folio/issues/" + ticket.Id + "/resume",
-		"/api/folio/projects/redesign/issues/auth/resume",
+		"/api/folio/projects/acme%2Fweb%2Fredesign/issues/auth/resume",
 	} {
 		res := do(http.MethodGet, path, "")
 		if res.Code != http.StatusOK {

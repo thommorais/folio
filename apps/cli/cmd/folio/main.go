@@ -59,7 +59,7 @@ Exit codes: 0 ok, 1 other failure, 2 not signed in or not allowed, 3 not found,
 		},
 	}
 
-	root.PersistentFlags().StringVarP(&flagProject, "project", "p", "", "project id or slug")
+	root.PersistentFlags().StringVarP(&flagProject, "project", "p", "", "project id or client/domain/slug")
 
 	root.PersistentFlags().StringVar(&flagURL, "url", "", "folio base URL (default $FOLIO_URL or "+config.DefaultURL+")")
 	root.PersistentFlags().StringVar(&flagToken, "token", "", "auth token (default $FOLIO_TOKEN or the cached login)")

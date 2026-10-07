@@ -82,6 +82,9 @@ func Register(app core.App) error {
 	if err := backfillDomains(app); err != nil {
 		return fmt.Errorf("backfill domains: %w", err)
 	}
+	if err := ensureProjectSlugScope(app); err != nil {
+		return fmt.Errorf("project slug scope: %w", err)
+	}
 	if err := backfillMemberDomains(app); err != nil {
 		return fmt.Errorf("backfill member domains: %w", err)
 	}

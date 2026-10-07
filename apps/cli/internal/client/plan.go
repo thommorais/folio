@@ -62,7 +62,7 @@ func (c *Client) ListPlans(project string, filter PlanFilter) ([]Plan, error) {
 	var body struct {
 		Plans []Plan `json:"plans"`
 	}
-	if err := c.do(http.MethodGet, "/api/folio/projects/"+project+"/plans"+filter.query(), nil, &body); err != nil {
+	if err := c.do(http.MethodGet, projectPath(project)+"/plans"+filter.query(), nil, &body); err != nil {
 		return nil, err
 	}
 	if filter.TicketID == "" {
@@ -86,7 +86,7 @@ func (c *Client) GetPlan(id string) (Plan, error) {
 
 func (c *Client) CreatePlan(project string, in PlanInput) (Plan, error) {
 	var plan Plan
-	err := c.do(http.MethodPost, "/api/folio/projects/"+project+"/plans", in, &plan)
+	err := c.do(http.MethodPost, projectPath(project)+"/plans", in, &plan)
 	return plan, err
 }
 

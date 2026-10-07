@@ -65,7 +65,7 @@ func (c *Client) ListDocs(project string, filter DocFilter) ([]Doc, error) {
 	var body struct {
 		Entries []Doc `json:"entries"`
 	}
-	if err := c.do(http.MethodGet, "/api/folio/projects/"+project+"/entries"+filter.query(), nil, &body); err != nil {
+	if err := c.do(http.MethodGet, projectPath(project)+"/entries"+filter.query(), nil, &body); err != nil {
 		return nil, err
 	}
 	return body.Entries, nil
@@ -79,13 +79,13 @@ func (c *Client) GetDoc(id string) (Doc, error) {
 
 func (c *Client) GetDocBySlug(project, slug string) (Doc, error) {
 	var doc Doc
-	err := c.do(http.MethodGet, "/api/folio/projects/"+project+"/entries/"+slug, nil, &doc)
+	err := c.do(http.MethodGet, projectPath(project)+"/entries/"+slug, nil, &doc)
 	return doc, err
 }
 
 func (c *Client) CreateDoc(project string, in DocInput) (Doc, error) {
 	var doc Doc
-	err := c.do(http.MethodPost, "/api/folio/projects/"+project+"/entries", in, &doc)
+	err := c.do(http.MethodPost, projectPath(project)+"/entries", in, &doc)
 	return doc, err
 }
 

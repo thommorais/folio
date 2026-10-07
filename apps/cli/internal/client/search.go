@@ -15,12 +15,21 @@ type SearchHit struct {
 	// ProjectSlug names the hit's project, which a global search needs to
 	// render and a project-scoped one already knows.
 	ProjectSlug string `json:"project_slug"`
+	DomainSlug  string `json:"domain_slug"`
+	ClientSlug  string `json:"client_slug"`
 	// Slug addresses the record in its own routes, where it has one.
 	Slug      string   `json:"slug,omitempty"`
 	Title     string   `json:"title"`
 	Snippet   string   `json:"snippet,omitempty"`
 	Tags      []string `json:"tags"`
 	CreatedAt string   `json:"created_at"`
+}
+
+func (h SearchHit) ProjectRef() string {
+	if h.ProjectSlug == "" || h.DomainSlug == "" || h.ClientSlug == "" {
+		return h.ProjectSlug
+	}
+	return h.ClientSlug + "/" + h.DomainSlug + "/" + h.ProjectSlug
 }
 
 type SearchQuery struct {
@@ -78,5 +87,5 @@ func (c *Client) SearchAll(query SearchQuery) ([]SearchHit, error) {
 }
 
 func (c *Client) Search(project string, query SearchQuery) ([]SearchHit, error) {
-	return c.hits("/api/folio/projects/"+project+"/search", query)
+	return c.hits(projectPath(project)+"/search", query)
 }

@@ -37,6 +37,7 @@ func (r *ProjectRepository) toProject(rec *core.Record) (domain.Project, error) 
 		return domain.Project{}, err
 	}
 	p.ClientOwners = owners
+	p.ClientSlug, p.DomainSlug = r.slugsOf(rec.GetString("domain"))
 
 	grants, err := r.app.FindAllRecords(ColProjectGrants, dbx.HashExp{"project": rec.Id})
 	if err != nil {
@@ -60,6 +61,21 @@ func (r *ProjectRepository) toProject(rec *core.Record) (domain.Project, error) 
 	}
 	p.Members = toMembers(r.app, personal)
 	return p, nil
+}
+
+func (r *ProjectRepository) slugsOf(domainID string) (client, dom string) {
+	if domainID == "" {
+		return "", ""
+	}
+	d, err := r.app.FindRecordById(ColDomains, domainID)
+	if err != nil {
+		return "", ""
+	}
+	c, err := r.app.FindRecordById(ColClients, d.GetString("client"))
+	if err != nil {
+		return "", ""
+	}
+	return c.GetString("slug"), d.GetString("slug")
 }
 
 func (r *ProjectRepository) clientOwnersOf(domainID string) ([]domain.UserID, error) {
@@ -207,8 +223,9 @@ func (r *ProjectRepository) GetByID(ctx context.Context, id domain.ProjectID) (d
 	return r.toProject(rec)
 }
 
-func (r *ProjectRepository) GetBySlug(ctx context.Context, slug string) (domain.Project, error) {
-	rec, err := r.app.FindFirstRecordByData(ColProjects, "slug", slug)
+func (r *ProjectRepository) GetBySlug(ctx context.Context, in domain.DomainID, slug string) (domain.Project, error) {
+	rec, err := r.app.FindFirstRecordByFilter(ColProjects, "domain = {:domain} && slug = {:slug}",
+		dbx.Params{"domain": string(in), "slug": slug})
 	if err != nil {
 		return domain.Project{}, mapErr(err)
 	}
@@ -216,8 +233,10 @@ func (r *ProjectRepository) GetBySlug(ctx context.Context, slug string) (domain.
 }
 
 func (r *ProjectRepository) Create(ctx context.Context, p domain.Project) (domain.Project, error) {
-	if existing, err := r.app.FindFirstRecordByData(ColProjects, "slug", p.Slug); err == nil && existing != nil {
-		return domain.Project{}, domain.ErrConflict
+	if p.DomainID != "" {
+		if _, err := r.GetBySlug(ctx, p.DomainID, p.Slug); err == nil {
+			return domain.Project{}, domain.ErrConflict
+		}
 	}
 
 	collection, err := r.app.FindCollectionByNameOrId(ColProjects)

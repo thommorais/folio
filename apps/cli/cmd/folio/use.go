@@ -63,7 +63,7 @@ still wins over a binding.
 			}
 
 			// Resolve it now so a typo fails here rather than on the next
-			// command, and so the export holds the canonical slug.
+			// command, and so the export holds the canonical ref.
 			project, err := folio.GetProject(args[0])
 			if err != nil {
 				return err
@@ -74,17 +74,17 @@ still wins over a binding.
 				if err != nil {
 					return err
 				}
-				if err := config.Bind(wd, project.Slug); err != nil {
+				if err := config.Bind(wd, project.Ref); err != nil {
 					return err
 				}
 				fmt.Fprintf(os.Stderr, "bound %s to %s\n", wd, project.Name)
-				if env := os.Getenv(config.EnvProject); env != "" && env != project.Slug {
+				if env := os.Getenv(config.EnvProject); env != "" && env != project.Ref {
 					fmt.Fprintf(os.Stderr, "%s=%s in this shell still takes precedence\n", config.EnvProject, env)
 				}
 				return nil
 			}
 
-			fmt.Printf("export %s=%s\n", config.EnvProject, project.Slug)
+			fmt.Printf("export %s=%s\n", config.EnvProject, project.Ref)
 			fmt.Fprintln(os.Stderr, "now working on "+project.Name)
 			return nil
 		},

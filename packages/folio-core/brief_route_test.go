@@ -72,14 +72,14 @@ func TestBriefHonoursRecentJournal(t *testing.T) {
 
 	for i := range 3 {
 		body := fmt.Sprintf(`{"kind":"journal","issue_id":%q,"title":"entry %d"}`, ticket.Id, i)
-		if res := do(http.MethodPost, "/api/folio/projects/redesign/entries", body); res.Code != http.StatusCreated {
+		if res := do(http.MethodPost, "/api/folio/projects/acme%2Fweb%2Fredesign/entries", body); res.Code != http.StatusCreated {
 			t.Fatalf("write entry = %d %s", res.Code, res.Body)
 		}
 	}
 
 	for _, path := range []string{
 		"/api/folio/issues/" + ticket.Id + "/brief?recent_journal=1",
-		"/api/folio/projects/redesign/issues/auth/brief?recent_journal=1",
+		"/api/folio/projects/acme%2Fweb%2Fredesign/issues/auth/brief?recent_journal=1",
 	} {
 		res := do(http.MethodGet, path, "")
 		if res.Code != http.StatusOK {
@@ -98,7 +98,7 @@ func TestBriefHonoursRecentJournal(t *testing.T) {
 		}
 	}
 
-	res := do(http.MethodGet, "/api/folio/projects/redesign/entries?kind=journal", "")
+	res := do(http.MethodGet, "/api/folio/projects/acme%2Fweb%2Fredesign/entries?kind=journal", "")
 	var list struct {
 		Entries []struct {
 			Title string `json:"title"`

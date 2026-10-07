@@ -96,7 +96,7 @@ func (c *Client) ListJournal(project string, filter JournalFilter) ([]JournalEnt
 	var body struct {
 		Entries []JournalEntry `json:"entries"`
 	}
-	if err := c.do(http.MethodGet, "/api/folio/projects/"+project+"/entries"+filter.query(), nil, &body); err != nil {
+	if err := c.do(http.MethodGet, projectPath(project)+"/entries"+filter.query(), nil, &body); err != nil {
 		return nil, err
 	}
 	return body.Entries, nil
@@ -115,13 +115,13 @@ func (c *Client) GetJournalEntry(id string) (JournalEntry, error) {
 
 func (c *Client) GetJournalEntryBySlug(project, slug string) (JournalEntry, error) {
 	var entry JournalEntry
-	err := c.do(http.MethodGet, "/api/folio/projects/"+project+"/entries/"+slug, nil, &entry)
+	err := c.do(http.MethodGet, projectPath(project)+"/entries/"+slug, nil, &entry)
 	return entry, err
 }
 
 func (c *Client) WriteJournalEntry(project string, in LogInput) (JournalEntry, error) {
 	var entry JournalEntry
-	err := c.do(http.MethodPost, "/api/folio/projects/"+project+"/entries", in, &entry)
+	err := c.do(http.MethodPost, projectPath(project)+"/entries", in, &entry)
 	return entry, err
 }
 

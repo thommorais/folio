@@ -69,7 +69,7 @@ func TestResolutionClosesADecisionOverTheAPI(t *testing.T) {
 	var ticket struct {
 		ID string `json:"id"`
 	}
-	res := do(http.MethodPost, "/api/folio/projects/redesign/issues", `{"kind":"ticket","title":"Tree or graph","wayfinder":"grilling"}`)
+	res := do(http.MethodPost, "/api/folio/projects/acme%2Fweb%2Fredesign/issues", `{"kind":"ticket","title":"Tree or graph","wayfinder":"grilling"}`)
 	if res.Code != http.StatusCreated {
 		t.Fatalf("create ticket = %d %s", res.Code, res.Body)
 	}
@@ -85,7 +85,7 @@ func TestResolutionClosesADecisionOverTheAPI(t *testing.T) {
 		ID   string `json:"id"`
 		Kind string `json:"kind"`
 	}
-	res = do(http.MethodPost, "/api/folio/projects/redesign/entries",
+	res = do(http.MethodPost, "/api/folio/projects/acme%2Fweb%2Fredesign/entries",
 		fmt.Sprintf(`{"kind":"resolution","issue_id":%q,"body":"The tree hides blockers."}`, ticket.ID))
 	if res.Code != http.StatusCreated {
 		t.Fatalf("write resolution = %d %s", res.Code, res.Body)
@@ -115,7 +115,7 @@ func TestResolutionClosesADecisionOverTheAPI(t *testing.T) {
 		t.Fatalf("got %+v", closed)
 	}
 
-	res = do(http.MethodPost, "/api/folio/projects/redesign/issues",
+	res = do(http.MethodPost, "/api/folio/projects/acme%2Fweb%2Fredesign/issues",
 		`{"kind":"ticket","title":"Embed a graph library","wayfinder":"task","status":"cancelled","resolution":"Out of scope."}`)
 	if res.Code != http.StatusCreated {
 		t.Fatalf("create a closed decision with a resolution = %d %s", res.Code, res.Body)

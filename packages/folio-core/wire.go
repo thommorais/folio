@@ -52,7 +52,7 @@ func New(app pbcore.App, logger *slog.Logger) *App {
 	plans := services.NewPlanService(planRepo, issueRepo, issues, guard, clock, ids, log)
 
 	return &App{
-		Projects:   services.NewProjectService(projectRepo, domainRepo, guard, clock, ids, log),
+		Projects:   services.NewProjectService(projectRepo, domainRepo, clientRepo, guard, clock, ids, log),
 		Clients:    services.NewClientService(clientRepo, clock),
 		Domains:    services.NewDomainService(domainRepo, clientRepo, clock),
 		Plans:      plans,

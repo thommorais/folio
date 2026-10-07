@@ -75,7 +75,7 @@ func TestInterviewRunsOverTheAPI(t *testing.T) {
 		ID   string `json:"id"`
 		Slug string `json:"slug"`
 	}
-	res := do(http.MethodPost, "/api/folio/projects/redesign/issues", `{"kind":"ticket","title":"Tree or graph","wayfinder":"grilling"}`)
+	res := do(http.MethodPost, "/api/folio/projects/acme%2Fweb%2Fredesign/issues", `{"kind":"ticket","title":"Tree or graph","wayfinder":"grilling"}`)
 	if res.Code != http.StatusCreated {
 		t.Fatalf("create ticket = %d %s", res.Code, res.Body)
 	}

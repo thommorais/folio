@@ -9,7 +9,10 @@ TOKEN=$(curl -s -X POST localhost:8090/api/collections/users/auth-with-password 
   -d '{"identity":"you@example.com","password":"..."}' | jq -r .token)
 ```
 
-`{project}` accepts either the project id or its slug.
+`{project}` accepts the project id or `client/domain/slug`. A slug is only
+unique within its domain, so a bare slug is refused with a 400. The ref has two
+slashes, so send it as one escaped segment: `/projects/acme%2Fweb%2Fredesign`.
+Every project read carries its `ref`.
 
 ## Status codes
 

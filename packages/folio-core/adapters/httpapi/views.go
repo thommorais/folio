@@ -25,6 +25,7 @@ type memberView struct {
 type projectView struct {
 	ID        string       `json:"id"`
 	DomainID  string       `json:"domain_id,omitempty"`
+	Ref       string       `json:"ref"`
 	Slug      string       `json:"slug"`
 	Name      string       `json:"name"`
 	Descr     string       `json:"descr,omitempty"`
@@ -46,7 +47,7 @@ func roleOf(p domain.Project, actor ports.Actor) domain.Role {
 func toProjectView(p domain.Project, actor ports.Actor) projectView {
 	members := toMemberViews(p.Members)
 	return projectView{
-		ID: string(p.ID), DomainID: string(p.DomainID), Slug: p.Slug, Name: p.Name, Descr: p.Descr,
+		ID: string(p.ID), DomainID: string(p.DomainID), Ref: p.Ref(), Slug: p.Slug, Name: p.Name, Descr: p.Descr,
 		Archived: p.Archived, Role: string(roleOf(p, actor)), Members: members,
 		CreatedAt: rfc3339(p.CreatedAt), UpdatedAt: rfc3339(p.UpdatedAt),
 	}

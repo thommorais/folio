@@ -26,8 +26,8 @@ address a record by its global id need none: `worklog`, `interview`,
 id.
 
 ```bash
-folio use folio --here      # binds this directory and everything below it
-eval "$(folio use folio)"   # exports FOLIO_PROJECT for this shell
+folio use acme/web/folio --here      # binds this directory and everything below it
+eval "$(folio use acme/web/folio)"   # exports FOLIO_PROJECT for this shell
 folio use                   # prints the current selection to stderr
 eval "$(folio use --clear)" # unsets the export; --clear --here drops the binding
 ```
@@ -36,6 +36,12 @@ Precedence: `-p/--project`, then `FOLIO_PROJECT`, then the directory binding.
 An agent whose every shell call starts fresh loses the export between calls, so
 bind with `--here`. `folio use <project>` resolves the reference against the API
 first, so a typo fails there rather than on the next command.
+
+A project is addressed as `client/domain/slug`, or by its id. A slug is only
+unique within its domain, so a bare slug is refused with the form to use.
+`folio project list` prints each project's ref in its first column. A
+`FOLIO_PROJECT` or `--here` binding stored as a bare slug stops working: rerun
+`folio use` with the full ref.
 
 ## Authentication
 

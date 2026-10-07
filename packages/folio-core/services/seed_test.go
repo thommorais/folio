@@ -18,7 +18,7 @@ func newSeedUseCases() services.SeedUseCases {
 
 	issueSvc := services.NewIssueService(issues, plans, entries, guard, clock, &seqIDs{prefix: "is"}, nopLogger{})
 	uc := services.SeedUseCases{
-		Projects: services.NewProjectService(projects, newFakeDomains(), guard, clock, &seqIDs{prefix: "pr"}, nopLogger{}),
+		Projects: services.NewProjectService(projects, newFakeDomains(), newFakeClients(), guard, clock, &seqIDs{prefix: "pr"}, nopLogger{}),
 		Plans:    services.NewPlanService(plans, issues, issueSvc, guard, clock, &seqIDs{prefix: "pl"}, nopLogger{}),
 		Issues:   issueSvc,
 		Entries:  services.NewEntryService(entries, issues, plans, guard, clock, &seqIDs{prefix: "e"}, nopLogger{}),
@@ -42,10 +42,7 @@ func TestSeedWritesTheDemoAndReruns(t *testing.T) {
 		t.Fatalf("a second run must be a no-op, got %v", err)
 	}
 
-	project, err := uc.Projects.GetProject(t.Context(), actor, "folio")
-	if err != nil {
-		t.Fatal(err)
-	}
+	project := seededProject(t, uc, actor, "folio")
 	work, err := uc.Issues.GetIssueBySlug(t.Context(), actor, project.ID, "make-the-work-legible")
 	if err != nil {
 		t.Fatal(err)
@@ -86,10 +83,7 @@ func seedScenarioProject(t *testing.T) *scenarios {
 	if _, err := services.Seed(t.Context(), uc, actor); err != nil {
 		t.Fatal(err)
 	}
-	project, err := uc.Projects.GetProject(t.Context(), actor, services.ScenariosSlug)
-	if err != nil {
-		t.Fatal(err)
-	}
+	project := seededProject(t, uc, actor, services.ScenariosSlug)
 	return &scenarios{t: t, uc: uc, actor: actor, project: project.ID}
 }
 
@@ -215,4 +209,20 @@ func TestScenariosCoverEverySituation(t *testing.T) {
 			}
 		}
 	})
+}
+
+func seededProject(t *testing.T, uc services.SeedUseCases, actor ports.Actor, slug string) domain.Project {
+	t.Helper()
+
+	projects, err := uc.Projects.ListProjects(t.Context(), actor, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range projects {
+		if p.Slug == slug {
+			return p
+		}
+	}
+	t.Fatalf("no seeded project %q", slug)
+	return domain.Project{}
 }

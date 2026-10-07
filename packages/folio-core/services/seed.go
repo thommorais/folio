@@ -37,21 +37,21 @@ func (r SeedReport) String() string {
 
 // Seed writes the demo dataset as the given actor, who becomes the owner of
 // every project it creates. It is not idempotent: a project whose slug is
-// taken is reused rather than recreated, so a second run adds this dataset's
+// taken among the actor's projects is reused rather than recreated, so a second run adds this dataset's
 // contents to it and duplicates whatever it wrote before.
 func Seed(ctx context.Context, uc SeedUseCases, actor ports.Actor) (SeedReport, error) {
 	var report SeedReport
 
 	for _, spec := range seedProjects() {
-		project, err := uc.Projects.CreateProject(ctx, actor, spec.project)
+		owned, err := uc.Projects.ListProjects(ctx, actor, true)
 		if err != nil {
-			if !errors.Is(err, domain.ErrConflict) {
+			return report, fmt.Errorf("project %q: %w", spec.project.Slug, err)
+		}
+		project, found := findProjectBySlug(owned, spec.project.Slug)
+		if !found {
+			if project, err = uc.Projects.CreateProject(ctx, actor, spec.project); err != nil {
 				return report, fmt.Errorf("project %q: %w", spec.project.Slug, err)
 			}
-			if project, err = uc.Projects.GetProject(ctx, actor, spec.project.Slug); err != nil {
-				return report, fmt.Errorf("project %q: %w", spec.project.Slug, err)
-			}
-		} else {
 			report.Projects++
 		}
 
@@ -286,4 +286,13 @@ func seedLogs(
 		report.WorkLogs++
 	}
 	return nil
+}
+
+func findProjectBySlug(projects []domain.Project, slug string) (domain.Project, bool) {
+	for _, p := range projects {
+		if p.Slug == slug {
+			return p, true
+		}
+	}
+	return domain.Project{}, false
 }
