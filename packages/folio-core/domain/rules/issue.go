@@ -140,12 +140,12 @@ func CheckNoLinkCycle(from, to domain.IssueID, kind domain.LinkKind, links []dom
 
 var issueStatuses = map[domain.IssueStatus]bool{
 	domain.IssueOpen: true, domain.IssueInProgress: true, domain.IssueBlocked: true,
-	domain.IssueDone: true, domain.IssueCancelled: true,
+	domain.IssuePending: true, domain.IssueDone: true, domain.IssueCancelled: true,
 }
 
 func CanTransitionIssue(from, to domain.IssueStatus) error {
 	if !issueStatuses[to] {
-		return domain.Invalid("status", "must be one of open, in_progress, blocked, done, cancelled")
+		return domain.Invalid("status", "must be one of open, in_progress, blocked, pending, done, cancelled")
 	}
 	if from == to {
 		return nil
@@ -170,7 +170,7 @@ func ValidateIssue(i domain.Issue) error {
 		return err
 	}
 	if !issueStatuses[i.Status] {
-		return domain.Invalid("status", "must be one of open, in_progress, blocked, done, cancelled")
+		return domain.Invalid("status", "must be one of open, in_progress, blocked, pending, done, cancelled")
 	}
 	if i.Size != 0 && !i.Size.Valid() {
 		return domain.Invalid("size", "must be one of 1, 2, 3, 5, 8")

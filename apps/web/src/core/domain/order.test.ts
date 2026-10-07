@@ -39,6 +39,7 @@ describe('sortIssues', () => {
 			anIssue('open', { status: 'open' }),
 			anIssue('cancelled', { status: 'cancelled' }),
 			anIssue('blocked', { status: 'blocked' }),
+			anIssue('waiting', { status: 'pending' }),
 			anIssue('doing', { status: 'in_progress' }),
 		]
 
@@ -46,6 +47,7 @@ describe('sortIssues', () => {
 			'doing',
 			'open',
 			'blocked',
+			'waiting',
 			'done',
 			'cancelled',
 		])

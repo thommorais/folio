@@ -65,7 +65,7 @@ func ticketListCommand() *cobra.Command {
 		},
 	}
 
-	cmd.Flags().StringVar(&status, "status", "", "comma separated: open,in_progress,blocked,done,cancelled")
+	cmd.Flags().StringVar(&status, "status", "", "comma separated: open,in_progress,blocked,pending,done,cancelled")
 	cmd.Flags().StringVar(&filter.Priority, "priority", "", "low, medium or high")
 	cmd.Flags().StringVar(&filter.Assignee, "assignee", "", assigneeHelp)
 	cmd.Flags().StringVar(&tags, "tags", "", "comma separated tags")
@@ -333,7 +333,7 @@ func ticketUpdateCommand() *cobra.Command {
 	cmd.Flags().StringVar(&slug, "slug", "", "new slug")
 	cmd.Flags().StringVar(&title, "title", "", "new title")
 	cmd.Flags().StringVar(&body, "body", "", "new body; - reads stdin")
-	cmd.Flags().StringVar(&status, "status", "", "open, in_progress, blocked, done or cancelled")
+	cmd.Flags().StringVar(&status, "status", "", "open, in_progress, blocked, pending, done or cancelled")
 	cmd.Flags().StringVar(&priority, "priority", "", "low, medium or high")
 	cmd.Flags().StringVar(&size, "size", "", "effort: 1, 2, 3, 5 or 8")
 	cmd.Flags().StringVar(&assignee, "assignee", "", assigneeHelp)

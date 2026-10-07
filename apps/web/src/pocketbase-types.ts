@@ -194,6 +194,7 @@ export const JournIssuesStatusOptions = {
 	"open": "open",
 	"in_progress": "in_progress",
 	"blocked": "blocked",
+	"pending": "pending",
 	"done": "done",
 	"cancelled": "cancelled",
 } as const

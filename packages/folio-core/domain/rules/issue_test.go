@@ -146,3 +146,22 @@ func TestCancelledIssueCannotReopen(t *testing.T) {
 		t.Errorf("a done issue should reopen: %v", err)
 	}
 }
+
+func TestPendingIsAnIssueStatus(t *testing.T) {
+	base := domain.Issue{
+		ProjectID: "p", Kind: domain.IssueTicket, Slug: "a-slug",
+		Title: "Title", Status: domain.IssuePending,
+	}
+	if err := rules.ValidateIssue(base); err != nil {
+		t.Errorf("pending issue rejected: %v", err)
+	}
+	if err := rules.CanTransitionIssue(domain.IssueOpen, domain.IssuePending); err != nil {
+		t.Errorf("open to pending rejected: %v", err)
+	}
+	if err := rules.CanTransitionIssue(domain.IssuePending, domain.IssueInProgress); err != nil {
+		t.Errorf("pending to in_progress rejected: %v", err)
+	}
+	if domain.IssuePending.IsTerminal() {
+		t.Error("pending must not be terminal")
+	}
+}

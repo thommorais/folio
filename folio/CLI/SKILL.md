@@ -167,7 +167,7 @@ Journal, work log, doc and kb lists come back newest first, so `--limit N` is
 the newest N.
 
 Tickets share one status set:
-`open,in_progress,blocked,done,cancelled`. Plans keep their own:
+`open,in_progress,blocked,pending,done,cancelled`. Plans keep their own:
 `draft,active,done,abandoned`.
 
 `ticket get` and `doc get` accept an id or a slug, but a **slug only resolves

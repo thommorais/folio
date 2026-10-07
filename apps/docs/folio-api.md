@@ -77,7 +77,7 @@ project.
 | DELETE | `/tickets/{ticket}` | editor |
 
 Filters: `status`, `priority`, `assignee`, `tags`, `q`, `limit`, `offset`.
-Status: `open`, `in_progress`, `blocked`, `closed`, `cancelled`. Priority:
+Status: `open`, `in_progress`, `blocked`, `pending`, `done`, `cancelled`. Priority:
 `low`, `medium`, `high`.
 
 The slug is derived from the title when omitted, and is unique per project.

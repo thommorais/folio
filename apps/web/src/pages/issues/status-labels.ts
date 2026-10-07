@@ -4,6 +4,7 @@ export const ISSUE_STATUS_LABELS: Record<IssueStatus, string> = {
 	open: 'Open',
 	in_progress: 'In progress',
 	blocked: 'Blocked',
+	pending: 'Pending',
 	done: 'Done',
 	cancelled: 'Cancelled',
 }

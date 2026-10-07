@@ -244,7 +244,7 @@ func ensureIssues(app core.App) error {
 	return app.Save(c)
 }
 
-var issueStatuses = []string{"open", "in_progress", "blocked", "done", "cancelled"}
+var issueStatuses = []string{"open", "in_progress", "blocked", "pending", "done", "cancelled"}
 
 func ensureIssueLinks(app core.App) error {
 	if _, ok := find(app, ColLinks); ok {
@@ -360,6 +360,28 @@ func ensureEntryKinds(app core.App) error {
 	for _, kind := range entryKinds {
 		if !slices.Contains(field.Values, kind) {
 			field.Values = append(field.Values, kind)
+			missing = true
+		}
+	}
+	if !missing {
+		return nil
+	}
+	return app.Save(c)
+}
+
+func ensureIssueStatuses(app core.App) error {
+	c, err := app.FindCollectionByNameOrId(ColIssues)
+	if err != nil {
+		return err
+	}
+	field, ok := c.Fields.GetByName("status").(*core.SelectField)
+	if !ok {
+		return fmt.Errorf("%s.status is not a select field", ColIssues)
+	}
+	missing := false
+	for _, status := range issueStatuses {
+		if !slices.Contains(field.Values, status) {
+			field.Values = append(field.Values, status)
 			missing = true
 		}
 	}

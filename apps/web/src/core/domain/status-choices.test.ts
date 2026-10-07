@@ -8,7 +8,7 @@ describe('statusChoices', () => {
 	it('offers every status and marks the current one', () => {
 		const choices = statusChoices(anIssue('a', { status: 'in_progress' }))
 
-		expect(choices.map(choice => choice.status)).toEqual(['open', 'in_progress', 'blocked', 'done', 'cancelled'])
+		expect(choices.map(choice => choice.status)).toEqual(['open', 'in_progress', 'blocked', 'pending', 'done', 'cancelled'])
 		expect(choices.filter(choice => choice.current).map(choice => choice.status)).toEqual(['in_progress'])
 	})
 

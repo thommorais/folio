@@ -19,6 +19,7 @@ export const ISSUE_STATUS = {
 	OPEN: 'open',
 	IN_PROGRESS: 'in_progress',
 	BLOCKED: 'blocked',
+	PENDING: 'pending',
 	DONE: 'done',
 	CANCELLED: 'cancelled',
 } as const
@@ -27,6 +28,7 @@ export const ISSUE_STATUSES = [
 	ISSUE_STATUS.OPEN,
 	ISSUE_STATUS.IN_PROGRESS,
 	ISSUE_STATUS.BLOCKED,
+	ISSUE_STATUS.PENDING,
 	ISSUE_STATUS.DONE,
 	ISSUE_STATUS.CANCELLED,
 ] as const

@@ -58,6 +58,9 @@ func Register(app core.App) error {
 	if err := ensureEntryKinds(app); err != nil {
 		return fmt.Errorf("entry kinds: %w", err)
 	}
+	if err := ensureIssueStatuses(app); err != nil {
+		return fmt.Errorf("issue statuses: %w", err)
+	}
 	if err := ensureIssueResolution(app); err != nil {
 		return fmt.Errorf("issue resolution: %w", err)
 	}

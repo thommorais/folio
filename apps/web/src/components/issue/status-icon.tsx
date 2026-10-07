@@ -6,6 +6,7 @@ const TONE: Record<IssueStatus, string> = {
 	[ISSUE_STATUS.OPEN]: 'text-dim',
 	[ISSUE_STATUS.IN_PROGRESS]: 'text-amber-500',
 	[ISSUE_STATUS.BLOCKED]: 'text-destructive',
+	[ISSUE_STATUS.PENDING]: 'text-sky-500',
 	[ISSUE_STATUS.DONE]: 'text-indigo-500',
 	[ISSUE_STATUS.CANCELLED]: 'text-dimmer',
 }
@@ -27,6 +28,13 @@ const Glyph = ({ status }: { readonly status: IssueStatus }) => {
 					<circle cx='7' cy='7' r='5.5' stroke='currentColor' strokeWidth='1.5' />
 					<path d='M7 4.2v3.4' stroke='currentColor' strokeWidth='1.5' strokeLinecap='round' />
 					<circle cx='7' cy='9.8' r='0.85' fill='currentColor' />
+				</>
+			)
+		case ISSUE_STATUS.PENDING:
+			return (
+				<>
+					<circle cx='7' cy='7' r='5.5' stroke='currentColor' strokeWidth='1.5' />
+					<path d='M7 4v3.3l2 1.2' stroke='currentColor' strokeWidth='1.5' strokeLinecap='round' strokeLinejoin='round' />
 				</>
 			)
 		case ISSUE_STATUS.DONE:

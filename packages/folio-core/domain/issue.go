@@ -32,6 +32,7 @@ const (
 	IssueOpen       IssueStatus = "open"
 	IssueInProgress IssueStatus = "in_progress"
 	IssueBlocked    IssueStatus = "blocked"
+	IssuePending    IssueStatus = "pending"
 	IssueDone       IssueStatus = "done"
 	IssueCancelled  IssueStatus = "cancelled"
 )

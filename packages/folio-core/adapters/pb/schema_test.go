@@ -67,3 +67,32 @@ func TestEntriesAcceptTheResolutionKind(t *testing.T) {
 		t.Fatal("Register did not add the resolution kind to an existing collection")
 	}
 }
+
+func TestIssuesAcceptThePendingStatus(t *testing.T) {
+	s := setup(t)
+
+	c, err := s.app.FindCollectionByNameOrId(pb.ColIssues)
+	if err != nil {
+		t.Fatal(err)
+	}
+	field, ok := c.Fields.GetByName("status").(*core.SelectField)
+	if !ok {
+		t.Fatal("issues.status is not a select field")
+	}
+	field.Values = slices.DeleteFunc(field.Values, func(v string) bool { return v == "pending" })
+	if err := s.app.Save(c); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := pb.Register(s.app); err != nil {
+		t.Fatal(err)
+	}
+
+	c, err = s.app.FindCollectionByNameOrId(pb.ColIssues)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(c.Fields.GetByName("status").(*core.SelectField).Values, "pending") {
+		t.Fatal("Register did not add the pending status to an existing collection")
+	}
+}
