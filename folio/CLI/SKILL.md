@@ -301,7 +301,16 @@ and docs.
 ## Writing
 
 Every body you write (handoff, work log, resolution, journal) is read by a later
-agent. Write it terse: one fact per line, ids instead of restated titles.
+agent, and the web app shows it to people. Write it terse: one fact per line.
+
+Use ids or slugs when you talk to the CLI and titles when you talk to people.
+Prefer the id you hold; use the slug when that is what the user gave you, or
+when you hand the user a command to run, since a slug is what they can read and
+type (a slug needs a project selected). Call a record by its title or name in
+anything a person reads: your replies, and the bodies above. Put an id or slug
+in a body only where a later agent must pass it to a command. If you hold only
+an id, run `ticket get` or `brief` to learn the title before you mention the
+record.
 
 `update` is a patch: unset flags are left alone, and passing no field at all is
 an error rather than a no-op. `create` takes the title as a positional argument.
