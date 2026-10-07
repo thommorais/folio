@@ -38,6 +38,7 @@ type Entry struct {
 type EntryFilter struct {
 	Kind        EntryKind
 	IssueID     IssueID
+	LiveIssues  bool
 	PlanID      PlanID
 	Branch      string
 	ExternalRef string

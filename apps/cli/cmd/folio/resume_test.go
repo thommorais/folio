@@ -60,7 +60,7 @@ func TestResumeRendersWhatTheNextSessionNeeds(t *testing.T) {
 	if strings.Contains(out, "drift") {
 		t.Errorf("no drift on the same checkout:\n%s", out)
 	}
-	if !strings.HasSuffix(out, "stop: folio stop tk1 - (terse: state, next, traps)\n") {
+	if !strings.HasSuffix(out, "stop: folio stop tk1 - (only if work remains; terse: state, next, traps)\n") {
 		t.Errorf("want the stop command last:\n%s", out)
 	}
 	if strings.Index(out, "The spec.") < strings.Index(out, "docs") {
@@ -78,6 +78,22 @@ func TestResumeWithoutAHandoffSaysSo(t *testing.T) {
 
 	if !strings.Contains(out, "no handoff yet\n") || !strings.Contains(out, "recent logs\n  e1") {
 		t.Errorf("out:\n%s", out)
+	}
+}
+
+func TestResumeOffersStopOnlyWhileTheTicketIsOpen(t *testing.T) {
+	for _, status := range []string{"done", "cancelled"} {
+		t.Run(status, func(t *testing.T) {
+			out := captureStdout(t, func() error {
+				return renderResume(client.TicketResume{
+					Ticket: client.Ticket{ID: "tk1", Title: "Landing page", Status: status},
+				}, checkout{})
+			})
+
+			if strings.Contains(out, "folio stop") {
+				t.Errorf("a %s ticket has nothing to hand off:\n%s", status, out)
+			}
+		})
 	}
 }
 

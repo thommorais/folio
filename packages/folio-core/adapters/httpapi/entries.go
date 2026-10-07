@@ -17,6 +17,7 @@ func (h *Handler) listEntries(e *core.RequestEvent) error {
 	filter := domain.EntryFilter{
 		Kind:        domain.EntryKind(e.Request.URL.Query().Get("kind")),
 		IssueID:     domain.IssueID(e.Request.URL.Query().Get("issue_id")),
+		LiveIssues:  e.Request.URL.Query().Get("live") == "true",
 		PlanID:      domain.PlanID(e.Request.URL.Query().Get("plan_id")),
 		Branch:      e.Request.URL.Query().Get("branch"),
 		ExternalRef: e.Request.URL.Query().Get("external_ref"),

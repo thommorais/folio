@@ -24,6 +24,9 @@ func stopCommand() *cobra.Command {
 Refuses while the tree has uncommitted changes; commit first, or pass
 --allow-dirty to record the paths instead.
 
+Only for a ticket that stays open with work left. A finished ticket gets
+--status done, not a handoff.
+
 Write the note for the next session: state, next step, traps. Terse.`,
 		Example: `  folio stop $ID - <<'EOF'
   State: coverage widget renders, no entitlement lock yet.

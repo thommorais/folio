@@ -67,6 +67,10 @@ func (r *EntryRepository) List(ctx context.Context, project domain.ProjectID, f 
 	if f.IssueID != "" {
 		exprs = append(exprs, dbx.HashExp{"issue": string(f.IssueID)})
 	}
+	if f.LiveIssues {
+		exprs = append(exprs, dbx.NewExp("issue NOT IN (SELECT id FROM "+ColIssues+" WHERE status IN ({:done}, {:cancelled}))",
+			dbx.Params{"done": string(domain.IssueDone), "cancelled": string(domain.IssueCancelled)}))
+	}
 	if f.PlanID != "" {
 		exprs = append(exprs, dbx.HashExp{"plan": string(f.PlanID)})
 	}

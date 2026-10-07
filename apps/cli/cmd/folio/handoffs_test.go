@@ -84,6 +84,24 @@ func TestHandoffsFiltersByTicket(t *testing.T) {
 	}
 }
 
+func TestHandoffsSkipsFinishedTicketsUnlessAll(t *testing.T) {
+	queries := handoffsServer(t)
+
+	if _, err := runHandoffs(t, "-p", "geral"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runHandoffs(t, "-p", "geral", "--all"); err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains((*queries)[0], "live=true") {
+		t.Errorf("default query = %q, want live=true", (*queries)[0])
+	}
+	if strings.Contains((*queries)[1], "live=true") {
+		t.Errorf("--all query = %q, want no live filter", (*queries)[1])
+	}
+}
+
 func TestHandoffsRequiresAProject(t *testing.T) {
 	handoffsServer(t)
 	flagProject = ""

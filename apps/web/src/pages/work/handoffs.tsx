@@ -8,7 +8,7 @@ import { useIssues } from '_/app/use-issues'
 import { LoadError } from '_/components/load-error'
 import { MarkdownPreview } from '_/components/markdown/preview'
 import { ENTRY_KIND, type Entry } from '_/core/domain/entry'
-import type { Issue } from '_/core/domain/issue'
+import { isTerminal, type Issue } from '_/core/domain/issue'
 import { Status } from '_/lib/async-status'
 
 type Scope = {
@@ -72,18 +72,23 @@ export const Handoffs = ({ scope }: { readonly scope: Scope }) => {
 	const issues = useIssues(scope.slug)
 
 	if (handoffs.status === Status.Failed) return <LoadError message={handoffs.message} />
-	if (handoffs.status !== Status.Ready || handoffs.entries.length === 0) return null
+	if (handoffs.status !== Status.Ready) return null
 
 	const tickets = issues.status === Status.Ready ? issues.issues : []
+	const live = handoffs.entries.filter(entry => {
+		const ticket = tickets.find(issue => issue.id === entry.issueId)
+		return ticket === undefined || !isTerminal(ticket.status)
+	})
+	if (live.length === 0) return null
 
 	return (
 		<section className='space-y-2'>
 			<header className='flex items-baseline gap-2'>
 				<span className='text-dim text-xs tracking-widest uppercase'>Handoffs</span>
-				<span className='text-dimmer text-xs tabular-nums'>{handoffs.entries.length}</span>
+				<span className='text-dimmer text-xs tabular-nums'>{live.length}</span>
 			</header>
 			<ul className='border-border divide-border divide-y border'>
-				{handoffs.entries.map(entry => (
+				{live.map(entry => (
 					<Handoff key={entry.id} scope={scope} entry={entry} ticket={tickets.find(issue => issue.id === entry.issueId)} />
 				))}
 			</ul>

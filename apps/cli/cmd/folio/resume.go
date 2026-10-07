@@ -25,7 +25,8 @@ folio stop, work logs written after it, open children, live plans, doc
 pointers and the ticket body. Warns when the checkout
 differs from the one handed off.
 
-End the session with folio stop.`,
+End the session with folio stop only if the ticket stays open with work left.
+A finished ticket gets its status set, not a handoff.`,
 		Example: `  folio resume $ID
   folio resume landing-page -p geral --json`,
 		Args: cobra.ExactArgs(1),
@@ -119,7 +120,9 @@ func renderResume(r client.TicketResume, here checkout) error {
 		fmt.Println()
 		fmt.Println(strings.TrimRight(body, "\n"))
 	}
-	fmt.Printf("\nstop: folio stop %s - (terse: state, next, traps)\n", r.Ticket.ID)
+	if r.Ticket.Status != "done" && r.Ticket.Status != "cancelled" {
+		fmt.Printf("\nstop: folio stop %s - (only if work remains; terse: state, next, traps)\n", r.Ticket.ID)
+	}
 	return nil
 }
 

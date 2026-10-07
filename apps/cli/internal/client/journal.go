@@ -42,6 +42,7 @@ type LogInput struct {
 type JournalFilter struct {
 	Kind        string
 	TicketID    string
+	Live        bool
 	PlanID      string
 	Branch      string
 	ExternalRef string
@@ -72,6 +73,9 @@ func (f JournalFilter) query() string {
 		if value != "" {
 			params.Set(key, value)
 		}
+	}
+	if f.Live {
+		params.Set("live", "true")
 	}
 	if len(f.Tags) > 0 {
 		params.Set("tags", strings.Join(f.Tags, ","))

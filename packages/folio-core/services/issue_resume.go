@@ -29,13 +29,15 @@ func (s *IssueService) GetIssueResumeBySlug(ctx context.Context, actor ports.Act
 func (s *IssueService) resume(ctx context.Context, issue domain.Issue) (domain.IssueResume, error) {
 	out := domain.IssueResume{Issue: issue, Open: []domain.Issue{}, Plans: []domain.Plan{}}
 
-	handoffs, err := s.entries.List(ctx, issue.ProjectID, domain.EntryFilter{Kind: domain.EntryHandoff, IssueID: issue.ID, Limit: MaxPageSize})
-	if err != nil {
-		return domain.IssueResume{}, err
-	}
-	sortOldestFirst(handoffs)
-	if len(handoffs) > 0 {
-		out.Handoff = &handoffs[len(handoffs)-1]
+	if !issue.Status.IsTerminal() {
+		handoffs, err := s.entries.List(ctx, issue.ProjectID, domain.EntryFilter{Kind: domain.EntryHandoff, IssueID: issue.ID, Limit: MaxPageSize})
+		if err != nil {
+			return domain.IssueResume{}, err
+		}
+		sortOldestFirst(handoffs)
+		if len(handoffs) > 0 {
+			out.Handoff = &handoffs[len(handoffs)-1]
+		}
 	}
 
 	logs, err := s.entries.List(ctx, issue.ProjectID, domain.EntryFilter{Kind: domain.EntryLog, IssueID: issue.ID, Limit: MaxPageSize})

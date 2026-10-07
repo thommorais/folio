@@ -12,12 +12,14 @@ import (
 
 func handoffsCommand() *cobra.Command {
 	var filter client.JournalFilter
+	var all bool
 
 	cmd := &cobra.Command{
 		Use:   "handoffs",
 		Short: "List a project's handoffs, newest first",
 		Long: `Lists the handoffs written by folio stop. The TICKET column is the
-argument folio resume takes.`,
+argument folio resume takes. Handoffs of done or cancelled tickets are
+retired and hidden; --all lists them too.`,
 		Example: `  folio handoffs -p geral
   folio handoffs --ticket $ID`,
 		Args: cobra.NoArgs,
@@ -31,6 +33,7 @@ argument folio resume takes.`,
 				return err
 			}
 
+			filter.Live = !all
 			entries, err := folio.ListHandoffs(project, filter)
 			if err != nil {
 				return err
@@ -42,6 +45,7 @@ argument folio resume takes.`,
 
 	cmd.PersistentFlags().StringVarP(&flagProject, "project", "p", "", "project id or slug")
 	cmd.Flags().StringVar(&filter.TicketID, "ticket", "", "handoffs of this ticket")
+	cmd.Flags().BoolVar(&all, "all", false, "include handoffs of done or cancelled tickets")
 	cmd.Flags().IntVar(&filter.Limit, "limit", 0, "maximum rows")
 	cmd.Flags().IntVar(&filter.Offset, "offset", 0, "rows to skip")
 

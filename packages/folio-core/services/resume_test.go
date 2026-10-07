@@ -154,3 +154,30 @@ func TestResumeLeavesArchivedChildrenOut(t *testing.T) {
 		t.Errorf("open = %v, want only Coverage", resume.Open)
 	}
 }
+
+func TestResumeOfAFinishedTicketCarriesNoHandoff(t *testing.T) {
+	f := newEntryFixture(t)
+	ctx := t.Context()
+	work, err := f.issueSv.CreateIssue(ctx, f.owner, ports.CreateIssueInput{ProjectID: f.project, Kind: domain.IssueTicket, Title: "Landing page"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.entries.Create(ctx, domain.Entry{
+		ID: "handoff", Kind: domain.EntryHandoff, ProjectID: f.project, IssueID: work.ID, Body: "Next: coverage widget.", CreatedAt: testNow,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, status := range []domain.IssueStatus{domain.IssueDone, domain.IssueOpen} {
+		if _, err := f.issueSv.SetIssueStatus(ctx, f.owner, work.ID, status); err != nil {
+			t.Fatal(err)
+		}
+		resume, err := f.issueSv.GetIssueResume(ctx, f.owner, work.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := resume.Handoff != nil; got != (status == domain.IssueOpen) {
+			t.Errorf("status %s: handoff present = %v", status, got)
+		}
+	}
+}

@@ -112,8 +112,12 @@ An untagged ticket is findable only by title. Tag the tickets you create.
 
 ## Sessions on a ticket
 
-Open every session on a known ticket with `folio resume <ticket>` and end it
-with `folio stop <ticket> -`. Resume prints the latest handoff, the work logs
+Open every session on a known ticket with `folio resume <ticket>`. End it with
+`folio stop <ticket> -` only if the ticket stays open with work another session
+must pick up. A ticket you finished gets `--status done` and no handoff; never
+run `stop` on a done ticket. Setting a ticket done or cancelled retires its
+handoff: `resume` and `folio handoffs` skip it (`--all` lists them), and
+reopening the ticket brings it back. Resume prints the latest handoff, the work logs
 written since, the map's next steps, open children, live plans, doc pointers,
 then the body: the one read a session needs. A `drift:` line means the checkout
 differs from the handoff; check out the handed-off branch, or tell the user why
@@ -124,7 +128,8 @@ commit approved as the user's rules require, commit, rerun. `--allow-dirty`
 records the paths instead, for when the user chose to leave work uncommitted.
 
 The handoff note is the next session's whole briefing, so stop before context
-runs out. Write it terse, one fact per line:
+runs out. Closing several tickets in a row is not several sessions: set each
+status, write no handoffs. Write the note terse, one fact per line:
 
 ```bash
 folio stop <ticket> - <<'EOF'
