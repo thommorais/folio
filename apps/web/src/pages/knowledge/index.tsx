@@ -1,4 +1,4 @@
-import { Link, useNavigate, useSearch } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { Heading } from '@thom/ui/heading'
 import { useKnowledgeList } from '_/app/use-knowledge'
 import { Tags } from '_/components/issue/tag'
@@ -7,14 +7,13 @@ import { EmptyState } from '_/components/empty-state'
 import { StaggerItem } from '_/components/motion/stagger'
 import { Flash } from '_/components/motion/flash'
 import { Status } from '_/lib/async-status'
-import type { KnowledgeSearch } from '_/routes/_authenticated/knowledge'
+import { knowledgeFilters, useListFilters } from '_/routing/list-filters'
 import { LoadError } from '_/components/load-error'
 
 const dayMonth = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short' })
 
 export const KnowledgeList = () => {
-	const search = useSearch({ from: '/_authenticated/knowledge/' })
-	const navigate = useNavigate()
+	const [search, setFilter] = useListFilters(knowledgeFilters)
 	const state = useKnowledgeList(search.q ?? '')
 
 	const list = (() => {
@@ -68,7 +67,7 @@ export const KnowledgeList = () => {
 					term={search.q}
 					chips={[]}
 					onSearch={q => {
-						void navigate({ from: '/knowledge/', to: '.', search: (prev: KnowledgeSearch) => ({ ...prev, q }) })
+						setFilter({ q })
 					}}
 				/>
 				{list}

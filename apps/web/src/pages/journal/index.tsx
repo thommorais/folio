@@ -1,4 +1,4 @@
-import { Link, useParams, useSearch } from '@tanstack/react-router'
+import { Link, useParams } from '@tanstack/react-router'
 import { Badge } from '@thom/ui/badge'
 import { Tag } from '_/components/issue/tag'
 import { MarkdownPreview } from '_/components/markdown/preview'
@@ -12,12 +12,13 @@ import { ENTRY_KIND_LABELS } from './kind-labels'
 import { Status } from '_/lib/async-status'
 import { LoadError } from '_/components/load-error'
 import { ExternalRef } from '_/components/issue/external-ref'
+import { journalFilters, useListFilters } from '_/routing/list-filters'
 
 const dayMonth = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short' })
 
 const Journal = () => {
 	const { client, domain, slug } = useParams({ from: '/_authenticated/$client/$domain/$slug/journal/' })
-	const search = useSearch({ from: '/_authenticated/$client/$domain/$slug/journal/' })
+	const [search] = useListFilters(journalFilters)
 	const state = useEntries(slug, {
 		// Without a selection the list is both kinds, never the ticket work logs.
 		kinds: search.kinds ?? ADDRESSABLE_KINDS,

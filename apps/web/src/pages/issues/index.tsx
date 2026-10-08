@@ -1,4 +1,4 @@
-import { Link, useParams, useSearch } from '@tanstack/react-router';
+import { Link, useParams } from '@tanstack/react-router';
 import { cn } from '@thom/libs/cn';
 import { Badge } from '@thom/ui/badge';
 import { useIssues } from '_/app/use-issues';
@@ -6,24 +6,15 @@ import { MarkdownPreview } from '_/components/markdown/preview';
 import { ISSUE_LINE_INSET, IssueLine } from '_/components/issue/issue-line';
 import { StaggerItem } from '_/components/motion/stagger';
 import { Flash } from '_/components/motion/flash';
-import { isTerminal, ISSUE_KIND, type Issue, type IssueStatus, type Priority } from '_/core/domain/issue';
+import { isTerminal, ISSUE_KIND, type Issue, type IssueStatus } from '_/core/domain/issue';
 import { buildIssueTree, type IssueRow } from '_/core/domain/issue-tree';
-import type { IssueSortField, Sort } from '_/core/ports/sort';
 import { Status } from '_/lib/async-status';
+import { ticketsFilters, useListFilters } from '_/routing/list-filters';
 import { useScope } from '_/routing/use-scope';
 import { EmptyState } from '_/components/empty-state';
 import { IssueFilters } from './issue-filters';
 import { LoadError } from '_/components/load-error';
 import { ExternalRef } from '_/components/issue/external-ref';
-
-type IssuesSearch = {
-	readonly statuses?: readonly IssueStatus[]
-	readonly priority?: Priority
-	readonly tags?: readonly string[]
-	readonly q?: string
-	readonly archived?: true
-	readonly sort?: Sort<IssueSortField>
-}
 
 const INDENT = 22
 // Vertical center of a nested row's title line, where the connector meets it.
@@ -138,7 +129,7 @@ type IssuesProps = {
 
 const Issues = ({ emptyLabel, defaultStatuses }: IssuesProps) => {
 	const { slug } = useParams({ strict: false }) as { readonly slug: string }
-	const search = useSearch({ strict: false }) as IssuesSearch
+	const [search] = useListFilters(ticketsFilters)
 	const statuses = search.archived ? search.statuses : (search.statuses ?? defaultStatuses)
 
 	const state = useIssues(slug, {

@@ -1,4 +1,3 @@
-import { useNavigate, useSearch } from '@tanstack/react-router'
 import { DEFAULT_ISSUE_STATUSES, ISSUE_STATUSES, PRIORITIES, type IssueStatus, type Priority } from '_/core/domain/issue'
 import { defaultChip } from '_/components/list/default-chip'
 import { WORK_SORT_FIELDS, type WorkSortField } from '_/core/ports/sort'
@@ -6,7 +5,7 @@ import { chipPerValue, ActiveFilter, FilterBar, FilterCheckboxItem, FilterMenuIt
 import { SortMenu } from '_/components/list/sort-menu'
 import { ISSUE_STATUS_LABELS } from '_/pages/issues/status-labels'
 import { CONTEXT_TAGS, KIND_TAGS } from '_/pages/issues/tag-vocabulary'
-import type { WorkSearch } from '_/routes/_authenticated/$client/$domain/$slug/work'
+import { useListFilters, workFilters } from '_/routing/list-filters'
 
 const SORT_LABELS: Record<WorkSortField, string> = {
 	title: 'Title',
@@ -16,16 +15,7 @@ const SORT_LABELS: Record<WorkSortField, string> = {
 }
 
 const WorkFilters = () => {
-	const search = useSearch({ from: '/_authenticated/$client/$domain/$slug/work' })
-	const navigate = useNavigate()
-
-	const setFilter = (patch: Partial<WorkSearch>) => {
-		void navigate({
-			from: '/$client/$domain/$slug/work',
-			to: '.',
-			search: (prev: WorkSearch) => ({ ...prev, ...patch }),
-		})
-	}
+	const [search, setFilter] = useListFilters(workFilters)
 
 	const chips: ActiveFilter[] = []
 

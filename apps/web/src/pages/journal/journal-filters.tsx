@@ -1,4 +1,4 @@
-import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { useParams } from '@tanstack/react-router';
 import { DropdownMenuItem } from '@thom/ui/dropdown-menu';
 import { useIssues } from '_/app/use-issues';
 import { ActiveFilter, FilterBar, FilterCheckboxItem, FilterMenuItem, toggle, FILTER_KEY } from '_/components/list/filter-bar';
@@ -7,7 +7,7 @@ import { ADDRESSABLE_KINDS, type AddressableKind } from '_/core/domain/entry';
 import { ENTRY_SORT_FIELDS, type EntrySortField } from '_/core/ports/sort';
 import { Status } from '_/lib/async-status';
 import { CONTEXT_TAGS, KIND_TAGS } from '_/pages/issues/tag-vocabulary';
-import type { JournalSearch } from '_/routes/_authenticated/$client/$domain/$slug/journal';
+import { journalFilters, useListFilters } from '_/routing/list-filters';
 import { ENTRY_KIND_LABELS } from './kind-labels';
 import { ISSUE_KIND } from '_/core/domain/issue';
 
@@ -20,17 +20,8 @@ const SORT_LABELS: Record<EntrySortField, string> = {
 
 const JournalFilters = () => {
 	const { slug } = useParams({ from: '/_authenticated/$client/$domain/$slug/journal/' })
-	const search = useSearch({ from: '/_authenticated/$client/$domain/$slug/journal/' })
-	const navigate = useNavigate()
+	const [search, setFilter] = useListFilters(journalFilters)
 	const tickets = useIssues(slug, { kind: ISSUE_KIND.TICKET })
-
-	const setFilter = (patch: Partial<JournalSearch>) => {
-		void navigate({
-			from: '/$client/$domain/$slug/journal/',
-			to: '.',
-			search: (prev: JournalSearch) => ({ ...prev, ...patch }),
-		})
-	}
 
 	const ticketTitle = (id: string): string =>
 		tickets.status === Status.Ready ? (tickets.issues.find(entry => entry.id === id)?.title ?? id) : id

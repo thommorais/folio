@@ -1,4 +1,4 @@
-import { Link, useParams, useSearch } from '@tanstack/react-router'
+import { Link, useParams } from '@tanstack/react-router'
 import { cn } from '@thom/libs/cn'
 import { Tag } from '_/components/issue/tag'
 import { StaggerItem } from '_/components/motion/stagger'
@@ -13,6 +13,7 @@ import { groupPlans } from '_/core/domain/grouping'
 import { DEFAULT_PLAN_STATUSES, PLAN_STATUS, type Plan } from '_/core/domain/plan'
 import { PlanFilters } from './plan-filters'
 import { PLAN_STATUS_LABELS } from './status-labels'
+import { plansFilters, useListFilters } from '_/routing/list-filters'
 import { useScope } from '_/routing/use-scope'
 import { Status } from '_/lib/async-status'
 import { LoadError } from '_/components/load-error'
@@ -48,7 +49,7 @@ const Row = ({ plan, project }: { readonly plan: Plan; readonly project: string 
 
 const Plans = () => {
 	const { slug } = useParams({ from: '/_authenticated/$client/$domain/$slug/plans/' })
-	const search = useSearch({ from: '/_authenticated/$client/$domain/$slug/plans/' })
+	const [search] = useListFilters(plansFilters)
 
 	const state = usePlans(slug, {
 		ticketId: search.ticket,

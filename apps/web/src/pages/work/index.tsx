@@ -1,9 +1,10 @@
-import { useParams, useSearch } from '@tanstack/react-router';
+import { useParams } from '@tanstack/react-router';
 import { useIssues } from '_/app/use-issues';
 import { IssueLine } from '_/components/issue/issue-line';
 import { DEFAULT_ISSUE_STATUSES, ISSUE_KIND, type Issue } from '_/core/domain/issue';
 import { isTopLevel } from '_/core/domain/top-level';
 import { Status } from '_/lib/async-status';
+import { useListFilters, workFilters } from '_/routing/list-filters';
 import { useScope } from '_/routing/use-scope';
 import { Handoffs } from './handoffs';
 import { LastLog } from './last-log';
@@ -27,7 +28,7 @@ const issueItem = (scope: Scope, issue: Issue): WorkItem => ({
 const Work = () => {
 	const { slug } = useParams({ from: '/_authenticated/$client/$domain/$slug/work' })
 	const { client, domain } = useScope()
-	const search = useSearch({ from: '/_authenticated/$client/$domain/$slug/work' })
+	const [search] = useListFilters(workFilters)
 
 	const scope: Scope = { client, domain, slug }
 	const term = search.q

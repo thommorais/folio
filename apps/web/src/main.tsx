@@ -5,20 +5,14 @@ import { createRouter, RouterProvider } from '@tanstack/react-router'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { routeTree } from './routeTree.gen'
-import { listMemory } from './adapters/browser/list-memory'
+import { isRememberedList, rememberFilters } from './routing/list-filters'
+import { stringifySearch } from './routing/stringify-search'
 
-const router = createRouter({ routeTree })
-
-const LISTS: ReadonlySet<string> = new Set([
-	'/_authenticated/$client/$domain/$slug/tickets/',
-	'/_authenticated/$client/$domain/$slug/plans/',
-	'/_authenticated/$client/$domain/$slug/journal/',
-	'/_authenticated/$client/$domain/$slug/work',
-])
+const router = createRouter({ routeTree, stringifySearch })
 
 router.subscribe('onResolved', () => {
 	const leaf = router.state.matches.at(-1)
-	if (leaf && LISTS.has(leaf.routeId)) listMemory.remember(leaf.routeId, leaf.search as Record<string, unknown>)
+	if (leaf && isRememberedList(leaf.routeId)) rememberFilters(leaf.routeId, leaf.search as Record<string, unknown>)
 })
 
 declare module '@tanstack/react-router' {

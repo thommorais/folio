@@ -1,6 +1,6 @@
 const STORAGE_KEY = 'folio.list-filters'
 
-const REMEMBERED = ['statuses', 'planStatuses', 'priority', 'tags', 'kinds', 'types', 'sort'] as const
+const REMEMBERED = ['statuses', 'priority', 'tags', 'kinds', 'sort'] as const
 
 type Search = Record<string, unknown>
 
