@@ -1,5 +1,5 @@
 import type { Client, ListResult, RecordEvent, RequestOptions } from '../client'
-import type { Connection } from '../realtime/connection'
+import type { Reconnects } from '../realtime/connection'
 
 type Row = { readonly id: string; readonly title: string }
 
@@ -67,7 +67,7 @@ const createFakeClient = () => {
 		}),
 	}
 
-	const connection: Connection = {
+	const connection: Reconnects = {
 		onReconnect: listener => {
 			reconnectListeners.add(listener)
 

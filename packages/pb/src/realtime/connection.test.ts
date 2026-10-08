@@ -15,6 +15,40 @@ const fakeRealtime = () => {
 }
 
 describe('a connection', () => {
+	it('tells onConnect listeners about every connect, the first included', () => {
+		const realtime = fakeRealtime()
+		const listener = vi.fn()
+		createConnection(realtime).onConnect(listener)
+
+		realtime.connect()
+		realtime.connect()
+
+		expect(listener).toHaveBeenCalledTimes(2)
+	})
+
+	it('tells onConnect listeners before reconnect listeners', () => {
+		const realtime = fakeRealtime()
+		const order: string[] = []
+		const connection = createConnection(realtime)
+		connection.onReconnect(() => order.push('reconnect'))
+		connection.onConnect(() => order.push('connect'))
+
+		realtime.connect()
+		realtime.connect()
+
+		expect(order).toEqual(['connect', 'connect', 'reconnect'])
+	})
+
+	it('stops telling an onConnect listener once it is removed', () => {
+		const realtime = fakeRealtime()
+		const listener = vi.fn()
+		createConnection(realtime).onConnect(listener)()
+
+		realtime.connect()
+
+		expect(listener).not.toHaveBeenCalled()
+	})
+
 	it('listens for the connect event', () => {
 		const realtime = fakeRealtime()
 

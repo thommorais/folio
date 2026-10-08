@@ -3,7 +3,7 @@ import { useCallback, useEffect, useEffectEvent, useId, useMemo, useState } from
 import type { Client, RecordEvent, RequestOptions } from '../client'
 import type { AnyFilter } from '../filter-builder'
 import { create } from '../store'
-import type { Connection } from './connection'
+import type { Reconnects } from './connection'
 import {
 	type Action,
 	type Entity,
@@ -20,7 +20,7 @@ type LiveSource<TRecord, TEntity extends Entity> = {
 	readonly client: Client<TRecord>
 	readonly collection: string
 	readonly map: (record: TRecord) => TEntity
-	readonly connection: Connection
+	readonly connection: Reconnects
 	readonly expand?: string
 }
 
@@ -104,9 +104,9 @@ const useLiveCollection = <TRecord, TEntity extends Entity>(
 
 		dispatch({ type: 'requested', key: JSON.stringify([scope, page]), token })
 
-		void tryCatch(client.collection(collection).getList(page, perPage, listOptions(query, sort, expand, requestKey))).then(
-			result => onLoaded(token, result),
-		)
+		void tryCatch(
+			client.collection(collection).getList(page, perPage, listOptions(query, sort, expand, requestKey)),
+		).then(result => onLoaded(token, result))
 	})
 
 	useEffect(
