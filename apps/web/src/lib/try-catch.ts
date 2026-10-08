@@ -4,7 +4,7 @@ type ANYTHING = any
 /**
  * Represents a successful result with data
  */
-export type Success<T> = {
+type Success<T> = {
 	data: T
 	error: null
 	isSuccess: true
@@ -13,7 +13,7 @@ export type Success<T> = {
 /**
  * Represents a failed result with error
  */
-export type Failure<E> = {
+type Failure<E> = {
 	data: null
 	error: E
 	isSuccess: false
@@ -22,7 +22,7 @@ export type Failure<E> = {
 /**
  * Union type representing either success or failure
  */
-export type Result<T, E = Error> = Success<T> | Failure<E>
+type Result<T, E = Error> = Success<T> | Failure<E>
 
 /**
  * Standard HTTP status code messages
@@ -45,63 +45,57 @@ const HTTP_STATUS_MESSAGES: Record<number, string> = {
 /**
  * Creates a success result
  */
-export function success<T>(data: T): Success<T> {
-	return { data, error: null, isSuccess: true }
-}
+const success = <T>(data: T): Success<T> => ({ data, error: null, isSuccess: true })
+
+const statusOf = (source: ANYTHING): number | undefined => source?.response?.status || source?.status
+
+const messageFor = (message: string | undefined, statusCode: number): string =>
+	message || HTTP_STATUS_MESSAGES[statusCode] || 'Unknown Error'
+
+const failed = <E>(error: E): Failure<E> => ({ data: null, error, isSuccess: false })
 
 /**
  * Creates a failure result
  */
-export function failure<E extends ErrorResponse>(error: E | unknown): Failure<E> {
+const failure = <E extends ErrorResponse>(error: E | unknown): Failure<E> => {
 	if (error instanceof Error) {
-		const originalError = error as ANYTHING
-		const statusCode = originalError?.response?.status || originalError?.status || 500
+		const statusCode = statusOf(error) || 500
+
 		// The thrown message wins: falling back to the status text first turned
 		// every non-HTTP error into "Internal Server Error".
-		const defaultMessage = error.message || HTTP_STATUS_MESSAGES[statusCode] || 'Unknown Error'
-
-		return {
-			data: null,
-			error: {
-				code: statusCode,
-				message: defaultMessage,
-				originalError: error,
-				stack: error.stack || new Error().stack,
-			} as unknown as E,
-			isSuccess: false,
-		}
+		return failed({
+			code: statusCode,
+			message: messageFor(error.message, statusCode),
+			originalError: error,
+			stack: error.stack || new Error().stack,
+		} as unknown as E)
 	}
 
 	if (typeof error === 'object' && error !== null) {
-		const customError = error as E
-		const originalError = customError.originalError as ANYTHING
-		const errorStack = new Error().stack
-		const statusCode = customError.code || originalError?.response?.status || originalError?.status || 500
+		const given = error as E
+		const statusCode = given.code || statusOf(given.originalError) || 500
 
-		customError.code = statusCode
-		customError.message = customError.message || HTTP_STATUS_MESSAGES[statusCode] || 'Unknown Error'
-		customError.stack = errorStack
-		customError.originalError = customError.originalError || error
-		return { data: null, error: customError, isSuccess: false }
+		return failed({
+			...given,
+			code: statusCode,
+			message: messageFor(given.message, statusCode),
+			stack: new Error().stack,
+			originalError: given.originalError || given,
+		})
 	}
 
-	const errorStack = new Error().stack
-	return {
-		data: null,
-		error: {
-			code: 500,
-			message: HTTP_STATUS_MESSAGES[500] || String(error),
-			originalError: error,
-			stack: errorStack,
-		} as unknown as E,
-		isSuccess: false,
-	}
+	return failed({
+		code: 500,
+		message: HTTP_STATUS_MESSAGES[500] || String(error),
+		originalError: error,
+		stack: new Error().stack,
+	} as unknown as E)
 }
 
 /**
  * Standard API error interface
  */
-export interface ErrorResponse {
+interface ErrorResponse {
 	code?: number
 	message: string
 	stack?: string
@@ -123,10 +117,9 @@ export interface ErrorResponse {
  * console.log('User:', result.data);
  * ```
  */
-export async function tryCatch<T, E extends ErrorResponse>(promise: Promise<T>): Promise<Result<T, E>> {
+const tryCatch = async <T, E extends ErrorResponse>(promise: Promise<T>): Promise<Result<T, E>> => {
 	try {
-		const data = await promise
-		return success(data)
+		return success(await promise)
 	} catch (error) {
 		return failure<E>(error)
 	}
@@ -135,22 +128,14 @@ export async function tryCatch<T, E extends ErrorResponse>(promise: Promise<T>):
 /**
  * Maps a successful Result to a new Result
  */
-export function map<T, U, E extends ErrorResponse>(result: Result<T, E>, fn: (value: T) => U): Result<U, E> {
-	if (!result.isSuccess) {
-		return failure<E>(result.error)
-	}
-	return success(fn(result.data))
-}
+const map = <T, U, E extends ErrorResponse>(result: Result<T, E>, fn: (value: T) => U): Result<U, E> =>
+	result.isSuccess ? success(fn(result.data)) : failure<E>(result.error)
 
 /**
  * Chains multiple Results together
  */
-export function flatMap<T, U, E extends ErrorResponse>(
-	result: Result<T, E>,
-	fn: (value: T) => Result<U, E>,
-): Result<U, E> {
-	if (!result.isSuccess) {
-		return failure<E>(result.error)
-	}
-	return fn(result.data)
-}
+const flatMap = <T, U, E extends ErrorResponse>(result: Result<T, E>, fn: (value: T) => Result<U, E>): Result<U, E> =>
+	result.isSuccess ? fn(result.data) : failure<E>(result.error)
+
+export { failure, flatMap, map, success, tryCatch }
+export type { ErrorResponse, Failure, Result, Success }
