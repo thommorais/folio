@@ -52,7 +52,7 @@ const compile = (gl: WebGL2RenderingContext, type: number, source: string) => {
 }
 
 const styles = tv({
-	base: 'pointer-events-none fixed top-0 right-0 z-0 aspect-square h-[75dvh]',
+	base: 'pointer-events-none fixed -top-[4dvh] -right-[4dvw] z-0 aspect-square h-[80dvh]',
 })
 
 
@@ -91,7 +91,7 @@ const BgArt = ({ circles = 83, noise = 0.205, seed = 1, className, ...props }: B
 		const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 		const draw = (now = 0) => {
-			const dpr = window.devicePixelRatio || 1
+			const dpr = 1
 			const width = Math.max(1, Math.round(canvas.clientWidth * dpr))
 			const height = Math.max(1, Math.round(canvas.clientHeight * dpr))
 			if (canvas.width !== width || canvas.height !== height) {
