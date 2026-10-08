@@ -4,7 +4,6 @@ import { domainId as toDomainId } from '_/core/domain/domain'
 import { userId as toUserId } from '_/core/domain/project'
 import type { DomainFilter, DomainsPort } from '_/core/ports/domains'
 import type { Unsubscribe } from '_/core/ports/subscription'
-import type { ActionEvent } from '_/types'
 import { err, ok, type Result } from '_/lib/result'
 import { tryCatch } from '_/lib/try-catch'
 import {
@@ -36,8 +35,6 @@ type DomainColumns = {
 }
 
 const MEMBER_EXPAND = 'journ_members_via_domain.user,client'
-
-const message = (error: unknown): string => (error instanceof Error ? error.message : 'Unknown error')
 
 const toMember = (record: MemberRecord): Member => ({
 	userId: toUserId(record.user),
@@ -104,24 +101,6 @@ const createDomainsAdapter = (): DomainsPort => {
 			return error
 				? err(new Error(`Failed to load domain ${clientRef}/${ref}: ${error.message}`, { cause: error }))
 				: ok(toDomain(data))
-		},
-
-		subscribeToList: async (update, filter: DomainFilter = {}): Promise<Result<Unsubscribe>> => {
-			const { expr, params } = columns(filter)
-
-			try {
-				const unsubscribe = await domains().subscribe<DomainRecord>(
-					'*',
-					event => {
-						update(toDomain(event.record), event.action as ActionEvent)
-					},
-					{ filter: client.filter(expr, params), expand: MEMBER_EXPAND },
-				)
-
-				return ok(unsubscribe)
-			} catch (error) {
-				return err(new Error(`Failed to subscribe to domains: ${message(error)}`))
-			}
 		},
 
 		subscribeToRecord: async (id, onChange, onGone): Promise<Result<Unsubscribe>> =>

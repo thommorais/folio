@@ -2,7 +2,6 @@ import type { Client } from '_/core/domain/client'
 import { clientId as toClientId } from '_/core/domain/client'
 import type { ClientFilter, ClientsPort } from '_/core/ports/clients'
 import type { Unsubscribe } from '_/core/ports/subscription'
-import type { ActionEvent } from '_/types'
 import { err, ok, type Result } from '_/lib/result'
 import { tryCatch } from '_/lib/try-catch'
 import { Collections, type JournClientsResponse } from '_/pocketbase-types'
@@ -18,8 +17,6 @@ type ClientColumns = {
 	created: Date
 	updated: Date
 }
-
-const message = (error: unknown): string => (error instanceof Error ? error.message : 'Unknown error')
 
 const columns = (filter: ClientFilter) =>
 	filterFor<ClientColumns>()([{ field: 'name', comparator: 'contains', value: filter.search }])
@@ -69,24 +66,6 @@ const createClientsAdapter = (): ClientsPort => {
 			return error
 				? err(new Error(`Failed to load client ${ref}: ${error.message}`, { cause: error }))
 				: ok(toClient(data))
-		},
-
-		subscribeToList: async (update, filter: ClientFilter = {}): Promise<Result<Unsubscribe>> => {
-			const { expr, params } = columns(filter)
-
-			try {
-				const unsubscribe = await clients().subscribe<JournClientsResponse>(
-					'*',
-					event => {
-						update(toClient(event.record), event.action as ActionEvent)
-					},
-					{ filter: client.filter(expr, params) },
-				)
-
-				return ok(unsubscribe)
-			} catch (error) {
-				return err(new Error(`Failed to subscribe to clients: ${message(error)}`))
-			}
 		},
 
 		subscribeToRecord: async (id, onChange, onGone): Promise<Result<Unsubscribe>> =>

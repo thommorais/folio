@@ -1,41 +1,48 @@
-import { act, renderHook, waitFor } from '@testing-library/react'
+import { renderHook, waitFor } from '@testing-library/react'
 import type { Issue } from '_/core/domain/issue'
-import type { ConnectionPort } from '_/core/ports/connection'
 import type { IssuesPort } from '_/core/ports/issues'
-import type { Unsubscribe } from '_/core/ports/subscription'
 import { Status } from '_/lib/async-status'
 import { ok } from '_/lib/result'
+import { signalOf } from '_/test/signal'
 import { anIssue } from '_/test/records'
-import type { ActionEvent } from '_/types'
 import { describe, expect, it, vi } from 'vitest'
-import { ContainerProvider, type Container } from './container'
+import { type Container, ContainerProvider } from './container'
 import { useIssues } from './use-issues'
 
 vi.mock('_/routing/use-scope', () => ({ useScope: () => ({ client: 'acme', domain: 'web' }) }))
 
-const connection: ConnectionPort = { onReconnect: () => () => {}, retry: () => {}, onStatusChange: () => () => {} }
-
-const setup = (rows: Issue[]) => {
-	let push: (issue: Issue, action: ActionEvent) => void = () => {}
+const setup = (initial: Issue[]) => {
+	let rows = initial
 	const listed: string[] = []
+	const changes = signalOf<{ project: string }>()
+	const links = signalOf()
+	const options = vi.spyOn(changes.signal, 'options')
 
 	const issues = {
 		list: async (project: string) => {
 			listed.push(project)
 			return ok(rows as readonly Issue[])
 		},
-		subscribeToList: async (_project: string, update: (issue: Issue, action: ActionEvent) => void) => {
-			push = update
-			return ok((async () => {}) as Unsubscribe)
-		},
 	} as unknown as IssuesPort
 
-	const container = { issues, connection } as unknown as Container
+	const container = {
+		issues,
+		live: { issues: { issues: changes.signal, links: links.signal } },
+	} as unknown as Container
 	const wrapper = ({ children }: { readonly children: React.ReactNode }) => (
 		<ContainerProvider container={container}>{children}</ContainerProvider>
 	)
 
-	return { wrapper, listed, push: (issue: Issue, action: ActionEvent) => act(() => push(issue, action)) }
+	return {
+		wrapper,
+		listed,
+		options,
+		changeIssues: changes.change,
+		changeLinks: links.change,
+		serve: (next: Issue[]) => {
+			rows = next
+		},
+	}
 }
 
 const ids = (state: ReturnType<typeof useIssues>) => (state.status === Status.Ready ? state.issues.map(row => row.id) : [])
@@ -50,6 +57,16 @@ describe('useIssues', () => {
 		expect([...new Set(io.listed)]).toEqual(['acme/web/p1'])
 	})
 
+	it('watches the same project and filter it lists', async () => {
+		const io = setup([])
+
+		renderHook(() => useIssues('p1', { archived: true }), { wrapper: io.wrapper })
+
+		await waitFor(() =>
+			expect(io.options).toHaveBeenCalledWith({ project: 'acme/web/p1', filter: { archived: true } }),
+		)
+	})
+
 	it('orders priority by rank, not by the stored text', async () => {
 		const io = setup([anIssue('m', { priority: 'medium' }), anIssue('h', { priority: 'high' }), anIssue('l', { priority: 'low' })])
 
@@ -60,27 +77,38 @@ describe('useIssues', () => {
 		await waitFor(() => expect(ids(result.current)).toEqual(['h', 'm', 'l']))
 	})
 
-	it('places a live insert where the sort puts it', async () => {
+	it('reads again when an issue changes and places it where the sort puts it', async () => {
 		const io = setup([anIssue('old', { createdAt: new Date(2026, 0, 1) })])
 
 		const { result } = renderHook(() => useIssues('p1'), { wrapper: io.wrapper })
 		await waitFor(() => expect(ids(result.current)).toEqual(['old']))
 
-		await io.push(anIssue('new', { createdAt: new Date(2026, 0, 2) }), 'create')
+		io.serve([anIssue('old', { createdAt: new Date(2026, 0, 1) }), anIssue('new', { createdAt: new Date(2026, 0, 2) })])
+		await io.changeIssues()
 
-		expect(ids(result.current)).toEqual(['new', 'old'])
+		await waitFor(() => expect(ids(result.current)).toEqual(['new', 'old']))
 	})
 
-	it('moves a row when a live update changes its sort key', async () => {
-		const io = setup([anIssue('a', { priority: 'high' }), anIssue('b', { priority: 'medium' })])
+	it('reads again when a link changes, since a link touches no issue record', async () => {
+		const io = setup([anIssue('a'), anIssue('b')])
 
-		const { result } = renderHook(() => useIssues('p1', { sort: { field: 'priority', direction: 'desc' } }), {
-			wrapper: io.wrapper,
-		})
+		const { result } = renderHook(() => useIssues('p1'), { wrapper: io.wrapper })
 		await waitFor(() => expect(ids(result.current)).toEqual(['a', 'b']))
 
-		await io.push(anIssue('b', { priority: 'high', createdAt: new Date(2026, 0, 2) }), 'update')
+		io.serve([anIssue('a', { parentId: undefined }), anIssue('b'), anIssue('c')])
+		await io.changeLinks()
 
-		expect(ids(result.current)).toEqual(['b', 'a'])
+		await waitFor(() => expect(ids(result.current)).toHaveLength(3))
+	})
+
+	it('does not drop back to loading while it reads again', async () => {
+		const io = setup([anIssue('a')])
+
+		const { result } = renderHook(() => useIssues('p1'), { wrapper: io.wrapper })
+		await waitFor(() => expect(ids(result.current)).toEqual(['a']))
+
+		await io.changeIssues()
+
+		expect(result.current.status).toBe(Status.Ready)
 	})
 })

@@ -9,7 +9,6 @@ import type { EntriesPort, EntryFilter } from '_/core/ports/entries'
 import { err, ok, type Result } from '_/lib/result'
 import { tryCatch } from '_/lib/try-catch'
 import { Collections, type JournEntriesResponse } from '_/pocketbase-types'
-import type { ActionEvent } from '_/types'
 import { getPocketBaseClient } from './client'
 import { keyed } from './request-key'
 import { subscribeToRecord as subscribe } from './subscribe-to-record'
@@ -36,8 +35,6 @@ type EntryColumns = {
 	created: Date
 	updated: Date
 }
-
-const message = (error: unknown): string => (error instanceof Error ? error.message : 'Unknown error')
 
 const toEntry = (record: EntryRecord): Entry => ({
 	id: toEntryId(record.id),
@@ -91,7 +88,7 @@ const matchesTags = (entry: Entry, tags: readonly string[] | undefined): boolean
 	return tags.every(tag => have.has(tag.toLowerCase()))
 }
 
-export const createEntriesAdapter = (): EntriesPort => {
+const createEntriesAdapter = (): EntriesPort => {
 	const client = getPocketBaseClient()
 	const collection = () => client.collection(Collections.JournEntries)
 
@@ -164,26 +161,6 @@ export const createEntriesAdapter = (): EntriesPort => {
 				: ok(hydrated.data)
 		},
 
-		subscribeToList: async (project, update, filter = {}): Promise<Result<Unsubscribe>> => {
-			const { expr, params } = columns(project, filter)
-
-			try {
-				const unsubscribe = await collection().subscribe<EntryRecord>(
-					'*',
-					event => {
-						void withTagsOne(toEntry(event.record)).then(entry => {
-							update(entry, event.action as ActionEvent)
-						})
-					},
-					{ filter: client.filter(expr, params) },
-				)
-
-				return ok(unsubscribe)
-			} catch (error) {
-				return err(new Error(`Failed to subscribe to entries: ${message(error)}`))
-			}
-		},
-
 		subscribeToRecord: async (_project, id, onChange, onGone): Promise<Result<Unsubscribe>> =>
 			subscribe(
 				collection(),
@@ -197,3 +174,5 @@ export const createEntriesAdapter = (): EntriesPort => {
 			),
 	}
 }
+
+export { columns, createEntriesAdapter }

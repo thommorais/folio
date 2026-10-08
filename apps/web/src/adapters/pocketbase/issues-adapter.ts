@@ -11,8 +11,7 @@ import type { Unsubscribe } from '_/core/ports/subscription'
 import type { IssueFilter, IssuesPort } from '_/core/ports/issues'
 import { err, ok, type Result } from '_/lib/result'
 import { tryCatch } from '_/lib/try-catch'
-import { Collections, type JournIssueLinksRecord, type JournIssuesResponse } from '_/pocketbase-types'
-import type { ActionEvent } from '_/types'
+import { Collections, type JournIssuesResponse } from '_/pocketbase-types'
 import { getPocketBaseClient } from './client'
 import { keyed } from './request-key'
 import { subscribeToRecord as subscribe } from './subscribe-to-record'
@@ -39,8 +38,6 @@ type IssueColumns = {
 	created: Date
 	updated: Date
 }
-
-const message = (error: unknown): string => (error instanceof Error ? error.message : 'Unknown error')
 
 const createdSchema = z.object({ slug: z.string() })
 
@@ -113,7 +110,7 @@ const columns = (project: string, filter: IssueFilter) =>
 		{ field: 'archived', comparator: 'eq', value: filter.archived === true },
 	])
 
-export const createIssuesAdapter = (): IssuesPort => {
+const createIssuesAdapter = (): IssuesPort => {
 	const client = getPocketBaseClient()
 	const collection = () => client.collection(Collections.JournIssues)
 
@@ -203,59 +200,6 @@ export const createIssuesAdapter = (): IssuesPort => {
 			return parsed.success ? ok({ slug: parsed.data.slug }) : err(new Error('The server sent an unexpected answer.'))
 		},
 
-		subscribeToList: async (project, update, filter = {}): Promise<Result<Unsubscribe>> => {
-			const { expr, params } = columns(project, filter)
-
-			// A link is a row in its own collection, so reparenting a ticket or
-			// adding a blocker touches no issue record and raises no event here.
-			// Both ends are re-read instead, which is what carries the new
-			// parentId, dependsOn and relatedTo back to the list. The read is
-			// filtered by the same query the list uses, so a link in another
-			// project or of another kind resolves to nothing and is dropped.
-			const refresh = (id: string) => {
-				const scoped = filterFor<IssueColumns & { id: string }>()([
-					{ field: 'id', comparator: 'eq', value: id },
-					...projectClauses(project),
-					{ field: 'kind', comparator: 'eq', value: filter.kind },
-					{ field: 'archived', comparator: 'eq', value: filter.archived === true },
-				])
-
-				void collection()
-					.getFirstListItem<IssueRecord>(client.filter(scoped.expr, scoped.params), keyed(`issues.relink.${id}`, {}))
-					.then(record => hydrateOne(toIssue(record)))
-					.then(issue => {
-						update(issue, inScope(issue, filter) ? 'update' : 'delete')
-					})
-					// Not in this list, or the link outlived the issue. Either way
-					// there is nothing to fold in.
-					.catch(() => {})
-			}
-
-			try {
-				const [issueEvents, linkEvents] = await Promise.all([
-					collection().subscribe<IssueRecord>(
-						'*',
-						event => {
-							void hydrateOne(toIssue(event.record)).then(issue => {
-								update(issue, inScope(issue, filter) ? (event.action as ActionEvent) : 'delete')
-							})
-						},
-						{ filter: client.filter(expr, params) },
-					),
-					client.collection(Collections.JournIssueLinks).subscribe<JournIssueLinksRecord>('*', event => {
-						refresh(event.record.from)
-						refresh(event.record.to)
-					}),
-				])
-
-				return ok(async () => {
-					await Promise.all([issueEvents(), linkEvents()])
-				})
-			} catch (error) {
-				return err(new Error(`Failed to subscribe to issues: ${message(error)}`))
-			}
-		},
-
 		update: async (id, input): Promise<Result<void>> => {
 			const { error } = await tryCatch(
 				client.send(`/api/folio/issues/${encodeURIComponent(id)}`, {
@@ -341,3 +285,5 @@ export const createIssuesAdapter = (): IssuesPort => {
 			),
 	}
 }
+
+export { columns, createIssuesAdapter }

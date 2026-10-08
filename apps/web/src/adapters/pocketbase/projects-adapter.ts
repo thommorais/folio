@@ -2,8 +2,6 @@ import { domainId as toDomainId } from '_/core/domain/domain'
 import type { Project } from '_/core/domain/project'
 import { projectId as toProjectId } from '_/core/domain/project'
 import type { ProjectFilter, ProjectsPort } from '_/core/ports/projects'
-import type { Unsubscribe } from '_/core/ports/subscription'
-import type { ActionEvent } from '_/types'
 import { err, ok, type Result } from '_/lib/result'
 import { tryCatch } from '_/lib/try-catch'
 import { Collections, type JournProjectsResponse } from '_/pocketbase-types'
@@ -30,8 +28,6 @@ const columns = (filter: ProjectFilter) =>
 		{ field: 'archived', comparator: 'eq', value: filter.includeArchived ? undefined : false },
 		{ field: 'name', comparator: 'contains', value: filter.search },
 	])
-
-const message = (error: unknown): string => (error instanceof Error ? error.message : 'Unknown error')
 
 const toProject = (record: ProjectRecord): Project => ({
 	id: toProjectId(record.id),
@@ -78,24 +74,6 @@ const createProjectsAdapter = (): ProjectsPort => {
 			return error
 				? err(new Error(`Failed to load project ${ref}: ${error.message}`, { cause: error }))
 				: ok(toProject(data))
-		},
-
-		subscribeToList: async (update, filter: ProjectFilter = {}): Promise<Result<Unsubscribe>> => {
-			const { expr, params } = columns(filter)
-
-			try {
-				const unsubscribe = await projects().subscribe<ProjectRecord>(
-					'*',
-					event => {
-						update(toProject(event.record), event.action as ActionEvent)
-					},
-					{ filter: client.filter(expr, params) },
-				)
-
-				return ok(unsubscribe)
-			} catch (error) {
-				return err(new Error(`Failed to subscribe to projects: ${message(error)}`))
-			}
 		},
 	}
 }

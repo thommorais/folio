@@ -58,7 +58,7 @@ const fromRecord = (record: KnowledgeRecord): Knowledge => ({
 
 const message = (error: unknown): string => (error instanceof Error ? error.message : 'Unknown error')
 
-export const createKnowledgeAdapter = (): KnowledgePort => {
+const createKnowledgeAdapter = (): KnowledgePort => {
 	const client = getPocketBaseClient()
 	const collection = () => client.collection(COLLECTION)
 
@@ -89,14 +89,6 @@ export const createKnowledgeAdapter = (): KnowledgePort => {
 				: ok(toKnowledge(data))
 		},
 
-		subscribeToList: async (onChange): Promise<Result<Unsubscribe>> => {
-			try {
-				return ok(await collection().subscribe('*', () => onChange()))
-			} catch (error) {
-				return err(new Error(`Failed to subscribe to knowledge: ${message(error)}`))
-			}
-		},
-
 		subscribeToRecord: async (id, onChange, onGone): Promise<Result<Unsubscribe>> =>
 			subscribeToRecord(
 				{ subscribe: (topic, handler) => collection().subscribe<KnowledgeRecord>(topic, handler) },
@@ -108,3 +100,5 @@ export const createKnowledgeAdapter = (): KnowledgePort => {
 			),
 	}
 }
+
+export { COLLECTION, createKnowledgeAdapter }

@@ -6,4 +6,6 @@ type Live<TEntity extends Record<'id', unknown>, TQuery> = {
 	readonly options: (query: TQuery) => LiveCollectionOptions
 }
 
-export type { Live }
+type Signal<TQuery> = Live<Record<'id', unknown>, TQuery>
+
+export type { Live, Signal }

@@ -5,6 +5,7 @@ import type { Unsubscribe } from '_/core/ports/subscription'
 import { Status } from '_/lib/async-status'
 import { ok } from '_/lib/result'
 import { describe, expect, it, vi } from 'vitest'
+import { signalOf } from '_/test/signal'
 import { ContainerProvider, type Container } from './container'
 import { useKnowledge, useKnowledgeList } from './use-knowledge'
 
@@ -39,7 +40,6 @@ const fakeConnection = () => {
 
 const fakePort = (initial: Knowledge[]) => {
 	let rows = initial
-	let listChanged: () => void = () => {}
 	let recordChanged: (note: Knowledge) => void = () => {}
 	let recordGone: () => void = () => {}
 	const close = vi.fn(async () => {})
@@ -47,10 +47,6 @@ const fakePort = (initial: Knowledge[]) => {
 	const port = {
 		list: vi.fn(async () => ok(rows as readonly Knowledge[])),
 		get: vi.fn(async (ref: string) => ok(rows.find(row => row.id === ref || row.slug === ref) ?? note(ref))),
-		subscribeToList: vi.fn(async (onChange: () => void) => {
-			listChanged = onChange
-			return ok(close as Unsubscribe)
-		}),
 		subscribeToRecord: vi.fn(async (_id: string, onChange: (note: Knowledge) => void, onGone: () => void) => {
 			recordChanged = onChange
 			recordGone = onGone
@@ -64,14 +60,13 @@ const fakePort = (initial: Knowledge[]) => {
 		setServer: (next: Knowledge[]) => {
 			rows = next
 		},
-		changeList: () => act(() => listChanged()),
 		changeRecord: (next: Knowledge) => act(() => recordChanged(next)),
 		remove: () => act(() => recordGone()),
 	}
 }
 
-const wrapperFor = (knowledge: KnowledgePort, connection: ConnectionPort) => {
-	const container = { knowledge, connection } as unknown as Container
+const wrapperFor = (knowledge: KnowledgePort, connection: ConnectionPort, signal = signalOf().signal) => {
+	const container = { knowledge, connection, live: { knowledge: signal } } as unknown as Container
 
 	return ({ children }: { readonly children: React.ReactNode }) => (
 		<ContainerProvider container={container}>{children}</ContainerProvider>
@@ -79,44 +74,68 @@ const wrapperFor = (knowledge: KnowledgePort, connection: ConnectionPort) => {
 }
 
 describe('useKnowledgeList', () => {
-	it('reloads the list when any note changes', async () => {
+	it('reads the list again when any note changes', async () => {
 		const io = fakePort([note('a')])
 		const connection = fakeConnection()
+		const changes = signalOf()
 
-		const { result } = renderHook(() => useKnowledgeList('term'), { wrapper: wrapperFor(io.port, connection.port) })
-		await waitFor(() => expect(io.port.subscribeToList).toHaveBeenCalledTimes(1))
+		const { result } = renderHook(() => useKnowledgeList('term'), {
+			wrapper: wrapperFor(io.port, connection.port, changes.signal),
+		})
 		await waitFor(() => expect(result.current).toEqual({ status: Status.Ready, notes: [note('a')] }))
 
 		io.setServer([note('a'), note('b')])
-		await io.changeList()
+		await changes.change()
 
 		await waitFor(() => expect(result.current).toEqual({ status: Status.Ready, notes: [note('a'), note('b')] }))
 		expect(io.port.list).toHaveBeenLastCalledWith({ text: 'term' })
 	})
 
-	it('reloads the list on reconnect', async () => {
+	it('reads the list again on reconnect', async () => {
 		const io = fakePort([note('a')])
 		const connection = fakeConnection()
+		const changes = signalOf()
 
-		const { result } = renderHook(() => useKnowledgeList(''), { wrapper: wrapperFor(io.port, connection.port) })
+		const { result } = renderHook(() => useKnowledgeList(''), {
+			wrapper: wrapperFor(io.port, connection.port, changes.signal),
+		})
 		await waitFor(() => expect(result.current.status).toBe(Status.Ready))
 
 		io.setServer([note('b')])
-		act(() => connection.reconnect())
+		await changes.reconnect()
 
 		await waitFor(() => expect(result.current).toEqual({ status: Status.Ready, notes: [note('b')] }))
 	})
 
-	it('closes the subscription on unmount', async () => {
-		const io = fakePort([])
+	it('reads again when the search text changes', async () => {
+		const io = fakePort([note('a')])
 		const connection = fakeConnection()
 
-		const { unmount } = renderHook(() => useKnowledgeList(''), { wrapper: wrapperFor(io.port, connection.port) })
-		await waitFor(() => expect(io.port.subscribeToList).toHaveBeenCalledTimes(1))
+		const { result, rerender } = renderHook(({ text }) => useKnowledgeList(text), {
+			initialProps: { text: '' },
+			wrapper: wrapperFor(io.port, connection.port),
+		})
+		await waitFor(() => expect(result.current.status).toBe(Status.Ready))
+
+		rerender({ text: 'tip' })
+
+		await waitFor(() => expect(io.port.list).toHaveBeenLastCalledWith({ text: 'tip' }))
+		await waitFor(() => expect(result.current.status).toBe(Status.Ready))
+	})
+
+	it('stops watching on unmount', async () => {
+		const io = fakePort([])
+		const connection = fakeConnection()
+		const changes = signalOf()
+
+		const { unmount } = renderHook(() => useKnowledgeList(''), {
+			wrapper: wrapperFor(io.port, connection.port, changes.signal),
+		})
+		await waitFor(() => expect(changes.subscribed()).toBe(1))
 
 		unmount()
 
-		await waitFor(() => expect(io.close).toHaveBeenCalledTimes(1))
+		await waitFor(() => expect(changes.subscribed()).toBe(0))
 	})
 })
 

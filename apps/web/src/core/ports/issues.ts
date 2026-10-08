@@ -1,7 +1,7 @@
 import type { Sort, IssueSortField } from './sort'
 import type { Result } from '_/lib/result'
-import type { ActionEvent } from '_/types'
 import type { Issue, IssueKind, IssueStatus, Priority, Size } from '../domain/issue'
+import type { Signal } from './live'
 import type { Unsubscribe } from './subscription'
 
 export type IssueFilter = {
@@ -16,6 +16,16 @@ export type IssueFilter = {
 	readonly archived?: boolean
 	readonly limit?: number
 	readonly offset?: number
+}
+
+export type IssueQuery = {
+	readonly project: string
+	readonly filter: IssueFilter
+}
+
+export type IssueSignals = {
+	readonly issues: Signal<IssueQuery>
+	readonly links: Signal<void>
 }
 
 export type CreateIssueInput = {
@@ -50,11 +60,6 @@ export type IssuesPort = {
 	readonly resolve: (projectId: string, id: string, input: ResolveIssueInput) => Promise<Result<void>>
 	readonly setArchived: (id: string, archived: boolean) => Promise<Result<void>>
 	readonly remove: (id: string) => Promise<Result<void>>
-	readonly subscribeToList: (
-		project: string,
-		update: (issue: Issue, action: ActionEvent) => void,
-		filter?: IssueFilter,
-	) => Promise<Result<Unsubscribe>>
 	readonly subscribeToRecord: (
 		project: string,
 		id: string,

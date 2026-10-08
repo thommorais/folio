@@ -9,9 +9,12 @@ import { createConnectionAdapter } from '_/adapters/pocketbase/connection-adapte
 import { createDomainsAdapter } from '_/adapters/pocketbase/domains-adapter'
 import { createDomainsLive } from '_/adapters/pocketbase/domains-live'
 import { createEntriesAdapter } from '_/adapters/pocketbase/entries-adapter'
+import { createEntrySignal } from '_/adapters/pocketbase/entries-live'
 import { createInterviewsAdapter } from '_/adapters/pocketbase/interviews-adapter'
 import { createIssuesAdapter } from '_/adapters/pocketbase/issues-adapter'
+import { createIssueSignals } from '_/adapters/pocketbase/issues-live'
 import { createKnowledgeAdapter } from '_/adapters/pocketbase/knowledge-adapter'
+import { createKnowledgeSignal } from '_/adapters/pocketbase/knowledge-live'
 import { createPlansAdapter } from '_/adapters/pocketbase/plans-adapter'
 import { createPlansLive } from '_/adapters/pocketbase/plans-live'
 import { createProjectsAdapter } from '_/adapters/pocketbase/projects-adapter'
@@ -26,11 +29,11 @@ import type { Project } from '_/core/domain/project'
 import type { ClientFilter, ClientsPort } from '_/core/ports/clients'
 import type { ConnectionPort } from '_/core/ports/connection'
 import type { DomainFilter, DomainsPort } from '_/core/ports/domains'
-import type { EntriesPort } from '_/core/ports/entries'
+import type { EntriesPort, EntryQuery } from '_/core/ports/entries'
 import type { InterviewsPort } from '_/core/ports/interviews'
-import type { IssuesPort } from '_/core/ports/issues'
+import type { IssueSignals, IssuesPort } from '_/core/ports/issues'
 import type { KnowledgePort } from '_/core/ports/knowledge'
-import type { Live } from '_/core/ports/live'
+import type { Live, Signal } from '_/core/ports/live'
 import type { PlanQuery, PlansPort } from '_/core/ports/plans'
 import type { ProjectFilter, ProjectsPort } from '_/core/ports/projects'
 import type { SearchPort } from '_/core/ports/search'
@@ -51,6 +54,9 @@ type Container = {
 		readonly clients: Live<Client, ClientFilter>
 		readonly domains: Live<Domain, DomainFilter>
 		readonly plans: Live<Plan, PlanQuery>
+		readonly entries: Signal<EntryQuery>
+		readonly issues: IssueSignals
+		readonly knowledge: Signal<void>
 		readonly projects: Live<Project, ProjectFilter>
 	}
 	readonly plans: PlansPort
@@ -77,6 +83,9 @@ const createContainer = (): Container => {
 		live: {
 			clients: createClientsLive(realtime),
 			domains: createDomainsLive(realtime),
+			entries: createEntrySignal(realtime),
+			issues: createIssueSignals(realtime),
+			knowledge: createKnowledgeSignal(realtime),
 			plans: createPlansLive(realtime),
 			projects: createProjectsLive(realtime),
 		},

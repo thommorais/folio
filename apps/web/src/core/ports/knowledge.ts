@@ -28,7 +28,6 @@ export type KnowledgePort = {
 	// Takes an id or a slug: the slug namespace is global, so no project is
 	// needed to resolve one.
 	readonly get: (ref: string) => Promise<Result<Knowledge>>
-	readonly subscribeToList: (onChange: () => void) => Promise<Result<Unsubscribe>>
 	readonly subscribeToRecord: (
 		id: string,
 		onChange: (note: Knowledge) => void,

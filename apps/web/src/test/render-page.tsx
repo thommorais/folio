@@ -15,6 +15,7 @@ import type { IssueFilter } from '_/core/ports/issues'
 import { err, ok } from '_/lib/result'
 import { afterEach } from 'vitest'
 import { liveOf } from './live'
+import { signalOf } from './signal'
 
 afterEach(cleanup)
 
@@ -58,7 +59,11 @@ const containerOf = ({ issues = [], entries = [] }: Records): Container =>
 			list: async (_project: string, filter?: EntryFilter) => ok(entriesMatching(entries, filter)),
 			subscribeToList: unsubscribed,
 		},
-		live: { plans: liveOf([]) },
+		live: {
+			plans: liveOf([]),
+			issues: { issues: signalOf().signal, links: signalOf().signal },
+			entries: signalOf().signal,
+		},
 	}) as unknown as Container
 
 export const renderPage = (ui: React.ReactNode, records: Records = {}) => {

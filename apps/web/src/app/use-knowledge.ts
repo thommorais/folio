@@ -1,10 +1,9 @@
-import { useEffect, useEffectEvent } from 'react'
+import { useLiveCollection } from '@thom/pb/realtime'
 import type { Knowledge } from '_/core/ports/knowledge'
 import { Status } from '_/lib/async-status'
 import { useContainer } from './container'
-import { useAsyncState } from './realtime/use-async-state'
 import { useLiveRecord } from './realtime/use-live-record'
-import { useSubscription } from './realtime/use-subscription'
+import { useSignaledList } from './realtime/use-signaled-list'
 
 type ListState =
 	| { readonly status: typeof Status.Loading }
@@ -19,18 +18,14 @@ type NoteState =
 	| { readonly status: typeof Status.Failed; readonly message: string }
 
 export const useKnowledgeList = (text: string): ListState => {
-	const { knowledge, connection } = useContainer()
-	const { state, refetch } = useAsyncState(() => knowledge.list({ text }), [knowledge, text])
+	const { knowledge, live } = useContainer()
+	const changes = useLiveCollection(live.knowledge.source, live.knowledge.options()).state
 
-	const open = useEffectEvent(async () => {
-		const result = await knowledge.subscribeToList(() => void refetch())
-		if (result.success) void refetch()
-		return result
+	const state = useSignaledList<Knowledge>({
+		load: () => knowledge.list({ text }),
+		deps: [knowledge, text],
+		signals: [changes],
 	})
-
-	useSubscription(open, [knowledge])
-
-	useEffect(() => connection.onReconnect(() => void refetch()), [connection, refetch])
 
 	return state.status === Status.Ready ? { status: Status.Ready, notes: state.data } : state
 }

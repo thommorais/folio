@@ -8,7 +8,6 @@ import type { Unsubscribe } from '_/core/ports/subscription'
 import { err, ok, type Result } from '_/lib/result'
 import { tryCatch } from '_/lib/try-catch'
 import { Collections, type JournPlansResponse } from '_/pocketbase-types'
-import type { ActionEvent } from '_/types'
 import { getPocketBaseClient } from './client'
 import { keyed } from './request-key'
 import { subscribeToRecord as subscribe } from './subscribe-to-record'
@@ -32,8 +31,6 @@ type PlanColumns = {
 	created: Date
 	updated: Date
 }
-
-const message = (error: unknown): string => (error instanceof Error ? error.message : 'Unknown error')
 
 const toPlan = (record: PlanRecord): Plan => ({
 	id: toPlanId(record.id),
@@ -104,24 +101,6 @@ const createPlansAdapter = (): PlansPort => {
 			)
 
 			return error ? err(new Error(`Failed to list plans: ${error.message}`, { cause: error })) : ok(data.map(toPlan))
-		},
-
-		subscribeToList: async (project, update, filter = {}): Promise<Result<Unsubscribe>> => {
-			const { expr, params } = columns(project, filter)
-
-			try {
-				const unsubscribe = await collection.subscribe<PlanRecord>(
-					'*',
-					event => {
-						update(toPlan(event.record), event.action as ActionEvent)
-					},
-					{ filter: client.filter(expr, params) },
-				)
-
-				return ok(unsubscribe)
-			} catch (error) {
-				return err(new Error(`Failed to subscribe to plans: ${message(error)}`))
-			}
 		},
 
 		subscribeToRecord: async (_project, id, onChange, onGone): Promise<Result<Unsubscribe>> =>
