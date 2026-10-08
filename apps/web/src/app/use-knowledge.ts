@@ -17,9 +17,9 @@ type NoteState =
 	| { readonly status: typeof Status.Gone; readonly title: string }
 	| { readonly status: typeof Status.Failed; readonly message: string }
 
-export const useKnowledgeList = (text: string): ListState => {
+const useKnowledgeList = (text: string): ListState => {
 	const { knowledge, live } = useContainer()
-	const changes = useLiveCollection(live.knowledge.source, live.knowledge.options()).state
+	const changes = useLiveCollection(live.knowledge.list.source, live.knowledge.list.options()).state
 
 	const state = useSignaledList<Knowledge>({
 		load: () => knowledge.list({ text }),
@@ -30,15 +30,16 @@ export const useKnowledgeList = (text: string): ListState => {
 	return state.status === Status.Ready ? { status: Status.Ready, notes: state.data } : state
 }
 
-export const useKnowledge = (ref: string): NoteState => {
-	const { knowledge, connection } = useContainer()
+const useKnowledge = (ref: string): NoteState => {
+	const { knowledge, live } = useContainer()
 
 	const state = useLiveRecord<Knowledge>({
 		load: () => knowledge.get(ref),
-		subscribe: (id, onChange, onGone) => knowledge.subscribeToRecord(id, onChange, onGone),
-		connection,
+		live: live.knowledge.record,
 		deps: [knowledge, ref],
 	})
 
 	return state.status === Status.Ready ? { status: Status.Ready, note: state.data } : state
 }
+
+export { useKnowledge, useKnowledgeList }

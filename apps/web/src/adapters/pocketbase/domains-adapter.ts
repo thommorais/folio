@@ -3,7 +3,6 @@ import type { Domain, Member, Role } from '_/core/domain/domain'
 import { domainId as toDomainId } from '_/core/domain/domain'
 import { userId as toUserId } from '_/core/domain/project'
 import type { DomainFilter, DomainsPort } from '_/core/ports/domains'
-import type { Unsubscribe } from '_/core/ports/subscription'
 import { err, ok, type Result } from '_/lib/result'
 import { tryCatch } from '_/lib/try-catch'
 import {
@@ -17,7 +16,6 @@ import { getPocketBaseClient } from './client'
 import { keyed } from './request-key'
 import { filterFor } from './filter-builder'
 import { paginate } from './paginate'
-import { subscribeToRecord } from './subscribe-to-record'
 
 type MemberRecord = JournMembersResponse<{ user?: UsersResponse }>
 
@@ -27,6 +25,7 @@ type DomainRecord = JournDomainsResponse<{
 }>
 
 type DomainColumns = {
+	id: string
 	client: string
 	slug: string
 	name: string
@@ -45,6 +44,7 @@ const toMember = (record: MemberRecord): Member => ({
 
 const columns = (filter: DomainFilter) =>
 	filterFor<DomainColumns>()([
+		{ field: 'id', comparator: 'eq', value: filter.id },
 		{ field: 'client', comparator: 'eq', value: filter.clientId },
 		{ field: 'name', comparator: 'contains', value: filter.search },
 	])
@@ -102,16 +102,6 @@ const createDomainsAdapter = (): DomainsPort => {
 				? err(new Error(`Failed to load domain ${clientRef}/${ref}: ${error.message}`, { cause: error }))
 				: ok(toDomain(data))
 		},
-
-		subscribeToRecord: async (id, onChange, onGone): Promise<Result<Unsubscribe>> =>
-			subscribeToRecord(
-				{ subscribe: (topic, handler) => domains().subscribe<DomainRecord>(topic, handler, { expand: MEMBER_EXPAND }) },
-				id,
-				toDomain,
-				onChange,
-				onGone,
-				'domain',
-			),
 	}
 }
 

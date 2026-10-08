@@ -1,7 +1,6 @@
 import type { Client } from '_/core/domain/client'
 import { clientId as toClientId } from '_/core/domain/client'
 import type { ClientFilter, ClientsPort } from '_/core/ports/clients'
-import type { Unsubscribe } from '_/core/ports/subscription'
 import { err, ok, type Result } from '_/lib/result'
 import { tryCatch } from '_/lib/try-catch'
 import { Collections, type JournClientsResponse } from '_/pocketbase-types'
@@ -9,9 +8,9 @@ import { getPocketBaseClient } from './client'
 import { keyed } from './request-key'
 import { filterFor } from './filter-builder'
 import { paginate } from './paginate'
-import { subscribeToRecord } from './subscribe-to-record'
 
 type ClientColumns = {
+	id: string
 	slug: string
 	name: string
 	created: Date
@@ -19,7 +18,10 @@ type ClientColumns = {
 }
 
 const columns = (filter: ClientFilter) =>
-	filterFor<ClientColumns>()([{ field: 'name', comparator: 'contains', value: filter.search }])
+	filterFor<ClientColumns>()([
+		{ field: 'id', comparator: 'eq', value: filter.id },
+		{ field: 'name', comparator: 'contains', value: filter.search },
+	])
 
 const toClient = (record: JournClientsResponse): Client => ({
 	id: toClientId(record.id),
@@ -67,9 +69,6 @@ const createClientsAdapter = (): ClientsPort => {
 				? err(new Error(`Failed to load client ${ref}: ${error.message}`, { cause: error }))
 				: ok(toClient(data))
 		},
-
-		subscribeToRecord: async (id, onChange, onGone): Promise<Result<Unsubscribe>> =>
-			subscribeToRecord(clients(), id, toClient, onChange, onGone, 'client'),
 	}
 }
 

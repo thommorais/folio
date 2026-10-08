@@ -1,9 +1,9 @@
 import type { Sort, EntrySortField } from './sort'
 import type { Result } from '_/lib/result'
 import type { Entry, EntryKind } from '../domain/entry'
-import type { Unsubscribe } from './subscription'
 
 export type EntryFilter = {
+	readonly id?: string
 	readonly sort?: Sort<EntrySortField>
 	readonly kind?: EntryKind
 	readonly kinds?: readonly EntryKind[]
@@ -27,10 +27,4 @@ export type EntriesPort = {
 	readonly list: (project: string, filter?: EntryFilter) => Promise<Result<ReadonlyArray<Entry>>>
 	readonly get: (project: string, slug: string) => Promise<Result<Entry>>
 	readonly getById: (project: string, id: string) => Promise<Result<Entry>>
-	readonly subscribeToRecord: (
-		project: string,
-		id: string,
-		onChange: (record: Entry) => void,
-		onGone: () => void,
-	) => Promise<Result<Unsubscribe>>
 }

@@ -1,7 +1,7 @@
 import type { Client } from '_/core/domain/client'
-import { useLiveRecord } from './realtime/use-live-record'
-import { useContainer } from './container'
 import { Status } from '_/lib/async-status'
+import { useContainer } from './container'
+import { useLiveRecord } from './realtime/use-live-record'
 
 type ClientState =
 	| { readonly status: typeof Status.Idle }
@@ -10,17 +10,18 @@ type ClientState =
 	| { readonly status: typeof Status.Gone; readonly title: string }
 	| { readonly status: typeof Status.Failed; readonly message: string }
 
-export const useClient = (slug: string | undefined): ClientState => {
-	const { clients, connection } = useContainer()
+const useClient = (slug: string | undefined): ClientState => {
+	const { clients, live } = useContainer()
 
 	const state = useLiveRecord<Client>({
 		load: () => clients.get(slug ?? ''),
-		subscribe: (id, onChange, onGone) => clients.subscribeToRecord(id, onChange, onGone),
+		live: { source: live.clients.source, options: id => live.clients.options({ id }) },
 		titleOf: client => client.name,
-		connection,
 		deps: [slug, clients],
 		skip: !slug,
 	})
 
 	return state.status === Status.Ready ? { status: Status.Ready, client: state.data } : state
 }
+
+export { useClient }

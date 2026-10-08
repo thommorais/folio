@@ -58,17 +58,14 @@ const aProject = (slug: string, domain: Domain): Project => ({
 	updatedAt: at,
 })
 
-const unsubscribed = async () => ok(async () => {})
-
 const containerOf = (domains: readonly Domain[], projects: readonly Project[]): Container =>
 	({
 		connection: { onReconnect: () => () => {} },
-		clients: { get: async () => ok(acme), subscribeToRecord: unsubscribed },
+		clients: { get: async () => ok(acme) },
 		domains: {
 			get: async (_client: string, slug: string) => ok(domains.find(domain => domain.slug === slug) as Domain),
-			subscribeToRecord: unsubscribed,
 		},
-		live: { domains: liveOf(domains), projects: liveOf(projects) },
+		live: { clients: liveOf([acme]), domains: liveOf(domains), projects: liveOf(projects) },
 	}) as unknown as Container
 
 const renderAt = (path: string, domains: readonly Domain[], projects: readonly Project[]) => {

@@ -1,223 +1,233 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import type { ConnectionPort } from '_/core/ports/connection'
-import type { Unsubscribe } from '_/core/ports/subscription'
+import type { RecordEvent } from '@thom/pb/client'
+import { Status } from '_/lib/async-status'
 import { err, ok, type Result } from '_/lib/result'
 import { describe, expect, it, vi } from 'vitest'
-import { useLiveRecord } from './use-live-record'
-import { Status } from '_/lib/async-status'
+import { type RecordLive, useLiveRecord } from './use-live-record'
 
 type Row = { readonly id: string; readonly slug: string; readonly title: string }
 
 const row = (id: string, title = id, slug = id): Row => ({ id, slug, title })
 
-const fakeConnection = () => {
-	const listeners = new Set<() => void>()
+type Handler = (event: RecordEvent<Row>) => void
 
-	return {
-		port: {
-			onReconnect: (listener: () => void) => {
-				listeners.add(listener)
-				return () => listeners.delete(listener)
-			},
-			retry: () => {},
-			onStatusChange: () => () => {},
-		} satisfies ConnectionPort,
-		reconnect: () => {
-			for (const listener of listeners) listener()
-		},
-	}
-}
-
-const setup = (initial: Row) => {
-	let onChange: (row: Row) => void = () => {}
-	let onGone: () => void = () => {}
-	const close = vi.fn(async () => {})
+const server = (initial: Row) => {
+	let rows: readonly Row[] = [initial]
 	let current: Result<Row> = ok(initial)
+	const handlers = new Set<Handler>()
+	const reconnects = new Set<() => void>()
+	const filters: string[] = []
+	const closed = vi.fn()
+
+	const live: RecordLive = {
+		source: {
+			client: {
+				filter: (expr, params) => `${expr} ${JSON.stringify(params ?? {})}`,
+				collection: () => ({
+					getList: async (page, perPage, options) => {
+						filters.push(String(options?.filter))
+						return { page, perPage, totalItems: rows.length, totalPages: 1, items: rows }
+					},
+					subscribe: async (_topic, handler) => {
+						handlers.add(handler as Handler)
+						return async () => {
+							handlers.delete(handler as Handler)
+							closed()
+						}
+					},
+				}),
+			},
+			collection: 'rows',
+			map: record => record,
+			connection: {
+				onReconnect: listener => {
+					reconnects.add(listener)
+					return () => reconnects.delete(listener)
+				},
+			},
+		},
+		options: id => ({ filter: { expr: 'id = {:p0}', params: { p0: id } } }),
+	}
 
 	return {
+		live,
+		filters,
+		closed,
+		subscribed: () => handlers.size,
 		load: vi.fn(async () => current),
-		subscribe: vi.fn(async (_id: string, change: (row: Row) => void, gone: () => void) => {
-			onChange = change
-			onGone = gone
-			return ok(close as Unsubscribe)
-		}),
-		close,
-		change: (next: Row) => act(() => onChange(next)),
-		remove: () => act(() => onGone()),
-		setServer: (next: Result<Row>) => {
+		setLoad: (next: Result<Row>) => {
 			current = next
 		},
+		serve: (next: readonly Row[]) => {
+			rows = next
+		},
+		emit: (action: string, record: Row) =>
+			act(async () => {
+				for (const handler of handlers) handler({ action, record })
+			}),
+		reconnect: () =>
+			act(async () => {
+				for (const listener of reconnects) listener()
+			}),
 	}
 }
 
 describe('useLiveRecord', () => {
 	it('loads the record', async () => {
-		const io = setup(row('a'))
-		const connection = fakeConnection()
+		const io = server(row('a'))
 
-		const { result } = renderHook(() =>
-			useLiveRecord({ load: io.load, subscribe: io.subscribe, connection: connection.port, deps: ['a'] }),
-		)
+		const { result } = renderHook(() => useLiveRecord({ load: io.load, live: io.live, deps: ['a'] }))
 
 		await waitFor(() => expect(result.current).toEqual({ status: Status.Ready, data: row('a') }))
 	})
 
-	it('subscribes by the id the load returned, not by what it was asked for', async () => {
-		const io = setup(row('real-id', 'Title', 'the-slug'))
-		const connection = fakeConnection()
+	it('watches the id the load returned, not what it was asked for', async () => {
+		const io = server(row('real-id', 'Title', 'the-slug'))
 
-		renderHook(() =>
-			useLiveRecord({ load: io.load, subscribe: io.subscribe, connection: connection.port, deps: ['the-slug'] }),
-		)
+		renderHook(() => useLiveRecord({ load: io.load, live: io.live, deps: ['the-slug'] }))
 
-		await waitFor(() => expect(io.subscribe).toHaveBeenCalledTimes(1))
-		expect(io.subscribe.mock.calls[0]?.[0]).toBe('real-id')
+		await waitFor(() => expect(io.filters.length).toBeGreaterThan(0))
+		expect(io.filters[0]).toContain('real-id')
 	})
 
 	it('swaps in an update wholesale', async () => {
-		const io = setup(row('a'))
-		const connection = fakeConnection()
+		const io = server(row('a'))
 
-		const { result } = renderHook(() =>
-			useLiveRecord({ load: io.load, subscribe: io.subscribe, connection: connection.port, deps: ['a'] }),
-		)
+		const { result } = renderHook(() => useLiveRecord({ load: io.load, live: io.live, deps: ['a'] }))
 		await waitFor(() => expect(result.current.status).toBe(Status.Ready))
 
-		await io.change(row('a', 'renamed'))
+		io.serve([row('a', 'renamed')])
+		await io.emit('update', row('a', 'renamed'))
 
-		expect(result.current).toEqual({ status: Status.Ready, data: row('a', 'renamed') })
+		await waitFor(() => expect(result.current).toEqual({ status: Status.Ready, data: row('a', 'renamed') }))
 	})
 
-	it('goes to gone on a delete, keeping only the title', async () => {
-		const io = setup(row('a', 'Fix the nav'))
-		const connection = fakeConnection()
+	it('goes to gone when the row is no longer there, keeping only the title', async () => {
+		const io = server(row('a', 'Fix the nav'))
 
-		const { result } = renderHook(() =>
-			useLiveRecord({ load: io.load, subscribe: io.subscribe, connection: connection.port, deps: ['a'] }),
-		)
+		const { result } = renderHook(() => useLiveRecord({ load: io.load, live: io.live, deps: ['a'] }))
 		await waitFor(() => expect(result.current.status).toBe(Status.Ready))
 
-		await io.remove()
+		io.serve([])
+		await io.emit('delete', row('a', 'Fix the nav'))
 
-		expect(result.current).toEqual({ status: Status.Gone, title: 'Fix the nav' })
+		await waitFor(() => expect(result.current).toEqual({ status: Status.Gone, title: 'Fix the nav' }))
 	})
 
 	it('names a gone record through titleOf when it has no title', async () => {
 		type Named = { readonly id: string; readonly name: string }
-		let onGone: () => void = () => {}
-		const connection = fakeConnection()
-
+		const io = server(row('a'))
+		
 		const { result } = renderHook(() =>
 			useLiveRecord<Named>({
 				load: async () => ok({ id: 'a', name: 'Acme' }),
-				subscribe: async (_id, _change, gone) => {
-					onGone = gone
-					return ok((async () => {}) as Unsubscribe)
-				},
+				live: io.live,
+				reload: async () => ok({ id: 'a', name: 'Acme' }),
 				titleOf: record => record.name,
-				connection: connection.port,
 				deps: ['a'],
 			}),
 		)
 		await waitFor(() => expect(result.current.status).toBe(Status.Ready))
 
-		act(() => onGone())
+		io.serve([])
+		await io.emit('delete', row('a'))
 
-		expect(result.current).toEqual({ status: Status.Gone, title: 'Acme' })
+		await waitFor(() => expect(result.current).toEqual({ status: Status.Gone, title: 'Acme' }))
 	})
 
 	it('reports a load failure', async () => {
-		const io = setup(row('a'))
-		io.setServer(err(new Error('not found')))
-		const connection = fakeConnection()
+		const io = server(row('a'))
+		io.setLoad(err(new Error('not found')))
 
-		const { result } = renderHook(() =>
-			useLiveRecord({ load: io.load, subscribe: io.subscribe, connection: connection.port, deps: ['a'] }),
-		)
+		const { result } = renderHook(() => useLiveRecord({ load: io.load, live: io.live, deps: ['a'] }))
 
 		await waitFor(() => expect(result.current).toEqual({ status: Status.Failed, message: 'not found' }))
 	})
 
-	it('refetches once the subscription is open, closing the load race', async () => {
-		const io = setup(row('a'))
-		const connection = fakeConnection()
+	it('takes what the server has once the watch opens, closing the load race', async () => {
+		const io = server(row('a', 'old'))
+		io.serve([row('a', 'changed between load and watch')])
 
-		renderHook(() =>
-			useLiveRecord({ load: io.load, subscribe: io.subscribe, connection: connection.port, deps: ['a'] }),
+		const { result } = renderHook(() => useLiveRecord({ load: io.load, live: io.live, deps: ['a'] }))
+
+		await waitFor(() =>
+			expect(result.current).toEqual({ status: Status.Ready, data: row('a', 'changed between load and watch') }),
 		)
-
-		await waitFor(() => expect(io.load).toHaveBeenCalledTimes(2))
 	})
 
-	it('refetches on reconnect', async () => {
-		const io = setup(row('a'))
-		const connection = fakeConnection()
+	it('reads again on reconnect', async () => {
+		const io = server(row('a'))
 
-		const { result } = renderHook(() =>
-			useLiveRecord({ load: io.load, subscribe: io.subscribe, connection: connection.port, deps: ['a'] }),
-		)
-		await waitFor(() => expect(io.load).toHaveBeenCalledTimes(2))
+		const { result } = renderHook(() => useLiveRecord({ load: io.load, live: io.live, deps: ['a'] }))
+		await waitFor(() => expect(result.current.status).toBe(Status.Ready))
 
-		io.setServer(ok(row('a', 'changed while away')))
-		act(() => connection.reconnect())
+		io.serve([row('a', 'changed while away')])
+		await io.reconnect()
 
 		await waitFor(() => expect(result.current).toEqual({ status: Status.Ready, data: row('a', 'changed while away') }))
 	})
 
-	it('stays gone rather than being revived by a late update', async () => {
-		const io = setup(row('a', 'Doomed'))
-		const connection = fakeConnection()
+	it('reloads through the given function when the row alone is not the record', async () => {
+		const io = server(row('a'))
+		const reload = vi.fn(async () => ok(row('a', 'hydrated')))
 
-		const { result } = renderHook(() =>
-			useLiveRecord({ load: io.load, subscribe: io.subscribe, connection: connection.port, deps: ['a'] }),
-		)
+		const { result } = renderHook(() => useLiveRecord({ load: io.load, live: io.live, reload, deps: ['a'] }))
+
+		await waitFor(() => expect(result.current).toEqual({ status: Status.Ready, data: row('a', 'hydrated') }))
+		expect(reload).toHaveBeenCalledWith('a')
+	})
+
+	it('stays gone rather than being revived by a late update', async () => {
+		const io = server(row('a', 'Doomed'))
+
+		const { result } = renderHook(() => useLiveRecord({ load: io.load, live: io.live, deps: ['a'] }))
 		await waitFor(() => expect(result.current.status).toBe(Status.Ready))
 
-		await io.remove()
-		await io.change(row('a', 'zombie'))
+		io.serve([])
+		await io.emit('delete', row('a'))
+		await waitFor(() => expect(result.current.status).toBe(Status.Gone))
+
+		io.serve([row('a', 'zombie')])
+		await io.emit('update', row('a', 'zombie'))
 
 		expect(result.current).toEqual({ status: Status.Gone, title: 'Doomed' })
 	})
 
 	it('names the record by its latest title when it is deleted after a rename', async () => {
-		const io = setup(row('a', 'Original'))
-		const connection = fakeConnection()
+		const io = server(row('a', 'Original'))
 
-		const { result } = renderHook(() =>
-			useLiveRecord({ load: io.load, subscribe: io.subscribe, connection: connection.port, deps: ['a'] }),
-		)
+		const { result } = renderHook(() => useLiveRecord({ load: io.load, live: io.live, deps: ['a'] }))
 		await waitFor(() => expect(result.current.status).toBe(Status.Ready))
 
-		await io.change(row('a', 'Renamed'))
-		await io.remove()
+		io.serve([row('a', 'Renamed')])
+		await io.emit('update', row('a', 'Renamed'))
+		await waitFor(() => expect(result.current).toEqual({ status: Status.Ready, data: row('a', 'Renamed') }))
 
-		expect(result.current).toEqual({ status: Status.Gone, title: 'Renamed' })
+		io.serve([])
+		await io.emit('delete', row('a', 'Renamed'))
+
+		await waitFor(() => expect(result.current).toEqual({ status: Status.Gone, title: 'Renamed' }))
 	})
 
 	it('stays idle and loads nothing when there is no record to load', async () => {
-		const io = setup(row('a'))
-		const connection = fakeConnection()
+		const io = server(row('a'))
 
-		const { result } = renderHook(() =>
-			useLiveRecord({ load: io.load, subscribe: io.subscribe, connection: connection.port, deps: ['a'], skip: true }),
-		)
+		const { result } = renderHook(() => useLiveRecord({ load: io.load, live: io.live, deps: ['a'], skip: true }))
 
 		expect(result.current).toEqual({ status: Status.Idle })
 		expect(io.load).not.toHaveBeenCalled()
-		expect(io.subscribe).not.toHaveBeenCalled()
+		expect(io.subscribed()).toBe(0)
 	})
 
-	it('closes the subscription on unmount', async () => {
-		const io = setup(row('a'))
-		const connection = fakeConnection()
+	it('stops watching on unmount', async () => {
+		const io = server(row('a'))
 
-		const { unmount } = renderHook(() =>
-			useLiveRecord({ load: io.load, subscribe: io.subscribe, connection: connection.port, deps: ['a'] }),
-		)
-		await waitFor(() => expect(io.subscribe).toHaveBeenCalledTimes(1))
+		const { result, unmount } = renderHook(() => useLiveRecord({ load: io.load, live: io.live, deps: ['a'] }))
+		await waitFor(() => expect(result.current.status).toBe(Status.Ready))
+		await waitFor(() => expect(io.subscribed()).toBe(1))
 
 		unmount()
 
-		await waitFor(() => expect(io.close).toHaveBeenCalledTimes(1))
+		await waitFor(() => expect(io.closed).toHaveBeenCalledTimes(1))
 	})
 })

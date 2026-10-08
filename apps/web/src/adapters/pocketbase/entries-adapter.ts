@@ -4,14 +4,12 @@ import { planId as toPlanId } from '_/core/domain/plan'
 import { issueId as toIssueId } from '_/core/domain/issue'
 import type { Entry, EntryKind } from '_/core/domain/entry'
 import { entryId as toEntryId } from '_/core/domain/entry'
-import type { Unsubscribe } from '_/core/ports/subscription'
 import type { EntriesPort, EntryFilter } from '_/core/ports/entries'
 import { err, ok, type Result } from '_/lib/result'
 import { tryCatch } from '_/lib/try-catch'
 import { Collections, type JournEntriesResponse } from '_/pocketbase-types'
 import { getPocketBaseClient } from './client'
 import { keyed } from './request-key'
-import { subscribeToRecord as subscribe } from './subscribe-to-record'
 import { countRows } from './count-rows'
 import { filterFor } from './filter-builder'
 import { projectClauses } from './project-clauses'
@@ -21,6 +19,7 @@ import { tagsByTarget } from './relations'
 type EntryRecord = JournEntriesResponse<unknown, string[]>
 
 type EntryColumns = {
+	id: string
 	'project.slug': string
 	'project.domain.slug': string
 	'project.domain.client.slug': string
@@ -73,6 +72,7 @@ const withTagsOne = async (entry: Entry): Promise<Entry> => {
 const columns = (project: string, filter: EntryFilter) =>
 	filterFor<EntryColumns>()([
 		...projectClauses(project),
+		{ field: 'id', comparator: 'eq', value: filter.id },
 		{ field: 'kind', comparator: 'eq', value: filter.kind },
 		{ field: 'kind', comparator: 'anyOf', value: filter.kinds },
 		{ field: 'issue', comparator: 'eq', value: filter.issueId },
@@ -160,18 +160,6 @@ const createEntriesAdapter = (): EntriesPort => {
 				? err(new Error(`Failed to load entry tags: ${hydrated.error.message}`, { cause: hydrated.error }))
 				: ok(hydrated.data)
 		},
-
-		subscribeToRecord: async (_project, id, onChange, onGone): Promise<Result<Unsubscribe>> =>
-			subscribe(
-				collection(),
-				id,
-				toEntry,
-				entry => {
-					void withTagsOne(entry).then(onChange)
-				},
-				onGone,
-				'entry',
-			),
 	}
 }
 

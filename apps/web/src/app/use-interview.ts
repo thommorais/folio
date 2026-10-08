@@ -1,7 +1,7 @@
-import { useLiveRecord } from './realtime/use-live-record'
-import { useContainer } from './container'
 import type { Interview } from '_/core/domain/interview'
 import { Status } from '_/lib/async-status'
+import { useContainer } from './container'
+import { useLiveRecord } from './realtime/use-live-record'
 
 type InterviewState =
 	| { readonly status: typeof Status.Idle }
@@ -10,17 +10,19 @@ type InterviewState =
 	| { readonly status: typeof Status.Gone; readonly title: string }
 	| { readonly status: typeof Status.Failed; readonly message: string }
 
-export const useInterview = (issueId: string): InterviewState => {
-	const { interviews, connection } = useContainer()
+const useInterview = (issueId: string): InterviewState => {
+	const { interviews, live } = useContainer()
 
 	const state = useLiveRecord<Interview>({
 		load: () => interviews.current(issueId),
-		subscribe: (id, onChange, onGone) => interviews.subscribeToRecord(id, onChange, onGone),
+		live: live.interviews,
+		reload: () => interviews.current(issueId),
 		titleOf: interview => interview.topic,
-		connection,
 		deps: [issueId, interviews],
 		skip: !issueId,
 	})
 
 	return state.status === Status.Ready ? { status: Status.Ready, interview: state.data } : state
 }
+
+export { useInterview }

@@ -24,8 +24,6 @@ type Records = {
 	readonly entries?: readonly Entry[]
 }
 
-const unsubscribed = async () => ok(async () => {})
-
 const issuesMatching = (issues: readonly Issue[], filter: IssueFilter = {}) =>
 	issues.filter(
 		issue =>
@@ -52,12 +50,9 @@ const containerOf = ({ issues = [], entries = [] }: Records): Container =>
 
 				return found ? ok(found) : err(new Error(`no issue ${id}`))
 			},
-			subscribeToList: unsubscribed,
-			subscribeToRecord: unsubscribed,
 		},
 		entries: {
 			list: async (_project: string, filter?: EntryFilter) => ok(entriesMatching(entries, filter)),
-			subscribeToList: unsubscribed,
 		},
 		live: {
 			plans: liveOf([]),

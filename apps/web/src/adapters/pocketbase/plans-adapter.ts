@@ -4,13 +4,11 @@ import { planId as toPlanId } from '_/core/domain/plan'
 import { issueId as toIssueId } from '_/core/domain/issue'
 import { projectId as toProjectId, userId as toUserId } from '_/core/domain/project'
 import type { PlanFilter, PlansPort } from '_/core/ports/plans'
-import type { Unsubscribe } from '_/core/ports/subscription'
 import { err, ok, type Result } from '_/lib/result'
 import { tryCatch } from '_/lib/try-catch'
 import { Collections, type JournPlansResponse } from '_/pocketbase-types'
 import { getPocketBaseClient } from './client'
 import { keyed } from './request-key'
-import { subscribeToRecord as subscribe } from './subscribe-to-record'
 import { filterFor } from './filter-builder'
 import { projectClauses } from './project-clauses'
 import { countRows } from './count-rows'
@@ -48,6 +46,7 @@ const toPlan = (record: PlanRecord): Plan => ({
 const columns = (project: string, filter: PlanFilter) =>
 	filterFor<PlanColumns>()([
 		...projectClauses(project),
+		{ field: 'id', comparator: 'eq', value: filter.id },
 		{ field: 'issue', comparator: 'eq', value: filter.ticketId },
 		{ field: 'status', comparator: 'anyOf', value: filter.status },
 		{ field: 'tags', comparator: 'containsAll', value: filter.tags },
@@ -102,9 +101,6 @@ const createPlansAdapter = (): PlansPort => {
 
 			return error ? err(new Error(`Failed to list plans: ${error.message}`, { cause: error })) : ok(data.map(toPlan))
 		},
-
-		subscribeToRecord: async (_project, id, onChange, onGone): Promise<Result<Unsubscribe>> =>
-			subscribe(collection, id, toPlan, onChange, onGone, 'plan'),
 	}
 }
 

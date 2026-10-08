@@ -6,7 +6,6 @@ import { tryCatch } from '_/lib/try-catch'
 import { z } from '_/lib/zod'
 import { getPocketBaseClient } from './client'
 import { keyed } from './request-key'
-import { subscribeToRecord as subscribe } from './subscribe-to-record'
 
 const COLLECTION = 'journ_interviews'
 const BASE_PATH = '/api/folio'
@@ -129,7 +128,7 @@ const toInterview = (record: InterviewRecord): Result<Interview> => {
 	})
 }
 
-export const createInterviewsAdapter = (): InterviewsPort => {
+const createInterviewsAdapter = (): InterviewsPort => {
 	const client = getPocketBaseClient()
 	const collection = () => client.collection(COLLECTION)
 
@@ -153,18 +152,6 @@ export const createInterviewsAdapter = (): InterviewsPort => {
 			return record ? toInterview(record) : err(new Error('This ticket has no interview yet.'))
 		},
 
-		subscribeToRecord: async (id, onChange, onGone): Promise<Result<() => Promise<void>>> =>
-			subscribe<InterviewRecord, Result<Interview>>(
-				collection(),
-				id,
-				toInterview,
-				result => {
-					if (result.success) onChange(result.value)
-				},
-				onGone,
-				'interview',
-			),
-
 		send: async (issueId, actions) => {
 			const { data, error } = await tryCatch(
 				client.send(`${BASE_PATH}/issues/${encodeURIComponent(issueId)}/interview/sends`, {
@@ -183,3 +170,5 @@ export const createInterviewsAdapter = (): InterviewsPort => {
 		},
 	}
 }
+
+export { COLLECTION, createInterviewsAdapter }

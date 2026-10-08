@@ -1,19 +1,20 @@
-import type { ConnectionPort } from '_/core/ports/connection'
-import type { Unsubscribe } from '_/core/ports/subscription'
+import { Status as LiveStatus, useLiveCollection } from '@thom/pb/realtime'
+import type { Signal } from '_/core/ports/live'
+import { Status } from '_/lib/async-status'
 import type { Result } from '_/lib/result'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useAsyncState } from './use-async-state'
-import { useSubscription } from './use-subscription'
-import { Status } from '_/lib/async-status'
 
 type Identified = { readonly id: string }
 
-export type RecordState<T> =
+type RecordState<T> =
 	| { readonly status: typeof Status.Idle }
 	| { readonly status: typeof Status.Loading }
 	| { readonly status: typeof Status.Ready; readonly data: T }
 	| { readonly status: typeof Status.Gone; readonly title: string }
 	| { readonly status: typeof Status.Failed; readonly message: string }
+
+type RecordLive = Signal<string>
 
 type Naming<T> = T extends { readonly title: string }
 	? { readonly titleOf?: (record: T) => string }
@@ -21,36 +22,23 @@ type Naming<T> = T extends { readonly title: string }
 
 type Options<T extends Identified> = {
 	readonly load: () => Promise<Result<T>>
-	readonly subscribe: (id: string, onChange: (record: T) => void, onGone: () => void) => Promise<Result<Unsubscribe>>
-	readonly connection: ConnectionPort
+	readonly live: RecordLive
+	readonly reload?: (id: string) => Promise<Result<T>>
 	readonly deps: readonly unknown[]
 	readonly skip?: boolean
 } & Naming<T>
 
 const ownTitle = <T,>(record: T): string => (record as { readonly title: string }).title
 
-const abortableCallTimeout = (func: () => Promise<void>, time: number, signal: AbortSignal) => {
-	let timeout: ReturnType<typeof setTimeout> | undefined
-
-	signal.addEventListener('abort', () => clearTimeout(timeout), { once: true })
-
-	return () => {
-		if (signal.aborted) return
-		timeout = setTimeout(() => void func(), time)
-	}
-}
-
-const TIMEOUT = 520
-
-export const useLiveRecord = <T extends Identified>({
+const useLiveRecord = <T extends Identified>({
 	load,
-	subscribe,
-	connection,
+	live,
+	reload,
 	deps,
 	skip = false,
 	titleOf = ownTitle,
 }: Options<T>): RecordState<T> => {
-	const { state, refetch, patch } = useAsyncState(load, deps, skip)
+	const { state, patch } = useAsyncState(load, deps, skip)
 	const [gone, setGone] = useState<string | undefined>(undefined)
 
 	// oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -61,36 +49,31 @@ export const useLiveRecord = <T extends Identified>({
 	const latest = useRef<T | undefined>(undefined)
 	if (state.status === Status.Ready) latest.current = state.data
 
-	const pending = useRef(new AbortController())
+	const id = state.status === Status.Ready ? state.data.id : undefined
 
-	useEffect(() => {
-		const controller = pending.current
+	const changes = useLiveCollection(live.source, { ...(id === undefined ? {} : live.options(id)), perPage: 1, skip: skip || id === undefined }).state
 
-		return () => controller.abort()
-	}, [])
+	const apply = useEffectEvent((found: T | undefined) => {
+		if (gone !== undefined || id === undefined) return
 
-	const open = useEffectEvent(async () => {
-		if (skip || state.status !== Status.Ready) {
-			return { success: true, value: async () => {} } as Result<Unsubscribe>
+		if (found === undefined) {
+			setGone(latest.current === undefined ? '' : titleOf(latest.current))
+			return
 		}
 
-		const result = await subscribe(
-			state.data.id,
-			record => patch(() => record),
-			() => setGone(latest.current === undefined ? '' : titleOf(latest.current)),
-		)
+		if (reload === undefined) {
+			patch(() => found)
+			return
+		}
 
-		if (result.success) abortableCallTimeout(refetch, TIMEOUT, pending.current.signal)()
-
-		return result
+		void reload(id).then(result => {
+			if (result.success) patch(() => result.value)
+		})
 	})
 
-	useSubscription(open, [state.status === Status.Ready ? state.data.id : undefined])
-
-	useEffect(
-		() => connection.onReconnect(() => abortableCallTimeout(refetch, TIMEOUT, pending.current.signal)()),
-		[connection, refetch],
-	)
+	useEffect(() => {
+		if (changes.status === LiveStatus.Ready) apply(changes.items[0] as T | undefined)
+	}, [changes])
 
 	if (skip) return { status: Status.Idle }
 
@@ -98,3 +81,6 @@ export const useLiveRecord = <T extends Identified>({
 
 	return state
 }
+
+export { useLiveRecord }
+export type { RecordLive, RecordState }

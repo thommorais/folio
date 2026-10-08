@@ -1,9 +1,7 @@
 import type { Knowledge, KnowledgeFilter, KnowledgePort } from '_/core/ports/knowledge'
 import { err, ok, type Result } from '_/lib/result'
-import type { Unsubscribe } from '_/core/ports/subscription'
 import { tryCatch } from '_/lib/try-catch'
 import { getPocketBaseClient } from './client'
-import { subscribeToRecord } from './subscribe-to-record'
 
 const DEFAULT_LIMIT = 50
 
@@ -60,7 +58,6 @@ const message = (error: unknown): string => (error instanceof Error ? error.mess
 
 const createKnowledgeAdapter = (): KnowledgePort => {
 	const client = getPocketBaseClient()
-	const collection = () => client.collection(COLLECTION)
 
 	return {
 		list: async (filter: KnowledgeFilter = {}): Promise<Result<readonly Knowledge[]>> => {
@@ -88,17 +85,7 @@ const createKnowledgeAdapter = (): KnowledgePort => {
 				? err(new Error(`Failed to load note ${ref}: ${message(error)}`, { cause: error }))
 				: ok(toKnowledge(data))
 		},
-
-		subscribeToRecord: async (id, onChange, onGone): Promise<Result<Unsubscribe>> =>
-			subscribeToRecord(
-				{ subscribe: (topic, handler) => collection().subscribe<KnowledgeRecord>(topic, handler) },
-				id,
-				fromRecord,
-				onChange,
-				onGone,
-				'note',
-			),
 	}
 }
 
-export { COLLECTION, createKnowledgeAdapter }
+export { COLLECTION, createKnowledgeAdapter, fromRecord }

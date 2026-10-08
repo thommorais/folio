@@ -1,11 +1,11 @@
-import { act, renderHook, waitFor } from '@testing-library/react'
+import { renderHook, waitFor } from '@testing-library/react'
 import type { ConnectionPort } from '_/core/ports/connection'
 import type { Knowledge, KnowledgePort } from '_/core/ports/knowledge'
-import type { Unsubscribe } from '_/core/ports/subscription'
 import { Status } from '_/lib/async-status'
 import { ok } from '_/lib/result'
 import { describe, expect, it, vi } from 'vitest'
 import { signalOf } from '_/test/signal'
+import { watchedOf } from '_/test/watched'
 import { ContainerProvider, type Container } from './container'
 import { useKnowledge, useKnowledgeList } from './use-knowledge'
 
@@ -40,33 +40,27 @@ const fakeConnection = () => {
 
 const fakePort = (initial: Knowledge[]) => {
 	let rows = initial
-	let recordChanged: (note: Knowledge) => void = () => {}
-	let recordGone: () => void = () => {}
-	const close = vi.fn(async () => {})
 
 	const port = {
 		list: vi.fn(async () => ok(rows as readonly Knowledge[])),
 		get: vi.fn(async (ref: string) => ok(rows.find(row => row.id === ref || row.slug === ref) ?? note(ref))),
-		subscribeToRecord: vi.fn(async (_id: string, onChange: (note: Knowledge) => void, onGone: () => void) => {
-			recordChanged = onChange
-			recordGone = onGone
-			return ok(close as Unsubscribe)
-		}),
 	} satisfies KnowledgePort
 
 	return {
 		port,
-		close,
 		setServer: (next: Knowledge[]) => {
 			rows = next
 		},
-		changeRecord: (next: Knowledge) => act(() => recordChanged(next)),
-		remove: () => act(() => recordGone()),
 	}
 }
 
-const wrapperFor = (knowledge: KnowledgePort, connection: ConnectionPort, signal = signalOf().signal) => {
-	const container = { knowledge, connection, live: { knowledge: signal } } as unknown as Container
+const wrapperFor = (
+	knowledge: KnowledgePort,
+	connection: ConnectionPort,
+	signal = signalOf().signal,
+	record = watchedOf<Knowledge>([]).live,
+) => {
+	const container = { knowledge, connection, live: { knowledge: { list: signal, record } } } as unknown as Container
 
 	return ({ children }: { readonly children: React.ReactNode }) => (
 		<ContainerProvider container={container}>{children}</ContainerProvider>
@@ -143,24 +137,32 @@ describe('useKnowledge', () => {
 	it('swaps in an update to the note', async () => {
 		const io = fakePort([note('a', 'Old')])
 		const connection = fakeConnection()
+		const watched = watchedOf([note('a', 'Old')])
 
-		const { result } = renderHook(() => useKnowledge('a'), { wrapper: wrapperFor(io.port, connection.port) })
-		await waitFor(() => expect(io.port.subscribeToRecord).toHaveBeenCalledTimes(1))
+		const { result } = renderHook(() => useKnowledge('a'), {
+			wrapper: wrapperFor(io.port, connection.port, undefined, watched.live),
+		})
+		await waitFor(() => expect(result.current).toEqual({ status: Status.Ready, note: note('a', 'Old') }))
 
-		await io.changeRecord(note('a', 'New'))
+		watched.serve([note('a', 'New')])
+		await watched.change()
 
-		expect(result.current).toEqual({ status: Status.Ready, note: note('a', 'New') })
+		await waitFor(() => expect(result.current).toEqual({ status: Status.Ready, note: note('a', 'New') }))
 	})
 
 	it('goes to gone when the note is deleted', async () => {
 		const io = fakePort([note('a', 'Tip')])
 		const connection = fakeConnection()
+		const watched = watchedOf([note('a', 'Tip')])
 
-		const { result } = renderHook(() => useKnowledge('a'), { wrapper: wrapperFor(io.port, connection.port) })
-		await waitFor(() => expect(io.port.subscribeToRecord).toHaveBeenCalledTimes(1))
+		const { result } = renderHook(() => useKnowledge('a'), {
+			wrapper: wrapperFor(io.port, connection.port, undefined, watched.live),
+		})
+		await waitFor(() => expect(result.current.status).toBe(Status.Ready))
 
-		await io.remove()
+		watched.serve([])
+		await watched.change()
 
-		expect(result.current).toEqual({ status: Status.Gone, title: 'Tip' })
+		await waitFor(() => expect(result.current).toEqual({ status: Status.Gone, title: 'Tip' }))
 	})
 })

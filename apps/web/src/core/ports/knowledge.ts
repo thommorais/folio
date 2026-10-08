@@ -1,5 +1,5 @@
 import type { Result } from '_/lib/result'
-import type { Unsubscribe } from './subscription'
+import type { Live, Signal } from './live'
 
 // Knowledge is durable, reusable notes: a tip, a snippet, a fix worth keeping.
 // It is the one resource with no project, so unlike every other port here
@@ -28,9 +28,9 @@ export type KnowledgePort = {
 	// Takes an id or a slug: the slug namespace is global, so no project is
 	// needed to resolve one.
 	readonly get: (ref: string) => Promise<Result<Knowledge>>
-	readonly subscribeToRecord: (
-		id: string,
-		onChange: (note: Knowledge) => void,
-		onGone: () => void,
-	) => Promise<Result<Unsubscribe>>
+}
+
+export type KnowledgeLives = {
+	readonly list: Signal<void>
+	readonly record: Live<Knowledge, string>
 }

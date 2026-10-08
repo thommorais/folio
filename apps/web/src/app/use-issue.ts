@@ -1,8 +1,8 @@
 import type { Issue } from '_/core/domain/issue'
-import { useLiveRecord } from './realtime/use-live-record'
-import { useContainer } from './container'
-import { useProjectRef } from '_/routing/use-project-ref'
 import { Status } from '_/lib/async-status'
+import { useProjectRef } from '_/routing/use-project-ref'
+import { useContainer } from './container'
+import { useLiveRecord } from './realtime/use-live-record'
 
 type IssueState =
 	| { readonly status: typeof Status.Idle }
@@ -11,14 +11,14 @@ type IssueState =
 	| { readonly status: typeof Status.Gone; readonly title: string }
 	| { readonly status: typeof Status.Failed; readonly message: string }
 
-export const useIssue = (project: string, slug: string): IssueState => {
-	const { issues, connection } = useContainer()
+const useIssue = (project: string, slug: string): IssueState => {
+	const { issues, live } = useContainer()
 	const ref = useProjectRef(project)
 
 	const state = useLiveRecord<Issue>({
 		load: () => issues.get(ref, slug),
-		subscribe: (id, onChange, onGone) => issues.subscribeToRecord(ref, id, onChange, onGone),
-		connection,
+		live: { source: live.issues.issues.source, options: id => live.issues.issues.options({ project: ref, filter: { id } }) },
+		reload: id => issues.getById(ref, id),
 		deps: [ref, slug],
 		skip: !slug,
 	})
@@ -26,17 +26,19 @@ export const useIssue = (project: string, slug: string): IssueState => {
 	return state.status === Status.Ready ? { status: Status.Ready, issue: state.data } : state
 }
 
-export const useIssueById = (project: string, id: string): IssueState => {
-	const { issues, connection } = useContainer()
+const useIssueById = (project: string, id: string): IssueState => {
+	const { issues, live } = useContainer()
 	const ref = useProjectRef(project)
 
 	const state = useLiveRecord<Issue>({
 		load: () => issues.getById(ref, id),
-		subscribe: (recordId, onChange, onGone) => issues.subscribeToRecord(ref, recordId, onChange, onGone),
-		connection,
+		live: { source: live.issues.issues.source, options: recordId => live.issues.issues.options({ project: ref, filter: { id: recordId } }) },
+		reload: recordId => issues.getById(ref, recordId),
 		deps: [ref, id],
 		skip: !id,
 	})
 
 	return state.status === Status.Ready ? { status: Status.Ready, issue: state.data } : state
 }
+
+export { useIssue, useIssueById }

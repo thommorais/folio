@@ -7,14 +7,12 @@ import { isSize, issueId as toIssueId } from '_/core/domain/issue'
 import { withBlocked } from '_/core/domain/blocked'
 import { inScope } from '_/core/domain/issue-scope'
 import { entryId as toEntryId } from '_/core/domain/entry'
-import type { Unsubscribe } from '_/core/ports/subscription'
 import type { IssueFilter, IssuesPort } from '_/core/ports/issues'
 import { err, ok, type Result } from '_/lib/result'
 import { tryCatch } from '_/lib/try-catch'
 import { Collections, type JournIssuesResponse } from '_/pocketbase-types'
 import { getPocketBaseClient } from './client'
 import { keyed } from './request-key'
-import { subscribeToRecord as subscribe } from './subscribe-to-record'
 import { countRows } from './count-rows'
 import { filterFor } from './filter-builder'
 import { projectClauses } from './project-clauses'
@@ -24,6 +22,7 @@ import { linksOf, tagsByTarget } from './relations'
 type IssueRecord = JournIssuesResponse<string[]>
 
 type IssueColumns = {
+	id: string
 	'project.slug': string
 	'project.domain.slug': string
 	'project.domain.client.slug': string
@@ -102,12 +101,13 @@ const hydrateOne = async (issue: Issue): Promise<Issue> => {
 const columns = (project: string, filter: IssueFilter) =>
 	filterFor<IssueColumns>()([
 		...projectClauses(project),
+		{ field: 'id', comparator: 'eq', value: filter.id },
 		{ field: 'kind', comparator: 'eq', value: filter.kind },
 		{ field: 'plan', comparator: 'eq', value: filter.planId },
 		{ field: 'status', comparator: 'anyOf', value: filter.status },
 		{ field: 'priority', comparator: 'eq', value: filter.priority },
 		{ field: 'title', comparator: 'contains', value: filter.search },
-		{ field: 'archived', comparator: 'eq', value: filter.archived === true },
+		{ field: 'archived', comparator: 'eq', value: filter.id === undefined ? filter.archived === true : undefined },
 	])
 
 const createIssuesAdapter = (): IssuesPort => {
@@ -271,18 +271,6 @@ const createIssuesAdapter = (): IssuesPort => {
 
 			return error ? err(new Error(`Could not delete the issue: ${error.message}`, { cause: error })) : ok(undefined)
 		},
-
-		subscribeToRecord: async (_project, id, onChange, onGone): Promise<Result<Unsubscribe>> =>
-			subscribe(
-				collection(),
-				id,
-				toIssue,
-				issue => {
-					void hydrateOne(issue).then(onChange)
-				},
-				onGone,
-				'issue',
-			),
 	}
 }
 
