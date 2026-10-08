@@ -3,7 +3,7 @@ import { Button } from '@thom/ui/button'
 import { toast } from '@thom/ui/toast'
 import { useCopy } from '_/app/use-copy'
 
-export const CopyId = ({ id }: { readonly id: string }) => {
+const CopyId = ({ id }: { readonly id: string }) => {
 	const { copied, copy } = useCopy()
 
 	return (
@@ -19,3 +19,5 @@ export const CopyId = ({ id }: { readonly id: string }) => {
 		</Button>
 	)
 }
+
+export { CopyId }

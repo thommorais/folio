@@ -1,9 +1,9 @@
-import { cn } from '@thom/libs/cn';
-import { ISSUE_STATUS, isTerminal, type Issue } from '_/core/domain/issue';
-import type { ReactNode } from 'react';
-import { PriorityIcon } from './priority-icon';
-import { StatusIcon } from './status-icon';
-import { Tags } from './tag';
+import { cn } from '@thom/libs/cn'
+import { ISSUE_STATUS, isTerminal, type Issue } from '_/core/domain/issue'
+import type { ReactNode } from 'react'
+import { PriorityIcon } from './priority-icon'
+import { StatusIcon } from './status-icon'
+import { Tags } from './tag'
 
 const dayMonth = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short' })
 
@@ -15,7 +15,7 @@ type Props = {
 	readonly extra?: ReactNode
 }
 
-export const IssueLine = ({ issue, title, muted = isTerminal(issue.status), strike = false, extra }: Props) => (
+const IssueLine = ({ issue, title, muted = isTerminal(issue.status), strike = false, extra }: Props) => (
 	<div className='flex h-5 items-center gap-3'>
 		<PriorityIcon priority={issue.priority} className={cn(muted && 'opacity-50')} />
 		<StatusIcon status={issue.status} />
@@ -35,10 +35,15 @@ export const IssueLine = ({ issue, title, muted = isTerminal(issue.status), stri
 			{extra}
 		</span>
 
-		<time dateTime={issue.updatedAt.toISOString()} className='text-dimmer w-12 shrink-0 text-right text-xs tabular-nums'>
+		<time
+			dateTime={issue.updatedAt.toISOString()}
+			className='text-dimmer w-12 shrink-0 text-right text-xs tabular-nums'
+		>
 			{dayMonth.format(issue.updatedAt)}
 		</time>
 	</div>
 )
 
-export const ISSUE_LINE_INSET = 'pl-[3.25rem]'
+const ISSUE_LINE_INSET = 'pl-[3.25rem]'
+
+export { ISSUE_LINE_INSET, IssueLine }

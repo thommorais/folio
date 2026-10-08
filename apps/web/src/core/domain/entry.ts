@@ -1,13 +1,13 @@
-import type { Branded } from './branded';
-import type { IssueId } from './issue';
-import type { PlanId } from './plan';
-import type { ProjectId, UserId } from './project';
+import type { Branded } from './branded'
+import type { IssueId } from './issue'
+import type { PlanId } from './plan'
+import type { ProjectId, UserId } from './project'
 
-export type EntryId = Branded<string, 'EntryId'>
+type EntryId = Branded<string, 'EntryId'>
 
-export const entryId = (value: string): EntryId => value as EntryId
+const entryId = (value: string): EntryId => value as EntryId
 
-export const ENTRY_KIND = {
+const ENTRY_KIND = {
 	JOURNAL: 'journal',
 	DOC: 'doc',
 	LOG: 'log',
@@ -15,11 +15,17 @@ export const ENTRY_KIND = {
 	HANDOFF: 'handoff',
 } as const
 
-export const ENTRY_KINDS = [ENTRY_KIND.JOURNAL, ENTRY_KIND.DOC, ENTRY_KIND.LOG, ENTRY_KIND.RESOLUTION, ENTRY_KIND.HANDOFF] as const
+const ENTRY_KINDS = [
+	ENTRY_KIND.JOURNAL,
+	ENTRY_KIND.DOC,
+	ENTRY_KIND.LOG,
+	ENTRY_KIND.RESOLUTION,
+	ENTRY_KIND.HANDOFF,
+] as const
 
-export type EntryKind = (typeof ENTRY_KINDS)[number]
+type EntryKind = (typeof ENTRY_KINDS)[number]
 
-export type Entry = {
+type Entry = {
 	readonly id: EntryId
 	readonly kind: EntryKind
 	readonly projectId: ProjectId
@@ -39,8 +45,11 @@ export type Entry = {
 
 // Journal entries and docs are addressed by slug and listed on their own.
 // A log belongs to the ticket it was written against, so it is not one of them.
-export const ADDRESSABLE_KINDS = [ENTRY_KIND.JOURNAL, ENTRY_KIND.DOC] as const
+const ADDRESSABLE_KINDS = [ENTRY_KIND.JOURNAL, ENTRY_KIND.DOC] as const
 
-export type AddressableKind = (typeof ADDRESSABLE_KINDS)[number]
+type AddressableKind = (typeof ADDRESSABLE_KINDS)[number]
 
-export const isAddressable = (kind: EntryKind): boolean => kind === ENTRY_KIND.JOURNAL || kind === ENTRY_KIND.DOC
+const isAddressable = (kind: EntryKind): boolean => kind === ENTRY_KIND.JOURNAL || kind === ENTRY_KIND.DOC
+
+export { ADDRESSABLE_KINDS, ENTRY_KIND, ENTRY_KINDS, entryId, isAddressable }
+export type { AddressableKind, Entry, EntryId, EntryKind }

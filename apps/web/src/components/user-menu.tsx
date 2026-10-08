@@ -5,7 +5,7 @@ import { initialsOf } from '_/core/domain/session'
 import { useCurrentUser, useSignOut } from '_/app/use-session'
 import { ThemeSwitch } from './theme-switch'
 
-export const UserMenu = () => {
+const UserMenu = () => {
 	const user = useCurrentUser()
 	const signOut = useSignOut()
 	const navigate = useNavigate()
@@ -45,3 +45,5 @@ export const UserMenu = () => {
 		</Dropdown>
 	)
 }
+
+export { UserMenu }

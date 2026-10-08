@@ -5,7 +5,7 @@ import { useScope } from '_/routing/use-scope'
 import { StatusIcon } from './status-icon'
 import { useProjectRef } from '_/routing/use-project-ref'
 
-export const IssueRef = ({ project, id }: { readonly project: string; readonly id: string }) => {
+const IssueRef = ({ project, id }: { readonly project: string; readonly id: string }) => {
 	const { client, domain } = useScope()
 	const state = useIssueById(useProjectRef(project), id)
 
@@ -24,3 +24,5 @@ export const IssueRef = ({ project, id }: { readonly project: string; readonly i
 		</Link>
 	)
 }
+
+export { IssueRef }

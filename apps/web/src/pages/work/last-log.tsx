@@ -33,7 +33,7 @@ const TargetLink = ({ scope, target }: { readonly scope: Scope; readonly target:
 	)
 }
 
-export const LastLog = ({ scope }: { readonly scope: Scope }) => {
+const LastLog = ({ scope }: { readonly scope: Scope }) => {
 	const logs = useEntries(useProjectRef(scope.slug), { kind: ENTRY_KIND.LOG, limit: 1 })
 	const issues = useIssues(useProjectRef(scope.slug))
 	const plans = usePlans(useProjectRef(scope.slug))
@@ -67,3 +67,5 @@ export const LastLog = ({ scope }: { readonly scope: Scope }) => {
 		</section>
 	)
 }
+
+export { LastLog }

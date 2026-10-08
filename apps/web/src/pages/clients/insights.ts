@@ -1,7 +1,7 @@
 import type { Client } from '_/core/domain/client'
 import type { Domain } from '_/core/domain/domain'
 
-export type Insight = {
+type Insight = {
 	readonly key: string
 	readonly before: string
 	readonly link: string
@@ -14,7 +14,7 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
 
 // Every line is built from the lists the page already loaded. Nothing here
 // reads a count we have not fetched.
-export const buildInsights = (clients: readonly Client[], domains: readonly Domain[]): readonly Insight[] => {
+const buildInsights = (clients: readonly Client[], domains: readonly Domain[]): readonly Insight[] => {
 	const insights: Insight[] = []
 
 	if (clients.length > 0) {
@@ -71,3 +71,6 @@ export const buildInsights = (clients: readonly Client[], domains: readonly Doma
 
 	return insights
 }
+
+export { buildInsights }
+export type { Insight }

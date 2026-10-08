@@ -35,7 +35,7 @@ type Props = {
 	readonly language: string | undefined
 }
 
-export const CodeBlock = ({ code, language }: Props) => {
+const CodeBlock = ({ code, language }: Props) => {
 	const resolved = resolveLanguage(language)
 	const [html, setHtml] = useState<string>()
 
@@ -74,3 +74,5 @@ export const CodeBlock = ({ code, language }: Props) => {
 		</Frame>
 	)
 }
+
+export { CodeBlock }

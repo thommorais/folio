@@ -14,7 +14,7 @@ const greetingAt = (now: Date): string => {
 
 const REFRESH = 5 * 60 * 1000
 
-export const WelcomeGreeting = () => {
+const WelcomeGreeting = () => {
 	const user = useCurrentUser()
 	const [greeting, setGreeting] = useState(() => greetingAt(new Date()))
 
@@ -37,3 +37,5 @@ export const WelcomeGreeting = () => {
 		</h1>
 	)
 }
+
+export { WelcomeGreeting }

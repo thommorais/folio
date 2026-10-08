@@ -91,7 +91,7 @@ const HitRow = ({ hit, index }: { hit: SearchHit; index: number }) => {
 	)
 }
 
-export const Search = () => {
+const Search = () => {
 	const navigate = useNavigate()
 	const setOpen = useSearchStore(state => state.setOpen)
 	const [term, setTerm] = useState('')
@@ -329,3 +329,5 @@ export const Search = () => {
 		</Command>
 	)
 }
+
+export { Search }

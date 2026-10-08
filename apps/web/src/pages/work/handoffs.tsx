@@ -38,7 +38,15 @@ const CopyResume = ({ command }: { readonly command: string }) => {
 	)
 }
 
-const Handoff = ({ scope, entry, ticket }: { readonly scope: Scope; readonly entry: Entry; readonly ticket: Issue | undefined }) => (
+const Handoff = ({
+	scope,
+	entry,
+	ticket,
+}: {
+	readonly scope: Scope
+	readonly entry: Entry
+	readonly ticket: Issue | undefined
+}) => (
 	<li className='flex items-start gap-4 px-4 py-3'>
 		<div className='min-w-0 flex-1 space-y-1'>
 			<MarkdownPreview className='line-clamp-3 text-sm'>{entry.body}</MarkdownPreview>
@@ -68,7 +76,7 @@ const Handoff = ({ scope, entry, ticket }: { readonly scope: Scope; readonly ent
 	</li>
 )
 
-export const Handoffs = ({ scope }: { readonly scope: Scope }) => {
+const Handoffs = ({ scope }: { readonly scope: Scope }) => {
 	const handoffs = useEntries(useProjectRef(scope.slug), { kind: ENTRY_KIND.HANDOFF })
 	const issues = useIssues(useProjectRef(scope.slug))
 
@@ -90,9 +98,16 @@ export const Handoffs = ({ scope }: { readonly scope: Scope }) => {
 			</header>
 			<ul className='border-border divide-border divide-y border'>
 				{live.map(entry => (
-					<Handoff key={entry.id} scope={scope} entry={entry} ticket={tickets.find(issue => issue.id === entry.issueId)} />
+					<Handoff
+						key={entry.id}
+						scope={scope}
+						entry={entry}
+						ticket={tickets.find(issue => issue.id === entry.issueId)}
+					/>
 				))}
 			</ul>
 		</section>
 	)
 }
+
+export { Handoffs }

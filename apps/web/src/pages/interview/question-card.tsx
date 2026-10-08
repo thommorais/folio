@@ -49,7 +49,7 @@ const stagedLine = (question: Question, staged: Staged | undefined): string => {
 	return `Staged text: "${answer.text ?? ''}"`
 }
 
-export const QuestionCard = ({ question, staged, sent, draft, locked, onDraft, onStage, onSelect }: Props) => {
+const QuestionCard = ({ question, staged, sent, draft, locked, onDraft, onStage, onSelect }: Props) => {
 	const open = isOpen(question)
 	const hasOptions = question.options.length > 0
 	const pending = pendingActions(sent, question.id)
@@ -286,3 +286,5 @@ export const QuestionCard = ({ question, staged, sent, draft, locked, onDraft, o
 		</article>
 	)
 }
+
+export { QuestionCard }

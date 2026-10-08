@@ -11,7 +11,7 @@ type Props = {
 	readonly planId?: string
 }
 
-export const WorkLog = ({ project, issueId, planId }: Props) => {
+const WorkLog = ({ project, issueId, planId }: Props) => {
 	const logs = useEntries(useProjectRef(project), { kind: ENTRY_KIND.LOG, issueId, planId })
 
 	if (logs.status === Status.Failed) {
@@ -42,3 +42,5 @@ export const WorkLog = ({ project, issueId, planId }: Props) => {
 		</section>
 	)
 }
+
+export { WorkLog }

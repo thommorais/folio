@@ -3,14 +3,14 @@ import { OWNS_KEYS } from './type-to-search'
 
 type Arrow = 'ArrowDown' | 'ArrowUp'
 
-export const nextRow = (current: number, count: number, key: Arrow): number | undefined => {
+const nextRow = (current: number, count: number, key: Arrow): number | undefined => {
 	if (count === 0) return undefined
 	if (current === -1) return key === 'ArrowDown' ? 0 : count - 1
 
 	return key === 'ArrowDown' ? Math.min(current + 1, count - 1) : Math.max(current - 1, 0)
 }
 
-export const useRowNavigation = () => {
+const useRowNavigation = () => {
 	useEffect(() => {
 		const listener = (event: KeyboardEvent) => {
 			if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
@@ -31,3 +31,5 @@ export const useRowNavigation = () => {
 		return () => document.removeEventListener('keydown', listener)
 	}, [])
 }
+
+export { nextRow, useRowNavigation }

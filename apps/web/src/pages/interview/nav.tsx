@@ -9,7 +9,7 @@ type Props = {
 	readonly onSelect: (id: string) => void
 }
 
-export const Nav = ({ questions, selected, staged, sent, onSelect }: Props) => {
+const Nav = ({ questions, selected, staged, sent, onSelect }: Props) => {
 	const latest = currentRound(questions)
 
 	return (
@@ -59,3 +59,5 @@ export const Nav = ({ questions, selected, staged, sent, onSelect }: Props) => {
 		</nav>
 	)
 }
+
+export { Nav }

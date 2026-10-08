@@ -21,7 +21,7 @@ type Props = {
 	readonly slug: string
 }
 
-export const ProjectNav = ({ client, domain, slug }: Props) => (
+const ProjectNav = ({ client, domain, slug }: Props) => (
 	<nav aria-label='Project' className='grid grid-cols-3 gap-2 sm:gap-4'>
 		{entities.map((entity, index) => (
 			<StaggerItem key={entity} index={index}>
@@ -36,3 +36,5 @@ export const ProjectNav = ({ client, domain, slug }: Props) => (
 		))}
 	</nav>
 )
+
+export { ProjectNav }

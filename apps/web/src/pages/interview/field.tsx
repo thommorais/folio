@@ -5,7 +5,7 @@ type Props = {
 	readonly onChange: (value: string) => void
 }
 
-export const Field = ({ value, placeholder, disabled, onChange }: Props) => (
+const Field = ({ value, placeholder, disabled, onChange }: Props) => (
 	<textarea
 		rows={3}
 		value={value}
@@ -15,3 +15,5 @@ export const Field = ({ value, placeholder, disabled, onChange }: Props) => (
 		className='border-border placeholder:text-dimmer focus:border-foreground/40 block w-full resize-y border bg-transparent px-3 py-2 text-sm transition-colors outline-none disabled:opacity-60'
 	/>
 )
+
+export { Field }

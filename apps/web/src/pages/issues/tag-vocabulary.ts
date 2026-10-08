@@ -1,7 +1,7 @@
 // Mirrors the CLI's list in apps/cli/cmd/folio/tags.go. The API stores
 // whatever it is handed, so the vocabulary is the client's opinion: offering a
 // fixed list here keeps a typo from becoming a tag nothing will ever query.
-export const CONTEXT_TAGS = [
+const CONTEXT_TAGS = [
 	'api',
 	'backend',
 	'cli',
@@ -16,7 +16,7 @@ export const CONTEXT_TAGS = [
 	'web',
 ] as const
 
-export const KIND_TAGS = [
+const KIND_TAGS = [
 	'bug',
 	'chore',
 	'decision',
@@ -29,3 +29,5 @@ export const KIND_TAGS = [
 	'spike',
 	'test',
 ] as const
+
+export { CONTEXT_TAGS, KIND_TAGS }

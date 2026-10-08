@@ -1,6 +1,6 @@
 import type { Term } from '_/core/domain/interview'
 
-export const Terms = ({ terms }: { readonly terms: readonly Term[] }) => (
+const Terms = ({ terms }: { readonly terms: readonly Term[] }) => (
 	<section className='space-y-2 lg:mx-6'>
 		<h2 className='text-sm font-medium'>Terms</h2>
 
@@ -19,3 +19,5 @@ export const Terms = ({ terms }: { readonly terms: readonly Term[] }) => (
 		)}
 	</section>
 )
+
+export { Terms }

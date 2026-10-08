@@ -61,7 +61,7 @@ const containerOf = ({ issues = [], entries = [] }: Records): Container =>
 		},
 	}) as unknown as Container
 
-export const renderPage = (ui: React.ReactNode, records: Records = {}) => {
+const renderPage = (ui: React.ReactNode, records: Records = {}) => {
 	const root = createRootRoute({ component: Outlet })
 	const page = createRoute({ getParentRoute: () => root, path: '/$client/$domain/$slug', component: () => ui })
 	const router = createRouter({
@@ -75,3 +75,5 @@ export const renderPage = (ui: React.ReactNode, records: Records = {}) => {
 		</ContainerProvider>,
 	)
 }
+
+export { renderPage }

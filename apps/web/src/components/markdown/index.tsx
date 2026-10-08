@@ -8,7 +8,7 @@ const languageOf = (className: string | undefined): string | undefined =>
 		.find(name => name.startsWith('language-'))
 		?.replace('language-', '')
 
-export const Markdown = ({ children }: { readonly children: string }) => (
+const Markdown = ({ children }: { readonly children: string }) => (
 	<div className='space-y-4 text-sm leading-relaxed'>
 		<ReactMarkdown
 			remarkPlugins={[remarkGfm]}
@@ -64,3 +64,5 @@ export const Markdown = ({ children }: { readonly children: string }) => (
 		</ReactMarkdown>
 	</div>
 )
+
+export { Markdown }

@@ -24,7 +24,7 @@ const status = ({ count, staged, pending, working, locked, error }: Props): stri
 	return count === 0 ? 'Nothing staged. Pick an option or write in the discussion.' : `Staged: ${summarize(staged)}.`
 }
 
-export const Footer = (props: Props) => {
+const Footer = (props: Props) => {
 	const { canSend, canFinish, sending, count, onSend, error } = props
 	const [confirming, setConfirming] = useState(false)
 
@@ -73,3 +73,5 @@ export const Footer = (props: Props) => {
 		</footer>
 	)
 }
+
+export { Footer }

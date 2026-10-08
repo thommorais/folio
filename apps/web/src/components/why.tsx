@@ -7,7 +7,7 @@ type Props = {
 
 // A disabled button swallows pointer events, so the hover has to land on a
 // wrapper. The wrapper is focusable so a keyboard user reaches the reason too.
-export const Why = ({ reason, children }: Props) => {
+const Why = ({ reason, children }: Props) => {
 	if (reason === undefined) return <>{children}</>
 
 	return (
@@ -18,3 +18,5 @@ export const Why = ({ reason, children }: Props) => {
 		</Tooltip>
 	)
 }
+
+export { Why }

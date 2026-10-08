@@ -1,16 +1,16 @@
 import { ISSUE_STATUS, ISSUE_STATUSES, isTerminal, type Issue, type IssueStatus } from './issue'
 
-export type StatusChoice = {
+type StatusChoice = {
 	readonly status: IssueStatus
 	readonly current: boolean
 	readonly disabled: string | undefined
 }
 
-export type StatusContext = {
+type StatusContext = {
 	readonly openDecisions?: number
 }
 
-export const needsAnswer = (issue: Issue): boolean =>
+const needsAnswer = (issue: Issue): boolean =>
 	issue.wayfinder !== undefined && issue.wayfinder !== 'map' && issue.resolution.trim() === ''
 
 const holdReason = (issue: Issue, status: IssueStatus, { openDecisions = 0 }: StatusContext): string | undefined => {
@@ -28,9 +28,12 @@ const holdReason = (issue: Issue, status: IssueStatus, { openDecisions = 0 }: St
 	return undefined
 }
 
-export const statusChoices = (issue: Issue, context: StatusContext = {}): readonly StatusChoice[] =>
+const statusChoices = (issue: Issue, context: StatusContext = {}): readonly StatusChoice[] =>
 	ISSUE_STATUSES.map(status => {
 		const current = status === issue.status
 
 		return { status, current, disabled: current ? undefined : holdReason(issue, status, context) }
 	})
+
+export { needsAnswer, statusChoices }
+export type { StatusChoice, StatusContext }

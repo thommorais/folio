@@ -34,7 +34,13 @@ const Glyph = ({ status }: { readonly status: IssueStatus }) => {
 			return (
 				<>
 					<circle cx='7' cy='7' r='5.5' stroke='currentColor' strokeWidth='1.5' />
-					<path d='M7 4v3.3l2 1.2' stroke='currentColor' strokeWidth='1.5' strokeLinecap='round' strokeLinejoin='round' />
+					<path
+						d='M7 4v3.3l2 1.2'
+						stroke='currentColor'
+						strokeWidth='1.5'
+						strokeLinecap='round'
+						strokeLinejoin='round'
+					/>
 				</>
 			)
 		case ISSUE_STATUS.DONE:
@@ -60,7 +66,7 @@ const Glyph = ({ status }: { readonly status: IssueStatus }) => {
 	}
 }
 
-export const StatusIcon = ({ status, className }: { readonly status: IssueStatus; readonly className?: string }) => (
+const StatusIcon = ({ status, className }: { readonly status: IssueStatus; readonly className?: string }) => (
 	<svg
 		viewBox='0 0 14 14'
 		fill='none'
@@ -72,3 +78,5 @@ export const StatusIcon = ({ status, className }: { readonly status: IssueStatus
 		<Glyph status={status} />
 	</svg>
 )
+
+export { StatusIcon }

@@ -5,7 +5,7 @@ type Scope = {
 	readonly tags?: readonly string[]
 }
 
-export const inScope = (issue: Issue, { parentId, tags }: Scope): boolean => {
+const inScope = (issue: Issue, { parentId, tags }: Scope): boolean => {
 	if (parentId !== undefined && issue.parentId !== parentId) return false
 	if (!tags || tags.length === 0) return true
 
@@ -13,3 +13,5 @@ export const inScope = (issue: Issue, { parentId, tags }: Scope): boolean => {
 
 	return tags.every(tag => have.has(tag.toLowerCase()))
 }
+
+export { inScope }

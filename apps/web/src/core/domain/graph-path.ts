@@ -4,7 +4,7 @@ import { LINK_KIND, type IssueId } from './issue'
 // Everything reachable from a node along its edges, in either direction: what
 // it waits on, what waits on it, where it sits and what it is related to.
 // Hovering one node dims the rest, and this is the set that stays lit.
-export const connectedTo = (edges: readonly Edge[], focus: IssueId): ReadonlySet<IssueId> => {
+const connectedTo = (edges: readonly Edge[], focus: IssueId): ReadonlySet<IssueId> => {
 	const neighbours = new Map<IssueId, IssueId[]>()
 
 	const join = (from: IssueId, to: IssueId) => {
@@ -48,3 +48,5 @@ export const connectedTo = (edges: readonly Edge[], focus: IssueId): ReadonlySet
 
 	return reached
 }
+
+export { connectedTo }

@@ -1,23 +1,23 @@
 import type { Edge, Graph } from '_/core/domain/graph'
 import { LINK_KIND, type Issue, type IssueId, type LinkKind } from '_/core/domain/issue'
 
-export const NODE = {
+const NODE = {
 	width: 200,
 	height: 56,
 	gapX: 32,
 	gapY: 52,
 } as const
 
-export type Box = {
+type Box = {
 	readonly id: IssueId
 	readonly issue: Issue
 	readonly x: number
 	readonly y: number
 }
 
-export type Point = { readonly x: number; readonly y: number }
+type Point = { readonly x: number; readonly y: number }
 
-export type Line = {
+type Line = {
 	readonly id: string
 	readonly kind: LinkKind
 	readonly from: Point
@@ -25,7 +25,7 @@ export type Line = {
 	readonly between: readonly [IssueId, IssueId]
 }
 
-export type Placed = {
+type Placed = {
 	readonly boxes: readonly Box[]
 	readonly lines: readonly Line[]
 	readonly width: number
@@ -57,7 +57,7 @@ const endpoints = (edge: Edge, from: Box, to: Box): readonly [Point, Point] => {
 	return from.y <= to.y ? [exit(from), entry(to)] : [entry(from), exit(to)]
 }
 
-export const place = (graph: Graph): Placed => {
+const place = (graph: Graph): Placed => {
 	if (graph.nodes.length === 0) return { boxes: [], lines: [], width: 0, height: 0 }
 
 	const ranks = new Map<number, typeof graph.nodes>()
@@ -114,3 +114,6 @@ export const place = (graph: Graph): Placed => {
 
 	return { boxes, lines, width: right, height: depth }
 }
+
+export { NODE, place }
+export type { Box, Line, Placed, Point }

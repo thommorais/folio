@@ -1,6 +1,6 @@
 import { useOnline } from '_/app/use-online'
 
-export const ConnectionStatus = () => {
+const ConnectionStatus = () => {
 	const online = useOnline()
 
 	if (online) return null
@@ -12,3 +12,5 @@ export const ConnectionStatus = () => {
 		</span>
 	)
 }
+
+export { ConnectionStatus }

@@ -5,7 +5,7 @@ import { Flash } from '_/components/motion/flash'
 import { EmptyState } from '_/components/empty-state'
 import { LoadError } from '_/components/load-error'
 
-export type WorkItem = {
+type WorkItem = {
 	readonly id: string
 	readonly to: string
 	readonly params: Record<string, string>
@@ -24,7 +24,7 @@ type Props = {
 	readonly params: Record<string, string>
 }
 
-export const Section = ({ title, items, message, emptyLabel, command, filtered, to, params }: Props) => (
+const Section = ({ title, items, message, emptyLabel, command, filtered, to, params }: Props) => (
 	<section className='space-y-2'>
 		<header className='flex items-baseline gap-2'>
 			<Link
@@ -39,7 +39,9 @@ export const Section = ({ title, items, message, emptyLabel, command, filtered, 
 
 		{message !== undefined && <LoadError message={message} />}
 
-		{items !== undefined && items.length === 0 && filtered && <p className='text-dim text-sm'>No {emptyLabel} match.</p>}
+		{items !== undefined && items.length === 0 && filtered && (
+			<p className='text-dim text-sm'>No {emptyLabel} match.</p>
+		)}
 
 		{items !== undefined && items.length === 0 && !filtered && (
 			<EmptyState message={`No ${emptyLabel} yet.`} command={command} />
@@ -64,3 +66,6 @@ export const Section = ({ title, items, message, emptyLabel, command, filtered, 
 		)}
 	</section>
 )
+
+export { Section }
+export type { WorkItem }

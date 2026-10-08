@@ -1,7 +1,7 @@
 import { cn } from '@thom/libs/cn'
 import { useFlash } from './use-flash'
 
-export const Flash = ({ on }: { readonly on: unknown }) => {
+const Flash = ({ on }: { readonly on: unknown }) => {
 	const lit = useFlash(on)
 
 	return (
@@ -14,3 +14,5 @@ export const Flash = ({ on }: { readonly on: unknown }) => {
 		/>
 	)
 }
+
+export { Flash }

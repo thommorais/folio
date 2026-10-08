@@ -14,7 +14,7 @@ type Props = {
 	readonly openDecisions?: number
 }
 
-export const StatusMenu = ({ issue, openDecisions }: Props) => {
+const StatusMenu = ({ issue, openDecisions }: Props) => {
 	const setStatus = useSetIssueStatus()
 	const [open, setOpen] = useState(false)
 	const [pending, setPending] = useState<IssueStatus>()
@@ -102,3 +102,5 @@ export const StatusMenu = ({ issue, openDecisions }: Props) => {
 		</DropdownMenu>
 	)
 }
+
+export { StatusMenu }

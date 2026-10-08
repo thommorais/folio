@@ -57,7 +57,7 @@ const ExploreTable = ({ question }: { readonly question: Question }) => {
 	)
 }
 
-export const Discussion = ({ question, staged, sent, draft, locked, onDraft, onStage }: Props) => {
+const Discussion = ({ question, staged, sent, draft, locked, onDraft, onStage }: Props) => {
 	const sending = pendingActions(sent, question.id).filter(action => action.type === 'thread')
 	const exploring = isExploring(sent, question.id)
 	const empty = question.thread.length === 0 && sending.length === 0 && !staged?.thread.length
@@ -137,3 +137,5 @@ export const Discussion = ({ question, staged, sent, draft, locked, onDraft, onS
 		</aside>
 	)
 }
+
+export { Discussion }

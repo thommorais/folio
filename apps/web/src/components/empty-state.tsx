@@ -17,7 +17,7 @@ const Command = ({ command }: { readonly command: string }) => {
 	)
 }
 
-export const EmptyState = ({ message, command }: { readonly message: string; readonly command?: string }) => (
+const EmptyState = ({ message, command }: { readonly message: string; readonly command?: string }) => (
 	<div className='border-border text-dim space-y-3 border border-dashed px-4 py-6 text-sm'>
 		<p>{message}</p>
 		{command !== undefined && (
@@ -28,3 +28,5 @@ export const EmptyState = ({ message, command }: { readonly message: string; rea
 		)}
 	</div>
 )
+
+export { EmptyState }

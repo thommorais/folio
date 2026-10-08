@@ -1,4 +1,4 @@
-export const TAG_TONES = [
+const TAG_TONES = [
 	'bg-sky-500',
 	'bg-violet-500',
 	'bg-emerald-500',
@@ -9,10 +9,13 @@ export const TAG_TONES = [
 	'bg-indigo-500',
 ] as const
 
-export type TagTone = (typeof TAG_TONES)[number]
+type TagTone = (typeof TAG_TONES)[number]
 
-export const tagTone = (tag: string): TagTone => {
+const tagTone = (tag: string): TagTone => {
 	let hash = 0
 	for (const char of tag.trim().toLowerCase()) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
 	return TAG_TONES[hash % TAG_TONES.length] as TagTone
 }
+
+export { TAG_TONES, tagTone }
+export type { TagTone }

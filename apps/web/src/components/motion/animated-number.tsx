@@ -9,7 +9,7 @@ type AnimatedNumberProps = {
 
 // Counts arrive as 0 before the first fetch resolves. Animating that would roll
 // every tile up from zero on load, so the first real value is set without motion.
-export const AnimatedNumber = ({ value, locale, format }: AnimatedNumberProps) => {
+const AnimatedNumber = ({ value, locale, format }: AnimatedNumberProps) => {
 	const settled = useRef(false)
 
 	useEffect(() => {
@@ -18,3 +18,5 @@ export const AnimatedNumber = ({ value, locale, format }: AnimatedNumberProps) =
 
 	return <NumberFlow value={value} animated={settled.current} format={format} locales={locale ?? 'en'} willChange />
 }
+
+export { AnimatedNumber }

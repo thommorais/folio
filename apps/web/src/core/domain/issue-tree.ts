@@ -1,6 +1,6 @@
 import type { Issue, IssueId } from './issue'
 
-export type IssueRow = {
+type IssueRow = {
 	readonly issue: Issue
 	readonly depth: number
 	// The last child of its parent, so the connector can close the run.
@@ -12,7 +12,7 @@ export type IssueRow = {
 	readonly guides: readonly boolean[]
 }
 
-export type TreeOptions = {
+type TreeOptions = {
 	// Tickets that may be pulled in as ancestors of a match. A filtered list
 	// only carries matches, so the parents needed to place them come from here.
 	readonly context?: readonly Issue[]
@@ -54,7 +54,7 @@ const ancestorsOf = (
 	return chain.reverse()
 }
 
-export const buildIssueTree = (tickets: readonly Issue[], options: TreeOptions = {}): readonly IssueRow[] => {
+const buildIssueTree = (tickets: readonly Issue[], options: TreeOptions = {}): readonly IssueRow[] => {
 	const matched = new Set(tickets.map(issue => issue.id))
 	const contextById = new Map((options.context ?? []).map(issue => [issue.id, issue]))
 
@@ -142,3 +142,6 @@ export const buildIssueTree = (tickets: readonly Issue[], options: TreeOptions =
 
 	return rows
 }
+
+export { buildIssueTree }
+export type { IssueRow, TreeOptions }

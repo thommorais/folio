@@ -4,7 +4,7 @@ import { useEffect } from 'react'
 
 // registerType is 'prompt', so a new worker waits rather than taking over
 // mid-session: reloading under someone writing a plan would lose the form.
-export const ReloadPrompt = () => {
+const ReloadPrompt = () => {
 	useEffect(() => {
 		registerServiceWorker(({ update }) => {
 			toast('A new version is ready.', {
@@ -21,3 +21,5 @@ export const ReloadPrompt = () => {
 
 	return null
 }
+
+export { ReloadPrompt }

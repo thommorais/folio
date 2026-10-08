@@ -1,7 +1,7 @@
 import { Search } from 'lucide-react'
 import { useSearchStore } from '_/app/search-store'
 
-export const OpenSearchButton = () => {
+const OpenSearchButton = () => {
 	const setOpen = useSearchStore(state => state.setOpen)
 
 	return (
@@ -18,3 +18,5 @@ export const OpenSearchButton = () => {
 		</button>
 	)
 }
+
+export { OpenSearchButton }

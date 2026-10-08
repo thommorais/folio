@@ -2,14 +2,14 @@ import type { Client } from './client'
 import type { Domain } from './domain'
 import type { Project } from './project'
 
-export const PLACE_KIND = {
+const PLACE_KIND = {
 	DOMAIN: 'domain',
 	PROJECT: 'project',
 } as const
 
-export type PlaceKind = (typeof PLACE_KIND)[keyof typeof PLACE_KIND]
+type PlaceKind = (typeof PLACE_KIND)[keyof typeof PLACE_KIND]
 
-export type Place = {
+type Place = {
 	readonly kind: PlaceKind
 	readonly id: string
 	readonly title: string
@@ -19,7 +19,7 @@ export type Place = {
 	readonly slug: string | undefined
 }
 
-export type PlaceCatalog = {
+type PlaceCatalog = {
 	readonly clients: readonly Client[]
 	readonly domains: readonly Domain[]
 	readonly projects: readonly Project[]
@@ -39,7 +39,7 @@ const rankOf = (term: string, name: string, slug: string): number | undefined =>
 const byRank = (candidates: readonly Candidate[]): Place[] =>
 	[...candidates].sort((a, b) => a.rank - b.rank).map(candidate => candidate.place)
 
-export const matchPlaces = (text: string, catalog: PlaceCatalog, limit = DEFAULT_LIMIT): Place[] => {
+const matchPlaces = (text: string, catalog: PlaceCatalog, limit = DEFAULT_LIMIT): Place[] => {
 	const term = text.trim().toLowerCase()
 	if (term === '') return []
 
@@ -89,3 +89,6 @@ export const matchPlaces = (text: string, catalog: PlaceCatalog, limit = DEFAULT
 
 	return [...byRank(domainCandidates), ...byRank(projectCandidates)].slice(0, limit)
 }
+
+export { matchPlaces, PLACE_KIND }
+export type { Place, PlaceCatalog, PlaceKind }

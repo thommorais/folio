@@ -10,7 +10,7 @@ import { LoadError } from '_/components/load-error'
 const formatDate = (date: Date): string =>
 	date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 
-export const KnowledgeNote = () => {
+const KnowledgeNote = () => {
 	const { note: ref } = useParams({ from: '/_authenticated/knowledge/$note' })
 	const state = useKnowledge(ref)
 
@@ -50,3 +50,5 @@ export const KnowledgeNote = () => {
 		</article>
 	)
 }
+
+export { KnowledgeNote }

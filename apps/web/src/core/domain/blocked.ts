@@ -17,9 +17,9 @@ const openAmong = (issue: Issue, status: ReadonlyMap<Issue['id'], Issue['status'
 		return state !== undefined && !isTerminal(state)
 	}).length
 
-export const openBlockers = (issue: Issue, known: readonly Issue[]): number => openAmong(issue, statusOf(known))
+const openBlockers = (issue: Issue, known: readonly Issue[]): number => openAmong(issue, statusOf(known))
 
-export const withBlocked = (issues: readonly Issue[]): readonly Issue[] => {
+const withBlocked = (issues: readonly Issue[]): readonly Issue[] => {
 	const status = statusOf(issues)
 
 	return issues.map(issue => {
@@ -30,3 +30,5 @@ export const withBlocked = (issues: readonly Issue[]): readonly Issue[] => {
 		return blocked === issue.blocked ? issue : { ...issue, blocked }
 	})
 }
+
+export { openBlockers, withBlocked }

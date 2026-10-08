@@ -1,41 +1,41 @@
 import type { Branded } from './branded'
 
-export type InterviewId = Branded<string, 'InterviewId'>
+type InterviewId = Branded<string, 'InterviewId'>
 
-export const interviewId = (value: string): InterviewId => value as InterviewId
+const interviewId = (value: string): InterviewId => value as InterviewId
 
-export const QUESTION_STATUSES = ['open', 'answered', 'deferred', 'reopened'] as const
-export type QuestionStatus = (typeof QUESTION_STATUSES)[number]
+const QUESTION_STATUSES = ['open', 'answered', 'deferred', 'reopened'] as const
+type QuestionStatus = (typeof QUESTION_STATUSES)[number]
 
-export type AgentStatus = 'waiting' | 'working'
+type AgentStatus = 'waiting' | 'working'
 
-export type AnswerKind = 'accept' | 'option' | 'text'
+type AnswerKind = 'accept' | 'option' | 'text'
 
-export type Option = { readonly k: string; readonly text: string }
+type Option = { readonly k: string; readonly text: string }
 
-export type Recommendation = {
+type Recommendation = {
 	readonly option?: string
 	readonly text?: string
 	readonly why: string
 }
 
-export type Answer = {
+type Answer = {
 	readonly kind: AnswerKind
 	readonly option?: string
 	readonly text?: string
 }
 
-export type ExploreRow = {
+type ExploreRow = {
 	readonly option: string
 	readonly pros: readonly string[]
 	readonly cons: readonly string[]
 }
 
-export type Explore = { readonly at: Date; readonly rows: readonly ExploreRow[] }
+type Explore = { readonly at: Date; readonly rows: readonly ExploreRow[] }
 
-export type Message = { readonly who: 'user' | 'agent'; readonly text: string; readonly at: Date }
+type Message = { readonly who: 'user' | 'agent'; readonly text: string; readonly at: Date }
 
-export type Question = {
+type Question = {
 	readonly id: string
 	readonly round: number
 	readonly deps: readonly string[]
@@ -51,9 +51,9 @@ export type Question = {
 	readonly thread: readonly Message[]
 }
 
-export type Term = { readonly term: string; readonly def: string; readonly avoid: readonly string[] }
+type Term = { readonly term: string; readonly def: string; readonly avoid: readonly string[] }
 
-export type Interview = {
+type Interview = {
 	readonly id: InterviewId
 	readonly issueId: string
 	readonly topic: string
@@ -66,7 +66,7 @@ export type Interview = {
 	readonly finishedAt?: Date
 }
 
-export type SendAction =
+type SendAction =
 	| {
 			readonly type: 'answer'
 			readonly q: string
@@ -80,15 +80,15 @@ export type SendAction =
 	| { readonly type: 'explore'; readonly q: string }
 	| { readonly type: 'finish' }
 
-export type Sent = {
+type Sent = {
 	readonly seq: number
 	readonly at: string
 	readonly actions: readonly SendAction[]
 }
 
-export type StagedAnswer = { readonly kind: AnswerKind; readonly option?: string; readonly text?: string }
+type StagedAnswer = { readonly kind: AnswerKind; readonly option?: string; readonly text?: string }
 
-export type Staged = {
+type Staged = {
 	readonly answer?: StagedAnswer
 	readonly defer?: true
 	readonly reopen?: true
@@ -96,18 +96,18 @@ export type Staged = {
 	readonly thread: readonly string[]
 }
 
-export type StagedMap = Readonly<Record<string, Staged>>
+type StagedMap = Readonly<Record<string, Staged>>
 
-export const STUCK_AFTER_MS = 5 * 60 * 1000
+const STUCK_AFTER_MS = 5 * 60 * 1000
 
-export const isOpen = (question: Question): boolean => question.status === 'open' || question.status === 'reopened'
+const isOpen = (question: Question): boolean => question.status === 'open' || question.status === 'reopened'
 
-export const openCount = (questions: readonly Question[]): number => questions.filter(isOpen).length
+const openCount = (questions: readonly Question[]): number => questions.filter(isOpen).length
 
-export const currentRound = (questions: readonly Question[]): number =>
+const currentRound = (questions: readonly Question[]): number =>
 	questions.reduce((max, question) => Math.max(max, question.round), 0)
 
-export const firstOpenQuestion = (questions: readonly Question[]): Question | undefined => {
+const firstOpenQuestion = (questions: readonly Question[]): Question | undefined => {
 	const round = currentRound(questions)
 
 	return (
@@ -117,7 +117,7 @@ export const firstOpenQuestion = (questions: readonly Question[]): Question | un
 	)
 }
 
-export const rounds = (questions: readonly Question[]): ReadonlyArray<readonly [number, readonly Question[]]> => {
+const rounds = (questions: readonly Question[]): ReadonlyArray<readonly [number, readonly Question[]]> => {
 	const byRound = new Map<number, Question[]>()
 
 	for (const question of questions) {
@@ -135,49 +135,49 @@ const withEntry = (map: StagedMap, q: string, entry: Staged): StagedMap => {
 	return isEmpty(entry) ? rest : { ...rest, [q]: entry }
 }
 
-export const isEmpty = (entry: Staged): boolean =>
+const isEmpty = (entry: Staged): boolean =>
 	entry.answer === undefined && !entry.defer && !entry.reopen && !entry.explore && entry.thread.length === 0
 
-export const stageAnswer = (map: StagedMap, q: string, answer: StagedAnswer): StagedMap => {
+const stageAnswer = (map: StagedMap, q: string, answer: StagedAnswer): StagedMap => {
 	const { defer: _defer, reopen: _reopen, ...rest } = map[q] ?? empty
 
 	return withEntry(map, q, { ...rest, answer, thread: rest.thread })
 }
 
-export const stageDefer = (map: StagedMap, q: string): StagedMap => {
+const stageDefer = (map: StagedMap, q: string): StagedMap => {
 	const { answer: _answer, reopen: _reopen, ...rest } = map[q] ?? empty
 
 	return withEntry(map, q, { ...rest, defer: true })
 }
 
-export const stageReopen = (map: StagedMap, q: string): StagedMap => {
+const stageReopen = (map: StagedMap, q: string): StagedMap => {
 	const { answer: _answer, defer: _defer, ...rest } = map[q] ?? empty
 
 	return withEntry(map, q, { ...rest, reopen: true })
 }
 
-export const stageExplore = (map: StagedMap, q: string): StagedMap =>
+const stageExplore = (map: StagedMap, q: string): StagedMap =>
 	withEntry(map, q, { ...(map[q] ?? empty), explore: true })
 
-export const stageThread = (map: StagedMap, q: string, text: string): StagedMap => {
+const stageThread = (map: StagedMap, q: string, text: string): StagedMap => {
 	const entry = map[q] ?? empty
 
 	return withEntry(map, q, { ...entry, thread: [...entry.thread, text] })
 }
 
-export const unstageKind = (map: StagedMap, q: string, kind: 'answer' | 'defer' | 'reopen' | 'explore'): StagedMap => {
+const unstageKind = (map: StagedMap, q: string, kind: 'answer' | 'defer' | 'reopen' | 'explore'): StagedMap => {
 	const { [kind]: _removed, ...rest } = map[q] ?? empty
 
 	return withEntry(map, q, { ...rest, thread: rest.thread })
 }
 
-export const unstageThreadAt = (map: StagedMap, q: string, index: number): StagedMap => {
+const unstageThreadAt = (map: StagedMap, q: string, index: number): StagedMap => {
 	const entry = map[q] ?? empty
 
 	return withEntry(map, q, { ...entry, thread: entry.thread.filter((_, at) => at !== index) })
 }
 
-export const stagedCount = (map: StagedMap): number =>
+const stagedCount = (map: StagedMap): number =>
 	Object.values(map).reduce(
 		(sum, entry) =>
 			sum +
@@ -189,7 +189,7 @@ export const stagedCount = (map: StagedMap): number =>
 		0,
 	)
 
-export const toActions = (map: StagedMap, order: readonly string[]): SendAction[] =>
+const toActions = (map: StagedMap, order: readonly string[]): SendAction[] =>
 	order.flatMap(q => {
 		const entry = map[q]
 
@@ -206,7 +206,7 @@ export const toActions = (map: StagedMap, order: readonly string[]): SendAction[
 		return actions
 	})
 
-export const summarize = (map: StagedMap): string => {
+const summarize = (map: StagedMap): string => {
 	const count = (pick: (entry: Staged) => number) => Object.values(map).reduce((sum, entry) => sum + pick(entry), 0)
 	const parts = [
 		[count(entry => (entry.answer ? 1 : 0)), 'answer'],
@@ -222,19 +222,65 @@ export const summarize = (map: StagedMap): string => {
 		.join(', ')
 }
 
-export const isPending = (sent: Sent | undefined, handled: number): sent is Sent =>
-	sent !== undefined && sent.seq > handled
+const isPending = (sent: Sent | undefined, handled: number): sent is Sent => sent !== undefined && sent.seq > handled
 
-export const isStuck = (since: Date, now: number): boolean => now - since.getTime() > STUCK_AFTER_MS
+const isStuck = (since: Date, now: number): boolean => now - since.getTime() > STUCK_AFTER_MS
 
-export const unstageDecision = (map: StagedMap, q: string): StagedMap => {
+const unstageDecision = (map: StagedMap, q: string): StagedMap => {
 	const { answer: _answer, defer: _defer, reopen: _reopen, ...rest } = map[q] ?? empty
 
 	return withEntry(map, q, rest)
 }
 
-export const pendingActions = (sent: Sent | undefined, q: string): readonly SendAction[] =>
+const pendingActions = (sent: Sent | undefined, q: string): readonly SendAction[] =>
 	sent ? sent.actions.filter(action => 'q' in action && action.q === q) : []
 
-export const isExploring = (sent: Sent | undefined, q: string): boolean =>
+const isExploring = (sent: Sent | undefined, q: string): boolean =>
 	pendingActions(sent, q).some(action => action.type === 'explore')
+
+export {
+	currentRound,
+	firstOpenQuestion,
+	interviewId,
+	isEmpty,
+	isExploring,
+	isOpen,
+	isPending,
+	isStuck,
+	openCount,
+	pendingActions,
+	QUESTION_STATUSES,
+	rounds,
+	stageAnswer,
+	stagedCount,
+	stageDefer,
+	stageExplore,
+	stageReopen,
+	stageThread,
+	STUCK_AFTER_MS,
+	summarize,
+	toActions,
+	unstageDecision,
+	unstageKind,
+	unstageThreadAt,
+}
+export type {
+	AgentStatus,
+	Answer,
+	AnswerKind,
+	Explore,
+	ExploreRow,
+	Interview,
+	InterviewId,
+	Message,
+	Option,
+	Question,
+	QuestionStatus,
+	Recommendation,
+	SendAction,
+	Sent,
+	Staged,
+	StagedAnswer,
+	StagedMap,
+	Term,
+}

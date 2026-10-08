@@ -1,10 +1,10 @@
-import { CommandDialog, CommandDialogContent, CommandDialogTitle } from '@thom/ui/command';
-import { useSearchStore } from '_/app/search-store';
-import { useHotkeys } from 'react-hotkeys-hook';
-import { Search } from './search';
-import { SearchFooter } from './search-footer';
+import { CommandDialog, CommandDialogContent, CommandDialogTitle } from '@thom/ui/command'
+import { useSearchStore } from '_/app/search-store'
+import { useHotkeys } from 'react-hotkeys-hook'
+import { Search } from './search'
+import { SearchFooter } from './search-footer'
 
-export const SearchModal = () => {
+const SearchModal = () => {
 	const { isOpen, setOpen } = useSearchStore()
 
 	useHotkeys('meta+k', () => setOpen(), { enableOnFormTags: true })
@@ -24,3 +24,5 @@ export const SearchModal = () => {
 		</CommandDialog>
 	)
 }
+
+export { SearchModal }

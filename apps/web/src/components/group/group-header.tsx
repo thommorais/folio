@@ -9,7 +9,7 @@ type Props = {
 
 const style = 'text-dim text-xs tracking-widest uppercase'
 
-export const GroupHeader = ({ target, slug }: Props) => {
+const GroupHeader = ({ target, slug }: Props) => {
 	const { client, domain } = useScope()
 
 	if (target === undefined) return <span className={style}>No parent</span>
@@ -42,3 +42,5 @@ export const GroupHeader = ({ target, slug }: Props) => {
 		</span>
 	)
 }
+
+export { GroupHeader }

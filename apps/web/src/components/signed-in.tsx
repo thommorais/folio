@@ -2,7 +2,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { useSession } from '_/app/use-session'
 
-export const SignedIn = ({ children }: { children: React.ReactNode }) => {
+const SignedIn = ({ children }: { children: React.ReactNode }) => {
 	const session = useSession()
 	const navigate = useNavigate()
 
@@ -18,3 +18,5 @@ export const SignedIn = ({ children }: { children: React.ReactNode }) => {
 
 	return <>{children}</>
 }
+
+export { SignedIn }

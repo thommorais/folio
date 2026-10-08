@@ -1,6 +1,20 @@
-import { SORT_DIRECTION, type EntrySortField, type IssueSortField, type PlanSortField, type Sort } from '_/core/ports/sort'
+import {
+	SORT_DIRECTION,
+	type EntrySortField,
+	type IssueSortField,
+	type PlanSortField,
+	type Sort,
+} from '_/core/ports/sort'
 import type { Entry } from './entry'
-import { ISSUE_KIND, ISSUE_STATUS, PRIORITY, type Issue, type IssueKind, type IssueStatus, type Priority } from './issue'
+import {
+	ISSUE_KIND,
+	ISSUE_STATUS,
+	PRIORITY,
+	type Issue,
+	type IssueKind,
+	type IssueStatus,
+	type Priority,
+} from './issue'
 import { PLAN_STATUS, type Plan, type PlanStatus } from './plan'
 
 type Key = number | string | undefined
@@ -27,7 +41,7 @@ const PLAN_STATUS_RANK: Record<PlanStatus, number> = {
 
 const NEWEST_FIRST = [{ field: 'created', direction: SORT_DIRECTION.DESC }] as const
 
-export const DEFAULT_ISSUE_ORDER: Record<IssueKind, readonly Sort<IssueSortField>[]> = {
+const DEFAULT_ISSUE_ORDER: Record<IssueKind, readonly Sort<IssueSortField>[]> = {
 	[ISSUE_KIND.TICKET]: [
 		{ field: 'status', direction: SORT_DIRECTION.ASC },
 		{ field: 'priority', direction: SORT_DIRECTION.DESC },
@@ -93,11 +107,13 @@ const ENTRY_KEYS: Record<EntrySortField, (entry: Entry) => Key> = {
 	updated: entry => time(entry.updatedAt),
 }
 
-export const sortIssues = (rows: readonly Issue[], sort: Sort<IssueSortField> | undefined, kind?: IssueKind) =>
+const sortIssues = (rows: readonly Issue[], sort: Sort<IssueSortField> | undefined, kind?: IssueKind) =>
 	sortBy(rows, sort ? [sort] : kind ? DEFAULT_ISSUE_ORDER[kind] : NEWEST_FIRST, ISSUE_KEYS)
 
-export const sortPlans = (rows: readonly Plan[], sort: Sort<PlanSortField> | undefined) =>
+const sortPlans = (rows: readonly Plan[], sort: Sort<PlanSortField> | undefined) =>
 	sortBy(rows, sort ? [sort] : NEWEST_FIRST, PLAN_KEYS)
 
-export const sortEntries = (rows: readonly Entry[], sort: Sort<EntrySortField> | undefined) =>
+const sortEntries = (rows: readonly Entry[], sort: Sort<EntrySortField> | undefined) =>
 	sortBy(rows, sort ? [sort] : NEWEST_FIRST, ENTRY_KEYS)
+
+export { DEFAULT_ISSUE_ORDER, sortEntries, sortIssues, sortPlans }

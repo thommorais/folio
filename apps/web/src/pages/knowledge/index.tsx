@@ -12,7 +12,7 @@ import { LoadError } from '_/components/load-error'
 
 const dayMonth = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short' })
 
-export const KnowledgeList = () => {
+const KnowledgeList = () => {
 	const [search, setFilter] = useListFilters(knowledgeFilters)
 	const state = useKnowledgeList(search.q ?? '')
 
@@ -75,3 +75,5 @@ export const KnowledgeList = () => {
 		</section>
 	)
 }
+
+export { KnowledgeList }

@@ -17,7 +17,7 @@ type Props = {
 	readonly share?: ShareTarget
 }
 
-export const IssueMenu = ({ issue, onDeleted, onArchived, share }: Props) => {
+const IssueMenu = ({ issue, onDeleted, onArchived, share }: Props) => {
 	const deleteIssue = useDeleteIssue()
 	const archiveIssue = useArchiveIssue()
 	const [open, setOpen] = useState(false)
@@ -62,58 +62,60 @@ export const IssueMenu = ({ issue, onDeleted, onArchived, share }: Props) => {
 
 	return (
 		<>
-		<DropdownMenu open={open} onOpenChange={onOpenChange}>
-			<DropdownMenuTrigger asChild>
-				<Button variant='ghost' size='icon' aria-label='More actions'>
-					<MoreHorizontal data-slot='icon' />
-				</Button>
-			</DropdownMenuTrigger>
+			<DropdownMenu open={open} onOpenChange={onOpenChange}>
+				<DropdownMenuTrigger asChild>
+					<Button variant='ghost' size='icon' aria-label='More actions'>
+						<MoreHorizontal data-slot='icon' />
+					</Button>
+				</DropdownMenuTrigger>
 
-			<DropdownMenuContent align='end'>
-				{confirming ? (
-					<div className='space-y-2 p-2'>
-						<p className='text-sm'>Delete this issue?</p>
-						<div className='flex justify-end gap-2'>
-							<Button variant='ghost' size='sm' disabled={deleting} onClick={() => setConfirming(false)}>
-								Keep
-							</Button>
-							<Button variant='destructive' size='sm' loading={deleting} onClick={onDelete}>
-								Delete
-							</Button>
+				<DropdownMenuContent align='end'>
+					{confirming ? (
+						<div className='space-y-2 p-2'>
+							<p className='text-sm'>Delete this issue?</p>
+							<div className='flex justify-end gap-2'>
+								<Button variant='ghost' size='sm' disabled={deleting} onClick={() => setConfirming(false)}>
+									Keep
+								</Button>
+								<Button variant='destructive' size='sm' loading={deleting} onClick={onDelete}>
+									Delete
+								</Button>
+							</div>
 						</div>
-					</div>
-				) : (
-					<>
-						<DropdownMenuItem className='gap-2' onSelect={() => setEditing(true)}>
-							<Pencil className='size-4' />
-							Edit
-						</DropdownMenuItem>
-						{share && (
-							<DropdownMenuItem className='gap-2' onSelect={() => setSharing(true)}>
-								<Link2 className='size-4' />
-								Share
+					) : (
+						<>
+							<DropdownMenuItem className='gap-2' onSelect={() => setEditing(true)}>
+								<Pencil className='size-4' />
+								Edit
 							</DropdownMenuItem>
-						)}
-						<DropdownMenuItem className='gap-2' onSelect={() => void onArchive()}>
-							{issue.archived ? <ArchiveRestore className='size-4' /> : <Archive className='size-4' />}
-							{issue.archived ? 'Restore' : 'Archive'}
-						</DropdownMenuItem>
-						<DropdownMenuItem
-							className='text-destructive gap-2'
-							onSelect={event => {
-								event.preventDefault()
-								setConfirming(true)
-							}}
-						>
-							<Trash2 className='size-4' />
-							Delete
-						</DropdownMenuItem>
-					</>
-				)}
-			</DropdownMenuContent>
-		</DropdownMenu>
-		<EditIssueSheet issue={issue} open={editing} onOpenChange={setEditing} />
-		{share && <ShareSheetPanel target={share} open={sharing} onOpenChange={setSharing} />}
+							{share && (
+								<DropdownMenuItem className='gap-2' onSelect={() => setSharing(true)}>
+									<Link2 className='size-4' />
+									Share
+								</DropdownMenuItem>
+							)}
+							<DropdownMenuItem className='gap-2' onSelect={() => void onArchive()}>
+								{issue.archived ? <ArchiveRestore className='size-4' /> : <Archive className='size-4' />}
+								{issue.archived ? 'Restore' : 'Archive'}
+							</DropdownMenuItem>
+							<DropdownMenuItem
+								className='text-destructive gap-2'
+								onSelect={event => {
+									event.preventDefault()
+									setConfirming(true)
+								}}
+							>
+								<Trash2 className='size-4' />
+								Delete
+							</DropdownMenuItem>
+						</>
+					)}
+				</DropdownMenuContent>
+			</DropdownMenu>
+			<EditIssueSheet issue={issue} open={editing} onOpenChange={setEditing} />
+			{share && <ShareSheetPanel target={share} open={sharing} onOpenChange={setSharing} />}
 		</>
 	)
 }
+
+export { IssueMenu }

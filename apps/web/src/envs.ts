@@ -1,6 +1,6 @@
 import { z } from '_/lib/zod'
 
-export const EMPTY = 'EMPTY' as const
+const EMPTY = 'EMPTY' as const
 
 const viteEnv = import.meta.env
 
@@ -78,4 +78,4 @@ const processEnv: PROCESS_ENV = {
 
 const ENVS = createEnvs(parseEnvs(processEnv, clientSchema))
 
-export { ENVS }
+export { EMPTY, ENVS }

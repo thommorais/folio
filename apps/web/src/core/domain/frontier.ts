@@ -1,7 +1,7 @@
 import type { Issue } from './issue'
 import { isTerminal } from './issue'
 
-export type Partitioned = {
+type Partitioned = {
 	readonly frontier: readonly Issue[]
 	readonly blocked: readonly Issue[]
 	readonly claimed: readonly Issue[]
@@ -10,7 +10,7 @@ export type Partitioned = {
 
 const oldestFirst = (a: Issue, b: Issue): number => a.createdAt.getTime() - b.createdAt.getTime()
 
-export const partitionChildren = (children: readonly Issue[]): Partitioned => {
+const partitionChildren = (children: readonly Issue[]): Partitioned => {
 	const frontier: Issue[] = []
 	const blocked: Issue[] = []
 	const claimed: Issue[] = []
@@ -35,3 +35,6 @@ export const partitionChildren = (children: readonly Issue[]): Partitioned => {
 		done: done.sort(oldestFirst),
 	}
 }
+
+export { partitionChildren }
+export type { Partitioned }

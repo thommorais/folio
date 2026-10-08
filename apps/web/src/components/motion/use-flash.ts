@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 const LIT_FOR = 1200
 
-export const useFlash = (value: unknown): boolean => {
+const useFlash = (value: unknown): boolean => {
 	const [seen, setSeen] = useState(value)
 	const [lit, setLit] = useState(false)
 
@@ -21,3 +21,5 @@ export const useFlash = (value: unknown): boolean => {
 
 	return lit
 }
+
+export { useFlash }

@@ -16,7 +16,7 @@ type StaggerItemProps = {
 	readonly as?: 'div' | 'li'
 }
 
-export const StaggerItem = ({ index, children, className, as = 'div' }: StaggerItemProps) => {
+const StaggerItem = ({ index, children, className, as = 'div' }: StaggerItemProps) => {
 	const reduced = useReducedMotion()
 	const Tag = as === 'li' ? motion.li : motion.div
 
@@ -42,7 +42,7 @@ type FadeInProps = {
 	readonly className?: string
 }
 
-export const FadeIn = ({ children, className }: FadeInProps) => {
+const FadeIn = ({ children, className }: FadeInProps) => {
 	const reduced = useReducedMotion()
 
 	if (reduced) return <div className={className}>{children}</div>
@@ -58,3 +58,5 @@ export const FadeIn = ({ children, className }: FadeInProps) => {
 		</motion.div>
 	)
 }
+
+export { FadeIn, StaggerItem }

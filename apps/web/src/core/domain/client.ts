@@ -1,10 +1,10 @@
 import type { Branded } from './branded'
 
-export type ClientId = Branded<string, 'ClientId'>
+type ClientId = Branded<string, 'ClientId'>
 
-export const clientId = (value: string): ClientId => value as ClientId
+const clientId = (value: string): ClientId => value as ClientId
 
-export type Client = {
+type Client = {
 	readonly id: ClientId
 	readonly slug: string
 	readonly name: string
@@ -14,3 +14,6 @@ export type Client = {
 	readonly createdAt: Date
 	readonly updatedAt: Date
 }
+
+export { clientId }
+export type { Client, ClientId }

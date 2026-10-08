@@ -11,7 +11,7 @@ const rank: Record<Role, number> = { owner: 0, editor: 1, viewer: 2 }
 
 const label = (member: Member): string => member.name.trim() || member.email || 'Unknown'
 
-export const MemberRoster = ({ members }: { readonly members: readonly Member[] }) => {
+const MemberRoster = ({ members }: { readonly members: readonly Member[] }) => {
 	if (members.length === 0) return <p className='text-dim text-sm'>No members yet.</p>
 
 	const ordered = [...members].sort((a, b) => rank[a.role] - rank[b.role] || label(a).localeCompare(label(b)))
@@ -33,3 +33,5 @@ export const MemberRoster = ({ members }: { readonly members: readonly Member[] 
 		</div>
 	)
 }
+
+export { MemberRoster }

@@ -131,8 +131,12 @@ type Props = {
 	readonly onOpenChange: (open: boolean) => void
 }
 
-export const EditIssueSheet = ({ issue, open, onOpenChange }: Props) => (
+const EditIssueSheet = ({ issue, open, onOpenChange }: Props) => (
 	<Sheet open={open} onOpenChange={onOpenChange}>
-		<SheetContent title='Edit'>{open && <EditIssueForm issue={issue} onSaved={() => onOpenChange(false)} />}</SheetContent>
+		<SheetContent title='Edit'>
+			{open && <EditIssueForm issue={issue} onSaved={() => onOpenChange(false)} />}
+		</SheetContent>
 	</Sheet>
 )
+
+export { EditIssueSheet }

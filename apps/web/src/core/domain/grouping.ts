@@ -1,11 +1,11 @@
 import type { Issue } from './issue'
 import type { Plan } from './plan'
 
-export type GroupTarget =
+type GroupTarget =
 	| { readonly kind: 'plan'; readonly id: string; readonly plan: Plan }
 	| { readonly kind: 'ticket'; readonly id: string; readonly ticket: Issue }
 
-export type Group<T> = {
+type Group<T> = {
 	readonly target: GroupTarget | undefined
 	readonly items: readonly T[]
 }
@@ -43,8 +43,11 @@ const ticketTarget = (tickets: ReadonlyMap<string, Issue>, id: string | undefine
 	return found === undefined ? undefined : { kind: 'ticket', id: found.id, ticket: found }
 }
 
-export const groupPlans = (plans: readonly Plan[], tickets: readonly Issue[]): readonly Group<Plan>[] => {
+const groupPlans = (plans: readonly Plan[], tickets: readonly Issue[]): readonly Group<Plan>[] => {
 	const ticketById = new Map<string, Issue>(tickets.map(ticket => [ticket.id, ticket]))
 
 	return group(plans, plan => ticketTarget(ticketById, plan.ticketId))
 }
+
+export { groupPlans }
+export type { Group, GroupTarget }

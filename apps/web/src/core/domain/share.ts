@@ -4,14 +4,14 @@ import type { IssueKind, IssueStatus, Priority } from './issue'
 import type { PlanStatus } from './plan'
 import type { ProjectId } from './project'
 
-export const SHARE_KIND = {
+const SHARE_KIND = {
 	ISSUE: 'issue',
 	PLAN: 'plan',
 } as const
 
-export type ShareKind = (typeof SHARE_KIND)[keyof typeof SHARE_KIND]
+type ShareKind = (typeof SHARE_KIND)[keyof typeof SHARE_KIND]
 
-export type SharedIssue = {
+type SharedIssue = {
 	readonly kind: IssueKind
 	readonly title: string
 	readonly body: string
@@ -22,7 +22,7 @@ export type SharedIssue = {
 	readonly updatedAt: Date
 }
 
-export type SharedPlan = {
+type SharedPlan = {
 	readonly title: string
 	readonly goal: string
 	readonly status: PlanStatus
@@ -31,7 +31,7 @@ export type SharedPlan = {
 	readonly updatedAt: Date
 }
 
-export type SharedEntry = {
+type SharedEntry = {
 	readonly id: string
 	readonly kind: EntryKind
 	readonly title: string
@@ -39,7 +39,7 @@ export type SharedEntry = {
 	readonly createdAt: Date
 }
 
-export type SharedItem =
+type SharedItem =
 	| {
 			readonly kind: typeof SHARE_KIND.ISSUE
 			readonly label: string
@@ -56,17 +56,17 @@ export type SharedItem =
 			readonly tickets: readonly (SharedIssue & { readonly id: string })[]
 	  }
 
-export type ShareId = Branded<string, 'ShareId'>
+type ShareId = Branded<string, 'ShareId'>
 
-export const shareId = (value: string): ShareId => value as ShareId
+const shareId = (value: string): ShareId => value as ShareId
 
-export type ShareTarget = {
+type ShareTarget = {
 	readonly kind: ShareKind
 	readonly id: string
 	readonly projectId: ProjectId
 }
 
-export type ShareLink = {
+type ShareLink = {
 	readonly id: ShareId
 	readonly label: string
 	readonly token: string
@@ -74,6 +74,9 @@ export type ShareLink = {
 	readonly lastAccessedAt: Date | undefined
 }
 
-export const SHARE_LABEL_MAX = 120
+const SHARE_LABEL_MAX = 120
 
-export const shareUrl = (origin: string, token: string): string => `${origin}/share/${token}`
+const shareUrl = (origin: string, token: string): string => `${origin}/share/${token}`
+
+export { SHARE_KIND, SHARE_LABEL_MAX, shareId, shareUrl }
+export type { SharedEntry, SharedIssue, SharedItem, SharedPlan, ShareId, ShareKind, ShareLink, ShareTarget }

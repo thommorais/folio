@@ -9,7 +9,7 @@ const options = [
 	{ value: THEME.SYSTEM, label: 'System', Icon: Monitor },
 ] as const satisfies readonly { value: Theme; label: string; Icon: typeof Sun }[]
 
-export const ThemeSwitch = () => {
+const ThemeSwitch = () => {
 	const { theme, setTheme } = useTheme()
 
 	return (
@@ -32,3 +32,5 @@ export const ThemeSwitch = () => {
 		</div>
 	)
 }
+
+export { ThemeSwitch }

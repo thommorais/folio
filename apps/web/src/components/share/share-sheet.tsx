@@ -105,7 +105,8 @@ const SharePanel = ({ target }: { readonly target: ShareTarget }) => {
 	const [error, setError] = useState<string>()
 	const [creating, setCreating] = useState(false)
 
-	const what = target.kind === SHARE_KIND.ISSUE ? 'ticket, with its tickets, plans, docs and journal,' : 'plan and its tickets'
+	const what =
+		target.kind === SHARE_KIND.ISSUE ? 'ticket, with its tickets, plans, docs and journal,' : 'plan and its tickets'
 
 	const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
 		event.preventDefault()
@@ -183,13 +184,13 @@ type ControlledProps = {
 	readonly onOpenChange: (open: boolean) => void
 }
 
-export const ShareSheetPanel = ({ target, open, onOpenChange }: ControlledProps) => (
+const ShareSheetPanel = ({ target, open, onOpenChange }: ControlledProps) => (
 	<Sheet open={open} onOpenChange={onOpenChange}>
 		<SheetContent title='Share'>{open && <SharePanel target={target} />}</SheetContent>
 	</Sheet>
 )
 
-export const ShareSheet = ({ target }: { readonly target: ShareTarget }) => {
+const ShareSheet = ({ target }: { readonly target: ShareTarget }) => {
 	const [open, setOpen] = useState(false)
 
 	return (
@@ -202,3 +203,5 @@ export const ShareSheet = ({ target }: { readonly target: ShareTarget }) => {
 		</>
 	)
 }
+
+export { ShareSheet, ShareSheetPanel }

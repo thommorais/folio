@@ -1,8 +1,8 @@
 import { isOpen, type Question, type Sent, type Staged } from '_/core/domain/interview'
 
-export type Mark = { readonly label: string; readonly tone: 'plain' | 'live' }
+type Mark = { readonly label: string; readonly tone: 'plain' | 'live' }
 
-export const answerLabel = (question: Question): string => {
+const answerLabel = (question: Question): string => {
 	const { answer, rec } = question
 
 	if (!answer) return ''
@@ -15,7 +15,7 @@ export const answerLabel = (question: Question): string => {
 const sentTouches = (sent: Sent | undefined, id: string): boolean =>
 	sent?.actions.some(action => 'q' in action && action.q === id) ?? false
 
-export const markFor = (question: Question, staged: Staged | undefined, sent: Sent | undefined): Mark => {
+const markFor = (question: Question, staged: Staged | undefined, sent: Sent | undefined): Mark => {
 	if (staged) return { label: 'staged', tone: 'live' }
 	if (sentTouches(sent, question.id)) return { label: 'sent', tone: 'live' }
 	if (question.status === 'answered') return { label: answerLabel(question), tone: 'plain' }
@@ -25,7 +25,7 @@ export const markFor = (question: Question, staged: Staged | undefined, sent: Se
 	return { label: isOpen(question) ? 'open' : question.status, tone: 'plain' }
 }
 
-export const answerText = (question: Question): string => {
+const answerText = (question: Question): string => {
 	const { answer } = question
 
 	if (!answer) return ''
@@ -36,3 +36,6 @@ export const answerText = (question: Question): string => {
 
 	return option ? `${option.k}. ${option.text}` : (key ?? '')
 }
+
+export { answerLabel, answerText, markFor }
+export type { Mark }

@@ -22,7 +22,7 @@ const Line = ({ insight }: { readonly insight: Insight }) => (
 	</>
 )
 
-export const SummaryTicker = ({ insights }: { readonly insights: readonly Insight[] }) => {
+const SummaryTicker = ({ insights }: { readonly insights: readonly Insight[] }) => {
 	const [index, setIndex] = useState(0)
 	const [direction, setDirection] = useState(1)
 	const [fast, setFast] = useState(false)
@@ -143,3 +143,5 @@ export const SummaryTicker = ({ insights }: { readonly insights: readonly Insigh
 		</div>
 	)
 }
+
+export { SummaryTicker }

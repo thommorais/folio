@@ -11,7 +11,9 @@ const LIST_LABELS = { tickets: 'Tickets', plans: 'Plans' } as const
 
 const className = 'text-dim hover:text-foreground flex min-w-0 items-center gap-1.5 text-xs transition-colors'
 
-const Row = ({ children }: { readonly children: React.ReactNode }) => <div className='flex min-h-5 min-w-0'>{children}</div>
+const Row = ({ children }: { readonly children: React.ReactNode }) => (
+	<div className='flex min-h-5 min-w-0'>{children}</div>
+)
 
 const ToIssue = ({ project, id }: { readonly project: string; readonly id: string }) => {
 	const { client, domain } = useScope()
@@ -55,7 +57,7 @@ const ToPlan = ({ project, id }: { readonly project: string; readonly id: string
 	)
 }
 
-export const ParentLine = ({ project, target }: { readonly project: string; readonly target: ParentTarget }) => {
+const ParentLine = ({ project, target }: { readonly project: string; readonly target: ParentTarget }) => {
 	const { client, domain } = useScope()
 
 	if (target.type === 'issue') return <ToIssue project={project} id={target.id} />
@@ -74,3 +76,5 @@ export const ParentLine = ({ project, target }: { readonly project: string; read
 		</Row>
 	)
 }
+
+export { ParentLine }

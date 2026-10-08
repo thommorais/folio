@@ -5,7 +5,7 @@ import type { ProjectId } from '_/core/domain/project'
 
 const at = new Date('2026-01-01')
 
-export const anIssue = (id: string, over: Partial<Issue> = {}): Issue => ({
+const anIssue = (id: string, over: Partial<Issue> = {}): Issue => ({
 	id: id as IssueId,
 	kind: 'ticket',
 	projectId: 'p1' as ProjectId,
@@ -35,7 +35,7 @@ export const anIssue = (id: string, over: Partial<Issue> = {}): Issue => ({
 	...over,
 })
 
-export const aPlan = (id: string, over: Partial<Plan> = {}): Plan => ({
+const aPlan = (id: string, over: Partial<Plan> = {}): Plan => ({
 	id: id as PlanId,
 	projectId: 'p1' as ProjectId,
 	ticketId: undefined,
@@ -49,7 +49,7 @@ export const aPlan = (id: string, over: Partial<Plan> = {}): Plan => ({
 	...over,
 })
 
-export const anEntry = (id: string, over: Partial<Entry> = {}): Entry => ({
+const anEntry = (id: string, over: Partial<Entry> = {}): Entry => ({
 	id: id as EntryId,
 	kind: 'journal',
 	projectId: 'p1' as ProjectId,
@@ -67,3 +67,5 @@ export const anEntry = (id: string, over: Partial<Entry> = {}): Entry => ({
 	updatedAt: at,
 	...over,
 })
+
+export { anEntry, anIssue, aPlan }

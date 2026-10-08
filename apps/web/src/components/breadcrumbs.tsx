@@ -61,7 +61,7 @@ type LeafParams = {
 	readonly plan: string | undefined
 }
 
-export const Breadcrumbs = () => {
+const Breadcrumbs = () => {
 	const matches = useMatches()
 	const params = useParams({ strict: false })
 	const client = typeof params.client === 'string' ? params.client : undefined
@@ -150,3 +150,5 @@ export const Breadcrumbs = () => {
 		</nav>
 	)
 }
+
+export { Breadcrumbs }

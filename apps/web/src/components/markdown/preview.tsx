@@ -7,7 +7,7 @@ const Inline = ({ children }: { readonly children?: ReactNode }) => <span>{child
 
 const Skip = () => null
 
-export const MarkdownPreview = ({ children, className }: { readonly children: string; readonly className?: string }) => (
+const MarkdownPreview = ({ children, className }: { readonly children: string; readonly className?: string }) => (
 	<div className={cn('text-dim line-clamp-2 text-sm', className)}>
 		<ReactMarkdown
 			remarkPlugins={[remarkGfm]}
@@ -38,3 +38,5 @@ export const MarkdownPreview = ({ children, className }: { readonly children: st
 		</ReactMarkdown>
 	</div>
 )
+
+export { MarkdownPreview }

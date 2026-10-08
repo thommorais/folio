@@ -25,7 +25,7 @@ const Header = () => (
 	</header>
 )
 
-export const AppShell = ({ children }: { children: React.ReactNode }) => {
+const AppShell = ({ children }: { children: React.ReactNode }) => {
 	useRowNavigation()
 
 	return (
@@ -37,3 +37,5 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
 		</div>
 	)
 }
+
+export { AppShell }

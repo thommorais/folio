@@ -2,13 +2,13 @@ import type { Entry } from './entry'
 import type { Issue } from './issue'
 import type { Plan } from './plan'
 
-export type LogTarget = {
+type LogTarget = {
 	readonly kind: 'ticket' | 'plan'
 	readonly ref: string
 	readonly title: string
 }
 
-export const logTarget = (entry: Entry, issues: readonly Issue[], plans: readonly Plan[]): LogTarget | undefined => {
+const logTarget = (entry: Entry, issues: readonly Issue[], plans: readonly Plan[]): LogTarget | undefined => {
 	if (entry.issueId !== undefined) {
 		const found = issues.find(candidate => candidate.id === entry.issueId)
 
@@ -23,3 +23,6 @@ export const logTarget = (entry: Entry, issues: readonly Issue[], plans: readonl
 
 	return undefined
 }
+
+export { logTarget }
+export type { LogTarget }

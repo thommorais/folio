@@ -125,7 +125,7 @@ const CreateTicketForm = ({ project, onCreated }: { readonly project: string; re
 	)
 }
 
-export const CreateTicketSheet = ({ project }: { readonly project: string }) => {
+const CreateTicketSheet = ({ project }: { readonly project: string }) => {
 	const [open, setOpen] = useState(false)
 
 	return (
@@ -141,3 +141,5 @@ export const CreateTicketSheet = ({ project }: { readonly project: string }) => 
 		</Sheet>
 	)
 }
+
+export { CreateTicketSheet }

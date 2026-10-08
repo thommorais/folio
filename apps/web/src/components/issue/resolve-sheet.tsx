@@ -81,7 +81,12 @@ const ResolveForm = ({ issue, onResolved }: FormProps) => {
 			</div>
 
 			<div className='space-y-2'>
-				<Button type='submit' fullWidth loading={saving === 'done'} disabled={answer.trim() === '' || saving !== undefined}>
+				<Button
+					type='submit'
+					fullWidth
+					loading={saving === 'done'}
+					disabled={answer.trim() === '' || saving !== undefined}
+				>
 					Resolve
 				</Button>
 				<Button
@@ -106,10 +111,12 @@ type Props = {
 	readonly onOpenChange: (open: boolean) => void
 }
 
-export const ResolveSheet = ({ issue, open, onOpenChange }: Props) => (
+const ResolveSheet = ({ issue, open, onOpenChange }: Props) => (
 	<Sheet open={open} onOpenChange={onOpenChange}>
 		<SheetContent title='Resolve'>
 			{open && <ResolveForm issue={issue} onResolved={() => onOpenChange(false)} />}
 		</SheetContent>
 	</Sheet>
 )
+
+export { ResolveSheet }

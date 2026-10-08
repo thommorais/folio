@@ -1,4 +1,4 @@
-export const pastedPath = (text: string, origin: string): string | undefined => {
+const pastedPath = (text: string, origin: string): string | undefined => {
 	let url: URL
 	try {
 		url = new URL(text.trim())
@@ -10,3 +10,5 @@ export const pastedPath = (text: string, origin: string): string | undefined => 
 
 	return `${url.pathname}${url.search}`
 }
+
+export { pastedPath }

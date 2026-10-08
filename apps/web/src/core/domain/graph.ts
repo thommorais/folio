@@ -1,12 +1,12 @@
 import { LINK_KIND, type Issue, type IssueId, type LinkKind } from './issue'
 
-export type Edge = {
+type Edge = {
 	readonly from: IssueId
 	readonly to: IssueId
 	readonly kind: LinkKind
 }
 
-export type PlacedNode = {
+type PlacedNode = {
 	readonly issue: Issue
 	// Distance from the top of the graph: the longest path along parent and
 	// blocker links, so an edge always points downwards.
@@ -15,12 +15,12 @@ export type PlacedNode = {
 	readonly order: number
 }
 
-export type Graph = {
+type Graph = {
 	readonly nodes: readonly PlacedNode[]
 	readonly edges: readonly Edge[]
 }
 
-export const subtreeOf = (issues: readonly Issue[], rootId: IssueId): readonly Issue[] => {
+const subtreeOf = (issues: readonly Issue[], rootId: IssueId): readonly Issue[] => {
 	const root = issues.find(issue => issue.id === rootId)
 
 	if (root === undefined) return []
@@ -134,7 +134,7 @@ const ranksOf = (issues: readonly Issue[], edges: readonly Edge[]): ReadonlyMap<
 	return ranks
 }
 
-export const layout = (issues: readonly Issue[]): Graph => {
+const layout = (issues: readonly Issue[]): Graph => {
 	const edges = edgesOf(issues)
 	const ranks = ranksOf(issues, edges)
 
@@ -177,3 +177,6 @@ export const layout = (issues: readonly Issue[]): Graph => {
 
 	return { nodes, edges }
 }
+
+export { layout, subtreeOf }
+export type { Edge, Graph, PlacedNode }

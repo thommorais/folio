@@ -9,8 +9,13 @@ const LABEL: Record<Priority, string> = {
 	[PRIORITY.HIGH]: 'High priority',
 }
 
-export const PriorityIcon = ({ priority, className }: { readonly priority: Priority; readonly className?: string }) => (
-	<svg viewBox='0 0 14 14' role='img' aria-label={LABEL[priority]} className={cn('text-dim size-3.5 shrink-0', className)}>
+const PriorityIcon = ({ priority, className }: { readonly priority: Priority; readonly className?: string }) => (
+	<svg
+		viewBox='0 0 14 14'
+		role='img'
+		aria-label={LABEL[priority]}
+		className={cn('text-dim size-3.5 shrink-0', className)}
+	>
 		<title>{LABEL[priority]}</title>
 		{[0, 1, 2].map(bar => (
 			<rect
@@ -26,3 +31,5 @@ export const PriorityIcon = ({ priority, className }: { readonly priority: Prior
 		))}
 	</svg>
 )
+
+export { PriorityIcon }

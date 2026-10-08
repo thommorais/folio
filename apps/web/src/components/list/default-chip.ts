@@ -4,7 +4,7 @@ type Chip = {
 	readonly onRemove: () => void
 }
 
-export const defaultChip = <S extends string>(
+const defaultChip = <S extends string>(
 	key: string,
 	chosen: readonly S[] | undefined,
 	all: readonly S[],
@@ -23,3 +23,5 @@ export const defaultChip = <S extends string>(
 		onRemove: () => showAll(all),
 	}
 }
+
+export { defaultChip }

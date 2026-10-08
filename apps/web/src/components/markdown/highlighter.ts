@@ -15,7 +15,7 @@ const langs = {
 	yaml: () => import('shiki/langs/yaml.mjs'),
 } as const
 
-export type Language = keyof typeof langs
+type Language = keyof typeof langs
 
 const aliases: Record<string, Language> = {
 	sh: 'bash',
@@ -30,7 +30,7 @@ const aliases: Record<string, Language> = {
 	golang: 'go',
 }
 
-export const resolveLanguage = (name: string | undefined): Language | undefined => {
+const resolveLanguage = (name: string | undefined): Language | undefined => {
 	if (name === undefined) return undefined
 
 	const lower = name.toLowerCase()
@@ -67,7 +67,7 @@ const core = async (): Promise<HighlighterCore> => {
 
 // Grammars load per language rather than up front: a page showing one SQL
 // fence should not also download Go, TypeScript and the rest.
-export const getHighlighter = async (language: Language): Promise<HighlighterCore> => {
+const getHighlighter = async (language: Language): Promise<HighlighterCore> => {
 	const highlighter = await core()
 
 	if (!loaded.has(language)) {
@@ -78,4 +78,7 @@ export const getHighlighter = async (language: Language): Promise<HighlighterCor
 	return highlighter
 }
 
-export const THEMES = { light: 'github-light-default', dark: 'github-dark-default' } as const
+const THEMES = { light: 'github-light-default', dark: 'github-dark-default' } as const
+
+export { getHighlighter, resolveLanguage, THEMES }
+export type { Language }

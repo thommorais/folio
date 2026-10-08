@@ -8,9 +8,9 @@ type KeyLike = {
 	readonly target: { readonly closest: (selector: string) => unknown } | null
 }
 
-export const OWNS_KEYS = 'input, textarea, select, [contenteditable], [role="menu"], [role="dialog"], [role="listbox"]'
+const OWNS_KEYS = 'input, textarea, select, [contenteditable], [role="menu"], [role="dialog"], [role="listbox"]'
 
-export const capturedKey = (event: KeyLike): { readonly insert: string } | undefined => {
+const capturedKey = (event: KeyLike): { readonly insert: string } | undefined => {
 	if (event.metaKey || event.ctrlKey || event.altKey) return undefined
 	if (event.key.length !== 1 || event.key === ' ') return undefined
 	if (event.target?.closest(OWNS_KEYS)) return undefined
@@ -18,7 +18,7 @@ export const capturedKey = (event: KeyLike): { readonly insert: string } | undef
 	return { insert: event.key === '/' ? '' : event.key }
 }
 
-export const useTypeToSearch = (input: RefObject<HTMLInputElement | null>, onType: (text: string) => void) => {
+const useTypeToSearch = (input: RefObject<HTMLInputElement | null>, onType: (text: string) => void) => {
 	const type = useEffectEvent(onType)
 
 	useEffect(() => {
@@ -41,3 +41,5 @@ export const useTypeToSearch = (input: RefObject<HTMLInputElement | null>, onTyp
 		return () => document.removeEventListener('keydown', listener)
 	}, [input])
 }
+
+export { capturedKey, OWNS_KEYS, useTypeToSearch }
