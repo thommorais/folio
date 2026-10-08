@@ -1,5 +1,5 @@
 import type { Signal } from '_/core/ports/live'
-import { filterFor } from './filter-builder'
+import { filterFor } from '@thom/pb/filter-builder'
 import { COLLECTION } from './interviews-adapter'
 import type { Realtime } from './realtime'
 

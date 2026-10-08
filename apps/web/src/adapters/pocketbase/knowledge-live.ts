@@ -1,5 +1,5 @@
 import type { KnowledgeLives } from '_/core/ports/knowledge'
-import { filterFor } from './filter-builder'
+import { filterFor } from '@thom/pb/filter-builder'
 import { COLLECTION, fromRecord } from './knowledge-adapter'
 import type { Realtime } from './realtime'
 

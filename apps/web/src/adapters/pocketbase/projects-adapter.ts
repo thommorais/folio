@@ -7,7 +7,7 @@ import { tryCatch } from '_/lib/try-catch'
 import { Collections, type JournProjectsResponse } from '_/pocketbase-types'
 import { getPocketBaseClient } from './client'
 import { keyed } from './request-key'
-import { filterFor } from './filter-builder'
+import { filterFor } from '@thom/pb/filter-builder'
 import { paginate } from './paginate'
 
 type ProjectRecord = JournProjectsResponse
