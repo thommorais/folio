@@ -30,9 +30,9 @@ const answer = async (fake: Fake, rows: readonly Row[]) => {
 	}
 }
 
-const mount = (fake: Fake, options: LiveCollectionOptions = {}) => {
+const mount = (fake: Fake, options: LiveCollectionOptions = {}, extra: Partial<LiveSource<Row, Entity>> = {}) => {
 	const renders = { count: 0 }
-	const source = sourceOf(fake)
+	const source = { ...sourceOf(fake), ...extra }
 
 	const view = renderHook(
 		(props: LiveCollectionOptions) => {
@@ -96,6 +96,25 @@ describe('useLiveCollection', () => {
 				perPage: 5,
 				options: { filter: 'status = {:p0} {"p0":"open"}', sort: '-created' },
 			})
+		})
+
+		it('sends the expand of the source on the read and on the subscription', async () => {
+			const fake = createFakeClient()
+
+			mount(fake, {}, { expand: 'client,members.user' })
+			await tick()
+
+			expect(fake.reads[0]?.options).toMatchObject({ expand: 'client,members.user' })
+			expect(fake.subscriptions[0]?.options).toMatchObject({ expand: 'client,members.user' })
+		})
+
+		it('sends no expand when the source has none', async () => {
+			const fake = createFakeClient()
+
+			mount(fake)
+			await tick()
+
+			expect(fake.reads[0]?.options).not.toHaveProperty('expand')
 		})
 
 		it('sends neither filter nor sort when there is none', async () => {

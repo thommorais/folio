@@ -21,6 +21,7 @@ type LiveSource<TRecord, TEntity extends Entity> = {
 	readonly collection: string
 	readonly map: (record: TRecord) => TEntity
 	readonly connection: Connection
+	readonly expand?: string
 }
 
 type LiveCollectionOptions = {
@@ -41,19 +42,26 @@ const DEFAULT_PER_PAGE = 30
 
 const FIRST_PAGE = 1
 
-const listOptions = (query: string, sort: string | undefined, requestKey: string): RequestOptions => ({
+const listOptions = (
+	query: string,
+	sort: string | undefined,
+	expand: string | undefined,
+	requestKey: string,
+): RequestOptions => ({
 	...(query && { filter: query }),
 	...(sort && { sort }),
+	...(expand && { expand }),
 	requestKey,
 })
 
 const isAbort = ({ originalError }: ErrorResponse): boolean =>
 	(originalError as { readonly isAbort?: unknown } | undefined)?.isAbort === true
 
-const subscribeOptions = (query: string): RequestOptions | undefined => (query ? { filter: query } : undefined)
+const subscribeOptions = (query: string, expand: string | undefined): RequestOptions | undefined =>
+	query || expand ? { ...(query && { filter: query }), ...(expand && { expand }) } : undefined
 
 const useLiveCollection = <TRecord, TEntity extends Entity>(
-	{ client, collection, map, connection }: LiveSource<TRecord, TEntity>,
+	{ client, collection, map, connection, expand }: LiveSource<TRecord, TEntity>,
 	{ filter, sort, perPage = DEFAULT_PER_PAGE, skip = false }: LiveCollectionOptions = {},
 ): LiveCollection<TEntity> => {
 	const query = filter?.expr ? client.filter(filter.expr, filter.params) : ''
@@ -96,7 +104,7 @@ const useLiveCollection = <TRecord, TEntity extends Entity>(
 
 		dispatch({ type: 'requested', key: JSON.stringify([scope, page]), token })
 
-		void tryCatch(client.collection(collection).getList(page, perPage, listOptions(query, sort, requestKey))).then(
+		void tryCatch(client.collection(collection).getList(page, perPage, listOptions(query, sort, expand, requestKey))).then(
 			result => onLoaded(token, result),
 		)
 	})
@@ -111,7 +119,7 @@ const useLiveCollection = <TRecord, TEntity extends Entity>(
 
 	useEffect(() => {
 		load()
-	}, [client, collection, query, sort, page, perPage, scope, skip, requestKey])
+	}, [client, collection, query, sort, expand, page, perPage, scope, skip, requestKey])
 
 	useSubscription(
 		() =>
@@ -119,12 +127,12 @@ const useLiveCollection = <TRecord, TEntity extends Entity>(
 				? undefined
 				: client
 						.collection(collection)
-						.subscribe('*', event => onEvent(event), subscribeOptions(query))
+						.subscribe('*', event => onEvent(event), subscribeOptions(query, expand))
 						.then(unsubscribe => {
 							dispatch({ type: 'invalidated' })
 							return unsubscribe
 						}),
-		[client, collection, query, skip],
+		[client, collection, query, expand, skip],
 	)
 
 	useEffect(() => connection.onReconnect(() => dispatch({ type: 'invalidated' })), [connection, dispatch])

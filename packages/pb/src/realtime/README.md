@@ -41,10 +41,13 @@ const issuesSource: LiveSource<IssueRecord, Issue> = {
 	collection: 'issues',
 	map: record => ({ id: record.id, title: record.title, status: record.status }),
 	connection,
+	expand: 'author',
 }
 
 export { issuesSource }
 ```
+
+`expand` is optional. It is sent on the read and on the subscription, so mapped records can use the expanded relations.
 
 Keep the source at module level, or memoize it. A new `client` or `connection` identity on every render reopens the subscription and reloads the page.
 
