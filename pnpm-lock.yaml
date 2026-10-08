@@ -189,6 +189,12 @@ settings:
 
 catalogs:
   default:
+    '@testing-library/dom':
+      specifier: ^10.4.2
+      version: 10.4.2
+    '@testing-library/react':
+      specifier: ^16.3.3
+      version: 16.3.3
     '@types/node':
       specifier: ^26.4.1
       version: 26.6.4
@@ -201,6 +207,9 @@ catalogs:
     '@vitejs/plugin-react':
       specifier: ^6.0.1
       version: 6.1.2
+    happy-dom:
+      specifier: ^20.14.5
+      version: 20.14.5
     react:
       specifier: ^19.3.0
       version: 19.3.0
@@ -271,6 +280,9 @@ importers:
       '@thom/libs':
         specifier: workspace:*
         version: link:../../packages/libs
+      '@thom/pb':
+        specifier: workspace:*
+        version: link:../../packages/pb
       '@thom/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -426,17 +438,57 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
+  packages/pb:
+    dependencies:
+      '@thom/safe-return':
+        specifier: workspace:*
+        version: link:../safe-return
+      '@thom/try-catch':
+        specifier: workspace:*
+        version: link:../try-catch
+    devDependencies:
+      '@testing-library/dom':
+        specifier: 'catalog:'
+        version: 10.4.2
+      '@testing-library/react':
+        specifier: 'catalog:'
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@thom/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.0)
+      happy-dom:
+        specifier: 'catalog:'
+        version: 20.14.5
+      react:
+        specifier: 'catalog:'
+        version: 19.3.0
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.0(react@19.3.0)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.0.3(@types/node@26.6.4)(happy-dom@20.14.5)(vite@8.3.3(@types/node@26.6.4)(esbuild@0.28.0)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.0))
+
   packages/safe-return:
     devDependencies:
       '@thom/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
       typescript:
-        specifier: 7.0.2
+        specifier: 'catalog:'
         version: 7.0.2
       vitest:
-        specifier: ^3.2.4
-        version: 3.2.7(@types/debug@4.1.13)(@types/node@26.6.4)(happy-dom@20.14.5)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@7.2.0)(terser@5.51.2)(yaml@2.9.0)
+        specifier: 'catalog:'
+        version: 5.0.3(@types/node@26.6.4)(happy-dom@20.14.5)(vite@8.3.3(@types/node@26.6.4)(esbuild@0.28.0)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.0))
 
   packages/try-catch:
     dependencies:
@@ -448,11 +500,11 @@ importers:
         specifier: workspace:*
         version: link:../typescript-config
       typescript:
-        specifier: 7.0.2
+        specifier: 'catalog:'
         version: 7.0.2
       vitest:
-        specifier: ^3.2.4
-        version: 3.2.7(@types/debug@4.1.13)(@types/node@26.6.4)(happy-dom@20.14.5)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@7.2.0)(terser@5.51.2)(yaml@2.9.0)
+        specifier: 'catalog:'
+        version: 5.0.3(@types/node@26.6.4)(happy-dom@20.14.5)(vite@8.3.3(@types/node@26.6.4)(esbuild@0.28.0)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.0))
 
   packages/typescript-config: {}
 
