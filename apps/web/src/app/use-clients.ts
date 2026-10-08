@@ -1,27 +1,22 @@
-import { foldUpdates } from '_/adapters/pocketbase/fold-updates'
+import { Status as LiveStatus, useLiveCollection } from '@thom/pb/realtime'
 import type { Client } from '_/core/domain/client'
 import type { ClientFilter } from '_/core/ports/clients'
-import { useFilterKey } from './realtime/use-filter-key'
-import { useLiveList } from './realtime/use-live-list'
-import { useContainer } from './container'
 import { Status } from '_/lib/async-status'
+import { useContainer } from './container'
 
 type ClientsState =
 	| { readonly status: typeof Status.Loading }
 	| { readonly status: typeof Status.Ready; readonly clients: readonly Client[] }
 	| { readonly status: typeof Status.Failed; readonly message: string }
 
-export const useClients = (filter?: ClientFilter): ClientsState => {
-	const { clients, connection } = useContainer()
-	const key = useFilterKey(filter)
+const useClients = (filter: ClientFilter = {}): ClientsState => {
+	const { live } = useContainer()
+	const { state } = useLiveCollection(live.clients.source, live.clients.options(filter))
 
-	const state = useLiveList<Client>({
-		load: () => clients.list(JSON.parse(key) as ClientFilter),
-		subscribe: update => clients.subscribeToList(update, JSON.parse(key) as ClientFilter),
-		fold: foldUpdates,
-		connection,
-		deps: [key, clients],
-	})
+	if (state.status === LiveStatus.Ready) return { status: Status.Ready, clients: state.items }
+	if (state.status === LiveStatus.Failed) return { status: Status.Failed, message: state.message }
 
-	return state.status === Status.Ready ? { status: Status.Ready, clients: state.data } : state
+	return { status: Status.Loading }
 }
+
+export { useClients }

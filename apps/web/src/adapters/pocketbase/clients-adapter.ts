@@ -35,7 +35,7 @@ const toClient = (record: JournClientsResponse): Client => ({
 	updatedAt: new Date(record.updated),
 })
 
-export const createClientsAdapter = (): ClientsPort => {
+const createClientsAdapter = (): ClientsPort => {
 	const client = getPocketBaseClient()
 	const clients = () => client.collection(Collections.JournClients)
 
@@ -93,3 +93,5 @@ export const createClientsAdapter = (): ClientsPort => {
 			subscribeToRecord(clients(), id, toClient, onChange, onGone, 'client'),
 	}
 }
+
+export { columns, createClientsAdapter, toClient }
