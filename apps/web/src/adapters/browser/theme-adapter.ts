@@ -1,5 +1,5 @@
-import type { Appearance, Theme, ThemePort } from '_/core/ports/theme'
-import { THEME, THEMES } from '_/core/ports/theme'
+import type { Appearance, Theme, ThemePort } from '_/core/ports/theme';
+import { THEME, THEMES } from '_/core/ports/theme';
 
 const STORAGE_KEY = 'folio.theme'
 
@@ -62,6 +62,7 @@ export const createThemeAdapter = (): ThemePort => {
 			const onSystemChange = () => {
 				if (theme === THEME.SYSTEM) sync()
 			}
+
 			media.addEventListener('change', onSystemChange)
 
 			return () => {
