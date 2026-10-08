@@ -1,3 +1,4 @@
+import { useTheme } from '_/app/use-theme';
 import { ComponentProps, useEffect, useRef } from 'react';
 import { tv } from 'tailwind-variants/lite';
 
@@ -37,10 +38,11 @@ void main() {
 const fragment = `#version 300 es
 precision highp float;
 uniform vec2 resolution;
+uniform float ink;
 out vec4 color;
 void main() {
 	float alpha = 0.3 * smoothstep(0.0, 0.75 * resolution.y, gl_FragCoord.y * 0.5);
-	color = vec4(vec3(alpha), alpha);
+	color = vec4(vec3(ink * alpha), alpha);
 }`
 
 const compile = (gl: WebGL2RenderingContext, type: number, source: string) => {
@@ -52,7 +54,7 @@ const compile = (gl: WebGL2RenderingContext, type: number, source: string) => {
 }
 
 const styles = tv({
-	base: 'pointer-events-none fixed -top-[4dvh] -right-[4dvw] z-0 aspect-square h-[80dvh]',
+	base: 'opacity-75 pointer-events-none fixed top-0 left-0 -translate-y-[7.5dvw] lg:translate-x-[50dvw] lg:opacity-50 lg:-translate-y-[10dvh] z-0 aspect-square h-dvw lg:h-dvh',
 })
 
 
@@ -64,6 +66,8 @@ type BgArtProps = ComponentProps<'canvas'> & {
 
 const BgArt = ({ circles = 83, noise = 0.205, seed = 1, className, ...props }: BgArtProps) => {
 	const ref = useRef<HTMLCanvasElement>(null)
+
+	const { appearance } = useTheme()
 
 	useEffect(() => {
 		const canvas = ref.current
@@ -87,6 +91,7 @@ const BgArt = ({ circles = 83, noise = 0.205, seed = 1, className, ...props }: B
 		const resolution = gl.getUniformLocation(program, 'resolution')
 		const noiseLocation = gl.getUniformLocation(program, 'noise')
 		const seedLocation = gl.getUniformLocation(program, 'seed')
+		const inkLocation = gl.getUniformLocation(program, 'ink')
 		const timeLocation = gl.getUniformLocation(program, 'time')
 		const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -102,6 +107,7 @@ const BgArt = ({ circles = 83, noise = 0.205, seed = 1, className, ...props }: B
 			gl.uniform2f(resolution, width, height)
 			gl.uniform1f(noiseLocation, noise)
 			gl.uniform1f(seedLocation, seed)
+			gl.uniform1f(inkLocation, appearance === 'dark' ? 1 : 0)
 			gl.uniform1f(timeLocation, now / 1000)
 			gl.clearColor(0, 0, 0, 0)
 			gl.clear(gl.COLOR_BUFFER_BIT)
@@ -126,7 +132,7 @@ const BgArt = ({ circles = 83, noise = 0.205, seed = 1, className, ...props }: B
 			gl.deleteShader(vs)
 			gl.deleteShader(fs)
 		}
-	}, [circles, noise, seed])
+	}, [circles, noise, seed, appearance])
 
 	return <canvas ref={ref} aria-hidden className={styles({class: className})} {...props} />
 }
