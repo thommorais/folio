@@ -4,8 +4,6 @@ import PocketBase from 'pocketbase'
 
 const POCKETBASE_URL = ENVS.PUBLIC_API_URL
 
-let browserClient: TypedPocketBase | undefined
-
 const createPocketBaseClient = (): TypedPocketBase => {
 	const client = new PocketBase(POCKETBASE_URL) as TypedPocketBase
 
@@ -21,12 +19,8 @@ const createPocketBaseClient = (): TypedPocketBase => {
 	return client
 }
 
-const getPocketBaseClient = (): TypedPocketBase => {
-	if (!browserClient) {
-		browserClient = createPocketBaseClient()
-	}
+const browserClient = createPocketBaseClient()
 
-	return browserClient
-}
+const getPocketBaseClient = (): TypedPocketBase => browserClient
 
 export { getPocketBaseClient }

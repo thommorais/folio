@@ -1,4 +1,6 @@
+import { createConnection } from '@thom/pb/realtime'
 import type { ConnectionPort } from '_/core/ports/connection'
+import { createEmitter } from '_/lib/emitter'
 import { getPocketBaseClient } from './client'
 
 type ConnectTopic = {
@@ -8,49 +10,26 @@ type ConnectTopic = {
 
 const createConnectionAdapter = (realtime?: ConnectTopic): ConnectionPort => {
 	const source = realtime ?? getPocketBaseClient().realtime
-	const listeners = new Set<() => void>()
-	const statusListeners = new Set<(online: boolean) => void>()
-	let connected = false
-
-	const notify = () => {
-		for (const listener of listeners) listener()
-	}
-
-	const setOnline = (online: boolean) => {
-		for (const listener of statusListeners) listener(online)
-	}
+	const statuses = createEmitter<boolean>()
+	const retries = createEmitter()
 
 	source.onDisconnect = activeSubscriptions => {
-		if (activeSubscriptions.length > 0) setOnline(false)
+		if (activeSubscriptions.length > 0) statuses.emit(false)
 	}
 
-	void source.subscribe('PB_CONNECT', () => {
-		setOnline(true)
-
-		if (!connected) {
-			connected = true
-			return
-		}
-
-		notify()
-	})
+	const connection = createConnection(source)
+	connection.onConnect(() => statuses.emit(true))
 
 	return {
 		onReconnect: listener => {
-			listeners.add(listener)
+			const stops = [connection.onReconnect(listener), retries.on(listener)]
 
 			return () => {
-				listeners.delete(listener)
+				for (const stop of stops) stop()
 			}
 		},
-		onStatusChange: listener => {
-			statusListeners.add(listener)
-
-			return () => {
-				statusListeners.delete(listener)
-			}
-		},
-		retry: notify,
+		onStatusChange: statuses.on,
+		retry: () => retries.emit(),
 	}
 }
 

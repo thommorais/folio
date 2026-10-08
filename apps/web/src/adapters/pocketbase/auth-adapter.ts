@@ -3,6 +3,7 @@ import type { CurrentUser, Session } from '_/core/domain/session'
 import { anonymous, authenticated } from '_/core/domain/session'
 import { userId } from '_/core/domain/project'
 import type { AuthError, AuthPort, Credentials, SignInResult } from '_/core/ports/auth'
+import { memoLast } from '_/lib/memo-last'
 import { getPocketBaseClient } from './client'
 
 type AuthRecord = {
@@ -38,22 +39,17 @@ const toAuthError = (cause: unknown): AuthError => {
 }
 
 const createAuthAdapter = (): AuthPort => {
-	// useSyncExternalStore compares by identity: a fresh object per read loops.
-	let snapshot: Session = anonymous
-	let snapshotKey = ''
-
 	const pb = getPocketBaseClient()
+
+	// useSyncExternalStore compares by identity: a fresh object per read loops.
+	const sessionOf = memoLast((key: string): Session =>
+		key === '' ? anonymous : authenticated(toCurrentUser(pb.authStore.record as AuthRecord)),
+	)
 
 	const read = (): Session => {
 		const record = pb.authStore.record
-		const key = pb.authStore.isValid && record ? `${record.id}:${pb.authStore.token}` : ''
 
-		if (key !== snapshotKey) {
-			snapshotKey = key
-			snapshot = key === '' ? anonymous : authenticated(toCurrentUser(record as AuthRecord))
-		}
-
-		return snapshot
+		return sessionOf(pb.authStore.isValid && record ? `${record.id}:${pb.authStore.token}` : '')
 	}
 
 	return {

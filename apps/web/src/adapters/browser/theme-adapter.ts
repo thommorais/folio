@@ -1,4 +1,5 @@
 import type { Appearance, Theme, ThemePort } from '_/core/ports/theme'
+import { createEmitter } from '_/lib/emitter'
 import { THEME, THEMES } from '_/core/ports/theme'
 
 const STORAGE_KEY = 'folio.theme'
@@ -27,24 +28,18 @@ const applyAppearance = (appearance: Appearance): void => {
 }
 
 const createThemeAdapter = (): ThemePort => {
-	const listeners = new Set<() => void>()
+	const changes = createEmitter()
 	let theme = read()
-	let appearance = resolve(theme)
-
-	const notify = () => {
-		for (const listener of listeners) listener()
-	}
 
 	const sync = () => {
-		appearance = resolve(theme)
-		applyAppearance(appearance)
-		notify()
+		applyAppearance(resolve(theme))
+		changes.emit()
 	}
 
 	return {
 		current: () => theme,
 
-		resolved: () => appearance,
+		resolved: () => resolve(theme),
 
 		set: next => {
 			theme = next
@@ -57,7 +52,7 @@ const createThemeAdapter = (): ThemePort => {
 		},
 
 		subscribe: listener => {
-			listeners.add(listener)
+			const stop = changes.on(listener)
 			const media = systemQuery()
 			const onSystemChange = () => {
 				if (theme === THEME.SYSTEM) sync()
@@ -66,7 +61,7 @@ const createThemeAdapter = (): ThemePort => {
 			media.addEventListener('change', onSystemChange)
 
 			return () => {
-				listeners.delete(listener)
+				stop()
 				media.removeEventListener('change', onSystemChange)
 			}
 		},
