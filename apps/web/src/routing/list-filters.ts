@@ -11,7 +11,7 @@ import {
 	type ParserMap,
 	type UseQueryStatesKeysMap,
 } from 'nuqs'
-import { listMemory } from '_/adapters/browser/list-memory'
+import type { ListMemoryPort } from '_/core/ports/list-memory'
 import { ADDRESSABLE_KINDS } from '_/core/domain/entry'
 import { ISSUE_STATUSES, PRIORITIES } from '_/core/domain/issue'
 import { PLAN_STATUSES } from '_/core/domain/plan'
@@ -154,13 +154,13 @@ const typed = (list: string, raw: RawSearch): Record<string, unknown> => {
 	return present(createLoader(parsers)(input))
 }
 
-const rememberFilters = (list: string, raw: RawSearch): void => {
-	listMemory.remember(list, typed(list, raw))
+const rememberFilters = (memory: ListMemoryPort, list: string, raw: RawSearch): void => {
+	memory.remember(list, typed(list, raw))
 }
 
-const restoreFilters = (list: string, raw: RawSearch): Record<string, string> | undefined => {
+const restoreFilters = (memory: ListMemoryPort, list: string, raw: RawSearch): Record<string, string> | undefined => {
 	const parsers = PARSERS[list]
-	const restored = parsers && listMemory.restore(list, typed(list, raw))
+	const restored = parsers && memory.restore(list, typed(list, raw))
 	if (!parsers || !restored) return undefined
 
 	const query = createSerializer(parsers)(restored as never)

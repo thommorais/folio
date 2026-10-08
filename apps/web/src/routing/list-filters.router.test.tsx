@@ -1,5 +1,12 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react'
-import { createBrowserHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router'
+import {
+	createBrowserHistory,
+	createRootRoute,
+	createRoute,
+	createRouter,
+	Outlet,
+	RouterProvider,
+} from '@tanstack/react-router'
 import { NuqsAdapter } from 'nuqs/adapters/tanstack-router'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ticketsFilters, useListFilters } from './list-filters'

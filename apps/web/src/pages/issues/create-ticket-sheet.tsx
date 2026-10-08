@@ -4,13 +4,13 @@ import { Button } from '@thom/ui/button'
 import { Input } from '@thom/ui/input'
 import { Sheet, SheetContent, SheetHeader, SheetTrigger } from '@thom/ui/sheet'
 import { toast } from '@thom/ui/toast'
-import { useContainer } from '_/app/container'
+import { useCreateIssue } from '_/app/use-create-issue'
 import { controlClasses, FieldLabel, Hint } from '_/components/issue/form-fields'
 import { useProjectRef } from '_/routing/use-project-ref'
 import { ISSUE_KIND, PRIORITIES, PRIORITY, SIZES, isSize, type Priority } from '_/core/domain/issue'
 
 const CreateTicketForm = ({ project, onCreated }: { readonly project: string; readonly onCreated: () => void }) => {
-	const { issues } = useContainer()
+	const createIssue = useCreateIssue()
 	const ref = useProjectRef(project)
 	const [title, setTitle] = useState('')
 	const [body, setBody] = useState('')
@@ -27,7 +27,7 @@ const CreateTicketForm = ({ project, onCreated }: { readonly project: string; re
 
 		setCreating(true)
 		setError(undefined)
-		const result = await issues.create(ref, {
+		const result = await createIssue(ref, {
 			kind: ISSUE_KIND.TICKET,
 			title: title.trim(),
 			body: body.trim() === '' ? undefined : body,

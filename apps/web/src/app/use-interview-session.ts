@@ -1,59 +1,29 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { InterviewSession } from '_/core/ports/interview-session'
 import { useContainer } from './container'
 import {
 	isPending,
 	stagedCount,
 	toActions,
 	type Interview,
-	type Sent,
 	type SendAction,
 	type StagedMap,
 } from '_/core/domain/interview'
 
-type Drafts = Readonly<Record<string, { readonly text?: string; readonly thread?: string }>>
-
-type Stored = {
-	readonly staged: StagedMap
-	readonly sent?: Sent
-	readonly drafts: Drafts
-}
-
-const blank: Stored = { staged: {}, drafts: {} }
-
-const keyOf = (id: string): string => `folio:interview:${id}`
-
-const read = (id: string): Stored => {
-	try {
-		const raw = window.localStorage.getItem(keyOf(id))
-
-		return raw ? { ...blank, ...(JSON.parse(raw) as Partial<Stored>) } : blank
-	} catch {
-		return blank
-	}
-}
-
-const write = (id: string, value: Stored): void => {
-	try {
-		window.localStorage.setItem(keyOf(id), JSON.stringify(value))
-	} catch {
-		return
-	}
-}
-
 const useInterviewSession = (interview: Interview) => {
-	const { interviews } = useContainer()
+	const { interviews, interviewSession } = useContainer()
 	const { id, issueId, handled, questions } = interview
-	const [stored, setStored] = useState<Stored>(() => read(id))
+	const [stored, setStored] = useState<InterviewSession>(() => interviewSession.read(id))
 	const [sending, setSending] = useState(false)
 	const [error, setError] = useState<string | undefined>(undefined)
 
 	useEffect(() => {
-		setStored(read(id))
+		setStored(interviewSession.read(id))
 	}, [id])
 
 	useEffect(() => {
-		write(id, stored)
-	}, [id, stored])
+		interviewSession.write(id, stored)
+	}, [id, interviewSession, stored])
 
 	const setStaged = useCallback((change: (map: StagedMap) => StagedMap) => {
 		setStored(current => ({ ...current, staged: change(current.staged) }))

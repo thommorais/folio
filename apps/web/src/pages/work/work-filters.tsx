@@ -3,7 +3,7 @@ import { defaultChip } from '_/components/list/default-chip'
 import { WORK_SORT_FIELDS, type WorkSortField } from '_/core/ports/sort'
 import { chipPerValue, ActiveFilter, FilterBar, FilterCheckboxItem, FilterMenuItem, toggle, FILTER_KEY } from '_/components/list/filter-bar'
 import { SortMenu } from '_/components/list/sort-menu'
-import { ISSUE_STATUS_LABELS } from '_/pages/issues/status-labels'
+import { ISSUE_STATUS_LABELS } from '_/components/issue/status-labels'
 import { CONTEXT_TAGS, KIND_TAGS } from '_/pages/issues/tag-vocabulary'
 import { useListFilters, workFilters } from '_/routing/list-filters'
 

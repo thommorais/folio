@@ -1,11 +1,13 @@
 import { createFileRoute, Outlet } from '@tanstack/react-router'
 import { useEffect } from 'react'
-import { lastProject } from '_/adapters/browser/last-project'
+import { useContainer } from '_/app/container'
 import { AppShell } from '_/components/app-shell'
 import { SignedIn } from '_/components/signed-in'
 
 const AuthenticatedLayout = () => {
-	useEffect(() => lastProject.settle(), [])
+	const { lastProject } = useContainer()
+
+	useEffect(() => lastProject.settle(), [lastProject])
 
 	return (
 		<SignedIn>

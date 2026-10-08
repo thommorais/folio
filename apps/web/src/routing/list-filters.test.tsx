@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { NuqsTestingAdapter, type OnUrlUpdateFunction } from 'nuqs/adapters/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createListMemory } from '_/adapters/browser/list-memory'
 import { LIST, restoreFilters, rememberFilters, useListFilters, ticketsFilters } from './list-filters'
 
 const wrap = (searchParams: string, onUrlUpdate?: OnUrlUpdateFunction) => {
@@ -74,48 +75,50 @@ describe('useListFilters', () => {
 })
 
 describe('remembered filters', () => {
+	const memory = createListMemory()
+
 	beforeEach(() => localStorage.clear())
 
 	it('restores the filters last used on a list as url values', () => {
-		rememberFilters(LIST.TICKETS, { statuses: 'done,open', sort: 'title,asc' })
+		rememberFilters(memory, LIST.TICKETS, { statuses: 'done,open', sort: 'title,asc' })
 
-		expect(restoreFilters(LIST.TICKETS, {})).toEqual({ statuses: 'done,open', sort: 'title,asc' })
+		expect(restoreFilters(memory, LIST.TICKETS, {})).toEqual({ statuses: 'done,open', sort: 'title,asc' })
 	})
 
 	it('forgets the search text and the ticket, which belong to one visit or one project', () => {
-		rememberFilters(LIST.PLANS, { q: 'nav', ticket: 'abc', tags: 'web' })
+		rememberFilters(memory, LIST.PLANS, { q: 'nav', ticket: 'abc', tags: 'web' })
 
-		expect(restoreFilters(LIST.PLANS, {})).toEqual({ tags: 'web' })
+		expect(restoreFilters(memory, LIST.PLANS, {})).toEqual({ tags: 'web' })
 	})
 
 	it('leaves a link that already carries a filter alone', () => {
-		rememberFilters(LIST.TICKETS, { tags: 'web' })
+		rememberFilters(memory, LIST.TICKETS, { tags: 'web' })
 
-		expect(restoreFilters(LIST.TICKETS, { priority: 'high' })).toBeUndefined()
+		expect(restoreFilters(memory, LIST.TICKETS, { priority: 'high' })).toBeUndefined()
 	})
 
 	it('treats a link that only carries a search as already filtered', () => {
-		rememberFilters(LIST.TICKETS, { tags: 'web' })
+		rememberFilters(memory, LIST.TICKETS, { tags: 'web' })
 
-		expect(restoreFilters(LIST.TICKETS, { q: 'nav' })).toBeUndefined()
+		expect(restoreFilters(memory, LIST.TICKETS, { q: 'nav' })).toBeUndefined()
 	})
 
 	it('does not remember a value the list does not accept', () => {
-		rememberFilters(LIST.TICKETS, { statuses: 'bogus,done' })
+		rememberFilters(memory, LIST.TICKETS, { statuses: 'bogus,done' })
 
-		expect(restoreFilters(LIST.TICKETS, {})).toEqual({ statuses: 'done' })
+		expect(restoreFilters(memory, LIST.TICKETS, {})).toEqual({ statuses: 'done' })
 	})
 
 	it('reads values the router already parsed as json', () => {
-		rememberFilters(LIST.TICKETS, { statuses: ['done', 'open'], archived: true })
+		rememberFilters(memory, LIST.TICKETS, { statuses: ['done', 'open'], archived: true })
 
-		expect(restoreFilters(LIST.TICKETS, {})).toEqual({ statuses: 'done,open' })
+		expect(restoreFilters(memory, LIST.TICKETS, {})).toEqual({ statuses: 'done,open' })
 	})
 
 	it('remembers clearing the filters, so they do not come back', () => {
-		rememberFilters(LIST.TICKETS, { tags: 'web' })
-		rememberFilters(LIST.TICKETS, {})
+		rememberFilters(memory, LIST.TICKETS, { tags: 'web' })
+		rememberFilters(memory, LIST.TICKETS, {})
 
-		expect(restoreFilters(LIST.TICKETS, {})).toBeUndefined()
+		expect(restoreFilters(memory, LIST.TICKETS, {})).toBeUndefined()
 	})
 })

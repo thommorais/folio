@@ -1,6 +1,6 @@
 import { cn } from '@thom/libs/cn'
 import { ISSUE_STATUS, type IssueStatus } from '_/core/domain/issue'
-import { ISSUE_STATUS_LABELS } from '_/pages/issues/status-labels'
+import { ISSUE_STATUS_LABELS } from '_/components/issue/status-labels'
 
 const TONE: Record<IssueStatus, string> = {
 	[ISSUE_STATUS.OPEN]: 'text-dim',

@@ -1,13 +1,14 @@
 import { createFileRoute, Outlet, useParams } from '@tanstack/react-router';
-import { lastProject } from '_/adapters/browser/last-project';
+import { useContainer } from '_/app/container';
 import { BgArt } from '_/components/art/bg-art';
 import { ProjectNav } from '_/pages/project/nav';
 import { useEffect } from 'react';
 
 const ProjectLayout = () => {
+	const { lastProject } = useContainer()
 	const { client, domain, slug } = useParams({ from: '/_authenticated/$client/$domain/$slug' })
 
-	useEffect(() => lastProject.remember({ client, domain, slug }), [client, domain, slug])
+	useEffect(() => lastProject.remember({ client, domain, slug }), [lastProject, client, domain, slug])
 
 	return (
 		<>

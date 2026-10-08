@@ -7,7 +7,7 @@ import { useSetIssueStatus } from '_/app/use-set-issue-status'
 import { StatusIcon } from '_/components/issue/status-icon'
 import { ISSUE_STATUS, type Issue, type IssueStatus } from '_/core/domain/issue'
 import { statusChoices } from '_/core/domain/status-choices'
-import { ISSUE_STATUS_LABELS } from '_/pages/issues/status-labels'
+import { ISSUE_STATUS_LABELS } from '_/components/issue/status-labels'
 
 type Props = {
 	readonly issue: Issue

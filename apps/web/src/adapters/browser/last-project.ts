@@ -1,10 +1,6 @@
-const STORAGE_KEY = 'folio.last-project'
+import type { LastProjectPort, ProjectScope } from '_/core/ports/last-project'
 
-type ProjectScope = {
-	readonly client: string
-	readonly domain: string
-	readonly slug: string
-}
+const STORAGE_KEY = 'folio.last-project'
 
 const isScope = (value: unknown): value is ProjectScope => {
 	if (typeof value !== 'object' || value === null) return false
@@ -21,7 +17,7 @@ const read = (): ProjectScope | undefined => {
 	}
 }
 
-const createLastProject = () => {
+const createLastProject = (): LastProjectPort => {
 	let resumed = false
 
 	return {
@@ -41,7 +37,4 @@ const createLastProject = () => {
 	}
 }
 
-const lastProject = createLastProject()
-
-export { createLastProject, lastProject }
-export type { ProjectScope }
+export { createLastProject }

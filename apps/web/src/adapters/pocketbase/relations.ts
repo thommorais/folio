@@ -11,55 +11,50 @@ import { LINK_KIND } from '_/core/domain/issue'
 
 type TagLink = { readonly tag: string; readonly expand?: { readonly tag?: JournTagsResponse } }
 
-const named = (rows: readonly TagLink[]): readonly string[] => {
-	const names: string[] = []
-	for (const row of rows) {
-		const name = row.expand?.tag?.name
-		if (name) names.push(name)
-	}
-	return names
-}
+type Pair = readonly [string, string]
 
-const chunked = (ids: readonly string[]): readonly string[][] => {
-	const out: string[][] = []
-	for (let i = 0; i < ids.length; i += 40) out.push(ids.slice(i, i + 40))
-	return out
-}
+const BATCH = 40
+
+const named = (rows: readonly TagLink[]): readonly string[] =>
+	rows.flatMap(row => (row.expand?.tag?.name ? [row.expand.tag.name] : []))
+
+const chunked = (ids: readonly string[]): readonly (readonly string[])[] =>
+	Array.from({ length: Math.ceil(ids.length / BATCH) }, (_, at) => ids.slice(at * BATCH, (at + 1) * BATCH))
 
 const orFilter = (field: string, ids: readonly string[]): string =>
 	ids.map(id => `${field} = "${id.replaceAll('"', '')}"`).join(' || ')
+
+const groupBy = <T>(items: readonly T[], keyOf: (item: T) => string): ReadonlyMap<string, readonly T[]> =>
+	items.reduce((groups, item) => {
+		const key = keyOf(item)
+		return groups.set(key, [...(groups.get(key) ?? []), item])
+	}, new Map<string, readonly T[]>())
+
+const multimap = (pairs: readonly Pair[]): ReadonlyMap<string, readonly string[]> =>
+	new Map([...groupBy(pairs, ([key]) => key)].map(([key, group]) => [key, group.map(([, value]) => value)]))
 
 const tagsByTarget = async (
 	target: 'issue' | 'entry',
 	ids: readonly string[],
 ): Promise<ReadonlyMap<string, readonly string[]>> => {
-	const out = new Map<string, readonly string[]>()
-	if (ids.length === 0) return out
-
 	const client = getPocketBaseClient()
 	const collection = target === 'issue' ? Collections.JournIssueTags : Collections.JournEntryTags
 
-	for (const batch of chunked(ids)) {
-		const rows = await client
-			.collection(collection)
-			.getFullList<(JournIssueTagsResponse | JournEntryTagsResponse) & TagLink>(
+	const batches = await Promise.all(
+		chunked(ids).map(batch =>
+			client.collection(collection).getFullList<(JournIssueTagsResponse | JournEntryTagsResponse) & TagLink>(
 				keyed(`relations.tags.${target}`, {
 					filter: orFilter(target, batch),
 					expand: 'tag',
 				}),
-			)
+			),
+		),
+	)
 
-		const grouped = new Map<string, TagLink[]>()
-		for (const row of rows) {
-			const key = target === 'issue' ? (row as { issue: string }).issue : (row as { entry: string }).entry
-			const bucket = grouped.get(key)
-			if (bucket) bucket.push(row)
-			else grouped.set(key, [row])
-		}
-		for (const [key, group] of grouped) out.set(key, named(group))
-	}
+	const keyOf = (row: unknown): string =>
+		target === 'issue' ? (row as { issue: string }).issue : (row as { entry: string }).entry
 
-	return out
+	return new Map([...groupBy(batches.flat(), keyOf)].map(([key, group]) => [key, named(group)]))
 }
 
 type Links = {
@@ -69,40 +64,31 @@ type Links = {
 }
 
 const linksOf = async (ids: readonly string[]): Promise<Links> => {
-	const parentOf = new Map<string, string>()
-	const dependsOn = new Map<string, string[]>()
-	const relatedTo = new Map<string, string[]>()
-	if (ids.length === 0) return { parentOf, dependsOn, relatedTo }
-
 	const client = getPocketBaseClient()
 
-	for (const batch of chunked(ids)) {
-		const rows = await client.collection(Collections.JournIssueLinks).getFullList<JournIssueLinksResponse>(
-			keyed('relations.links', {
-				filter: `(${orFilter('from', batch)}) || (${orFilter('to', batch)})`,
-			}),
-		)
+	const batches = await Promise.all(
+		chunked(ids).map(batch =>
+			client.collection(Collections.JournIssueLinks).getFullList<JournIssueLinksResponse>(
+				keyed('relations.links', {
+					filter: `(${orFilter('from', batch)}) || (${orFilter('to', batch)})`,
+				}),
+			),
+		),
+	)
 
-		for (const row of rows) {
-			if (row.kind === LINK_KIND.PARENT) {
-				parentOf.set(row.from, row.to)
-				continue
-			}
-			if (row.kind === LINK_KIND.BLOCKS) {
-				const bucket = dependsOn.get(row.to) ?? []
-				bucket.push(row.from)
-				dependsOn.set(row.to, bucket)
-				continue
-			}
-			for (const [key, other] of [[row.from, row.to] as const, [row.to, row.from] as const]) {
-				const bucket = relatedTo.get(key) ?? []
-				bucket.push(other)
-				relatedTo.set(key, bucket)
-			}
-		}
+	const rows = batches.flat()
+	const related = rows.filter(row => row.kind !== LINK_KIND.PARENT && row.kind !== LINK_KIND.BLOCKS)
+
+	return {
+		parentOf: new Map(rows.filter(row => row.kind === LINK_KIND.PARENT).map((row): Pair => [row.from, row.to])),
+		dependsOn: multimap(rows.filter(row => row.kind === LINK_KIND.BLOCKS).map((row): Pair => [row.to, row.from])),
+		relatedTo: multimap(
+			related.flatMap((row): Pair[] => [
+				[row.from, row.to],
+				[row.to, row.from],
+			]),
+		),
 	}
-
-	return { parentOf, dependsOn, relatedTo }
 }
 
 export { linksOf, tagsByTarget }

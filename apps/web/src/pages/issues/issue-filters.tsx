@@ -6,7 +6,7 @@ import { TICKET_SORT_FIELDS, type IssueSortField } from '_/core/ports/sort';
 import { CONTEXT_TAGS, KIND_TAGS } from '_/pages/issues/tag-vocabulary';
 import { ticketsFilters, useListFilters } from '_/routing/list-filters';
 import { CreateTicketSheet } from './create-ticket-sheet';
-import { ISSUE_STATUS_LABELS } from './status-labels';
+import { ISSUE_STATUS_LABELS } from '_/components/issue/status-labels';
 
 const SORT_LABELS: Record<IssueSortField, string> = {
 	title: 'Title',

@@ -1,4 +1,7 @@
 import { createContext, useContext, useMemo } from 'react'
+import { createInterviewSessionAdapter } from '_/adapters/browser/interview-session-adapter'
+import { createLastProject } from '_/adapters/browser/last-project'
+import { createListMemory } from '_/adapters/browser/list-memory'
 import { createThemeAdapter } from '_/adapters/browser/theme-adapter'
 import { createSharesAdapter } from '_/adapters/http/shares-adapter'
 import { createAuthAdapter } from '_/adapters/pocketbase/auth-adapter'
@@ -31,9 +34,12 @@ import type { ClientFilter, ClientsPort } from '_/core/ports/clients'
 import type { ConnectionPort } from '_/core/ports/connection'
 import type { DomainFilter, DomainsPort } from '_/core/ports/domains'
 import type { EntriesPort, EntryQuery } from '_/core/ports/entries'
+import type { InterviewSessionPort } from '_/core/ports/interview-session'
 import type { InterviewsPort } from '_/core/ports/interviews'
 import type { IssueSignals, IssuesPort } from '_/core/ports/issues'
 import type { KnowledgeLives, KnowledgePort } from '_/core/ports/knowledge'
+import type { LastProjectPort } from '_/core/ports/last-project'
+import type { ListMemoryPort } from '_/core/ports/list-memory'
 import type { Live, Signal } from '_/core/ports/live'
 import type { PlanQuery, PlansPort } from '_/core/ports/plans'
 import type { ProjectFilter, ProjectsPort } from '_/core/ports/projects'
@@ -48,9 +54,12 @@ type Container = {
 	readonly connection: ConnectionPort
 	readonly domains: DomainsPort
 	readonly entries: EntriesPort
+	readonly interviewSession: InterviewSessionPort
 	readonly interviews: InterviewsPort
 	readonly issues: IssuesPort
 	readonly knowledge: KnowledgePort
+	readonly lastProject: LastProjectPort
+	readonly listMemory: ListMemoryPort
 	readonly live: {
 		readonly clients: Live<Client, ClientFilter>
 		readonly domains: Live<Domain, DomainFilter>
@@ -79,9 +88,12 @@ const createContainer = (): Container => {
 		connection,
 		domains: createDomainsAdapter(),
 		entries: createEntriesAdapter(),
+		interviewSession: createInterviewSessionAdapter(),
 		interviews: createInterviewsAdapter(),
 		issues: createIssuesAdapter(),
 		knowledge: createKnowledgeAdapter(),
+		lastProject: createLastProject(),
+		listMemory: createListMemory(),
 		live: {
 			clients: createClientsLive(realtime),
 			domains: createDomainsLive(realtime),

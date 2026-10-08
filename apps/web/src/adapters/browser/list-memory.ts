@@ -1,8 +1,8 @@
+import type { ListMemoryPort, ListSearch as Search } from '_/core/ports/list-memory'
+
 const STORAGE_KEY = 'folio.list-filters'
 
 const REMEMBERED = ['statuses', 'priority', 'tags', 'kinds', 'sort'] as const
-
-type Search = Record<string, unknown>
 
 const readAll = (): Record<string, Search> => {
 	try {
@@ -18,7 +18,7 @@ const pick = (search: Search): Search =>
 
 const hasAny = (search: Search): boolean => Object.values(search).some(value => value !== undefined)
 
-const createListMemory = () => ({
+const createListMemory = (): ListMemoryPort => ({
 	remember: (list: string, search: Search) => {
 		try {
 			localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...readAll(), [list]: pick(search) }))
@@ -35,6 +35,4 @@ const createListMemory = () => ({
 	},
 })
 
-const listMemory = createListMemory()
-
-export { createListMemory, listMemory }
+export { createListMemory }
