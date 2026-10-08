@@ -10,16 +10,42 @@ void main() {
 const fragment = `#version 300 es
 precision highp float;
 uniform vec2 resolution;
-uniform float cell;
-uniform float radius;
+uniform int circles;
+uniform float noise;
+uniform float time;
+uniform float seed;
 out vec4 color;
+
+float hash(float n) {
+	return fract(sin(n * 127.1 + seed * 311.7) * 43758.5453);
+}
+
 void main() {
-	vec2 local = mod(gl_FragCoord.xy, cell) - 0.5 * cell;
-	float dots = 1.0 - smoothstep(radius - 0.5, radius + 0.5, length(local));
-	float fromTop = resolution.y - gl_FragCoord.y;
-	float fade = pow(1.0 - clamp(fromTop / (0.75 * resolution.y), 0.0, 1.0), 2.0);
-	float alpha = (dots * fade);
-	color = vec4(vec3(alpha * 0.25), alpha);
+	vec2 p = (gl_FragCoord.xy - 0.5 * resolution) / (0.5 * min(resolution.x, resolution.y));
+	float keep = 1.0;
+	for (int i = 0; i < 256; i++) {
+		if (i >= circles) break;
+		float id = float(i) + 1.0;
+		vec2 drift = 0.5 + 0.5 * sin(time * (vec2(hash(id * 1.3), hash(id * 2.1)) + 0.2) * 0.5 + 6.2831853 * vec2(hash(id * 3.7), hash(id * 4.9)));
+		vec2 offset = (drift - 0.5) * 0.4 * noise;
+		vec2 q = p - offset;
+		float direction = hash(id * 7.7) > 0.5 ? 1.0 : -1.0;
+		float speed = direction * mix(0.1, 0.7, hash(id * 9.1));
+		float theta = atan(q.y, q.x) - speed * time;
+		float wobble = 0.0;
+		for (int k = 2; k <= 9; k++) {
+			float fk = float(k);
+			float phase = 6.2831853 * hash(id * 3.1 + fk) + time * (hash(id * 4.3 + fk * 1.9) - 0.5) * 2.4;
+			float swell = 0.6 + 0.4 * sin(time * (hash(id * 6.7 + fk * 2.3) + 0.2) * 1.2 + 6.2831853 * hash(id * 8.9 + fk));
+			wobble += swell * sin(fk * theta + phase) / pow(fk, 0.7);
+		}
+		float base = mix(0.42, 0.72, hash(id * 5.3));
+		float f = length(q) - base * (1.0 + noise * 0.35 * wobble);
+		float line = 1.0 - smoothstep(0.0, 1.0, abs(f) / max(fwidth(f), 1e-6));
+		keep *= 1.0 - line * 0.3;
+	}
+	float alpha = (1.0 - keep) * smoothstep(0.0, 0.75 * resolution.y, gl_FragCoord.y * 0.5);
+	color = vec4(vec3(alpha), alpha);
 }`
 
 const compile = (gl: WebGL2RenderingContext, type: number, source: string) => {
@@ -30,17 +56,18 @@ const compile = (gl: WebGL2RenderingContext, type: number, source: string) => {
 	return gl.getShaderParameter(shader, gl.COMPILE_STATUS) ? shader : null
 }
 
-const CELL = 24
-const RADIUS = 1.25
-
 const styles = tv({
-	base: 'pointer-events-none fixed inset-0 z-0 h-dvh w-full',
+	base: 'pointer-events-none fixed top-0 right-0 z-0 aspect-square h-[75dvh]',
 })
 
 
-type BgArtProps = ComponentProps<'canvas'>
+type BgArtProps = ComponentProps<'canvas'> & {
+	readonly circles?: number
+	readonly noise?: number
+	readonly seed?: number
+}
 
-const BgArt = ({ className, ...props }: BgArtProps) => {
+const BgArt = ({ circles = 83, noise = 0.205, seed = 1, className, ...props }: BgArtProps) => {
 	const ref = useRef<HTMLCanvasElement>(null)
 
 	useEffect(() => {
@@ -67,10 +94,13 @@ const BgArt = ({ className, ...props }: BgArtProps) => {
 		gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0)
 
 		const resolution = gl.getUniformLocation(program, 'resolution')
-		const cell = gl.getUniformLocation(program, 'cell')
-		const radius = gl.getUniformLocation(program, 'radius')
+		const circlesLocation = gl.getUniformLocation(program, 'circles')
+		const noiseLocation = gl.getUniformLocation(program, 'noise')
+		const seedLocation = gl.getUniformLocation(program, 'seed')
+		const timeLocation = gl.getUniformLocation(program, 'time')
+		const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-		const draw = () => {
+		const draw = (now = 0) => {
 			const dpr = window.devicePixelRatio || 1
 			const width = Math.max(1, Math.round(canvas.clientWidth * dpr))
 			const height = Math.max(1, Math.round(canvas.clientHeight * dpr))
@@ -80,25 +110,35 @@ const BgArt = ({ className, ...props }: BgArtProps) => {
 			}
 			gl.viewport(0, 0, width, height)
 			gl.uniform2f(resolution, width, height)
-			gl.uniform1f(cell, CELL * dpr)
-			gl.uniform1f(radius, RADIUS * dpr)
+			gl.uniform1i(circlesLocation, Math.min(256, Math.max(0, Math.round(circles))))
+			gl.uniform1f(noiseLocation, noise)
+			gl.uniform1f(seedLocation, seed)
+			gl.uniform1f(timeLocation, now / 1000)
 			gl.clearColor(0, 0, 0, 0)
 			gl.clear(gl.COLOR_BUFFER_BIT)
 			gl.drawArrays(gl.TRIANGLES, 0, 3)
 		}
 
+		let frame = 0
+		const tick = (now: number) => {
+			draw(now)
+			frame = requestAnimationFrame(tick)
+		}
+
 		draw()
-		const observer = new ResizeObserver(draw)
+		if (!still) frame = requestAnimationFrame(tick)
+		const observer = new ResizeObserver(() => draw(performance.now()))
 		observer.observe(canvas)
 
 		return () => {
+			cancelAnimationFrame(frame)
 			observer.disconnect()
 			gl.deleteProgram(program)
 			gl.deleteShader(vs)
 			gl.deleteShader(fs)
 			gl.deleteBuffer(buffer)
 		}
-	}, [])
+	}, [circles, noise, seed])
 
 	return <canvas ref={ref} aria-hidden className={styles({class: className})} {...props} />
 }
