@@ -54,7 +54,7 @@ const compile = (gl: WebGL2RenderingContext, type: number, source: string) => {
 }
 
 const styles = tv({
-	base: 'opacity-75 pointer-events-none fixed top-0 left-0 -translate-y-[7.5dvw] lg:translate-x-[50dvw] lg:opacity-50 lg:-translate-y-[10dvh] z-0 aspect-square h-dvw lg:h-dvh',
+	base: 'opacity-75 pointer-events-none fixed top-0 left-0 translate-y-[-7.5dvw] lg:translate-x-[50dvw] lg:opacity-50 lg:translate-y-[-10dvh] z-0 aspect-square h-dvw lg:h-dvh',
 })
 
 
