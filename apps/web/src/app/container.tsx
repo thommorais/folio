@@ -7,26 +7,32 @@ import { createClientsLive } from '_/adapters/pocketbase/clients-live'
 import { getPocketBaseClient } from '_/adapters/pocketbase/client'
 import { createConnectionAdapter } from '_/adapters/pocketbase/connection-adapter'
 import { createDomainsAdapter } from '_/adapters/pocketbase/domains-adapter'
+import { createDomainsLive } from '_/adapters/pocketbase/domains-live'
 import { createEntriesAdapter } from '_/adapters/pocketbase/entries-adapter'
 import { createInterviewsAdapter } from '_/adapters/pocketbase/interviews-adapter'
 import { createIssuesAdapter } from '_/adapters/pocketbase/issues-adapter'
 import { createKnowledgeAdapter } from '_/adapters/pocketbase/knowledge-adapter'
 import { createPlansAdapter } from '_/adapters/pocketbase/plans-adapter'
+import { createPlansLive } from '_/adapters/pocketbase/plans-live'
 import { createProjectsAdapter } from '_/adapters/pocketbase/projects-adapter'
+import { createProjectsLive } from '_/adapters/pocketbase/projects-live'
 import { createSearchAdapter } from '_/adapters/pocketbase/search-adapter'
 import { createShareLinksAdapter } from '_/adapters/pocketbase/share-links-adapter'
 import type { AuthPort } from '_/core/ports/auth'
 import type { Client } from '_/core/domain/client'
+import type { Domain } from '_/core/domain/domain'
+import type { Plan } from '_/core/domain/plan'
+import type { Project } from '_/core/domain/project'
 import type { ClientFilter, ClientsPort } from '_/core/ports/clients'
 import type { ConnectionPort } from '_/core/ports/connection'
-import type { DomainsPort } from '_/core/ports/domains'
+import type { DomainFilter, DomainsPort } from '_/core/ports/domains'
 import type { EntriesPort } from '_/core/ports/entries'
 import type { InterviewsPort } from '_/core/ports/interviews'
 import type { IssuesPort } from '_/core/ports/issues'
 import type { KnowledgePort } from '_/core/ports/knowledge'
 import type { Live } from '_/core/ports/live'
-import type { PlansPort } from '_/core/ports/plans'
-import type { ProjectsPort } from '_/core/ports/projects'
+import type { PlanQuery, PlansPort } from '_/core/ports/plans'
+import type { ProjectFilter, ProjectsPort } from '_/core/ports/projects'
 import type { SearchPort } from '_/core/ports/search'
 import type { ShareLinksPort } from '_/core/ports/share-links'
 import type { SharesPort } from '_/core/ports/shares'
@@ -43,6 +49,9 @@ type Container = {
 	readonly knowledge: KnowledgePort
 	readonly live: {
 		readonly clients: Live<Client, ClientFilter>
+		readonly domains: Live<Domain, DomainFilter>
+		readonly plans: Live<Plan, PlanQuery>
+		readonly projects: Live<Project, ProjectFilter>
 	}
 	readonly plans: PlansPort
 	readonly projects: ProjectsPort
@@ -67,6 +76,9 @@ const createContainer = (): Container => {
 		knowledge: createKnowledgeAdapter(),
 		live: {
 			clients: createClientsLive(realtime),
+			domains: createDomainsLive(realtime),
+			plans: createPlansLive(realtime),
+			projects: createProjectsLive(realtime),
 		},
 		plans: createPlansAdapter(),
 		projects: createProjectsAdapter(),

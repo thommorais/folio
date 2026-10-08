@@ -1,8 +1,9 @@
-import { Status as LiveStatus, useLiveCollection } from '@thom/pb/realtime'
+import { useLiveCollection } from '@thom/pb/realtime'
 import type { Client } from '_/core/domain/client'
 import type { ClientFilter } from '_/core/ports/clients'
 import { Status } from '_/lib/async-status'
 import { useContainer } from './container'
+import { toAsyncState } from './realtime/live-state'
 
 type ClientsState =
 	| { readonly status: typeof Status.Loading }
@@ -11,12 +12,9 @@ type ClientsState =
 
 const useClients = (filter: ClientFilter = {}): ClientsState => {
 	const { live } = useContainer()
-	const { state } = useLiveCollection(live.clients.source, live.clients.options(filter))
+	const state = toAsyncState(useLiveCollection(live.clients.source, live.clients.options(filter)).state)
 
-	if (state.status === LiveStatus.Ready) return { status: Status.Ready, clients: state.items }
-	if (state.status === LiveStatus.Failed) return { status: Status.Failed, message: state.message }
-
-	return { status: Status.Loading }
+	return state.status === Status.Ready ? { status: Status.Ready, clients: state.data } : state
 }
 
 export { useClients }

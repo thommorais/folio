@@ -57,7 +57,7 @@ const columns = (project: string, filter: PlanFilter) =>
 		{ field: 'title', comparator: 'contains', value: filter.search },
 	])
 
-export const createPlansAdapter = (): PlansPort => {
+const createPlansAdapter = (): PlansPort => {
 	const client = getPocketBaseClient()
 	const collection = client.collection(Collections.JournPlans)
 
@@ -128,3 +128,5 @@ export const createPlansAdapter = (): PlansPort => {
 			subscribe(collection, id, toPlan, onChange, onGone, 'plan'),
 	}
 }
+
+export { columns, createPlansAdapter, toPlan }

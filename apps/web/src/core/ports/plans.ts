@@ -14,6 +14,11 @@ export type PlanFilter = {
 	readonly offset?: number
 }
 
+export type PlanQuery = {
+	readonly project: string
+	readonly filter: PlanFilter
+}
+
 export type PlansPort = {
 	readonly count: (project: string, filter?: PlanFilter) => Promise<Result<number>>
 	readonly get: (project: string, id: string) => Promise<Result<Plan>>

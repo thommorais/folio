@@ -44,7 +44,7 @@ const toProject = (record: ProjectRecord): Project => ({
 	updatedAt: new Date(record.updated),
 })
 
-export const createProjectsAdapter = (): ProjectsPort => {
+const createProjectsAdapter = (): ProjectsPort => {
 	const client = getPocketBaseClient()
 	const projects = () => client.collection(Collections.JournProjects)
 
@@ -99,3 +99,5 @@ export const createProjectsAdapter = (): ProjectsPort => {
 		},
 	}
 }
+
+export { columns, createProjectsAdapter, toProject }

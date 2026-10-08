@@ -12,6 +12,7 @@ import { clientId, type Client } from '_/core/domain/client'
 import { domainId, type Domain } from '_/core/domain/domain'
 import { projectId, type Project } from '_/core/domain/project'
 import { ok } from '_/lib/result'
+import { liveOf } from '_/test/live'
 import { Route as ClientRoute } from '_/routes/_authenticated/$client/index'
 import { Route as DomainRoute } from '_/routes/_authenticated/$client/$domain/index'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -64,12 +65,10 @@ const containerOf = (domains: readonly Domain[], projects: readonly Project[]): 
 		connection: { onReconnect: () => () => {} },
 		clients: { get: async () => ok(acme), subscribeToRecord: unsubscribed },
 		domains: {
-			list: async () => ok(domains),
 			get: async (_client: string, slug: string) => ok(domains.find(domain => domain.slug === slug) as Domain),
-			subscribeToList: unsubscribed,
 			subscribeToRecord: unsubscribed,
 		},
-		projects: { list: async () => ok(projects), subscribeToList: unsubscribed },
+		live: { domains: liveOf(domains), projects: liveOf(projects) },
 	}) as unknown as Container
 
 const renderAt = (path: string, domains: readonly Domain[], projects: readonly Project[]) => {

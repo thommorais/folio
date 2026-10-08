@@ -63,7 +63,7 @@ const toDomain = (record: DomainRecord): Domain => ({
 	updatedAt: new Date(record.updated),
 })
 
-export const createDomainsAdapter = (): DomainsPort => {
+const createDomainsAdapter = (): DomainsPort => {
 	const client = getPocketBaseClient()
 	const domains = () => client.collection(Collections.JournDomains)
 
@@ -135,3 +135,5 @@ export const createDomainsAdapter = (): DomainsPort => {
 			),
 	}
 }
+
+export { MEMBER_EXPAND, columns, createDomainsAdapter, toDomain }
