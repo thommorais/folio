@@ -30,6 +30,7 @@ import { needsAnswer } from '_/core/domain/status-choices';
 import { useState } from 'react';
 import { Button } from '@thom/ui/button';
 import { IssueMenu } from '_/components/issue/issue-menu';
+import { useProjectRef } from '_/routing/use-project-ref'
 
 // Each section lists the ticket's own slice of an entity. The hooks take the
 // ticket id, so a ticket with no work of a given kind renders nothing rather
@@ -59,7 +60,7 @@ const TicketDetail = () => {
 		slug,
 		ticket: ticketSlug,
 	} = useParams({ from: '/_authenticated/$client/$domain/$slug/tickets/$ticket' })
-	const state = useIssue(slug, ticketSlug)
+	const state = useIssue(useProjectRef(slug), ticketSlug)
 
 	const navigate = useNavigate()
 
@@ -105,11 +106,11 @@ const TicketBody = ({ project, ticket }: BodyProps) => {
 	const navigate = useNavigate()
 	const ticketId = ticket.id
 	const leave = () => void navigate({ to: '/$client/$domain/$slug/tickets', params: { client, domain, slug: project } })
-	const plans = usePlans(project, { ticketId })
-	const childTickets = useIssues(project, { parentId: ticketId })
+	const plans = usePlans(useProjectRef(project), { ticketId })
+	const childTickets = useIssues(useProjectRef(project), { parentId: ticketId })
 	const openDecisions =
 		childTickets.status === Status.Ready ? childTickets.issues.filter(child => !isTerminal(child.status)).length : 0
-	const siblings = useIssues(project)
+	const siblings = useIssues(useProjectRef(project))
 	const [resolving, setResolving] = useState(false)
 	const canResolve = needsAnswer(ticket) && !isTerminal(ticket.status)
 	const waiting = siblings.status === Status.Ready ? openBlockers(ticket, siblings.issues) : 0

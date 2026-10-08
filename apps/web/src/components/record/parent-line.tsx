@@ -5,6 +5,7 @@ import { usePlan } from '_/app/use-plan'
 import type { ParentTarget } from '_/core/domain/parent-target'
 import { Status } from '_/lib/async-status'
 import { useScope } from '_/routing/use-scope'
+import { useProjectRef } from '_/routing/use-project-ref'
 
 const LIST_LABELS = { tickets: 'Tickets', plans: 'Plans' } as const
 
@@ -14,7 +15,7 @@ const Row = ({ children }: { readonly children: React.ReactNode }) => <div class
 
 const ToIssue = ({ project, id }: { readonly project: string; readonly id: string }) => {
 	const { client, domain } = useScope()
-	const state = useIssueById(project, id)
+	const state = useIssueById(useProjectRef(project), id)
 
 	if (state.status !== Status.Ready) return <Row>{null}</Row>
 
@@ -36,7 +37,7 @@ const ToIssue = ({ project, id }: { readonly project: string; readonly id: strin
 
 const ToPlan = ({ project, id }: { readonly project: string; readonly id: string }) => {
 	const { client, domain } = useScope()
-	const state = usePlan(project, id)
+	const state = usePlan(useProjectRef(project), id)
 
 	if (state.status !== Status.Ready) return <Row>{null}</Row>
 

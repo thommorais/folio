@@ -10,6 +10,7 @@ import { CONTEXT_TAGS, KIND_TAGS } from '_/pages/issues/tag-vocabulary';
 import { journalFilters, useListFilters } from '_/routing/list-filters';
 import { ENTRY_KIND_LABELS } from './kind-labels';
 import { ISSUE_KIND } from '_/core/domain/issue';
+import { useProjectRef } from '_/routing/use-project-ref'
 
 const SORT_LABELS: Record<EntrySortField, string> = {
 	title: 'Title',
@@ -21,7 +22,7 @@ const SORT_LABELS: Record<EntrySortField, string> = {
 const JournalFilters = () => {
 	const { slug } = useParams({ from: '/_authenticated/$client/$domain/$slug/journal/' })
 	const [search, setFilter] = useListFilters(journalFilters)
-	const tickets = useIssues(slug, { kind: ISSUE_KIND.TICKET })
+	const tickets = useIssues(useProjectRef(slug), { kind: ISSUE_KIND.TICKET })
 
 	const ticketTitle = (id: string): string =>
 		tickets.status === Status.Ready ? (tickets.issues.find(entry => entry.id === id)?.title ?? id) : id

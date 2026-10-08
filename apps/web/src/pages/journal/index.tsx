@@ -13,13 +13,14 @@ import { Status } from '_/lib/async-status'
 import { LoadError } from '_/components/load-error'
 import { ExternalRef } from '_/components/issue/external-ref'
 import { journalFilters, useListFilters } from '_/routing/list-filters'
+import { useProjectRef } from '_/routing/use-project-ref'
 
 const dayMonth = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short' })
 
 const Journal = () => {
 	const { client, domain, slug } = useParams({ from: '/_authenticated/$client/$domain/$slug/journal/' })
 	const [search] = useListFilters(journalFilters)
-	const state = useEntries(slug, {
+	const state = useEntries(useProjectRef(slug), {
 		// Without a selection the list is both kinds, never the ticket work logs.
 		kinds: search.kinds ?? ADDRESSABLE_KINDS,
 		issueId: search.ticket,

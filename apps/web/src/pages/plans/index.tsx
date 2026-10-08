@@ -17,6 +17,7 @@ import { plansFilters, useListFilters } from '_/routing/list-filters'
 import { useScope } from '_/routing/use-scope'
 import { Status } from '_/lib/async-status'
 import { LoadError } from '_/components/load-error'
+import { useProjectRef } from '_/routing/use-project-ref'
 
 const Row = ({ plan, project }: { readonly plan: Plan; readonly project: string }) => {
 	const { client, domain } = useScope()
@@ -51,7 +52,7 @@ const Plans = () => {
 	const { slug } = useParams({ from: '/_authenticated/$client/$domain/$slug/plans/' })
 	const [search] = useListFilters(plansFilters)
 
-	const state = usePlans(slug, {
+	const state = usePlans(useProjectRef(slug), {
 		ticketId: search.ticket,
 		status: search.statuses ?? DEFAULT_PLAN_STATUSES,
 		tags: search.tags,
@@ -59,7 +60,7 @@ const Plans = () => {
 		sort: search.sort,
 	})
 
-	const tickets = useIssues(slug, { kind: ISSUE_KIND.TICKET })
+	const tickets = useIssues(useProjectRef(slug), { kind: ISSUE_KIND.TICKET })
 	const groups = state.status === Status.Ready ? groupPlans(state.plans, tickets.status === Status.Ready ? tickets.issues : []) : []
 
 	const filtered =

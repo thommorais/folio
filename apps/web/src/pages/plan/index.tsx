@@ -21,6 +21,7 @@ import { progressLabel, stepProgress } from '_/core/domain/step-progress'
 import { ParentLine } from '_/components/record/parent-line'
 import { parentOfPlan } from '_/core/domain/parent-target'
 import { useScope } from '_/routing/use-scope'
+import { useProjectRef } from '_/routing/use-project-ref'
 
 const formatDate = (date: Date): string =>
 	date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
@@ -33,7 +34,7 @@ const statusColor = (status: PlanStatus) => {
 
 const PlanBody = ({ plan, project }: { readonly plan: Plan; readonly project: string }) => {
 	const { client, domain } = useScope()
-	const steps = useIssues(project, { planId: plan.id })
+	const steps = useIssues(useProjectRef(project), { planId: plan.id })
 	const progress = steps.status === Status.Ready ? progressLabel(stepProgress(steps.issues)) : undefined
 
 	return (
@@ -86,7 +87,7 @@ const PlanBody = ({ plan, project }: { readonly plan: Plan; readonly project: st
 
 const PlanDetail = () => {
 	const { client, domain, slug, plan } = useParams({ from: '/_authenticated/$client/$domain/$slug/plans/$plan' })
-	const state = usePlan(slug, plan)
+	const state = usePlan(useProjectRef(slug), plan)
 
 	if (state.status === Status.Idle || state.status === Status.Loading) {
 		return null

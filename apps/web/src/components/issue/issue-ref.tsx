@@ -3,10 +3,11 @@ import { useIssueById } from '_/app/use-issue'
 import { Status } from '_/lib/async-status'
 import { useScope } from '_/routing/use-scope'
 import { StatusIcon } from './status-icon'
+import { useProjectRef } from '_/routing/use-project-ref'
 
 export const IssueRef = ({ project, id }: { readonly project: string; readonly id: string }) => {
 	const { client, domain } = useScope()
-	const state = useIssueById(project, id)
+	const state = useIssueById(useProjectRef(project), id)
 
 	if (state.status !== Status.Ready) return null
 

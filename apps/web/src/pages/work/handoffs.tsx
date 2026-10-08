@@ -10,6 +10,7 @@ import { MarkdownPreview } from '_/components/markdown/preview'
 import { ENTRY_KIND, type Entry } from '_/core/domain/entry'
 import { isTerminal, type Issue } from '_/core/domain/issue'
 import { Status } from '_/lib/async-status'
+import { useProjectRef } from '_/routing/use-project-ref'
 
 type Scope = {
 	readonly client: string
@@ -68,8 +69,8 @@ const Handoff = ({ scope, entry, ticket }: { readonly scope: Scope; readonly ent
 )
 
 export const Handoffs = ({ scope }: { readonly scope: Scope }) => {
-	const handoffs = useEntries(scope.slug, { kind: ENTRY_KIND.HANDOFF })
-	const issues = useIssues(scope.slug)
+	const handoffs = useEntries(useProjectRef(scope.slug), { kind: ENTRY_KIND.HANDOFF })
+	const issues = useIssues(useProjectRef(scope.slug))
 
 	if (handoffs.status === Status.Failed) return <LoadError message={handoffs.message} />
 	if (handoffs.status !== Status.Ready) return null

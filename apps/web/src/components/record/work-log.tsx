@@ -3,6 +3,7 @@ import { LoadError } from '_/components/load-error'
 import { Markdown } from '_/components/markdown'
 import { ENTRY_KIND } from '_/core/domain/entry'
 import { Status } from '_/lib/async-status'
+import { useProjectRef } from '_/routing/use-project-ref'
 
 type Props = {
 	readonly project: string
@@ -11,7 +12,7 @@ type Props = {
 }
 
 export const WorkLog = ({ project, issueId, planId }: Props) => {
-	const logs = useEntries(project, { kind: ENTRY_KIND.LOG, issueId, planId })
+	const logs = useEntries(useProjectRef(project), { kind: ENTRY_KIND.LOG, issueId, planId })
 
 	if (logs.status === Status.Failed) {
 		return (

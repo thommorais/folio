@@ -3,6 +3,7 @@ import { Markdown } from '_/components/markdown'
 import { ENTRY_KIND } from '_/core/domain/entry'
 import type { Issue } from '_/core/domain/issue'
 import { Status } from '_/lib/async-status'
+import { useProjectRef } from '_/routing/use-project-ref'
 
 type Props = {
 	readonly project: string
@@ -10,7 +11,7 @@ type Props = {
 }
 
 const Answer = ({ project, ticket }: Props) => {
-	const details = useEntries(project, { kind: ENTRY_KIND.RESOLUTION, issueId: ticket.id })
+	const details = useEntries(useProjectRef(project), { kind: ENTRY_KIND.RESOLUTION, issueId: ticket.id })
 	const detail =
 		details.status === Status.Ready ? details.entries.find(entry => entry.id === ticket.resolutionEntry) : undefined
 

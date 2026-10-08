@@ -8,6 +8,7 @@ import { usePlan } from '_/app/use-plan'
 import { useIssue } from '_/app/use-issue'
 import { Status } from '_/lib/async-status'
 import { collapseCrumbs } from './collapse-crumbs'
+import { useProjectRef } from '_/routing/use-project-ref'
 
 const sectionLabels: Record<string, string> = {
 	tickets: 'Tickets',
@@ -33,9 +34,9 @@ const Separator = () => (
 // back to the slug already in the URL rather than collapsing the trail.
 const useLeafLabel = (project: string | undefined, params: LeafParams) => {
 	const issueSlug = params.ticket
-	const issue = useIssue(project ?? '', issueSlug ?? '')
-	const entry = useEntry(project ?? '', params.entry ?? '')
-	const plan = usePlan(project ?? '', params.plan)
+	const issue = useIssue(useProjectRef(project ?? ''), issueSlug ?? '')
+	const entry = useEntry(useProjectRef(project ?? ''), params.entry ?? '')
+	const plan = usePlan(useProjectRef(project ?? ''), params.plan)
 
 	if (project === undefined) return undefined
 

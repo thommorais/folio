@@ -13,13 +13,14 @@ import { useScope } from '_/routing/use-scope'
 import { Status } from '_/lib/async-status'
 import { LoadError } from '_/components/load-error'
 import { ExternalRef } from '_/components/issue/external-ref'
+import { useProjectRef } from '_/routing/use-project-ref'
 
 const formatDate = (date: Date): string =>
 	date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 
 const EntryBody = ({ project, entry }: { readonly project: string; readonly entry: Entry }) => {
 	const { client, domain } = useScope()
-	const tickets = useIssues(project, {})
+	const tickets = useIssues(useProjectRef(project), {})
 	const ticket =
 		entry.issueId !== undefined && tickets.status === Status.Ready
 			? tickets.issues.find(candidate => candidate.id === entry.issueId)
@@ -65,7 +66,7 @@ const EntryBody = ({ project, entry }: { readonly project: string; readonly entr
 
 const JournalEntryDetail = () => {
 	const { client, domain, slug, entry } = useParams({ from: '/_authenticated/$client/$domain/$slug/journal/$entry' })
-	const state = useEntry(slug, entry)
+	const state = useEntry(useProjectRef(slug), entry)
 
 	const navigate = useNavigate()
 

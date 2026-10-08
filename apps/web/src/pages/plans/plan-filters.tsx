@@ -10,6 +10,7 @@ import { Status } from '_/lib/async-status';
 import { CONTEXT_TAGS, KIND_TAGS } from '_/pages/issues/tag-vocabulary';
 import { plansFilters, useListFilters } from '_/routing/list-filters';
 import { PLAN_STATUS_LABELS } from './status-labels';
+import { useProjectRef } from '_/routing/use-project-ref'
 
 const SORT_LABELS: Record<PlanSortField, string> = {
 	title: 'Title',
@@ -21,7 +22,7 @@ const SORT_LABELS: Record<PlanSortField, string> = {
 const PlanFilters = () => {
 	const { slug } = useParams({ from: '/_authenticated/$client/$domain/$slug/plans/' })
 	const [search, setFilter] = useListFilters(plansFilters)
-	const tickets = useIssues(slug)
+	const tickets = useIssues(useProjectRef(slug))
 	const statuses = search.statuses ?? DEFAULT_PLAN_STATUSES
 
 	const ticketTitle = (id: string): string =>

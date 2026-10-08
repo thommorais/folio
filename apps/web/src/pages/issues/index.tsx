@@ -15,6 +15,7 @@ import { EmptyState } from '_/components/empty-state';
 import { IssueFilters } from './issue-filters';
 import { LoadError } from '_/components/load-error';
 import { ExternalRef } from '_/components/issue/external-ref';
+import { useProjectRef } from '_/routing/use-project-ref'
 
 const INDENT = 22
 // Vertical center of a nested row's title line, where the connector meets it.
@@ -132,7 +133,7 @@ const Issues = ({ emptyLabel, defaultStatuses }: IssuesProps) => {
 	const [search] = useListFilters(ticketsFilters)
 	const statuses = search.archived ? search.statuses : (search.statuses ?? defaultStatuses)
 
-	const state = useIssues(slug, {
+	const state = useIssues(useProjectRef(slug), {
 		kind: ISSUE_KIND.TICKET,
 		status: statuses,
 		priority: search.priority,
@@ -150,7 +151,7 @@ const Issues = ({ emptyLabel, defaultStatuses }: IssuesProps) => {
 		search.archived !== undefined
 	const narrowed = filtered || statuses !== undefined
 
-	const everything = useIssues(slug, { kind: ISSUE_KIND.TICKET, sort: search.sort })
+	const everything = useIssues(useProjectRef(slug), { kind: ISSUE_KIND.TICKET, sort: search.sort })
 
 	const list = (() => {
 		if (state.status === Status.Loading) return null

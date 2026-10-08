@@ -10,6 +10,7 @@ import { Handoffs } from './handoffs';
 import { LastLog } from './last-log';
 import { Section, type WorkItem } from './section';
 import { WorkFilters } from './work-filters';
+import { useProjectRef } from '_/routing/use-project-ref'
 
 type Scope = {
 	readonly client: string
@@ -39,7 +40,7 @@ const Work = () => {
 		search.priority !== undefined ||
 		search.tags !== undefined
 
-	const tickets = useIssues(slug, {
+	const tickets = useIssues(useProjectRef(slug), {
 		kind: ISSUE_KIND.TICKET,
 		search: term,
 		status: search.statuses ?? DEFAULT_ISSUE_STATUSES,

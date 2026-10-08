@@ -8,6 +8,7 @@ import { ISSUE_KIND, type Issue } from '_/core/domain/issue'
 import { useScope } from '_/routing/use-scope'
 import { WayfinderGraph } from './wayfinder-graph'
 import { Status } from '_/lib/async-status'
+import { useProjectRef } from '_/routing/use-project-ref'
 
 type Props = {
 	readonly project: string
@@ -101,7 +102,7 @@ const Ledger = ({
 }
 
 const MapFrontier = ({ project, map }: Props) => {
-	const children = useIssues(project, { kind: ISSUE_KIND.TICKET, parentId: map.id })
+	const children = useIssues(useProjectRef(project), { kind: ISSUE_KIND.TICKET, parentId: map.id })
 
 	if (children.status !== Status.Ready) return null
 

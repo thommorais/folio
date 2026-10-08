@@ -10,8 +10,6 @@ import { useDomains } from './use-domains'
 import { usePlans } from './use-plans'
 import { useProjects } from './use-projects'
 
-vi.mock('_/routing/use-scope', () => ({ useScope: () => ({ client: 'acme', domain: 'web' }) }))
-
 const wrapperOf = (live: object) => {
 	const container = { live } as unknown as Container
 
@@ -61,10 +59,10 @@ describe('useDomains', () => {
 })
 
 describe('usePlans', () => {
-	it('scopes the read to the project by client, domain and slug', async () => {
+	it('scopes the read to the project it is given', async () => {
 		const { live, options } = spied([aPlan('a')])
 
-		const { result } = renderHook(() => usePlans('folio', { ticketId: 't1' }), { wrapper: wrapperOf({ plans: live }) })
+		const { result } = renderHook(() => usePlans('acme/web/folio', { ticketId: 't1' }), { wrapper: wrapperOf({ plans: live }) })
 
 		await waitFor(() => expect(result.current.status).toBe(Status.Ready))
 		expect(options).toHaveBeenCalledWith({ project: 'acme/web/folio', filter: { ticketId: 't1' } })
@@ -77,7 +75,7 @@ describe('usePlans', () => {
 			aPlan('draft', { status: PLAN_STATUS.DRAFT }),
 		])
 
-		const { result } = renderHook(() => usePlans('folio', { sort: { field: 'status', direction: 'asc' } }), {
+		const { result } = renderHook(() => usePlans('acme/web/folio', { sort: { field: 'status', direction: 'asc' } }), {
 			wrapper: wrapperOf({ plans: live }),
 		})
 

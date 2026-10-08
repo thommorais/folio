@@ -13,6 +13,7 @@ import { Footer } from './footer'
 import { Nav } from './nav'
 import { QuestionCard } from './question-card'
 import { Terms } from './terms'
+import { useProjectRef } from '_/routing/use-project-ref'
 
 type Params = { readonly client: string; readonly domain: string; readonly slug: string; readonly ticket: string }
 
@@ -21,7 +22,7 @@ const InterviewPage = () => {
 		from: '/_authenticated/$client/$domain/$slug_/interview/$ticket',
 	}) satisfies Params
 
-	const issue = useIssue(slug, ticket)
+	const issue = useIssue(useProjectRef(slug), ticket)
 
 	if (issue.status === Status.Idle || issue.status === Status.Loading) return null
 	if (issue.status === Status.Failed) return <LoadError message={issue.message} />

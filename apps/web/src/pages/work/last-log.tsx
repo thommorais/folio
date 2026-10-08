@@ -7,6 +7,7 @@ import { MarkdownPreview } from '_/components/markdown/preview'
 import { ENTRY_KIND } from '_/core/domain/entry'
 import { logTarget, type LogTarget } from '_/core/domain/log-target'
 import { Status } from '_/lib/async-status'
+import { useProjectRef } from '_/routing/use-project-ref'
 
 type Scope = {
 	readonly client: string
@@ -33,9 +34,9 @@ const TargetLink = ({ scope, target }: { readonly scope: Scope; readonly target:
 }
 
 export const LastLog = ({ scope }: { readonly scope: Scope }) => {
-	const logs = useEntries(scope.slug, { kind: ENTRY_KIND.LOG, limit: 1 })
-	const issues = useIssues(scope.slug)
-	const plans = usePlans(scope.slug)
+	const logs = useEntries(useProjectRef(scope.slug), { kind: ENTRY_KIND.LOG, limit: 1 })
+	const issues = useIssues(useProjectRef(scope.slug))
+	const plans = usePlans(useProjectRef(scope.slug))
 
 	if (logs.status === Status.Failed) return <LoadError message={logs.message} />
 

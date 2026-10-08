@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { type Container, ContainerProvider } from './container'
 import { useIssues } from './use-issues'
 
-vi.mock('_/routing/use-scope', () => ({ useScope: () => ({ client: 'acme', domain: 'web' }) }))
+const REF = 'acme/web/p1'
 
 const setup = (initial: Issue[]) => {
 	let rows = initial
@@ -48,19 +48,19 @@ const setup = (initial: Issue[]) => {
 const ids = (state: ReturnType<typeof useIssues>) => (state.status === Status.Ready ? state.issues.map(row => row.id) : [])
 
 describe('useIssues', () => {
-	it('reads the project by client, domain and slug, since a slug repeats across domains', async () => {
+	it('reads the project it is given', async () => {
 		const io = setup([anIssue('a')])
 
-		const { result } = renderHook(() => useIssues('p1'), { wrapper: io.wrapper })
+		const { result } = renderHook(() => useIssues(REF), { wrapper: io.wrapper })
 
 		await waitFor(() => expect(ids(result.current)).toEqual(['a']))
-		expect([...new Set(io.listed)]).toEqual(['acme/web/p1'])
+		expect([...new Set(io.listed)]).toEqual([REF])
 	})
 
 	it('watches the same project and filter it lists', async () => {
 		const io = setup([])
 
-		renderHook(() => useIssues('p1', { archived: true }), { wrapper: io.wrapper })
+		renderHook(() => useIssues(REF, { archived: true }), { wrapper: io.wrapper })
 
 		await waitFor(() =>
 			expect(io.options).toHaveBeenCalledWith({ project: 'acme/web/p1', filter: { archived: true } }),
@@ -70,7 +70,7 @@ describe('useIssues', () => {
 	it('orders priority by rank, not by the stored text', async () => {
 		const io = setup([anIssue('m', { priority: 'medium' }), anIssue('h', { priority: 'high' }), anIssue('l', { priority: 'low' })])
 
-		const { result } = renderHook(() => useIssues('p1', { sort: { field: 'priority', direction: 'desc' } }), {
+		const { result } = renderHook(() => useIssues(REF, { sort: { field: 'priority', direction: 'desc' } }), {
 			wrapper: io.wrapper,
 		})
 
@@ -80,7 +80,7 @@ describe('useIssues', () => {
 	it('reads again when an issue changes and places it where the sort puts it', async () => {
 		const io = setup([anIssue('old', { createdAt: new Date(2026, 0, 1) })])
 
-		const { result } = renderHook(() => useIssues('p1'), { wrapper: io.wrapper })
+		const { result } = renderHook(() => useIssues(REF), { wrapper: io.wrapper })
 		await waitFor(() => expect(ids(result.current)).toEqual(['old']))
 
 		io.serve([anIssue('old', { createdAt: new Date(2026, 0, 1) }), anIssue('new', { createdAt: new Date(2026, 0, 2) })])
@@ -92,7 +92,7 @@ describe('useIssues', () => {
 	it('reads again when a link changes, since a link touches no issue record', async () => {
 		const io = setup([anIssue('a'), anIssue('b')])
 
-		const { result } = renderHook(() => useIssues('p1'), { wrapper: io.wrapper })
+		const { result } = renderHook(() => useIssues(REF), { wrapper: io.wrapper })
 		await waitFor(() => expect(ids(result.current)).toEqual(['a', 'b']))
 
 		io.serve([anIssue('a', { parentId: undefined }), anIssue('b'), anIssue('c')])
@@ -104,7 +104,7 @@ describe('useIssues', () => {
 	it('does not drop back to loading while it reads again', async () => {
 		const io = setup([anIssue('a')])
 
-		const { result } = renderHook(() => useIssues('p1'), { wrapper: io.wrapper })
+		const { result } = renderHook(() => useIssues(REF), { wrapper: io.wrapper })
 		await waitFor(() => expect(ids(result.current)).toEqual(['a']))
 
 		await io.changeIssues()

@@ -2,10 +2,11 @@ import { Link } from '@tanstack/react-router'
 import { usePlan } from '_/app/use-plan'
 import { Status } from '_/lib/async-status'
 import { useScope } from '_/routing/use-scope'
+import { useProjectRef } from '_/routing/use-project-ref'
 
 export const PlanRef = ({ project, id }: { readonly project: string; readonly id: string }) => {
 	const { client, domain } = useScope()
-	const state = usePlan(project, id)
+	const state = usePlan(useProjectRef(project), id)
 
 	if (state.status !== Status.Ready) return null
 
