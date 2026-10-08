@@ -1,6 +1,6 @@
+import { tv } from '@thom/libs/tv';
 import { useTheme } from '_/app/use-theme';
 import { ComponentProps, useEffect, useRef } from 'react';
-import { tv } from 'tailwind-variants/lite';
 
 const SEGMENTS = 256
 
