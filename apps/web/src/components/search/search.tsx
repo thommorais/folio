@@ -1,11 +1,25 @@
 import { useNavigate } from '@tanstack/react-router'
-import { BookText, FolderKanban, Lightbulb, NotebookPen, Search as SearchIcon, Ticket } from 'lucide-react'
+import {
+	BookText,
+	Folder,
+	FolderKanban,
+	Layers,
+	Lightbulb,
+	NotebookPen,
+	Search as SearchIcon,
+	Ticket,
+} from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@thom/ui/command'
 import { SEARCH_KIND, SEARCH_KINDS, type SearchHit, type SearchKind } from '_/core/ports/search'
+import { matchPlaces, PLACE_KIND, type Place } from '_/core/domain/places'
+import { useClients } from '_/app/use-clients'
+import { useDomains } from '_/app/use-domains'
+import { useProjects } from '_/app/use-projects'
 import { useSearch } from '_/app/use-search'
+import { Status } from '_/lib/async-status'
 import { useSearchStore } from '_/app/search-store'
 import { pastedPath } from './pasted-path'
 
@@ -25,13 +39,27 @@ const kindIcons: Record<SearchKind, typeof BookText> = {
 
 // A key that misses leaves the group with no heading at all, so this covers
 // every kind the palette asks for.
-const groupLabels: Record<SearchKind | 'shortcut', string> = {
+const groupLabels: Record<SearchKind | 'shortcut' | 'domain' | 'project', string> = {
 	shortcut: 'Shortcuts',
+	domain: 'Domains',
+	project: 'Projects',
 	knowledge: 'Knowledge',
 	ticket: 'Tickets',
 	plan: 'Plans',
 	doc: 'Docs',
 	journal: 'Journal',
+}
+
+const PlaceRow = ({ place }: { place: Place }) => {
+	const Icon = place.kind === PLACE_KIND.DOMAIN ? Layers : Folder
+
+	return (
+		<div className='flex w-full items-center gap-3'>
+			<Icon className='text-dim size-4 shrink-0' />
+			<span className='max-w-[45%] shrink-0 truncate'>{place.title}</span>
+			<span className='text-dimmer ml-auto shrink-0 pl-2 text-xs'>{place.context}</span>
+		</div>
+	)
 }
 
 const HitRow = ({ hit, index }: { hit: SearchHit; index: number }) => {
@@ -81,6 +109,30 @@ export const Search = () => {
 
 	const { hits, isFetching } = useSearch(debounced)
 
+	const clientsState = useClients()
+	const domainsState = useDomains()
+	const projectsState = useProjects()
+
+	const places = useMemo(() => {
+		if (
+			clientsState.status !== Status.Ready ||
+			domainsState.status !== Status.Ready ||
+			projectsState.status !== Status.Ready
+		) {
+			return []
+		}
+
+		return matchPlaces(term, {
+			clients: clientsState.clients,
+			domains: domainsState.domains,
+			projects: projectsState.projects,
+		})
+	}, [term, clientsState, domainsState, projectsState])
+
+	const placeGroups = [PLACE_KIND.DOMAIN, PLACE_KIND.PROJECT]
+		.map(kind => ({ kind, places: places.filter(place => place.kind === kind) }))
+		.filter(group => group.places.length > 0)
+
 	useHotkeys('esc', () => setOpen(false), { enableOnFormTags: true })
 
 	const shortcuts: readonly Shortcut[] = useMemo(
@@ -96,6 +148,20 @@ export const Search = () => {
 		],
 		[navigate, setOpen],
 	)
+
+	const openPlace = (place: Place) => {
+		setOpen(false)
+
+		if (place.slug === undefined) {
+			void navigate({ to: '/$client/$domain', params: { client: place.client, domain: place.domain } })
+			return
+		}
+
+		void navigate({
+			to: '/$client/$domain/$slug',
+			params: { client: place.client, domain: place.domain, slug: place.slug },
+		})
+	}
 
 	const openHit = (hit: SearchHit) => {
 		setOpen(false)
@@ -168,7 +234,7 @@ export const Search = () => {
 	}, [])
 
 	let body: ReactNode = null
-	if (hits.length === 0 && debounced && !isFetching) {
+	if (hits.length === 0 && places.length === 0 && debounced && !isFetching) {
 		body = <CommandEmpty>No results found for "{debounced}".</CommandEmpty>
 	}
 
@@ -224,6 +290,23 @@ export const Search = () => {
 							))}
 						</CommandGroup>
 					)}
+
+					{placeGroups.map(group => (
+						<CommandGroup key={group.kind} heading={groupLabels[group.kind]}>
+							{group.places.map(place => (
+								<CommandItem
+									key={`${place.kind}-${place.id}`}
+									value={`${place.kind}-${place.id}`}
+									onSelect={() => {
+										openPlace(place)
+									}}
+									className='group/item flex cursor-pointer flex-col items-start gap-1 py-2 text-sm'
+								>
+									<PlaceRow place={place} />
+								</CommandItem>
+							))}
+						</CommandGroup>
+					))}
 
 					{grouped.map(([kind, items]) => (
 						<CommandGroup key={kind} heading={groupLabels[kind]}>
