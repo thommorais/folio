@@ -2,7 +2,7 @@ import type { Sort, PlanSortField } from './sort'
 import type { Result } from '_/lib/result'
 import type { Plan, PlanStatus } from '../domain/plan'
 
-export type PlanFilter = {
+type PlanFilter = {
 	readonly id?: string
 	readonly sort?: Sort<PlanSortField>
 	readonly ticketId?: string
@@ -13,13 +13,15 @@ export type PlanFilter = {
 	readonly offset?: number
 }
 
-export type PlanQuery = {
+type PlanQuery = {
 	readonly project: string
 	readonly filter: PlanFilter
 }
 
-export type PlansPort = {
+type PlansPort = {
 	readonly count: (project: string, filter?: PlanFilter) => Promise<Result<number>>
 	readonly get: (project: string, id: string) => Promise<Result<Plan>>
 	readonly list: (project: string, filter?: PlanFilter) => Promise<Result<ReadonlyArray<Plan>>>
 }
+
+export type { PlanFilter, PlanQuery, PlansPort }

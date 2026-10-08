@@ -18,7 +18,7 @@ const pick = (search: Search): Search =>
 
 const hasAny = (search: Search): boolean => Object.values(search).some(value => value !== undefined)
 
-export const createListMemory = () => ({
+const createListMemory = () => ({
 	remember: (list: string, search: Search) => {
 		try {
 			localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...readAll(), [list]: pick(search) }))
@@ -35,4 +35,6 @@ export const createListMemory = () => ({
 	},
 })
 
-export const listMemory = createListMemory()
+const listMemory = createListMemory()
+
+export { createListMemory, listMemory }

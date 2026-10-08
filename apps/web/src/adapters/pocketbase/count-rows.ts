@@ -8,7 +8,9 @@ type Countable = {
 // counting through it would mean paying for every row. One row is the smallest
 // page the API accepts, and totalItems comes back regardless of how few we ask
 // for, so the response size stays flat however large the project gets.
-export const countRows = async (collection: Countable, options: ListOptions): Promise<number> => {
+const countRows = async (collection: Countable, options: ListOptions): Promise<number> => {
 	const { totalItems } = await collection.getList(1, 1, options)
 	return totalItems
 }
+
+export { countRows }

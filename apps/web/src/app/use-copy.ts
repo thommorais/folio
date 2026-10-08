@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 const RESET_AFTER = 2000
 
-export const useCopy = () => {
+const useCopy = () => {
 	const [copied, setCopied] = useState(false)
 
 	useEffect(() => {
@@ -20,3 +20,5 @@ export const useCopy = () => {
 
 	return { copied, copy }
 }
+
+export { useCopy }

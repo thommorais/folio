@@ -4,7 +4,7 @@ import type { Live, Signal } from './live'
 // Knowledge is durable, reusable notes: a tip, a snippet, a fix worth keeping.
 // It is the one resource with no project, so unlike every other port here
 // nothing it takes is scoped to one.
-export type Knowledge = {
+type Knowledge = {
 	readonly id: string
 	readonly slug: string
 	readonly title: string
@@ -17,20 +17,22 @@ export type Knowledge = {
 	readonly updatedAt: Date
 }
 
-export type KnowledgeFilter = {
+type KnowledgeFilter = {
 	readonly text?: string
 	readonly tags?: readonly string[]
 	readonly limit?: number
 }
 
-export type KnowledgePort = {
+type KnowledgePort = {
 	readonly list: (filter?: KnowledgeFilter) => Promise<Result<readonly Knowledge[]>>
 	// Takes an id or a slug: the slug namespace is global, so no project is
 	// needed to resolve one.
 	readonly get: (ref: string) => Promise<Result<Knowledge>>
 }
 
-export type KnowledgeLives = {
+type KnowledgeLives = {
 	readonly list: Signal<void>
 	readonly record: Live<Knowledge, string>
 }
+
+export type { Knowledge, KnowledgeFilter, KnowledgeLives, KnowledgePort }

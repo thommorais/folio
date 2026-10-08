@@ -29,7 +29,7 @@ const chunked = (ids: readonly string[]): readonly string[][] => {
 const orFilter = (field: string, ids: readonly string[]): string =>
 	ids.map(id => `${field} = "${id.replaceAll('"', '')}"`).join(' || ')
 
-export const tagsByTarget = async (
+const tagsByTarget = async (
 	target: 'issue' | 'entry',
 	ids: readonly string[],
 ): Promise<ReadonlyMap<string, readonly string[]>> => {
@@ -62,13 +62,13 @@ export const tagsByTarget = async (
 	return out
 }
 
-export type Links = {
+type Links = {
 	readonly parentOf: ReadonlyMap<string, string>
 	readonly dependsOn: ReadonlyMap<string, readonly string[]>
 	readonly relatedTo: ReadonlyMap<string, readonly string[]>
 }
 
-export const linksOf = async (ids: readonly string[]): Promise<Links> => {
+const linksOf = async (ids: readonly string[]): Promise<Links> => {
 	const parentOf = new Map<string, string>()
 	const dependsOn = new Map<string, string[]>()
 	const relatedTo = new Map<string, string[]>()
@@ -104,3 +104,6 @@ export const linksOf = async (ids: readonly string[]): Promise<Links> => {
 
 	return { parentOf, dependsOn, relatedTo }
 }
+
+export { linksOf, tagsByTarget }
+export type { Links }

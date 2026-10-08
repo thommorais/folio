@@ -1,6 +1,6 @@
 const NO_MATCH = '-'
 
-export const projectClauses = (ref: string) => {
+const projectClauses = (ref: string) => {
 	const [client, domain, slug] = ref.split('/')
 
 	return [
@@ -9,3 +9,5 @@ export const projectClauses = (ref: string) => {
 		{ field: 'project.domain.client.slug', comparator: 'eq', value: client || NO_MATCH },
 	] as const
 }
+
+export { projectClauses }

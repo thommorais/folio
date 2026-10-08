@@ -40,7 +40,7 @@ const toHit = (hit: SearchHitResponse): SearchHit => ({
 	createdAt: new Date(hit.created_at),
 })
 
-export const createSearchAdapter = (): SearchPort => {
+const createSearchAdapter = (): SearchPort => {
 	const client = getPocketBaseClient()
 
 	return {
@@ -68,3 +68,5 @@ export const createSearchAdapter = (): SearchPort => {
 		},
 	}
 }
+
+export { createSearchAdapter }

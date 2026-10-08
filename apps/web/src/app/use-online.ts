@@ -3,7 +3,7 @@ import { useContainer } from './container'
 
 const GRACE = 2000
 
-export const useOnline = (): boolean => {
+const useOnline = (): boolean => {
 	const { connection } = useContainer()
 	const [online, setOnline] = useState(true)
 
@@ -29,3 +29,5 @@ export const useOnline = (): boolean => {
 
 	return online
 }
+
+export { useOnline }

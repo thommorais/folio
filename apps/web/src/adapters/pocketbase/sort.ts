@@ -5,5 +5,7 @@ import { SORT_DIRECTION, type Sort } from '_/core/ports/sort'
 const expression = <TField extends string>(sort: Sort<TField>): string =>
 	`${sort.direction === SORT_DIRECTION.DESC ? '-' : ''}${sort.field}`
 
-export const sortExpr = <TField extends string>(sort: Sort<TField> | undefined, fallback: string): string =>
+const sortExpr = <TField extends string>(sort: Sort<TField> | undefined, fallback: string): string =>
 	sort ? expression(sort) : fallback
+
+export { sortExpr }

@@ -15,7 +15,7 @@ const toShareLink = (record: JournSharesResponse): ShareLink => ({
 	lastAccessedAt: record.last_accessed_at ? new Date(record.last_accessed_at) : undefined,
 })
 
-export const createShareLinksAdapter = (): ShareLinksPort => {
+const createShareLinksAdapter = (): ShareLinksPort => {
 	const client = getPocketBaseClient()
 	const collection = client.collection(Collections.JournShares)
 
@@ -54,3 +54,5 @@ export const createShareLinksAdapter = (): ShareLinksPort => {
 		},
 	}
 }
+
+export { createShareLinksAdapter }

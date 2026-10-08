@@ -1,5 +1,5 @@
-import type { Appearance, Theme, ThemePort } from '_/core/ports/theme';
-import { THEME, THEMES } from '_/core/ports/theme';
+import type { Appearance, Theme, ThemePort } from '_/core/ports/theme'
+import { THEME, THEMES } from '_/core/ports/theme'
 
 const STORAGE_KEY = 'folio.theme'
 
@@ -21,12 +21,12 @@ const resolve = (theme: Theme): Appearance => {
 	return systemQuery().matches ? THEME.DARK : THEME.LIGHT
 }
 
-export const applyAppearance = (appearance: Appearance): void => {
+const applyAppearance = (appearance: Appearance): void => {
 	document.documentElement.classList.toggle('dark', appearance === THEME.DARK)
 	document.documentElement.style.colorScheme = appearance
 }
 
-export const createThemeAdapter = (): ThemePort => {
+const createThemeAdapter = (): ThemePort => {
 	const listeners = new Set<() => void>()
 	let theme = read()
 	let appearance = resolve(theme)
@@ -72,3 +72,5 @@ export const createThemeAdapter = (): ThemePort => {
 		},
 	}
 }
+
+export { applyAppearance, createThemeAdapter }

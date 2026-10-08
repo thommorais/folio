@@ -3,7 +3,7 @@ import type { Result } from '_/lib/result'
 import type { Issue, IssueKind, IssueStatus, Priority, Size } from '../domain/issue'
 import type { Signal } from './live'
 
-export type IssueFilter = {
+type IssueFilter = {
 	readonly id?: string
 	readonly sort?: Sort<IssueSortField>
 	readonly kind?: IssueKind
@@ -18,17 +18,17 @@ export type IssueFilter = {
 	readonly offset?: number
 }
 
-export type IssueQuery = {
+type IssueQuery = {
 	readonly project: string
 	readonly filter: IssueFilter
 }
 
-export type IssueSignals = {
+type IssueSignals = {
 	readonly issues: Signal<IssueQuery>
 	readonly links: Signal<void>
 }
 
-export type CreateIssueInput = {
+type CreateIssueInput = {
 	readonly kind: IssueKind
 	readonly title: string
 	readonly body?: string
@@ -36,20 +36,20 @@ export type CreateIssueInput = {
 	readonly size?: Size
 }
 
-export type UpdateIssueInput = {
+type UpdateIssueInput = {
 	readonly title: string
 	readonly body: string
 	readonly priority: Priority
 	readonly size: Size | null
 }
 
-export type ResolveIssueInput = {
+type ResolveIssueInput = {
 	readonly answer: string
 	readonly detail: string
 	readonly status: 'done' | 'cancelled'
 }
 
-export type IssuesPort = {
+type IssuesPort = {
 	readonly count: (project: string, filter?: IssueFilter) => Promise<Result<number>>
 	readonly list: (project: string, filter?: IssueFilter) => Promise<Result<ReadonlyArray<Issue>>>
 	readonly get: (project: string, slug: string) => Promise<Result<Issue>>
@@ -61,3 +61,5 @@ export type IssuesPort = {
 	readonly setArchived: (id: string, archived: boolean) => Promise<Result<void>>
 	readonly remove: (id: string) => Promise<Result<void>>
 }
+
+export type { CreateIssueInput, IssueFilter, IssueQuery, IssueSignals, IssuesPort, ResolveIssueInput, UpdateIssueInput }

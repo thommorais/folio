@@ -8,7 +8,7 @@ type Scope = {
 // Every project route sits under /$client/$domain, so the pair is always in the
 // URL. Reading it here keeps components from threading both through as props
 // purely to rebuild a link.
-export const useScope = (): Scope => {
+const useScope = (): Scope => {
 	const params = useParams({ strict: false })
 
 	return {
@@ -16,3 +16,5 @@ export const useScope = (): Scope => {
 		domain: typeof params.domain === 'string' ? params.domain : '',
 	}
 }
+
+export { useScope }

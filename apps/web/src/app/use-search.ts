@@ -7,7 +7,7 @@ type SearchState = {
 	readonly isFetching: boolean
 }
 
-export const useSearch = (term: string): SearchState => {
+const useSearch = (term: string): SearchState => {
 	const { search } = useContainer()
 	const [state, setState] = useState<SearchState>({ hits: [], isFetching: false })
 
@@ -32,3 +32,5 @@ export const useSearch = (term: string): SearchState => {
 
 	return state
 }
+
+export { useSearch }

@@ -1,3 +1,6 @@
-export const entities = ['tickets', 'plans', 'journal'] as const
+const entities = ['tickets', 'plans', 'journal'] as const
 
-export type Entity = (typeof entities)[number]
+type Entity = (typeof entities)[number]
+
+export { entities }
+export type { Entity }

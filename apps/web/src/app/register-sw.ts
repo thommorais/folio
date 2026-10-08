@@ -3,11 +3,11 @@
 // contract here is the same, an onNeedRefresh callback plus an update trigger.
 const SW_URL = '/sw.js'
 
-export type ServiceWorkerHandle = {
+type ServiceWorkerHandle = {
 	readonly update: () => Promise<void>
 }
 
-export const registerServiceWorker = (onNeedRefresh: (handle: ServiceWorkerHandle) => void): void => {
+const registerServiceWorker = (onNeedRefresh: (handle: ServiceWorkerHandle) => void): void => {
 	if (!('serviceWorker' in navigator)) return
 
 	const activate = (waiting: ServiceWorker) => {
@@ -43,3 +43,6 @@ export const registerServiceWorker = (onNeedRefresh: (handle: ServiceWorkerHandl
 		})
 	})
 }
+
+export { registerServiceWorker }
+export type { ServiceWorkerHandle }

@@ -109,7 +109,7 @@ const shareUrl = (token: string): string => {
 	return new URL(`/api/share/${encodeURIComponent(token)}`, base).toString()
 }
 
-export const createSharesAdapter = (): SharesPort => ({
+const createSharesAdapter = (): SharesPort => ({
 	open: async (token): Promise<Result<SharedItem | undefined>> => {
 		const { data: response, error } = await tryCatch(fetch(shareUrl(token), { credentials: 'omit' }))
 
@@ -126,3 +126,5 @@ export const createSharesAdapter = (): SharesPort => ({
 		return parsed.success ? ok(toItem(parsed.data)) : err(new Error('The server sent an unexpected answer.'))
 	},
 })
+
+export { createSharesAdapter }

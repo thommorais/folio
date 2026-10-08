@@ -2,7 +2,7 @@ import type { Sort, EntrySortField } from './sort'
 import type { Result } from '_/lib/result'
 import type { Entry, EntryKind } from '../domain/entry'
 
-export type EntryFilter = {
+type EntryFilter = {
 	readonly id?: string
 	readonly sort?: Sort<EntrySortField>
 	readonly kind?: EntryKind
@@ -17,14 +17,16 @@ export type EntryFilter = {
 	readonly offset?: number
 }
 
-export type EntryQuery = {
+type EntryQuery = {
 	readonly project: string
 	readonly filter: EntryFilter
 }
 
-export type EntriesPort = {
+type EntriesPort = {
 	readonly count: (project: string, filter?: EntryFilter) => Promise<Result<number>>
 	readonly list: (project: string, filter?: EntryFilter) => Promise<Result<ReadonlyArray<Entry>>>
 	readonly get: (project: string, slug: string) => Promise<Result<Entry>>
 	readonly getById: (project: string, id: string) => Promise<Result<Entry>>
 }
+
+export type { EntriesPort, EntryFilter, EntryQuery }

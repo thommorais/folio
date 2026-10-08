@@ -1,4 +1,4 @@
-export type PageRequest = {
+type PageRequest = {
 	readonly limit?: number
 	readonly offset?: number
 }
@@ -12,7 +12,7 @@ type Listable<T> = {
 
 // PocketBase pages by number, the ports by offset, so a non-multiple offset
 // would land mid-page. Exact pages hit the API; the rest fetch and slice.
-export const paginate = async <T>(collection: Listable<T>, page: PageRequest, options: ListOptions): Promise<T[]> => {
+const paginate = async <T>(collection: Listable<T>, page: PageRequest, options: ListOptions): Promise<T[]> => {
 	const { limit, offset = 0 } = page
 
 	if (limit === undefined) {
@@ -28,3 +28,6 @@ export const paginate = async <T>(collection: Listable<T>, page: PageRequest, op
 	const rows = await collection.getFullList(options)
 	return rows.slice(offset, offset + limit)
 }
+
+export { paginate }
+export type { PageRequest }

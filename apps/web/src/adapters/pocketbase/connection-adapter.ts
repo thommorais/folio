@@ -6,7 +6,7 @@ type ConnectTopic = {
 	onDisconnect?: (activeSubscriptions: string[]) => void
 }
 
-export const createConnectionAdapter = (realtime?: ConnectTopic): ConnectionPort => {
+const createConnectionAdapter = (realtime?: ConnectTopic): ConnectionPort => {
 	const source = realtime ?? getPocketBaseClient().realtime
 	const listeners = new Set<() => void>()
 	const statusListeners = new Set<(online: boolean) => void>()
@@ -53,3 +53,5 @@ export const createConnectionAdapter = (realtime?: ConnectTopic): ConnectionPort
 		retry: notify,
 	}
 }
+
+export { createConnectionAdapter }

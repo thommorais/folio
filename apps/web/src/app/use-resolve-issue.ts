@@ -3,7 +3,7 @@ import type { ResolveIssueInput } from '_/core/ports/issues'
 import type { Result } from '_/lib/result'
 import { useContainer } from './container'
 
-export const useResolveIssue = () => {
+const useResolveIssue = () => {
 	const { issues } = useContainer()
 
 	return useCallback(
@@ -12,3 +12,5 @@ export const useResolveIssue = () => {
 		[issues],
 	)
 }
+
+export { useResolveIssue }

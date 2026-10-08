@@ -1,7 +1,7 @@
 import type { Result } from '_/lib/result'
 import type { Domain } from '../domain/domain'
 
-export type DomainFilter = {
+type DomainFilter = {
 	readonly id?: string
 	readonly clientId?: string
 	readonly search?: string
@@ -9,8 +9,10 @@ export type DomainFilter = {
 	readonly offset?: number
 }
 
-export type DomainsPort = {
+type DomainsPort = {
 	readonly list: (filter?: DomainFilter) => Promise<Result<readonly Domain[]>>
 	// A domain slug is unique within its client, so both halves address one.
 	readonly get: (client: string, ref: string) => Promise<Result<Domain>>
 }
+
+export type { DomainFilter, DomainsPort }

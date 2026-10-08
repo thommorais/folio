@@ -11,6 +11,8 @@ const stable = (value: unknown): unknown => {
 	)
 }
 
-export const filterKey = (filter: unknown): string => JSON.stringify(stable(filter ?? {}))
+const filterKey = (filter: unknown): string => JSON.stringify(stable(filter ?? {}))
 
-export const useFilterKey = (filter: unknown): string => filterKey(filter)
+const useFilterKey = (filter: unknown): string => filterKey(filter)
+
+export { filterKey, useFilterKey }

@@ -105,4 +105,4 @@ const createDomainsAdapter = (): DomainsPort => {
 	}
 }
 
-export { MEMBER_EXPAND, columns, createDomainsAdapter, toDomain }
+export { columns, createDomainsAdapter, MEMBER_EXPAND, toDomain }

@@ -1,1 +1,3 @@
-export type Unsubscribe = () => Promise<void>
+type Unsubscribe = () => Promise<void>
+
+export type { Unsubscribe }

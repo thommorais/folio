@@ -4,7 +4,7 @@ import type { Result } from '_/lib/result'
 import { useContainer } from './container'
 import { Status } from '_/lib/async-status'
 
-export const SHARE_POLL_MS = 10_000
+const SHARE_POLL_MS = 10_000
 
 type SharedState =
 	| { readonly status: typeof Status.Loading }
@@ -20,7 +20,7 @@ const next = (current: SharedState, result: Result<SharedItem | undefined>): Sha
 	return result.value === undefined ? { status: Status.Gone } : { status: Status.Ready, item: result.value }
 }
 
-export const useShared = (token: string): SharedState => {
+const useShared = (token: string): SharedState => {
 	const { shares } = useContainer()
 	const [state, setState] = useState<SharedState>({ status: Status.Loading })
 
@@ -60,3 +60,5 @@ export const useShared = (token: string): SharedState => {
 
 	return state
 }
+
+export { SHARE_POLL_MS, useShared }

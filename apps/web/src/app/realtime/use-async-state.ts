@@ -2,14 +2,14 @@ import type { Result } from '_/lib/result'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Status } from '_/lib/async-status'
 
-export type AsyncState<T> =
+type AsyncState<T> =
 	| { readonly status: typeof Status.Loading }
 	| { readonly status: typeof Status.Ready; readonly data: T }
 	| { readonly status: typeof Status.Failed; readonly message: string }
 
 type Load<T> = () => Promise<Result<T>>
 
-export const useAsyncState = <T>(load: Load<T>, deps: readonly unknown[], skip = false) => {
+const useAsyncState = <T>(load: Load<T>, deps: readonly unknown[], skip = false) => {
 	const [state, setState] = useState<AsyncState<T>>({ status: Status.Loading })
 	const generation = useRef(0)
 
@@ -51,3 +51,6 @@ export const useAsyncState = <T>(load: Load<T>, deps: readonly unknown[], skip =
 
 	return { state, refetch, patch }
 }
+
+export { useAsyncState }
+export type { AsyncState }

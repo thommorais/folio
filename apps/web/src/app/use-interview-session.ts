@@ -40,7 +40,7 @@ const write = (id: string, value: Stored): void => {
 	}
 }
 
-export const useInterviewSession = (interview: Interview) => {
+const useInterviewSession = (interview: Interview) => {
 	const { interviews } = useContainer()
 	const { id, issueId, handled, questions } = interview
 	const [stored, setStored] = useState<Stored>(() => read(id))
@@ -108,3 +108,5 @@ export const useInterviewSession = (interview: Interview) => {
 		send,
 	}
 }
+
+export { useInterviewSession }

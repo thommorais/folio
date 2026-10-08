@@ -37,7 +37,7 @@ const toAuthError = (cause: unknown): AuthError => {
 	return { kind: 'unknown', message: cause instanceof Error ? cause.message : 'Sign in failed' }
 }
 
-export const createAuthAdapter = (): AuthPort => {
+const createAuthAdapter = (): AuthPort => {
 	// useSyncExternalStore compares by identity: a fresh object per read loops.
 	let snapshot: Session = anonymous
 	let snapshotKey = ''
@@ -75,3 +75,5 @@ export const createAuthAdapter = (): AuthPort => {
 		subscribe: listener => pb.authStore.onChange(() => listener(read())),
 	}
 }
+
+export { createAuthAdapter }

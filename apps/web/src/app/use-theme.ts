@@ -2,7 +2,7 @@ import { useCallback, useSyncExternalStore } from 'react'
 import type { Appearance, Theme } from '_/core/ports/theme'
 import { useContainer } from './container'
 
-export const useTheme = (): {
+const useTheme = (): {
 	readonly theme: Theme
 	readonly appearance: Appearance
 	readonly setTheme: (theme: Theme) => void
@@ -16,3 +16,5 @@ export const useTheme = (): {
 
 	return { theme, appearance, setTheme }
 }
+
+export { useTheme }

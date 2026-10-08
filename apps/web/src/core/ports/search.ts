@@ -7,7 +7,7 @@ import type { ProjectId } from '../domain/project'
 // The API also answers 'worklog' and 'resolution'. Neither is addressable in
 // this app, so the palette does not ask for them rather than offering a row
 // that cannot be opened.
-export const SEARCH_KIND = {
+const SEARCH_KIND = {
 	KNOWLEDGE: 'knowledge',
 	TICKET: 'ticket',
 	PLAN: 'plan',
@@ -15,7 +15,7 @@ export const SEARCH_KIND = {
 	JOURNAL: 'journal',
 } as const
 
-export const SEARCH_KINDS = [
+const SEARCH_KINDS = [
 	SEARCH_KIND.KNOWLEDGE,
 	SEARCH_KIND.TICKET,
 	SEARCH_KIND.PLAN,
@@ -23,9 +23,9 @@ export const SEARCH_KINDS = [
 	SEARCH_KIND.JOURNAL,
 ] as const
 
-export type SearchKind = (typeof SEARCH_KINDS)[number]
+type SearchKind = (typeof SEARCH_KINDS)[number]
 
-export type SearchHit = {
+type SearchHit = {
 	readonly kind: SearchKind
 	readonly id: string
 	readonly projectId: ProjectId
@@ -40,12 +40,15 @@ export type SearchHit = {
 	readonly createdAt: Date
 }
 
-export type SearchQuery = {
+type SearchQuery = {
 	readonly text: string
 	readonly kinds?: readonly SearchKind[]
 	readonly limit?: number
 }
 
-export type SearchPort = {
+type SearchPort = {
 	readonly search: (query: SearchQuery) => Promise<Result<readonly SearchHit[]>>
 }
+
+export { SEARCH_KIND, SEARCH_KINDS }
+export type { SearchHit, SearchKind, SearchPort, SearchQuery }

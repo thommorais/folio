@@ -4,7 +4,7 @@ import type { Result } from '_/lib/result'
 import { useAsyncState } from './realtime/use-async-state'
 import { useContainer } from './container'
 
-export const useShareLinks = (target: ShareTarget, skip = false) => {
+const useShareLinks = (target: ShareTarget, skip = false) => {
 	const { shareLinks } = useContainer()
 
 	const { state, refetch } = useAsyncState(() => shareLinks.list(target), [target.kind, target.id, shareLinks], skip)
@@ -29,3 +29,5 @@ export const useShareLinks = (target: ShareTarget, skip = false) => {
 
 	return { state, create, revoke }
 }
+
+export { useShareLinks }

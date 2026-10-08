@@ -1,6 +1,6 @@
 const STORAGE_KEY = 'folio.last-project'
 
-export type ProjectScope = {
+type ProjectScope = {
 	readonly client: string
 	readonly domain: string
 	readonly slug: string
@@ -21,7 +21,7 @@ const read = (): ProjectScope | undefined => {
 	}
 }
 
-export const createLastProject = () => {
+const createLastProject = () => {
 	let resumed = false
 
 	return {
@@ -41,4 +41,7 @@ export const createLastProject = () => {
 	}
 }
 
-export const lastProject = createLastProject()
+const lastProject = createLastProject()
+
+export { createLastProject, lastProject }
+export type { ProjectScope }

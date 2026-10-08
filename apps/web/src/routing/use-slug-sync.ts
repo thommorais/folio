@@ -8,7 +8,7 @@ type Options = {
 	readonly rename: (slug: string) => void
 }
 
-export const useSlugSync = ({ current, record, rename }: Options): void => {
+const useSlugSync = ({ current, record, rename }: Options): void => {
 	const addressed = useRef<{ readonly url: string; readonly id: string } | undefined>(undefined)
 
 	if (record?.slug === current) addressed.current = { url: current, id: record.id }
@@ -26,3 +26,5 @@ export const useSlugSync = ({ current, record, rename }: Options): void => {
 		// oxlint-disable-next-line react-hooks/exhaustive-deps
 	}, [slug, id, current])
 }
+
+export { useSlugSync }
