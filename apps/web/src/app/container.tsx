@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo } from 'react'
 import { createInterviewSessionAdapter } from '_/adapters/browser/interview-session-adapter'
 import { createLastProject } from '_/adapters/browser/last-project'
 import { createListMemory } from '_/adapters/browser/list-memory'
+import { createPageVisibilityAdapter } from '_/adapters/browser/page-visibility-adapter'
 import { createThemeAdapter } from '_/adapters/browser/theme-adapter'
 import { createSharesAdapter } from '_/adapters/http/shares-adapter'
 import { createAuthAdapter } from '_/adapters/pocketbase/auth-adapter'
@@ -41,6 +42,7 @@ import type { KnowledgeLives, KnowledgePort } from '_/core/ports/knowledge'
 import type { LastProjectPort } from '_/core/ports/last-project'
 import type { ListMemoryPort } from '_/core/ports/list-memory'
 import type { Live, Signal } from '_/core/ports/live'
+import type { PageVisibilityPort } from '_/core/ports/page-visibility'
 import type { PlanQuery, PlansPort } from '_/core/ports/plans'
 import type { ProjectFilter, ProjectsPort } from '_/core/ports/projects'
 import type { SearchPort } from '_/core/ports/search'
@@ -70,6 +72,7 @@ type Container = {
 		readonly knowledge: KnowledgeLives
 		readonly projects: Live<Project, ProjectFilter>
 	}
+	readonly pageVisibility: PageVisibilityPort
 	readonly plans: PlansPort
 	readonly projects: ProjectsPort
 	readonly search: SearchPort
@@ -104,6 +107,7 @@ const createContainer = (): Container => {
 			plans: createPlansLive(realtime),
 			projects: createProjectsLive(realtime),
 		},
+		pageVisibility: createPageVisibilityAdapter(),
 		plans: createPlansAdapter(),
 		projects: createProjectsAdapter(),
 		search: createSearchAdapter(),

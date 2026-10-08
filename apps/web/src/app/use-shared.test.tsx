@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
+import { createPageVisibilityAdapter } from '_/adapters/browser/page-visibility-adapter'
 import type { SharedItem } from '_/core/domain/share'
 import type { SharesPort } from '_/core/ports/shares'
 import { Status } from '_/lib/async-status'
@@ -17,7 +18,7 @@ const plan = (title: string): SharedItem => ({
 type Answer = Result<SharedItem | undefined>
 
 const render = (open: SharesPort['open']) => {
-	const container = { shares: { open } } as unknown as Container
+	const container = { shares: { open }, pageVisibility: createPageVisibilityAdapter() } as unknown as Container
 	const wrapper = ({ children }: { readonly children: React.ReactNode }) => (
 		<ContainerProvider container={container}>{children}</ContainerProvider>
 	)

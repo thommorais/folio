@@ -21,7 +21,7 @@ const next = (current: SharedState, result: Result<SharedItem | undefined>): Sha
 }
 
 const useShared = (token: string): SharedState => {
-	const { shares } = useContainer()
+	const { shares, pageVisibility } = useContainer()
 	const [state, setState] = useState<SharedState>({ status: Status.Loading })
 
 	useEffect(() => {
@@ -44,19 +44,19 @@ const useShared = (token: string): SharedState => {
 		}
 
 		const poll = () => {
-			if (document.visibilityState === 'visible') void load()
+			if (pageVisibility.visible()) void load()
 		}
 
 		void load()
 		const timer = setInterval(poll, SHARE_POLL_MS)
-		document.addEventListener('visibilitychange', poll)
+		const stop = pageVisibility.onChange(poll)
 
 		return () => {
 			applied = Number.POSITIVE_INFINITY
 			clearInterval(timer)
-			document.removeEventListener('visibilitychange', poll)
+			stop()
 		}
-	}, [token, shares])
+	}, [token, shares, pageVisibility])
 
 	return state
 }
