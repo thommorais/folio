@@ -27,7 +27,7 @@
 		"lucide-react": "^0.501.0",
 		"motion": "^12.37.0",
 		"nuqs": "^2.9.2",
-		"pocketbase": "^0.27.1",
+		"pocketbase": "^0.28.1",
 		"react": "catalog:",
 		"react-dom": "catalog:",
 		"react-hotkeys-hook": "^5.3.3",
@@ -35,7 +35,6 @@
 		"react-markdown": "^10.1.0",
 		"remark-gfm": "^4.0.1",
 		"shiki": "^4.4.3",
-		"tailwind-variants": "catalog:",
 		"vite-plugin-comlink": "^5.3.0",
 		"zod": "^4.3.6",
 		"zustand": "catalog:"
