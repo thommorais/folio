@@ -19,7 +19,7 @@ const useIssues = (ref: string, filter?: IssueFilter): IssuesState => {
 	const current = JSON.parse(key) as IssueFilter | undefined
 
 	const changes = useLiveCollection(live.issues.issues.source, live.issues.issues.options({ project: ref, filter: current ?? {} })).state
-	const links = useLiveCollection(live.issues.links.source, live.issues.links.options()).state
+	const links = useLiveCollection(live.issues.links.source, live.issues.links.options({ project: ref })).state
 
 	const state = useSignaledList<Issue>({
 		load: async () => {

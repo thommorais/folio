@@ -25,7 +25,7 @@ type IssueQuery = {
 
 type IssueSignals = {
 	readonly issues: Signal<IssueQuery>
-	readonly links: Signal<void>
+	readonly links: Signal<{ readonly project: string }>
 }
 
 type CreateIssueInput = {

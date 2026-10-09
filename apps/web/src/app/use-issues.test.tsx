@@ -17,6 +17,7 @@ const setup = (initial: Issue[]) => {
 	const changes = signalOf<{ project: string }>()
 	const links = signalOf()
 	const options = vi.spyOn(changes.signal, 'options')
+	const linkOptions = vi.spyOn(links.signal, 'options')
 
 	const issues = {
 		list: async (project: string) => {
@@ -37,6 +38,7 @@ const setup = (initial: Issue[]) => {
 		wrapper,
 		listed,
 		options,
+		linkOptions,
 		changeIssues: changes.change,
 		changeLinks: links.change,
 		serve: (next: Issue[]) => {
@@ -65,6 +67,14 @@ describe('useIssues', () => {
 		await waitFor(() =>
 			expect(io.options).toHaveBeenCalledWith({ project: 'acme/web/p1', filter: { archived: true } }),
 		)
+	})
+
+	it('watches the links of the project it lists, not every link', async () => {
+		const io = setup([])
+
+		renderHook(() => useIssues(REF), { wrapper: io.wrapper })
+
+		await waitFor(() => expect(io.linkOptions).toHaveBeenCalledWith({ project: REF }))
 	})
 
 	it('orders priority by rank, not by the stored text', async () => {
