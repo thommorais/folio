@@ -21,7 +21,6 @@ import {
 	TICKET_SORT_FIELDS,
 	SORT_DIRECTION,
 	SORT_DIRECTIONS,
-	WORK_SORT_FIELDS,
 	type Sort,
 } from '_/core/ports/sort'
 
@@ -29,7 +28,6 @@ const LIST = {
 	TICKETS: '/_authenticated/$client/$domain/$slug/tickets/',
 	PLANS: '/_authenticated/$client/$domain/$slug/plans/',
 	JOURNAL: '/_authenticated/$client/$domain/$slug/journal/',
-	WORK: '/_authenticated/$client/$domain/$slug/work',
 	KNOWLEDGE: '/_authenticated/knowledge/',
 } as const
 
@@ -81,14 +79,6 @@ const journalFilters = {
 	sort: parseAsSort(ENTRY_SORT_FIELDS),
 }
 
-const workFilters = {
-	q: parseAsString,
-	statuses: parseAsArrayOf(parseAsStringLiteral(ISSUE_STATUSES)),
-	priority: parseAsStringLiteral(PRIORITIES),
-	tags: strings,
-	sort: parseAsSort(WORK_SORT_FIELDS),
-}
-
 const knowledgeFilters = {
 	q: parseAsString,
 }
@@ -131,7 +121,6 @@ const PARSERS: Record<string, ParserMap> = {
 	[LIST.TICKETS]: ticketsFilters,
 	[LIST.PLANS]: plansFilters,
 	[LIST.JOURNAL]: journalFilters,
-	[LIST.WORK]: workFilters,
 }
 
 const isRememberedList = (list: string): boolean => list in PARSERS
@@ -178,5 +167,4 @@ export {
 	restoreFilters,
 	ticketsFilters,
 	useListFilters,
-	workFilters,
 }
