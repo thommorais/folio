@@ -8,6 +8,7 @@ type IssueFilter = {
 	readonly sort?: Sort<IssueSortField>
 	readonly kind?: IssueKind
 	readonly parentId?: string
+	readonly roots?: boolean
 	readonly planId?: string
 	readonly status?: readonly IssueStatus[]
 	readonly priority?: Priority

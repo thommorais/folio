@@ -13,6 +13,7 @@ import { tryCatch } from '_/lib/try-catch'
 import { Collections, type JournIssuesResponse } from '_/pocketbase-types'
 import { getPocketBaseClient } from './client'
 import { keyed } from './request-key'
+import { countByParent } from '_/core/domain/child-count'
 import { countRows } from './count-rows'
 import { filterFor } from '@thom/pb/filter-builder'
 import { projectClauses } from './project-clauses'
@@ -28,6 +29,7 @@ type IssueColumns = {
 	'project.domain.client.slug': string
 	kind: IssueKind
 	plan: string
+	parent: string
 	slug: string
 	title: string
 	body: string
@@ -65,6 +67,7 @@ const toIssue = (record: IssueRecord): Issue => ({
 	createdAt: new Date(record.created),
 	updatedAt: new Date(record.updated),
 	parentId: record.parent ? toIssueId(record.parent) : undefined,
+	childCount: 0,
 	dependsOn: [],
 	relatedTo: [],
 	blocked: false,
@@ -95,17 +98,44 @@ const hydrateOne = async (issue: Issue): Promise<Issue> => {
 	return hydrated ?? issue
 }
 
-const columns = (project: string, filter: IssueFilter) =>
+const matching = (project: string, filter: IssueFilter) =>
 	filterFor<IssueColumns>()([
 		...projectClauses(project),
 		{ field: 'id', comparator: 'eq', value: filter.id },
 		{ field: 'kind', comparator: 'eq', value: filter.kind },
 		{ field: 'plan', comparator: 'eq', value: filter.planId },
+		{ field: 'parent', comparator: 'eq', value: filter.parentId },
 		{ field: 'status', comparator: 'anyOf', value: filter.status },
 		{ field: 'priority', comparator: 'eq', value: filter.priority },
 		{ field: 'title', comparator: 'contains', value: filter.search },
 		{ field: 'archived', comparator: 'eq', value: filter.id === undefined ? filter.archived === true : undefined },
 	])
+
+const columns = (project: string, filter: IssueFilter) => {
+	const { expr, params } = matching(project, filter)
+
+	return { expr: filter.roots ? `${expr} && parent = ""` : expr, params }
+}
+
+const withChildCounts = async (
+	issues: readonly Issue[],
+	project: string,
+	filter: IssueFilter,
+): Promise<readonly Issue[]> => {
+	if (issues.length === 0) return issues
+
+	const client = getPocketBaseClient()
+	const { expr, params } = matching(project, { ...filter, parentId: undefined, search: undefined, tags: undefined })
+
+	const rows = await client
+		.collection(Collections.JournIssues)
+		.getFullList<Pick<IssueRecord, 'parent'>>(
+			keyed('issues.childCounts', { filter: client.filter(`${expr} && parent != ""`, params), fields: 'parent' }),
+		)
+	const counts = countByParent(rows.map(row => row.parent))
+
+	return issues.map(issue => ({ ...issue, childCount: counts.get(issue.id) ?? 0 }))
+}
 
 const createIssuesAdapter = (): IssuesPort => {
 	const client = getPocketBaseClient()
@@ -135,10 +165,10 @@ const createIssuesAdapter = (): IssuesPort => {
 							filter: client.filter(expr, params),
 							sort: sortExpr(filter.sort, '-created'),
 						},
-						// parentId and tags narrow the rows after they arrive, and the
-						// paging is applied by paginate, so none of it reaches the
-						// filter expression the key is otherwise built from.
-						[filter.limit, filter.offset, filter.parentId, filter.tags],
+						// tags narrow the rows after they arrive, and the paging is
+						// applied by paginate, so neither reaches the filter expression
+						// the key is otherwise built from.
+						[filter.limit, filter.offset, filter.tags],
 					),
 				),
 			)
@@ -149,7 +179,13 @@ const createIssuesAdapter = (): IssuesPort => {
 				return err(new Error(`Failed to load issue relations: ${hydrated.error.message}`, { cause: hydrated.error }))
 			}
 
-			return ok(hydrated.data.filter(issue => inScope(issue, filter)))
+			const scoped = hydrated.data.filter(issue => inScope(issue, filter))
+			if (!filter.roots && filter.parentId === undefined) return ok(scoped)
+
+			const counted = await tryCatch(withChildCounts(scoped, project, filter))
+			return counted.error
+				? err(new Error(`Failed to count child issues: ${counted.error.message}`, { cause: counted.error }))
+				: ok(counted.data)
 		},
 
 		get: async (project, slug): Promise<Result<Issue>> => {

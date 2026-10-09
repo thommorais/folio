@@ -28,6 +28,7 @@ const anIssue = (id: string, over: Partial<Issue> = {}): Issue => ({
 	createdAt: at,
 	updatedAt: at,
 	parentId: undefined,
+	childCount: 0,
 	dependsOn: [],
 	relatedTo: [],
 	blocked: false,

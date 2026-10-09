@@ -1,7 +1,10 @@
 import { Link, useParams } from '@tanstack/react-router';
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import { useState } from 'react';
 import { cn } from '@thom/libs/cn';
 import { Badge } from '@thom/ui/badge';
 import { useIssues } from '_/app/use-issues';
+import type { IssueFilter } from '_/core/ports/issues';
 import { MarkdownPreview } from '_/components/markdown/preview';
 import { ISSUE_LINE_INSET, IssueLine } from '_/components/issue/issue-line';
 import { StaggerItem } from '_/components/motion/stagger';
@@ -53,12 +56,19 @@ const Guides = ({ row }: { readonly row: IssueRow }) => {
 	)
 }
 
+type Toggle = {
+	readonly expanded: boolean
+	readonly onToggle: () => void
+}
+
 const Row = ({
 	row,
 	project,
+	toggle,
 }: {
 	readonly row: IssueRow
 	readonly project: string
+	readonly toggle?: Toggle
 }) => {
 	const { issue } = row
 	const { client, domain } = useScope()
@@ -68,6 +78,19 @@ const Row = ({
 		<article className='hover:bg-accent/40 active:bg-accent/60 has-focus-visible:bg-accent/40 relative px-4 py-2.5 transition-colors'>
 			<Flash on={issue.updatedAt.getTime()} />
 			<Guides row={row} />
+
+			{toggle && (
+				<button
+					type='button'
+					aria-expanded={toggle.expanded}
+					aria-label={toggle.expanded ? 'Collapse' : 'Expand'}
+					onClick={toggle.onToggle}
+					className='text-dim hover:text-foreground absolute top-2.5 z-10 flex h-5 w-4 items-center justify-center transition-colors'
+					style={{ left: row.depth * INDENT }}
+				>
+					{toggle.expanded ? <ChevronDown className='size-3' /> : <ChevronRight className='size-3' />}
+				</button>
+			)}
 
 			<div style={{ paddingLeft: row.depth * INDENT }}>
 				<IssueLine
@@ -123,6 +146,95 @@ const Tree = ({ issues, context, project }: TreeProps) => {
 	)
 }
 
+type NodeProps = {
+	readonly issue: Issue
+	readonly depth: number
+	readonly isLast: boolean
+	readonly guides: readonly boolean[]
+	readonly project: string
+	readonly filter: IssueFilter
+}
+
+const Node = ({ issue, depth, isLast, guides, project, filter }: NodeProps) => {
+	const [expanded, setExpanded] = useState(false)
+
+	const row: IssueRow = { issue, depth, isLast, isContext: false, guides }
+
+	return (
+		<>
+			<Row
+				row={row}
+				project={project}
+				toggle={issue.childCount > 0 ? { expanded, onToggle: () => setExpanded(open => !open) } : undefined}
+			/>
+
+			{expanded && (
+				<Branch parent={issue.id} depth={depth + 1} guides={[...guides, !isLast]} project={project} filter={filter} />
+			)}
+		</>
+	)
+}
+
+type BranchProps = {
+	readonly parent: Issue['id']
+	readonly depth: number
+	readonly guides: readonly boolean[]
+	readonly project: string
+	readonly filter: IssueFilter
+}
+
+const Branch = ({ parent, depth, guides, project, filter }: BranchProps) => {
+	const children = useIssues(useProjectRef(project), { ...filter, parentId: parent })
+
+	if (children.status === Status.Loading) return null
+
+	if (children.status === Status.Failed) {
+		return (
+			<div className='px-4 py-2.5' style={{ paddingLeft: 16 + depth * INDENT }}>
+				<LoadError message={children.message} />
+			</div>
+		)
+	}
+
+	return children.issues.map((issue, index) => (
+		<div key={issue.id} className='border-border border-t'>
+			<Node
+				issue={issue}
+				depth={depth}
+				isLast={index === children.issues.length - 1}
+				guides={guides}
+				project={project}
+				filter={filter}
+			/>
+		</div>
+	))
+}
+
+type RootsProps = {
+	readonly issues: readonly Issue[]
+	readonly project: string
+	readonly filter: IssueFilter
+}
+
+const Roots = ({ issues, project, filter }: RootsProps) => (
+	<div className='border-border border'>
+		{issues.map((issue, index) => (
+			<StaggerItem key={issue.id} index={index}>
+				<div className={cn(index > 0 && 'border-border border-t')}>
+					<Node
+						issue={issue}
+						depth={0}
+						isLast={index === issues.length - 1}
+						guides={[]}
+						project={project}
+						filter={filter}
+					/>
+				</div>
+			</StaggerItem>
+		))}
+	</div>
+)
+
 type IssuesProps = {
 	readonly emptyLabel: string
 	readonly defaultStatuses?: readonly IssueStatus[]
@@ -133,6 +245,13 @@ const Issues = ({ emptyLabel, defaultStatuses }: IssuesProps) => {
 	const [search] = useListFilters(ticketsFilters)
 	const statuses = search.archived ? search.statuses : (search.statuses ?? defaultStatuses)
 
+	const filtered =
+		search.q !== undefined ||
+		search.statuses !== undefined ||
+		search.tags !== undefined ||
+		search.priority !== undefined ||
+		search.archived !== undefined
+
 	const state = useIssues(useProjectRef(slug), {
 		kind: ISSUE_KIND.TICKET,
 		status: statuses,
@@ -141,20 +260,13 @@ const Issues = ({ emptyLabel, defaultStatuses }: IssuesProps) => {
 		search: search.q,
 		archived: search.archived,
 		sort: search.sort,
+		roots: !filtered,
 	})
-
-	const filtered =
-		search.q !== undefined ||
-		search.statuses !== undefined ||
-		search.tags !== undefined ||
-		search.priority !== undefined ||
-		search.archived !== undefined
-	const narrowed = filtered || statuses !== undefined
 
 	const everything = useIssues(
 		useProjectRef(slug),
 		{ kind: ISSUE_KIND.TICKET, sort: search.sort },
-		{ skip: !narrowed || search.archived === true },
+		{ skip: !filtered || search.archived === true },
 	)
 
 	const list = (() => {
@@ -170,7 +282,17 @@ const Issues = ({ emptyLabel, defaultStatuses }: IssuesProps) => {
 			return <EmptyState message={`No ${emptyLabel} yet.`} command={`folio ticket create "<title>" -p ${slug}`} />
 		}
 
-		const context = narrowed && !search.archived && everything.status === Status.Ready ? everything.issues : []
+		if (!filtered) {
+			return (
+				<Roots
+					issues={state.issues}
+					project={slug}
+					filter={{ kind: ISSUE_KIND.TICKET, status: statuses, sort: search.sort }}
+				/>
+			)
+		}
+
+		const context = !search.archived && everything.status === Status.Ready ? everything.issues : []
 
 		return <Tree issues={state.issues} context={context} project={slug} />
 	})()

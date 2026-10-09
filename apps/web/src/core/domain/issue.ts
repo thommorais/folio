@@ -96,6 +96,7 @@ type Issue = {
 	readonly createdAt: Date
 	readonly updatedAt: Date
 	readonly parentId: IssueId | undefined
+	readonly childCount: number
 	readonly dependsOn: readonly IssueId[]
 	readonly relatedTo: readonly IssueId[]
 	readonly blocked: boolean
