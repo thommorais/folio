@@ -9,12 +9,12 @@ vi.mock('./client', () => ({
 const { linksOf, tagsByTarget } = await import('./relations')
 
 describe('linksOf', () => {
-	it('reads a parent link from the child that points at it', async () => {
+	it('leaves a parent row out, since the parent is stored on the issue', async () => {
 		getFullList.mockResolvedValueOnce([{ from: 'child', to: 'parent', kind: 'parent' }])
 
 		const links = await linksOf(['child'])
 
-		expect(links.parentOf.get('child')).toBe('parent')
+		expect(links).toEqual({ dependsOn: new Map(), relatedTo: new Map() })
 	})
 
 	it('files a blocks link under the issue being blocked', async () => {

@@ -70,19 +70,38 @@ func TestIssueRoundTrip(t *testing.T) {
 	}
 }
 
-func TestLinksJoinChildToParent(t *testing.T) {
+func newChild(t *testing.T, s scenario, slug string, parent domain.IssueID) domain.Issue {
+	t.Helper()
+
+	created, err := pb.NewIssueRepository(s.app).Create(t.Context(), domain.Issue{
+		Kind:      domain.IssueTicket,
+		ProjectID: domain.ProjectID(s.project.Id),
+		Slug:      slug,
+		Title:     slug,
+		Status:    domain.IssueOpen,
+		Priority:  domain.PriorityMedium,
+		ParentID:  parent,
+	})
+	if err != nil {
+		t.Fatalf("create %s: %v", slug, err)
+	}
+	return created
+}
+
+func TestParentIsStoredOnTheIssue(t *testing.T) {
 	s := setup(t)
 	repo := pb.NewIssueRepository(s.app)
 
 	ticket := newIssue(t, s, domain.IssueTicket, "parent-ticket")
-	child := newIssue(t, s, domain.IssueTicket, "child-ticket")
+	child := newChild(t, s, "child-ticket", ticket.ID)
+	spawned := newChild(t, s, "spawned-ticket", child.ID)
 
-	if err := repo.Link(t.Context(), child.ID, ticket.ID, domain.LinkParent); err != nil {
+	got, err := repo.GetByID(t.Context(), child.ID)
+	if err != nil {
 		t.Fatal(err)
 	}
-	spawned := newIssue(t, s, domain.IssueTicket, "spawned-ticket")
-	if err := repo.Link(t.Context(), spawned.ID, child.ID, domain.LinkParent); err != nil {
-		t.Fatal(err)
+	if got.ParentID != ticket.ID {
+		t.Errorf("child.ParentID = %q, want %q", got.ParentID, ticket.ID)
 	}
 
 	children, err := repo.ListByParent(t.Context(), ticket.ID)
@@ -99,6 +118,112 @@ func TestLinksJoinChildToParent(t *testing.T) {
 	}
 	if len(under) != 1 || under[0].ID != spawned.ID {
 		t.Errorf("child has %d children, want the spawned ticket", len(under))
+	}
+}
+
+func TestListFiltersByParentBeforePaging(t *testing.T) {
+	s := setup(t)
+	repo := pb.NewIssueRepository(s.app)
+
+	ticket := newIssue(t, s, domain.IssueTicket, "parent-ticket")
+	newIssue(t, s, domain.IssueTicket, "unrelated")
+	first := newChild(t, s, "first-child", ticket.ID)
+	second := newChild(t, s, "second-child", ticket.ID)
+
+	got, err := repo.List(t.Context(), domain.ProjectID(s.project.Id), domain.IssueFilter{ParentID: ticket.ID, Limit: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || (got[0].ID != first.ID && got[0].ID != second.ID) {
+		t.Errorf("got %d issues, want one child of the parent", len(got))
+	}
+}
+
+func TestUpdateMovesAndClearsTheParent(t *testing.T) {
+	s := setup(t)
+	repo := pb.NewIssueRepository(s.app)
+
+	one := newIssue(t, s, domain.IssueTicket, "one")
+	two := newIssue(t, s, domain.IssueTicket, "two")
+	child := newChild(t, s, "child", one.ID)
+
+	child.ParentID = two.ID
+	if _, err := repo.Update(t.Context(), child); err != nil {
+		t.Fatal(err)
+	}
+	if under, _ := repo.ListByParent(t.Context(), one.ID); len(under) != 0 {
+		t.Errorf("old parent still has %d children", len(under))
+	}
+	if under, _ := repo.ListByParent(t.Context(), two.ID); len(under) != 1 {
+		t.Errorf("new parent has %d children, want 1", len(under))
+	}
+
+	child.ParentID = ""
+	if _, err := repo.Update(t.Context(), child); err != nil {
+		t.Fatal(err)
+	}
+	got, err := repo.GetByID(t.Context(), child.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ParentID != "" {
+		t.Errorf("ParentID = %q after clearing, want empty", got.ParentID)
+	}
+}
+
+func TestDeletingAParentLeavesItsChildren(t *testing.T) {
+	s := setup(t)
+	repo := pb.NewIssueRepository(s.app)
+
+	ticket := newIssue(t, s, domain.IssueTicket, "parent-ticket")
+	child := newChild(t, s, "child-ticket", ticket.ID)
+
+	if err := repo.Delete(t.Context(), ticket.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := repo.GetByID(t.Context(), child.ID)
+	if err != nil {
+		t.Fatalf("the child went with its parent: %v", err)
+	}
+	if got.ParentID != "" {
+		t.Errorf("child.ParentID = %q, want empty once the parent is gone", got.ParentID)
+	}
+}
+
+func TestRegisterMovesParentLinksOntoTheIssue(t *testing.T) {
+	s := setup(t)
+
+	ticket := newIssue(t, s, domain.IssueTicket, "parent-ticket")
+	child := newIssue(t, s, domain.IssueTicket, "child-ticket")
+	other := newIssue(t, s, domain.IssueTicket, "other-ticket")
+	newRecord(t, s.app, pb.ColLinks, map[string]any{
+		"domain": s.domain.Id, "from": string(child.ID), "to": string(ticket.ID), "kind": "parent",
+	})
+	newRecord(t, s.app, pb.ColLinks, map[string]any{
+		"domain": s.domain.Id, "from": string(other.ID), "to": string(ticket.ID), "kind": "blocks",
+	})
+
+	for range 2 {
+		if err := pb.Register(s.app); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got, err := s.app.FindRecordById(pb.ColIssues, string(child.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.GetString("parent") != string(ticket.ID) {
+		t.Errorf("child.parent = %q, want %q", got.GetString("parent"), ticket.ID)
+	}
+
+	links, err := s.app.FindAllRecords(pb.ColLinks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(links) != 1 || links[0].GetString("kind") != "blocks" {
+		t.Errorf("%d links left, want only the blocks link", len(links))
 	}
 }
 

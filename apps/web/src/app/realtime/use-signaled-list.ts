@@ -1,4 +1,5 @@
 import { Status as LiveStatus, type LiveCollectionState } from '@thom/pb/realtime'
+import type { Changed } from '_/core/ports/live'
 import type { Result } from '_/lib/result'
 import { Status } from '_/lib/async-status'
 import { useEffect } from 'react'
@@ -7,15 +8,13 @@ import { type AsyncState, useAsyncState } from './use-async-state'
 type Options<T> = {
 	readonly load: () => Promise<Result<readonly T[]>>
 	readonly deps: readonly unknown[]
-	readonly signals: readonly LiveCollectionState<unknown>[]
+	readonly signals: readonly LiveCollectionState<Changed>[]
 }
 
-type Stamped = { readonly id?: unknown; readonly updated?: unknown }
-
-const stamp = (signal: LiveCollectionState<unknown>): string => {
+const stamp = (signal: LiveCollectionState<Changed>): string => {
 	if (signal.status !== LiveStatus.Ready) return signal.status
 
-	const [first] = signal.items as readonly (Stamped | undefined)[]
+	const [first] = signal.items
 
 	return `${signal.totalItems}:${String(first?.id)}:${String(first?.updated)}`
 }

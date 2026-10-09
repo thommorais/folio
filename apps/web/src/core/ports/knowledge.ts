@@ -1,5 +1,5 @@
 import type { Result } from '_/lib/result'
-import type { Live, Signal } from './live'
+import type { ChangeSignal, Live } from './live'
 
 // Knowledge is durable, reusable notes: a tip, a snippet, a fix worth keeping.
 // It is the one resource with no project, so unlike every other port here
@@ -31,7 +31,7 @@ type KnowledgePort = {
 }
 
 type KnowledgeLives = {
-	readonly list: Signal<void>
+	readonly list: ChangeSignal<void>
 	readonly record: Live<Knowledge, string>
 }
 

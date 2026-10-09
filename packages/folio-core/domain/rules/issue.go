@@ -8,13 +8,13 @@ import (
 	"folio/folio-core/domain"
 )
 
-// ApplyLinks attaches each issue's relations and recomputes Blocked. A link to
+// ApplyLinks attaches each issue's dependency and related links and recomputes
+// Blocked. The parent is stored on the issue and left as it is. A link to
 // an issue outside the set does not block: an unresolvable dependency should
 // not freeze work.
 func ApplyLinks(issues []domain.Issue, links []domain.IssueLink) {
 	byID := make(map[domain.IssueID]*domain.Issue, len(issues))
 	for i := range issues {
-		issues[i].ParentID = ""
 		issues[i].DependsOn = nil
 		issues[i].RelatedTo = nil
 		issues[i].Blocked = false
@@ -23,10 +23,6 @@ func ApplyLinks(issues []domain.Issue, links []domain.IssueLink) {
 
 	for _, l := range links {
 		switch l.Kind {
-		case domain.LinkParent:
-			if child, ok := byID[l.From]; ok {
-				child.ParentID = l.To
-			}
 		case domain.LinkBlocks:
 			if blocked, ok := byID[l.To]; ok {
 				blocked.DependsOn = append(blocked.DependsOn, l.From)
@@ -52,40 +48,29 @@ func ApplyLinks(issues []domain.Issue, links []domain.IssueLink) {
 	}
 }
 
-func Ancestors(links []domain.IssueLink, id domain.IssueID) []domain.IssueID {
-	parent := make(map[domain.IssueID]domain.IssueID)
-	for _, l := range links {
-		if l.Kind == domain.LinkParent {
-			parent[l.From] = l.To
-		}
+// CheckNoParentCycle rejects putting child under parent when parent already
+// sits somewhere below child. An empty parent clears the link and cannot loop.
+func CheckNoParentCycle(child, parent domain.IssueID, issues []domain.Issue) error {
+	if parent == "" {
+		return nil
 	}
-	var out []domain.IssueID
-	seen := map[domain.IssueID]bool{id: true}
-	for next, ok := parent[id]; ok && !seen[next]; next, ok = parent[next] {
-		seen[next] = true
-		out = append(out, next)
+	if child == parent {
+		return domain.Invalid("parent", "an issue cannot be its own parent")
 	}
-	return out
-}
 
-func Subtree(links []domain.IssueLink, id domain.IssueID) []domain.IssueID {
-	children := make(map[domain.IssueID][]domain.IssueID)
-	for _, l := range links {
-		if l.Kind == domain.LinkParent {
-			children[l.To] = append(children[l.To], l.From)
-		}
+	parentOf := make(map[domain.IssueID]domain.IssueID, len(issues))
+	for _, i := range issues {
+		parentOf[i.ID] = i.ParentID
 	}
-	out := []domain.IssueID{id}
-	seen := map[domain.IssueID]bool{id: true}
-	for i := 0; i < len(out); i++ {
-		for _, c := range children[out[i]] {
-			if !seen[c] {
-				seen[c] = true
-				out = append(out, c)
-			}
+
+	seen := map[domain.IssueID]bool{}
+	for next := parent; next != "" && !seen[next]; next = parentOf[next] {
+		if next == child {
+			return domain.Invalid("parent", "introduces a parent cycle")
 		}
+		seen[next] = true
 	}
-	return out
+	return nil
 }
 
 // SortByScore orders issues by value per unit of effort, highest first. Ties

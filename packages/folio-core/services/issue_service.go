@@ -63,31 +63,22 @@ func (s *IssueService) decorate(ctx context.Context, project domain.ProjectID, i
 	}
 	for idx := range issues {
 		if d, ok := derived[issues[idx].ID]; ok {
-			issues[idx].ParentID = d.ParentID
 			issues[idx].DependsOn = d.DependsOn
 			issues[idx].RelatedTo = d.RelatedTo
 			issues[idx].Blocked = d.Blocked
 		}
 		if issues[idx].Kind == domain.IssueTicket {
-			issues[idx].Progress = s.progress(issues[idx].ID, all, links)
+			issues[idx].Progress = s.progress(issues[idx].ID, all)
 		}
 	}
 	return nil
 }
 
-func (s *IssueService) progress(id domain.IssueID, all []domain.Issue, links []domain.IssueLink) domain.Progress {
+func (s *IssueService) progress(id domain.IssueID, all []domain.Issue) domain.Progress {
 	children := make([]domain.Issue, 0)
-	byID := make(map[domain.IssueID]domain.Issue, len(all))
 	for _, i := range all {
-		if !i.Archived {
-			byID[i.ID] = i
-		}
-	}
-	for _, l := range links {
-		if l.Kind == domain.LinkParent && l.To == id {
-			if child, ok := byID[l.From]; ok {
-				children = append(children, child)
-			}
+		if i.ParentID == id && !i.Archived {
+			children = append(children, i)
 		}
 	}
 	return rules.ProgressOfIssues(children)
@@ -163,6 +154,7 @@ func (s *IssueService) create(ctx context.Context, actor ports.Actor, in ports.C
 		Kind:        kind,
 		ProjectID:   in.ProjectID,
 		PlanID:      in.PlanID,
+		ParentID:    in.ParentID,
 		Slug:        slug,
 		Title:       strings.TrimSpace(in.Title),
 		Body:        in.Body,
@@ -200,11 +192,6 @@ func (s *IssueService) create(ctx context.Context, actor ports.Actor, in ports.C
 		return domain.Issue{}, err
 	}
 
-	if in.ParentID != "" {
-		if err := s.link(ctx, created.ID, in.ParentID, domain.LinkParent, created.ProjectID); err != nil {
-			return domain.Issue{}, err
-		}
-	}
 	for _, dep := range in.DependsOn {
 		if err := s.link(ctx, dep, created.ID, domain.LinkBlocks, created.ProjectID); err != nil {
 			return domain.Issue{}, err
@@ -399,17 +386,19 @@ func (s *IssueService) UpdateIssue(ctx context.Context, actor ports.Actor, id do
 		}
 	}
 
+	if in.ParentID != nil {
+		if err := s.checkParent(ctx, issue, *in.ParentID); err != nil {
+			return domain.Issue{}, err
+		}
+		issue.ParentID = *in.ParentID
+	}
+
 	issue.UpdatedAt = s.clock.Now()
 	saved, err := s.repo.Update(ctx, issue)
 	if err != nil {
 		return domain.Issue{}, err
 	}
 
-	if in.ParentID != nil {
-		if err := s.setParent(ctx, saved, *in.ParentID); err != nil {
-			return domain.Issue{}, err
-		}
-	}
 	if in.DependsOn != nil {
 		for _, dep := range *in.DependsOn {
 			if err := s.inScope(ctx, dep, saved.ProjectID); err != nil {
@@ -423,25 +412,44 @@ func (s *IssueService) UpdateIssue(ctx context.Context, actor ports.Actor, id do
 	return s.hydrate(ctx, saved)
 }
 
-func (s *IssueService) setParent(ctx context.Context, issue domain.Issue, parent domain.IssueID) error {
-	links, err := s.repo.Links(ctx, issue.ID)
-	if err != nil {
-		return err
-	}
-	for _, l := range links {
-		if l.Kind == domain.LinkParent && l.From == issue.ID {
-			if l.To == parent {
-				return nil
-			}
-			if err := s.repo.Unlink(ctx, l.From, l.To, domain.LinkParent); err != nil {
-				return err
-			}
-		}
-	}
-	if parent == "" {
+// checkParent refuses a parent outside the project or one that sits below the
+// issue. The chain is walked upward through the parent's own parents rather
+// than read from a project-wide page, which a large project would truncate.
+func (s *IssueService) checkParent(ctx context.Context, issue domain.Issue, parent domain.IssueID) error {
+	if parent == "" || parent == issue.ParentID {
 		return nil
 	}
-	return s.link(ctx, issue.ID, parent, domain.LinkParent, issue.ProjectID)
+	if err := s.inScope(ctx, parent, issue.ProjectID); err != nil {
+		return err
+	}
+
+	var chain []domain.Issue
+	seen := map[domain.IssueID]bool{}
+	for next := parent; next != "" && !seen[next]; {
+		seen[next] = true
+		found, err := s.repo.GetByID(ctx, next)
+		if err != nil {
+			return err
+		}
+		chain = append(chain, found)
+		next = found.ParentID
+	}
+	return rules.CheckNoParentCycle(issue.ID, parent, chain)
+}
+
+// reparent moves an issue under parent, or out to the top level when parent is
+// empty, for callers that still speak in links.
+func (s *IssueService) reparent(ctx context.Context, issue domain.Issue, parent domain.IssueID) error {
+	if err := s.checkParent(ctx, issue, parent); err != nil {
+		return err
+	}
+	if issue.ParentID == parent {
+		return nil
+	}
+	issue.ParentID = parent
+	issue.UpdatedAt = s.clock.Now()
+	_, err := s.repo.Update(ctx, issue)
+	return err
 }
 
 func (s *IssueService) setBlockers(ctx context.Context, issue domain.Issue, deps []domain.IssueID) error {
@@ -495,6 +503,9 @@ func (s *IssueService) LinkIssues(ctx context.Context, actor ports.Actor, from, 
 	if _, err := s.guard.EnsureWrite(ctx, actor, issue.ProjectID); err != nil {
 		return err
 	}
+	if kind == domain.LinkParent {
+		return s.reparent(ctx, issue, to)
+	}
 	return s.link(ctx, from, to, kind, issue.ProjectID)
 }
 
@@ -505,6 +516,12 @@ func (s *IssueService) UnlinkIssues(ctx context.Context, actor ports.Actor, from
 	}
 	if _, err := s.guard.EnsureWrite(ctx, actor, issue.ProjectID); err != nil {
 		return err
+	}
+	if kind == domain.LinkParent {
+		if issue.ParentID != to {
+			return nil
+		}
+		return s.reparent(ctx, issue, "")
 	}
 	return s.repo.Unlink(ctx, from, to, kind)
 }
@@ -527,6 +544,18 @@ func (s *IssueService) DeleteIssue(ctx context.Context, actor ports.Actor, id do
 
 func (s *IssueService) detachChildren(ctx context.Context, issue domain.Issue) error {
 	now := s.clock.Now()
+
+	children, err := s.repo.ListByParent(ctx, issue.ID)
+	if err != nil {
+		return err
+	}
+	for _, c := range children {
+		c.ParentID = ""
+		c.UpdatedAt = now
+		if _, err := s.repo.Update(ctx, c); err != nil {
+			return err
+		}
+	}
 
 	plans, err := s.plans.ListByIssue(ctx, issue.ID)
 	if err != nil {

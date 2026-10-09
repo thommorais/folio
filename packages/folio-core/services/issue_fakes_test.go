@@ -73,11 +73,8 @@ func (r *fakeIssues) List(_ context.Context, project domain.ProjectID, f domain.
 	if f.ParentID != "" {
 		kept := out[:0]
 		for _, issue := range out {
-			for _, l := range r.links {
-				if l.Kind == domain.LinkParent && l.From == issue.ID && l.To == f.ParentID {
-					kept = append(kept, issue)
-					break
-				}
+			if issue.ParentID == f.ParentID {
+				kept = append(kept, issue)
 			}
 		}
 		out = kept
@@ -96,11 +93,9 @@ func (r *fakeIssues) List(_ context.Context, project domain.ProjectID, f domain.
 
 func (r *fakeIssues) ListByParent(_ context.Context, parent domain.IssueID) ([]domain.Issue, error) {
 	out := make([]domain.Issue, 0)
-	for _, l := range r.links {
-		if l.Kind == domain.LinkParent && l.To == parent {
-			if issue, ok := r.items[l.From]; ok {
-				out = append(out, issue)
-			}
+	for _, issue := range r.all() {
+		if issue.ParentID == parent {
+			out = append(out, issue)
 		}
 	}
 	return out, nil

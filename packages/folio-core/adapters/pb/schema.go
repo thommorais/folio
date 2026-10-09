@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tools/types"
 
@@ -546,6 +547,50 @@ func ensureIssueResolution(app core.App) error {
 	c.Fields.Add(&core.RelationField{Name: "resolution_entry", CollectionId: entries.Id, CascadeDelete: false, MaxSelect: 1})
 
 	return app.Save(c)
+}
+
+func ensureIssueParent(app core.App) error {
+	c, err := app.FindCollectionByNameOrId(ColIssues)
+	if err != nil {
+		return err
+	}
+	if c.Fields.GetByName("parent") != nil {
+		return nil
+	}
+
+	c.Fields.Add(&core.RelationField{Name: "parent", CollectionId: c.Id, CascadeDelete: false, MaxSelect: 1})
+	c.AddIndex("idx_journ_issues_parent", false, "parent", "")
+
+	return app.Save(c)
+}
+
+// moveParentLinks copies each parent link onto its child and deletes the link
+// row, so the field is the one place a parent is stored. Safe to run again: a
+// second pass finds no parent rows.
+func moveParentLinks(app core.App) error {
+	rows, err := app.FindAllRecords(ColLinks, dbx.HashExp{"kind": "parent"})
+	if err != nil {
+		return err
+	}
+	sort.SliceStable(rows, func(a, b int) bool {
+		return rows[a].GetDateTime("created").Time().Before(rows[b].GetDateTime("created").Time())
+	})
+
+	for _, row := range rows {
+		child, err := app.FindRecordById(ColIssues, row.GetString("from"))
+		if err == nil {
+			if _, perr := app.FindRecordById(ColIssues, row.GetString("to")); perr == nil {
+				child.Set("parent", row.GetString("to"))
+				if err := app.Save(child); err != nil {
+					return fmt.Errorf("move parent of %s: %w", child.Id, err)
+				}
+			}
+		}
+		if err := app.Delete(row); err != nil {
+			return fmt.Errorf("drop parent link %s: %w", row.Id, err)
+		}
+	}
+	return nil
 }
 
 func ensureIssueArchived(app core.App) error {

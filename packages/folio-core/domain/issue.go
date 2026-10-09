@@ -63,7 +63,8 @@ const (
 	LinkParent  LinkKind = "parent"
 )
 
-// From is the subject: for LinkParent it is the child, for LinkBlocks the blocker.
+// From is the subject: for LinkBlocks it is the blocker. LinkParent is only a
+// request kind: a parent is stored on the child as Issue.ParentID, never as a row.
 type IssueLink struct {
 	ID       string
 	DomainID DomainID
@@ -77,6 +78,7 @@ type Issue struct {
 	Kind            IssueKind
 	ProjectID       ProjectID
 	PlanID          PlanID
+	ParentID        IssueID
 	Slug            string
 	Title           string
 	Body            string
@@ -97,7 +99,6 @@ type Issue struct {
 	Archived        bool
 
 	// Derived on read, never persisted.
-	ParentID  IssueID
 	DependsOn []IssueID
 	RelatedTo []IssueID
 	Blocked   bool

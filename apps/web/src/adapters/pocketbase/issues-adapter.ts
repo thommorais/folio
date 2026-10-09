@@ -64,7 +64,7 @@ const toIssue = (record: IssueRecord): Issue => ({
 	createdBy: record.created_by ? toUserId(record.created_by) : undefined,
 	createdAt: new Date(record.created),
 	updatedAt: new Date(record.updated),
-	parentId: undefined,
+	parentId: record.parent ? toIssueId(record.parent) : undefined,
 	dependsOn: [],
 	relatedTo: [],
 	blocked: false,
@@ -79,12 +79,9 @@ const hydrate = async (issues: readonly Issue[]): Promise<readonly Issue[]> => {
 
 	const linked = issues.map(issue => {
 		const id = issue.id as string
-		const parent = links.parentOf.get(id)
-
 		return {
 			...issue,
 			tags: tags.get(id) ?? [],
-			parentId: parent ? toIssueId(parent) : undefined,
 			dependsOn: (links.dependsOn.get(id) ?? []).map(toIssueId),
 			relatedTo: (links.relatedTo.get(id) ?? []).map(toIssueId),
 		}

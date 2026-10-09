@@ -11,14 +11,14 @@ func issue(id string, status domain.IssueStatus) domain.Issue {
 	return domain.Issue{ID: domain.IssueID(id), Kind: domain.IssueTicket, Status: status}
 }
 
-func TestApplyLinksDerivesParentAndBlocked(t *testing.T) {
+func TestApplyLinksKeepsTheStoredParentAndDerivesBlocked(t *testing.T) {
 	issues := []domain.Issue{
 		issue("a", domain.IssueOpen),
 		issue("b", domain.IssueOpen),
 		issue("c", domain.IssueDone),
 	}
+	issues[1].ParentID = "a"
 	links := []domain.IssueLink{
-		{From: "b", To: "a", Kind: domain.LinkParent},
 		{From: "a", To: "b", Kind: domain.LinkBlocks},
 		{From: "c", To: "a", Kind: domain.LinkBlocks},
 	}
@@ -26,7 +26,7 @@ func TestApplyLinksDerivesParentAndBlocked(t *testing.T) {
 	rules.ApplyLinks(issues, links)
 
 	if issues[1].ParentID != "a" {
-		t.Errorf("b.ParentID = %q, want a", issues[1].ParentID)
+		t.Errorf("b.ParentID = %q, want a: it is stored on the issue, not derived from links", issues[1].ParentID)
 	}
 	if !issues[1].Blocked {
 		t.Error("b should be blocked by open issue a")
@@ -61,26 +61,48 @@ func TestApplyLinksIsIdempotent(t *testing.T) {
 
 func TestCheckNoLinkCycle(t *testing.T) {
 	links := []domain.IssueLink{
-		{From: "b", To: "a", Kind: domain.LinkParent},
-		{From: "c", To: "b", Kind: domain.LinkParent},
+		{From: "b", To: "a", Kind: domain.LinkBlocks},
+		{From: "c", To: "b", Kind: domain.LinkBlocks},
 	}
 
-	if err := rules.CheckNoLinkCycle("a", "c", domain.LinkParent, links); err == nil {
+	if err := rules.CheckNoLinkCycle("a", "c", domain.LinkBlocks, links); err == nil {
 		t.Error("a -> c closes the loop a <- b <- c and should be rejected")
 	}
-	if err := rules.CheckNoLinkCycle("d", "a", domain.LinkParent, links); err != nil {
+	if err := rules.CheckNoLinkCycle("d", "a", domain.LinkBlocks, links); err != nil {
 		t.Errorf("d -> a is acyclic: %v", err)
 	}
-	if err := rules.CheckNoLinkCycle("a", "a", domain.LinkParent, links); err == nil {
+	if err := rules.CheckNoLinkCycle("a", "a", domain.LinkBlocks, links); err == nil {
 		t.Error("a self-link should be rejected")
 	}
 }
 
 func TestCycleCheckIsPerKind(t *testing.T) {
-	links := []domain.IssueLink{{From: "b", To: "a", Kind: domain.LinkParent}}
+	links := []domain.IssueLink{{From: "b", To: "a", Kind: domain.LinkRelates}}
 
 	if err := rules.CheckNoLinkCycle("a", "b", domain.LinkBlocks, links); err != nil {
-		t.Errorf("a blocks-link must not see parent links: %v", err)
+		t.Errorf("a blocks-link must not see relates links: %v", err)
+	}
+}
+
+func TestCheckNoParentCycle(t *testing.T) {
+	issues := []domain.Issue{
+		issue("a", domain.IssueOpen),
+		{ID: "b", Kind: domain.IssueTicket, ParentID: "a"},
+		{ID: "c", Kind: domain.IssueTicket, ParentID: "b"},
+		issue("d", domain.IssueOpen),
+	}
+
+	if err := rules.CheckNoParentCycle("a", "c", issues); err == nil {
+		t.Error("a under c closes the loop a <- b <- c and should be rejected")
+	}
+	if err := rules.CheckNoParentCycle("d", "a", issues); err != nil {
+		t.Errorf("d under a is acyclic: %v", err)
+	}
+	if err := rules.CheckNoParentCycle("a", "a", issues); err == nil {
+		t.Error("an issue under itself should be rejected")
+	}
+	if err := rules.CheckNoParentCycle("c", "", issues); err != nil {
+		t.Errorf("clearing a parent cannot close a loop: %v", err)
 	}
 }
 

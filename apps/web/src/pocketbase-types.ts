@@ -226,6 +226,7 @@ export type JournIssuesRecord<Ttags = unknown> = {
 	external_ref?: string
 	id: string
 	kind: JournIssuesKindOptions
+	parent?: RecordIdString
 	plan?: RecordIdString
 	position?: number
 	priority: JournIssuesPriorityOptions

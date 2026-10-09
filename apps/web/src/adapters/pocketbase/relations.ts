@@ -58,7 +58,6 @@ const tagsByTarget = async (
 }
 
 type Links = {
-	readonly parentOf: ReadonlyMap<string, string>
 	readonly dependsOn: ReadonlyMap<string, readonly string[]>
 	readonly relatedTo: ReadonlyMap<string, readonly string[]>
 }
@@ -77,10 +76,9 @@ const linksOf = async (ids: readonly string[]): Promise<Links> => {
 	)
 
 	const rows = batches.flat()
-	const related = rows.filter(row => row.kind !== LINK_KIND.PARENT && row.kind !== LINK_KIND.BLOCKS)
+	const related = rows.filter(row => row.kind === LINK_KIND.RELATES)
 
 	return {
-		parentOf: new Map(rows.filter(row => row.kind === LINK_KIND.PARENT).map((row): Pair => [row.from, row.to])),
 		dependsOn: multimap(rows.filter(row => row.kind === LINK_KIND.BLOCKS).map((row): Pair => [row.to, row.from])),
 		relatedTo: multimap(
 			related.flatMap((row): Pair[] => [

@@ -1,7 +1,7 @@
 import type { Sort, IssueSortField } from './sort'
 import type { Result } from '_/lib/result'
 import type { Issue, IssueKind, IssueStatus, Priority, Size } from '../domain/issue'
-import type { Signal } from './live'
+import type { ChangeSignal } from './live'
 
 type IssueFilter = {
 	readonly id?: string
@@ -24,8 +24,8 @@ type IssueQuery = {
 }
 
 type IssueSignals = {
-	readonly issues: Signal<IssueQuery>
-	readonly links: Signal<{ readonly project: string }>
+	readonly issues: ChangeSignal<IssueQuery>
+	readonly links: ChangeSignal<{ readonly project: string }>
 }
 
 type CreateIssueInput = {

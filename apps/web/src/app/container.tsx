@@ -41,7 +41,7 @@ import type { IssueSignals, IssuesPort } from '_/core/ports/issues'
 import type { KnowledgeLives, KnowledgePort } from '_/core/ports/knowledge'
 import type { LastProjectPort } from '_/core/ports/last-project'
 import type { ListMemoryPort } from '_/core/ports/list-memory'
-import type { Live, Signal } from '_/core/ports/live'
+import type { ChangeSignal, Live, Signal } from '_/core/ports/live'
 import type { PageVisibilityPort } from '_/core/ports/page-visibility'
 import type { PlanQuery, PlansPort } from '_/core/ports/plans'
 import type { ProjectFilter, ProjectsPort } from '_/core/ports/projects'
@@ -66,7 +66,7 @@ type Container = {
 		readonly clients: Live<Client, ClientFilter>
 		readonly domains: Live<Domain, DomainFilter>
 		readonly plans: Live<Plan, PlanQuery>
-		readonly entries: Signal<EntryQuery>
+		readonly entries: ChangeSignal<EntryQuery>
 		readonly issues: IssueSignals
 		readonly interviews: Signal<string>
 		readonly knowledge: KnowledgeLives

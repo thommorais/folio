@@ -28,6 +28,7 @@ func toIssue(rec *core.Record) domain.Issue {
 		Kind:            domain.IssueKind(rec.GetString("kind")),
 		ProjectID:       domain.ProjectID(rec.GetString("project")),
 		PlanID:          domain.PlanID(rec.GetString("plan")),
+		ParentID:        domain.IssueID(rec.GetString("parent")),
 		Slug:            rec.GetString("slug"),
 		Title:           rec.GetString("title"),
 		Body:            rec.GetString("body"),
@@ -52,6 +53,7 @@ func applyIssue(rec *core.Record, i domain.Issue) {
 	rec.Set("kind", string(i.Kind))
 	rec.Set("project", string(i.ProjectID))
 	rec.Set("plan", string(i.PlanID))
+	rec.Set("parent", string(i.ParentID))
 	rec.Set("slug", i.Slug)
 	rec.Set("title", i.Title)
 	rec.Set("body", i.Body)
@@ -85,6 +87,9 @@ func (r *IssueRepository) List(ctx context.Context, project domain.ProjectID, f 
 	if f.PlanID != "" {
 		exprs = append(exprs, dbx.HashExp{"plan": string(f.PlanID)})
 	}
+	if f.ParentID != "" {
+		exprs = append(exprs, dbx.HashExp{"parent": string(f.ParentID)})
+	}
 	if len(f.Status) > 0 {
 		values := make([]any, 0, len(f.Status))
 		for _, s := range f.Status {
@@ -116,13 +121,6 @@ func (r *IssueRepository) List(ctx context.Context, project domain.ProjectID, f 
 		out = filterByTags(out, f.Tags)
 	}
 
-	if f.ParentID != "" {
-		children, err := r.childrenOf(f.ParentID)
-		if err != nil {
-			return nil, err
-		}
-		out = filterByID(out, children)
-	}
 	return applyPaging(out, f.Offset, f.Limit), nil
 }
 
@@ -165,45 +163,8 @@ func filterByTags(issues []domain.Issue, want []string) []domain.Issue {
 	return out
 }
 
-func filterByID(issues []domain.Issue, keep map[domain.IssueID]bool) []domain.Issue {
-	out := make([]domain.Issue, 0, len(keep))
-	for _, i := range issues {
-		if keep[i.ID] {
-			out = append(out, i)
-		}
-	}
-	return out
-}
-
-func (r *IssueRepository) childrenOf(parent domain.IssueID) (map[domain.IssueID]bool, error) {
-	rows, err := r.app.FindAllRecords(ColLinks, dbx.HashExp{"to": string(parent), "kind": string(domain.LinkParent)})
-	if err != nil {
-		return nil, mapErr(err)
-	}
-	out := make(map[domain.IssueID]bool, len(rows))
-	for _, row := range rows {
-		out[domain.IssueID(row.GetString("from"))] = true
-	}
-	return out, nil
-}
-
 func (r *IssueRepository) ListByParent(ctx context.Context, parent domain.IssueID) ([]domain.Issue, error) {
-	children, err := r.childrenOf(parent)
-	if err != nil {
-		return nil, err
-	}
-	return r.byIDs(ctx, children)
-}
-
-func (r *IssueRepository) byIDs(ctx context.Context, ids map[domain.IssueID]bool) ([]domain.Issue, error) {
-	if len(ids) == 0 {
-		return []domain.Issue{}, nil
-	}
-	values := make([]any, 0, len(ids))
-	for id := range ids {
-		values = append(values, string(id))
-	}
-	records, err := r.app.FindAllRecords(ColIssues, dbx.In("id", values...))
+	records, err := r.app.FindAllRecords(ColIssues, dbx.HashExp{"parent": string(parent)})
 	if err != nil {
 		return nil, mapErr(err)
 	}

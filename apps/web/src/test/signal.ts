@@ -8,7 +8,7 @@ const signalOf = <TQuery = unknown>() => {
 	const reconnects = new Set<() => void>()
 	let version = 0
 
-	const signal: Live<{ readonly id: string }, TQuery> = {
+	const signal: Live<{ readonly id: string; readonly updated: string }, TQuery> = {
 		source: {
 			client: {
 				filter: expr => expr,

@@ -148,6 +148,74 @@ func TestParentCycleIsRejected(t *testing.T) {
 	}
 }
 
+func TestUpdatingTheParentMovesAndClearsIt(t *testing.T) {
+	f := newIssueFixture(t)
+
+	one := f.create(t, domain.IssueTicket, "One")
+	two := f.create(t, domain.IssueTicket, "Two")
+	child := f.create(t, domain.IssueTicket, "Child")
+
+	for _, parent := range []domain.IssueID{one.ID, two.ID, ""} {
+		parent := parent
+		got, err := f.svc.UpdateIssue(t.Context(), f.owner, child.ID, ports.UpdateIssueInput{ParentID: &parent})
+		if err != nil {
+			t.Fatalf("parent %q: %v", parent, err)
+		}
+		if got.ParentID != parent {
+			t.Errorf("ParentID = %q, want %q", got.ParentID, parent)
+		}
+	}
+}
+
+func TestUpdatingTheParentRefusesALoop(t *testing.T) {
+	f := newIssueFixture(t)
+
+	a := f.create(t, domain.IssueTicket, "A")
+	b, err := f.svc.CreateIssue(t.Context(), f.owner, ports.CreateIssueInput{
+		ProjectID: f.project, Kind: domain.IssueTicket, Title: "B", ParentID: a.ID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := f.svc.CreateIssue(t.Context(), f.owner, ports.CreateIssueInput{
+		ProjectID: f.project, Kind: domain.IssueTicket, Title: "C", ParentID: b.ID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	under := c.ID
+	if _, err := f.svc.UpdateIssue(t.Context(), f.owner, a.ID, ports.UpdateIssueInput{ParentID: &under}); err == nil {
+		t.Error("a under c closes the loop a <- b <- c and should be rejected")
+	}
+
+	self := a.ID
+	if _, err := f.svc.UpdateIssue(t.Context(), f.owner, a.ID, ports.UpdateIssueInput{ParentID: &self}); err == nil {
+		t.Error("an issue under itself should be rejected")
+	}
+}
+
+func TestUnlinkingAParentClearsIt(t *testing.T) {
+	f := newIssueFixture(t)
+
+	a := f.create(t, domain.IssueTicket, "A")
+	b := f.create(t, domain.IssueTicket, "B")
+
+	if err := f.svc.LinkIssues(t.Context(), f.owner, b.ID, a.ID, domain.LinkParent); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := f.svc.GetIssue(t.Context(), f.owner, b.ID); got.ParentID != a.ID {
+		t.Fatalf("link did not set the parent: %q", got.ParentID)
+	}
+
+	if err := f.svc.UnlinkIssues(t.Context(), f.owner, b.ID, a.ID, domain.LinkParent); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := f.svc.GetIssue(t.Context(), f.owner, b.ID); got.ParentID != "" {
+		t.Errorf("ParentID = %q after unlink, want empty", got.ParentID)
+	}
+}
+
 func TestRejectedLinkLeavesNoIssue(t *testing.T) {
 	f := newIssueFixture(t)
 

@@ -8,4 +8,8 @@ type Live<TEntity extends Record<'id', unknown>, TQuery> = {
 
 type Signal<TQuery> = Live<Record<'id', unknown>, TQuery>
 
-export type { Live, Signal }
+type Changed = { readonly id: unknown; readonly updated: unknown }
+
+type ChangeSignal<TQuery> = Live<Changed, TQuery>
+
+export type { ChangeSignal, Changed, Live, Signal }
