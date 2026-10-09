@@ -77,6 +77,23 @@ describe('useIssues', () => {
 		await waitFor(() => expect(io.linkOptions).toHaveBeenCalledWith({ project: REF }))
 	})
 
+	it('reads nothing while skipped, then reads once it stops being skipped', async () => {
+		const io = setup([anIssue('a')])
+
+		const { result, rerender } = renderHook(({ skip }) => useIssues(REF, undefined, { skip }), {
+			initialProps: { skip: true },
+			wrapper: io.wrapper,
+		})
+		await new Promise(resolve => setTimeout(resolve, 50))
+
+		expect(io.listed).toEqual([])
+		expect(result.current.status).toBe(Status.Loading)
+
+		rerender({ skip: false })
+
+		await waitFor(() => expect(ids(result.current)).toEqual(['a']))
+	})
+
 	it('orders priority by rank, not by the stored text', async () => {
 		const io = setup([anIssue('m', { priority: 'medium' }), anIssue('h', { priority: 'high' }), anIssue('l', { priority: 'low' })])
 

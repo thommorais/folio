@@ -151,7 +151,11 @@ const Issues = ({ emptyLabel, defaultStatuses }: IssuesProps) => {
 		search.archived !== undefined
 	const narrowed = filtered || statuses !== undefined
 
-	const everything = useIssues(useProjectRef(slug), { kind: ISSUE_KIND.TICKET, sort: search.sort })
+	const everything = useIssues(
+		useProjectRef(slug),
+		{ kind: ISSUE_KIND.TICKET, sort: search.sort },
+		{ skip: !narrowed || search.archived === true },
+	)
 
 	const list = (() => {
 		if (state.status === Status.Loading) return null

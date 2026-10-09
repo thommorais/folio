@@ -12,14 +12,18 @@ type IssuesState =
 	| { readonly status: typeof Status.Ready; readonly issues: readonly Issue[] }
 	| { readonly status: typeof Status.Failed; readonly message: string }
 
-const useIssues = (ref: string, filter?: IssueFilter): IssuesState => {
+type IssuesOptions = {
+	readonly skip?: boolean
+}
+
+const useIssues = (ref: string, filter?: IssueFilter, { skip = false }: IssuesOptions = {}): IssuesState => {
 	const { issues, live } = useContainer()
 	const key = useDebouncedFilterKey(filter, FILTER_DEBOUNCE_MS)
 
 	const current = JSON.parse(key) as IssueFilter | undefined
 
-	const changes = useLiveCollection(live.issues.issues.source, live.issues.issues.options({ project: ref, filter: current ?? {} })).state
-	const links = useLiveCollection(live.issues.links.source, live.issues.links.options({ project: ref })).state
+	const changes = useLiveCollection(live.issues.issues.source, { ...live.issues.issues.options({ project: ref, filter: current ?? {} }), skip }).state
+	const links = useLiveCollection(live.issues.links.source, { ...live.issues.links.options({ project: ref }), skip }).state
 
 	const state = useSignaledList<Issue>({
 		load: async () => {
