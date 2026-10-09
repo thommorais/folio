@@ -1,3 +1,7 @@
+import { useEffect, useState } from 'react'
+
+const FILTER_DEBOUNCE_MS = 300
+
 const stable = (value: unknown): unknown => {
 	if (Array.isArray(value)) return value.map(stable)
 
@@ -15,4 +19,21 @@ const filterKey = (filter: unknown): string => JSON.stringify(stable(filter ?? {
 
 const useFilterKey = (filter: unknown): string => filterKey(filter)
 
-export { filterKey, useFilterKey }
+const useDebouncedFilterKey = (filter: unknown, delay: number): string => {
+	const key = filterKey(filter)
+	const [settled, setSettled] = useState(key)
+
+	useEffect(() => {
+		const timer = setTimeout(() => {
+			setSettled(key)
+		}, delay)
+
+		return () => {
+			clearTimeout(timer)
+		}
+	}, [key, delay])
+
+	return settled
+}
+
+export { FILTER_DEBOUNCE_MS, filterKey, useDebouncedFilterKey, useFilterKey }

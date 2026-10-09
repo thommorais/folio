@@ -4,7 +4,7 @@ import { sortEntries } from '_/core/domain/order'
 import type { EntryFilter } from '_/core/ports/entries'
 import { Status } from '_/lib/async-status'
 import { useContainer } from './container'
-import { useFilterKey } from './realtime/use-filter-key'
+import { FILTER_DEBOUNCE_MS, useDebouncedFilterKey } from './realtime/use-filter-key'
 import { useSignaledList } from './realtime/use-signaled-list'
 
 type EntriesState =
@@ -14,7 +14,7 @@ type EntriesState =
 
 const useEntries = (ref: string, filter?: EntryFilter): EntriesState => {
 	const { entries, live } = useContainer()
-	const key = useFilterKey(filter)
+	const key = useDebouncedFilterKey(filter, FILTER_DEBOUNCE_MS)
 
 	const current = JSON.parse(key) as EntryFilter | undefined
 

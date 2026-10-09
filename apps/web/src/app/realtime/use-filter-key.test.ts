@@ -1,6 +1,6 @@
-import { renderHook } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
-import { filterKey, useFilterKey } from './use-filter-key'
+import { act, renderHook } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { filterKey, useDebouncedFilterKey, useFilterKey } from './use-filter-key'
 
 describe('filterKey', () => {
 	it('is the same string for equal filters written in a different key order', () => {
@@ -55,5 +55,62 @@ describe('useFilterKey', () => {
 		rerender({ filter: { ticketId: 'b' } })
 
 		expect(result.current).not.toBe(before)
+	})
+})
+
+describe('useDebouncedFilterKey', () => {
+	beforeEach(() => {
+		vi.useFakeTimers()
+	})
+
+	afterEach(() => {
+		vi.useRealTimers()
+	})
+
+	const render = (filter: Record<string, unknown>) =>
+		renderHook(({ value }) => useDebouncedFilterKey(value, 300), { initialProps: { value: filter } })
+
+	it('returns the first key immediately', () => {
+		const { result } = render({ ticketId: 'a' })
+
+		expect(result.current).toBe(filterKey({ ticketId: 'a' }))
+	})
+
+	it('holds the previous key until the filter has been still for the delay', () => {
+		const { result, rerender } = render({ ticketId: 'a' })
+
+		rerender({ value: { ticketId: 'b' } })
+		act(() => {
+			vi.advanceTimersByTime(299)
+		})
+
+		expect(result.current).toBe(filterKey({ ticketId: 'a' }))
+
+		act(() => {
+			vi.advanceTimersByTime(1)
+		})
+
+		expect(result.current).toBe(filterKey({ ticketId: 'b' }))
+	})
+
+	it('restarts the wait on every change and only settles on the last one', () => {
+		const { result, rerender } = render({ ticketId: 'a' })
+
+		rerender({ value: { ticketId: 'b' } })
+		act(() => {
+			vi.advanceTimersByTime(200)
+		})
+		rerender({ value: { ticketId: 'c' } })
+		act(() => {
+			vi.advanceTimersByTime(200)
+		})
+
+		expect(result.current).toBe(filterKey({ ticketId: 'a' }))
+
+		act(() => {
+			vi.advanceTimersByTime(100)
+		})
+
+		expect(result.current).toBe(filterKey({ ticketId: 'c' }))
 	})
 })
