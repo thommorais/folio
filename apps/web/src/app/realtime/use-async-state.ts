@@ -9,7 +9,7 @@ type AsyncState<T> =
 
 type Load<T> = () => Promise<Result<T>>
 
-const useAsyncState = <T>(load: Load<T>, deps: readonly unknown[], skip = false) => {
+const useAsyncState = <T>(load: Load<T>, deps: readonly unknown[], skip = false, keepPrevious = false) => {
 	const [state, setState] = useState<AsyncState<T>>({ status: Status.Loading })
 	const generation = useRef(0)
 
@@ -40,7 +40,7 @@ const useAsyncState = <T>(load: Load<T>, deps: readonly unknown[], skip = false)
 	// oxlint-disable-next-line react-hooks/exhaustive-deps
 	useEffect(() => {
 		generation.current += 1
-		setState({ status: Status.Loading })
+		setState(current => (keepPrevious && current.status === Status.Ready ? current : { status: Status.Loading }))
 		if (skip) return
 		void run(generation.current)
 

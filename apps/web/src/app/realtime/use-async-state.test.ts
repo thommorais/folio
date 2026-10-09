@@ -60,6 +60,38 @@ describe('useAsyncState', () => {
 		await waitFor(() => expect(result.current.state).toEqual({ status: Status.Ready, data: 'b' }))
 	})
 
+	it('keeps the loaded value across a dependency change when asked to keep the previous one', async () => {
+		const gate = deferred<Result<string>>()
+		let call = 0
+		const load = vi.fn(() => (call++ === 0 ? Promise.resolve(ok('a')) : gate.promise))
+
+		const { result, rerender } = renderHook(({ id }) => useAsyncState(load, [id], false, true), {
+			initialProps: { id: 'a' },
+		})
+		await waitFor(() => expect(result.current.state).toEqual({ status: Status.Ready, data: 'a' }))
+
+		rerender({ id: 'b' })
+
+		expect(result.current.state).toEqual({ status: Status.Ready, data: 'a' })
+		gate.resolve(ok('b'))
+		await waitFor(() => expect(result.current.state).toEqual({ status: Status.Ready, data: 'b' }))
+	})
+
+	it('does not keep a failure across a dependency change when asked to keep the previous one', async () => {
+		const gate = deferred<Result<string>>()
+		let call = 0
+		const load = vi.fn(() => (call++ === 0 ? Promise.resolve(err(new Error('offline'))) : gate.promise))
+
+		const { result, rerender } = renderHook(({ id }) => useAsyncState(load, [id], false, true), {
+			initialProps: { id: 'a' },
+		})
+		await waitFor(() => expect(result.current.state).toEqual({ status: Status.Failed, message: 'offline' }))
+
+		rerender({ id: 'b' })
+
+		expect(result.current.state).toEqual({ status: Status.Loading })
+	})
+
 	it('ignores a load that resolves after the hook unmounted', async () => {
 		const gate = deferred<Result<string>>()
 		const load = vi.fn(() => gate.promise)

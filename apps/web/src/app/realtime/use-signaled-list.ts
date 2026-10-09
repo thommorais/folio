@@ -20,7 +20,7 @@ const stamp = (signal: LiveCollectionState<Changed>): string => {
 }
 
 const useSignaledList = <T,>({ load, deps, signals }: Options<T>): AsyncState<readonly T[]> => {
-	const { state, refetch } = useAsyncState(load, deps, true)
+	const { state, refetch } = useAsyncState(load, deps, true, true)
 
 	const failed = signals.find(signal => signal.status === LiveStatus.Failed)
 	const ready = signals.every(signal => signal.status === LiveStatus.Ready)
