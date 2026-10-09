@@ -111,4 +111,18 @@ describe('useIssues', () => {
 
 		expect(result.current.status).toBe(Status.Ready)
 	})
+
+	it('reads once per change, however many times the live view is rebuilt', async () => {
+		const io = setup([anIssue('a')])
+
+		const { result } = renderHook(() => useIssues(REF), { wrapper: io.wrapper })
+		await waitFor(() => expect(ids(result.current)).toEqual(['a']))
+		await new Promise(resolve => setTimeout(resolve, 50))
+
+		const before = io.listed.length
+		await io.changeIssues()
+		await new Promise(resolve => setTimeout(resolve, 50))
+
+		expect(io.listed.length - before).toBe(1)
+	})
 })

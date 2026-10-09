@@ -10,13 +10,23 @@ type Options<T> = {
 	readonly signals: readonly LiveCollectionState<unknown>[]
 }
 
+type Stamped = { readonly id?: unknown; readonly updated?: unknown }
+
+const stamp = (signal: LiveCollectionState<unknown>): string => {
+	if (signal.status !== LiveStatus.Ready) return signal.status
+
+	const [first] = signal.items as readonly (Stamped | undefined)[]
+
+	return `${signal.totalItems}:${String(first?.id)}:${String(first?.updated)}`
+}
+
 const useSignaledList = <T,>({ load, deps, signals }: Options<T>): AsyncState<readonly T[]> => {
 	const { state, refetch } = useAsyncState(load, deps, true)
 
 	const failed = signals.find(signal => signal.status === LiveStatus.Failed)
 	const ready = signals.every(signal => signal.status === LiveStatus.Ready)
 
-	const watched = [ready, ...signals, ...deps]
+	const watched = [ready, ...signals.map(stamp), ...deps]
 
 	useEffect(() => {
 		if (ready) void refetch()

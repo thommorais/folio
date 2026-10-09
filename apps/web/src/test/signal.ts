@@ -1,18 +1,19 @@
 import type { Live } from '_/core/ports/live'
 import { act } from '@testing-library/react'
 
-type Handler = (event: { readonly action: string; readonly record: { readonly id: string } }) => void
+type Handler = (event: { readonly action: string; readonly record: { readonly id: string; readonly updated: string } }) => void
 
 const signalOf = <TQuery = unknown>() => {
 	const handlers = new Set<Handler>()
 	const reconnects = new Set<() => void>()
+	let version = 0
 
 	const signal: Live<{ readonly id: string }, TQuery> = {
 		source: {
 			client: {
 				filter: expr => expr,
 				collection: () => ({
-					getList: async (page, perPage) => ({ page, perPage, totalItems: 1, totalPages: 1, items: [{ id: 'x' }] }),
+					getList: async (page, perPage) => ({ page, perPage, totalItems: 1, totalPages: 1, items: [{ id: 'x', updated: String(version) }] }),
 					subscribe: async (_topic, handler) => {
 						handlers.add(handler as Handler)
 						return async () => {
@@ -40,11 +41,13 @@ const signalOf = <TQuery = unknown>() => {
 		subscribed: () => handlers.size,
 		reconnect: () =>
 			act(async () => {
+				version += 1
 				for (const listener of reconnects) listener()
 			}),
 		change: () =>
 			act(async () => {
-				for (const handler of handlers) handler({ action: 'update', record: { id: 'x' } })
+				version += 1
+				for (const handler of handlers) handler({ action: 'update', record: { id: 'x', updated: String(version) } })
 			}),
 	}
 }
