@@ -268,6 +268,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@journ/reckoner':
+        specifier: ^0.2.1
+        version: 0.2.1(react@19.3.0)
       '@number-flow/react':
         specifier: ^0.6.2
         version: 0.6.2(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -1778,6 +1781,19 @@ packages:
   '@jest/diff-sequences@30.0.1':
     resolution: {integrity: sha512-n5H8QLDJ47QqbCNn5SuFjCRDrOLEZ0h8vAHCK5RL9Ls7Xa8AQLa/YxAc9UjFqoEDM48muwtBGjtMY5cr0PLDCw==}
     engines: {node: ^18.14.0 || ^20.0.0 || ^22.0.0 || >=24.0.0}
+
+  '@journ/fitter-happier@0.3.1':
+    resolution: {integrity: sha512-YFqm7o+xLqlJ8mMySOJenGsJFWWw5qmAd7mwSBuna2M0Y9j3DcEXIOhFr7VBrjRePwWI3XJq6wAnljcyxh4iZg==}
+
+  '@journ/lift@0.3.1':
+    resolution: {integrity: sha512-6CtmSIRGddMqxSPBbAybdihQPmWa6S+1TyO2zQCX7MRvrr/vUxd1xdX8uaNfmeyVJhJysHG5ZCUuKApIZR3tLA==}
+    peerDependencies:
+      react: ^19.2.0
+
+  '@journ/reckoner@0.2.1':
+    resolution: {integrity: sha512-3uZrB1p/hqqVLz0zUATMZHmaL2RPjjTVc0OwwVms7sD4+x8zhCcqc9Oi1rs9K6Kp9oJqkFs+T9m8ajVHzxF3tQ==}
+    peerDependencies:
+      react: ^19.0.0
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -7289,6 +7305,19 @@ snapshots:
   '@isaacs/cliui@9.0.0': {}
 
   '@jest/diff-sequences@30.0.1': {}
+
+  '@journ/fitter-happier@0.3.1': {}
+
+  '@journ/lift@0.3.1(react@19.3.0)':
+    dependencies:
+      '@journ/fitter-happier': 0.3.1
+      react: 19.3.0
+
+  '@journ/reckoner@0.2.1(react@19.3.0)':
+    dependencies:
+      '@journ/fitter-happier': 0.3.1
+      '@journ/lift': 0.3.1(react@19.3.0)
+      react: 19.3.0
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
