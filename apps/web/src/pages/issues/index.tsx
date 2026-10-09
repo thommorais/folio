@@ -75,45 +75,47 @@ const Row = ({
 	const muted = isTerminal(issue.status) || row.isContext
 
 	return (
-		<article className='hover:bg-accent/40 active:bg-accent/60 has-focus-visible:bg-accent/40 relative px-4 py-2.5 transition-colors'>
+		<article className='hover:bg-accent/40 active:bg-accent/60 has-focus-visible:bg-accent/40 relative transition-colors'>
 			<Flash on={issue.updatedAt.getTime()} />
 			<Guides row={row} />
 
-			<div className='flex items-start gap-1' style={{ paddingLeft: row.depth * INDENT }}>
+			<div className='flex' style={{ paddingLeft: row.depth * INDENT }}>
 				{toggle && (
 					<button
 						type='button'
 						aria-expanded={toggle.expanded}
-						aria-label={toggle.expanded ? 'Collapse' : 'Expand'}
+						aria-label={`${toggle.expanded ? 'Collapse' : 'Expand'} ${issue.childCount} sub-tickets`}
 						onClick={toggle.onToggle}
-						className='text-dim hover:bg-accent hover:text-foreground relative z-10 flex size-5 shrink-0 items-center justify-center rounded-sm transition-colors'
+						className='border-border text-dim hover:bg-accent hover:text-foreground focus-visible:ring-foreground relative z-10 flex w-10 shrink-0 items-start justify-center border-r pt-3 transition-colors outline-none focus-visible:ring-1 focus-visible:ring-inset'
 					>
 						<ChevronRight className={cn('size-4 transition-transform', toggle.expanded && 'rotate-90')} />
 					</button>
 				)}
 
-				<div className='min-w-0 flex-1'>
+				<div className='min-w-0 flex-1 px-4 py-2.5'>
 					<IssueLine
 						issue={row.isContext ? { ...issue, tags: [] } : issue}
 						muted={muted}
 						title={
-							<Link
-								to='/$client/$domain/$slug/tickets/$ticket'
-								params={{ client, domain, slug: project, ticket: issue.slug }}
-								data-row
-								className='after:absolute after:inset-0'
-							>
-								{issue.title}
-							</Link>
+							<span className='flex min-w-0 items-center gap-2'>
+								<Link
+									to='/$client/$domain/$slug/tickets/$ticket'
+									params={{ client, domain, slug: project, ticket: issue.slug }}
+									data-row
+									className='truncate after:absolute after:inset-0'
+								>
+									{issue.title}
+								</Link>
+								{issue.childCount > 0 && (
+									<Badge color='muted' title={`${issue.childCount} sub-tickets`} className='tabular-nums'>
+										{issue.childCount}
+									</Badge>
+								)}
+							</span>
 						}
 						extra={
 							!row.isContext && (
 								<>
-									{issue.childCount > 0 && (
-										<span className='text-dim text-xs tabular-nums' title={`${issue.childCount} sub-tickets`}>
-											{issue.childCount}
-										</span>
-									)}
 									{issue.wayfinder && <Badge color='muted'>{issue.wayfinder}</Badge>}
 									{issue.externalRef && <ExternalRef value={issue.externalRef} />}
 								</>
@@ -122,9 +124,7 @@ const Row = ({
 					/>
 
 					{!row.isContext && issue.body && (
-						<MarkdownPreview className={cn('mt-1 line-clamp-1 text-xs', ISSUE_LINE_INSET)}>
-							{issue.body}
-						</MarkdownPreview>
+						<MarkdownPreview className={cn('mt-1 line-clamp-1 text-xs', ISSUE_LINE_INSET)}>{issue.body}</MarkdownPreview>
 					)}
 				</div>
 			</div>
