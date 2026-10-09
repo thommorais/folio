@@ -1,5 +1,5 @@
 import { Link, useParams } from '@tanstack/react-router';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@thom/libs/cn';
 import { Badge } from '@thom/ui/badge';
@@ -79,46 +79,54 @@ const Row = ({
 			<Flash on={issue.updatedAt.getTime()} />
 			<Guides row={row} />
 
-			{toggle && (
-				<button
-					type='button'
-					aria-expanded={toggle.expanded}
-					aria-label={toggle.expanded ? 'Collapse' : 'Expand'}
-					onClick={toggle.onToggle}
-					className='text-dim hover:text-foreground absolute top-2.5 z-10 flex h-5 w-4 items-center justify-center transition-colors'
-					style={{ left: row.depth * INDENT }}
-				>
-					{toggle.expanded ? <ChevronDown className='size-3' /> : <ChevronRight className='size-3' />}
-				</button>
-			)}
-
-			<div style={{ paddingLeft: row.depth * INDENT }}>
-				<IssueLine
-					issue={row.isContext ? { ...issue, tags: [] } : issue}
-					muted={muted}
-					title={
-						<Link
-							to='/$client/$domain/$slug/tickets/$ticket'
-							params={{ client, domain, slug: project, ticket: issue.slug }}
-							data-row
-							className='after:absolute after:inset-0'
-						>
-							{issue.title}
-						</Link>
-					}
-					extra={
-						!row.isContext && (
-							<>
-								{issue.wayfinder && <Badge color='muted'>{issue.wayfinder}</Badge>}
-								{issue.externalRef && <ExternalRef value={issue.externalRef} />}
-							</>
-						)
-					}
-				/>
-
-				{!row.isContext && issue.body && (
-					<MarkdownPreview className={cn('mt-1 line-clamp-1 text-xs', ISSUE_LINE_INSET)}>{issue.body}</MarkdownPreview>
+			<div className='flex items-start gap-1' style={{ paddingLeft: row.depth * INDENT }}>
+				{toggle && (
+					<button
+						type='button'
+						aria-expanded={toggle.expanded}
+						aria-label={toggle.expanded ? 'Collapse' : 'Expand'}
+						onClick={toggle.onToggle}
+						className='text-dim hover:bg-accent hover:text-foreground relative z-10 flex size-5 shrink-0 items-center justify-center rounded-sm transition-colors'
+					>
+						<ChevronRight className={cn('size-4 transition-transform', toggle.expanded && 'rotate-90')} />
+					</button>
 				)}
+
+				<div className='min-w-0 flex-1'>
+					<IssueLine
+						issue={row.isContext ? { ...issue, tags: [] } : issue}
+						muted={muted}
+						title={
+							<Link
+								to='/$client/$domain/$slug/tickets/$ticket'
+								params={{ client, domain, slug: project, ticket: issue.slug }}
+								data-row
+								className='after:absolute after:inset-0'
+							>
+								{issue.title}
+							</Link>
+						}
+						extra={
+							!row.isContext && (
+								<>
+									{issue.childCount > 0 && (
+										<span className='text-dim text-xs tabular-nums' title={`${issue.childCount} sub-tickets`}>
+											{issue.childCount}
+										</span>
+									)}
+									{issue.wayfinder && <Badge color='muted'>{issue.wayfinder}</Badge>}
+									{issue.externalRef && <ExternalRef value={issue.externalRef} />}
+								</>
+							)
+						}
+					/>
+
+					{!row.isContext && issue.body && (
+						<MarkdownPreview className={cn('mt-1 line-clamp-1 text-xs', ISSUE_LINE_INSET)}>
+							{issue.body}
+						</MarkdownPreview>
+					)}
+				</div>
 			</div>
 		</article>
 	)
@@ -305,4 +313,4 @@ const Issues = ({ emptyLabel, defaultStatuses }: IssuesProps) => {
 	)
 }
 
-export { Issues };
+export { Issues }
