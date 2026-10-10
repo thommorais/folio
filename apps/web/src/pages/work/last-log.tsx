@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useEntries } from '_/app/use-entries'
-import { useIssues } from '_/app/use-issues'
-import { usePlans } from '_/app/use-plans'
+import { useIssueById } from '_/app/use-issue'
+import { usePlan } from '_/app/use-plan'
 import { LoadError } from '_/components/load-error'
 import { MarkdownPreview } from '_/components/markdown/preview'
 import { ENTRY_KIND } from '_/core/domain/entry'
@@ -35,18 +35,17 @@ const TargetLink = ({ scope, target }: { readonly scope: Scope; readonly target:
 
 const LastLog = ({ scope }: { readonly scope: Scope }) => {
 	const logs = useEntries(useProjectRef(scope.slug), { kind: ENTRY_KIND.LOG, limit: 1 })
-	const issues = useIssues(useProjectRef(scope.slug))
-	const plans = usePlans(useProjectRef(scope.slug))
+	const entry = logs.status === Status.Ready ? logs.entries.at(0) : undefined
+	const issue = useIssueById(useProjectRef(scope.slug), entry?.issueId ?? '')
+	const plan = usePlan(useProjectRef(scope.slug), entry?.planId)
 
 	if (logs.status === Status.Failed) return <LoadError message={logs.message} />
-
-	const entry = logs.status === Status.Ready ? logs.entries.at(0) : undefined
 	if (entry === undefined) return null
 
 	const target = logTarget(
 		entry,
-		issues.status === Status.Ready ? issues.issues : [],
-		plans.status === Status.Ready ? plans.plans : [],
+		issue.status === Status.Ready ? [issue.issue] : [],
+		plan.status === Status.Ready ? [plan.plan] : [],
 	)
 
 	return (

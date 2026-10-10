@@ -22,6 +22,8 @@ import { ParentLine } from '_/components/record/parent-line'
 import { parentOfPlan } from '_/core/domain/parent-target'
 import { useScope } from '_/routing/use-scope'
 import { useProjectRef } from '_/routing/use-project-ref'
+import type { Issue } from '_/core/domain/issue'
+import { memo } from 'react'
 
 const formatDate = (date: Date): string =>
 	date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
@@ -32,53 +34,83 @@ const statusColor = (status: PlanStatus) => {
 	return status === PLAN_STATUS.DONE ? ('active' as const) : ('neutral' as const)
 }
 
-const PlanBody = ({ plan, project }: { readonly plan: Plan; readonly project: string }) => {
+const PlanHeader = memo(function PlanHeader({
+	plan,
+	project,
+	progress,
+}: {
+	readonly plan: Plan
+	readonly project: string
+	readonly progress: string | undefined
+}) {
+	return (
+		<header className='space-y-3'>
+			<ParentLine project={project} target={parentOfPlan(plan)} />
+			<div className='flex items-start justify-between gap-4'>
+				<Heading className={cn(plan.status === PLAN_STATUS.DONE && 'text-dim line-through')}>{plan.title}</Heading>
+				<ShareSheet target={{ kind: SHARE_KIND.PLAN, id: plan.id, projectId: plan.projectId }} />
+			</div>
+
+			<div className='text-dimmer flex flex-wrap items-center gap-3 text-xs'>
+				<Badge color={statusColor(plan.status)}>{PLAN_STATUS_LABELS[plan.status]}</Badge>
+				<span>Updated {formatDate(plan.updatedAt)}</span>
+				{progress !== undefined && <span>{progress}</span>}
+				{plan.ticketId && <IssueRef project={project} id={plan.ticketId} />}
+				{plan.tags.map(tag => (
+					<Tag key={tag} tag={tag} />
+				))}
+			</div>
+		</header>
+	)
+})
+
+const PlanSteps = memo(function PlanSteps({
+	project,
+	steps,
+}: {
+	readonly project: string
+	readonly steps: readonly Issue[]
+}) {
 	const { client, domain } = useScope()
-	const steps = useIssues(useProjectRef(project), { planId: plan.id })
-	const progress = steps.status === Status.Ready ? progressLabel(stepProgress(steps.issues)) : undefined
+
+	if (steps.length === 0) return null
+
+	return (
+		<section className='space-y-2'>
+			<h2 className='text-base font-medium'>Tickets</h2>
+			<ul className='border-border divide-border divide-y border'>
+				{steps.map(step => (
+					<li key={step.id}>
+						<Link
+							to='/$client/$domain/$slug/tickets/$ticket'
+							params={{ client, domain, slug: project, ticket: step.slug }}
+							data-row
+							className='hover:bg-accent/40 active:bg-accent/60 relative block px-4 py-2.5 transition-colors'
+						>
+							<Flash on={step.updatedAt.getTime()} />
+							<IssueLine issue={step} />
+						</Link>
+					</li>
+				))}
+			</ul>
+		</section>
+	)
+})
+
+const NO_STEPS: readonly Issue[] = []
+
+const PlanBody = ({ plan, project }: { readonly plan: Plan; readonly project: string }) => {
+	const state = useIssues(useProjectRef(project), { planId: plan.id })
+	const steps = state.status === Status.Ready ? state.issues : NO_STEPS
+	const progress = state.status === Status.Ready ? progressLabel(stepProgress(steps)) : undefined
 
 	return (
 		<article className='space-y-8'>
-			<header className='space-y-3'>
-				<ParentLine project={project} target={parentOfPlan(plan)} />
-				<div className='flex items-start justify-between gap-4'>
-					<Heading className={cn(plan.status === PLAN_STATUS.DONE && 'text-dim line-through')}>{plan.title}</Heading>
-					<ShareSheet target={{ kind: SHARE_KIND.PLAN, id: plan.id, projectId: plan.projectId }} />
-				</div>
-
-				<div className='text-dimmer flex flex-wrap items-center gap-3 text-xs'>
-					<Badge color={statusColor(plan.status)}>{PLAN_STATUS_LABELS[plan.status]}</Badge>
-					<span>Updated {formatDate(plan.updatedAt)}</span>
-					{progress !== undefined && <span>{progress}</span>}
-					{plan.ticketId && <IssueRef project={project} id={plan.ticketId} />}
-					{plan.tags.map(tag => (
-						<Tag key={tag} tag={tag} />
-					))}
-				</div>
-			</header>
+			<PlanHeader plan={plan} project={project} progress={progress} />
 
 			{plan.goal ? <Markdown>{plan.goal}</Markdown> : <p className='text-dim text-sm'>This plan has no goal yet.</p>}
 
-			{steps.status === Status.Ready && steps.issues.length > 0 && (
-				<section className='space-y-2'>
-					<h2 className='text-base font-medium'>Tickets</h2>
-					<ul className='border-border divide-border divide-y border'>
-						{steps.issues.map(step => (
-							<li key={step.id}>
-								<Link
-									to='/$client/$domain/$slug/tickets/$ticket'
-									params={{ client, domain, slug: project, ticket: step.slug }}
-									data-row
-									className='hover:bg-accent/40 active:bg-accent/60 relative block px-4 py-2.5 transition-colors'
-								>
-									<Flash on={step.updatedAt.getTime()} />
-									<IssueLine issue={step} />
-								</Link>
-							</li>
-						))}
-					</ul>
-				</section>
-			)}
+			<PlanSteps project={project} steps={steps} />
 
 			<WorkLog project={project} planId={plan.id} />
 		</article>
@@ -107,7 +139,7 @@ const PlanDetail = () => {
 		return <LoadError message={state.message} />
 	}
 
-	return <PlanBody plan={state.plan} project={slug} />
+	return <PlanBody key={state.plan.id} plan={state.plan} project={slug} />
 }
 
 export { PlanBody, PlanDetail }

@@ -6,7 +6,7 @@ import { Tag } from '_/components/issue/tag'
 import { Heading } from '@thom/ui/heading'
 import { Markdown } from '_/components/markdown'
 import { useEntry } from '_/app/use-entry'
-import { useIssues } from '_/app/use-issues'
+import { useIssueById } from '_/app/use-issue'
 import type { Entry } from '_/core/domain/entry'
 import { ENTRY_KIND_LABELS } from '_/pages/journal/kind-labels'
 import { useScope } from '_/routing/use-scope'
@@ -20,11 +20,8 @@ const formatDate = (date: Date): string =>
 
 const EntryBody = ({ project, entry }: { readonly project: string; readonly entry: Entry }) => {
 	const { client, domain } = useScope()
-	const tickets = useIssues(useProjectRef(project), {})
-	const ticket =
-		entry.issueId !== undefined && tickets.status === Status.Ready
-			? tickets.issues.find(candidate => candidate.id === entry.issueId)
-			: undefined
+	const linked = useIssueById(useProjectRef(project), entry.issueId ?? '')
+	const ticket = linked.status === Status.Ready ? linked.issue : undefined
 
 	return (
 		<article className='space-y-8'>
@@ -99,7 +96,7 @@ const JournalEntryDetail = () => {
 		return <LoadError message={state.message} />
 	}
 
-	return <EntryBody project={slug} entry={state.entry} />
+	return <EntryBody key={state.entry.id} project={slug} entry={state.entry} />
 }
 
 export { JournalEntryDetail }
