@@ -1,24 +1,24 @@
-import { z } from '_/lib/zod'
-import { sortExpr } from './sort'
-import { projectId as toProjectId, userId as toUserId } from '_/core/domain/project'
-import { planId as toPlanId } from '_/core/domain/plan'
+import { filterFor } from '@thom/pb/filter-builder'
+import { withBlocked } from '_/core/domain/blocked'
+import { countByParent } from '_/core/domain/child-count'
+import { entryId as toEntryId } from '_/core/domain/entry'
 import type { Issue, IssueKind, IssueStatus, Priority, Size, WayfinderType } from '_/core/domain/issue'
 import { isSize, issueId as toIssueId } from '_/core/domain/issue'
-import { withBlocked } from '_/core/domain/blocked'
 import { inScope } from '_/core/domain/issue-scope'
-import { entryId as toEntryId } from '_/core/domain/entry'
+import { planId as toPlanId } from '_/core/domain/plan'
+import { projectId as toProjectId, userId as toUserId } from '_/core/domain/project'
 import type { IssueFilter, IssuesPort } from '_/core/ports/issues'
 import { err, ok, type Result } from '_/lib/result'
 import { tryCatch } from '_/lib/try-catch'
+import { z } from '_/lib/zod'
 import { Collections, type JournIssuesResponse } from '_/pocketbase-types'
 import { getPocketBaseClient } from './client'
-import { keyed } from './request-key'
-import { countByParent } from '_/core/domain/child-count'
 import { countRows } from './count-rows'
-import { filterFor } from '@thom/pb/filter-builder'
-import { projectClauses } from './project-clauses'
 import { paginate } from './paginate'
+import { projectClauses } from './project-clauses'
 import { linksOf, tagsByTarget } from './relations'
+import { keyed } from './request-key'
+import { sortExpr } from './sort'
 
 type IssueRecord = JournIssuesResponse<string[]>
 
@@ -298,9 +298,7 @@ const createIssuesAdapter = (): IssuesPort => {
 		},
 
 		remove: async (id): Promise<Result<void>> => {
-			const { error } = await tryCatch(
-				client.send(`/api/folio/issues/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-			)
+			const { error } = await tryCatch(client.send(`/api/folio/issues/${encodeURIComponent(id)}`, { method: 'DELETE' }))
 
 			return error ? err(new Error(`Could not delete the issue: ${error.message}`, { cause: error })) : ok(undefined)
 		},
