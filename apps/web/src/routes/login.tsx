@@ -1,9 +1,11 @@
-import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router';
-import { Button } from '@thom/ui/button';
-import { Input } from '@thom/ui/input';
-import { useSession, useSignIn } from '_/app/use-session';
-import type { AuthError } from '_/core/ports/auth';
-import { useEffect, useState } from 'react';
+import { Topographic } from '@journ/reckoner/topographic'
+import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
+import { Button } from '@thom/ui/button'
+import { Input } from '@thom/ui/input'
+import { useSession, useSignIn } from '_/app/use-session'
+import { useTheme } from '_/app/use-theme'
+import type { AuthError } from '_/core/ports/auth'
+import { useEffect, useState } from 'react'
 
 const messageFor = (error: AuthError): string => {
 	switch (error.kind) {
@@ -23,6 +25,7 @@ const Login = () => {
 	const navigate = useNavigate()
 	const signIn = useSignIn()
 	const session = useSession()
+	const { appearance } = useTheme()
 	const [error, setError] = useState<string>()
 	const [isSubmitting, setSubmitting] = useState(false)
 
@@ -54,11 +57,13 @@ const Login = () => {
 
 	return (
 		<main className='relative flex min-h-dvh w-full'>
-			<div className='border-border bg-card hidden w-1/2 flex-col justify-between border-r p-12 lg:flex'>
-				<span className='font-serif text-lg'>folio</span>
-				<p className='max-w-sm font-serif text-2xl leading-snug text-balance'>
-					“Not all those who wander are lost.”
-				</p>
+			<div className='border-border bg-card relative hidden w-1/2 overflow-hidden border-r lg:block'>
+				<Topographic appearance={appearance} className='absolute inset-0 size-full opacity-15' />
+
+				<div className='pointer-events-none relative flex h-full flex-col justify-between p-12'>
+					<span className='font-serif text-lg'>folio</span>
+					<p className='max-w-sm font-serif text-2xl leading-snug text-balance'>“Not all those who wander are lost.”</p>
+				</div>
 			</div>
 
 			<div className='flex w-full flex-col items-center justify-center p-8 lg:w-1/2 lg:p-12'>
