@@ -178,7 +178,7 @@ func docUpdateCommand() *cobra.Command {
 	cmd.Flags().StringVar(&title, "title", "", "new title")
 	cmd.Flags().StringVar(&slug, "slug", "", "new slug")
 	cmd.Flags().StringVar(&ticket, "ticket", "", "move under this ticket")
-	cmd.Flags().StringVar(&body, "body", "", "replace the body, or - for stdin")
+	cmd.Flags().StringVar(&body, "body", "", "replace the markdown body, or - for stdin")
 	cmd.Flags().StringVar(&tags, "tags", "", "replace the tags; "+tagHelp())
 	registerTagCompletion(cmd)
 

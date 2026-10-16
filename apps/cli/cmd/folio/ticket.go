@@ -250,7 +250,7 @@ func ticketCreateCommand() *cobra.Command {
 	}
 
 	cmd.Flags().StringVar(&slug, "slug", "", "defaults to a slug derived from the title")
-	cmd.Flags().StringVar(&body, "body", "", "what the ticket is about; - reads stdin")
+	cmd.Flags().StringVar(&body, "body", "", "what the ticket is about, in markdown; - reads stdin")
 	cmd.Flags().StringVar(&status, "status", "", "defaults to open")
 	cmd.Flags().StringVar(&priority, "priority", "", "low, medium or high; defaults to medium")
 	cmd.Flags().StringVar(&size, "size", "", "effort: 1, 2, 3, 5 or 8")
@@ -332,7 +332,7 @@ func ticketUpdateCommand() *cobra.Command {
 
 	cmd.Flags().StringVar(&slug, "slug", "", "new slug")
 	cmd.Flags().StringVar(&title, "title", "", "new title")
-	cmd.Flags().StringVar(&body, "body", "", "new body; - reads stdin")
+	cmd.Flags().StringVar(&body, "body", "", "new markdown body; - reads stdin")
 	cmd.Flags().StringVar(&status, "status", "", "open, in_progress, blocked, pending, done or cancelled")
 	cmd.Flags().StringVar(&priority, "priority", "", "low, medium or high")
 	cmd.Flags().StringVar(&size, "size", "", "effort: 1, 2, 3, 5 or 8")
@@ -400,7 +400,7 @@ out of scope instead of marking it done.
 		},
 	}
 
-	cmd.Flags().StringVar(&detail, "detail", "", "the reasoning behind the answer; - reads stdin")
+	cmd.Flags().StringVar(&detail, "detail", "", "the reasoning behind the answer, in markdown; - reads stdin")
 	cmd.Flags().BoolVar(&cancel, "cancel", false, "close as cancelled: ruled out of scope")
 
 	return cmd
