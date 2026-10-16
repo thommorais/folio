@@ -334,6 +334,14 @@ and docs.
 Every body you write (handoff, work log, resolution, journal) is read by a later
 agent, and the web app shows it to people. Write it terse: one fact per line.
 
+Write every body in markdown: ticket bodies, work logs, journal entries, docs,
+kb notes, `--detail` on a resolve and `--section` on an append. The web app
+renders it, and plain text loses its structure there. Use `##` headings to
+split sections, `-` lists for facts and steps, backticks for a command, path,
+flag or identifier, a fenced block with its language for anything longer than
+one line of code or output, and `[text](url)` for links. A one-line work log
+needs no markup beyond backticks.
+
 Use ids or slugs when you talk to the CLI and titles when you talk to people.
 Prefer the id you hold; use the slug when that is what the user gave you, or
 when you hand the user a command to run, since a slug is what they can read and

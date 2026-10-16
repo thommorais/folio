@@ -194,7 +194,7 @@ func knowledgeUpdateCommand() *cobra.Command {
 
 	cmd.Flags().StringVar(&title, "title", "", "new title")
 	cmd.Flags().StringVar(&slug, "slug", "", "new slug")
-	cmd.Flags().StringVar(&body, "body", "", "replace the body, or - for stdin")
+	cmd.Flags().StringVar(&body, "body", "", "replace the markdown body, or - for stdin")
 	cmd.Flags().StringVar(&project, "project", "", "file it under this project")
 	cmd.Flags().StringVar(&tags, "tags", "", "replace the tags; free-form, comma separated")
 	fields.bind(cmd, "replace the ")

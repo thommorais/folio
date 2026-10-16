@@ -17,6 +17,7 @@ import { ISSUE_STATUSES, PRIORITIES } from '_/core/domain/issue'
 import { PLAN_STATUSES } from '_/core/domain/plan'
 import {
 	ENTRY_SORT_FIELDS,
+	LOG_SORT_FIELDS,
 	PLAN_SORT_FIELDS,
 	TICKET_SORT_FIELDS,
 	SORT_DIRECTION,
@@ -28,6 +29,7 @@ const LIST = {
 	TICKETS: '/_authenticated/$client/$domain/$slug/tickets/',
 	PLANS: '/_authenticated/$client/$domain/$slug/plans/',
 	JOURNAL: '/_authenticated/$client/$domain/$slug/journal/',
+	LOGS: '/_authenticated/$client/$domain/$slug/logs/',
 	KNOWLEDGE: '/_authenticated/knowledge/',
 } as const
 
@@ -79,6 +81,13 @@ const journalFilters = {
 	sort: parseAsSort(ENTRY_SORT_FIELDS),
 }
 
+const logsFilters = {
+	ticket: parseAsString,
+	plan: parseAsString,
+	q: parseAsString,
+	sort: parseAsSort(LOG_SORT_FIELDS),
+}
+
 const knowledgeFilters = {
 	q: parseAsString,
 }
@@ -121,6 +130,7 @@ const PARSERS: Record<string, ParserMap> = {
 	[LIST.TICKETS]: ticketsFilters,
 	[LIST.PLANS]: plansFilters,
 	[LIST.JOURNAL]: journalFilters,
+	[LIST.LOGS]: logsFilters,
 }
 
 const isRememberedList = (list: string): boolean => list in PARSERS
@@ -162,6 +172,7 @@ export {
 	journalFilters,
 	knowledgeFilters,
 	LIST,
+	logsFilters,
 	plansFilters,
 	rememberFilters,
 	restoreFilters,

@@ -111,7 +111,7 @@ func workLogWriteCommand() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "write <body>",
-		Short: "Add an entry, with - to read from stdin",
+		Short: "Add a markdown entry, with - to read from stdin",
 		Example: `  folio worklog write "Mapbox rejects feature-state in a filter" --ticket $ID
   folio worklog write - --plan $ID <<'EOF'
   Longer note from stdin.
@@ -165,7 +165,7 @@ func workLogWriteCommand() *cobra.Command {
 	}
 
 	target.register(cmd)
-	cmd.Flags().StringVar(&body, "body", "", "entry body, or - to read stdin")
+	cmd.Flags().StringVar(&body, "body", "", "markdown body, or - to read stdin")
 
 	return cmd
 }

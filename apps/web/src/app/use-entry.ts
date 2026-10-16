@@ -24,4 +24,21 @@ const useEntry = (ref: string, slug: string): EntryState => {
 	return state.status === Status.Ready ? { status: Status.Ready, entry: state.data } : state
 }
 
-export { useEntry }
+const useEntryById = (ref: string, id: string): EntryState => {
+	const { entries, live } = useContainer()
+
+	const state = useLiveRecord<Entry>({
+		load: () => entries.getById(ref, id),
+		live: {
+			source: live.entries.source,
+			options: recordId => live.entries.options({ project: ref, filter: { id: recordId } }),
+		},
+		reload: recordId => entries.getById(ref, recordId),
+		deps: [ref, id],
+		skip: !id,
+	})
+
+	return state.status === Status.Ready ? { status: Status.Ready, entry: state.data } : state
+}
+
+export { useEntry, useEntryById }

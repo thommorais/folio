@@ -16,7 +16,8 @@ const ISSUE_SORT_FIELDS = ['position', 'title', 'status', 'priority', 'size', 'c
 const ENTRY_SORT_FIELDS = ['title', 'slug', 'created', 'updated'] as const
 const PLAN_SORT_FIELDS = ['title', 'status', 'created', 'updated'] as const
 const TICKET_SORT_FIELDS = ['title', 'status', 'priority', 'created', 'updated'] as const
-const LOG_SORT_FIELDS = ['title', 'created', 'updated'] as const
+// Logs carry neither a title nor a slug, so only the dates sort them.
+const LOG_SORT_FIELDS = ['created', 'updated'] as const
 const DOC_SORT_FIELDS = ['title', 'slug', 'created', 'updated'] as const
 
 type IssueSortField = (typeof ISSUE_SORT_FIELDS)[number]
