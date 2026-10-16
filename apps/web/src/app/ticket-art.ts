@@ -1,24 +1,26 @@
-import { create } from '@thom/pb/store'
-import { type Art, artOf, type Complexity } from '_/core/domain/complexity'
+import { create } from '@journ/reckoner/store'
+import { type Art, artOf, type Complexity, IDLE_ART } from '_/core/domain/complexity'
 import type { IssueId } from '_/core/domain/issue'
 
-type TicketArtState = Complexity & {
-	readonly ticket: IssueId | undefined
+/** Feeds the chaotic circles canvas directly, so ticket changes redraw it without rendering React. */
+const ticketArt = create<Art>({ ...IDLE_ART })
+
+let shown: IssueId | undefined
+
+const showTicketArt = (ticket: IssueId, complexity: Complexity): void => {
+	shown = ticket
+	ticketArt.assign(artOf(complexity))
 }
 
-const IDLE: TicketArtState = { ticket: undefined, complexity: 0, childComplexity: 0, childCount: 0 }
-
-const store = create<TicketArtState>(IDLE)
-
-const showTicketArt = (ticket: IssueId, complexity: Complexity): void => store.assign({ ticket, ...complexity })
-
 const clearTicketArt = (ticket: IssueId): void => {
-	if (store.getState().ticket === ticket) store.assign(IDLE)
+	if (shown !== ticket) return
+	shown = undefined
+	ticketArt.assign(IDLE_ART)
 }
 
 const useTicketArt = (): Art => {
-	const { ticket, complexity, childComplexity, childCount } = store()
-	return artOf(ticket === undefined ? undefined : { complexity, childComplexity, childCount })
+	const { circles, noise } = ticketArt()
+	return { circles, noise }
 }
 
-export { clearTicketArt, showTicketArt, useTicketArt }
+export { clearTicketArt, showTicketArt, ticketArt, useTicketArt }

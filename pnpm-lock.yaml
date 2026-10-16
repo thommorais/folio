@@ -269,8 +269,8 @@ importers:
   apps/web:
     dependencies:
       '@journ/reckoner':
-        specifier: ^0.2.1
-        version: 0.2.1(react@19.3.0)
+        specifier: ^0.2.3
+        version: 0.2.3(react@19.3.0)
       '@number-flow/react':
         specifier: ^0.6.2
         version: 0.6.2(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -1790,8 +1790,8 @@ packages:
     peerDependencies:
       react: ^19.2.0
 
-  '@journ/reckoner@0.2.1':
-    resolution: {integrity: sha512-3uZrB1p/hqqVLz0zUATMZHmaL2RPjjTVc0OwwVms7sD4+x8zhCcqc9Oi1rs9K6Kp9oJqkFs+T9m8ajVHzxF3tQ==}
+  '@journ/reckoner@0.2.3':
+    resolution: {integrity: sha512-60kqLgz4IEVYTeXJuvuKRl64CSQRld1OCxxS9yN9LHP8KIl+yKBfA/JJ7XC4g5l51bUmgZPhfiUB6ziLYtL2Ag==}
     peerDependencies:
       react: ^19.0.0
 
@@ -7313,7 +7313,7 @@ snapshots:
       '@journ/fitter-happier': 0.3.1
       react: 19.3.0
 
-  '@journ/reckoner@0.2.1(react@19.3.0)':
+  '@journ/reckoner@0.2.3(react@19.3.0)':
     dependencies:
       '@journ/fitter-happier': 0.3.1
       '@journ/lift': 0.3.1(react@19.3.0)
