@@ -1,6 +1,4 @@
 import { Link } from '@tanstack/react-router'
-import { Card, CardHeader } from '@thom/ui/card'
-import { StaggerItem } from '_/components/motion/stagger'
 import { entities, type Entity } from '_/app/counts'
 
 const labels: Record<Entity, string> = {
@@ -21,18 +19,20 @@ type Props = {
 	readonly slug: string
 }
 
+// Tabs rather than cards, so the nav no longer reads as one more row of the
+// work page's stat cards.
 const ProjectNav = ({ client, domain, slug }: Props) => (
-	<nav aria-label='Project' className='grid grid-cols-3 gap-2 sm:gap-4'>
-		{entities.map((entity, index) => (
-			<StaggerItem key={entity} index={index}>
-				<Link to={routes[entity]} params={{ client, domain, slug }} className='block'>
-					<Card interactive>
-						<CardHeader className='p-3 sm:p-4'>
-							<span className='truncate text-sm'>{labels[entity]}</span>
-						</CardHeader>
-					</Card>
-				</Link>
-			</StaggerItem>
+	<nav aria-label='Project' className='border-border flex gap-6 border-b'>
+		{entities.map(entity => (
+			<Link
+				key={entity}
+				to={routes[entity]}
+				params={{ client, domain, slug }}
+				className='text-dim hover:text-foreground -mb-px border-b border-transparent pb-2 text-sm transition-colors'
+				activeProps={{ className: 'text-foreground border-foreground', 'aria-current': 'page' }}
+			>
+				{labels[entity]}
+			</Link>
 		))}
 	</nav>
 )
