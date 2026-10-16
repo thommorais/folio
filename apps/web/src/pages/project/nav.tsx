@@ -5,12 +5,14 @@ const labels: Record<Entity, string> = {
 	tickets: 'Tickets',
 	plans: 'Plans',
 	journal: 'Journal',
+	logs: 'Logs',
 }
 
 const routes: Record<Entity, string> = {
 	tickets: '/$client/$domain/$slug/tickets',
 	plans: '/$client/$domain/$slug/plans',
 	journal: '/$client/$domain/$slug/journal',
+	logs: '/$client/$domain/$slug/logs',
 }
 
 type Props = {

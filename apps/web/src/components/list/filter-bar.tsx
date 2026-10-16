@@ -22,6 +22,7 @@ const FILTER_KEY = {
 	KINDS: 'kinds',
 	TYPES: 'types',
 	TICKET: 'ticket',
+	PLAN: 'plan',
 	ARCHIVED: 'archived',
 } as const
 

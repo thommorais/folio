@@ -1,4 +1,4 @@
-const entities = ['tickets', 'plans', 'journal'] as const
+const entities = ['tickets', 'plans', 'journal', 'logs'] as const
 
 type Entity = (typeof entities)[number]
 
