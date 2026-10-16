@@ -2,6 +2,7 @@ import { useParams } from '@tanstack/react-router'
 import { useScope } from '_/routing/use-scope'
 import { Handoffs } from './handoffs'
 import { LastLog } from './last-log'
+import { Summary } from './summary'
 
 const Work = () => {
 	const { slug } = useParams({ from: '/_authenticated/$client/$domain/$slug/work' })
@@ -11,6 +12,8 @@ const Work = () => {
 
 	return (
 		<div className='space-y-4'>
+			<Summary slug={slug} />
+
 			<LastLog scope={scope} />
 
 			<Handoffs scope={scope} />
