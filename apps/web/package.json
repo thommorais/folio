@@ -17,7 +17,7 @@
 		"clean": "rm -rf dist node_modules"
 	},
 	"dependencies": {
-		"@journ/reckoner": "^0.2.3",
+		"@journ/reckoner": "^0.2.4",
 		"@number-flow/react": "^0.6.2",
 		"@radix-ui/react-slot": "^1.2.4",
 		"@tanstack/react-router": "^1.170.32",
