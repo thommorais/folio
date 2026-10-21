@@ -29,6 +29,7 @@ type App struct {
 	spawn   func(func())
 	visit   int
 	route   route
+	tickets map[string]*ticketsState
 }
 
 const themePreference = "theme"

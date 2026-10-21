@@ -98,7 +98,7 @@ func (r *linkRenderer) Refresh() {
 	r.icon.Name, r.icon.Color = r.link.Icon, c
 	r.icon.Hidden = r.link.Icon == ""
 	r.icon.Refresh()
-	r.underline.color(withAlpha(Color(ColorDim), 0.3), r.link.Underline)
+	r.underline.color(WithAlpha(Color(ColorDim), 0.3), r.link.Underline)
 }
 
 func (r *linkRenderer) Objects() []fyne.CanvasObject {
@@ -187,8 +187,7 @@ func NewInfoCard(title, description, meta string, trailing fyne.CanvasObject, on
 	if trailing != nil {
 		head = append(head, container.NewCenter(trailing))
 	}
-	descr := NewText(description, TextBody)
-	descr.Color = ColorDimmer
+	descr := NewParagraph(description, ColorDimmer)
 	metaText := NewText(meta, TextSmall)
 	metaText.Color = ColorDimmer
 
@@ -321,7 +320,7 @@ func (r *chipRenderer) MinSize() fyne.Size { return r.row.MinSize() }
 func (r *chipRenderer) Refresh() {
 	r.bg.FillColor = Color(ColorAccent)
 	if r.chip.hovered {
-		r.bg.FillColor = withAlpha(Color(ColorAccent), 0.6)
+		r.bg.FillColor = WithAlpha(Color(ColorAccent), 0.6)
 	}
 	r.bg.Refresh()
 	r.icon.Name = IconCopy
@@ -346,14 +345,24 @@ func NewLoadError(message string, onRetry func()) fyne.CanvasObject {
 type MenuItem struct {
 	widget.BaseWidget
 	hoverable
-	Text     string
-	OnTapped func()
+	Text      string
+	Checkable bool
+	Checked   bool
+	Trailing  string
+	Muted     bool
+	OnTapped  func()
 }
 
 func NewMenuItem(text string, onTapped func()) *MenuItem {
 	m := &MenuItem{Text: text, OnTapped: onTapped}
 	m.refresh = m.Refresh
 	m.ExtendBaseWidget(m)
+	return m
+}
+
+func NewCheckItem(text string, checked bool, onTapped func()) *MenuItem {
+	m := NewMenuItem(text, onTapped)
+	m.Checkable, m.Checked = true, checked
 	return m
 }
 
@@ -366,18 +375,26 @@ func (m *MenuItem) Tapped(*fyne.PointEvent) {
 }
 
 func (m *MenuItem) CreateRenderer() fyne.WidgetRenderer {
-	text := NewText(m.Text, TextSmall)
-	text.Color = theme.ColorNameForeground
+	text := NewTruncatedText(m.Text, TextSmall)
+	check := NewIcon(IconCheck)
+	check.Side = 12
+	trailing := NewText(m.Trailing, TextSmall)
 	bg := canvas.NewRectangle(color.Transparent)
-	r := &menuItemRenderer{item: m, bg: bg, row: Inset(Symmetric(6, 12), text)}
+	lead := Fixed(16, 0, check)
+	r := &menuItemRenderer{item: m, bg: bg, text: text, check: check, lead: lead, trailing: trailing,
+		row: Inset(Symmetric(6, 8), FillRow(SpaceSmall, 1, lead, text, trailing))}
 	r.Refresh()
 	return r
 }
 
 type menuItemRenderer struct {
-	item *MenuItem
-	bg   *canvas.Rectangle
-	row  *fyne.Container
+	item     *MenuItem
+	bg       *canvas.Rectangle
+	text     *Text
+	check    *Icon
+	lead     *fyne.Container
+	trailing *Text
+	row      *fyne.Container
 }
 
 func (r *menuItemRenderer) Layout(size fyne.Size) {
@@ -393,6 +410,18 @@ func (r *menuItemRenderer) Refresh() {
 		r.bg.FillColor = Color(ColorAccent)
 	}
 	r.bg.Refresh()
+	r.text.Text = r.item.Text
+	r.text.Color = theme.ColorNameForeground
+	if r.item.Muted {
+		r.text.Color = ColorDim
+	}
+	r.text.Refresh()
+	r.lead.Hidden = !r.item.Checkable
+	r.check.Hidden = !r.item.Checked
+	r.check.Refresh()
+	r.trailing.Text = r.item.Trailing
+	r.trailing.Hidden = r.item.Trailing == ""
+	r.trailing.Refresh()
 	r.row.Refresh()
 }
 
@@ -400,18 +429,33 @@ func (r *menuItemRenderer) Objects() []fyne.CanvasObject { return []fyne.CanvasO
 func (r *menuItemRenderer) Destroy()                     {}
 
 type Menu struct {
-	popup *widget.PopUp
+	popup  *widget.PopUp
+	items  *fyne.Container
+	width  float32
+	anchor fyne.CanvasObject
 }
 
 func ShowMenu(c fyne.Canvas, anchor fyne.CanvasObject, width float32, items ...fyne.CanvasObject) *Menu {
-	panel := NewSurface(ColorPopover, Fixed(width, 0, Inset(Symmetric(SpaceXSmall, 0), Column(SpaceXSmall, items...))))
+	list := Column(SpaceXSmall, items...)
+	panel := NewSurface(ColorPopover, Fixed(width, 0, Inset(Uniform(SpaceXSmall), list)))
 	panel.Stroke = ColorBorder
-	popup := widget.NewPopUp(container.NewThemeOverride(panel, flatPopupTheme{}), c)
+	m := &Menu{items: list, width: width, anchor: anchor}
+	m.popup = widget.NewPopUp(container.NewThemeOverride(panel, flatPopupTheme{}), c)
+	m.place()
+	return m
+}
 
-	pos := fyne.CurrentApp().Driver().AbsolutePositionForObject(anchor)
-	size := popup.MinSize()
-	popup.ShowAtPosition(fyne.NewPos(pos.X+anchor.Size().Width-size.Width, pos.Y+anchor.Size().Height+SpaceXSmall))
-	return &Menu{popup: popup}
+func (m *Menu) place() {
+	pos := fyne.CurrentApp().Driver().AbsolutePositionForObject(m.anchor)
+	size := m.popup.MinSize()
+	m.popup.ShowAtPosition(fyne.NewPos(pos.X+m.anchor.Size().Width-size.Width, pos.Y+m.anchor.Size().Height+SpaceXSmall))
+}
+
+func (m *Menu) SetItems(items ...fyne.CanvasObject) {
+	m.items.Objects = items
+	m.items.Refresh()
+	m.popup.Resize(m.popup.MinSize())
+	m.place()
 }
 
 func (m *Menu) Hide() { m.popup.Hide() }

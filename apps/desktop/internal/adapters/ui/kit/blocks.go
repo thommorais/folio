@@ -139,26 +139,59 @@ func NewBox(content fyne.CanvasObject, padding Insets) fyne.CanvasObject {
 	return box
 }
 
-func ClampLines(text string, lines int) string {
-	all := strings.Split(strings.TrimSpace(text), "\n")
-	kept := make([]string, 0, lines)
-	for _, line := range all {
-		if strings.TrimSpace(line) == "" && len(kept) == 0 {
-			continue
-		}
-		kept = append(kept, line)
-		if len(kept) == lines {
-			break
-		}
-	}
-	return strings.Join(kept, "\n")
+type Chip struct {
+	widget.BaseWidget
+	hoverable
+	Label    string
+	OnRemove func()
 }
 
-func NewMarkdown(text string, maxLines int) fyne.CanvasObject {
-	if maxLines > 0 {
-		text = ClampLines(text, maxLines)
-	}
-	rt := widget.NewRichTextFromMarkdown(text)
-	rt.Wrapping = fyne.TextWrapWord
-	return container.NewThemeOverride(rt, flatPopupTheme{})
+func NewChip(label string, onRemove func()) *Chip {
+	c := &Chip{Label: label, OnRemove: onRemove}
+	c.refresh = c.Refresh
+	c.ExtendBaseWidget(c)
+	return c
 }
+
+func (c *Chip) Cursor() desktop.Cursor { return desktop.PointerCursor }
+
+func (c *Chip) Tapped(*fyne.PointEvent) {
+	if c.OnRemove != nil {
+		c.OnRemove()
+	}
+}
+
+func (c *Chip) CreateRenderer() fyne.WidgetRenderer {
+	icon := NewIcon(IconListClear)
+	icon.Color = ColorDim
+	label := NewText(c.Label, TextDim)
+	r := &filterChipRenderer{chip: c, bg: canvas.NewRectangle(color.Transparent), icon: icon, row: Inset(Symmetric(0, SpaceSmall), Row(4, icon, label))}
+	r.Refresh()
+	return r
+}
+
+type filterChipRenderer struct {
+	chip *Chip
+	bg   *canvas.Rectangle
+	icon *Icon
+	row  *fyne.Container
+}
+
+func (r *filterChipRenderer) Layout(size fyne.Size) {
+	r.bg.Resize(size)
+	r.row.Resize(size)
+}
+
+func (r *filterChipRenderer) MinSize() fyne.Size {
+	return fyne.NewSize(r.row.MinSize().Width, SizeControl)
+}
+
+func (r *filterChipRenderer) Refresh() {
+	r.bg.FillColor = Color(ColorSecondary)
+	r.bg.Refresh()
+	r.icon.Hidden = !r.chip.hovered
+	r.row.Refresh()
+}
+
+func (r *filterChipRenderer) Objects() []fyne.CanvasObject { return []fyne.CanvasObject{r.bg, r.row} }
+func (r *filterChipRenderer) Destroy()                     {}

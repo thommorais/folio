@@ -167,7 +167,7 @@ func hex(v uint32) color.NRGBA {
 	return color.NRGBA{R: uint8(v >> 16), G: uint8(v >> 8), B: uint8(v), A: 0xFF}
 }
 
-func withAlpha(c color.Color, alpha float64) color.NRGBA {
+func WithAlpha(c color.Color, alpha float64) color.NRGBA {
 	n := color.NRGBAModel.Convert(c).(color.NRGBA)
 	n.A = uint8(math.Round(float64(n.A) * alpha))
 	return n

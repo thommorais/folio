@@ -112,12 +112,6 @@ func TestColumnsBySpan(t *testing.T) {
 	}
 }
 
-func TestClampLines(t *testing.T) {
-	if got := ClampLines("\n\nfirst\nsecond\nthird\nfourth", 3); got != "first\nsecond\nthird" {
-		t.Fatalf("got %q", got)
-	}
-}
-
 func TestFillRowGivesRemainderToOneChild(t *testing.T) {
 	a, b, c := box(10, 10), box(20, 10), box(30, 6)
 	row := FillRow(4, 1, a, b, c)

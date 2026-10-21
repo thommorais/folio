@@ -24,7 +24,7 @@ func TestHSLMatchesCSS(t *testing.T) {
 }
 
 func TestWithAlpha(t *testing.T) {
-	got := withAlpha(color.NRGBA{10, 20, 30, 255}, 0.5)
+	got := WithAlpha(color.NRGBA{10, 20, 30, 255}, 0.5)
 	if got != (color.NRGBA{10, 20, 30, 128}) {
 		t.Fatalf("got %v", got)
 	}

@@ -3,6 +3,7 @@ package kit
 import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 )
@@ -73,6 +74,13 @@ func NewTruncatedText(text string, variant TextVariant) *Text {
 	t := NewText(text, variant)
 	t.Truncate = true
 	return t
+}
+
+func (t *Text) FullWidth() float32 {
+	style, size, _, font := t.style()
+	probe := canvas.NewText(t.Text, nil)
+	probe.TextStyle, probe.TextSize, probe.FontSource = style, size, font
+	return probe.MinSize().Width
 }
 
 func (t *Text) SetText(text string) {
@@ -156,3 +164,12 @@ func (r *textRenderer) Refresh() {
 
 func (r *textRenderer) Objects() []fyne.CanvasObject { return []fyne.CanvasObject{r.label} }
 func (r *textRenderer) Destroy()                     {}
+
+func NewParagraph(text string, color fyne.ThemeColorName) fyne.CanvasObject {
+	rt := widget.NewRichText(&widget.TextSegment{
+		Text:  text,
+		Style: widget.RichTextStyle{ColorName: color, SizeName: theme.SizeNameText, Inline: true},
+	})
+	rt.Wrapping = fyne.TextWrapWord
+	return container.NewThemeOverride(rt, flatPopupTheme{})
+}

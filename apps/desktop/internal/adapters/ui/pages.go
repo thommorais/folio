@@ -18,10 +18,13 @@ type route struct {
 	client  string
 	domain  string
 	project string
+	section string
 }
 
 func (r route) page(a *App) (fyne.CanvasObject, func()) {
 	switch {
+	case r.project != "" && r.section == sectionTickets:
+		return ticketsPage(a, r), nil
 	case r.project != "":
 		return projectPage(a, r), nil
 	case r.client != "" && r.domain != "":
@@ -89,7 +92,7 @@ func pageTitle(title, descr string) fyne.CanvasObject {
 	if descr == "" {
 		return heading
 	}
-	return kit.Column(kit.SpaceXSmall, heading, kit.NewText(descr, kit.TextDim))
+	return kit.Column(kit.SpaceXSmall, heading, kit.NewParagraph(descr, kit.ColorDim))
 }
 
 func gone(title, back string, onBack func()) fyne.CanvasObject {

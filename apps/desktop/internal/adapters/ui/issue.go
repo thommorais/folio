@@ -177,21 +177,54 @@ func shortDate(t interface{ Format(string) string }) string {
 	return t.Format("Jan 2")
 }
 
+type lineOptions struct {
+	muted      bool
+	hideTags   bool
+	titleBadge fyne.CanvasObject
+	extra      []fyne.CanvasObject
+}
+
 func issueLine(issue domain.Issue, extra ...fyne.CanvasObject) fyne.CanvasObject {
-	muted := issue.Status.Terminal()
+	return issueLineWith(issue, lineOptions{muted: issue.Status.Terminal(), extra: extra})
+}
+
+func issueLineWith(issue domain.Issue, o lineOptions) fyne.CanvasObject {
 	title := kit.NewTruncatedText(issue.Title, kit.TextBody)
-	if muted {
+	if o.muted {
 		title.Color = kit.ColorDim
 	}
 	date := kit.NewText(shortDate(issue.UpdatedAt), kit.TextSmall)
 	date.Color = kit.ColorDimmer
 	date.Alignment = fyne.TextAlignTrailing
 
-	parts := []fyne.CanvasObject{priorityGlyph(issue.Priority, muted), statusGlyph(issue.Status), title}
-	parts = append(parts, tagBadges(issue.Tags)...)
-	for _, e := range extra {
+	var titleCell fyne.CanvasObject = title
+	if o.titleBadge != nil {
+		titleCell = container.New(&titleLayout{title: title}, title, container.NewCenter(o.titleBadge))
+	}
+
+	parts := []fyne.CanvasObject{priorityGlyph(issue.Priority, o.muted), statusGlyph(issue.Status), titleCell}
+	if !o.hideTags {
+		parts = append(parts, tagBadges(issue.Tags)...)
+	}
+	for _, e := range o.extra {
 		parts = append(parts, container.NewCenter(e))
 	}
 	parts = append(parts, kit.Fixed(48, 0, date))
 	return kit.Fixed(0, 20, kit.FillRow(12, 2, parts...))
+}
+
+type titleLayout struct{ title *kit.Text }
+
+func (l *titleLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
+	badge := objects[1].MinSize().Width
+	width := min(l.title.FullWidth(), max(0, size.Width-badge-kit.SpaceSmall))
+	objects[0].Move(fyne.NewPos(0, 0))
+	objects[0].Resize(fyne.NewSize(width, size.Height))
+	objects[1].Move(fyne.NewPos(width+kit.SpaceSmall, 0))
+	objects[1].Resize(fyne.NewSize(badge, size.Height))
+}
+
+func (l *titleLayout) MinSize(objects []fyne.CanvasObject) fyne.Size {
+	t, b := objects[0].MinSize(), objects[1].MinSize()
+	return fyne.NewSize(t.Width+kit.SpaceSmall+b.Width, max(t.Height, b.Height))
 }

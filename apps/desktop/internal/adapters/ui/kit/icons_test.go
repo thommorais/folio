@@ -10,7 +10,8 @@ func TestEveryIconIsEmbedded(t *testing.T) {
 	names := []IconName{
 		IconArchive, IconBell, IconBookOpen, IconChart, IconCheck, IconChevronDown, IconChevronLeft,
 		IconChevronRight, IconClipboardList, IconCopy, IconEnter, IconEllipsis, IconEllipsisV, IconFileText,
-		IconFilter, IconFolder, IconHouse, IconInbox, IconList, IconLogOut, IconMonitor, IconMoon, IconNotebook, IconPlus,
+		IconFilter, IconFolder, IconHouse, IconInbox, IconLink, IconListClear, IconListFilter, IconListSearch,
+		IconListSort, IconListSortAsc, IconListSortDesc, IconList, IconLogOut, IconMonitor, IconMoon, IconNotebook, IconPlus,
 		IconRefresh, IconSearch, IconSettings, IconSun, IconTicket, IconTimer, IconTrash, IconUsers, IconX,
 	}
 	for _, name := range names {

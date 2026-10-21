@@ -14,11 +14,14 @@ func TestContentAsksForWholeLists(t *testing.T) {
 	content := app.NewContentService(repo)
 	ctx := context.Background()
 
-	if _, err := content.Issues(ctx, "p"); err != nil {
+	if _, err := content.Issues(ctx, "p", true); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := content.Plans(ctx, "p"); err != nil {
 		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(repo.archived, []bool{true}) {
+		t.Fatalf("archived = %v", repo.archived)
 	}
 	if !reflect.DeepEqual(repo.limits, []int{domain.MaxPageSize, domain.MaxPageSize}) {
 		t.Fatalf("limits = %v", repo.limits)

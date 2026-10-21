@@ -23,7 +23,7 @@ type DirectoryUseCase interface {
 }
 
 type ContentUseCase interface {
-	Issues(ctx context.Context, projectID string) ([]domain.Issue, error)
+	Issues(ctx context.Context, projectID string, archived bool) ([]domain.Issue, error)
 	Entries(ctx context.Context, projectID string, filter domain.EntryFilter) ([]domain.Entry, error)
 	Plans(ctx context.Context, projectID string) ([]domain.Plan, error)
 }

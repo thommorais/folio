@@ -45,19 +45,21 @@ func (b borderlessTheme) Size(n fyne.ThemeSizeName) float32 {
 
 type SearchInput struct {
 	widget.BaseWidget
-	Entry    *widget.Entry
-	Trailing fyne.CanvasObject
+	Entry     *widget.Entry
+	Trailing  fyne.CanvasObject
+	Icon      IconName
+	IconColor fyne.ThemeColorName
 }
 
 func NewSearchInput(placeholder string) *SearchInput {
-	s := &SearchInput{Entry: NewInput(placeholder)}
+	s := &SearchInput{Entry: NewInput(placeholder), Icon: IconSearch, IconColor: ColorMutedForeground}
 	s.ExtendBaseWidget(s)
 	return s
 }
 
 func (s *SearchInput) CreateRenderer() fyne.WidgetRenderer {
-	icon := NewIcon(IconSearch)
-	icon.Color = ColorMutedForeground
+	icon := NewIcon(s.Icon)
+	icon.Color = s.IconColor
 	frame := canvas.NewRectangle(color.Transparent)
 
 	row := Row(0, Inset(Insets{Left: 12}, icon), container.NewThemeOverride(s.Entry, borderlessTheme{}))

@@ -163,8 +163,8 @@ func TestContentEndpoints(t *testing.T) {
 		q := r.URL.Query()
 		switch r.URL.Path {
 		case "/api/folio/projects/p1/issues":
-			if q.Get("limit") != "500" {
-				t.Errorf("issues limit = %q", q.Get("limit"))
+			if q.Get("limit") != "500" || q.Get("archived") != "" {
+				t.Errorf("issues query = %v", q)
 			}
 			_, _ = w.Write([]byte(`{"issues":[{"id":"i1","slug":"fix","title":"Fix","status":"in_progress","priority":"high",
 				"size":3,"tags":["web"],"wayfinder":"research","resolution_entry_id":"e9","blocked":true,
@@ -187,7 +187,7 @@ func TestContentEndpoints(t *testing.T) {
 	client := remote.New(server.URL, func() string { return "tok" })
 	ctx := context.Background()
 
-	issues, err := client.Issues(ctx, "p1", 500)
+	issues, err := client.Issues(ctx, "p1", 500, false)
 	if err != nil || len(issues) != 1 {
 		t.Fatalf("Issues = %+v, %v", issues, err)
 	}
@@ -205,5 +205,18 @@ func TestContentEndpoints(t *testing.T) {
 	plans, err := client.Plans(ctx, "p1", 500)
 	if err != nil || len(plans) != 1 || plans[0].Progress.Percent != 25 {
 		t.Fatalf("Plans = %+v, %v", plans, err)
+	}
+}
+
+func TestArchivedIssuesAskForOnlyArchived(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("archived") != "only" {
+			t.Errorf("query = %v", r.URL.Query())
+		}
+		_, _ = w.Write([]byte(`{"issues":[]}`))
+	}))
+	defer server.Close()
+	if _, err := remote.New(server.URL, func() string { return "tok" }).Issues(context.Background(), "p1", 500, true); err != nil {
+		t.Fatal(err)
 	}
 }

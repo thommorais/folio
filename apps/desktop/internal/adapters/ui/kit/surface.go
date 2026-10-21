@@ -85,7 +85,7 @@ func (r *cardRenderer) Refresh() {
 	case r.card.Selected:
 		fill = Color(ColorAccent)
 	case r.card.hovered && r.card.OnTapped != nil:
-		fill = withAlpha(Color(ColorAccent), 0.4)
+		fill = WithAlpha(Color(ColorAccent), 0.4)
 	}
 	r.bg.FillColor = fill
 	r.bg.StrokeColor = Color(ColorBorder)
@@ -136,7 +136,7 @@ func (b *Badge) colors() (bg, fg color.Color) {
 	case BadgeActive:
 		return Color(theme.ColorNameForeground), Color(theme.ColorNameBackground)
 	case BadgeDestructive:
-		return withAlpha(Color(ColorDestructive), 0.1), Color(ColorDestructive)
+		return WithAlpha(Color(ColorDestructive), 0.1), Color(ColorDestructive)
 	}
 	return Color(ColorAccent), Color(ColorDim)
 }
@@ -204,7 +204,7 @@ func (r *badgeRenderer) Refresh() {
 	style := fyne.TextStyle{Monospace: r.badge.Mono}
 	r.label.Text, r.label.Color, r.label.TextStyle = r.badge.Text, fg, style
 	r.label.Refresh()
-	r.detail.Text, r.detail.Color, r.detail.TextStyle = r.badge.Detail, withAlpha(fg, 0.6), style
+	r.detail.Text, r.detail.Color, r.detail.TextStyle = r.badge.Detail, WithAlpha(fg, 0.6), style
 	r.detail.Hidden = r.badge.Detail == ""
 	r.detail.Refresh()
 	r.Layout(r.badge.Size())
@@ -413,8 +413,8 @@ func (r *meterRenderer) MinSize() fyne.Size { return fyne.NewSize(r.meter.Width,
 
 func (r *meterRenderer) Refresh() {
 	fg := Color(theme.ColorNameForeground)
-	r.track.FillColor = withAlpha(fg, 0.1)
-	r.fill.FillColor = withAlpha(fg, 0.4)
+	r.track.FillColor = WithAlpha(fg, 0.1)
+	r.fill.FillColor = WithAlpha(fg, 0.4)
 	r.track.Refresh()
 	r.fill.Refresh()
 	r.Layout(r.size)

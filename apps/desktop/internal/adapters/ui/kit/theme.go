@@ -35,6 +35,8 @@ const (
 	BorderWidth    float32 = 1
 )
 
+const SizeNameTextSmall fyne.ThemeSizeName = "kit.textSmall"
+
 type Theme struct {
 	Mode Mode
 }
@@ -100,7 +102,7 @@ func (t *Theme) Color(name fyne.ThemeColorName, variant fyne.ThemeVariant) color
 	case theme.ColorNameMenuBackground, theme.ColorNameOverlayBackground:
 		return p.popover
 	case theme.ColorNameScrollBar:
-		return withAlpha(p.dim, 0.6)
+		return WithAlpha(p.dim, 0.6)
 	case theme.ColorNameShadow:
 		return color.NRGBA{A: 0x1A}
 	case theme.ColorNameError:
@@ -126,6 +128,8 @@ func (t *Theme) Size(name fyne.ThemeSizeName) float32 {
 	switch name {
 	case theme.SizeNameText:
 		return SizeText
+	case SizeNameTextSmall:
+		return SizeTextSmall
 	case theme.SizeNameCaptionText:
 		return SizeTextSmall
 	case theme.SizeNameHeadingText:

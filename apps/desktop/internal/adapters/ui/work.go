@@ -56,17 +56,50 @@ func loadScope(a *App, r route) (projectScope, bool, error) {
 	return projectScope{}, false, nil
 }
 
-var projectSections = []string{"Tickets", "Plans", "Journal", "Logs"}
+var projectSections = []struct {
+	id    string
+	label string
+	built bool
+}{
+	{sectionTickets, "Tickets", true},
+	{"plans", "Plans", false},
+	{"journal", "Journal", false},
+	{"logs", "Logs", false},
+}
 
-func projectNav() fyne.CanvasObject {
-	tabs := kit.NewTabs(kit.TabsUnderline, projectSections...)
-	tabs.Selected = -1
-	tabs.OnChanged = func(index int) {
-		if index >= 0 {
-			tabs.Select(-1)
+func projectNav(a *App, r route) fyne.CanvasObject {
+	labels := make([]string, len(projectSections))
+	current := -1
+	for i, s := range projectSections {
+		labels[i] = s.label
+		if s.id == r.section {
+			current = i
 		}
 	}
+	tabs := kit.NewTabs(kit.TabsUnderline, labels...)
+	tabs.Selected = current
+	tabs.OnChanged = func(index int) {
+		if index < 0 {
+			return
+		}
+		if !projectSections[index].built {
+			tabs.Select(current)
+			return
+		}
+		next := r
+		next.section = projectSections[index].id
+		a.navigate(next)
+	}
 	return kit.Column(0, kit.Row(0, tabs), kit.NewDivider())
+}
+
+func sectionLabel(id string) string {
+	for _, s := range projectSections {
+		if s.id == id {
+			return s.label
+		}
+	}
+	return ""
 }
 
 func projectCrumbs(a *App, r route, scope *projectScope) fyne.CanvasObject {
@@ -74,11 +107,15 @@ func projectCrumbs(a *App, r route, scope *projectScope) fyne.CanvasObject {
 	if scope != nil {
 		clientLabel, domainLabel = scope.client.Name, scope.domain.Name
 	}
-	return crumbs(a,
-		kit.Crumb{Label: clientLabel, OnTapped: func() { a.navigate(route{client: r.client}) }},
-		kit.Crumb{Label: domainLabel, OnTapped: func() { a.navigate(route{client: r.client, domain: r.domain}) }},
-		kit.Crumb{Label: r.project},
-	)
+	items := []kit.Crumb{
+		{Label: clientLabel, OnTapped: func() { a.navigate(route{client: r.client}) }},
+		{Label: domainLabel, OnTapped: func() { a.navigate(route{client: r.client, domain: r.domain}) }},
+		{Label: r.project, OnTapped: func() { a.navigate(route{client: r.client, domain: r.domain, project: r.project}) }},
+	}
+	if label := sectionLabel(r.section); label != "" {
+		items = append(items, kit.Crumb{Label: label})
+	}
+	return crumbs(a, items...)
 }
 
 type workData struct {
@@ -99,7 +136,7 @@ func loadWork(a *App, r route) (workData, error) {
 	content := a.deps.Content
 	id := scope.project.ID
 
-	issues, err := content.Issues(ctx, id)
+	issues, err := content.Issues(ctx, id, false)
 	if err != nil {
 		return workData{}, err
 	}
@@ -126,7 +163,7 @@ func loadWork(a *App, r route) (workData, error) {
 }
 
 func projectPage(a *App, r route) fyne.CanvasObject {
-	body := kit.Column(kit.SpaceLarge, projectCrumbs(a, r, nil), projectNav())
+	body := kit.Column(kit.SpaceLarge, projectCrumbs(a, r, nil), projectNav(a, r))
 	visit := a.visit
 
 	async(a, func() (workData, error) { return loadWork(a, r) }, func(data workData, err error) {
@@ -314,7 +351,7 @@ func lastLogSection(data workData) fyne.CanvasObject {
 	if target, ok := domain.LogTargetOf(*last, data.issues, data.plans); ok {
 		meta = append(meta, dimmer(target.Title))
 	}
-	box := kit.NewBox(kit.Column(4, kit.NewMarkdown(last.Body, 3), metaLine(meta...)), kit.Symmetric(12, kit.SpaceMedium))
+	box := kit.NewBox(kit.Column(4, kit.NewPreview(last.Body, 3, theme.SizeNameText), metaLine(meta...)), kit.Symmetric(12, kit.SpaceMedium))
 	return kit.Column(kit.SpaceSmall, kit.SectionHeader("Last log", 0, false), box)
 }
 
@@ -354,7 +391,7 @@ func handoffsSection(a *App, data workData) fyne.CanvasObject {
 			branch.Variant = kit.TextMono
 			meta = append(meta, branch)
 		}
-		text := kit.Column(4, kit.NewMarkdown(h.Body, 3), metaLine(meta...))
+		text := kit.Column(4, kit.NewPreview(h.Body, 3, theme.SizeNameText), metaLine(meta...))
 		rows[i] = kit.Inset(kit.Symmetric(12, kit.SpaceMedium), kit.FillRow(kit.SpaceMedium, 0, text, copyResume(a, "folio resume "+h.IssueID)))
 	}
 	return kit.Column(kit.SpaceSmall, kit.SectionHeader("Handoffs", len(live), true), kit.NewBorderedList(rows...))

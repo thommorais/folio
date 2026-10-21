@@ -19,6 +19,7 @@ const (
 	ButtonGhost
 	ButtonDestructive
 	ButtonLink
+	ButtonOutlineMuted
 )
 
 type ButtonSize int
@@ -93,7 +94,7 @@ func (b *Button) colors() (bg, border, fg color.Color) {
 	case ButtonSecondary:
 		bg, border, fg = Color(ColorSecondary), transparent, Color(ColorSecondaryForeground)
 		if hover {
-			bg = withAlpha(bg, 0.8)
+			bg = WithAlpha(bg, 0.8)
 		}
 	case ButtonGhost:
 		bg, border, fg = transparent, transparent, Color(theme.ColorNameForeground)
@@ -103,7 +104,12 @@ func (b *Button) colors() (bg, border, fg color.Color) {
 	case ButtonDestructive:
 		bg, border, fg = Color(ColorDestructive), transparent, Color(ColorDestructiveForeground)
 		if hover {
-			bg = withAlpha(bg, 0.9)
+			bg = WithAlpha(bg, 0.9)
+		}
+	case ButtonOutlineMuted:
+		bg, border, fg = transparent, Color(ColorBorder), Color(ColorDim)
+		if hover {
+			fg = Color(theme.ColorNameForeground)
 		}
 	case ButtonLink:
 		bg, border, fg = transparent, transparent, Color(ColorPrimary)
@@ -113,12 +119,12 @@ func (b *Button) colors() (bg, border, fg color.Color) {
 	default:
 		bg, border, fg = Color(ColorPrimary), transparent, Color(ColorPrimaryForeground)
 		if hover {
-			bg = withAlpha(bg, 0.9)
+			bg = WithAlpha(bg, 0.9)
 		}
 	}
 
 	if b.Disabled() {
-		bg, border, fg = withAlpha(bg, 0.5), withAlpha(border, 0.5), withAlpha(fg, 0.5)
+		bg, border, fg = WithAlpha(bg, 0.5), WithAlpha(border, 0.5), WithAlpha(fg, 0.5)
 	}
 	return bg, border, fg
 }

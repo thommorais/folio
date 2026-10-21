@@ -78,11 +78,14 @@ func projectPath(projectID, collection string, query url.Values) string {
 	return path
 }
 
-func (c *Client) Issues(ctx context.Context, projectID string, limit int) ([]domain.Issue, error) {
+func (c *Client) Issues(ctx context.Context, projectID string, limit int, archived bool) ([]domain.Issue, error) {
 	var body struct {
 		Issues []issueView `json:"issues"`
 	}
 	query := url.Values{"limit": {strconv.Itoa(limit)}}
+	if archived {
+		query.Set("archived", "only")
+	}
 	if err := c.do(ctx, http.MethodGet, projectPath(projectID, "issues", query), nil, &body); err != nil {
 		return nil, err
 	}

@@ -17,8 +17,8 @@ func NewContentService(repo ports.ContentRepository) *ContentService {
 	return &ContentService{repo: repo}
 }
 
-func (s *ContentService) Issues(ctx context.Context, projectID string) ([]domain.Issue, error) {
-	return s.repo.Issues(ctx, projectID, domain.MaxPageSize)
+func (s *ContentService) Issues(ctx context.Context, projectID string, archived bool) ([]domain.Issue, error) {
+	return s.repo.Issues(ctx, projectID, domain.MaxPageSize, archived)
 }
 
 func (s *ContentService) Entries(ctx context.Context, projectID string, filter domain.EntryFilter) ([]domain.Entry, error) {

@@ -58,12 +58,14 @@ func (f *fakeDirectory) Clients(context.Context) ([]domain.Client, error) { retu
 func (f *fakeDirectory) Domains(context.Context) ([]domain.Domain, error) { return f.domains, f.err }
 
 type fakeContent struct {
-	limits  []int
-	filters []domain.EntryFilter
+	archived []bool
+	limits   []int
+	filters  []domain.EntryFilter
 }
 
-func (f *fakeContent) Issues(_ context.Context, _ string, limit int) ([]domain.Issue, error) {
+func (f *fakeContent) Issues(_ context.Context, _ string, limit int, archived bool) ([]domain.Issue, error) {
 	f.limits = append(f.limits, limit)
+	f.archived = append(f.archived, archived)
 	return []domain.Issue{{Slug: "i"}}, nil
 }
 
