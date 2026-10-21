@@ -20,3 +20,18 @@ func NewProjectService(repo ports.ProjectRepository) *ProjectService {
 func (s *ProjectService) List(ctx context.Context, includeArchived bool) ([]domain.Project, error) {
 	return s.repo.List(ctx, includeArchived)
 }
+
+func (s *ProjectService) InDomain(ctx context.Context, domainID string) ([]domain.Project, error) {
+	projects, err := s.repo.List(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]domain.Project, 0, len(projects))
+	for _, p := range projects {
+		if p.DomainID == domainID {
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}

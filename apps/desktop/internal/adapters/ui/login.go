@@ -2,42 +2,72 @@ package ui
 
 import (
 	"context"
+	"errors"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/layout"
-	"fyne.io/fyne/v2/widget"
 
+	"folio/desktop/internal/adapters/ui/kit"
 	"folio/desktop/internal/domain"
 )
 
-func newLoginView(a *App) fyne.CanvasObject {
-	email := widget.NewEntry()
-	email.SetPlaceHolder("you@example.com")
-	password := widget.NewPasswordEntry()
+func loginMessage(err error) string {
+	switch {
+	case errors.Is(err, domain.ErrInvalidInput):
+		return "Enter your email and password."
+	case errors.Is(err, domain.ErrUnauthenticated):
+		return "Wrong email or password."
+	case errors.Is(err, domain.ErrUnreachable):
+		return "Cannot reach the server."
+	}
+	return err.Error()
+}
 
-	form := widget.NewForm(
-		widget.NewFormItem("Email", email),
-		widget.NewFormItem("Password", password),
-	)
-	form.SubmitText = "Sign in"
-	form.OnSubmit = func() {
-		form.Disable()
-		async(func() (domain.Session, error) {
+func newLoginView(a *App) fyne.CanvasObject {
+	email := kit.NewInput("Enter email address")
+	password := kit.NewPasswordInput("Enter password")
+
+	failure := kit.NewText("", kit.TextBody)
+	failure.Color = kit.ColorDestructive
+	failure.Hide()
+
+	submit := kit.NewButton("Sign in", nil)
+	submit.Sizing = kit.ButtonLarge
+	submit.OnTapped = func() {
+		submit.Disable()
+		failure.Hide()
+		async(a, func() (domain.Session, error) {
 			return a.deps.Auth.SignIn(context.Background(), email.Text, password.Text)
-		}, func(_ domain.Session, err error) {
-			form.Enable()
+		}, func(session domain.Session, err error) {
+			submit.Enable()
 			if err != nil {
-				a.showError(err)
+				failure.SetText(loginMessage(err))
+				failure.Show()
 				return
 			}
-			a.showProjects()
+			a.signIn(session)
 		})
 	}
-	password.OnSubmitted = func(string) { form.OnSubmit() }
+	email.OnSubmitted = func(string) { a.window.Canvas().Focus(password) }
+	password.OnSubmitted = func(string) { submit.OnTapped() }
 
-	title := widget.NewLabelWithStyle("folio", fyne.TextAlignCenter, fyne.TextStyle{Bold: true})
-	card := container.NewVBox(title, form)
+	heading := kit.NewText("Welcome", kit.TextHeading)
+	heading.Alignment = fyne.TextAlignCenter
+	subtitle := kit.NewText("Sign in to your account", kit.TextDim)
+	subtitle.Alignment = fyne.TextAlignCenter
 
-	return container.NewCenter(container.New(layout.NewGridWrapLayout(fyne.NewSize(360, card.MinSize().Height)), card))
+	form := kit.Fixed(360, 0, kit.Column(kit.SpaceXLarge,
+		kit.Column(kit.SpaceSmall, heading, subtitle),
+		kit.Column(kit.SpaceMedium, email, password, submit, failure),
+	))
+
+	quote := kit.NewText("“Not all those who wander are lost.”", kit.TextHeading)
+	art := kit.NewSurface(kit.ColorCard, kit.Inset(kit.Uniform(48), kit.Column(0,
+		kit.NewText("folio", kit.TextBrand),
+		kit.Spacer(),
+		quote,
+	)))
+	art.Stroke = kit.ColorBorder
+
+	return container.NewGridWithColumns(2, art, container.NewCenter(form))
 }

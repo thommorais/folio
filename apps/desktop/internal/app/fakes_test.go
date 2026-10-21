@@ -47,3 +47,12 @@ func (f *fakeProjects) List(_ context.Context, includeArchived bool) ([]domain.P
 	f.includeArchived = includeArchived
 	return f.projects, f.err
 }
+
+type fakeDirectory struct {
+	clients []domain.Client
+	domains []domain.Domain
+	err     error
+}
+
+func (f *fakeDirectory) Clients(context.Context) ([]domain.Client, error) { return f.clients, f.err }
+func (f *fakeDirectory) Domains(context.Context) ([]domain.Domain, error) { return f.domains, f.err }

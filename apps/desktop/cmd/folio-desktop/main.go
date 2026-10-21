@@ -22,7 +22,8 @@ func main() {
 	client := remote.New(cfg.URL, sessions.Token)
 
 	ui.New(fyneapp.NewWithID(config.AppID), ui.Deps{
-		Auth:     app.NewAuthService(cfg.URL, client, sessions),
-		Projects: app.NewProjectService(client),
+		Auth:      app.NewAuthService(cfg.URL, client, sessions),
+		Projects:  app.NewProjectService(client),
+		Directory: app.NewDirectoryService(client),
 	}).Run()
 }

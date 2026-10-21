@@ -14,4 +14,10 @@ type AuthUseCase interface {
 
 type ProjectUseCase interface {
 	List(ctx context.Context, includeArchived bool) ([]domain.Project, error)
+	InDomain(ctx context.Context, domainID string) ([]domain.Project, error)
+}
+
+type DirectoryUseCase interface {
+	Clients(ctx context.Context) ([]domain.Client, error)
+	Domains(ctx context.Context) ([]domain.Domain, error)
 }

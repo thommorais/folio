@@ -82,7 +82,10 @@ func (c *Client) send(ctx context.Context, method, path, token string, body, out
 
 	res, err := c.http.Do(req)
 	if err != nil {
-		return err
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return fmt.Errorf("%w: %w", domain.ErrUnreachable, err)
 	}
 	defer func() { _ = res.Body.Close() }()
 

@@ -7,42 +7,101 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/dialog"
 
+	"folio/desktop/internal/adapters/ui/kit"
 	"folio/desktop/internal/domain"
 	"folio/desktop/internal/ports"
 )
 
 type Deps struct {
-	Auth     ports.AuthUseCase
-	Projects ports.ProjectUseCase
+	Auth      ports.AuthUseCase
+	Projects  ports.ProjectUseCase
+	Directory ports.DirectoryUseCase
 }
 
 type App struct {
-	fyne   fyne.App
-	window fyne.Window
-	deps   Deps
+	fyne    fyne.App
+	window  fyne.Window
+	deps    Deps
+	session domain.Session
+	shell   *kit.Shell
+	stop    func()
+	spawn   func(func())
+	visit   int
 }
 
+const themePreference = "theme"
+
 func New(fyneApp fyne.App, deps Deps) *App {
-	window := fyneApp.NewWindow("folio")
-	window.Resize(fyne.NewSize(960, 640))
-	return &App{fyne: fyneApp, window: window, deps: deps}
+	a := &App{fyne: fyneApp, deps: deps, spawn: func(f func()) { go f() }}
+	fyneApp.Settings().SetTheme(kit.NewTheme(a.mode()))
+	a.window = fyneApp.NewWindow("folio")
+	a.window.SetPadded(false)
+	a.window.Resize(fyne.NewSize(1200, 800))
+	return a
 }
 
 func (a *App) Run() {
-	if _, err := a.deps.Auth.Restore(context.Background()); err == nil {
-		a.showProjects()
+	if session, err := a.deps.Auth.Restore(context.Background()); err == nil {
+		a.signIn(session)
 	} else {
 		a.showLogin()
 	}
 	a.window.ShowAndRun()
 }
 
+func (a *App) mode() kit.Mode {
+	switch a.fyne.Preferences().String(themePreference) {
+	case "light":
+		return kit.ModeLight
+	case "dark":
+		return kit.ModeDark
+	}
+	return kit.ModeSystem
+}
+
+func (a *App) setMode(mode kit.Mode) {
+	names := map[kit.Mode]string{kit.ModeLight: "light", kit.ModeDark: "dark", kit.ModeSystem: "system"}
+	a.fyne.Preferences().SetString(themePreference, names[mode])
+	a.fyne.Settings().SetTheme(kit.NewTheme(mode))
+}
+
 func (a *App) showLogin() {
+	a.leave()
+	a.shell = nil
 	a.window.SetContent(newLoginView(a))
 }
 
-func (a *App) showProjects() {
-	a.window.SetContent(newProjectsView(a))
+func (a *App) signIn(session domain.Session) {
+	a.session = session
+	a.shell = newShell(a)
+	a.window.SetContent(a.shell)
+	a.navigate(route{})
+}
+
+func (a *App) navigate(r route) {
+	a.leave()
+	a.visit++
+	visit := a.visit
+	content, stop := r.page(a)
+	if a.shell == nil || visit != a.visit {
+		if stop != nil {
+			stop()
+		}
+		return
+	}
+	a.stop = stop
+	a.shell.SetContent(content)
+}
+
+func (a *App) current(visit int) bool {
+	return a.shell != nil && visit == a.visit
+}
+
+func (a *App) leave() {
+	if a.stop != nil {
+		a.stop()
+		a.stop = nil
+	}
 }
 
 func (a *App) signOut() {
@@ -50,25 +109,25 @@ func (a *App) signOut() {
 		a.showError(err)
 		return
 	}
+	a.session = domain.Session{}
 	a.showLogin()
 }
 
-func (a *App) handle(err error) {
+func (a *App) handle(err error) bool {
 	if errors.Is(err, domain.ErrUnauthenticated) {
-		_ = a.deps.Auth.SignOut(context.Background())
-		a.showLogin()
-		return
+		a.signOut()
+		return true
 	}
-	a.showError(err)
+	return false
 }
 
 func (a *App) showError(err error) {
 	dialog.ShowError(err, a.window)
 }
 
-func async[T any](work func() (T, error), done func(T, error)) {
-	go func() {
+func async[T any](a *App, work func() (T, error), done func(T, error)) {
+	a.spawn(func() {
 		result, err := work()
 		fyne.Do(func() { done(result, err) })
-	}()
+	})
 }

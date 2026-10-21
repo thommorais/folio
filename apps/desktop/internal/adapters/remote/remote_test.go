@@ -104,3 +104,56 @@ func TestStatusMapping(t *testing.T) {
 		}
 	}
 }
+
+func TestTransportFailureIsUnreachable(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	url := server.URL
+	server.Close()
+
+	_, err := remote.New(url, func() string { return "" }).Login(context.Background(), "a@b.c", "pw")
+	if !errors.Is(err, domain.ErrUnreachable) {
+		t.Fatalf("err = %v, want ErrUnreachable", err)
+	}
+}
+
+func TestDirectoryDecodes(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/folio/clients":
+			_, _ = w.Write([]byte(`{"clients":[{"id":"c1","slug":"acme","name":"Acme","descr":"d",
+				"created_at":"2026-01-02T03:04:05Z","updated_at":"2026-01-03T03:04:05Z"}]}`))
+		case "/api/folio/domains":
+			_, _ = w.Write([]byte(`{"domains":[{"id":"d1","client_id":"c1","client_slug":"acme","slug":"web","name":"Web",
+				"members":[{"user_id":"u","name":"A","role":"editor"}],"updated_at":"2026-01-03T03:04:05Z"}]}`))
+		default:
+			t.Errorf("unexpected %s", r.URL.Path)
+		}
+	}))
+	defer server.Close()
+
+	client := remote.New(server.URL, func() string { return "tok" })
+	clients, err := client.Clients(context.Background())
+	if err != nil || len(clients) != 1 || clients[0].Slug != "acme" || clients[0].Descr != "d" {
+		t.Fatalf("Clients = %+v, %v", clients, err)
+	}
+	domains, err := client.Domains(context.Background())
+	if err != nil || len(domains) != 1 {
+		t.Fatalf("Domains = %+v, %v", domains, err)
+	}
+	d := domains[0]
+	if d.ClientID != "c1" || d.ClientSlug != "acme" || d.Members[0].Role != domain.RoleEditor || d.UpdatedAt.IsZero() {
+		t.Fatalf("domain = %+v", d)
+	}
+}
+
+func TestProjectCarriesDomainAndRole(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"projects":[{"id":"1","domain_id":"d1","role":"viewer","slug":"p","name":"P"}]}`))
+	}))
+	defer server.Close()
+
+	projects, err := remote.New(server.URL, func() string { return "tok" }).List(context.Background(), false)
+	if err != nil || projects[0].DomainID != "d1" || projects[0].Role != domain.RoleViewer {
+		t.Fatalf("projects = %+v, %v", projects, err)
+	}
+}

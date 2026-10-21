@@ -19,3 +19,8 @@ type SessionStore interface {
 type ProjectRepository interface {
 	List(ctx context.Context, includeArchived bool) ([]domain.Project, error)
 }
+
+type DirectoryRepository interface {
+	Clients(ctx context.Context) ([]domain.Client, error)
+	Domains(ctx context.Context) ([]domain.Domain, error)
+}

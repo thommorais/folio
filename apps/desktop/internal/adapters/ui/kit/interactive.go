@@ -1,0 +1,519 @@
+package kit
+
+import (
+	"image/color"
+	"strings"
+	"time"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/driver/desktop"
+	"fyne.io/fyne/v2/theme"
+	"fyne.io/fyne/v2/widget"
+)
+
+type hoverable struct {
+	hovered bool
+	refresh func()
+}
+
+func (h *hoverable) MouseIn(*desktop.MouseEvent) {
+	h.hovered = true
+	h.refresh()
+}
+
+func (h *hoverable) MouseMoved(*desktop.MouseEvent) {}
+
+func (h *hoverable) MouseOut() {
+	h.hovered = false
+	h.refresh()
+}
+
+type Link struct {
+	widget.BaseWidget
+	hoverable
+	Text      string
+	Icon      IconName
+	Variant   TextVariant
+	Color     fyne.ThemeColorName
+	Underline bool
+	OnTapped  func()
+}
+
+func NewLink(text string, variant TextVariant, onTapped func()) *Link {
+	l := &Link{Text: text, Variant: variant, Color: ColorDim, OnTapped: onTapped}
+	l.refresh = l.Refresh
+	l.ExtendBaseWidget(l)
+	return l
+}
+
+func (l *Link) Tapped(*fyne.PointEvent) {
+	if l.OnTapped != nil {
+		l.OnTapped()
+	}
+}
+
+func (l *Link) Cursor() desktop.Cursor { return desktop.PointerCursor }
+
+func (l *Link) CreateRenderer() fyne.WidgetRenderer {
+	label := NewText(l.Text, l.Variant)
+	icon := NewIcon(l.Icon)
+	icon.Side = 14
+	r := &linkRenderer{link: l, label: label, icon: icon, underline: &dashedLine{}}
+	r.Refresh()
+	return r
+}
+
+type linkRenderer struct {
+	link      *Link
+	label     *Text
+	icon      *Icon
+	underline *dashedLine
+}
+
+func (r *linkRenderer) content() fyne.CanvasObject {
+	if r.link.Icon != "" {
+		return r.icon
+	}
+	return r.label
+}
+
+func (r *linkRenderer) Layout(size fyne.Size) {
+	c := r.content()
+	c.Resize(size)
+	r.underline.layout(fyne.NewPos(0, size.Height-1), size.Width)
+}
+
+func (r *linkRenderer) MinSize() fyne.Size { return r.content().MinSize() }
+
+func (r *linkRenderer) Refresh() {
+	c := r.link.Color
+	if r.link.hovered {
+		c = theme.ColorNameForeground
+	}
+	r.label.Text, r.label.Color = r.link.Text, c
+	r.label.Hidden = r.link.Icon != ""
+	r.label.Refresh()
+	r.icon.Name, r.icon.Color = r.link.Icon, c
+	r.icon.Hidden = r.link.Icon == ""
+	r.icon.Refresh()
+	r.underline.color(withAlpha(Color(ColorDim), 0.3), r.link.Underline)
+}
+
+func (r *linkRenderer) Objects() []fyne.CanvasObject {
+	return append([]fyne.CanvasObject{r.label, r.icon}, r.underline.objects()...)
+}
+
+func (r *linkRenderer) Destroy() {}
+
+type dashedLine struct {
+	dashes []*canvas.Rectangle
+	fill   color.Color
+	shown  bool
+}
+
+const dash, dashGap float32 = 3, 3
+
+func (d *dashedLine) layout(from fyne.Position, length float32) {
+	d.segments(from, length, false)
+}
+
+func (d *dashedLine) segments(from fyne.Position, length float32, vertical bool) {
+	count := int(length / (dash + dashGap))
+	for len(d.dashes) < count {
+		d.dashes = append(d.dashes, canvas.NewRectangle(d.fill))
+	}
+	for i, r := range d.dashes {
+		r.Hidden = i >= count || !d.shown
+		offset := float32(i) * (dash + dashGap)
+		if vertical {
+			r.Move(fyne.NewPos(from.X, from.Y+offset))
+			r.Resize(fyne.NewSize(BorderWidth, dash))
+		} else {
+			r.Move(fyne.NewPos(from.X+offset, from.Y))
+			r.Resize(fyne.NewSize(dash, BorderWidth))
+		}
+		r.FillColor = d.fill
+		r.Refresh()
+	}
+}
+
+func (d *dashedLine) color(c color.Color, shown bool) {
+	d.fill, d.shown = c, shown
+	for _, r := range d.dashes {
+		r.FillColor = c
+		r.Hidden = !shown
+		r.Refresh()
+	}
+}
+
+func (d *dashedLine) objects() []fyne.CanvasObject {
+	out := make([]fyne.CanvasObject, len(d.dashes))
+	for i, r := range d.dashes {
+		out[i] = r
+	}
+	return out
+}
+
+type Crumb struct {
+	Label    string
+	Icon     IconName
+	OnTapped func()
+}
+
+func NewBreadcrumbs(crumbs ...Crumb) *fyne.Container {
+	row := Row(SpaceSmall)
+	for i, c := range crumbs {
+		if i > 0 {
+			row.Add(NewText("/", TextSmall))
+		}
+		last := i == len(crumbs)-1
+		if last || c.OnTapped == nil {
+			t := NewText(strings.ToUpper(c.Label), TextSmall)
+			t.Color = theme.ColorNameForeground
+			row.Add(t)
+			continue
+		}
+		link := NewLink(strings.ToUpper(c.Label), TextSmall, c.OnTapped)
+		link.Icon = c.Icon
+		row.Add(container.NewCenter(link))
+	}
+	return row
+}
+
+func NewInfoCard(title, description, meta string, trailing fyne.CanvasObject, onTapped func()) *Card {
+	head := []fyne.CanvasObject{NewTruncatedText(title, TextTitle)}
+	if trailing != nil {
+		head = append(head, container.NewCenter(trailing))
+	}
+	descr := NewText(description, TextBody)
+	descr.Color = ColorDimmer
+	metaText := NewText(meta, TextSmall)
+	metaText.Color = ColorDimmer
+
+	card := NewCard(Column(SpaceSmall,
+		LeadingRow(SpaceMedium, head...),
+		Column(SpaceSmall, descr, metaText),
+	))
+	card.OnTapped = onTapped
+	return card
+}
+
+type DashedBox struct {
+	widget.BaseWidget
+	Content fyne.CanvasObject
+}
+
+func NewDashedBox(content fyne.CanvasObject) *DashedBox {
+	d := &DashedBox{Content: content}
+	d.ExtendBaseWidget(d)
+	return d
+}
+
+func (d *DashedBox) CreateRenderer() fyne.WidgetRenderer {
+	r := &dashedBoxRenderer{box: d, edges: [4]*dashedLine{{}, {}, {}, {}}}
+	r.Refresh()
+	return r
+}
+
+type dashedBoxRenderer struct {
+	box   *DashedBox
+	edges [4]*dashedLine
+	size  fyne.Size
+}
+
+func (r *dashedBoxRenderer) Layout(size fyne.Size) {
+	r.size = size
+	w, h := size.Width, size.Height
+	r.edges[0].segments(fyne.NewPos(0, 0), w, false)
+	r.edges[1].segments(fyne.NewPos(0, h-BorderWidth), w, false)
+	r.edges[2].segments(fyne.NewPos(0, 0), h, true)
+	r.edges[3].segments(fyne.NewPos(w-BorderWidth, 0), h, true)
+	r.box.Content.Move(fyne.NewPos(SpaceMedium, SpaceLarge))
+	r.box.Content.Resize(fyne.NewSize(w-SpaceMedium*2, h-SpaceLarge*2))
+}
+
+func (r *dashedBoxRenderer) MinSize() fyne.Size {
+	return r.box.Content.MinSize().Add(fyne.NewSize(SpaceMedium*2, SpaceLarge*2))
+}
+
+func (r *dashedBoxRenderer) Refresh() {
+	for _, e := range r.edges {
+		e.color(Color(ColorBorder), true)
+	}
+	r.Layout(r.size)
+	r.box.Content.Refresh()
+}
+
+func (r *dashedBoxRenderer) Objects() []fyne.CanvasObject {
+	out := []fyne.CanvasObject{r.box.Content}
+	for _, e := range r.edges {
+		out = append(out, e.objects()...)
+	}
+	return out
+}
+
+func (r *dashedBoxRenderer) Destroy() {}
+
+func NewEmptyState(message, command string) fyne.CanvasObject {
+	rows := []fyne.CanvasObject{NewText(message, TextDim)}
+	if command != "" {
+		lead := NewText("Create one with", TextSmall)
+		rows = append(rows, Wrap(SpaceSmall, container.NewCenter(lead), NewCommandChip(command)))
+	}
+	return NewDashedBox(Column(SpaceMedium-SpaceXSmall, rows...))
+}
+
+type CommandChip struct {
+	widget.BaseWidget
+	hoverable
+	Command string
+
+	copied bool
+}
+
+func NewCommandChip(command string) *CommandChip {
+	c := &CommandChip{Command: command}
+	c.refresh = c.Refresh
+	c.ExtendBaseWidget(c)
+	return c
+}
+
+func (c *CommandChip) Cursor() desktop.Cursor { return desktop.PointerCursor }
+
+func (c *CommandChip) Tapped(*fyne.PointEvent) {
+	fyne.CurrentApp().Clipboard().SetContent(c.Command)
+	c.copied = true
+	c.Refresh()
+	time.AfterFunc(2*time.Second, func() {
+		fyne.Do(func() {
+			c.copied = false
+			c.Refresh()
+		})
+	})
+}
+
+func (c *CommandChip) CreateRenderer() fyne.WidgetRenderer {
+	text := NewText(c.Command, TextMono)
+	icon := NewIcon(IconCopy)
+	icon.Side, icon.Color = 12, ColorDim
+	bg := canvas.NewRectangle(color.Transparent)
+	r := &chipRenderer{chip: c, bg: bg, icon: icon, row: Inset(Symmetric(2, 6), Row(SpaceSmall, text, icon))}
+	r.Refresh()
+	return r
+}
+
+type chipRenderer struct {
+	chip *CommandChip
+	bg   *canvas.Rectangle
+	icon *Icon
+	row  *fyne.Container
+}
+
+func (r *chipRenderer) Layout(size fyne.Size) {
+	r.bg.Resize(size)
+	r.row.Resize(size)
+}
+
+func (r *chipRenderer) MinSize() fyne.Size { return r.row.MinSize() }
+
+func (r *chipRenderer) Refresh() {
+	r.bg.FillColor = Color(ColorAccent)
+	if r.chip.hovered {
+		r.bg.FillColor = withAlpha(Color(ColorAccent), 0.6)
+	}
+	r.bg.Refresh()
+	r.icon.Name = IconCopy
+	if r.chip.copied {
+		r.icon.Name = IconCheck
+	}
+	r.icon.Refresh()
+	r.row.Refresh()
+}
+
+func (r *chipRenderer) Objects() []fyne.CanvasObject { return []fyne.CanvasObject{r.bg, r.row} }
+func (r *chipRenderer) Destroy()                     {}
+
+func NewLoadError(message string, onRetry func()) fyne.CanvasObject {
+	text := NewText(message, TextBody)
+	text.Color = ColorDestructive
+	retry := NewButton("Retry", onRetry)
+	retry.Variant, retry.Sizing = ButtonOutline, ButtonXSmall
+	return Row(SpaceMedium-SpaceXSmall, container.NewCenter(text), container.NewCenter(retry))
+}
+
+type MenuItem struct {
+	widget.BaseWidget
+	hoverable
+	Text     string
+	OnTapped func()
+}
+
+func NewMenuItem(text string, onTapped func()) *MenuItem {
+	m := &MenuItem{Text: text, OnTapped: onTapped}
+	m.refresh = m.Refresh
+	m.ExtendBaseWidget(m)
+	return m
+}
+
+func (m *MenuItem) Cursor() desktop.Cursor { return desktop.PointerCursor }
+
+func (m *MenuItem) Tapped(*fyne.PointEvent) {
+	if m.OnTapped != nil {
+		m.OnTapped()
+	}
+}
+
+func (m *MenuItem) CreateRenderer() fyne.WidgetRenderer {
+	text := NewText(m.Text, TextSmall)
+	text.Color = theme.ColorNameForeground
+	bg := canvas.NewRectangle(color.Transparent)
+	r := &menuItemRenderer{item: m, bg: bg, row: Inset(Symmetric(6, 12), text)}
+	r.Refresh()
+	return r
+}
+
+type menuItemRenderer struct {
+	item *MenuItem
+	bg   *canvas.Rectangle
+	row  *fyne.Container
+}
+
+func (r *menuItemRenderer) Layout(size fyne.Size) {
+	r.bg.Resize(size)
+	r.row.Resize(size)
+}
+
+func (r *menuItemRenderer) MinSize() fyne.Size { return r.row.MinSize() }
+
+func (r *menuItemRenderer) Refresh() {
+	r.bg.FillColor = color.Transparent
+	if r.item.hovered {
+		r.bg.FillColor = Color(ColorAccent)
+	}
+	r.bg.Refresh()
+	r.row.Refresh()
+}
+
+func (r *menuItemRenderer) Objects() []fyne.CanvasObject { return []fyne.CanvasObject{r.bg, r.row} }
+func (r *menuItemRenderer) Destroy()                     {}
+
+type Menu struct {
+	popup *widget.PopUp
+}
+
+func ShowMenu(c fyne.Canvas, anchor fyne.CanvasObject, width float32, items ...fyne.CanvasObject) *Menu {
+	panel := NewSurface(ColorPopover, Fixed(width, 0, Inset(Symmetric(SpaceXSmall, 0), Column(SpaceXSmall, items...))))
+	panel.Stroke = ColorBorder
+	popup := widget.NewPopUp(container.NewThemeOverride(panel, flatPopupTheme{}), c)
+
+	pos := fyne.CurrentApp().Driver().AbsolutePositionForObject(anchor)
+	size := popup.MinSize()
+	popup.ShowAtPosition(fyne.NewPos(pos.X+anchor.Size().Width-size.Width, pos.Y+anchor.Size().Height+SpaceXSmall))
+	return &Menu{popup: popup}
+}
+
+func (m *Menu) Hide() { m.popup.Hide() }
+
+type flatPopupTheme struct{ borderlessTheme }
+
+func (t flatPopupTheme) Size(n fyne.ThemeSizeName) float32 {
+	if n == theme.SizeNamePadding || n == theme.SizeNameInnerPadding {
+		return 0
+	}
+	return t.borderlessTheme.Size(n)
+}
+
+type ThemeSwitch struct {
+	widget.BaseWidget
+	Mode      Mode
+	OnChanged func(Mode)
+
+	options []*themeOption
+}
+
+func NewThemeSwitch(mode Mode, onChanged func(Mode)) *ThemeSwitch {
+	s := &ThemeSwitch{Mode: mode, OnChanged: onChanged}
+	s.ExtendBaseWidget(s)
+	return s
+}
+
+func (s *ThemeSwitch) set(mode Mode) {
+	s.Mode = mode
+	for _, o := range s.options {
+		o.Refresh()
+	}
+	if s.OnChanged != nil {
+		s.OnChanged(mode)
+	}
+}
+
+func (s *ThemeSwitch) CreateRenderer() fyne.WidgetRenderer {
+	choices := []struct {
+		mode Mode
+		icon IconName
+	}{{ModeLight, IconSun}, {ModeDark, IconMoon}, {ModeSystem, IconMonitor}}
+
+	row := Row(0)
+	for _, choice := range choices {
+		o := &themeOption{owner: s, mode: choice.mode, icon: choice.icon}
+		o.refresh = o.Refresh
+		o.ExtendBaseWidget(o)
+		s.options = append(s.options, o)
+		row.Add(o)
+	}
+	frame := canvas.NewRectangle(color.Transparent)
+	frame.StrokeWidth = BorderWidth
+	return &solidRenderer{rect: frame, fill: "", stroke: ColorBorder, content: row}
+}
+
+type themeOption struct {
+	widget.BaseWidget
+	hoverable
+	owner *ThemeSwitch
+	mode  Mode
+	icon  IconName
+}
+
+func (o *themeOption) Cursor() desktop.Cursor  { return desktop.PointerCursor }
+func (o *themeOption) Tapped(*fyne.PointEvent) { o.owner.set(o.mode) }
+
+func (o *themeOption) CreateRenderer() fyne.WidgetRenderer {
+	icon := NewIcon(o.icon)
+	icon.Side = 12
+	bg := canvas.NewRectangle(color.Transparent)
+	r := &themeOptionRenderer{option: o, bg: bg, icon: icon}
+	r.Refresh()
+	return r
+}
+
+type themeOptionRenderer struct {
+	option *themeOption
+	bg     *canvas.Rectangle
+	icon   *Icon
+}
+
+func (r *themeOptionRenderer) Layout(size fyne.Size) {
+	r.bg.Resize(size)
+	r.icon.Resize(size)
+}
+
+func (r *themeOptionRenderer) MinSize() fyne.Size { return fyne.NewSquareSize(24) }
+
+func (r *themeOptionRenderer) Refresh() {
+	active := r.option.owner.Mode == r.option.mode
+	r.bg.FillColor = color.Transparent
+	if active {
+		r.bg.FillColor = Color(ColorAccent)
+	}
+	r.bg.Refresh()
+	r.icon.Color = ColorDim
+	if active || r.option.hovered {
+		r.icon.Color = theme.ColorNameForeground
+	}
+	r.icon.Refresh()
+}
+
+func (r *themeOptionRenderer) Objects() []fyne.CanvasObject { return []fyne.CanvasObject{r.bg, r.icon} }
+func (r *themeOptionRenderer) Destroy()                     {}

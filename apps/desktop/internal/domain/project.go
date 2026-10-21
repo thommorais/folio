@@ -19,11 +19,13 @@ type Member struct {
 
 type Project struct {
 	ID        string
+	DomainID  string
 	Ref       string
 	Slug      string
 	Name      string
 	Descr     string
 	Archived  bool
+	Role      Role
 	Members   []Member
 	CreatedAt time.Time
 	UpdatedAt time.Time
