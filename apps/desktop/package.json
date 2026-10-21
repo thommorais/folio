@@ -1,0 +1,13 @@
+{
+	"name": "@thom/desktop",
+	"version": "0.0.0",
+	"private": true,
+	"scripts": {
+		"dev": "make run",
+		"build": "make build",
+		"test": "make test",
+		"lint": "make check",
+		"format": "make format",
+		"clean": "make clean"
+	}
+}

@@ -1,0 +1,17 @@
+package ports
+
+import (
+	"context"
+
+	"folio/desktop/internal/domain"
+)
+
+type AuthUseCase interface {
+	Restore(ctx context.Context) (domain.Session, error)
+	SignIn(ctx context.Context, identity, password string) (domain.Session, error)
+	SignOut(ctx context.Context) error
+}
+
+type ProjectUseCase interface {
+	List(ctx context.Context, includeArchived bool) ([]domain.Project, error)
+}

@@ -1,0 +1,28 @@
+package main
+
+import (
+	"log"
+
+	fyneapp "fyne.io/fyne/v2/app"
+
+	"folio/desktop/internal/adapters/remote"
+	"folio/desktop/internal/adapters/storage"
+	"folio/desktop/internal/adapters/ui"
+	"folio/desktop/internal/app"
+	"folio/desktop/internal/config"
+)
+
+func main() {
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	sessions := storage.NewSessionFile(cfg.SessionPath)
+	client := remote.New(cfg.URL, sessions.Token)
+
+	ui.New(fyneapp.NewWithID(config.AppID), ui.Deps{
+		Auth:     app.NewAuthService(cfg.URL, client, sessions),
+		Projects: app.NewProjectService(client),
+	}).Run()
+}
