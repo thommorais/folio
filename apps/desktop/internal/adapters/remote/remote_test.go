@@ -170,7 +170,7 @@ func TestContentEndpoints(t *testing.T) {
 				"size":3,"tags":["web"],"wayfinder":"research","resolution_entry_id":"e9","blocked":true,
 				"created_at":"2026-01-02T03:04:05Z","updated_at":"2026-01-03T03:04:05Z"}]}`))
 		case "/api/folio/projects/p1/entries":
-			if q.Get("kind") != "handoff" || q.Get("limit") != "2" {
+			if q.Get("kind") != "handoff" || q.Get("limit") != "2" || q.Get("issue_id") != "i1" || q.Get("plan_id") != "pl" {
 				t.Errorf("entries query = %v", q)
 			}
 			_, _ = w.Write([]byte(`{"entries":[{"id":"e1","kind":"handoff","issue_id":"i1","body":"b","branch":"main",
@@ -197,7 +197,7 @@ func TestContentEndpoints(t *testing.T) {
 		t.Fatalf("issue = %+v", i)
 	}
 
-	entries, err := client.Entries(ctx, "p1", domain.EntryFilter{Kind: domain.EntryHandoff, Limit: 2})
+	entries, err := client.Entries(ctx, "p1", domain.EntryFilter{Kind: domain.EntryHandoff, IssueID: "i1", PlanID: "pl", Limit: 2})
 	if err != nil || len(entries) != 1 || entries[0].Branch != "main" || entries[0].IssueID != "i1" || entries[0].Kind != domain.EntryHandoff {
 		t.Fatalf("Entries = %+v, %v", entries, err)
 	}

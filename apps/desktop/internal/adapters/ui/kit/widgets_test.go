@@ -1,6 +1,7 @@
 package kit
 
 import (
+	"strings"
 	"testing"
 
 	"fyne.io/fyne/v2"
@@ -186,5 +187,30 @@ func TestTabsCanClearSelection(t *testing.T) {
 	test.Tap(tabs.tabs[1])
 	if tabs.Selected != -1 || tabs.tabs[0].active || tabs.tabs[1].active {
 		t.Fatalf("selected = %d, active = %v %v", tabs.Selected, tabs.tabs[0].active, tabs.tabs[1].active)
+	}
+}
+
+func TestWrappedTextBreaksAndClamps(t *testing.T) {
+	newTestApp(t)
+	w := NewWrappedText("alpha beta gamma delta epsilon", TextBody)
+	word := w.measure("alpha beta").Width
+
+	if got := w.lines(word + 1); len(got) < 2 || got[0] != "alpha beta" {
+		t.Fatalf("lines = %q", got)
+	}
+	if got := w.lines(0); len(got) != 1 {
+		t.Fatalf("unbounded lines = %q", got)
+	}
+	w.MaxLines = 1
+	got := w.lines(word + 1)
+	if len(got) != 1 || !strings.HasSuffix(got[0], "…") || w.measure(got[0]).Width > word+1 {
+		t.Fatalf("clamped = %q", got)
+	}
+
+	test.WidgetRenderer(w)
+	w.MaxLines = 0
+	w.Resize(fyne.NewSize(word+1, 100))
+	if w.MinSize().Height <= w.measure("M").Height {
+		t.Fatalf("min height did not grow with wrapping: %v", w.MinSize())
 	}
 }

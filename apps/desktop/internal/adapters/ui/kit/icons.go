@@ -17,6 +17,7 @@ type IconName string
 
 const (
 	IconArchive       IconName = "archive"
+	IconArrowUp       IconName = "arrow-up"
 	IconBell          IconName = "bell"
 	IconBookOpen      IconName = "book-open"
 	IconChart         IconName = "chart-no-axes-column"

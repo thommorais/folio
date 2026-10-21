@@ -86,7 +86,7 @@ func projectNav(a *App, r route) fyne.CanvasObject {
 			tabs.Select(current)
 			return
 		}
-		next := r
+		next := route{client: r.client, domain: r.domain, project: r.project}
 		next.section = projectSections[index].id
 		a.navigate(next)
 	}
@@ -103,6 +103,10 @@ func sectionLabel(id string) string {
 }
 
 func projectCrumbs(a *App, r route, scope *projectScope) fyne.CanvasObject {
+	return projectCrumbsWithLeaf(a, r, scope, "")
+}
+
+func projectCrumbsWithLeaf(a *App, r route, scope *projectScope, leaf string) fyne.CanvasObject {
 	clientLabel, domainLabel := r.client, r.domain
 	if scope != nil {
 		clientLabel, domainLabel = scope.client.Name, scope.domain.Name
@@ -113,12 +117,19 @@ func projectCrumbs(a *App, r route, scope *projectScope) fyne.CanvasObject {
 		{Label: r.project, OnTapped: func() { a.navigate(route{client: r.client, domain: r.domain, project: r.project}) }},
 	}
 	if label := sectionLabel(r.section); label != "" {
-		items = append(items, kit.Crumb{Label: label})
+		section := route{client: r.client, domain: r.domain, project: r.project, section: r.section}
+		items = append(items, kit.Crumb{Label: label, OnTapped: func() { a.navigate(section) }})
+	}
+	if leaf != "" {
+		items = append(items, kit.Crumb{Label: leaf})
+	} else if r.ticket != "" {
+		items = append(items, kit.Crumb{Label: r.ticket})
 	}
 	return crumbs(a, items...)
 }
 
 type workData struct {
+	route    route
 	scope    projectScope
 	found    bool
 	issues   []domain.Issue
@@ -157,7 +168,7 @@ func loadWork(a *App, r route) (workData, error) {
 		return workData{}, err
 	}
 	return workData{
-		scope: scope, found: true, issues: issues,
+		route: r, scope: scope, found: true, issues: issues,
 		entries: append(logs, resolutions...), handoffs: handoffs, plans: plans,
 	}, nil
 }
@@ -187,10 +198,10 @@ func projectPage(a *App, r route) fyne.CanvasObject {
 
 func workView(a *App, data workData, now time.Time) fyne.CanvasObject {
 	sections := []fyne.CanvasObject{summary(data, now)}
-	if s := needsInputSection(data.issues); s != nil {
+	if s := needsInputSection(a, data); s != nil {
 		sections = append(sections, s)
 	}
-	if s := lastLogSection(data); s != nil {
+	if s := lastLogSection(a, data); s != nil {
 		sections = append(sections, s)
 	}
 	if s := handoffsSection(a, data); s != nil {
@@ -301,8 +312,8 @@ func statusCard(counts []domain.StatusCount) fyne.CanvasObject {
 	), kit.Uniform(kit.SpaceLarge))
 }
 
-func needsInputSection(issues []domain.Issue) fyne.CanvasObject {
-	waiting := domain.NeedsInput(issues)
+func needsInputSection(a *App, data workData) fyne.CanvasObject {
+	waiting := domain.NeedsInput(data.issues)
 	if len(waiting) == 0 {
 		return nil
 	}
@@ -312,7 +323,8 @@ func needsInputSection(issues []domain.Issue) fyne.CanvasObject {
 		if issue.Wayfinder != "" {
 			extra = append(extra, kit.NewBadge(issue.Wayfinder, kit.BadgeMuted))
 		}
-		rows[i] = kit.NewListRow(issueLine(issue, extra...), nil)
+		slug := issue.Slug
+		rows[i] = kit.NewListRow(issueLine(issue, extra...), func() { a.navigate(data.route.withTicket(slug)) })
 	}
 	return kit.Column(kit.SpaceSmall, kit.SectionHeader("Needs your input", len(waiting), true), kit.NewBorderedList(rows...))
 }
@@ -330,13 +342,22 @@ func metaLine(parts ...fyne.CanvasObject) fyne.CanvasObject {
 	return kit.Wrap(kit.SpaceSmall, items...)
 }
 
+func metaLink(text string, onTapped func()) fyne.CanvasObject {
+	if onTapped == nil {
+		return dimmer(text)
+	}
+	link := kit.NewLink(text, kit.TextSmall, onTapped)
+	link.Color = kit.ColorDimmer
+	return link
+}
+
 func dimmer(text string) *kit.Text {
 	t := kit.NewText(text, kit.TextSmall)
 	t.Color = kit.ColorDimmer
 	return t
 }
 
-func lastLogSection(data workData) fyne.CanvasObject {
+func lastLogSection(a *App, data workData) fyne.CanvasObject {
 	var last *domain.Entry
 	for i := range data.entries {
 		if data.entries[i].Kind == domain.EntryLog {
@@ -349,7 +370,11 @@ func lastLogSection(data workData) fyne.CanvasObject {
 	}
 	meta := []fyne.CanvasObject{dimmer(last.CreatedAt.Local().Format(dateTimeLayout))}
 	if target, ok := domain.LogTargetOf(*last, data.issues, data.plans); ok {
-		meta = append(meta, dimmer(target.Title))
+		var open func()
+		if target.Kind == "ticket" {
+			open = func() { a.navigate(data.route.withTicket(target.Ref)) }
+		}
+		meta = append(meta, metaLink(target.Title, open))
 	}
 	box := kit.NewBox(kit.Column(4, kit.NewPreview(last.Body, 3, theme.SizeNameText), metaLine(meta...)), kit.Symmetric(12, kit.SpaceMedium))
 	return kit.Column(kit.SpaceSmall, kit.SectionHeader("Last log", 0, false), box)
@@ -384,7 +409,8 @@ func handoffsSection(a *App, data workData) fyne.CanvasObject {
 	for i, h := range live {
 		meta := []fyne.CanvasObject{dimmer(h.CreatedAt.Local().Format(dateTimeLayout))}
 		if ticket, ok := issueByID(data.issues, h.IssueID); ok {
-			meta = append(meta, dimmer(ticket.Title))
+			slug := ticket.Slug
+			meta = append(meta, metaLink(ticket.Title, func() { a.navigate(data.route.withTicket(slug)) }))
 		}
 		if h.Branch != "" {
 			branch := dimmer(h.Branch)

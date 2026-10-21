@@ -174,3 +174,17 @@ func LogTargetOf(entry Entry, issues []Issue, plans []Plan) (LogTarget, bool) {
 	}
 	return LogTarget{}, false
 }
+
+func OpenBlockers(issue Issue, known []Issue) int {
+	status := map[string]IssueStatus{}
+	for _, i := range known {
+		status[i.ID] = i.Status
+	}
+	open := 0
+	for _, id := range issue.DependsOn {
+		if s, ok := status[id]; ok && !s.Terminal() {
+			open++
+		}
+	}
+	return open
+}

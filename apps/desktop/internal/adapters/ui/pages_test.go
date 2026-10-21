@@ -9,6 +9,7 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/widget"
 
 	"folio/desktop/internal/adapters/ui/kit"
 	"folio/desktop/internal/domain"
@@ -68,6 +69,10 @@ func strs(o fyne.CanvasObject) []string {
 	switch v := o.(type) {
 	case *kit.Text:
 		out = append(out, v.Text)
+	case *kit.WrappedText:
+		out = append(out, v.Text)
+	case *widget.RichText:
+		out = append(out, v.String())
 	case *kit.Link:
 		out = append(out, v.Text)
 	case *kit.CommandChip:

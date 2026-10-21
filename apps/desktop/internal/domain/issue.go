@@ -79,8 +79,10 @@ type Entry struct {
 }
 
 type EntryFilter struct {
-	Kind  EntryKind
-	Limit int
+	Kind    EntryKind
+	IssueID string
+	PlanID  string
+	Limit   int
 }
 
 type Progress struct {

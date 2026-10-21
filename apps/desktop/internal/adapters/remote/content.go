@@ -113,6 +113,12 @@ func (c *Client) Entries(ctx context.Context, projectID string, filter domain.En
 	if filter.Kind != "" {
 		query.Set("kind", string(filter.Kind))
 	}
+	if filter.IssueID != "" {
+		query.Set("issue_id", filter.IssueID)
+	}
+	if filter.PlanID != "" {
+		query.Set("plan_id", filter.PlanID)
+	}
 	if filter.Limit > 0 {
 		query.Set("limit", strconv.Itoa(filter.Limit))
 	}

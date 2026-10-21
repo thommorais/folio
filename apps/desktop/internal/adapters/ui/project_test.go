@@ -186,3 +186,98 @@ func TestTicketsEmptyProjectOffersCommand(t *testing.T) {
 	app.navigate(r)
 	waitFor(t, app, `folio ticket create "<title>" -p desk`)
 }
+
+func ticketContent() *stubContent {
+	now := time.Now()
+	return &stubContent{
+		live: []domain.Issue{
+			{ID: "p", Slug: "parent", Title: "Parent ticket", Status: domain.StatusOpen, CreatedAt: now},
+			{ID: "t", Slug: "ticket", ParentID: "p", Title: "The ticket", Status: domain.StatusDone, Priority: domain.PriorityMedium,
+				Body: "Some **body**.", Resolution: "The answer.", ResolutionEntry: "r1", DependsOn: []string{"b"}, CreatedAt: now},
+			{ID: "c", Slug: "child", ParentID: "t", Title: "Child ticket", Status: domain.StatusOpen, CreatedAt: now},
+			{ID: "b", Slug: "blocker", Title: "Blocker", Status: domain.StatusOpen, CreatedAt: now.Add(-time.Hour)},
+		},
+		archived: []domain.Issue{{ID: "a", Slug: "old", Title: "Archived one", Status: domain.StatusOpen, Archived: true}},
+		entries: map[domain.EntryKind][]domain.Entry{
+			domain.EntryLog:        {{Kind: domain.EntryLog, IssueID: "t", Body: "Logged work.", CreatedAt: now}},
+			domain.EntryResolution: {{ID: "r1", IssueID: "t", Body: "Answer detail.", CreatedAt: now}},
+		},
+	}
+}
+
+func TestTicketPageShowsTheTicket(t *testing.T) {
+	app := projectApp(t, ticketContent())
+	app.navigate(deskRoute.withTicket("ticket"))
+	waitFor(t, app, "The answer.")
+	for _, want := range []string{"Parent ticket", "Done", "Medium", "Answer detail.", "waits on 1", "Child ticket", "Work log", "THE TICKET"} {
+		if !strings.Contains(seen(app), want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+
+	copyButton, _ := find(app.window.Content(), func(b *kit.Button) bool { return b.Text == "Copy ID" })
+	test.Tap(copyButton)
+	if got := app.fyne.Clipboard().Content(); got != "t" {
+		t.Fatalf("clipboard = %q", got)
+	}
+
+	child, ok := find(app.window.Content(), func(r *kit.ListRow) bool { return strings.Contains(strings.Join(strs(r), " "), "Child ticket") })
+	if !ok {
+		t.Fatal("child row missing")
+	}
+	test.Tap(child)
+	if app.route.ticket != "child" {
+		t.Fatalf("route = %+v", app.route)
+	}
+
+	parent, _ := find(app.window.Content(), func(l *kit.Link) bool { return l.Text == "The ticket" })
+	test.Tap(parent)
+	if app.route.ticket != "ticket" {
+		t.Fatalf("parent link went to %+v", app.route)
+	}
+}
+
+func TestTicketPageFindsArchivedAndMissing(t *testing.T) {
+	app := projectApp(t, ticketContent())
+	app.navigate(deskRoute.withTicket("old"))
+	waitFor(t, app, "Archived one")
+
+	app.navigate(deskRoute.withTicket("nope"))
+	waitFor(t, app, "Back to tickets")
+}
+
+func TestTicketRowsOpenTheTicket(t *testing.T) {
+	app, _ := ticketsApp(t)
+	row, ok := find(app.window.Content(), func(r *ticketRow) bool { return r.row.Issue.Slug == "p" })
+	if !ok {
+		t.Fatal("row missing")
+	}
+	test.Tap(row)
+	if app.route.ticket != "p" || app.route.section != sectionTickets {
+		t.Fatalf("route = %+v", app.route)
+	}
+}
+
+func TestTicketsBarPutsSortAtTheRightAndMenusStayPut(t *testing.T) {
+	app, _ := ticketsApp(t)
+	sortButton, _ := find(app.window.Content(), func(b *kit.Button) bool { return b.Text == defaultSortLabel })
+	list, _ := find(app.window.Content(), func(*ticketRow) bool { return true })
+
+	buttonRight := app.fyne.Driver().AbsolutePositionForObject(sortButton).X + sortButton.Size().Width
+	listRight := app.fyne.Driver().AbsolutePositionForObject(list).X + list.Size().Width
+	if diff := listRight - buttonRight; diff > 2 || diff < -2 {
+		t.Fatalf("sort button ends at %v, list at %v", buttonRight, listRight)
+	}
+
+	test.Tap(sortButton)
+	titleItem := func() *kit.MenuItem {
+		item, _ := find(app.window.Canvas().Overlays().Top(), func(m *kit.MenuItem) bool { return m.Text == "Title" })
+		return item
+	}
+	before := app.fyne.Driver().AbsolutePositionForObject(titleItem())
+	test.Tap(titleItem())
+	after := app.fyne.Driver().AbsolutePositionForObject(titleItem())
+	if before != after {
+		t.Fatalf("menu moved from %v to %v", before, after)
+	}
+}

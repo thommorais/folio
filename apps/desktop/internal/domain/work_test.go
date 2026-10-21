@@ -113,3 +113,11 @@ func TestLogTarget(t *testing.T) {
 		t.Fatal("unknown issue should not fall back to the plan")
 	}
 }
+
+func TestOpenBlockersCountsOnlyKnownOpenOnes(t *testing.T) {
+	known := []Issue{{ID: "a", Status: StatusOpen}, {ID: "b", Status: StatusDone}, {ID: "c", Status: StatusBlocked}}
+	issue := Issue{DependsOn: []string{"a", "b", "c", "missing"}}
+	if got := OpenBlockers(issue, known); got != 2 {
+		t.Fatalf("OpenBlockers = %d, want 2", got)
+	}
+}

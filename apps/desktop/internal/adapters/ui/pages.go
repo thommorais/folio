@@ -19,10 +19,13 @@ type route struct {
 	domain  string
 	project string
 	section string
+	ticket  string
 }
 
 func (r route) page(a *App) (fyne.CanvasObject, func()) {
 	switch {
+	case r.project != "" && r.section == sectionTickets && r.ticket != "":
+		return ticketPage(a, r), nil
 	case r.project != "" && r.section == sectionTickets:
 		return ticketsPage(a, r), nil
 	case r.project != "":

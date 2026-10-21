@@ -433,6 +433,8 @@ type Menu struct {
 	items  *fyne.Container
 	width  float32
 	anchor fyne.CanvasObject
+	right  float32
+	top    float32
 }
 
 func ShowMenu(c fyne.Canvas, anchor fyne.CanvasObject, width float32, items ...fyne.CanvasObject) *Menu {
@@ -447,15 +449,19 @@ func ShowMenu(c fyne.Canvas, anchor fyne.CanvasObject, width float32, items ...f
 
 func (m *Menu) place() {
 	pos := fyne.CurrentApp().Driver().AbsolutePositionForObject(m.anchor)
-	size := m.popup.MinSize()
-	m.popup.ShowAtPosition(fyne.NewPos(pos.X+m.anchor.Size().Width-size.Width, pos.Y+m.anchor.Size().Height+SpaceXSmall))
+	m.right = pos.X + m.anchor.Size().Width
+	m.top = pos.Y + m.anchor.Size().Height + SpaceXSmall
+	m.popup.ShowAtPosition(m.position())
+}
+
+func (m *Menu) position() fyne.Position {
+	return fyne.NewPos(m.right-m.popup.MinSize().Width, m.top)
 }
 
 func (m *Menu) SetItems(items ...fyne.CanvasObject) {
 	m.items.Objects = items
 	m.items.Refresh()
-	m.popup.Resize(m.popup.MinSize())
-	m.place()
+	m.popup.ShowAtPosition(m.position())
 }
 
 func (m *Menu) Hide() { m.popup.Hide() }

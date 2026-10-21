@@ -3,7 +3,6 @@ package kit
 import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
-	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 )
@@ -166,10 +165,7 @@ func (r *textRenderer) Objects() []fyne.CanvasObject { return []fyne.CanvasObjec
 func (r *textRenderer) Destroy()                     {}
 
 func NewParagraph(text string, color fyne.ThemeColorName) fyne.CanvasObject {
-	rt := widget.NewRichText(&widget.TextSegment{
-		Text:  text,
-		Style: widget.RichTextStyle{ColorName: color, SizeName: theme.SizeNameText, Inline: true},
-	})
-	rt.Wrapping = fyne.TextWrapWord
-	return container.NewThemeOverride(rt, flatPopupTheme{})
+	w := NewWrappedText(text, TextBody)
+	w.Color = color
+	return w
 }

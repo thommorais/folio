@@ -164,7 +164,7 @@ func (v *ticketsView) chips() []fyne.CanvasObject {
 }
 
 func (v *ticketsView) filterBar() fyne.CanvasObject {
-	v.bar = kit.Row(kit.SpaceSmall)
+	v.bar = container.NewStack()
 	v.renderBar()
 	return v.bar
 }
@@ -351,7 +351,7 @@ func (v *ticketsView) tree(rows []domain.IssueRow) fyne.CanvasObject {
 		if i > 0 && row.Depth == 0 {
 			items = append(items, kit.NewDivider())
 		}
-		items = append(items, newTicketRowWith(row, 0, nil, false))
+		items = append(items, v.row(row, 0, nil, false))
 	}
 	return framed(items)
 }
@@ -375,7 +375,7 @@ func (v *ticketsView) roots(roots []domain.Issue) fyne.CanvasObject {
 					v.renderList()
 				}
 			}
-			items = append(items, newTicketRowWith(row, counts[issue.ID], toggle, v.state.expanded[issue.ID]))
+			items = append(items, v.row(row, counts[issue.ID], toggle, v.state.expanded[issue.ID]))
 			if counts[issue.ID] > 0 && v.state.expanded[issue.ID] {
 				walk(domain.Children(v.issues, issue.ID, v.state.filter), depth+1, append(slices.Clone(guides), !last))
 			}
@@ -383,6 +383,13 @@ func (v *ticketsView) roots(roots []domain.Issue) fyne.CanvasObject {
 	}
 	walk(roots, 0, nil)
 	return framed(items)
+}
+
+func (v *ticketsView) row(row domain.IssueRow, children int, toggle func(), expanded bool) *ticketRow {
+	t := newTicketRowWith(row, children, toggle, expanded)
+	slug := row.Issue.Slug
+	t.onTapped = func() { v.app.navigate(v.route.withTicket(slug)) }
+	return t
 }
 
 func framed(items []fyne.CanvasObject) fyne.CanvasObject {
@@ -398,7 +405,16 @@ type ticketRow struct {
 	toggle   func()
 	expanded bool
 	hovered  bool
+	onTapped func()
 }
+
+func (t *ticketRow) Tapped(*fyne.PointEvent) {
+	if t.onTapped != nil {
+		t.onTapped()
+	}
+}
+
+func (t *ticketRow) Cursor() desktop.Cursor { return desktop.PointerCursor }
 
 func newTicketRowWith(row domain.IssueRow, children int, toggle func(), expanded bool) *ticketRow {
 	t := &ticketRow{row: row, children: children, toggle: toggle, expanded: expanded}

@@ -8,7 +8,7 @@ import (
 
 func TestEveryIconIsEmbedded(t *testing.T) {
 	names := []IconName{
-		IconArchive, IconBell, IconBookOpen, IconChart, IconCheck, IconChevronDown, IconChevronLeft,
+		IconArchive, IconArrowUp, IconBell, IconBookOpen, IconChart, IconCheck, IconChevronDown, IconChevronLeft,
 		IconChevronRight, IconClipboardList, IconCopy, IconEnter, IconEllipsis, IconEllipsisV, IconFileText,
 		IconFilter, IconFolder, IconHouse, IconInbox, IconLink, IconListClear, IconListFilter, IconListSearch,
 		IconListSort, IconListSortAsc, IconListSortDesc, IconList, IconLogOut, IconMonitor, IconMoon, IconNotebook, IconPlus,
