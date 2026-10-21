@@ -1,4 +1,4 @@
-.PHONY: build run gallery check format test clean
+.PHONY: build run watch gallery check format test clean
 
 BIN_DIR := bin
 BINARY := folio-desktop
@@ -11,6 +11,9 @@ build:
 
 run:
 	$(GO) run $(SRC)
+
+watch:
+	air
 
 gallery:
 	$(GO) run ./cmd/kit-gallery

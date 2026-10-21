@@ -67,3 +67,4 @@ apps/web/.tanstack/
 
 # desktop build output
 apps/desktop/bin/
+apps/desktop/tmp/

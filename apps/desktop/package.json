@@ -3,7 +3,7 @@
 	"version": "0.0.0",
 	"private": true,
 	"scripts": {
-		"dev": "make run",
+		"dev": "make watch",
 		"build": "make build",
 		"test": "make test",
 		"lint": "make check",
