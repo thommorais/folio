@@ -25,5 +25,6 @@ func main() {
 		Auth:      app.NewAuthService(cfg.URL, client, sessions),
 		Projects:  app.NewProjectService(client),
 		Directory: app.NewDirectoryService(client),
+		Content:   app.NewContentService(client),
 	}).Run()
 }

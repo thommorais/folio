@@ -113,6 +113,7 @@ type Badge struct {
 	widget.BaseWidget
 	Text    string
 	Detail  string
+	Dot     color.Color
 	Variant BadgeVariant
 	Mono    bool
 }
@@ -145,7 +146,7 @@ func (b *Badge) CreateRenderer() fyne.WidgetRenderer {
 	label.TextSize = SizeTextXSmall
 	detail := canvas.NewText("", nil)
 	detail.TextSize = SizeTextXSmall
-	r := &badgeRenderer{badge: b, bg: canvas.NewRectangle(color.Transparent), label: label, detail: detail}
+	r := &badgeRenderer{badge: b, bg: canvas.NewRectangle(color.Transparent), dot: canvas.NewRectangle(color.Transparent), label: label, detail: detail}
 	r.Refresh()
 	return r
 }
@@ -153,14 +154,20 @@ func (b *Badge) CreateRenderer() fyne.WidgetRenderer {
 type badgeRenderer struct {
 	badge  *Badge
 	bg     *canvas.Rectangle
+	dot    *canvas.Rectangle
 	label  *canvas.Text
 	detail *canvas.Text
 }
+
+const badgeDot float32 = 6
 
 const badgeHeight float32 = 20
 
 func (r *badgeRenderer) contentWidth() float32 {
 	width := r.label.MinSize().Width
+	if r.badge.Dot != nil {
+		width += badgeDot + 6
+	}
 	if r.badge.Detail != "" {
 		width += 6 + r.detail.MinSize().Width
 	}
@@ -170,6 +177,11 @@ func (r *badgeRenderer) contentWidth() float32 {
 func (r *badgeRenderer) Layout(size fyne.Size) {
 	r.bg.Resize(size)
 	x := (size.Width - r.contentWidth()) / 2
+	if r.badge.Dot != nil {
+		r.dot.Resize(fyne.NewSquareSize(badgeDot))
+		r.dot.Move(fyne.NewPos(x, (size.Height-badgeDot)/2))
+		x += badgeDot + 6
+	}
 	text := r.label.MinSize()
 	r.label.Resize(text)
 	r.label.Move(fyne.NewPos(x, (size.Height-text.Height)/2))
@@ -186,6 +198,9 @@ func (r *badgeRenderer) Refresh() {
 	bg, fg := r.badge.colors()
 	r.bg.FillColor = bg
 	r.bg.Refresh()
+	r.dot.Hidden = r.badge.Dot == nil
+	r.dot.FillColor = r.badge.Dot
+	r.dot.Refresh()
 	style := fyne.TextStyle{Monospace: r.badge.Mono}
 	r.label.Text, r.label.Color, r.label.TextStyle = r.badge.Text, fg, style
 	r.label.Refresh()
@@ -196,7 +211,7 @@ func (r *badgeRenderer) Refresh() {
 }
 
 func (r *badgeRenderer) Objects() []fyne.CanvasObject {
-	return []fyne.CanvasObject{r.bg, r.label, r.detail}
+	return []fyne.CanvasObject{r.bg, r.dot, r.label, r.detail}
 }
 
 func (r *badgeRenderer) Destroy() {}

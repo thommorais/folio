@@ -16,6 +16,7 @@ type Deps struct {
 	Auth      ports.AuthUseCase
 	Projects  ports.ProjectUseCase
 	Directory ports.DirectoryUseCase
+	Content   ports.ContentUseCase
 }
 
 type App struct {
@@ -27,6 +28,7 @@ type App struct {
 	stop    func()
 	spawn   func(func())
 	visit   int
+	route   route
 }
 
 const themePreference = "theme"
@@ -63,6 +65,9 @@ func (a *App) setMode(mode kit.Mode) {
 	names := map[kit.Mode]string{kit.ModeLight: "light", kit.ModeDark: "dark", kit.ModeSystem: "system"}
 	a.fyne.Preferences().SetString(themePreference, names[mode])
 	a.fyne.Settings().SetTheme(kit.NewTheme(mode))
+	if a.shell != nil {
+		a.navigate(a.route)
+	}
 }
 
 func (a *App) showLogin() {
@@ -81,6 +86,7 @@ func (a *App) signIn(session domain.Session) {
 func (a *App) navigate(r route) {
 	a.leave()
 	a.visit++
+	a.route = r
 	visit := a.visit
 	content, stop := r.page(a)
 	if a.shell == nil || visit != a.visit {

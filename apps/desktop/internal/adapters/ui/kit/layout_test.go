@@ -102,3 +102,27 @@ func TestWrapMinSizeIsOneLineBeforeLayout(t *testing.T) {
 		t.Fatalf("MinSize after narrow layout = %v", got)
 	}
 }
+
+func TestColumnsBySpan(t *testing.T) {
+	a, b := box(10, 10), box(10, 20)
+	c := Columns([]int{8, 4}, 12, a, b)
+	c.Resize(fyne.NewSize(132, 30))
+	if a.Size() != fyne.NewSize(80, 30) || b.Position() != fyne.NewPos(92, 0) || b.Size().Width != 40 {
+		t.Fatalf("a=%v b@%v %v", a.Size(), b.Position(), b.Size())
+	}
+}
+
+func TestClampLines(t *testing.T) {
+	if got := ClampLines("\n\nfirst\nsecond\nthird\nfourth", 3); got != "first\nsecond\nthird" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestFillRowGivesRemainderToOneChild(t *testing.T) {
+	a, b, c := box(10, 10), box(20, 10), box(30, 6)
+	row := FillRow(4, 1, a, b, c)
+	row.Resize(fyne.NewSize(200, 10))
+	if b.Size().Width != 200-10-30-8 || c.Position() != fyne.NewPos(170, 2) {
+		t.Fatalf("b=%v c@%v", b.Size(), c.Position())
+	}
+}

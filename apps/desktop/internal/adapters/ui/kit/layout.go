@@ -292,3 +292,51 @@ func (l *wrapLayout) MinSize(objects []fyne.CanvasObject) fyne.Size {
 	}
 	return fyne.NewSize(widest, l.place(objects, max(width, widest), false))
 }
+
+type fillRowLayout struct {
+	gap  float32
+	fill int
+}
+
+func FillRow(gap float32, fill int, objects ...fyne.CanvasObject) *fyne.Container {
+	return container.New(&fillRowLayout{gap: gap, fill: fill}, objects...)
+}
+
+func (l *fillRowLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
+	fixed := float32(0)
+	for i, o := range objects {
+		if i > 0 {
+			fixed += l.gap
+		}
+		if i != l.fill {
+			fixed += o.MinSize().Width
+		}
+	}
+	x := float32(0)
+	for i, o := range objects {
+		m := o.MinSize()
+		w := m.Width
+		if i == l.fill {
+			w = max(0, size.Width-fixed)
+		}
+		h := min(m.Height, size.Height)
+		if i == l.fill {
+			h = size.Height
+		}
+		o.Move(fyne.NewPos(x, (size.Height-h)/2))
+		o.Resize(fyne.NewSize(w, h))
+		x += w + l.gap
+	}
+}
+
+func (l *fillRowLayout) MinSize(objects []fyne.CanvasObject) fyne.Size {
+	var s fyne.Size
+	for i, o := range objects {
+		m := o.MinSize()
+		if i > 0 {
+			s.Width += l.gap
+		}
+		s = fyne.NewSize(s.Width+m.Width, max(s.Height, m.Height))
+	}
+	return s
+}

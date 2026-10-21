@@ -56,3 +56,23 @@ type fakeDirectory struct {
 
 func (f *fakeDirectory) Clients(context.Context) ([]domain.Client, error) { return f.clients, f.err }
 func (f *fakeDirectory) Domains(context.Context) ([]domain.Domain, error) { return f.domains, f.err }
+
+type fakeContent struct {
+	limits  []int
+	filters []domain.EntryFilter
+}
+
+func (f *fakeContent) Issues(_ context.Context, _ string, limit int) ([]domain.Issue, error) {
+	f.limits = append(f.limits, limit)
+	return []domain.Issue{{Slug: "i"}}, nil
+}
+
+func (f *fakeContent) Entries(_ context.Context, _ string, filter domain.EntryFilter) ([]domain.Entry, error) {
+	f.filters = append(f.filters, filter)
+	return nil, nil
+}
+
+func (f *fakeContent) Plans(_ context.Context, _ string, limit int) ([]domain.Plan, error) {
+	f.limits = append(f.limits, limit)
+	return nil, nil
+}

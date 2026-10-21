@@ -157,3 +157,53 @@ func TestProjectCarriesDomainAndRole(t *testing.T) {
 		t.Fatalf("projects = %+v, %v", projects, err)
 	}
 }
+
+func TestContentEndpoints(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		switch r.URL.Path {
+		case "/api/folio/projects/p1/issues":
+			if q.Get("limit") != "500" {
+				t.Errorf("issues limit = %q", q.Get("limit"))
+			}
+			_, _ = w.Write([]byte(`{"issues":[{"id":"i1","slug":"fix","title":"Fix","status":"in_progress","priority":"high",
+				"size":3,"tags":["web"],"wayfinder":"research","resolution_entry_id":"e9","blocked":true,
+				"created_at":"2026-01-02T03:04:05Z","updated_at":"2026-01-03T03:04:05Z"}]}`))
+		case "/api/folio/projects/p1/entries":
+			if q.Get("kind") != "handoff" || q.Get("limit") != "2" {
+				t.Errorf("entries query = %v", q)
+			}
+			_, _ = w.Write([]byte(`{"entries":[{"id":"e1","kind":"handoff","issue_id":"i1","body":"b","branch":"main",
+				"tags":[],"created_at":"2026-01-02T03:04:05Z"}]}`))
+		case "/api/folio/projects/p1/plans":
+			_, _ = w.Write([]byte(`{"plans":[{"id":"pl","title":"Plan","status":"active","tags":[],
+				"progress":{"total":4,"done":1,"percent":25}}]}`))
+		default:
+			t.Errorf("unexpected %s", r.URL.Path)
+		}
+	}))
+	defer server.Close()
+
+	client := remote.New(server.URL, func() string { return "tok" })
+	ctx := context.Background()
+
+	issues, err := client.Issues(ctx, "p1", 500)
+	if err != nil || len(issues) != 1 {
+		t.Fatalf("Issues = %+v, %v", issues, err)
+	}
+	i := issues[0]
+	if i.Status != domain.StatusInProgress || i.Priority != domain.PriorityHigh || i.Size != 3 || !i.Blocked ||
+		i.Wayfinder != "research" || i.ResolutionEntry != "e9" || i.Tags[0] != "web" || i.UpdatedAt.IsZero() {
+		t.Fatalf("issue = %+v", i)
+	}
+
+	entries, err := client.Entries(ctx, "p1", domain.EntryFilter{Kind: domain.EntryHandoff, Limit: 2})
+	if err != nil || len(entries) != 1 || entries[0].Branch != "main" || entries[0].IssueID != "i1" || entries[0].Kind != domain.EntryHandoff {
+		t.Fatalf("Entries = %+v, %v", entries, err)
+	}
+
+	plans, err := client.Plans(ctx, "p1", 500)
+	if err != nil || len(plans) != 1 || plans[0].Progress.Percent != 25 {
+		t.Fatalf("Plans = %+v, %v", plans, err)
+	}
+}

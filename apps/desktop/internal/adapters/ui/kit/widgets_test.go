@@ -172,3 +172,19 @@ func newTestApp(t *testing.T) fyne.App {
 	a.Settings().SetTheme(NewTheme(ModeLight))
 	return a
 }
+
+func TestTabsCanClearSelection(t *testing.T) {
+	newTestApp(t)
+	tabs := NewTabs(TabsUnderline, "A", "B")
+	tabs.Selected = -1
+	test.WidgetRenderer(tabs)
+	tabs.OnChanged = func(i int) {
+		if i >= 0 {
+			tabs.Select(-1)
+		}
+	}
+	test.Tap(tabs.tabs[1])
+	if tabs.Selected != -1 || tabs.tabs[0].active || tabs.tabs[1].active {
+		t.Fatalf("selected = %d, active = %v %v", tabs.Selected, tabs.tabs[0].active, tabs.tabs[1].active)
+	}
+}

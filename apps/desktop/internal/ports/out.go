@@ -24,3 +24,9 @@ type DirectoryRepository interface {
 	Clients(ctx context.Context) ([]domain.Client, error)
 	Domains(ctx context.Context) ([]domain.Domain, error)
 }
+
+type ContentRepository interface {
+	Issues(ctx context.Context, projectID string, limit int) ([]domain.Issue, error)
+	Entries(ctx context.Context, projectID string, filter domain.EntryFilter) ([]domain.Entry, error)
+	Plans(ctx context.Context, projectID string, limit int) ([]domain.Plan, error)
+}

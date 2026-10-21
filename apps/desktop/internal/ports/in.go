@@ -21,3 +21,9 @@ type DirectoryUseCase interface {
 	Clients(ctx context.Context) ([]domain.Client, error)
 	Domains(ctx context.Context) ([]domain.Domain, error)
 }
+
+type ContentUseCase interface {
+	Issues(ctx context.Context, projectID string) ([]domain.Issue, error)
+	Entries(ctx context.Context, projectID string, filter domain.EntryFilter) ([]domain.Entry, error)
+	Plans(ctx context.Context, projectID string) ([]domain.Plan, error)
+}

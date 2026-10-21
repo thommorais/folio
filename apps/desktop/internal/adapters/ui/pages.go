@@ -15,12 +15,15 @@ import (
 )
 
 type route struct {
-	client string
-	domain string
+	client  string
+	domain  string
+	project string
 }
 
 func (r route) page(a *App) (fyne.CanvasObject, func()) {
 	switch {
+	case r.project != "":
+		return projectPage(a, r), nil
 	case r.client != "" && r.domain != "":
 		return domainPage(a, r), nil
 	case r.client != "":
@@ -262,7 +265,9 @@ func domainPage(a *App, r route) fyne.CanvasObject {
 			if p.Archived {
 				badge = kit.NewBadge("Archived", kit.BadgeMuted)
 			}
-			cards.Add(kit.NewInfoCard(p.Name, describe(p.Descr), p.Slug, badge, nil))
+			cards.Add(kit.NewInfoCard(p.Name, describe(p.Descr), p.Slug, badge, func() {
+				a.navigate(route{client: r.client, domain: r.domain, project: p.Slug})
+			}))
 		}
 		body.Add(cards)
 	})
