@@ -175,7 +175,10 @@ func (v *recordsView) renderBar() {
 		}
 		sortButton.Text = capitalize(f.Sort.Field) + " " + arrow
 	}
-	sortButton.OnTapped = func() { v.menu = kit.ShowMenu(v.a.window.Canvas(), sortButton, 200, v.sortItems()...) }
+	sortButton.OnTapped = func() {
+		v.menu = kit.ShowMenu(v.a.window.Canvas(), sortButton, 180, v.sortItems()...)
+		v.menu.SetSideOffset(6)
+	}
 	items = append(items, kit.Spacer(), sortButton)
 	v.bar.Objects = []fyne.CanvasObject{kit.FillRow(8, len(items)-2, items...)}
 	v.bar.Refresh()
@@ -315,7 +318,7 @@ func (v *recordsView) sortItems() []fyne.CanvasObject {
 		items = append(items, item)
 	}
 	if v.filter.Sort != nil {
-		items = append(items, kit.NewMenuItem("Reset to newest", func() { v.change(func() { v.filter.Sort = nil }); v.menu.SetItems(v.sortItems()...) }))
+		items = append(items, kit.NewCheckItem("Reset to newest", false, func() { v.change(func() { v.filter.Sort = nil }); v.menu.SetItems(v.sortItems()...) }))
 	}
 	return items
 }

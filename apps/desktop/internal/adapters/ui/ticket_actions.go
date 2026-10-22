@@ -70,7 +70,11 @@ func (v *ticketActions) status() fyne.CanvasObject {
 		return kit.Row(6, statusGlyph(t.Status), kit.NewText(statusLabel(t.Status), kit.TextSmall))
 	}
 	b := kit.NewButton(statusLabel(t.Status), nil)
-	b.Variant, b.Sizing, b.Icon = kit.ButtonGhost, kit.ButtonSmall, kit.IconChevronDown
+	b.Variant, b.Sizing = kit.ButtonGhost, kit.ButtonSmall
+	label := kit.NewText(statusLabel(t.Status), kit.TextSmall)
+	chevron := kit.NewIcon(kit.IconChevronDown)
+	chevron.Side, chevron.Color = 14, kit.ColorDim
+	b.Content = kit.Row(6, statusGlyph(t.Status), label, chevron)
 	b.OnTapped = func() {
 		open := 0
 		for _, child := range v.data.known {
@@ -82,10 +86,9 @@ func (v *ticketActions) status() fyne.CanvasObject {
 		var items []fyne.CanvasObject
 		for _, status := range domain.IssueStatuses {
 			reason := domain.StatusHold(t, status, open)
-			item := kit.NewCheckItem(statusLabel(status), status == t.Status, nil)
+			item := statusChoice(status, status == t.Status, reason)
 			if reason != "" {
-				item.Muted = true
-				items = append(items, item, kit.Inset(kit.Symmetric(2, 8), actionHint(reason)))
+				items = append(items, item)
 				continue
 			}
 			item.OnTapped = func() {
@@ -112,22 +115,45 @@ func (v *ticketActions) status() fyne.CanvasObject {
 			}
 			items = append(items, item)
 		}
-		menu = kit.ShowMenu(v.a.window.Canvas(), b, 280, items...)
+		menu = kit.ShowStartMenu(v.a.window.Canvas(), b, items...)
 	}
-	return kit.Row(6, container.NewCenter(statusGlyph(t.Status)), b)
+	return kit.Inset(kit.Insets{Left: -8}, b)
+}
+
+func statusChoice(status domain.IssueStatus, checked bool, reason string) *kit.MenuItem {
+	item := kit.NewCheckItem(statusLabel(status), checked, nil)
+	icon := statusGlyph(status)
+	label := kit.NewText(statusLabel(status), kit.TextBody)
+	check := kit.NewIcon(kit.IconCheck)
+	check.Side = 16
+	if !checked {
+		check.Hide()
+	}
+	text := kit.Column(0, label)
+	if reason != "" {
+		item.Muted = true
+		icon.alpha = 0.5
+		label.Color = kit.ColorDimmer
+		description := kit.NewWrappedText(reason, kit.TextSmall)
+		description.Color = kit.ColorDimmer
+		text.Add(kit.Fixed(224, 0, description))
+	}
+	item.Content = kit.FillRow(8, 1, icon, text, kit.Fixed(16, 0, check))
+	return item
 }
 
 func (v *ticketActions) confirm(menu *kit.Menu, message, action string, apply func(*kit.Button)) {
+	previous := menu.Items()
 	keep := kit.NewButton("Keep", func() {
 		if !v.busy {
-			menu.Hide()
+			menu.SetItems(previous...)
 		}
 	})
 	keep.Variant, keep.Sizing = kit.ButtonGhost, kit.ButtonSmall
 	accept := kit.NewButton(action, nil)
 	accept.OnTapped = func() { apply(accept) }
 	accept.Variant, accept.Sizing = kit.ButtonDestructive, kit.ButtonSmall
-	menu.SetItems(kit.Inset(kit.Uniform(8), kit.Column(12, kit.NewWrappedText(message, kit.TextBody), kit.Row(8, kit.Spacer(), keep, accept))))
+	menu.SetItems(kit.Inset(kit.Uniform(8), kit.Column(8, kit.NewWrappedText(message, kit.TextBody), kit.Row(8, kit.Spacer(), keep, accept))))
 }
 
 func (v *ticketActions) menu() fyne.CanvasObject {
@@ -136,17 +162,19 @@ func (v *ticketActions) menu() fyne.CanvasObject {
 	b.OnTapped = func() {
 		var menu *kit.Menu
 		t := v.data.ticket
-		edit := kit.NewMenuItem("Edit", func() { menu.Hide(); v.edit() })
+		edit := actionMenuItem("Edit", kit.IconPencil, false, func() { menu.Hide(); v.edit() })
 		items := []fyne.CanvasObject{edit}
 		if t.Wayfinder == "grilling" && v.a.deps.Interviews != nil {
-			items = append(items, kit.NewMenuItem("Interview", func() { menu.Hide(); target := v.r; target.section = "interview"; v.a.navigate(target) }))
+			items = append(items, actionMenuItem("Interview", kit.IconClipboardList, false, func() { menu.Hide(); target := v.r; target.section = "interview"; v.a.navigate(target) }))
 		}
-		share := kit.NewMenuItem("Share", func() { menu.Hide(); v.share() })
+		share := actionMenuItem("Share", kit.IconLink, false, func() { menu.Hide(); v.share() })
 		label := "Archive"
+		archiveIcon := kit.IconArchive
 		if t.Archived {
 			label = "Restore"
+			archiveIcon = kit.IconArchiveRestore
 		}
-		archive := kit.NewMenuItem(label, func() {
+		archive := actionMenuItem(label, archiveIcon, false, func() {
 			menu.Hide()
 			v.run(func() error { return v.a.deps.Tickets.ArchiveIssue(context.Background(), t.ID, !t.Archived) }, func() {
 				menu.Hide()
@@ -159,16 +187,28 @@ func (v *ticketActions) menu() fyne.CanvasObject {
 				}
 			}, b)
 		})
-		remove := kit.NewMenuItem("Delete", func() {
+		remove := actionMenuItem("Delete", kit.IconTrash, true, func() {
 			v.confirm(menu, "Delete this issue?", "Delete", func(button *kit.Button) {
 				button.LoadingText = "Deleting…"
 				v.run(func() error { return v.a.deps.Tickets.DeleteIssue(context.Background(), t.ID) }, func() { menu.Hide(); v.a.navigate(v.r.withTicket("")); v.a.notify("Deleted.") }, button)
 			})
 		})
 		items = append(items, share, archive, remove)
-		menu = kit.ShowMenu(v.a.window.Canvas(), b, 220, items...)
+		menu = kit.ShowMenu(v.a.window.Canvas(), b, 128, items...)
 	}
 	return b
+}
+
+func actionMenuItem(text string, name kit.IconName, destructive bool, onTapped func()) *kit.MenuItem {
+	item := kit.NewMenuItem(text, onTapped)
+	icon := kit.NewIcon(name)
+	label := kit.NewText(text, kit.TextBody)
+	if destructive {
+		icon.Color = kit.ColorDestructive
+		label.Color = kit.ColorDestructive
+	}
+	item.Content = kit.FillRow(8, 1, icon, label)
+	return item
 }
 
 func formField(label string, input fyne.CanvasObject, hint string) fyne.CanvasObject {

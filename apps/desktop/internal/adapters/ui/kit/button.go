@@ -42,6 +42,7 @@ type Button struct {
 	OnTapped    func()
 	Loading     bool
 	LoadingText string
+	Content     fyne.CanvasObject
 
 	hovered bool
 	focused bool
@@ -185,6 +186,10 @@ type buttonRenderer struct {
 
 func (r *buttonRenderer) MinSize() fyne.Size {
 	height, padX, _, iconSize := r.button.metrics()
+	if r.button.Content != nil && !r.button.Loading {
+		contentSize := r.button.Content.MinSize()
+		return fyne.NewSize(contentSize.Width+padX*2, max(contentSize.Height, height))
+	}
 	if r.button.Sizing == ButtonIconOnly {
 		return fyne.NewSquareSize(height)
 	}
@@ -204,6 +209,11 @@ func (r *buttonRenderer) MinSize() fyne.Size {
 func (r *buttonRenderer) Layout(size fyne.Size) {
 	r.bg.Resize(size)
 	_, _, _, iconSize := r.button.metrics()
+	if r.button.Content != nil && !r.button.Loading {
+		contentSize := r.button.Content.MinSize()
+		r.button.Content.Move(fyne.NewPos((size.Width-contentSize.Width)/2, (size.Height-contentSize.Height)/2))
+		r.button.Content.Resize(contentSize)
+	}
 
 	content := float32(0)
 	if r.button.Icon != "" || r.button.Loading {
@@ -249,6 +259,14 @@ func (r *buttonRenderer) Refresh() {
 	r.label.TextSize = textSize
 	r.label.Color = fg
 	r.label.Hidden = (r.button.Text == "" && !r.button.Loading) || r.button.Sizing == ButtonIconOnly
+	if r.button.Content != nil {
+		r.button.Content.Hide()
+		if !r.button.Loading {
+			r.label.Hidden = true
+			r.button.Content.Show()
+			r.button.Content.Refresh()
+		}
+	}
 	r.label.Refresh()
 
 	r.icon.Hidden = r.button.Icon == "" || r.button.Loading
@@ -269,7 +287,11 @@ func (r *buttonRenderer) Refresh() {
 }
 
 func (r *buttonRenderer) Objects() []fyne.CanvasObject {
-	return []fyne.CanvasObject{r.bg, r.icon, r.indicator, r.label}
+	objects := []fyne.CanvasObject{r.bg, r.icon, r.indicator, r.label}
+	if r.button.Content != nil {
+		objects = append(objects, r.button.Content)
+	}
+	return objects
 }
 
 func (r *buttonRenderer) Destroy() { r.activity.Stop() }

@@ -396,6 +396,7 @@ type MenuItem struct {
 	Trailing  string
 	Muted     bool
 	OnTapped  func()
+	Content   fyne.CanvasObject
 }
 
 func NewMenuItem(text string, onTapped func()) *MenuItem {
@@ -421,13 +422,21 @@ func (m *MenuItem) Tapped(*fyne.PointEvent) {
 
 func (m *MenuItem) CreateRenderer() fyne.WidgetRenderer {
 	text := NewTruncatedText(m.Text, TextSmall)
+	if m.Checkable {
+		text.Variant = TextBody
+	}
 	check := NewIcon(IconCheck)
-	check.Side = 12
+	check.Side = 16
 	trailing := NewText(m.Trailing, TextSmall)
 	bg := canvas.NewRectangle(color.Transparent)
 	lead := Fixed(16, 0, check)
 	r := &menuItemRenderer{item: m, bg: bg, text: text, check: check, lead: lead, trailing: trailing,
 		row: Inset(Symmetric(6, 12), FillRow(SpaceSmall, 0, text))}
+	if m.Content != nil {
+		r.row = Inset(Symmetric(6, 8), m.Content)
+	} else if m.Checkable {
+		r.row = Inset(Insets{Top: 6, Bottom: 6, Left: 16, Right: 8}, FillRow(SpaceSmall, 0, text))
+	}
 	r.Refresh()
 	return r
 }
@@ -451,10 +460,14 @@ func (r *menuItemRenderer) MinSize() fyne.Size { return r.row.MinSize() }
 
 func (r *menuItemRenderer) Refresh() {
 	r.bg.FillColor = color.Transparent
-	if r.item.hovered {
+	if r.item.hovered && !r.item.Muted {
 		r.bg.FillColor = Color(ColorAccent)
 	}
 	r.bg.Refresh()
+	if r.item.Content != nil {
+		r.row.Refresh()
+		return
+	}
 	r.text.Text = r.item.Text
 	r.text.Color = theme.ColorNameForeground
 	if r.item.Muted {
@@ -469,12 +482,11 @@ func (r *menuItemRenderer) Refresh() {
 	r.trailing.Refresh()
 	objects := []fyne.CanvasObject{r.text}
 	fill := 0
-	if r.item.Checkable {
-		objects = append([]fyne.CanvasObject{r.lead}, objects...)
-		fill = 1
-	}
 	if r.item.Trailing != "" {
 		objects = append(objects, r.trailing)
+	}
+	if r.item.Checkable {
+		objects = append(objects, r.lead)
 	}
 	content := r.row.Objects[0].(*fyne.Container)
 	content.Objects = objects
@@ -494,13 +506,29 @@ type Menu struct {
 	left   float32
 	right  float32
 	top    float32
+	start  bool
+	offset float32
+	frame  *fyne.Container
 }
 
 func ShowMenu(c fyne.Canvas, anchor fyne.CanvasObject, width float32, items ...fyne.CanvasObject) *Menu {
-	list := Column(SpaceXSmall, items...)
-	panel := NewSurface(ColorPopover, Fixed(width, 0, Inset(Uniform(SpaceXSmall), list)))
+	return showMenu(c, anchor, width, false, items...)
+}
+
+func ShowStartMenu(c fyne.Canvas, anchor fyne.CanvasObject, items ...fyne.CanvasObject) *Menu {
+	width := float32(128)
+	for _, item := range items {
+		width = max(width, item.MinSize().Width+SpaceXSmall*2)
+	}
+	return showMenu(c, anchor, width, true, items...)
+}
+
+func showMenu(c fyne.Canvas, anchor fyne.CanvasObject, width float32, start bool, items ...fyne.CanvasObject) *Menu {
+	list := Column(0, items...)
+	frame := Fixed(width, 0, Inset(Uniform(SpaceXSmall), list))
+	panel := NewSurface(theme.ColorNameBackground, frame)
 	panel.Stroke = ColorBorder
-	m := &Menu{items: list, width: width, anchor: anchor, canvas: c}
+	m := &Menu{items: list, width: width, anchor: anchor, canvas: c, start: start, offset: SpaceXSmall, frame: frame}
 	m.popup = widget.NewPopUp(container.NewThemeOverride(panel, flatPopupTheme{}), c)
 	m.place()
 	return m
@@ -510,14 +538,14 @@ func (m *Menu) place() {
 	pos := fyne.CurrentApp().Driver().AbsolutePositionForObject(m.anchor)
 	m.left = pos.X
 	m.right = pos.X + m.anchor.Size().Width
-	m.top = pos.Y + m.anchor.Size().Height + SpaceXSmall
+	m.top = pos.Y + m.anchor.Size().Height + m.offset
 	m.popup.ShowAtPosition(m.position())
 }
 
 func (m *Menu) position() fyne.Position {
 	width := m.popup.MinSize().Width
 	x := m.right - width
-	if x < 0 {
+	if m.start || x < 0 {
 		x = m.left
 	}
 	x = max(0, min(x, m.canvas.Size().Width-width))
@@ -526,8 +554,23 @@ func (m *Menu) position() fyne.Position {
 
 func (m *Menu) SetItems(items ...fyne.CanvasObject) {
 	m.items.Objects = items
+	width := m.width
+	for _, item := range items {
+		width = max(width, item.MinSize().Width+SpaceXSmall*2)
+	}
+	m.frame.Layout = &fixedLayout{width: width}
 	m.items.Refresh()
+	m.popup.Resize(m.popup.MinSize())
 	m.popup.ShowAtPosition(m.position())
+}
+
+func (m *Menu) Items() []fyne.CanvasObject {
+	return append([]fyne.CanvasObject(nil), m.items.Objects...)
+}
+
+func (m *Menu) SetSideOffset(offset float32) {
+	m.offset = offset
+	m.place()
 }
 
 func (m *Menu) Hide() { m.popup.Hide() }
