@@ -1,0 +1,15 @@
+{
+	"$schema": "../../node_modules/nx/schemas/project-schema.json",
+	"name": "@thom/verify",
+	"targets": {
+		"build": {
+			"outputs": [
+				"{projectRoot}/bin"
+			],
+			"cache": true
+		},
+		"install:verify": {
+			"cache": false
+		}
+	}
+}
