@@ -61,7 +61,8 @@ func NewMarkdownBody(markdown string) fyne.CanvasObject {
 			flush()
 			code := markdownText([]widget.RichTextSegment{&widget.TextSegment{Text: segment.Text, Style: widget.RichTextStyleCodeBlock}}, markdownTheme{size: SizeTextSmall})
 			code.(*container.ThemeOverride).Content.(*markdownRichText).Wrapping = fyne.TextWrapOff
-			frame := NewSurface(theme.ColorNameBackground, NewHScroll(Inset(Uniform(SpaceMedium), code)))
+			header := Inset(Insets{Top: SpaceSmall, Right: SpaceSmall}, Row(0, Spacer(), markdownCopyButton("Copy code", segment.Text)))
+			frame := NewSurface(theme.ColorNameBackground, Column(0, header, NewHScroll(Inset(Uniform(SpaceMedium), code))))
 			frame.Stroke = ColorBorder
 			blocks.Add(frame)
 		case *widget.TableSegment:
@@ -75,7 +76,24 @@ func NewMarkdownBody(markdown string) fyne.CanvasObject {
 		}
 	}
 	flush()
-	return blocks
+	if len(blocks.Objects) == 0 {
+		return blocks
+	}
+	return Column(SpaceSmall, Row(0, Spacer(), markdownCopyButton("Copy Markdown", markdown)), blocks)
+}
+
+func markdownCopyButton(label, text string) *Button {
+	button := NewButton(label, nil)
+	button.Icon = IconCopy
+	button.Variant = ButtonGhost
+	button.Sizing = ButtonXSmall
+	button.OnTapped = func() {
+		fyne.CurrentApp().Clipboard().SetContent(text)
+		button.Text = "Copied"
+		button.Icon = IconCheck
+		button.Refresh()
+	}
+	return button
 }
 
 func markdownText(segments []widget.RichTextSegment, style markdownTheme) fyne.CanvasObject {
