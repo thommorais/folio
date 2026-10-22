@@ -13,6 +13,16 @@ import (
 func knowledgePage(a *App, r route) fyne.CanvasObject {
 	body := kit.Column(24)
 	visit := a.visit
+	backRoute := a.knowledgeReturn
+	backLabel := "Back"
+	if r.note != "" {
+		backRoute = route{section: "knowledge"}
+		backLabel = "Back to knowledge"
+	}
+	back := kit.NewButton("← "+backLabel, func() { a.navigate(backRoute) })
+	back.Variant = kit.ButtonOutline
+	back.Sizing = kit.ButtonSmall
+	body.Add(kit.Row(0, back))
 	if r.note != "" {
 		async(a, func() (domain.Knowledge, error) { return a.deps.Records.Note(context.Background(), r.note) }, func(note domain.Knowledge, err error) {
 			if !a.current(visit) {
@@ -28,7 +38,7 @@ func knowledgePage(a *App, r route) fyne.CanvasObject {
 			}
 			meta := []fyne.CanvasObject{kit.NewText(note.Slug, kit.TextMono), dimmer(note.UpdatedAt.Local().Format("Jan 2, 2006"))}
 			meta = append(meta, tagBadges(note.Tags)...)
-			body.Add(kit.Column(12, kit.NewLink("← Knowledge", kit.TextSmall, func() { a.navigate(route{section: "knowledge"}) }), kit.NewWrappedText(note.Title, kit.TextHeading), kit.Wrap(12, meta...)))
+			body.Add(kit.Column(12, kit.NewWrappedText(note.Title, kit.TextHeading), kit.Wrap(12, meta...)))
 			if note.Body != "" {
 				body.Add(kit.NewMarkdownBody(note.Body))
 			} else {
@@ -76,11 +86,19 @@ func knowledgePage(a *App, r route) fyne.CanvasObject {
 			list.Refresh()
 		})
 	}
-	search.Entry.OnSubmitted = func(term string) { a.knowledgeTerm = term; load(term) }
+	search.Entry.OnSubmitted = func(term string) {
+		a.cancelInput()
+		a.knowledgeTerm = term
+		load(term)
+	}
 	search.Entry.OnChanged = func(term string) {
+		a.knowledgeTerm = term
+		request++
 		if term == "" {
-			a.knowledgeTerm = ""
+			a.cancelInput()
 			load("")
+		} else {
+			a.debounceInput(visit, func() { load(term) })
 		}
 	}
 	load(a.knowledgeTerm)

@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/dialog"
@@ -23,19 +24,25 @@ type Deps struct {
 }
 
 type App struct {
-	fyne           fyne.App
-	window         fyne.Window
-	deps           Deps
-	session        domain.Session
-	shell          *kit.Shell
-	stop           func()
-	spawn          func(func())
-	visit          int
-	route          route
-	tickets        map[string]*ticketsState
-	contentFilters map[string]*domain.ContentFilter
-	knowledgeTerm  string
-	searchSheet    *kit.Sheet
+	fyne            fyne.App
+	window          fyne.Window
+	deps            Deps
+	session         domain.Session
+	shell           *kit.Shell
+	stop            func()
+	spawn           func(func())
+	visit           int
+	route           route
+	tickets         map[string]*ticketsState
+	contentFilters  map[string]*domain.ContentFilter
+	knowledgeTerm   string
+	knowledgeReturn route
+	searchModal     *kit.Modal
+	noticeTimer     *time.Timer
+	inputTimer      *time.Timer
+	inputRevision   int
+	noticeRevision  int
+	activeSheet     *kit.Sheet
 }
 
 const themePreference = "theme"
@@ -79,6 +86,9 @@ func (a *App) setMode(mode kit.Mode) {
 
 func (a *App) showLogin() {
 	a.leave()
+	if a.noticeTimer != nil {
+		a.noticeTimer.Stop()
+	}
 	a.visit++
 	a.shell = nil
 	a.window.SetContent(newLoginView(a))
@@ -86,13 +96,18 @@ func (a *App) showLogin() {
 
 func (a *App) signIn(session domain.Session) {
 	a.session = session
+	a.knowledgeReturn = route{}
 	a.shell = newShell(a)
 	a.window.SetContent(a.shell)
 	a.navigate(route{})
 }
 
 func (a *App) navigate(r route) {
+	if r.section == "knowledge" && a.route.section != "knowledge" {
+		a.knowledgeReturn = a.route
+	}
 	a.leave()
+	a.window.Canvas().Unfocus()
 	if a.shell != nil {
 		a.shell.SetFooter(nil)
 	}
@@ -115,6 +130,14 @@ func (a *App) current(visit int) bool {
 }
 
 func (a *App) leave() {
+	a.cancelInput()
+	if a.searchModal != nil {
+		a.searchModal.Hide()
+	}
+	if a.activeSheet != nil {
+		a.activeSheet.Hide()
+		a.activeSheet = nil
+	}
 	if a.stop != nil {
 		a.stop()
 		a.stop = nil
@@ -140,6 +163,46 @@ func (a *App) handle(err error) bool {
 
 func (a *App) showError(err error) {
 	dialog.ShowError(err, a.window)
+}
+
+func (a *App) notify(message string) {
+	if a.shell == nil {
+		return
+	}
+	if a.noticeTimer != nil {
+		a.noticeTimer.Stop()
+	}
+	a.noticeRevision++
+	revision := a.noticeRevision
+	shell := a.shell
+	shell.ShowMessage(message)
+	a.noticeTimer = time.AfterFunc(4*time.Second, func() {
+		fyne.Do(func() {
+			if a.shell == shell && a.noticeRevision == revision {
+				shell.HideMessage()
+			}
+		})
+	})
+}
+
+func (a *App) debounceInput(visit int, run func()) {
+	a.cancelInput()
+	revision := a.inputRevision
+	a.inputTimer = time.AfterFunc(200*time.Millisecond, func() {
+		fyne.Do(func() {
+			if a.current(visit) && a.inputRevision == revision {
+				run()
+			}
+		})
+	})
+}
+
+func (a *App) cancelInput() {
+	a.inputRevision++
+	if a.inputTimer != nil {
+		a.inputTimer.Stop()
+		a.inputTimer = nil
+	}
 }
 
 func async[T any](a *App, work func() (T, error), done func(T, error)) {

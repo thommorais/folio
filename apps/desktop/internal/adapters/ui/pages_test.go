@@ -57,7 +57,7 @@ func newTestApp(t *testing.T, dir stubDirectory, projects map[string][]domain.Pr
 	w := test.NewTempWindow(t, nil)
 	w.Resize(fyne.NewSize(1200, 800))
 	auth := &stubAuth{}
-	app := &App{fyne: a, window: w, spawn: func(f func()) { f() }, deps: Deps{Auth: auth, Projects: stubProjects{byDomain: projects}, Directory: dir}}
+	app := &App{fyne: a, window: w, spawn: func(f func()) { f() }, deps: Deps{Auth: auth, Projects: stubProjects{byDomain: projects}, Directory: dir, Content: &stubContent{}}}
 	app.session = domain.Session{Name: "Sample User", Email: "user@test.com"}
 	app.shell = newShell(app)
 	w.SetContent(app.shell)
@@ -146,14 +146,17 @@ func TestClientWithOneDomainOpensIt(t *testing.T) {
 	projects := map[string][]domain.Project{"d3": {{Name: "Lone Project", Slug: "lone", DomainID: "d3"}}}
 	app, _ := newTestApp(t, stubDirectory{clients: []domain.Client{solo}, domains: []domain.Domain{single}}, projects)
 	app.navigate(route{client: "solo"})
-	waitFor(t, app, "Lone Project")
+	waitFor(t, app, "LONE")
 	waitFor(t, app, "MAIN DOMAIN")
+	if app.route.client != "solo" || app.route.domain != "main" || app.route.project != "lone" {
+		t.Fatalf("redirect route = %+v", app.route)
+	}
 }
 
 func TestDomainPageShowsRosterProjectsAndArchived(t *testing.T) {
 	members := web
 	members.Members = []domain.Member{{Name: "Viewer Person", Role: domain.RoleViewer}, {Name: "Owner Person", Role: domain.RoleOwner}}
-	projects := map[string][]domain.Project{"d1": {{Name: "Old Project", Slug: "old", Archived: true}}}
+	projects := map[string][]domain.Project{"d1": {{Name: "Old Project", Slug: "old", Archived: true}, {Name: "Current Project", Slug: "current"}}}
 	app, _ := newTestApp(t, stubDirectory{clients: []domain.Client{acme}, domains: []domain.Domain{members, ops}}, projects)
 	app.navigate(route{client: "acme", domain: "web"})
 	waitFor(t, app, "Old Project")

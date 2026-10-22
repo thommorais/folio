@@ -39,6 +39,7 @@ type Link struct {
 	Color     fyne.ThemeColorName
 	Underline bool
 	OnTapped  func()
+	focused   bool
 }
 
 func NewLink(text string, variant TextVariant, onTapped func()) *Link {
@@ -55,6 +56,15 @@ func (l *Link) Tapped(*fyne.PointEvent) {
 }
 
 func (l *Link) Cursor() desktop.Cursor { return desktop.PointerCursor }
+
+func (l *Link) FocusGained()   { l.focused = true; l.Refresh() }
+func (l *Link) FocusLost()     { l.focused = false; l.Refresh() }
+func (l *Link) TypedRune(rune) {}
+func (l *Link) TypedKey(key *fyne.KeyEvent) {
+	if key.Name == fyne.KeyReturn || key.Name == fyne.KeyEnter || key.Name == fyne.KeySpace {
+		l.Tapped(nil)
+	}
+}
 
 func (l *Link) CreateRenderer() fyne.WidgetRenderer {
 	label := NewText(l.Text, l.Variant)
@@ -89,7 +99,7 @@ func (r *linkRenderer) MinSize() fyne.Size { return r.content().MinSize() }
 
 func (r *linkRenderer) Refresh() {
 	c := r.link.Color
-	if r.link.hovered {
+	if r.link.hovered || r.link.focused {
 		c = theme.ColorNameForeground
 	}
 	r.label.Text, r.label.Color = r.link.Text, c
@@ -98,7 +108,7 @@ func (r *linkRenderer) Refresh() {
 	r.icon.Name, r.icon.Color = r.link.Icon, c
 	r.icon.Hidden = r.link.Icon == ""
 	r.icon.Refresh()
-	r.underline.color(WithAlpha(Color(ColorDim), 0.3), r.link.Underline)
+	r.underline.color(WithAlpha(Color(ColorDim), 0.3), r.link.Underline || r.link.focused)
 }
 
 func (r *linkRenderer) Objects() []fyne.CanvasObject {
@@ -170,7 +180,11 @@ func NewBreadcrumbs(crumbs ...Crumb) *fyne.Container {
 		}
 		last := i == len(crumbs)-1
 		if last || c.OnTapped == nil {
-			t := NewText(strings.ToUpper(c.Label), TextSmall)
+			if c.Icon != "" {
+				row.Add(NewIcon(c.Icon))
+				continue
+			}
+			t := NewTruncatedText(strings.ToUpper(c.Label), TextSmall)
 			t.Color = theme.ColorNameForeground
 			row.Add(t)
 			continue
@@ -179,7 +193,38 @@ func NewBreadcrumbs(crumbs ...Crumb) *fyne.Container {
 		link.Icon = c.Icon
 		row.Add(container.NewCenter(link))
 	}
+	row.Layout = &breadcrumbLayout{}
 	return row
+}
+
+type breadcrumbLayout struct{}
+
+func (*breadcrumbLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
+	if len(objects) == 0 {
+		return
+	}
+	fixed := float32(len(objects)-1) * SpaceSmall
+	for _, o := range objects[:len(objects)-1] {
+		fixed += o.MinSize().Width
+	}
+	x := float32(0)
+	for index, o := range objects {
+		width := o.MinSize().Width
+		if index == len(objects)-1 {
+			width = max(0, size.Width-fixed)
+		}
+		height := o.MinSize().Height
+		o.Move(fyne.NewPos(x, (size.Height-height)/2))
+		o.Resize(fyne.NewSize(width, height))
+		x += width + SpaceSmall
+	}
+}
+func (*breadcrumbLayout) MinSize(objects []fyne.CanvasObject) fyne.Size {
+	height := float32(0)
+	for _, o := range objects {
+		height = max(height, o.MinSize().Height)
+	}
+	return fyne.NewSize(0, height)
 }
 
 func NewInfoCard(title, description, meta string, trailing fyne.CanvasObject, onTapped func()) *Card {
@@ -382,7 +427,7 @@ func (m *MenuItem) CreateRenderer() fyne.WidgetRenderer {
 	bg := canvas.NewRectangle(color.Transparent)
 	lead := Fixed(16, 0, check)
 	r := &menuItemRenderer{item: m, bg: bg, text: text, check: check, lead: lead, trailing: trailing,
-		row: Inset(Symmetric(6, 8), FillRow(SpaceSmall, 1, lead, text, trailing))}
+		row: Inset(Symmetric(6, 12), FillRow(SpaceSmall, 0, text))}
 	r.Refresh()
 	return r
 }
@@ -422,6 +467,18 @@ func (r *menuItemRenderer) Refresh() {
 	r.trailing.Text = r.item.Trailing
 	r.trailing.Hidden = r.item.Trailing == ""
 	r.trailing.Refresh()
+	objects := []fyne.CanvasObject{r.text}
+	fill := 0
+	if r.item.Checkable {
+		objects = append([]fyne.CanvasObject{r.lead}, objects...)
+		fill = 1
+	}
+	if r.item.Trailing != "" {
+		objects = append(objects, r.trailing)
+	}
+	content := r.row.Objects[0].(*fyne.Container)
+	content.Objects = objects
+	content.Layout = &fillRowLayout{gap: SpaceSmall, fill: fill}
 	r.row.Refresh()
 }
 

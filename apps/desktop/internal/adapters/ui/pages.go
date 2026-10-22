@@ -126,7 +126,16 @@ func gone(title, back string, onBack func()) fyne.CanvasObject {
 
 func crumbs(a *App, items ...kit.Crumb) fyne.CanvasObject {
 	root := kit.Crumb{Icon: kit.IconHouse, Label: "Clients", OnTapped: func() { a.navigate(route{}) }}
-	return kit.NewBreadcrumbs(append([]kit.Crumb{root}, items...)...)
+	all := append([]kit.Crumb{root}, items...)
+	names := make([]string, len(all))
+	for index, c := range all {
+		names[index] = c.Label
+	}
+	shown := []kit.Crumb{}
+	for _, index := range domain.BreadcrumbIndices(names) {
+		shown = append(shown, all[index])
+	}
+	return kit.NewBreadcrumbs(shown...)
 }
 
 func greetingLine(name string) fyne.CanvasObject {
@@ -264,6 +273,10 @@ func domainPage(a *App, r route) fyne.CanvasObject {
 		}
 		if !view.found {
 			body.Add(gone(r.domain, "Back to "+r.client, func() { a.navigate(route{client: r.client}) }))
+			return
+		}
+		if len(view.projects) == 1 {
+			a.navigate(route{client: r.client, domain: r.domain, project: view.projects[0].Slug})
 			return
 		}
 

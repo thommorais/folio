@@ -55,6 +55,7 @@ func (a *App) openSharedLink() {
 		a.navigate(r)
 	})
 	sheet = kit.ShowSheet(a.window.Canvas(), "Open shared link", kit.Column(16, input, errorText, open), 480)
+	a.activeSheet = sheet
 	input.OnSubmitted = func(string) { open.OnTapped() }
 	a.window.Canvas().Focus(input)
 }

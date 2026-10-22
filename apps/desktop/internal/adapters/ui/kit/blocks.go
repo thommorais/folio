@@ -65,8 +65,10 @@ func SectionHeader(label string, count int, showCount bool) fyne.CanvasObject {
 type ListRow struct {
 	widget.BaseWidget
 	hoverable
-	Content  fyne.CanvasObject
-	OnTapped func()
+	Content   fyne.CanvasObject
+	OnTapped  func()
+	OnHovered func()
+	Selected  bool
 }
 
 func NewListRow(content fyne.CanvasObject, onTapped func()) *ListRow {
@@ -79,6 +81,13 @@ func NewListRow(content fyne.CanvasObject, onTapped func()) *ListRow {
 func (r *ListRow) Tapped(*fyne.PointEvent) {
 	if r.OnTapped != nil {
 		r.OnTapped()
+	}
+}
+
+func (r *ListRow) MouseIn(event *desktop.MouseEvent) {
+	r.hoverable.MouseIn(event)
+	if r.OnHovered != nil {
+		r.OnHovered()
 	}
 }
 
@@ -110,7 +119,7 @@ func (r *listRowRenderer) MinSize() fyne.Size { return r.body.MinSize() }
 
 func (r *listRowRenderer) Refresh() {
 	r.bg.FillColor = color.Transparent
-	if r.row.hovered && r.row.OnTapped != nil {
+	if (r.row.hovered || r.row.Selected) && r.row.OnTapped != nil {
 		r.bg.FillColor = Color(ColorAccent)
 	}
 	r.bg.Refresh()

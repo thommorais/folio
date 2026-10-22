@@ -116,14 +116,16 @@ func projectCrumbsWithLeaf(a *App, r route, scope *projectScope, leaf string) fy
 		{Label: domainLabel, OnTapped: func() { a.navigate(route{client: r.client, domain: r.domain}) }},
 		{Label: r.project, OnTapped: func() { a.navigate(route{client: r.client, domain: r.domain, project: r.project}) }},
 	}
-	if label := sectionLabel(r.section); label != "" {
+	if label := sectionLabel(r.section); label != "" && r.section != "logs" {
 		section := route{client: r.client, domain: r.domain, project: r.project, section: r.section}
 		items = append(items, kit.Crumb{Label: label, OnTapped: func() { a.navigate(section) }})
 	}
-	if leaf != "" {
+	if leaf != "" && r.section != "logs" {
 		items = append(items, kit.Crumb{Label: leaf})
 	} else if r.ticket != "" {
 		items = append(items, kit.Crumb{Label: r.ticket})
+	} else if r.entry != "" && r.section == "journal" {
+		items = append(items, kit.Crumb{Label: r.entry})
 	}
 	return crumbs(a, items...)
 }

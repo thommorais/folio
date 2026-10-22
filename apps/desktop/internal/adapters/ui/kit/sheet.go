@@ -10,19 +10,21 @@ import (
 )
 
 type Sheet struct {
-	OnClose func()
+	OnClose  func()
+	CanClose func() bool
 
-	canvas  fyne.Canvas
-	overlay *fyne.Container
+	canvas   fyne.Canvas
+	overlay  *fyne.Container
+	previous fyne.Focusable
 }
 
 func ShowSheet(c fyne.Canvas, title string, content fyne.CanvasObject, width float32) *Sheet {
-	s := &Sheet{canvas: c}
+	s := &Sheet{canvas: c, previous: c.Focused()}
 
-	backdrop := &backdrop{onTapped: s.Hide}
+	backdrop := &backdrop{onTapped: s.RequestClose}
 	backdrop.ExtendBaseWidget(backdrop)
 
-	close := NewIconButton(IconX, s.Hide)
+	close := NewIconButton(IconX, s.RequestClose)
 	close.Variant = ButtonGhost
 	header := Row(SpaceSmall, NewText(title, TextHeading), Spacer(), close)
 	body := container.NewBorder(Inset(Insets{Bottom: SpaceLarge}, header), nil, nil, nil, container.NewVScroll(content))
@@ -41,8 +43,19 @@ func (s *Sheet) Hide() {
 	}
 	s.canvas.Overlays().Remove(s.overlay)
 	s.overlay = nil
+	if s.previous != nil {
+		s.canvas.Focus(s.previous)
+	} else {
+		s.canvas.Unfocus()
+	}
 	if s.OnClose != nil {
 		s.OnClose()
+	}
+}
+
+func (s *Sheet) RequestClose() {
+	if s.CanClose == nil || s.CanClose() {
+		s.Hide()
 	}
 }
 
@@ -76,6 +89,7 @@ func (b *backdrop) CreateRenderer() fyne.WidgetRenderer {
 type panel struct {
 	widget.BaseWidget
 	content fyne.CanvasObject
+	fill    fyne.ThemeColorName
 }
 
 func (p *panel) Tapped(*fyne.PointEvent) {}
@@ -83,7 +97,11 @@ func (p *panel) Tapped(*fyne.PointEvent) {}
 func (p *panel) CreateRenderer() fyne.WidgetRenderer {
 	rect := canvas.NewRectangle(color.Transparent)
 	rect.StrokeWidth = BorderWidth
-	r := &solidRenderer{rect: rect, fill: ColorCard, stroke: ColorBorder, content: p.content}
+	fill := p.fill
+	if fill == "" {
+		fill = ColorCard
+	}
+	r := &solidRenderer{rect: rect, fill: fill, stroke: ColorBorder, content: p.content}
 	r.Refresh()
 	return r
 }

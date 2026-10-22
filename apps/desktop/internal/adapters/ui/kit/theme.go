@@ -81,8 +81,10 @@ func (t *Theme) Color(name fyne.ThemeColorName, variant fyne.ThemeVariant) color
 		return p.background
 	case theme.ColorNameForeground, theme.ColorNameHyperlink:
 		return p.foreground
-	case theme.ColorNamePrimary, theme.ColorNameFocus:
+	case theme.ColorNamePrimary:
 		return p.ring
+	case theme.ColorNameFocus:
+		return p.accent
 	case theme.ColorNameForegroundOnPrimary:
 		return p.primaryForeground
 	case theme.ColorNameButton, theme.ColorNameHover:

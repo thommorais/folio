@@ -32,14 +32,17 @@ func newLoginView(a *App) fyne.CanvasObject {
 	failure.Hide()
 
 	submit := kit.NewButton("Sign in", nil)
+	submit.LoadingText = "Signing in…"
 	submit.Sizing = kit.ButtonLarge
 	submit.OnTapped = func() {
 		submit.Disable()
+		submit.SetLoading(true)
 		failure.Hide()
 		async(a, func() (domain.Session, error) {
 			return a.deps.Auth.SignIn(context.Background(), email.Text, password.Text)
 		}, func(session domain.Session, err error) {
 			submit.Enable()
+			submit.SetLoading(false)
 			if err != nil {
 				failure.SetText(loginMessage(err))
 				failure.Show()

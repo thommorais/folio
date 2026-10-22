@@ -259,18 +259,31 @@ func Wrap(gap float32, objects ...fyne.CanvasObject) *fyne.Container {
 
 func (l *wrapLayout) place(objects []fyne.CanvasObject, width float32, apply bool) float32 {
 	var x, y, line float32
+	var row []fyne.CanvasObject
+	placeRow := func() {
+		if !apply {
+			return
+		}
+		left := float32(0)
+		for _, o := range row {
+			m := o.MinSize()
+			o.Move(fyne.NewPos(left, y+(line-m.Height)/2))
+			o.Resize(m)
+			left += m.Width + l.gap
+		}
+	}
 	for _, o := range visible(objects) {
 		m := o.MinSize()
 		if x > 0 && x+m.Width > width {
+			placeRow()
 			x, y, line = 0, y+line+l.gap, 0
+			row = row[:0]
 		}
-		if apply {
-			o.Move(fyne.NewPos(x, y))
-			o.Resize(m)
-		}
+		row = append(row, o)
 		x += m.Width + l.gap
 		line = max(line, m.Height)
 	}
+	placeRow()
 	return y + line
 }
 

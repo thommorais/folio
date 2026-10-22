@@ -176,12 +176,12 @@ func (v *ticketsView) renderBar() {
 	search.Icon, search.IconColor = kit.IconListSearch, kit.ColorDim
 	search.Entry.SetText(f.Search)
 	search.Entry.OnSubmitted = func(text string) {
-		v.apply(func(f *domain.TicketFilter) { f.Search = text })
+		v.state.filter.Search = text
+		v.renderList()
 	}
 	search.Entry.OnChanged = func(text string) {
-		if text == "" && v.state.filter.Search != "" {
-			v.apply(func(f *domain.TicketFilter) { f.Search = "" })
-		}
+		v.state.filter.Search = text
+		v.renderList()
 	}
 	chips := v.chips()
 	filter := kit.NewLink("", kit.TextDim, nil)

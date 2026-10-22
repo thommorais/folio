@@ -22,8 +22,10 @@ func newShell(a *App) *kit.Shell {
 		a.window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyK, Modifier: fyne.KeyModifierSuper}, func(fyne.Shortcut) { a.showSearch() })
 		a.window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyK, Modifier: fyne.KeyModifierControl}, func(fyne.Shortcut) { a.showSearch() })
 		a.window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyEscape}, func(fyne.Shortcut) {
-			if a.searchSheet != nil {
-				a.searchSheet.Hide()
+			if a.searchModal != nil {
+				a.searchModal.Hide()
+			} else if a.activeSheet != nil {
+				a.activeSheet.RequestClose()
 			}
 		})
 	}

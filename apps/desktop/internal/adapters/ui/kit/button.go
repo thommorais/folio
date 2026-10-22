@@ -5,6 +5,7 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
@@ -34,13 +35,16 @@ const (
 
 type Button struct {
 	widget.DisableableWidget
-	Text     string
-	Icon     IconName
-	Variant  ButtonVariant
-	Sizing   ButtonSize
-	OnTapped func()
+	Text        string
+	Icon        IconName
+	Variant     ButtonVariant
+	Sizing      ButtonSize
+	OnTapped    func()
+	Loading     bool
+	LoadingText string
 
 	hovered bool
+	focused bool
 }
 
 func NewButton(text string, onTapped func()) *Button {
@@ -56,10 +60,20 @@ func NewIconButton(icon IconName, onTapped func()) *Button {
 }
 
 func (b *Button) Tapped(*fyne.PointEvent) {
-	if b.Disabled() || b.OnTapped == nil {
+	if b.Disabled() || b.Loading || b.OnTapped == nil {
 		return
 	}
 	b.OnTapped()
+}
+
+func (b *Button) SetLoading(loading bool) { b.Loading = loading; b.Refresh() }
+func (b *Button) FocusGained()            { b.focused = true; b.Refresh() }
+func (b *Button) FocusLost()              { b.focused = false; b.Refresh() }
+func (b *Button) TypedRune(rune)          {}
+func (b *Button) TypedKey(key *fyne.KeyEvent) {
+	if key.Name == fyne.KeyReturn || key.Name == fyne.KeyEnter || key.Name == fyne.KeySpace {
+		b.Tapped(nil)
+	}
 }
 
 func (b *Button) MouseIn(*desktop.MouseEvent) {
@@ -75,7 +89,7 @@ func (b *Button) MouseOut() {
 }
 
 func (b *Button) Cursor() desktop.Cursor {
-	if b.Disabled() {
+	if b.Disabled() || b.Loading {
 		return desktop.DefaultCursor
 	}
 	return desktop.PointerCursor
@@ -123,7 +137,10 @@ func (b *Button) colors() (bg, border, fg color.Color) {
 		}
 	}
 
-	if b.Disabled() {
+	if b.focused && !b.Disabled() {
+		border = Color(theme.ColorNamePrimary)
+	}
+	if b.Disabled() || b.Loading {
 		bg, border, fg = WithAlpha(bg, 0.5), WithAlpha(border, 0.5), WithAlpha(fg, 0.5)
 	}
 	return bg, border, fg
@@ -145,21 +162,25 @@ func (b *Button) metrics() (height, padX, textSize, iconSize float32) {
 
 func (b *Button) CreateRenderer() fyne.WidgetRenderer {
 	r := &buttonRenderer{
-		button: b,
-		bg:     canvas.NewRectangle(color.Transparent),
-		label:  canvas.NewText(b.Text, nil),
-		icon:   canvas.NewImageFromResource(nil),
+		button:   b,
+		bg:       canvas.NewRectangle(color.Transparent),
+		label:    canvas.NewText(b.Text, nil),
+		icon:     canvas.NewImageFromResource(nil),
+		activity: widget.NewActivity(),
 	}
 	r.icon.FillMode = canvas.ImageFillContain
+	r.indicator = container.NewThemeOverride(r.activity, buttonActivityTheme{button: b})
 	r.Refresh()
 	return r
 }
 
 type buttonRenderer struct {
-	button *Button
-	bg     *canvas.Rectangle
-	label  *canvas.Text
-	icon   *canvas.Image
+	button    *Button
+	bg        *canvas.Rectangle
+	label     *canvas.Text
+	icon      *canvas.Image
+	activity  *widget.Activity
+	indicator *container.ThemeOverride
 }
 
 func (r *buttonRenderer) MinSize() fyne.Size {
@@ -168,7 +189,7 @@ func (r *buttonRenderer) MinSize() fyne.Size {
 		return fyne.NewSquareSize(height)
 	}
 	width := padX * 2
-	if r.button.Icon != "" {
+	if r.button.Icon != "" || r.button.Loading {
 		width += iconSize
 		if r.button.Text != "" {
 			width += SpaceSmall
@@ -185,21 +206,24 @@ func (r *buttonRenderer) Layout(size fyne.Size) {
 	_, _, _, iconSize := r.button.metrics()
 
 	content := float32(0)
-	if r.button.Icon != "" {
+	if r.button.Icon != "" || r.button.Loading {
 		content += iconSize
 	}
 	textSize := r.label.MinSize()
-	if r.button.Text != "" {
-		if r.button.Icon != "" {
+	if (r.button.Text != "" || r.button.Loading) && r.button.Sizing != ButtonIconOnly {
+		if r.button.Icon != "" || r.button.Loading {
 			content += SpaceSmall
 		}
 		content += textSize.Width
 	}
 
 	x := (size.Width - content) / 2
-	if r.button.Icon != "" {
+	if r.button.Icon != "" || r.button.Loading {
 		r.icon.Resize(fyne.NewSquareSize(iconSize))
 		r.icon.Move(fyne.NewPos(x, (size.Height-iconSize)/2))
+		r.activity.Resize(fyne.NewSquareSize(iconSize))
+		r.indicator.Resize(fyne.NewSquareSize(iconSize))
+		r.indicator.Move(fyne.NewPos(x, (size.Height-iconSize)/2))
 		x += iconSize + SpaceSmall
 	}
 	r.label.Resize(textSize)
@@ -216,13 +240,28 @@ func (r *buttonRenderer) Refresh() {
 	r.bg.Refresh()
 
 	r.label.Text = r.button.Text
+	if r.button.Loading {
+		r.label.Text = r.button.LoadingText
+		if r.label.Text == "" {
+			r.label.Text = "Working…"
+		}
+	}
 	r.label.TextSize = textSize
 	r.label.Color = fg
-	r.label.Hidden = r.button.Text == ""
+	r.label.Hidden = (r.button.Text == "" && !r.button.Loading) || r.button.Sizing == ButtonIconOnly
 	r.label.Refresh()
 
-	r.icon.Hidden = r.button.Icon == ""
-	if r.button.Icon != "" {
+	r.icon.Hidden = r.button.Icon == "" || r.button.Loading
+	if r.button.Loading {
+		r.indicator.Show()
+		r.activity.Show()
+		r.activity.Start()
+	} else {
+		r.activity.Stop()
+		r.activity.Hide()
+		r.indicator.Hide()
+	}
+	if r.button.Icon != "" && !r.button.Loading {
 		r.icon.Resource = IconResource(r.button.Icon, fg)
 		r.icon.Refresh()
 	}
@@ -230,7 +269,20 @@ func (r *buttonRenderer) Refresh() {
 }
 
 func (r *buttonRenderer) Objects() []fyne.CanvasObject {
-	return []fyne.CanvasObject{r.bg, r.icon, r.label}
+	return []fyne.CanvasObject{r.bg, r.icon, r.indicator, r.label}
 }
 
-func (r *buttonRenderer) Destroy() {}
+func (r *buttonRenderer) Destroy() { r.activity.Stop() }
+
+type buttonActivityTheme struct {
+	borderlessTheme
+	button *Button
+}
+
+func (t buttonActivityTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVariant) color.Color {
+	if name == theme.ColorNameForeground {
+		_, _, foreground := t.button.colors()
+		return foreground
+	}
+	return t.current().Color(name, variant)
+}

@@ -10,16 +10,61 @@ import (
 	"fyne.io/fyne/v2/widget"
 )
 
-func NewInput(placeholder string) *widget.Entry {
-	e := widget.NewEntry()
+type Input struct {
+	widget.Entry
+	OnKey          func(*fyne.KeyEvent) bool
+	OnChanged      func(string)
+	OnFocusChanged func(bool)
+	focused        bool
+	onValueChanged func(string)
+}
+
+func NewInput(placeholder string) *Input {
+	e := &Input{}
+	e.ExtendBaseWidget(e)
+	e.Entry.OnChanged = func(value string) {
+		if e.onValueChanged != nil {
+			e.onValueChanged(value)
+		}
+		if e.OnChanged != nil {
+			e.OnChanged(value)
+		}
+	}
 	e.SetPlaceHolder(placeholder)
 	return e
 }
 
-func NewPasswordInput(placeholder string) *widget.Entry {
-	e := widget.NewPasswordEntry()
-	e.SetPlaceHolder(placeholder)
+func NewPasswordInput(placeholder string) *Input {
+	e := NewInput(placeholder)
+	e.Password = true
 	return e
+}
+
+func SelectInput(selectInput *widget.Select) fyne.CanvasObject {
+	frame := NewSurface(theme.ColorNameBackground, selectInput)
+	frame.Stroke = ColorBorder
+	return frame
+}
+
+func (e *Input) TypedKey(key *fyne.KeyEvent) {
+	if e.OnKey != nil && e.OnKey(key) {
+		return
+	}
+	e.Entry.TypedKey(key)
+}
+func (e *Input) FocusGained() {
+	e.Entry.FocusGained()
+	e.focused = true
+	if e.OnFocusChanged != nil {
+		e.OnFocusChanged(true)
+	}
+}
+func (e *Input) FocusLost() {
+	e.Entry.FocusLost()
+	e.focused = false
+	if e.OnFocusChanged != nil {
+		e.OnFocusChanged(false)
+	}
 }
 
 type borderlessTheme struct{}
@@ -45,15 +90,18 @@ func (b borderlessTheme) Size(n fyne.ThemeSizeName) float32 {
 
 type SearchInput struct {
 	widget.BaseWidget
-	Entry     *widget.Entry
+	Entry     *Input
 	Trailing  fyne.CanvasObject
 	Icon      IconName
 	IconColor fyne.ThemeColorName
+	Clearable bool
 }
 
 func NewSearchInput(placeholder string) *SearchInput {
-	s := &SearchInput{Entry: NewInput(placeholder), Icon: IconSearch, IconColor: ColorMutedForeground}
+	s := &SearchInput{Entry: NewInput(placeholder), Icon: IconSearch, IconColor: ColorMutedForeground, Clearable: true}
 	s.ExtendBaseWidget(s)
+	s.Entry.OnFocusChanged = func(bool) { s.Refresh() }
+	s.Entry.onValueChanged = func(string) { s.Refresh() }
 	return s
 }
 
@@ -64,11 +112,20 @@ func (s *SearchInput) CreateRenderer() fyne.WidgetRenderer {
 
 	row := Row(0, Inset(Insets{Left: 12}, icon), container.NewThemeOverride(s.Entry, borderlessTheme{}))
 	row.Layout = &searchLayout{}
+	clear := NewIconButton(IconX, func() {
+		s.Entry.SetText("")
+		if c := fyne.CurrentApp().Driver().CanvasForObject(s); c != nil {
+			c.Focus(s.Entry)
+		}
+	})
+	clear.Variant, clear.Sizing = ButtonGhost, ButtonXSmall
+	trailing := Row(4, clear)
 	if s.Trailing != nil {
-		row.Add(Inset(Insets{Right: 8}, s.Trailing))
+		trailing.Add(s.Trailing)
 	}
+	row.Add(Inset(Insets{Right: 8}, trailing))
 
-	r := &searchRenderer{frame: frame, row: row}
+	r := &searchRenderer{search: s, clear: clear, frame: frame, row: row}
 	r.Refresh()
 	return r
 }
@@ -99,8 +156,10 @@ func (searchLayout) MinSize(objects []fyne.CanvasObject) fyne.Size {
 }
 
 type searchRenderer struct {
-	frame *canvas.Rectangle
-	row   *fyne.Container
+	search *SearchInput
+	clear  *Button
+	frame  *canvas.Rectangle
+	row    *fyne.Container
 }
 
 func (r *searchRenderer) Layout(size fyne.Size) {
@@ -114,8 +173,16 @@ func (r *searchRenderer) MinSize() fyne.Size {
 }
 
 func (r *searchRenderer) Refresh() {
+	if r.search.Clearable && r.search.Entry.Text != "" {
+		r.clear.Show()
+	} else {
+		r.clear.Hide()
+	}
 	r.frame.FillColor = color.Transparent
 	r.frame.StrokeColor = Color(ColorBorder)
+	if r.search.Entry.focused {
+		r.frame.StrokeColor = Color(theme.ColorNamePrimary)
+	}
 	r.frame.StrokeWidth = BorderWidth
 	r.frame.Refresh()
 	r.row.Refresh()
