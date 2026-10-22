@@ -5,13 +5,20 @@ import (
 	"sync"
 	"time"
 
+	events "folio/verify-events"
+
 	"folio/verify/internal/plan"
 	"folio/verify/internal/profile"
 	"folio/verify/internal/report"
 	"folio/verify/internal/runner"
 )
 
-func Run(ctx context.Context, dir string, steps []plan.Step, timeout time.Duration) []report.Check {
+type Observer interface {
+	CheckStarted(report.Check)
+	CheckFinished(report.Check)
+}
+
+func Run(ctx context.Context, dir string, steps []plan.Step, timeout time.Duration, observe Observer) []report.Check {
 	out := make([]report.Check, len(steps))
 	var tests []int
 	var wg sync.WaitGroup
@@ -22,12 +29,24 @@ func Run(ctx context.Context, dir string, steps []plan.Step, timeout time.Durati
 		case s.Check == profile.Test:
 			tests = append(tests, i)
 		default:
-			wg.Go(func() { out[i] = run(ctx, dir, s, timeout) })
+			wg.Go(func() { out[i] = run(ctx, dir, s, timeout, observe) })
 		}
 	}
 	wg.Wait()
 	for _, i := range tests {
-		out[i] = run(ctx, dir, steps[i], timeout)
+		out[i] = run(ctx, dir, steps[i], timeout, observe)
+	}
+	return out
+}
+
+func Initial(steps []plan.Step) []report.Check {
+	out := make([]report.Check, len(steps))
+	for i, s := range steps {
+		if s.Status == plan.Pending {
+			out[i] = report.Check{Name: string(s.Check), Status: events.Pending, Command: runner.Display(s.Argv), Source: s.Source}
+		} else {
+			out[i] = settled(s)
+		}
 	}
 	return out
 }
@@ -40,19 +59,26 @@ func settled(s plan.Step) report.Check {
 	return report.Check{Name: string(s.Check), Status: status, Source: s.Source, Reason: s.Reason}
 }
 
-func run(ctx context.Context, dir string, s plan.Step, timeout time.Duration) report.Check {
+func run(ctx context.Context, dir string, s plan.Step, timeout time.Duration, observe Observer) report.Check {
+	scope := "all"
+	if s.ChangedOnly {
+		scope = "changed"
+	}
+	if observe != nil {
+		observe.CheckStarted(report.Check{Name: string(s.Check), Command: runner.Display(s.Argv), Source: s.Source, Scope: scope})
+	}
 	r := runner.Run(ctx, runner.Command{Argv: s.Argv, Dir: dir, Timeout: timeout})
 	status := report.Pass
 	if r.ExitCode != 0 {
 		status = report.Fail
 	}
-	scope := "all"
-	if s.ChangedOnly {
-		scope = "changed"
-	}
 	code := r.ExitCode
-	return report.Check{
+	result := report.Check{
 		Name: string(s.Check), Status: status, Command: r.Command, Source: s.Source,
 		ExitCode: &code, DurationMS: r.Duration.Milliseconds(), Output: r.Output, Scope: scope, Reason: s.Reason,
 	}
+	if observe != nil {
+		observe.CheckFinished(result)
+	}
+	return result
 }

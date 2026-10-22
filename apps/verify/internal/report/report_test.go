@@ -66,3 +66,18 @@ func TestTextShowsEachCheckAndFailingOutput(t *testing.T) {
 		}
 	}
 }
+
+func TestTextSaysWhetherTheDesktopReceivedTheRun(t *testing.T) {
+	r := sample()
+	if strings.Contains(r.Text(), "desktop") {
+		t.Fatal("a report without desktop status mentioned the desktop")
+	}
+	r.Desktop = &Desktop{Connected: true}
+	if !strings.Contains(r.Text(), "\ndesktop: streamed to the folio desktop app\n") {
+		t.Fatalf("connected text:\n%s", r.Text())
+	}
+	r.Desktop = &Desktop{Reason: "no desktop listening at /x/verify.sock"}
+	if !strings.Contains(r.Text(), "\ndesktop: not connected, no desktop listening at /x/verify.sock\n") {
+		t.Fatalf("disconnected text:\n%s", r.Text())
+	}
+}

@@ -6,11 +6,15 @@ import (
 	fyneapp "fyne.io/fyne/v2/app"
 
 	"folio/desktop"
+	events "folio/verify-events"
+
 	"folio/desktop/internal/adapters/remote"
+	"folio/desktop/internal/adapters/socket"
 	"folio/desktop/internal/adapters/storage"
 	"folio/desktop/internal/adapters/ui"
 	"folio/desktop/internal/app"
 	"folio/desktop/internal/config"
+	"folio/desktop/internal/ports"
 )
 
 func main() {
@@ -27,6 +31,10 @@ func main() {
 	directory := app.NewDirectoryService(client)
 	content := app.NewContentService(client)
 	records := app.NewRecordService(client)
+	var runs ports.RunsUseCase
+	if path, err := events.SocketPath(); err == nil {
+		runs = app.NewRunsService(socket.New(path))
+	}
 
 	application := fyneapp.NewWithID(config.AppID)
 	application.SetIcon(desktop.Icon)
@@ -40,5 +48,6 @@ func main() {
 		Records:    records,
 		Interviews: app.NewInterviewService(client, content, records),
 		Live:       app.NewLiveService(client, directory, projects, content, records),
+		Runs:       runs,
 	}).Run()
 }

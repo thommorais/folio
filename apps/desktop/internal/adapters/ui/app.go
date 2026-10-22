@@ -24,6 +24,7 @@ type Deps struct {
 	Records    ports.RecordUseCase
 	Interviews ports.InterviewUseCase
 	Live       ports.LiveUseCase
+	Runs       ports.RunsUseCase
 }
 
 type App struct {
@@ -49,6 +50,8 @@ type App struct {
 	inflight        map[int]int
 	settled         map[int]func()
 	stopLive        func()
+	runsErr         error
+	notifiedRuns    map[string]bool
 	liveTimer       *time.Timer
 }
 
@@ -78,6 +81,15 @@ func (a *App) syncWindowTheme() {
 }
 
 func (a *App) Run() {
+	ctx, cancel := context.WithCancel(context.Background())
+	runsStopped := a.watchRuns(ctx)
+	defer func() {
+		cancel()
+		select {
+		case <-runsStopped:
+		case <-time.After(time.Second):
+		}
+	}()
 	if session, err := a.deps.Auth.Restore(context.Background()); err == nil {
 		a.signIn(session)
 	} else {

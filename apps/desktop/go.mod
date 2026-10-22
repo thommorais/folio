@@ -3,6 +3,7 @@ module folio/desktop
 go 1.27.3
 
 require (
+	folio/verify-events v0.0.0
 	fyne.io/fyne/v2 v2.8.2
 	github.com/yuin/goldmark v1.8.6
 )
@@ -40,3 +41,5 @@ require (
 	golang.org/x/sys v0.49.0 // indirect
 	golang.org/x/text v0.43.0 // indirect
 )
+
+replace folio/verify-events => ../../packages/verify-events

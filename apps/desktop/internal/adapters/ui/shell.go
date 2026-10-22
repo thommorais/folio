@@ -16,6 +16,9 @@ func newShell(a *App) *kit.Shell {
 	}
 	leading := []fyne.CanvasObject{}
 	trailing := []fyne.CanvasObject{}
+	if a.deps.Runs != nil {
+		trailing = append(trailing, kit.NewLink("Checks", kit.TextBody, func() { a.navigate(route{section: sectionChecks}) }))
+	}
 	if a.deps.Records != nil {
 		leading = append(leading, kit.Fixed(256, 0, kit.NewSearchTrigger("Find anything...", "⌘K", a.showSearch)))
 		trailing = append(trailing, kit.NewLink("Knowledge", kit.TextBody, func() { a.navigate(route{section: "knowledge"}) }))

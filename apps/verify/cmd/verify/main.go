@@ -13,8 +13,11 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
+	events "folio/verify-events"
+
 	"folio/verify/internal/check"
 	"folio/verify/internal/detect"
+	"folio/verify/internal/live"
 	"folio/verify/internal/plan"
 	"folio/verify/internal/profile"
 	"folio/verify/internal/report"
@@ -32,6 +35,21 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr, term.IsTerminal(int(os.Stdout.Fd()))))
 }
 
+func connect(off bool) (*live.Session, report.Desktop) {
+	if off {
+		return live.Off(), report.Desktop{Reason: "--no-desktop"}
+	}
+	path, err := events.SocketPath()
+	if err != nil {
+		return live.Off(), report.Desktop{Reason: err.Error()}
+	}
+	session := live.Dial(path)
+	if !session.Connected() {
+		return session, report.Desktop{Reason: "no desktop listening at " + path}
+	}
+	return session, report.Desktop{}
+}
+
 func run(args []string, stdout, stderr io.Writer, tty bool) int {
 	var (
 		repo        string
@@ -42,6 +60,7 @@ func run(args []string, stdout, stderr io.Writer, tty bool) int {
 		timeout     time.Duration
 		format      string
 		failed      bool
+		noDesktop   bool
 	)
 	root := &cobra.Command{
 		Use:   "folio-verify",
@@ -96,10 +115,18 @@ Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 			r.ChangedFiles = changed
 
 			steps := plan.Build(profile.Discover(dir), plan.Options{Scope: scoped, Skip: skipped, ChangedOnly: changedOnly, Changed: changed})
+			session, desktop := connect(noDesktop)
+			session.Start(r, check.Initial(steps))
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
 			defer stop()
-			r.Measured.Checks = check.Run(ctx, dir, steps, timeout)
+			r.Measured.Checks = check.Run(ctx, dir, steps, timeout, session)
 			failed = r.Failed()
+			session.Finish(failed)
+			if desktop.Reason == "" && !session.Connected() {
+				desktop.Reason = "the desktop stopped receiving during the run"
+			}
+			desktop.Connected = session.Connected()
+			r.Desktop = &desktop
 
 			if format == "text" {
 				_, err = io.WriteString(stdout, r.Text())
@@ -124,6 +151,7 @@ Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 	flags.BoolVar(&changedOnly, "changed-only", false, "limit checks to changed files where the repo's tool takes file paths")
 	flags.DurationVar(&timeout, "timeout", 10*time.Minute, "timeout for each check")
 	flags.StringVar(&format, "format", "", "json or text (default text on a terminal, json otherwise)")
+	flags.BoolVar(&noDesktop, "no-desktop", false, "do not stream progress to the folio desktop app")
 
 	if err := root.ExecuteContext(context.Background()); err != nil {
 		fmt.Fprintf(stderr, "folio-verify: %v\n", err)

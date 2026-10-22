@@ -12,3 +12,7 @@ require (
 	github.com/spf13/pflag v1.0.9 // indirect
 	golang.org/x/sys v0.48.0 // indirect
 )
+
+require folio/verify-events v0.0.0
+
+replace folio/verify-events => ../../packages/verify-events

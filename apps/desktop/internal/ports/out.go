@@ -34,3 +34,7 @@ type ContentRepository interface {
 type ChangeFeed interface {
 	Watch(ctx context.Context, topics []domain.Topic, ready func(), changed func(domain.Change)) error
 }
+
+type RunFeed interface {
+	Listen(ctx context.Context, apply func(domain.RunUpdate)) error
+}

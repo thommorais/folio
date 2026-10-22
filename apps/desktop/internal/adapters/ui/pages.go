@@ -24,10 +24,15 @@ type route struct {
 	entry   string
 	note    string
 	shared  string
+	run     string
 }
 
 func (r route) page(a *App) (fyne.CanvasObject, func()) {
 	switch {
+	case r.section == sectionChecks && r.run != "":
+		return runPage(a, r), nil
+	case r.section == sectionChecks:
+		return runsPage(a), nil
 	case r.section == "share" && r.shared != "":
 		return sharedPage(a, r), nil
 	case r.project != "" && r.section == "interview" && r.ticket != "":

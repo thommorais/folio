@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"testing"
+	"time"
 
 	"fyne.io/fyne/v2/widget"
 
@@ -94,5 +95,44 @@ func TestRefreshLeavesTheInterviewAlone(t *testing.T) {
 
 	if !app.refresh() || app.visit != visit {
 		t.Fatalf("interview was refreshed")
+	}
+}
+
+type blockingRuns struct{ stopped chan struct{} }
+
+func (b blockingRuns) Watch(ctx context.Context, _ func(domain.VerifyRun)) error {
+	<-ctx.Done()
+	close(b.stopped)
+	return nil
+}
+func (blockingRuns) Runs() []domain.VerifyRun            { return nil }
+func (blockingRuns) Run(string) (domain.VerifyRun, bool) { return domain.VerifyRun{}, false }
+
+func TestRunsWatchStopsWhenTheAppStops(t *testing.T) {
+	app, _ := newTestApp(t, stubDirectory{}, nil)
+	runs := blockingRuns{stopped: make(chan struct{})}
+	app.deps.Runs = runs
+	ctx, cancel := context.WithCancel(context.Background())
+
+	done := app.watchRuns(ctx)
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("watchRuns did not report that it stopped")
+	}
+	select {
+	case <-runs.stopped:
+	default:
+		t.Fatal("the runs watch was still running")
+	}
+}
+
+func TestRunsWatchWithoutRunsIsAlreadyStopped(t *testing.T) {
+	app, _ := newTestApp(t, stubDirectory{}, nil)
+	select {
+	case <-app.watchRuns(context.Background()):
+	default:
+		t.Fatal("watchRuns without runs did not report stopped")
 	}
 }

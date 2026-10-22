@@ -5,37 +5,30 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	events "folio/verify-events"
 )
 
-type Status string
+type Status = events.Status
 
 const (
-	Pass          Status = "pass"
-	Fail          Status = "fail"
-	NotConfigured Status = "not_configured"
-	Skipped       Status = "skipped"
+	Pass          = events.Pass
+	Fail          = events.Fail
+	NotConfigured = events.NotConfigured
+	Skipped       = events.Skipped
 )
 
-type Check struct {
-	Name       string `json:"name"`
-	Status     Status `json:"status"`
-	Command    string `json:"command,omitempty"`
-	Source     string `json:"source,omitempty"`
-	ExitCode   *int   `json:"exit_code"`
-	DurationMS int64  `json:"duration_ms"`
-	Output     string `json:"output"`
-	Scope      string `json:"scope,omitempty"`
-	Reason     string `json:"reason,omitempty"`
-}
+type Check = events.Check
+
+type Judgment = events.Judgment
 
 type Measured struct {
 	Checks []Check `json:"checks"`
 }
 
-type Judgment struct {
-	Kind     string `json:"kind"`
-	Verdict  string `json:"verdict"`
-	Evidence string `json:"evidence,omitempty"`
+type Desktop struct {
+	Connected bool   `json:"connected"`
+	Reason    string `json:"reason,omitempty"`
 }
 
 type Report struct {
@@ -46,6 +39,7 @@ type Report struct {
 	ChangedFiles []string   `json:"changed_files"`
 	Measured     Measured   `json:"measured"`
 	Judgment     []Judgment `json:"judgment"`
+	Desktop      *Desktop   `json:"desktop,omitempty"`
 	Notes        []string   `json:"notes,omitempty"`
 }
 
@@ -114,6 +108,13 @@ func (r Report) Text() string {
 	}
 	for _, note := range r.Notes {
 		fmt.Fprintf(&b, "\nnote: %s\n", note)
+	}
+	if r.Desktop != nil {
+		if r.Desktop.Connected {
+			b.WriteString("\ndesktop: streamed to the folio desktop app\n")
+		} else {
+			fmt.Fprintf(&b, "\ndesktop: not connected, %s\n", r.Desktop.Reason)
+		}
 	}
 	return b.String()
 }

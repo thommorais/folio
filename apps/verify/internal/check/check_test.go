@@ -2,6 +2,8 @@ package check
 
 import (
 	"context"
+	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -17,7 +19,7 @@ func TestRunReportsMeasuredFactsPerStep(t *testing.T) {
 		{Check: profile.Test, Status: plan.Skipped, Reason: "--skip"},
 		{Check: profile.UI, Status: plan.NotConfigured},
 	}
-	got := Run(context.Background(), t.TempDir(), steps, 5*time.Second)
+	got := Run(context.Background(), t.TempDir(), steps, 5*time.Second, nil)
 
 	if len(got) != 4 {
 		t.Fatalf("checks %+v", got)
@@ -45,10 +47,40 @@ func TestLintAndTypesRunTogetherAndTestsRunAlone(t *testing.T) {
 		{Check: profile.Lint, Status: plan.Pending, Argv: []string{"sh", "-c", "touch lint.started; while [ ! -f types.started ]; do sleep 0.01; done"}},
 		{Check: profile.Test, Status: plan.Pending, Argv: []string{"sh", "-c", "[ -f types.started ] && [ -f lint.started ]"}},
 	}
-	got := Run(context.Background(), dir, steps, 3*time.Second)
+	got := Run(context.Background(), dir, steps, 3*time.Second, nil)
 	for _, c := range got {
 		if c.Status != report.Pass {
 			t.Fatalf("%s %+v", c.Name, c)
 		}
+	}
+}
+
+type recorder struct {
+	mu     sync.Mutex
+	events []string
+}
+
+func (r *recorder) CheckStarted(c report.Check) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.events = append(r.events, "start "+c.Name+" "+c.Command+" "+c.Source)
+}
+
+func (r *recorder) CheckFinished(c report.Check) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.events = append(r.events, "finish "+c.Name+" "+string(c.Status))
+}
+
+func TestRunTellsTheObserverAboutEachCheckThatRuns(t *testing.T) {
+	steps := []plan.Step{
+		{Check: profile.Test, Status: plan.Pending, Argv: []string{"true"}, Source: "Makefile"},
+		{Check: profile.UI, Status: plan.NotConfigured},
+	}
+	r := &recorder{}
+	Run(context.Background(), t.TempDir(), steps, 5*time.Second, r)
+	want := []string{"start test true Makefile", "finish test pass"}
+	if !slices.Equal(r.events, want) {
+		t.Fatalf("events %v", r.events)
 	}
 }

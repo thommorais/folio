@@ -3,11 +3,15 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	events "folio/verify-events"
 )
 
 func fixture(t *testing.T, makefile string) string {
@@ -103,5 +107,84 @@ func TestTextFormat(t *testing.T) {
 	code := run([]string{"--repo", dir, "--scope", "test", "--format", "text"}, &stdout, &stderr, false)
 	if code != 0 || !strings.Contains(stdout.String(), "pass  test  make test  (Makefile)") {
 		t.Fatalf("code %d text %q", code, stdout.String())
+	}
+}
+
+func listen(t *testing.T) (string, net.Listener) {
+	t.Helper()
+	dir, err := os.MkdirTemp("/tmp", "fv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	ln, err := net.Listen("unix", filepath.Join(dir, events.SocketName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	return dir, ln
+}
+
+type desktopReport struct {
+	Desktop *struct {
+		Connected bool   `json:"connected"`
+		Reason    string `json:"reason"`
+	} `json:"desktop"`
+}
+
+func desktopOf(t *testing.T, args ...string) (int, desktopReport) {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	code := run(args, &stdout, &stderr, false)
+	var r desktopReport
+	if err := json.Unmarshal(stdout.Bytes(), &r); err != nil {
+		t.Fatalf("stdout %q stderr %q: %v", stdout.String(), stderr.String(), err)
+	}
+	return code, r
+}
+
+func TestRunStreamsToTheDesktop(t *testing.T) {
+	dir, ln := listen(t)
+	t.Setenv("FOLIO_DESKTOP_CONFIG_DIR", dir)
+	got := make(chan []events.Type, 1)
+	go func() {
+		conn, err := ln.Accept()
+		if err != nil {
+			got <- nil
+			return
+		}
+		defer conn.Close()
+		dec := events.NewDecoder(conn)
+		var types []events.Type
+		for {
+			e, err := dec.Decode()
+			if err != nil {
+				got <- types
+				return
+			}
+			types = append(types, e.Type)
+		}
+	}()
+
+	code, r := desktopOf(t, "--repo", fixture(t, "test:\n\t@true\n"), "--scope", "test,lint")
+	if code != 0 || r.Desktop == nil || !r.Desktop.Connected {
+		t.Fatalf("code %d desktop %+v", code, r.Desktop)
+	}
+	want := []events.Type{events.RunStarted, events.CheckStarted, events.CheckFinished, events.RunFinished}
+	if types := <-got; !slices.Equal(types, want) {
+		t.Fatalf("desktop got %v", types)
+	}
+}
+
+func TestNoDesktopIsReportedNotFailed(t *testing.T) {
+	t.Setenv("FOLIO_DESKTOP_CONFIG_DIR", t.TempDir())
+	code, r := desktopOf(t, "--repo", fixture(t, "test:\n\t@true\n"), "--scope", "test")
+	if code != 0 || r.Desktop.Connected || !strings.HasPrefix(r.Desktop.Reason, "no desktop listening at ") {
+		t.Fatalf("code %d desktop %+v", code, r.Desktop)
+	}
+
+	code, r = desktopOf(t, "--repo", fixture(t, "test:\n\t@true\n"), "--scope", "test", "--no-desktop")
+	if code != 0 || r.Desktop.Connected || r.Desktop.Reason != "--no-desktop" {
+		t.Fatalf("code %d desktop %+v", code, r.Desktop)
 	}
 }
