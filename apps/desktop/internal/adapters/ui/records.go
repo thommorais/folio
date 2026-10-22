@@ -50,26 +50,30 @@ func loadRecords(a *App, r route) (recordsData, error) {
 	}
 	ctx := context.Background()
 	data := recordsData{scope: scope, found: true}
-	data.issues, err = a.deps.Content.Issues(ctx, scope.project.ID, false)
-	if err != nil {
-		return recordsData{}, err
-	}
-	data.plans, err = a.deps.Content.Plans(ctx, scope.project.ID)
-	if err != nil {
-		return recordsData{}, err
-	}
+	var kinds []domain.EntryKind
 	if r.section == "logs" {
-		data.entries, err = a.deps.Content.Entries(ctx, scope.project.ID, domain.EntryFilter{Kind: domain.EntryLog})
+		kinds = []domain.EntryKind{domain.EntryLog}
 	} else if r.section == "journal" {
-		for _, kind := range domain.JournalKinds {
-			entries, loadErr := a.deps.Content.Entries(ctx, scope.project.ID, domain.EntryFilter{Kind: kind})
-			if loadErr != nil {
-				return recordsData{}, loadErr
-			}
-			data.entries = append(data.entries, entries...)
-		}
+		kinds = domain.JournalKinds
 	}
-	return data, err
+	entries := make([][]domain.Entry, len(kinds))
+	tasks := []func() error{
+		func() (err error) { data.issues, err = a.deps.Content.Issues(ctx, scope.project.ID, false); return },
+		func() (err error) { data.plans, err = a.deps.Content.Plans(ctx, scope.project.ID); return },
+	}
+	for i, kind := range kinds {
+		tasks = append(tasks, func() (err error) {
+			entries[i], err = a.deps.Content.Entries(ctx, scope.project.ID, domain.EntryFilter{Kind: kind})
+			return
+		})
+	}
+	if err := parallel(tasks...); err != nil {
+		return recordsData{}, err
+	}
+	for _, kind := range entries {
+		data.entries = append(data.entries, kind...)
+	}
+	return data, nil
 }
 
 func recordsPage(a *App, r route) fyne.CanvasObject {
@@ -480,22 +484,19 @@ func loadRecordDetail(a *App, r route) (recordDetail, error) {
 	if err != nil {
 		return data, err
 	}
-	data.data.issues, err = a.deps.Content.Issues(ctx, scope.project.ID, false)
-	if err != nil {
-		return data, err
-	}
-	archived, err := a.deps.Content.Issues(ctx, scope.project.ID, true)
-	if err != nil {
-		return data, err
-	}
-	data.data.issues = append(data.data.issues, archived...)
-	data.data.plans, err = a.deps.Content.Plans(ctx, scope.project.ID)
-	if err != nil {
-		return data, err
-	}
-	if r.section == "plans" {
-		data.logs, err = a.deps.Content.Entries(ctx, scope.project.ID, domain.EntryFilter{Kind: domain.EntryLog, PlanID: data.plan.ID})
-	}
+	var active, archived []domain.Issue
+	err = parallel(
+		func() (err error) { active, err = a.deps.Content.Issues(ctx, scope.project.ID, false); return },
+		func() (err error) { archived, err = a.deps.Content.Issues(ctx, scope.project.ID, true); return },
+		func() (err error) { data.data.plans, err = a.deps.Content.Plans(ctx, scope.project.ID); return },
+		func() (err error) {
+			if r.section == "plans" {
+				data.logs, err = a.deps.Content.Entries(ctx, scope.project.ID, domain.EntryFilter{Kind: domain.EntryLog, PlanID: data.plan.ID})
+			}
+			return
+		},
+	)
+	data.data.issues = append(active, archived...)
 	return data, err
 }
 

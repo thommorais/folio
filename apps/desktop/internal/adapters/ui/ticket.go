@@ -40,7 +40,12 @@ func loadTicket(a *App, r route) (ticketData, error) {
 	content := a.deps.Content
 	id := scope.project.ID
 
-	known, err := content.Issues(ctx, id, false)
+	var known []domain.Issue
+	var plans []domain.Plan
+	err = parallel(
+		func() (err error) { known, err = content.Issues(ctx, id, false); return },
+		func() (err error) { plans, err = content.Plans(ctx, id); return },
+	)
 	if err != nil {
 		return ticketData{}, err
 	}
@@ -55,24 +60,26 @@ func loadTicket(a *App, r route) (ticketData, error) {
 		}
 	}
 
-	plans, err := content.Plans(ctx, id)
-	if err != nil {
-		return ticketData{}, err
-	}
-	logs, err := content.Entries(ctx, id, domain.EntryFilter{Kind: domain.EntryLog, IssueID: ticket.ID})
-	if err != nil {
-		return ticketData{}, err
-	}
-	data := ticketData{scope: scope, found: true, ticket: ticket, known: known, plans: plans, logs: logs}
-	if ticket.Resolution != "" && ticket.ResolutionEntry != "" {
-		resolutions, err := content.Entries(ctx, id, domain.EntryFilter{Kind: domain.EntryResolution, IssueID: ticket.ID})
-		if err != nil {
-			return ticketData{}, err
-		}
-		for i := range resolutions {
-			if resolutions[i].ID == ticket.ResolutionEntry {
-				data.resolution = &resolutions[i]
+	data := ticketData{scope: scope, found: true, ticket: ticket, known: known, plans: plans}
+	var resolutions []domain.Entry
+	err = parallel(
+		func() (err error) {
+			data.logs, err = content.Entries(ctx, id, domain.EntryFilter{Kind: domain.EntryLog, IssueID: ticket.ID})
+			return
+		},
+		func() (err error) {
+			if ticket.Resolution != "" && ticket.ResolutionEntry != "" {
+				resolutions, err = content.Entries(ctx, id, domain.EntryFilter{Kind: domain.EntryResolution, IssueID: ticket.ID})
 			}
+			return
+		},
+	)
+	if err != nil {
+		return ticketData{}, err
+	}
+	for i := range resolutions {
+		if resolutions[i].ID == ticket.ResolutionEntry {
+			data.resolution = &resolutions[i]
 		}
 	}
 	return data, nil

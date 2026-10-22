@@ -149,23 +149,25 @@ func loadWork(a *App, r route) (workData, error) {
 	content := a.deps.Content
 	id := scope.project.ID
 
-	issues, err := content.Issues(ctx, id, false)
-	if err != nil {
-		return workData{}, err
-	}
-	logs, err := content.Entries(ctx, id, domain.EntryFilter{Kind: domain.EntryLog})
-	if err != nil {
-		return workData{}, err
-	}
-	resolutions, err := content.Entries(ctx, id, domain.EntryFilter{Kind: domain.EntryResolution})
-	if err != nil {
-		return workData{}, err
-	}
-	handoffs, err := content.Entries(ctx, id, domain.EntryFilter{Kind: domain.EntryHandoff})
-	if err != nil {
-		return workData{}, err
-	}
-	plans, err := content.Plans(ctx, id)
+	var issues []domain.Issue
+	var logs, resolutions, handoffs []domain.Entry
+	var plans []domain.Plan
+	err = parallel(
+		func() (err error) { issues, err = content.Issues(ctx, id, false); return },
+		func() (err error) {
+			logs, err = content.Entries(ctx, id, domain.EntryFilter{Kind: domain.EntryLog})
+			return
+		},
+		func() (err error) {
+			resolutions, err = content.Entries(ctx, id, domain.EntryFilter{Kind: domain.EntryResolution})
+			return
+		},
+		func() (err error) {
+			handoffs, err = content.Entries(ctx, id, domain.EntryFilter{Kind: domain.EntryHandoff})
+			return
+		},
+		func() (err error) { plans, err = content.Plans(ctx, id); return },
+	)
 	if err != nil {
 		return workData{}, err
 	}

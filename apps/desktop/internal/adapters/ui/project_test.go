@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -16,10 +17,14 @@ type stubContent struct {
 	live     []domain.Issue
 	archived []domain.Issue
 	entries  map[domain.EntryKind][]domain.Entry
+	plans    []domain.Plan
+	mu       sync.Mutex
 	asked    []bool
 }
 
 func (s *stubContent) Issues(_ context.Context, _ string, archived bool) ([]domain.Issue, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.asked = append(s.asked, archived)
 	if archived {
 		return s.archived, nil
@@ -31,7 +36,7 @@ func (s *stubContent) Entries(_ context.Context, _ string, f domain.EntryFilter)
 	return s.entries[f.Kind], nil
 }
 
-func (s *stubContent) Plans(context.Context, string) ([]domain.Plan, error) { return nil, nil }
+func (s *stubContent) Plans(context.Context, string) ([]domain.Plan, error) { return s.plans, nil }
 
 var deskRoute = route{client: "acme", domain: "web", project: "desk"}
 

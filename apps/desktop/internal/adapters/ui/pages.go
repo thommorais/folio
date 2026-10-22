@@ -60,15 +60,15 @@ type directory struct {
 
 func loadDirectory(a *App) (directory, error) {
 	ctx := context.Background()
-	clients, err := a.deps.Directory.Clients(ctx)
+	var dir directory
+	err := parallel(
+		func() (err error) { dir.clients, err = a.deps.Directory.Clients(ctx); return },
+		func() (err error) { dir.domains, err = a.deps.Directory.Domains(ctx); return },
+	)
 	if err != nil {
 		return directory{}, err
 	}
-	domains, err := a.deps.Directory.Domains(ctx)
-	if err != nil {
-		return directory{}, err
-	}
-	return directory{clients: clients, domains: domains}, nil
+	return dir, nil
 }
 
 func (d directory) client(slug string) (domain.Client, bool) {
