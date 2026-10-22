@@ -40,7 +40,26 @@ func NewPasswordInput(placeholder string) *Input {
 	return e
 }
 
-func SelectInput(selectInput *widget.Select) fyne.CanvasObject {
+type Select struct {
+	widget.Select
+	OnKey func(*fyne.KeyEvent) bool
+}
+
+func NewSelect(options []string, changed func(string)) *Select {
+	s := &Select{}
+	s.Options, s.OnChanged = options, changed
+	s.ExtendBaseWidget(s)
+	return s
+}
+
+func (s *Select) TypedKey(key *fyne.KeyEvent) {
+	if s.OnKey != nil && s.OnKey(key) {
+		return
+	}
+	s.Select.TypedKey(key)
+}
+
+func SelectInput(selectInput fyne.CanvasObject) fyne.CanvasObject {
 	frame := NewSurface(theme.ColorNameBackground, selectInput)
 	frame.Stroke = ColorBorder
 	return frame
@@ -110,7 +129,7 @@ func (s *SearchInput) CreateRenderer() fyne.WidgetRenderer {
 	icon.Color = s.IconColor
 	frame := canvas.NewRectangle(color.Transparent)
 
-	row := Row(0, Inset(Insets{Left: 12}, icon), container.NewThemeOverride(s.Entry, borderlessTheme{}))
+	row := Row(0, LabelFor(Inset(Insets{Left: 12}, icon), s.Entry), container.NewThemeOverride(s.Entry, borderlessTheme{}))
 	row.Layout = &searchLayout{}
 	clear := NewIconButton(IconX, func() {
 		s.Entry.SetText("")

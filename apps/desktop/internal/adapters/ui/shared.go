@@ -44,7 +44,9 @@ func (a *App) openSharedLink() {
 		r, ok := a.location(input.Text)
 		if !ok || r.section != "share" || r.shared == "" {
 			errorText.Text = "Enter a shared link from this Folio workspace."
+			input.SetValidationError(errors.New(errorText.Text))
 			errorText.Refresh()
+			a.window.Canvas().Focus(input)
 			return
 		}
 		sheet.Hide()
@@ -57,6 +59,11 @@ func (a *App) openSharedLink() {
 	sheet = kit.ShowSheet(a.window.Canvas(), "Open shared link", kit.Column(16, input, errorText, open), 480)
 	a.activeSheet = sheet
 	input.OnSubmitted = func(string) { open.OnTapped() }
+	input.OnChanged = func(string) {
+		input.SetValidationError(nil)
+		errorText.Text = ""
+		errorText.Refresh()
+	}
 	a.window.Canvas().Focus(input)
 }
 

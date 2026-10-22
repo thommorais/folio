@@ -21,13 +21,6 @@ func newShell(a *App) *kit.Shell {
 		trailing = append(trailing, kit.NewLink("Knowledge", kit.TextBody, func() { a.navigate(route{section: "knowledge"}) }))
 		a.window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyK, Modifier: fyne.KeyModifierSuper}, func(fyne.Shortcut) { a.showSearch() })
 		a.window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyK, Modifier: fyne.KeyModifierControl}, func(fyne.Shortcut) { a.showSearch() })
-		a.window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyEscape}, func(fyne.Shortcut) {
-			if a.searchModal != nil {
-				a.searchModal.Hide()
-			} else if a.activeSheet != nil {
-				a.activeSheet.RequestClose()
-			}
-		})
 	}
 	trailing = append(trailing, avatar)
 	return kit.NewShell(leading, trailing)
@@ -52,11 +45,21 @@ func userMenu(a *App, close func()) []fyne.CanvasObject {
 		close()
 		a.signOut()
 	})
+	reduceMotion := kit.NewMenuItem("Reduce motion", func() {
+		preferences := a.fyne.Preferences()
+		preferences.SetBool(kit.ReduceMotionPreference, !preferences.Bool(kit.ReduceMotionPreference))
+		close()
+	})
+	reduceMotion.Trailing = "Off"
+	if a.fyne.Preferences().Bool(kit.ReduceMotionPreference) {
+		reduceMotion.Trailing = "On"
+	}
 
 	return []fyne.CanvasObject{
 		kit.Inset(kit.Symmetric(kit.SpaceSmall, 12), kit.Column(2, title, email)),
 		kit.NewDivider(),
 		kit.Inset(kit.Symmetric(6, 12), themeRow),
+		reduceMotion,
 		kit.NewDivider(),
 		signOut,
 	}

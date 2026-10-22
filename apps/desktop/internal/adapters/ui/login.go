@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
@@ -26,6 +27,10 @@ func loginMessage(err error) string {
 func newLoginView(a *App) fyne.CanvasObject {
 	email := kit.NewInput("Enter email address")
 	password := kit.NewPasswordInput("Enter password")
+	emailField := newRequiredInput(email, "Enter your email address.")
+	passwordField := newRequiredInput(password, "Enter your password.")
+	email.OnChanged = func(string) { emailField.refresh() }
+	password.OnChanged = func(string) { passwordField.refresh() }
 
 	failure := kit.NewText("", kit.TextBody)
 	failure.Color = kit.ColorDestructive
@@ -34,15 +39,33 @@ func newLoginView(a *App) fyne.CanvasObject {
 	submit := kit.NewButton("Sign in", nil)
 	submit.LoadingText = "Signing in…"
 	submit.Sizing = kit.ButtonLarge
+	busy := false
 	submit.OnTapped = func() {
+		if busy {
+			return
+		}
+		failure.Hide()
+		emailValid := emailField.validate(a.window.Canvas())
+		passwordValid := passwordField.validate(a.window.Canvas())
+		if !emailValid || !passwordValid {
+			if !emailValid {
+				a.window.Canvas().Focus(email)
+			}
+			return
+		}
+		busy = true
 		submit.Disable()
 		submit.SetLoading(true)
-		failure.Hide()
+		email.Disable()
+		password.Disable()
 		async(a, func() (domain.Session, error) {
-			return a.deps.Auth.SignIn(context.Background(), email.Text, password.Text)
+			return a.deps.Auth.SignIn(context.Background(), strings.TrimSpace(email.Text), password.Text)
 		}, func(session domain.Session, err error) {
+			busy = false
 			submit.Enable()
 			submit.SetLoading(false)
+			email.Enable()
+			password.Enable()
 			if err != nil {
 				failure.SetText(loginMessage(err))
 				failure.Show()
@@ -59,7 +82,7 @@ func newLoginView(a *App) fyne.CanvasObject {
 	subtitle := kit.NewText("Sign in to your account", kit.TextDim)
 	subtitle.Alignment = fyne.TextAlignCenter
 
-	fields := kit.Column(kit.SpaceMedium, email, password, submit, failure)
+	fields := kit.Column(kit.SpaceMedium, formField("Email", emailField.content, ""), formField("Password", passwordField.content, ""), submit, failure)
 	if a.deps.Records != nil {
 		fields.Add(kit.NewButton("Open shared link", a.openSharedLink))
 	}

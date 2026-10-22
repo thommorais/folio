@@ -7,7 +7,6 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/widget"
 
 	"folio/desktop/internal/adapters/ui/kit"
 	"folio/desktop/internal/domain"
@@ -22,8 +21,8 @@ type ticketActions struct {
 	sharePlan domain.Plan
 }
 
-func (v *ticketActions) sheet(title string, content fyne.CanvasObject) *kit.Sheet {
-	sheet := kit.ShowSheet(v.a.window.Canvas(), title, content, 480)
+func (v *ticketActions) sheet(title string, content fyne.CanvasObject, footer ...fyne.CanvasObject) *kit.Sheet {
+	sheet := kit.ShowSheet(v.a.window.Canvas(), title, content, 480, footer...)
 	v.a.activeSheet = sheet
 	content.Refresh()
 	previous := v.a.stop
@@ -212,7 +211,7 @@ func actionMenuItem(text string, name kit.IconName, destructive bool, onTapped f
 }
 
 func formField(label string, input fyne.CanvasObject, hint string) fyne.CanvasObject {
-	parts := []fyne.CanvasObject{kit.NewText(label, kit.TextSmall), input}
+	parts := []fyne.CanvasObject{kit.LabelFor(kit.NewText(label, kit.TextSmall), input), input}
 	if hint != "" {
 		parts = append(parts, actionHint(hint))
 	}
@@ -225,8 +224,9 @@ func actionHint(text string) *kit.WrappedText {
 	return hint
 }
 
-func multiline(value string) *widget.Entry {
-	e := widget.NewMultiLineEntry()
+func multiline(value string) *kit.Input {
+	e := kit.NewInput("")
+	e.MultiLine = true
 	e.Wrapping = fyne.TextWrapWord
 	e.SetMinRowsVisible(8)
 	e.SetText(value)
@@ -235,6 +235,7 @@ func multiline(value string) *widget.Entry {
 
 func (v *ticketActions) resolve() {
 	answer := kit.NewInput("")
+	answerField := newRequiredInput(answer, "Enter an answer.")
 	detail := multiline("")
 	errorText := kit.NewWrappedText("", kit.TextSmall)
 	errorText.Color = kit.ColorDestructive
@@ -244,7 +245,7 @@ func (v *ticketActions) resolve() {
 	var sheet *kit.Sheet
 	alive, saving := true, false
 	update := func() {
-		if saving || strings.TrimSpace(answer.Text) == "" {
+		if saving {
 			resolve.Disable()
 			ruleOut.Disable()
 		} else {
@@ -253,7 +254,10 @@ func (v *ticketActions) resolve() {
 		}
 	}
 	submit := func(status domain.IssueStatus) {
-		if saving || !alive || strings.TrimSpace(answer.Text) == "" {
+		if saving || !alive {
+			return
+		}
+		if !answerField.validate(v.a.window.Canvas()) {
 			return
 		}
 		saving = true
@@ -262,7 +266,7 @@ func (v *ticketActions) resolve() {
 		answer.Disable()
 		detail.Disable()
 		update()
-		text, reasoning := answer.Text, detail.Text
+		text, reasoning := strings.TrimSpace(answer.Text), detail.Text
 		async(v.a, func() (struct{}, error) {
 			return struct{}{}, v.a.deps.Tickets.Resolve(context.Background(), v.data.ticket, text, reasoning, status)
 		}, func(_ struct{}, err error) {
@@ -293,12 +297,12 @@ func (v *ticketActions) resolve() {
 	}
 	resolve.OnTapped = func() { submit(domain.StatusDone) }
 	ruleOut.OnTapped = func() { submit(domain.StatusCancelled) }
-	answer.OnChanged = func(string) { update() }
+	answer.OnChanged = func(string) { answerField.refresh() }
 	update()
 	sheet = v.sheet("Record the answer", kit.Column(24,
-		formField("Answer", answer, "One line. A map lists it next to the ticket title."),
-		formField("Reasoning", detail, "Optional. Markdown. Kept as a resolution entry linked from the ticket."),
-		errorText, kit.Column(8, resolve, ruleOut, actionHint("Ruling out cancels the ticket, and the answer says why. A cancelled ticket cannot be reopened."))))
+		formField("Answer", answerField.content, "One line. A map lists it next to the ticket title."),
+		formField("Reasoning", detail, "Optional. Markdown. Kept as a resolution entry linked from the ticket.")),
+		kit.Column(8, errorText, resolve, ruleOut, actionHint("Ruling out cancels the ticket, and the answer says why. A cancelled ticket cannot be reopened.")))
 	sheet.OnClose = func() { alive = false }
 	sheet.CanClose = func() bool { return !saving }
 	answer.OnSubmitted = func(string) { resolve.OnTapped() }
@@ -321,9 +325,10 @@ func (v *ticketActions) issueForm(creating bool) {
 		title.SetPlaceHolder("What needs doing?")
 	}
 	title.SetText(t.Title)
-	priority := widget.NewSelect([]string{"low", "medium", "high"}, nil)
+	titleField := newRequiredInput(title, "Enter a title.")
+	priority := kit.NewSelect([]string{"low", "medium", "high"}, nil)
 	priority.SetSelected(string(t.Priority))
-	size := widget.NewSelect([]string{"Unsized", "1", "2", "3", "5", "8"}, nil)
+	size := kit.NewSelect([]string{"Unsized", "1", "2", "3", "5", "8"}, nil)
 	size.SetSelected("Unsized")
 	if t.Size != 0 {
 		size.SetSelected(strconv.Itoa(t.Size))
@@ -339,19 +344,22 @@ func (v *ticketActions) issueForm(creating bool) {
 	alive, saving := true, false
 	update := func() {
 		save.SetLoading(saving)
-		if saving || strings.TrimSpace(title.Text) == "" {
+		if saving {
 			save.Disable()
 		} else {
 			save.Enable()
 		}
 	}
-	title.OnChanged = func(string) { update() }
+	title.OnChanged = func(string) { titleField.refresh() }
 	save.OnTapped = func() {
-		if saving || !alive || strings.TrimSpace(title.Text) == "" {
+		if saving || !alive {
+			return
+		}
+		if !titleField.validate(v.a.window.Canvas()) {
 			return
 		}
 		points, _ := strconv.Atoi(size.Selected)
-		edit := domain.IssueEdit{Title: title.Text, Body: body.Text, Priority: domain.Priority(priority.Selected), Size: points}
+		edit := domain.IssueEdit{Title: strings.TrimSpace(title.Text), Body: body.Text, Priority: domain.Priority(priority.Selected), Size: points}
 		saving = true
 		update()
 		title.Disable()
@@ -393,8 +401,8 @@ func (v *ticketActions) issueForm(creating bool) {
 	}
 	update()
 	sheet = v.sheet(caption, kit.Column(24,
-		formField("Title", title, hint), formField("Description", body, "Markdown."),
-		container.NewGridWithColumns(2, formField("Priority", kit.SelectInput(priority), ""), formField("Size", kit.SelectInput(size), "")), errText, save))
+		formField("Title", titleField.content, hint), formField("Description", body, "Markdown."),
+		container.NewGridWithColumns(2, formField("Priority", kit.SelectInput(priority), ""), formField("Size", kit.SelectInput(size), ""))), kit.Column(8, errText, save))
 	sheet.OnClose = func() { alive = false }
 	sheet.CanClose = func() bool { return !saving }
 	title.OnSubmitted = func(string) { save.OnTapped() }
@@ -403,6 +411,7 @@ func (v *ticketActions) issueForm(creating bool) {
 
 func (v *ticketActions) share() {
 	label := kit.NewInput("Who is this link for?")
+	labelField := newRequiredInput(label, "Enter a name for this link.")
 	errText := kit.NewWrappedText("", kit.TextSmall)
 	errText.Color = kit.ColorDestructive
 	links := kit.Column(8, actionHint("Loading links…"))
@@ -410,13 +419,13 @@ func (v *ticketActions) share() {
 	create.LoadingText = "Creating…"
 	alive, busy := true, false
 	update := func() {
-		if busy || strings.TrimSpace(label.Text) == "" {
+		if busy {
 			create.Disable()
 		} else {
 			create.Enable()
 		}
 	}
-	label.OnChanged = func(string) { update() }
+	label.OnChanged = func(string) { labelField.refresh() }
 	active := func() bool { return alive && v.a.current(v.visit) }
 	showError := func(err error) {
 		if !v.a.handle(err) && active() {
@@ -516,14 +525,17 @@ func (v *ticketActions) share() {
 		})
 	}
 	create.OnTapped = func() {
-		if busy || !active() || strings.TrimSpace(label.Text) == "" {
+		if busy || !active() {
+			return
+		}
+		if !labelField.validate(v.a.window.Canvas()) {
 			return
 		}
 		busy = true
 		create.SetLoading(true)
 		label.Disable()
 		update()
-		text := label.Text
+		text := strings.TrimSpace(label.Text)
 		async(v.a, func() (domain.ShareLink, error) {
 			if v.sharePlan.ID != "" {
 				return v.a.deps.Tickets.CreatePlanShare(context.Background(), v.sharePlan.ID, text)
@@ -542,6 +554,7 @@ func (v *ticketActions) share() {
 				return
 			}
 			v.a.fyne.Clipboard().SetContent(v.a.deps.Tickets.ShareURL(link.Token))
+			labelField.reset()
 			label.SetText("")
 			errText.Text = "Link created and copied."
 			errText.Color = kit.ColorDim
@@ -557,8 +570,9 @@ func (v *ticketActions) share() {
 	}
 	sheet := v.sheet("Share", kit.Column(24,
 		actionHint("Anyone with a link can read this "+what+" without signing in, until you revoke it."),
-		kit.Column(8, label, create), errText, kit.Column(8, sectionHeading("Links"), links)))
+		kit.Column(8, labelField.content, create), errText, kit.Column(8, sectionHeading("Links"), links)))
 	sheet.OnClose = func() { alive = false }
+	sheet.CanClose = func() bool { return !busy }
 	load()
 	v.a.window.Canvas().Focus(label)
 }

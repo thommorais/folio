@@ -388,7 +388,7 @@ func NewLoadError(message string, onRetry func()) fyne.CanvasObject {
 }
 
 type MenuItem struct {
-	widget.BaseWidget
+	widget.DisableableWidget
 	hoverable
 	Text      string
 	Checkable bool
@@ -397,6 +397,8 @@ type MenuItem struct {
 	Muted     bool
 	OnTapped  func()
 	Content   fyne.CanvasObject
+	focused   bool
+	onKey     func(*fyne.KeyEvent) bool
 }
 
 func NewMenuItem(text string, onTapped func()) *MenuItem {
@@ -412,10 +414,27 @@ func NewCheckItem(text string, checked bool, onTapped func()) *MenuItem {
 	return m
 }
 
-func (m *MenuItem) Cursor() desktop.Cursor { return desktop.PointerCursor }
+func (m *MenuItem) Cursor() desktop.Cursor {
+	if m.Disabled() || m.Muted {
+		return desktop.DefaultCursor
+	}
+	return desktop.PointerCursor
+}
+
+func (m *MenuItem) FocusGained() { m.focused = true; m.Refresh() }
+func (m *MenuItem) FocusLost()   { m.focused = false; m.Refresh() }
+func (*MenuItem) TypedRune(rune) {}
+func (m *MenuItem) TypedKey(key *fyne.KeyEvent) {
+	if m.onKey != nil && m.onKey(key) {
+		return
+	}
+	if key.Name == fyne.KeyReturn || key.Name == fyne.KeyEnter || key.Name == fyne.KeySpace {
+		m.Tapped(nil)
+	}
+}
 
 func (m *MenuItem) Tapped(*fyne.PointEvent) {
-	if m.OnTapped != nil {
+	if !m.Disabled() && !m.Muted && m.OnTapped != nil {
 		m.OnTapped()
 	}
 }
@@ -460,7 +479,7 @@ func (r *menuItemRenderer) MinSize() fyne.Size { return r.row.MinSize() }
 
 func (r *menuItemRenderer) Refresh() {
 	r.bg.FillColor = color.Transparent
-	if r.item.hovered && !r.item.Muted {
+	if (r.item.hovered || r.item.focused) && !r.item.Muted && !r.item.Disabled() {
 		r.bg.FillColor = Color(ColorAccent)
 	}
 	r.bg.Refresh()
@@ -530,7 +549,11 @@ func showMenu(c fyne.Canvas, anchor fyne.CanvasObject, width float32, start bool
 	panel.Stroke = ColorBorder
 	m := &Menu{items: list, width: width, anchor: anchor, canvas: c, start: start, offset: SpaceXSmall, frame: frame}
 	m.popup = widget.NewPopUp(container.NewThemeOverride(panel, flatPopupTheme{}), c)
+	for _, item := range items {
+		m.bindKeys(item)
+	}
 	m.place()
+	c.FocusNext()
 	return m
 }
 
@@ -556,12 +579,45 @@ func (m *Menu) SetItems(items ...fyne.CanvasObject) {
 	m.items.Objects = items
 	width := m.width
 	for _, item := range items {
+		m.bindKeys(item)
 		width = max(width, item.MinSize().Width+SpaceXSmall*2)
 	}
 	m.frame.Layout = &fixedLayout{width: width}
 	m.items.Refresh()
 	m.popup.Resize(m.popup.MinSize())
 	m.popup.ShowAtPosition(m.position())
+	m.canvas.Unfocus()
+	m.canvas.FocusNext()
+}
+
+func (m *Menu) key(key *fyne.KeyEvent) bool {
+	switch key.Name {
+	case fyne.KeyEscape:
+		m.Hide()
+	case fyne.KeyDown:
+		m.canvas.FocusNext()
+	case fyne.KeyUp:
+		m.canvas.FocusPrevious()
+	default:
+		return false
+	}
+	return true
+}
+
+func (m *Menu) bindKeys(object fyne.CanvasObject) {
+	switch object := object.(type) {
+	case *MenuItem:
+		object.onKey = m.key
+		if object.Muted || object.OnTapped == nil {
+			object.Disable()
+		}
+	case *Button:
+		object.OnKey = m.key
+	case *fyne.Container:
+		for _, child := range object.Objects {
+			m.bindKeys(child)
+		}
+	}
 }
 
 func (m *Menu) Items() []fyne.CanvasObject {

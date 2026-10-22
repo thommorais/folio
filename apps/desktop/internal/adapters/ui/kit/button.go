@@ -43,9 +43,11 @@ type Button struct {
 	Loading     bool
 	LoadingText string
 	Content     fyne.CanvasObject
+	OnKey       func(*fyne.KeyEvent) bool
 
 	hovered bool
 	focused bool
+	pressed bool
 }
 
 func NewButton(text string, onTapped func()) *Button {
@@ -64,6 +66,9 @@ func (b *Button) Tapped(*fyne.PointEvent) {
 	if b.Disabled() || b.Loading || b.OnTapped == nil {
 		return
 	}
+	if c := fyne.CurrentApp().Driver().CanvasForObject(b); c != nil {
+		c.Focus(b)
+	}
 	b.OnTapped()
 }
 
@@ -72,6 +77,9 @@ func (b *Button) FocusGained()            { b.focused = true; b.Refresh() }
 func (b *Button) FocusLost()              { b.focused = false; b.Refresh() }
 func (b *Button) TypedRune(rune)          {}
 func (b *Button) TypedKey(key *fyne.KeyEvent) {
+	if b.OnKey != nil && b.OnKey(key) {
+		return
+	}
 	if key.Name == fyne.KeyReturn || key.Name == fyne.KeyEnter || key.Name == fyne.KeySpace {
 		b.Tapped(nil)
 	}
@@ -86,6 +94,19 @@ func (b *Button) MouseMoved(*desktop.MouseEvent) {}
 
 func (b *Button) MouseOut() {
 	b.hovered = false
+	b.pressed = false
+	b.Refresh()
+}
+
+func (b *Button) MouseDown(event *desktop.MouseEvent) {
+	if event.Button == desktop.MouseButtonPrimary && !b.Disabled() && !b.Loading {
+		b.pressed = true
+		b.Refresh()
+	}
+}
+
+func (b *Button) MouseUp(*desktop.MouseEvent) {
+	b.pressed = false
 	b.Refresh()
 }
 
@@ -138,6 +159,14 @@ func (b *Button) colors() (bg, border, fg color.Color) {
 		}
 	}
 
+	if b.pressed && !b.Disabled() && !b.Loading {
+		switch b.Variant {
+		case ButtonGhost, ButtonOutline, ButtonOutlineMuted, ButtonLink:
+			bg = Color(ColorAccent)
+		default:
+			bg = WithAlpha(bg, 0.8)
+		}
+	}
 	if b.focused && !b.Disabled() {
 		border = Color(theme.ColorNamePrimary)
 	}

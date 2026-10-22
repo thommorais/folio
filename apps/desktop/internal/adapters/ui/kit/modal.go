@@ -14,13 +14,15 @@ type Modal struct {
 
 func ShowModal(c fyne.Canvas, content fyne.CanvasObject, width, height float32) *Modal {
 	m := &Modal{canvas: c, previous: c.Focused()}
-	backdrop := &backdrop{onTapped: m.Hide}
+	bindOverlayKeys(content, m.Hide)
+	backdrop := &backdrop{onTapped: m.Hide, opacity: 1}
 	backdrop.ExtendBaseWidget(backdrop)
 	panel := &panel{content: content, fill: ColorPopover}
 	panel.ExtendBaseWidget(panel)
 	m.overlay = container.New(&modalLayout{width: width, height: height}, backdrop, panel)
 	c.Overlays().Add(m.overlay)
 	m.overlay.Resize(c.Size())
+	c.FocusNext()
 	return m
 }
 

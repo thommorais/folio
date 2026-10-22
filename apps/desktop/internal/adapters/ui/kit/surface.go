@@ -266,11 +266,24 @@ type Avatar struct {
 	Initials string
 	Side     float32
 	OnTapped func()
+	focused  bool
 }
 
 func (a *Avatar) Tapped(*fyne.PointEvent) {
 	if a.OnTapped != nil {
+		if c := fyne.CurrentApp().Driver().CanvasForObject(a); c != nil {
+			c.Focus(a)
+		}
 		a.OnTapped()
+	}
+}
+
+func (a *Avatar) FocusGained() { a.focused = true; a.Refresh() }
+func (a *Avatar) FocusLost()   { a.focused = false; a.Refresh() }
+func (*Avatar) TypedRune(rune) {}
+func (a *Avatar) TypedKey(key *fyne.KeyEvent) {
+	if key.Name == fyne.KeyReturn || key.Name == fyne.KeyEnter || key.Name == fyne.KeySpace {
+		a.Tapped(nil)
 	}
 }
 
@@ -314,6 +327,11 @@ func (r *avatarRenderer) MinSize() fyne.Size { return fyne.NewSquareSize(r.avata
 
 func (r *avatarRenderer) Refresh() {
 	r.circle.FillColor = Color(ColorAccent)
+	r.circle.StrokeWidth = BorderWidth
+	r.circle.StrokeColor = color.Transparent
+	if r.avatar.focused {
+		r.circle.StrokeColor = Color(theme.ColorNamePrimary)
+	}
 	r.circle.Refresh()
 	r.label.Text = r.avatar.Initials
 	r.label.Color = Color(theme.ColorNameForeground)
