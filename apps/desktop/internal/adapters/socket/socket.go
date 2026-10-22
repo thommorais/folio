@@ -98,7 +98,7 @@ func update(e events.Event) domain.RunUpdate {
 		u.Check = &c
 	}
 	if e.Judgment != nil {
-		u.Judgment = &domain.RunJudgment{Kind: e.Judgment.Kind, Verdict: e.Judgment.Verdict, Evidence: e.Judgment.Evidence}
+		u.Judgment = &domain.RunJudgment{Kind: e.Judgment.Kind, Check: e.Judgment.Check, Verdict: e.Judgment.Verdict, Lines: e.Judgment.Lines, Evidence: e.Judgment.Evidence}
 	}
 	return u
 }

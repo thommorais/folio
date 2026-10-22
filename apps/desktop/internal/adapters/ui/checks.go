@@ -68,7 +68,14 @@ func runPage(a *App, r route) fyne.CanvasObject {
 		judged = append(judged, dimmer("No judgment in this run."))
 	}
 	for _, j := range run.Judgments {
-		parts := []fyne.CanvasObject{kit.Row(8, kit.NewBadge(j.Kind, kit.BadgeMuted)), kit.NewWrappedText(j.Verdict, kit.TextBody)}
+		heading := []fyne.CanvasObject{container.NewCenter(kit.NewBadge(j.Kind, kit.BadgeMuted))}
+		if j.Check != "" {
+			heading = append(heading, container.NewCenter(kit.NewText(j.Check, kit.TextBody)))
+		}
+		parts := []fyne.CanvasObject{kit.Row(8, heading...), kit.NewWrappedText(j.Verdict, kit.TextBody)}
+		if len(j.Lines) > 0 {
+			parts = append(parts, kit.NewCodeBlock(strings.Join(j.Lines, "\n")))
+		}
 		if j.Evidence != "" {
 			parts = append(parts, dimmer(j.Evidence))
 		}

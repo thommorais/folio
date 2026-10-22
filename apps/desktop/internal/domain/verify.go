@@ -28,7 +28,9 @@ type VerifyCheck struct {
 
 type RunJudgment struct {
 	Kind     string
+	Check    string
 	Verdict  string
+	Lines    []string
 	Evidence string
 }
 

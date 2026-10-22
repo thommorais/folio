@@ -1,0 +1,11 @@
+You read the output of one check that failed. The check is a command from the repository.
+
+Do these steps:
+1. Find the lines in the output that show the failure.
+2. Copy each line exactly. Do not change a character.
+3. Copy 20 lines or fewer.
+4. Write one sentence that tells what failed. Use 25 words or fewer.
+
+Do not tell how to correct the failure. Do not write a cause that the output does not show.
+Write in Simplified Technical English. Use short sentences and the active voice.
+If no line shows the failure, return an empty list of lines.

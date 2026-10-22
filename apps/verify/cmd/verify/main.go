@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -18,6 +19,7 @@ import (
 	"folio/verify/internal/check"
 	"folio/verify/internal/detect"
 	"folio/verify/internal/live"
+	"folio/verify/internal/llm"
 	"folio/verify/internal/plan"
 	"folio/verify/internal/profile"
 	"folio/verify/internal/report"
@@ -33,6 +35,43 @@ type usageError struct{ error }
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr, term.IsTerminal(int(os.Stdout.Fd()))))
+}
+
+var newBackend = func(dir string) llm.Backend { return llm.NewClaude(dir) }
+
+const excerptTimeout = 2 * time.Minute
+
+func excerpts(ctx context.Context, backend llm.Backend, checks []report.Check) ([]report.Judgment, []string) {
+	judgments := make([]*report.Judgment, len(checks))
+	notes := make([]string, len(checks))
+	var wg sync.WaitGroup
+	for i, c := range checks {
+		if c.Status != report.Fail {
+			continue
+		}
+		wg.Go(func() {
+			ctx, cancel := context.WithTimeout(ctx, excerptTimeout)
+			defer cancel()
+			ex, err := backend.Excerpt(ctx, llm.ExcerptRequest{Check: c.Name, Command: c.Command, Output: c.Output})
+			if err != nil {
+				notes[i] = fmt.Sprintf("The failure excerpt for %s is not available: %v", c.Name, err)
+				return
+			}
+			judgments[i] = &report.Judgment{Kind: "failure", Check: c.Name, Verdict: ex.Summary, Lines: ex.Lines}
+		})
+	}
+	wg.Wait()
+	var outJudgments []report.Judgment
+	var outNotes []string
+	for i := range checks {
+		if judgments[i] != nil {
+			outJudgments = append(outJudgments, *judgments[i])
+		}
+		if notes[i] != "" {
+			outNotes = append(outNotes, notes[i])
+		}
+	}
+	return outJudgments, outNotes
 }
 
 func connect(off bool) (*live.Session, report.Desktop) {
@@ -61,6 +100,7 @@ func run(args []string, stdout, stderr io.Writer, tty bool) int {
 		format      string
 		failed      bool
 		noDesktop   bool
+		noModel     bool
 	)
 	root := &cobra.Command{
 		Use:   "folio-verify",
@@ -140,6 +180,14 @@ Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 			defer stop()
 			r.Measured.Checks = check.Run(ctx, dir, steps, timeout, session)
 			failed = r.Failed()
+			if failed && !noModel {
+				judgments, notes := excerpts(ctx, newBackend(dir), r.Measured.Checks)
+				for _, j := range judgments {
+					session.Judged(j)
+				}
+				r.Judgment = append(r.Judgment, judgments...)
+				r.Notes = append(r.Notes, notes...)
+			}
 			session.Finish(failed)
 			if desktop.Reason == "" && !session.Connected() {
 				desktop.Reason = "the desktop stopped receiving during the run"
@@ -171,6 +219,7 @@ Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 	flags.DurationVar(&timeout, "timeout", 10*time.Minute, "timeout for each check")
 	flags.StringVar(&format, "format", "", "json or text (default text on a terminal, json otherwise)")
 	flags.BoolVar(&noDesktop, "no-desktop", false, "do not stream progress to the folio desktop app")
+	flags.BoolVar(&noModel, "no-model", false, "do not ask the model for failure excerpts")
 
 	if err := root.ExecuteContext(context.Background()); err != nil {
 		fmt.Fprintf(stderr, "folio-verify: %v\n", err)

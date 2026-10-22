@@ -47,9 +47,11 @@ type Check struct {
 }
 
 type Judgment struct {
-	Kind     string `json:"kind"`
-	Verdict  string `json:"verdict"`
-	Evidence string `json:"evidence,omitempty"`
+	Kind     string   `json:"kind"`
+	Check    string   `json:"check,omitempty"`
+	Verdict  string   `json:"verdict"`
+	Lines    []string `json:"lines,omitempty"`
+	Evidence string   `json:"evidence,omitempty"`
 }
 
 type Event struct {

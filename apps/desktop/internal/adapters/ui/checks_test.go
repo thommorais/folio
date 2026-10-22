@@ -38,7 +38,10 @@ func failedRun() domain.VerifyRun {
 			{Name: "lint", State: domain.CheckFail, Command: "pnpm run lint", Source: "package.json", ExitCode: exitCode(1), Duration: 576 * time.Millisecond, Output: "src/labels.tsx:12 unused import", Scope: "changed"},
 			{Name: "ui", State: domain.CheckNotConfigured},
 		},
-		Judgments: []domain.RunJudgment{{Kind: "ui", Verdict: "labels are green", Evidence: "/tmp/shot.png"}},
+		Judgments: []domain.RunJudgment{
+			{Kind: "failure", Check: "lint", Verdict: "One import in labels.tsx is not used.", Lines: []string{"src/labels.tsx:12 unused import"}},
+			{Kind: "ui", Verdict: "labels are green", Evidence: "/tmp/shot.png"},
+		},
 	}
 }
 
@@ -98,7 +101,7 @@ func TestRunDetailKeepsMeasuredAndJudgmentApart(t *testing.T) {
 	app.navigate(route{section: sectionChecks, run: "r1"})
 	text := seen(app)
 
-	for _, want := range []string{"Failed", "9.7s", "Measured", "pnpm run typecheck", "1.1s · exit 0", "576ms · exit 1 · changed files only", "src/labels.tsx:12 unused import", "not configured", "Judgment", "labels are green", "/tmp/shot.png"} {
+	for _, want := range []string{"Failed", "9.7s", "Measured", "pnpm run typecheck", "1.1s · exit 0", "576ms · exit 1 · changed files only", "src/labels.tsx:12 unused import", "not configured", "Judgment", "failure", "One import in labels.tsx is not used.", "labels are green", "/tmp/shot.png"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("detail missing %q in %q", want, text)
 		}

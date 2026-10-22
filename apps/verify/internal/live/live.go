@@ -57,6 +57,10 @@ func (s *Session) CheckFinished(c report.Check) {
 	s.send(events.Event{Type: events.CheckFinished, Check: &c})
 }
 
+func (s *Session) Judged(j report.Judgment) {
+	s.send(events.Event{Type: events.Judged, Judgment: &j})
+}
+
 func (s *Session) Finish(failed bool) {
 	s.send(events.Event{Type: events.RunFinished, Failed: failed})
 	s.mu.Lock()

@@ -196,3 +196,19 @@ func TestListenCreatesTheConfigDir(t *testing.T) {
 	path := filepath.Join(shortDir(t), "nested", "verify.sock")
 	start(t, path)
 }
+
+func TestJudgmentsKeepTheirCheckAndLines(t *testing.T) {
+	path := filepath.Join(shortDir(t), "verify.sock")
+	c, _, _ := start(t, path)
+	conn := send(t, path,
+		events.Event{Type: events.RunStarted, RunID: "r4"},
+		events.Event{Type: events.Judged, RunID: "r4", Judgment: &events.Judgment{Kind: "failure", Check: "lint", Verdict: "One import is not used.", Lines: []string{"src/a.ts:3 unused"}}},
+		events.Event{Type: events.RunFinished, RunID: "r4", Failed: true},
+	)
+	conn.Close()
+	got := c.waitFor(t, 3)[1]
+	j := got.Judgment
+	if got.Kind != domain.Judged || j == nil || j.Kind != "failure" || j.Check != "lint" || j.Verdict != "One import is not used." || len(j.Lines) != 1 || j.Lines[0] != "src/a.ts:3 unused" {
+		t.Fatalf("judgment %+v %+v", got, j)
+	}
+}

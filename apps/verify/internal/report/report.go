@@ -104,7 +104,14 @@ func (r Report) Text() string {
 		}
 	}
 	for _, j := range r.Judgment {
-		fmt.Fprintf(&b, "\njudgment (%s): %s\n", j.Kind, j.Verdict)
+		label := j.Kind
+		if j.Check != "" {
+			label += ", " + j.Check
+		}
+		fmt.Fprintf(&b, "\njudgment (%s): %s\n", label, j.Verdict)
+		for _, line := range j.Lines {
+			fmt.Fprintf(&b, "      %s\n", line)
+		}
 	}
 	for _, note := range r.Notes {
 		fmt.Fprintf(&b, "\nnote: %s\n", note)

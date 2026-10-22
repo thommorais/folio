@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"os"
 	"os/exec"
@@ -12,6 +14,8 @@ import (
 	"testing"
 
 	events "folio/verify-events"
+
+	"folio/verify/internal/llm"
 )
 
 func fixture(t *testing.T, makefile string) string {
@@ -209,4 +213,83 @@ func TestOverridesDriveTheRun(t *testing.T) {
 	if c := r.Measured.Checks[0]; code != 0 || c.Status != "pass" || c.Output != "from-override" {
 		t.Fatalf("code %d check %+v", code, c)
 	}
+}
+
+type fakeBackend struct {
+	err   error
+	calls int
+}
+
+func (f *fakeBackend) Excerpt(_ context.Context, req llm.ExcerptRequest) (llm.Excerpt, error) {
+	f.calls++
+	if f.err != nil {
+		return llm.Excerpt{}, f.err
+	}
+	return llm.Excerpt{Summary: "The " + req.Check + " check failed.", Lines: []string{"broken"}}, nil
+}
+
+func withBackend(t *testing.T, b llm.Backend) {
+	t.Helper()
+	previous := newBackend
+	newBackend = func(string) llm.Backend { return b }
+	t.Cleanup(func() { newBackend = previous })
+}
+
+type judged struct {
+	Judgment []struct {
+		Kind    string   `json:"kind"`
+		Check   string   `json:"check"`
+		Verdict string   `json:"verdict"`
+		Lines   []string `json:"lines"`
+	} `json:"judgment"`
+	Notes []string `json:"notes"`
+}
+
+func judgedRun(t *testing.T, args ...string) (int, judged) {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	code := run(args, &stdout, &stderr, false)
+	var r judged
+	if err := json.Unmarshal(stdout.Bytes(), &r); err != nil {
+		t.Fatalf("stdout %q stderr %q: %v", stdout.String(), stderr.String(), err)
+	}
+	return code, r
+}
+
+func TestFailedChecksGetAnExcerptInJudgment(t *testing.T) {
+	backend := &fakeBackend{}
+	withBackend(t, backend)
+	dir := fixture(t, "test:\n\t@echo broken; exit 1\nlint:\n\t@true\n")
+	code, r := judgedRun(t, "--repo", dir, "--scope", "test,lint", "--no-desktop")
+
+	if code != 1 || backend.calls != 1 || len(r.Judgment) != 1 {
+		t.Fatalf("code %d calls %d judgment %+v", code, backend.calls, r.Judgment)
+	}
+	j := r.Judgment[0]
+	if j.Kind != "failure" || j.Check != "test" || j.Verdict != "The test check failed." || !slices.Equal(j.Lines, []string{"broken"}) {
+		t.Fatalf("judgment %+v", j)
+	}
+}
+
+func TestPassingRunsAndNoModelSkipTheModel(t *testing.T) {
+	backend := &fakeBackend{}
+	withBackend(t, backend)
+	judgedRun(t, "--repo", fixture(t, "test:\n\t@true\n"), "--scope", "test", "--no-desktop")
+	judgedRun(t, "--repo", fixture(t, "test:\n\t@exit 1\n"), "--scope", "test", "--no-desktop", "--no-model")
+	if backend.calls != 0 {
+		t.Fatalf("model called %d times", backend.calls)
+	}
+}
+
+func TestModelFailureIsANoteNotAVerdict(t *testing.T) {
+	withBackend(t, &fakeBackend{err: errors.New("claude: not found")})
+	code, r := judgedRun(t, "--repo", fixture(t, "test:\n\t@exit 1\n"), "--scope", "test", "--no-desktop")
+	if code != 1 || len(r.Judgment) != 0 || !slices.Contains(r.Notes, "The failure excerpt for test is not available: claude: not found") {
+		t.Fatalf("code %d judgment %+v notes %q", code, r.Judgment, r.Notes)
+	}
+}
+
+func TestMain(m *testing.M) {
+	newBackend = func(string) llm.Backend { return &fakeBackend{err: errors.New("no model in tests")} }
+	os.Exit(m.Run())
 }

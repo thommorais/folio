@@ -1,0 +1,133 @@
+package llm
+
+import (
+	"bytes"
+	"context"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"strings"
+)
+
+const (
+	MaxLines     = 20
+	DefaultModel = "claude-sonnet-5-5"
+	budgetUSD    = "0.25"
+)
+
+//go:embed excerpt-prompt.txt
+var excerptPrompt string
+
+const excerptSchema = `{"type":"object","properties":{"summary":{"type":"string"},"lines":{"type":"array","items":{"type":"string"}}},"required":["summary","lines"],"additionalProperties":false}`
+
+type ExcerptRequest struct {
+	Check   string
+	Command string
+	Output  string
+}
+
+type Excerpt struct {
+	Summary string
+	Lines   []string
+}
+
+type Backend interface {
+	Excerpt(ctx context.Context, req ExcerptRequest) (Excerpt, error)
+}
+
+type runner func(ctx context.Context, argv []string, dir string, env []string, stdin string) ([]byte, error)
+
+type Claude struct {
+	Bin   string
+	Model string
+	Dir   string
+	run   runner
+}
+
+var _ Backend = (*Claude)(nil)
+
+func NewClaude(dir string) *Claude {
+	return &Claude{Bin: "claude", Model: DefaultModel, Dir: dir, run: execute}
+}
+
+func (c *Claude) Excerpt(ctx context.Context, req ExcerptRequest) (Excerpt, error) {
+	prompt := fmt.Sprintf("Check: %s\nCommand: %s\nOutput:\n%s\n", req.Check, req.Command, req.Output)
+	var out struct {
+		Summary string   `json:"summary"`
+		Lines   []string `json:"lines"`
+	}
+	if err := c.ask(ctx, excerptPrompt, excerptSchema, "", prompt, &out); err != nil {
+		return Excerpt{}, err
+	}
+	if strings.TrimSpace(out.Summary) == "" {
+		return Excerpt{}, errors.New("claude returned an empty summary")
+	}
+	return Excerpt{Summary: strings.TrimSpace(out.Summary), Lines: verbatim(out.Lines, req.Output)}, nil
+}
+
+func (c *Claude) ask(ctx context.Context, system, schema, tools, prompt string, out any) error {
+	argv := []string{
+		c.Bin, "-p",
+		"--model", c.Model,
+		"--output-format", "json",
+		"--json-schema", schema,
+		"--tools", tools,
+		"--permission-mode", "dontAsk",
+		"--no-session-persistence",
+		"--max-budget-usd", budgetUSD,
+		"--system-prompt", system,
+	}
+	raw, err := c.run(ctx, argv, c.Dir, append(os.Environ(), "FOLIO_VERIFY_INNER=1"), prompt)
+	if err != nil {
+		return fmt.Errorf("claude: %w", err)
+	}
+	var result struct {
+		IsError    bool            `json:"is_error"`
+		Subtype    string          `json:"subtype"`
+		Structured json.RawMessage `json:"structured_output"`
+	}
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return fmt.Errorf("claude: %w", err)
+	}
+	if result.IsError {
+		return fmt.Errorf("claude returned an error: %s", result.Subtype)
+	}
+	if len(result.Structured) == 0 || string(result.Structured) == "null" {
+		return errors.New("claude returned no structured output")
+	}
+	return json.Unmarshal(result.Structured, out)
+}
+
+func verbatim(lines []string, output string) []string {
+	var kept []string
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" || !strings.Contains(output, line) {
+			continue
+		}
+		kept = append(kept, line)
+		if len(kept) == MaxLines {
+			break
+		}
+	}
+	return kept
+}
+
+func execute(ctx context.Context, argv []string, dir string, env []string, stdin string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd.Dir, cmd.Env = dir, env
+	cmd.Stdin = strings.NewReader(stdin)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil && len(out) == 0 {
+		if msg := strings.TrimSpace(stderr.String()); msg != "" {
+			return nil, fmt.Errorf("%w: %s", err, msg)
+		}
+		return nil, err
+	}
+	return out, nil
+}
