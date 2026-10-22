@@ -23,16 +23,20 @@ func main() {
 	client := remote.New(cfg.URL, sessions.Token)
 	client.SetWebURL(cfg.WebURL)
 
+	projects := app.NewProjectService(client)
+	directory := app.NewDirectoryService(client)
+
 	application := fyneapp.NewWithID(config.AppID)
 	application.SetIcon(desktop.Icon)
 
 	ui.New(application, ui.Deps{
 		Auth:       app.NewAuthService(cfg.URL, client, sessions),
-		Projects:   app.NewProjectService(client),
-		Directory:  app.NewDirectoryService(client),
+		Projects:   projects,
+		Directory:  directory,
 		Content:    app.NewContentService(client),
 		Tickets:    app.NewTicketService(client),
 		Records:    app.NewRecordService(client),
 		Interviews: app.NewInterviewService(client),
+		Live:       app.NewLiveService(client, directory, projects),
 	}).Run()
 }

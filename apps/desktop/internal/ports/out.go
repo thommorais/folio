@@ -30,3 +30,7 @@ type ContentRepository interface {
 	Entries(ctx context.Context, projectID string, filter domain.EntryFilter) ([]domain.Entry, error)
 	Plans(ctx context.Context, projectID string, limit int) ([]domain.Plan, error)
 }
+
+type ChangeFeed interface {
+	Watch(ctx context.Context, topics []domain.Topic, ready func(), changed func(domain.Change)) error
+}

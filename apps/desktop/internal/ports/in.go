@@ -29,3 +29,7 @@ type ContentUseCase interface {
 	Entries(ctx context.Context, projectID string, filter domain.EntryFilter) ([]domain.Entry, error)
 	Plans(ctx context.Context, projectID string) ([]domain.Plan, error)
 }
+
+type LiveUseCase interface {
+	Watch(ctx context.Context, changed func(domain.Change))
+}

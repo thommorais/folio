@@ -38,6 +38,26 @@ func (s *Shell) SetContent(content fyne.CanvasObject) {
 	}
 }
 
+func (s *Shell) Keep(content fyne.CanvasObject) {
+	offset := s.Offset()
+	s.content.Objects = []fyne.CanvasObject{content}
+	s.RefreshContent()
+	s.ScrollTo(offset)
+}
+
+func (s *Shell) Offset() float32 {
+	if s.scroll == nil {
+		return 0
+	}
+	return s.scroll.Offset.Y
+}
+
+func (s *Shell) ScrollTo(y float32) {
+	if s.scroll != nil {
+		s.scroll.ScrollToOffset(fyne.NewPos(0, y))
+	}
+}
+
 func (s *Shell) RefreshContent() {
 	s.content.Refresh()
 	if s.scroll != nil {

@@ -18,6 +18,7 @@ type Client struct {
 	webURL  string
 	token   func() string
 	http    *http.Client
+	stream  *http.Client
 }
 
 func New(baseURL string, token func() string) *Client {
@@ -26,6 +27,7 @@ func New(baseURL string, token func() string) *Client {
 		webURL:  strings.TrimRight(baseURL, "/"),
 		token:   token,
 		http:    &http.Client{Timeout: 30 * time.Second},
+		stream:  &http.Client{},
 	}
 }
 

@@ -23,6 +23,7 @@ type Deps struct {
 	Tickets    ports.TicketUseCase
 	Records    ports.RecordUseCase
 	Interviews ports.InterviewUseCase
+	Live       ports.LiveUseCase
 }
 
 type App struct {
@@ -45,6 +46,10 @@ type App struct {
 	inputRevision   int
 	noticeRevision  int
 	activeSheet     *kit.Sheet
+	inflight        map[int]int
+	settled         map[int]func()
+	stopLive        func()
+	liveTimer       *time.Timer
 }
 
 const themePreference = "theme"
@@ -101,6 +106,7 @@ func (a *App) setMode(mode kit.Mode) {
 }
 
 func (a *App) showLogin() {
+	a.endLive()
 	a.leave()
 	if a.noticeTimer != nil {
 		a.noticeTimer.Stop()
@@ -117,6 +123,7 @@ func (a *App) signIn(session domain.Session) {
 	a.shell = newShell(a)
 	a.window.SetContent(a.shell)
 	a.navigate(route{})
+	a.startLive()
 }
 
 func (a *App) navigate(r route) {
@@ -229,8 +236,98 @@ func (a *App) cancelInput() {
 }
 
 func async[T any](a *App, work func() (T, error), done func(T, error)) {
+	visit := a.visit
+	if a.inflight == nil {
+		a.inflight = map[int]int{}
+	}
+	a.inflight[visit]++
 	a.spawn(func() {
 		result, err := work()
-		fyne.Do(func() { done(result, err) })
+		fyne.Do(func() {
+			done(result, err)
+			a.settle(visit)
+		})
 	})
+}
+
+func (a *App) settle(visit int) {
+	if a.inflight[visit]--; a.inflight[visit] > 0 {
+		return
+	}
+	delete(a.inflight, visit)
+	if settled, ok := a.settled[visit]; ok {
+		delete(a.settled, visit)
+		settled()
+	}
+}
+
+func (a *App) whenSettled(visit int, settled func()) {
+	if a.inflight[visit] == 0 {
+		settled()
+		return
+	}
+	if a.settled == nil {
+		a.settled = map[int]func(){}
+	}
+	a.settled[visit] = settled
+}
+
+const liveDelay = 500 * time.Millisecond
+
+func (a *App) startLive() {
+	a.endLive()
+	if a.deps.Live == nil {
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	a.stopLive = cancel
+	go a.deps.Live.Watch(ctx, func(domain.Change) { fyne.Do(a.scheduleRefresh) })
+}
+
+func (a *App) endLive() {
+	if a.stopLive != nil {
+		a.stopLive()
+		a.stopLive = nil
+	}
+	if a.liveTimer != nil {
+		a.liveTimer.Stop()
+		a.liveTimer = nil
+	}
+}
+
+func (a *App) scheduleRefresh() {
+	if a.stopLive == nil {
+		return
+	}
+	if a.liveTimer != nil {
+		a.liveTimer.Stop()
+	}
+	a.liveTimer = time.AfterFunc(liveDelay, func() {
+		fyne.Do(func() {
+			if !a.refresh() {
+				a.scheduleRefresh()
+			}
+		})
+	})
+}
+
+func (a *App) refresh() bool {
+	if a.shell == nil || a.route.section == "interview" {
+		return true
+	}
+	canvas := a.window.Canvas()
+	if canvas.Overlays().Top() != nil || canvas.Focused() != nil {
+		return false
+	}
+	a.leave()
+	a.visit++
+	visit := a.visit
+	content, stop := a.route.page(a)
+	a.stop = stop
+	a.whenSettled(visit, func() {
+		if a.current(visit) {
+			a.shell.Keep(content)
+		}
+	})
+	return true
 }
