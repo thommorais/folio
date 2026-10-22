@@ -20,7 +20,10 @@ type stubContent struct {
 	plans    []domain.Plan
 	mu       sync.Mutex
 	asked    []bool
+	forgets  int
 }
+
+func (s *stubContent) Forget() { s.forgets++ }
 
 func (s *stubContent) Issues(_ context.Context, _ string, archived bool) ([]domain.Issue, error) {
 	s.mu.Lock()

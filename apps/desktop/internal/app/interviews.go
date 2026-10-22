@@ -10,12 +10,15 @@ import (
 	"time"
 )
 
-type InterviewService struct{ repo ports.InterviewRepository }
+type InterviewService struct {
+	repo      ports.InterviewRepository
+	listeners listeners
+}
 
 var _ ports.InterviewUseCase = (*InterviewService)(nil)
 
-func NewInterviewService(repo ports.InterviewRepository) *InterviewService {
-	return &InterviewService{repo: repo}
+func NewInterviewService(repo ports.InterviewRepository, listeners ...ChangeListener) *InterviewService {
+	return &InterviewService{repo: repo, listeners: listeners}
 }
 func (s *InterviewService) Current(ctx context.Context, id string) (domain.Interview, error) {
 	return s.repo.CurrentInterview(ctx, id)
@@ -72,5 +75,6 @@ func (s *InterviewService) Send(ctx context.Context, i domain.Interview, pending
 			return invalid("invalid action")
 		}
 	}
+	defer s.listeners.notify(domain.Change{Topic: domain.TopicIssues}, domain.Change{Topic: domain.TopicEntries})
 	return s.repo.SendInterview(ctx, i.IssueID, actions)
 }

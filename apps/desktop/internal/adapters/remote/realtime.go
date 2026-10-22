@@ -79,11 +79,12 @@ func (c *Client) Watch(ctx context.Context, topics []domain.Topic, ready func(),
 		}
 		var event struct {
 			Record struct {
-				ID string `json:"id"`
+				ID      string `json:"id"`
+				Project string `json:"project"`
 			} `json:"record"`
 		}
 		if json.Unmarshal(data, &event) == nil {
-			changed(domain.Change{Topic: topic, ID: event.Record.ID})
+			changed(domain.Change{Topic: topic, ID: event.Record.ID, ProjectID: event.Record.Project})
 		}
 	}
 }

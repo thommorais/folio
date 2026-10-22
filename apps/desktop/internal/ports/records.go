@@ -24,4 +24,5 @@ type RecordUseCase interface {
 	Knowledge(context.Context, string) ([]domain.Knowledge, error)
 	Note(context.Context, string) (domain.Knowledge, error)
 	Search(context.Context, string) ([]domain.SearchHit, error)
+	Forget()
 }

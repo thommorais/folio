@@ -9,8 +9,15 @@ import (
 )
 
 type stubRecords struct {
-	plan  domain.Plan
-	entry domain.Entry
+	plan    domain.Plan
+	entry   domain.Entry
+	forgets *int
+}
+
+func (s stubRecords) Forget() {
+	if s.forgets != nil {
+		*s.forgets++
+	}
 }
 
 func (s stubRecords) Shared(context.Context, string) (domain.Shared, error) {

@@ -11,11 +11,16 @@ import (
 	"folio/desktop/internal/ports"
 )
 
-type TicketService struct{ repo ports.TicketRepository }
+type TicketService struct {
+	repo      ports.TicketRepository
+	listeners listeners
+}
 
 var _ ports.TicketUseCase = (*TicketService)(nil)
 
-func NewTicketService(repo ports.TicketRepository) *TicketService { return &TicketService{repo: repo} }
+func NewTicketService(repo ports.TicketRepository, listeners ...ChangeListener) *TicketService {
+	return &TicketService{repo: repo, listeners: listeners}
+}
 
 func (s *TicketService) CreateTicket(ctx context.Context, project string, input domain.IssueEdit) (string, error) {
 	input.Title = strings.TrimSpace(input.Title)
@@ -25,6 +30,7 @@ func (s *TicketService) CreateTicket(ctx context.Context, project string, input 
 	if strings.TrimSpace(input.Body) == "" {
 		input.Body = ""
 	}
+	defer s.listeners.notify(domain.Change{Topic: domain.TopicIssues, ProjectID: project})
 	return s.repo.CreateTicket(ctx, project, input)
 }
 
@@ -38,6 +44,7 @@ func (s *TicketService) SetStatus(ctx context.Context, issue domain.Issue, statu
 	if status == issue.Status {
 		return nil
 	}
+	defer s.listeners.notify(domain.Change{Topic: domain.TopicIssues, ProjectID: issue.ProjectID})
 	return s.repo.PatchIssue(ctx, issue.ID, domain.IssuePatch{Status: status})
 }
 
@@ -46,6 +53,10 @@ func (s *TicketService) Resolve(ctx context.Context, issue domain.Issue, answer,
 	if answer == "" || issue.Status.Terminal() || !domain.NeedsAnswer(issue) || (status != domain.StatusDone && status != domain.StatusCancelled) {
 		return domain.ErrInvalidInput
 	}
+	defer s.listeners.notify(
+		domain.Change{Topic: domain.TopicIssues, ProjectID: issue.ProjectID},
+		domain.Change{Topic: domain.TopicEntries, ProjectID: issue.ProjectID},
+	)
 	entryID := ""
 	if detail != "" {
 		var err error
@@ -72,14 +83,17 @@ func (s *TicketService) EditIssue(ctx context.Context, id string, edit domain.Is
 	if err := edit.Validate(); err != nil {
 		return err
 	}
+	defer s.listeners.notify(domain.Change{Topic: domain.TopicIssues})
 	return s.repo.EditIssue(ctx, id, edit)
 }
 
 func (s *TicketService) ArchiveIssue(ctx context.Context, id string, archived bool) error {
+	defer s.listeners.notify(domain.Change{Topic: domain.TopicIssues})
 	return s.repo.PatchIssue(ctx, id, domain.IssuePatch{Archived: &archived})
 }
 
 func (s *TicketService) DeleteIssue(ctx context.Context, id string) error {
+	defer s.listeners.notify(domain.Change{Topic: domain.TopicIssues})
 	return s.repo.DeleteIssue(ctx, id)
 }
 

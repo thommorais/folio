@@ -16,6 +16,7 @@ const (
 var Topics = []Topic{TopicClients, TopicDomains, TopicProjects, TopicIssues, TopicPlans, TopicEntries, TopicKnowledge}
 
 type Change struct {
-	Topic Topic
-	ID    string
+	Topic     Topic
+	ID        string
+	ProjectID string
 }

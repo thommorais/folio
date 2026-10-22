@@ -25,6 +25,8 @@ func main() {
 
 	projects := app.NewProjectService(client)
 	directory := app.NewDirectoryService(client)
+	content := app.NewContentService(client)
+	records := app.NewRecordService(client)
 
 	application := fyneapp.NewWithID(config.AppID)
 	application.SetIcon(desktop.Icon)
@@ -33,10 +35,10 @@ func main() {
 		Auth:       app.NewAuthService(cfg.URL, client, sessions),
 		Projects:   projects,
 		Directory:  directory,
-		Content:    app.NewContentService(client),
-		Tickets:    app.NewTicketService(client),
-		Records:    app.NewRecordService(client),
-		Interviews: app.NewInterviewService(client),
-		Live:       app.NewLiveService(client, directory, projects),
+		Content:    content,
+		Tickets:    app.NewTicketService(client, content, records),
+		Records:    records,
+		Interviews: app.NewInterviewService(client, content, records),
+		Live:       app.NewLiveService(client, directory, projects, content, records),
 	}).Run()
 }

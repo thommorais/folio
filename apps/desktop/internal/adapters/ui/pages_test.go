@@ -264,13 +264,17 @@ func TestSessionChangesForgetCachedDirectory(t *testing.T) {
 	var directoryForgets, projectForgets int
 	app, _ := newTestApp(t, stubDirectory{clients: []domain.Client{acme}, domains: []domain.Domain{web}, forgets: &directoryForgets}, nil)
 	app.deps.Projects = stubProjects{forgets: &projectForgets}
+	content := &stubContent{}
+	app.deps.Content = content
+	var recordForgets int
+	app.deps.Records = stubRecords{forgets: &recordForgets}
 
 	app.signIn(domain.Session{Name: "Sample User"})
-	if directoryForgets != 1 || projectForgets != 1 {
-		t.Fatalf("after sign in forgets directory %d projects %d, want 1 each", directoryForgets, projectForgets)
+	if directoryForgets != 1 || projectForgets != 1 || content.forgets != 1 || recordForgets != 1 {
+		t.Fatalf("after sign in forgets directory %d projects %d content %d records %d, want 1 each", directoryForgets, projectForgets, content.forgets, recordForgets)
 	}
 	app.signOut()
-	if directoryForgets != 2 || projectForgets != 2 {
-		t.Fatalf("after sign out forgets directory %d projects %d, want 2 each", directoryForgets, projectForgets)
+	if directoryForgets != 2 || projectForgets != 2 || content.forgets != 2 || recordForgets != 2 {
+		t.Fatalf("after sign out forgets directory %d projects %d content %d records %d, want 2 each", directoryForgets, projectForgets, content.forgets, recordForgets)
 	}
 }

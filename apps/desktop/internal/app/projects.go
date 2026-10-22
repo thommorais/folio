@@ -29,6 +29,12 @@ func (s *ProjectService) List(ctx context.Context, includeArchived bool) ([]doma
 	return slices.Clone(projects), err
 }
 
+func (s *ProjectService) Changed(change domain.Change) {
+	if change.Topic == domain.TopicProjects || change.Topic == domain.TopicAll {
+		s.Forget()
+	}
+}
+
 func (s *ProjectService) Forget() {
 	s.active.forget()
 	s.archived.forget()

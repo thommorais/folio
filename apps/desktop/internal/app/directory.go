@@ -30,6 +30,12 @@ func (s *DirectoryService) Domains(ctx context.Context) ([]domain.Domain, error)
 	return slices.Clone(domains), err
 }
 
+func (s *DirectoryService) Changed(change domain.Change) {
+	if change.Topic == domain.TopicClients || change.Topic == domain.TopicDomains || change.Topic == domain.TopicAll {
+		s.Forget()
+	}
+}
+
 func (s *DirectoryService) Forget() {
 	s.clients.forget()
 	s.domains.forget()

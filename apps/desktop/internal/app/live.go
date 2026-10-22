@@ -10,15 +10,14 @@ import (
 
 type LiveService struct {
 	feed      ports.ChangeFeed
-	directory ports.DirectoryUseCase
-	projects  ports.ProjectUseCase
+	listeners listeners
 	pause     func(ctx context.Context, d time.Duration) bool
 }
 
 var _ ports.LiveUseCase = (*LiveService)(nil)
 
-func NewLiveService(feed ports.ChangeFeed, directory ports.DirectoryUseCase, projects ports.ProjectUseCase) *LiveService {
-	return &LiveService{feed: feed, directory: directory, projects: projects, pause: sleep}
+func NewLiveService(feed ports.ChangeFeed, listeners ...ChangeListener) *LiveService {
+	return &LiveService{feed: feed, listeners: listeners, pause: sleep}
 }
 
 func (s *LiveService) Watch(ctx context.Context, changed func(domain.Change)) {
@@ -28,30 +27,19 @@ func (s *LiveService) Watch(ctx context.Context, changed func(domain.Change)) {
 		_ = s.feed.Watch(ctx, domain.Topics, func() {
 			attempt = 0
 			if connected {
-				s.forget(domain.TopicAll)
-				changed(domain.Change{Topic: domain.TopicAll})
+				resync := domain.Change{Topic: domain.TopicAll}
+				s.listeners.notify(resync)
+				changed(resync)
 			}
 			connected = true
 		}, func(change domain.Change) {
-			s.forget(change.Topic)
+			s.listeners.notify(change)
 			changed(change)
 		})
 		if ctx.Err() != nil || !s.pause(ctx, backoff(attempt)) {
 			return
 		}
 		attempt++
-	}
-}
-
-func (s *LiveService) forget(topic domain.Topic) {
-	switch topic {
-	case domain.TopicClients, domain.TopicDomains:
-		s.directory.Forget()
-	case domain.TopicProjects:
-		s.projects.Forget()
-	case domain.TopicAll:
-		s.directory.Forget()
-		s.projects.Forget()
 	}
 }
 

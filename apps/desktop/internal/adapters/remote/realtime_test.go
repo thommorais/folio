@@ -75,8 +75,8 @@ func newRealtimeServer(t *testing.T, events ...string) (*realtimeServer, *httpte
 	return s, server
 }
 
-func record(collection, action, id string) string {
-	return fmt.Sprintf("id:x\nevent:%s/*\ndata:{\"action\":%q,\"record\":{\"id\":%q,\"collectionName\":%q}}\n\n", collection, action, id, collection)
+func record(collection, action, id, project string) string {
+	return fmt.Sprintf("id:x\nevent:%s/*\ndata:{\"action\":%q,\"record\":{\"id\":%q,\"project\":%q,\"collectionName\":%q}}\n\n", collection, action, id, project, collection)
 }
 
 func TestWatchSubscribesToTheCollectionsOfEachTopic(t *testing.T) {
@@ -103,10 +103,10 @@ func TestWatchSubscribesToTheCollectionsOfEachTopic(t *testing.T) {
 
 func TestWatchMapsRecordEventsToChanges(t *testing.T) {
 	_, server := newRealtimeServer(t,
-		record("journ_issues", "update", "i1"),
-		record("journ_issue_links", "create", "l1"),
-		record("journ_entries", "delete", "e1"),
-		record("journ_unknown", "update", "u1"),
+		record("journ_issues", "update", "i1", "p1"),
+		record("journ_issue_links", "create", "l1", ""),
+		record("journ_entries", "delete", "e1", "p2"),
+		record("journ_unknown", "update", "u1", "p1"),
 	)
 	client := remote.New(server.URL, func() string { return "tok" })
 
@@ -114,9 +114,9 @@ func TestWatchMapsRecordEventsToChanges(t *testing.T) {
 	_ = client.Watch(context.Background(), domain.Topics, func() {}, func(c domain.Change) { changes = append(changes, c) })
 
 	want := []domain.Change{
-		{Topic: domain.TopicIssues, ID: "i1"},
+		{Topic: domain.TopicIssues, ID: "i1", ProjectID: "p1"},
 		{Topic: domain.TopicIssues, ID: "l1"},
-		{Topic: domain.TopicEntries, ID: "e1"},
+		{Topic: domain.TopicEntries, ID: "e1", ProjectID: "p2"},
 	}
 	if !slices.Equal(changes, want) {
 		t.Fatalf("changes %v, want %v", changes, want)

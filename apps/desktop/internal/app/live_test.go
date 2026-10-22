@@ -49,6 +49,8 @@ func (f *scriptedFeed) Watch(_ context.Context, topics []domain.Topic, ready fun
 
 type liveFixture struct {
 	live      *LiveService
+	dirs      *DirectoryService
+	projs     *ProjectService
 	feed      *scriptedFeed
 	directory *countingDirectory
 	projects  *countingProjects
@@ -58,7 +60,8 @@ type liveFixture struct {
 
 func newLiveFixture(sessions ...session) *liveFixture {
 	f := &liveFixture{feed: &scriptedFeed{sessions: sessions}, directory: &countingDirectory{}, projects: &countingProjects{}}
-	f.live = NewLiveService(f.feed, NewDirectoryService(f.directory), NewProjectService(f.projects))
+	f.dirs, f.projs = NewDirectoryService(f.directory), NewProjectService(f.projects)
+	f.live = NewLiveService(f.feed, f.dirs, f.projs)
 	f.live.pause = func(_ context.Context, d time.Duration) bool {
 		f.pauses = append(f.pauses, d)
 		return true
@@ -74,9 +77,9 @@ func (f *liveFixture) run() {
 
 func (f *liveFixture) warm() {
 	ctx := context.Background()
-	_, _ = f.live.directory.Clients(ctx)
-	_, _ = f.live.directory.Domains(ctx)
-	_, _ = f.live.projects.List(ctx, true)
+	_, _ = f.dirs.Clients(ctx)
+	_, _ = f.dirs.Domains(ctx)
+	_, _ = f.projs.List(ctx, true)
 }
 
 func TestLiveWatchesEveryTopicAndForwardsChanges(t *testing.T) {

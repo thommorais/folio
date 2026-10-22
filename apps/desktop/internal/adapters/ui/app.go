@@ -181,6 +181,10 @@ func (a *App) signOut() {
 func (a *App) forgetCache() {
 	a.deps.Directory.Forget()
 	a.deps.Projects.Forget()
+	a.deps.Content.Forget()
+	if a.deps.Records != nil {
+		a.deps.Records.Forget()
+	}
 }
 
 func (a *App) handle(err error) bool {
