@@ -204,9 +204,3 @@ func (r *filterChipRenderer) Refresh() {
 
 func (r *filterChipRenderer) Objects() []fyne.CanvasObject { return []fyne.CanvasObject{r.bg, r.row} }
 func (r *filterChipRenderer) Destroy()                     {}
-
-func NewMarkdownBody(markdown string) fyne.CanvasObject {
-	rt := widget.NewRichTextFromMarkdown(markdown)
-	rt.Wrapping = fyne.TextWrapWord
-	return container.NewThemeOverride(rt, flatPopupTheme{})
-}

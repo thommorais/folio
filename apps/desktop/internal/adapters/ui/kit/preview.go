@@ -127,9 +127,7 @@ func NewPreview(markdown string, lines int, size fyne.ThemeSizeName) fyne.Canvas
 	}
 	rt := widget.NewRichText(segments...)
 	rt.Wrapping = fyne.TextWrapWord
-	scroll := container.NewScroll(rt)
-	scroll.Direction = container.ScrollNone
-	return container.New(&clampLayout{lines: lines, size: size}, container.NewThemeOverride(scroll, flatPopupTheme{}))
+	return container.New(&clampLayout{lines: lines, size: size}, container.NewThemeOverride(newClippedContent(rt), flatPopupTheme{}))
 }
 
 type clampLayout struct {
@@ -148,7 +146,7 @@ func (l *clampLayout) lineHeight() (first, step float32) {
 
 func (l *clampLayout) content(objects []fyne.CanvasObject) fyne.CanvasObject {
 	override := objects[0].(*container.ThemeOverride)
-	return override.Content.(*container.Scroll).Content
+	return override.Content.(*clippedContent).content
 }
 
 func (l *clampLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {

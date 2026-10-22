@@ -32,9 +32,16 @@ func NewShell(leading, trailing []fyne.CanvasObject) *Shell {
 
 func (s *Shell) SetContent(content fyne.CanvasObject) {
 	s.content.Objects = []fyne.CanvasObject{content}
-	s.content.Refresh()
+	s.RefreshContent()
 	if s.scroll != nil {
 		s.scroll.ScrollToTop()
+	}
+}
+
+func (s *Shell) RefreshContent() {
+	s.content.Refresh()
+	if s.scroll != nil {
+		s.scroll.Refresh()
 	}
 }
 

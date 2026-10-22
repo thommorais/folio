@@ -13,6 +13,12 @@ import (
 func knowledgePage(a *App, r route) fyne.CanvasObject {
 	body := kit.Column(24)
 	visit := a.visit
+	refresh := func() {
+		body.Refresh()
+		if a.current(visit) {
+			a.shell.RefreshContent()
+		}
+	}
 	backRoute := a.knowledgeReturn
 	backLabel := "Back"
 	if r.note != "" {
@@ -28,6 +34,7 @@ func knowledgePage(a *App, r route) fyne.CanvasObject {
 			if !a.current(visit) {
 				return
 			}
+			defer refresh()
 			if errors.Is(err, domain.ErrNotFound) {
 				body.Add(gone(r.note, "Back to knowledge", func() { a.navigate(route{section: "knowledge"}) }))
 				return
@@ -44,7 +51,6 @@ func knowledgePage(a *App, r route) fyne.CanvasObject {
 			} else {
 				body.Add(dimmer("This note has no body."))
 			}
-			body.Refresh()
 		})
 		return body
 	}
@@ -62,6 +68,7 @@ func knowledgePage(a *App, r route) fyne.CanvasObject {
 			if !a.current(visit) || current != request {
 				return
 			}
+			defer refresh()
 			if err != nil {
 				list.Objects = []fyne.CanvasObject{kit.NewLoadError(err.Error(), func() { a.navigate(r) })}
 				if a.handle(err) {
