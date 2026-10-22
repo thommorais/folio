@@ -1,4 +1,4 @@
-.PHONY: build run watch gallery check format test clean
+.PHONY: build bundle run watch gallery check format test clean
 
 BIN_DIR := bin
 BINARY := folio-desktop
@@ -8,6 +8,9 @@ LDFLAGS := -s -w
 
 build:
 	$(GO) build -ldflags="$(LDFLAGS)" -o $(BIN_DIR)/$(BINARY) $(SRC)
+
+bundle: build
+	sh scripts/bundle-macos.sh
 
 run:
 	$(GO) run $(SRC)
