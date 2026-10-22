@@ -245,6 +245,9 @@ func async[T any](a *App, work func() (T, error), done func(T, error)) {
 		result, err := work()
 		fyne.Do(func() {
 			done(result, err)
+			if a.current(visit) {
+				a.shell.RefreshContent()
+			}
 			a.settle(visit)
 		})
 	})
