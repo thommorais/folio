@@ -8,6 +8,7 @@ import (
 
 const (
 	EnvURL     = "FOLIO_URL"
+	EnvWebURL  = "FOLIO_WEB_URL"
 	EnvHome    = "FOLIO_DESKTOP_CONFIG_DIR"
 	DefaultURL = "http://127.0.0.1:8090"
 	AppID      = "app.journ.folio.desktop"
@@ -15,6 +16,7 @@ const (
 
 type Config struct {
 	URL         string
+	WebURL      string
 	SessionPath string
 }
 
@@ -22,6 +24,10 @@ func Load() (Config, error) {
 	url := os.Getenv(EnvURL)
 	if url == "" {
 		url = DefaultURL
+	}
+	webURL := os.Getenv(EnvWebURL)
+	if webURL == "" {
+		webURL = url
 	}
 
 	dir, err := dir()
@@ -31,6 +37,7 @@ func Load() (Config, error) {
 
 	return Config{
 		URL:         strings.TrimRight(url, "/"),
+		WebURL:      strings.TrimRight(webURL, "/"),
 		SessionPath: filepath.Join(dir, "session.json"),
 	}, nil
 }

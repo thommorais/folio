@@ -17,6 +17,7 @@ type Deps struct {
 	Projects  ports.ProjectUseCase
 	Directory ports.DirectoryUseCase
 	Content   ports.ContentUseCase
+	Tickets   ports.TicketUseCase
 }
 
 type App struct {

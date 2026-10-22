@@ -433,6 +433,8 @@ type Menu struct {
 	items  *fyne.Container
 	width  float32
 	anchor fyne.CanvasObject
+	canvas fyne.Canvas
+	left   float32
 	right  float32
 	top    float32
 }
@@ -441,7 +443,7 @@ func ShowMenu(c fyne.Canvas, anchor fyne.CanvasObject, width float32, items ...f
 	list := Column(SpaceXSmall, items...)
 	panel := NewSurface(ColorPopover, Fixed(width, 0, Inset(Uniform(SpaceXSmall), list)))
 	panel.Stroke = ColorBorder
-	m := &Menu{items: list, width: width, anchor: anchor}
+	m := &Menu{items: list, width: width, anchor: anchor, canvas: c}
 	m.popup = widget.NewPopUp(container.NewThemeOverride(panel, flatPopupTheme{}), c)
 	m.place()
 	return m
@@ -449,13 +451,20 @@ func ShowMenu(c fyne.Canvas, anchor fyne.CanvasObject, width float32, items ...f
 
 func (m *Menu) place() {
 	pos := fyne.CurrentApp().Driver().AbsolutePositionForObject(m.anchor)
+	m.left = pos.X
 	m.right = pos.X + m.anchor.Size().Width
 	m.top = pos.Y + m.anchor.Size().Height + SpaceXSmall
 	m.popup.ShowAtPosition(m.position())
 }
 
 func (m *Menu) position() fyne.Position {
-	return fyne.NewPos(m.right-m.popup.MinSize().Width, m.top)
+	width := m.popup.MinSize().Width
+	x := m.right - width
+	if x < 0 {
+		x = m.left
+	}
+	x = max(0, min(x, m.canvas.Size().Width-width))
+	return fyne.NewPos(x, m.top)
 }
 
 func (m *Menu) SetItems(items ...fyne.CanvasObject) {

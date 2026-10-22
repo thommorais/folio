@@ -20,11 +20,13 @@ func main() {
 
 	sessions := storage.NewSessionFile(cfg.SessionPath)
 	client := remote.New(cfg.URL, sessions.Token)
+	client.SetWebURL(cfg.WebURL)
 
 	ui.New(fyneapp.NewWithID(config.AppID), ui.Deps{
 		Auth:      app.NewAuthService(cfg.URL, client, sessions),
 		Projects:  app.NewProjectService(client),
 		Directory: app.NewDirectoryService(client),
 		Content:   app.NewContentService(client),
+		Tickets:   app.NewTicketService(client),
 	}).Run()
 }

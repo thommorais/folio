@@ -15,6 +15,7 @@ import (
 
 type Client struct {
 	baseURL string
+	webURL  string
 	token   func() string
 	http    *http.Client
 }
@@ -22,10 +23,13 @@ type Client struct {
 func New(baseURL string, token func() string) *Client {
 	return &Client{
 		baseURL: strings.TrimRight(baseURL, "/"),
+		webURL:  strings.TrimRight(baseURL, "/"),
 		token:   token,
 		http:    &http.Client{Timeout: 30 * time.Second},
 	}
 }
+
+func (c *Client) SetWebURL(webURL string) { c.webURL = strings.TrimRight(webURL, "/") }
 
 type apiError struct {
 	status  int

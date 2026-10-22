@@ -29,6 +29,10 @@ mounts the API at `/api/folio`. Create the first superuser at
 `http://127.0.0.1:8090/_/`, then register users through PocketBase's own auth
 endpoints.
 
+Run the desktop app with `pnpm desktop:dev`. `FOLIO_URL` selects the backend
+(default `http://127.0.0.1:8090`). If the web app has a different origin, set
+`FOLIO_WEB_URL` so copied share links open there; it defaults to `FOLIO_URL`.
+
 ```bash
 cd packages/folio-core && go test ./...
 ```

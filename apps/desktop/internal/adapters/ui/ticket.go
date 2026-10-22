@@ -192,12 +192,18 @@ func parentLine(a *App, r route, data ticketData) fyne.CanvasObject {
 
 func ticketHeader(a *App, r route, data ticketData) fyne.CanvasObject {
 	t := data.ticket
+	actions := &ticketActions{a: a, r: r, data: data, visit: a.visit}
 	heading := kit.NewWrappedText(t.Title, kit.TextHeading)
 
 	meta := []fyne.CanvasObject{
-		kit.Row(6, statusGlyph(t.Status), kit.NewText(statusLabel(t.Status), kit.TextSmall)),
-		kit.Row(6, priorityGlyph(t.Priority, false), kit.NewText(capitalize(string(t.Priority)), kit.TextSmall)),
+		actions.status(),
 	}
+	if a.deps.Tickets != nil && domain.NeedsAnswer(t) && !t.Status.Terminal() {
+		resolve := kit.NewButton("Record the answer", actions.resolve)
+		resolve.Variant, resolve.Sizing = kit.ButtonOutline, kit.ButtonSmall
+		meta = append(meta, resolve)
+	}
+	meta = append(meta, kit.Row(6, priorityGlyph(t.Priority, false), kit.NewText(capitalize(string(t.Priority)), kit.TextSmall)))
 	if t.Archived {
 		meta = append(meta, kit.NewBadge("Archived", kit.BadgeNeutral))
 	}
@@ -214,9 +220,13 @@ func ticketHeader(a *App, r route, data ticketData) fyne.CanvasObject {
 		meta[i] = container.NewCenter(m)
 	}
 
+	tools := kit.Row(8, copyID(a, t.ID))
+	if a.deps.Tickets != nil {
+		tools.Add(actions.menu())
+	}
 	parts := []fyne.CanvasObject{
 		parentLine(a, r, data),
-		kit.FillRow(kit.SpaceMedium, 0, heading, container.NewVBox(copyID(a, t.ID))),
+		kit.FillRow(kit.SpaceMedium, 0, heading, tools),
 		kit.Wrap(kit.SpaceSmall, meta...),
 	}
 	if strings.TrimSpace(t.Body) != "" {
