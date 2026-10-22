@@ -107,6 +107,7 @@ func ticketPage(a *App, r route) fyne.CanvasObject {
 func (r route) withTicket(slug string) route {
 	next := r
 	next.section, next.ticket = sectionTickets, slug
+	next.plan, next.entry = "", ""
 	return next
 }
 
@@ -126,7 +127,9 @@ func ticketView(a *App, r route, data ticketData) fyne.CanvasObject {
 			children = append(children, i)
 		}
 	}
-	if len(children) > 0 {
+	if t.Wayfinder == "map" {
+		sections = append(sections, mapFrontier(a, r, t, data.known, children))
+	} else if len(children) > 0 {
 		rows := make([]fyne.CanvasObject, len(children))
 		for i, child := range children {
 			var extra []fyne.CanvasObject
@@ -146,30 +149,16 @@ func ticketView(a *App, r route, data ticketData) fyne.CanvasObject {
 			continue
 		}
 		status := kit.NewText(p.Status, kit.TextSmall)
-		plans = append(plans, kit.Inset(kit.Symmetric(12, kit.SpaceMedium), kit.LeadingRow(kit.SpaceMedium, kit.NewTruncatedText(p.Title, kit.TextBody), status)))
+		plans = append(plans, kit.NewListRow(kit.LeadingRow(kit.SpaceMedium, kit.NewTruncatedText(p.Title, kit.TextBody), status), func() { a.navigate(r.withPlan(p.ID)) }))
 	}
 	if len(plans) > 0 {
 		sections = append(sections, kit.Column(kit.SpaceSmall, sectionHeading("Plans"), kit.NewBorderedList(plans...)))
 	}
 
-	if log := workLog(data.logs); log != nil {
+	if log := linkedWorkLog(a, r, data.logs); log != nil {
 		sections = append(sections, log)
 	}
 	return kit.Column(kit.SpaceXLarge, sections...)
-}
-
-func workLog(entries []domain.Entry) fyne.CanvasObject {
-	if len(entries) == 0 {
-		return nil
-	}
-	rows := make([]fyne.CanvasObject, len(entries))
-	for i, e := range entries {
-		rows[i] = kit.Inset(kit.Symmetric(12, kit.SpaceMedium), kit.Column(4,
-			kit.NewMarkdownBody(e.Body),
-			dimmer(e.CreatedAt.Local().Format(dateTimeLayout)),
-		))
-	}
-	return kit.Column(kit.SpaceSmall, sectionHeading("Work log"), kit.NewBorderedList(rows...))
 }
 
 func parentLine(a *App, r route, data ticketData) fyne.CanvasObject {
@@ -181,6 +170,7 @@ func parentLine(a *App, r route, data ticketData) fyne.CanvasObject {
 		for _, p := range data.plans {
 			if p.ID == t.PlanID {
 				label = p.Title
+				target = r.withPlan(p.ID)
 			}
 		}
 	}

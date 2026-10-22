@@ -85,7 +85,7 @@ func ticketsPage(a *App, r route) fyne.CanvasObject {
 			return
 		}
 		body.Objects[0] = projectCrumbs(a, r, &data.scope)
-		view := &ticketsView{app: a, route: r, state: state, issues: data.issues, list: kit.Column(0)}
+		view := &ticketsView{app: a, route: r, state: state, scope: data.scope, issues: data.issues, list: kit.Column(0)}
 		body.Add(kit.Column(kit.SpaceMedium, view.filterBar(), view.list))
 		view.renderList()
 		body.Refresh()
@@ -97,6 +97,7 @@ type ticketsView struct {
 	app    *App
 	route  route
 	state  *ticketsState
+	scope  projectScope
 	issues []domain.Issue
 	bar    *fyne.Container
 	list   *fyne.Container
@@ -207,7 +208,15 @@ func (v *ticketsView) renderBar() {
 		items = append(items, container.NewCenter(c))
 	}
 	items = append(items, kit.Spacer(), sortButton)
-	v.bar.Objects = []fyne.CanvasObject{kit.FillRow(kit.SpaceSmall, len(items)-2, items...)}
+	flex := len(items) - 2
+	if v.app.deps.Tickets != nil {
+		create := kit.NewIconButton(kit.IconPlus, func() {
+			actions := &ticketActions{a: v.app, r: v.route, data: ticketData{scope: v.scope}, visit: v.app.visit}
+			actions.issueForm(true)
+		})
+		items = append(items, create)
+	}
+	v.bar.Objects = []fyne.CanvasObject{kit.FillRow(kit.SpaceSmall, flex, items...)}
 	v.bar.Refresh()
 }
 

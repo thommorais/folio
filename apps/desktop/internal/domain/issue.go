@@ -32,6 +32,7 @@ type Issue struct {
 	ProjectID       string
 	ParentID        string
 	PlanID          string
+	Assignee        string
 	Slug            string
 	Title           string
 	Body            string

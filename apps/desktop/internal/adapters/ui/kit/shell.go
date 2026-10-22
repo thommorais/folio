@@ -19,11 +19,12 @@ type Shell struct {
 	Trailing []fyne.CanvasObject
 
 	content *fyne.Container
+	footer  *fyne.Container
 	scroll  *container.Scroll
 }
 
 func NewShell(leading, trailing []fyne.CanvasObject) *Shell {
-	s := &Shell{Leading: leading, Trailing: trailing, content: container.NewStack()}
+	s := &Shell{Leading: leading, Trailing: trailing, content: container.NewStack(), footer: container.NewStack()}
 	s.ExtendBaseWidget(s)
 	return s
 }
@@ -34,6 +35,15 @@ func (s *Shell) SetContent(content fyne.CanvasObject) {
 	if s.scroll != nil {
 		s.scroll.ScrollToTop()
 	}
+}
+
+func (s *Shell) SetFooter(content fyne.CanvasObject) {
+	s.footer.Objects = nil
+	if content != nil {
+		s.footer.Objects = []fyne.CanvasObject{content}
+	}
+	s.footer.Refresh()
+	s.Refresh()
 }
 
 func (s *Shell) CreateRenderer() fyne.WidgetRenderer {
@@ -53,7 +63,7 @@ func (s *Shell) CreateRenderer() fyne.WidgetRenderer {
 	s.scroll = container.NewVScroll(Inset(Symmetric(SpaceXLarge, SpaceLarge), MaxWidth(ContentMaxWidth, s.content)))
 
 	bg := canvas.NewRectangle(color.Transparent)
-	r := &shellRenderer{bg: bg, body: container.NewBorder(header, nil, nil, nil, s.scroll)}
+	r := &shellRenderer{bg: bg, body: container.NewBorder(header, s.footer, nil, nil, s.scroll)}
 	r.Refresh()
 	return r
 }

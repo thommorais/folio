@@ -13,24 +13,29 @@ import (
 )
 
 type Deps struct {
-	Auth      ports.AuthUseCase
-	Projects  ports.ProjectUseCase
-	Directory ports.DirectoryUseCase
-	Content   ports.ContentUseCase
-	Tickets   ports.TicketUseCase
+	Auth       ports.AuthUseCase
+	Projects   ports.ProjectUseCase
+	Directory  ports.DirectoryUseCase
+	Content    ports.ContentUseCase
+	Tickets    ports.TicketUseCase
+	Records    ports.RecordUseCase
+	Interviews ports.InterviewUseCase
 }
 
 type App struct {
-	fyne    fyne.App
-	window  fyne.Window
-	deps    Deps
-	session domain.Session
-	shell   *kit.Shell
-	stop    func()
-	spawn   func(func())
-	visit   int
-	route   route
-	tickets map[string]*ticketsState
+	fyne           fyne.App
+	window         fyne.Window
+	deps           Deps
+	session        domain.Session
+	shell          *kit.Shell
+	stop           func()
+	spawn          func(func())
+	visit          int
+	route          route
+	tickets        map[string]*ticketsState
+	contentFilters map[string]*domain.ContentFilter
+	knowledgeTerm  string
+	searchSheet    *kit.Sheet
 }
 
 const themePreference = "theme"
@@ -74,6 +79,7 @@ func (a *App) setMode(mode kit.Mode) {
 
 func (a *App) showLogin() {
 	a.leave()
+	a.visit++
 	a.shell = nil
 	a.window.SetContent(newLoginView(a))
 }
@@ -87,6 +93,9 @@ func (a *App) signIn(session domain.Session) {
 
 func (a *App) navigate(r route) {
 	a.leave()
+	if a.shell != nil {
+		a.shell.SetFooter(nil)
+	}
 	a.visit++
 	a.route = r
 	visit := a.visit

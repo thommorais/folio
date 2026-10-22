@@ -62,9 +62,9 @@ var projectSections = []struct {
 	built bool
 }{
 	{sectionTickets, "Tickets", true},
-	{"plans", "Plans", false},
-	{"journal", "Journal", false},
-	{"logs", "Logs", false},
+	{"plans", "Plans", true},
+	{"journal", "Journal", true},
+	{"logs", "Logs", true},
 }
 
 func projectNav(a *App, r route) fyne.CanvasObject {

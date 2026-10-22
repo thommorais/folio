@@ -23,10 +23,12 @@ func main() {
 	client.SetWebURL(cfg.WebURL)
 
 	ui.New(fyneapp.NewWithID(config.AppID), ui.Deps{
-		Auth:      app.NewAuthService(cfg.URL, client, sessions),
-		Projects:  app.NewProjectService(client),
-		Directory: app.NewDirectoryService(client),
-		Content:   app.NewContentService(client),
-		Tickets:   app.NewTicketService(client),
+		Auth:       app.NewAuthService(cfg.URL, client, sessions),
+		Projects:   app.NewProjectService(client),
+		Directory:  app.NewDirectoryService(client),
+		Content:    app.NewContentService(client),
+		Tickets:    app.NewTicketService(client),
+		Records:    app.NewRecordService(client),
+		Interviews: app.NewInterviewService(client),
 	}).Run()
 }

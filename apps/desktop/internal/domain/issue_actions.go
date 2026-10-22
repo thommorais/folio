@@ -55,6 +55,7 @@ type IssuePatch struct {
 type ShareLink struct {
 	ID             string    `json:"id"`
 	IssueID        string    `json:"issue_id"`
+	PlanID         string    `json:"plan_id"`
 	Label          string    `json:"label"`
 	Token          string    `json:"token"`
 	CreatedAt      time.Time `json:"created_at"`

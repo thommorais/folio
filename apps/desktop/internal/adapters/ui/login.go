@@ -56,9 +56,13 @@ func newLoginView(a *App) fyne.CanvasObject {
 	subtitle := kit.NewText("Sign in to your account", kit.TextDim)
 	subtitle.Alignment = fyne.TextAlignCenter
 
+	fields := kit.Column(kit.SpaceMedium, email, password, submit, failure)
+	if a.deps.Records != nil {
+		fields.Add(kit.NewButton("Open shared link", a.openSharedLink))
+	}
 	form := kit.Fixed(360, 0, kit.Column(kit.SpaceXLarge,
 		kit.Column(kit.SpaceSmall, heading, subtitle),
-		kit.Column(kit.SpaceMedium, email, password, submit, failure),
+		fields,
 	))
 
 	quote := kit.NewText("“Not all those who wander are lost.”", kit.TextHeading)

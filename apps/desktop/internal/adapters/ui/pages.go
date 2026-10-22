@@ -20,10 +20,25 @@ type route struct {
 	project string
 	section string
 	ticket  string
+	plan    string
+	entry   string
+	note    string
+	shared  string
 }
 
 func (r route) page(a *App) (fyne.CanvasObject, func()) {
 	switch {
+	case r.section == "share" && r.shared != "":
+		return sharedPage(a, r), nil
+	case r.project != "" && r.section == "interview" && r.ticket != "":
+		return interviewPage(a, r)
+	case r.section == "knowledge":
+		return knowledgePage(a, r), nil
+	case r.project != "" && (r.section == "plans" || r.section == "logs" || r.section == "journal"):
+		if r.plan != "" || r.entry != "" {
+			return recordDetailPage(a, r), nil
+		}
+		return recordsPage(a, r), nil
 	case r.project != "" && r.section == sectionTickets && r.ticket != "":
 		return ticketPage(a, r), nil
 	case r.project != "" && r.section == sectionTickets:

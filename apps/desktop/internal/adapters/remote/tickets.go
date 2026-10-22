@@ -14,6 +14,26 @@ var _ ports.TicketRepository = (*Client)(nil)
 
 func issuePath(id string) string { return "/api/folio/issues/" + url.PathEscape(id) }
 
+func (c *Client) CreateTicket(ctx context.Context, project string, input domain.IssueEdit) (string, error) {
+	body := struct {
+		Kind     string          `json:"kind"`
+		Title    string          `json:"title"`
+		Body     string          `json:"body,omitempty"`
+		Priority domain.Priority `json:"priority"`
+		Size     int             `json:"size,omitempty"`
+	}{"ticket", input.Title, input.Body, input.Priority, input.Size}
+	var result struct {
+		Slug string `json:"slug"`
+	}
+	if err := c.do(ctx, http.MethodPost, projectPath(project, "issues", nil), body, &result); err != nil {
+		return "", err
+	}
+	if result.Slug == "" {
+		return "", fmt.Errorf("the server sent an unexpected answer")
+	}
+	return result.Slug, nil
+}
+
 func (c *Client) PatchIssue(ctx context.Context, id string, patch domain.IssuePatch) error {
 	return c.do(ctx, http.MethodPatch, issuePath(id), patch, nil)
 }
@@ -60,6 +80,12 @@ func (c *Client) CreateShare(ctx context.Context, id, label string) (domain.Shar
 
 func (c *Client) RevokeShare(ctx context.Context, id string) error {
 	return c.do(ctx, http.MethodDelete, "/api/folio/shares/"+url.PathEscape(id), nil, nil)
+}
+
+func (c *Client) CreatePlanShare(ctx context.Context, id, label string) (domain.ShareLink, error) {
+	var result domain.ShareLink
+	err := c.do(ctx, http.MethodPost, "/api/folio/plans/"+url.PathEscape(id)+"/shares", map[string]string{"label": label}, &result)
+	return result, err
 }
 
 func (c *Client) ShareURL(token string) string { return c.webURL + "/share/" + url.PathEscape(token) }

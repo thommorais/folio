@@ -17,6 +17,17 @@ var _ ports.TicketUseCase = (*TicketService)(nil)
 
 func NewTicketService(repo ports.TicketRepository) *TicketService { return &TicketService{repo: repo} }
 
+func (s *TicketService) CreateTicket(ctx context.Context, project string, input domain.IssueEdit) (string, error) {
+	input.Title = strings.TrimSpace(input.Title)
+	if err := input.Validate(); err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(input.Body) == "" {
+		input.Body = ""
+	}
+	return s.repo.CreateTicket(ctx, project, input)
+}
+
 func (s *TicketService) SetStatus(ctx context.Context, issue domain.Issue, status domain.IssueStatus, open int) error {
 	if !slices.Contains(domain.IssueStatuses, status) {
 		return domain.ErrInvalidInput
@@ -96,5 +107,27 @@ func (s *TicketService) CreateShare(ctx context.Context, id, label string) (doma
 
 func (s *TicketService) RevokeShare(ctx context.Context, id string) error {
 	return s.repo.RevokeShare(ctx, id)
+}
+
+func (s *TicketService) PlanShares(ctx context.Context, project, plan string) ([]domain.ShareLink, error) {
+	links, err := s.repo.Shares(ctx, project)
+	if err != nil {
+		return nil, err
+	}
+	out := []domain.ShareLink{}
+	for _, link := range links {
+		if link.PlanID == plan {
+			out = append(out, link)
+		}
+	}
+	return out, nil
+}
+
+func (s *TicketService) CreatePlanShare(ctx context.Context, id, label string) (domain.ShareLink, error) {
+	label = strings.TrimSpace(label)
+	if label == "" || utf8.RuneCountInString(label) > 120 {
+		return domain.ShareLink{}, domain.ErrInvalidInput
+	}
+	return s.repo.CreatePlanShare(ctx, id, label)
 }
 func (s *TicketService) ShareURL(token string) string { return s.repo.ShareURL(token) }

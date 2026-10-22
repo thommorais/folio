@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/theme"
 
 	"folio/desktop/internal/adapters/ui/kit"
@@ -13,7 +14,21 @@ func newShell(a *App) *kit.Shell {
 	avatar.OnTapped = func() {
 		menu = kit.ShowMenu(a.window.Canvas(), avatar, 240, userMenu(a, func() { menu.Hide() })...)
 	}
-	return kit.NewShell(nil, []fyne.CanvasObject{avatar})
+	leading := []fyne.CanvasObject{}
+	trailing := []fyne.CanvasObject{}
+	if a.deps.Records != nil {
+		leading = append(leading, kit.Fixed(256, 0, kit.NewSearchTrigger("Find anything...", "⌘K", a.showSearch)))
+		trailing = append(trailing, kit.NewLink("Knowledge", kit.TextBody, func() { a.navigate(route{section: "knowledge"}) }))
+		a.window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyK, Modifier: fyne.KeyModifierSuper}, func(fyne.Shortcut) { a.showSearch() })
+		a.window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyK, Modifier: fyne.KeyModifierControl}, func(fyne.Shortcut) { a.showSearch() })
+		a.window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyEscape}, func(fyne.Shortcut) {
+			if a.searchSheet != nil {
+				a.searchSheet.Hide()
+			}
+		})
+	}
+	trailing = append(trailing, avatar)
+	return kit.NewShell(leading, trailing)
 }
 
 func userMenu(a *App, close func()) []fyne.CanvasObject {

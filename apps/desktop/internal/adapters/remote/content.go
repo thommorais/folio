@@ -17,6 +17,7 @@ type issueView struct {
 	ProjectID       string   `json:"project_id"`
 	ParentID        string   `json:"parent_id"`
 	PlanID          string   `json:"plan_id"`
+	Assignee        string   `json:"assignee"`
 	Slug            string   `json:"slug"`
 	Title           string   `json:"title"`
 	Body            string   `json:"body"`
@@ -92,16 +93,9 @@ func (c *Client) Issues(ctx context.Context, projectID string, limit int, archiv
 
 	issues := make([]domain.Issue, len(body.Issues))
 	for i, v := range body.Issues {
-		issues[i] = domain.Issue{
-			ID: v.ID, ProjectID: v.ProjectID, ParentID: v.ParentID, PlanID: v.PlanID,
-			Slug: v.Slug, Title: v.Title, Body: v.Body,
-			Status: domain.IssueStatus(v.Status), Priority: domain.Priority(v.Priority), Size: v.Size,
-			Tags: v.Tags, Wayfinder: v.Wayfinder, ExternalRef: v.ExternalRef,
-			Resolution: v.Resolution, ResolutionEntry: v.ResolutionEntry,
-			DependsOn: v.DependsOn, RelatedTo: v.RelatedTo, Blocked: v.Blocked, Archived: v.Archived,
-			CreatedAt: parseTime(v.CreatedAt), UpdatedAt: parseTime(v.UpdatedAt),
-		}
+		issues[i] = v.model()
 	}
+
 	return issues, nil
 }
 
@@ -128,12 +122,9 @@ func (c *Client) Entries(ctx context.Context, projectID string, filter domain.En
 
 	entries := make([]domain.Entry, len(body.Entries))
 	for i, v := range body.Entries {
-		entries[i] = domain.Entry{
-			ID: v.ID, Kind: domain.EntryKind(v.Kind), ProjectID: v.ProjectID, IssueID: v.IssueID, PlanID: v.PlanID,
-			Slug: v.Slug, Title: v.Title, Body: v.Body, Branch: v.Branch, PR: v.PR, ExternalRef: v.ExternalRef,
-			Tags: v.Tags, CreatedAt: parseTime(v.CreatedAt), UpdatedAt: parseTime(v.UpdatedAt),
-		}
+		entries[i] = v.model()
 	}
+
 	return entries, nil
 }
 
@@ -148,12 +139,8 @@ func (c *Client) Plans(ctx context.Context, projectID string, limit int) ([]doma
 
 	plans := make([]domain.Plan, len(body.Plans))
 	for i, v := range body.Plans {
-		plans[i] = domain.Plan{
-			ID: v.ID, ProjectID: v.ProjectID, IssueID: v.IssueID, Title: v.Title, Goal: v.Goal,
-			Status: v.Status, Tags: v.Tags,
-			Progress:  domain.Progress{Total: v.Progress.Total, Done: v.Progress.Done, Percent: v.Progress.Percent},
-			CreatedAt: parseTime(v.CreatedAt), UpdatedAt: parseTime(v.UpdatedAt),
-		}
+		plans[i] = v.model()
 	}
+
 	return plans, nil
 }

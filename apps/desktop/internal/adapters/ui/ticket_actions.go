@@ -14,11 +14,12 @@ import (
 )
 
 type ticketActions struct {
-	a     *App
-	r     route
-	data  ticketData
-	visit int
-	busy  bool
+	a         *App
+	r         route
+	data      ticketData
+	visit     int
+	busy      bool
+	sharePlan domain.Plan
 }
 
 func (v *ticketActions) sheet(title string, content fyne.CanvasObject) *kit.Sheet {
@@ -123,6 +124,10 @@ func (v *ticketActions) menu() fyne.CanvasObject {
 		var menu *kit.Menu
 		t := v.data.ticket
 		edit := kit.NewMenuItem("Edit", func() { menu.Hide(); v.edit() })
+		items := []fyne.CanvasObject{edit}
+		if t.Wayfinder == "grilling" && v.a.deps.Interviews != nil {
+			items = append(items, kit.NewMenuItem("Interview", func() { menu.Hide(); target := v.r; target.section = "interview"; v.a.navigate(target) }))
+		}
 		share := kit.NewMenuItem("Share", func() { menu.Hide(); v.share() })
 		label := "Archive"
 		if t.Archived {
@@ -143,7 +148,8 @@ func (v *ticketActions) menu() fyne.CanvasObject {
 				v.run(func() error { return v.a.deps.Tickets.DeleteIssue(context.Background(), t.ID) }, func() { menu.Hide(); v.a.navigate(v.r.withTicket("")) })
 			})
 		})
-		menu = kit.ShowMenu(v.a.window.Canvas(), b, 220, edit, share, archive, remove)
+		items = append(items, share, archive, remove)
+		menu = kit.ShowMenu(v.a.window.Canvas(), b, 220, items...)
 	}
 	return b
 }
@@ -227,8 +233,20 @@ func (v *ticketActions) resolve() {
 }
 
 func (v *ticketActions) edit() {
+	v.issueForm(false)
+}
+
+func (v *ticketActions) issueForm(creating bool) {
 	t := v.data.ticket
+	caption, action, hint := "Edit ticket", "Save", "The slug stays "+t.Slug+"."
+	if creating {
+		t.Priority = domain.PriorityMedium
+		caption, action, hint = "Create ticket", "Create", "The slug is derived from it."
+	}
 	title, body := kit.NewInput(""), multiline(t.Body)
+	if creating {
+		title.SetPlaceHolder("What needs doing?")
+	}
 	title.SetText(t.Title)
 	priority := widget.NewSelect([]string{"low", "medium", "high"}, nil)
 	priority.SetSelected(string(t.Priority))
@@ -239,7 +257,7 @@ func (v *ticketActions) edit() {
 	}
 	errText := kit.NewWrappedText("", kit.TextSmall)
 	errText.Color = kit.ColorDestructive
-	save := kit.NewButton("Save", nil)
+	save := kit.NewButton(action, nil)
 	var sheet *kit.Sheet
 	alive, saving := true, false
 	update := func() {
@@ -259,6 +277,10 @@ func (v *ticketActions) edit() {
 		saving = true
 		update()
 		async(v.a, func() (struct{}, error) {
+			if creating {
+				_, err := v.a.deps.Tickets.CreateTicket(context.Background(), v.data.scope.project.ID, edit)
+				return struct{}{}, err
+			}
 			return struct{}{}, v.a.deps.Tickets.EditIssue(context.Background(), t.ID, edit)
 		}, func(_ struct{}, err error) {
 			saving = false
@@ -278,8 +300,8 @@ func (v *ticketActions) edit() {
 		})
 	}
 	update()
-	sheet = v.sheet("Edit ticket", kit.Column(24,
-		formField("Title", title, "The slug stays "+t.Slug+"."), formField("Description", body, "Markdown."),
+	sheet = v.sheet(caption, kit.Column(24,
+		formField("Title", title, hint), formField("Description", body, "Markdown."),
 		container.NewGridWithColumns(2, formField("Priority", priority, ""), formField("Size", size, "")), errText, save))
 	sheet.OnClose = func() { alive = false }
 	v.a.window.Canvas().Focus(title)
@@ -310,6 +332,9 @@ func (v *ticketActions) share() {
 	var load func()
 	load = func() {
 		async(v.a, func() ([]domain.ShareLink, error) {
+			if v.sharePlan.ID != "" {
+				return v.a.deps.Tickets.PlanShares(context.Background(), v.sharePlan.ProjectID, v.sharePlan.ID)
+			}
 			return v.a.deps.Tickets.Shares(context.Background(), v.data.ticket.ProjectID, v.data.ticket.ID)
 		}, func(found []domain.ShareLink, err error) {
 			if !active() {
@@ -397,6 +422,9 @@ func (v *ticketActions) share() {
 		update()
 		text := label.Text
 		async(v.a, func() (domain.ShareLink, error) {
+			if v.sharePlan.ID != "" {
+				return v.a.deps.Tickets.CreatePlanShare(context.Background(), v.sharePlan.ID, text)
+			}
 			return v.a.deps.Tickets.CreateShare(context.Background(), v.data.ticket.ID, text)
 		}, func(link domain.ShareLink, err error) {
 			busy = false
@@ -416,8 +444,12 @@ func (v *ticketActions) share() {
 		})
 	}
 	update()
+	what := "ticket, with its tickets, plans, docs and journal,"
+	if v.sharePlan.ID != "" {
+		what = "plan and its tickets"
+	}
 	sheet := v.sheet("Share", kit.Column(24,
-		actionHint("Anyone with a link can read this ticket, with its tickets, plans, docs and journal, without signing in, until you revoke it."),
+		actionHint("Anyone with a link can read this "+what+" without signing in, until you revoke it."),
 		kit.Column(8, label, create), errText, kit.Column(8, sectionHeading("Links"), links)))
 	sheet.OnClose = func() { alive = false }
 	load()
