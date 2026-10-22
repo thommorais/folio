@@ -113,6 +113,10 @@ func pageTitle(title, descr string) fyne.CanvasObject {
 	return kit.Column(kit.SpaceXSmall, heading, kit.NewParagraph(descr, kit.ColorDim))
 }
 
+func projectGone(a *App, r route) fyne.CanvasObject {
+	return gone(r.project, "Back to "+r.domain, func() { a.navigate(route{client: r.client, domain: r.domain}) })
+}
+
 func gone(title, back string, onBack func()) fyne.CanvasObject {
 	name := kit.NewText(title, kit.TextBody)
 	link := kit.NewLink(back, kit.TextBody, onBack)
@@ -157,15 +161,7 @@ func clientsPage(a *App) (fyne.CanvasObject, func()) {
 	body := kit.Column(kit.SpaceXLarge, kit.Inset(kit.Insets{Top: kit.SpaceLarge, Bottom: kit.SpaceMedium}, header))
 	var tick *ticker
 
-	visit := a.visit
-	async(a, func() (directory, error) { return loadDirectory(a) }, func(dir directory, err error) {
-		if !a.current(visit) {
-			return
-		}
-		if err != nil {
-			body.Add(failure(a, route{}, err))
-			return
-		}
+	loadPage(a, body, route{}, func() (directory, error) { return loadDirectory(a) }, func(dir directory) {
 
 		tick = newTicker(buildInsights(dir.clients, dir.domains), func(i insight) {
 			a.navigate(route{client: i.client, domain: i.domain})
@@ -186,7 +182,7 @@ func clientsPage(a *App) (fyne.CanvasObject, func()) {
 			}))
 		}
 		body.Add(cards)
-	})
+	}, nil)
 
 	return body, func() {
 		if tick != nil {
@@ -198,15 +194,7 @@ func clientsPage(a *App) (fyne.CanvasObject, func()) {
 func clientPage(a *App, r route) fyne.CanvasObject {
 	body := kit.Column(kit.SpaceLarge, crumbs(a, kit.Crumb{Label: r.client}))
 
-	visit := a.visit
-	async(a, func() (directory, error) { return loadDirectory(a) }, func(dir directory, err error) {
-		if !a.current(visit) {
-			return
-		}
-		if err != nil {
-			body.Add(failure(a, r, err))
-			return
-		}
+	loadPage(a, body, r, func() (directory, error) { return loadDirectory(a) }, func(dir directory) {
 		client, ok := dir.client(r.client)
 		if !ok {
 			body.Add(gone(r.client, "Back to clients", func() { a.navigate(route{}) }))
@@ -234,7 +222,7 @@ func clientPage(a *App, r route) fyne.CanvasObject {
 			}))
 		}
 		body.Add(cards)
-	})
+	}, nil)
 
 	return body
 }
@@ -249,8 +237,7 @@ type domainView struct {
 func domainPage(a *App, r route) fyne.CanvasObject {
 	body := kit.Column(kit.SpaceLarge, crumbs(a, kit.Crumb{Label: r.client}, kit.Crumb{Label: r.domain}))
 
-	visit := a.visit
-	async(a, func() (domainView, error) {
+	loadPage(a, body, r, func() (domainView, error) {
 		dir, err := loadDirectory(a)
 		if err != nil {
 			return domainView{}, err
@@ -263,14 +250,7 @@ func domainPage(a *App, r route) fyne.CanvasObject {
 			}
 		}
 		return domainView{client: client}, nil
-	}, func(view domainView, err error) {
-		if !a.current(visit) {
-			return
-		}
-		if err != nil {
-			body.Add(failure(a, r, err))
-			return
-		}
+	}, func(view domainView) {
 		if !view.found {
 			body.Add(gone(r.domain, "Back to "+r.client, func() { a.navigate(route{client: r.client}) }))
 			return
@@ -304,7 +284,7 @@ func domainPage(a *App, r route) fyne.CanvasObject {
 			}))
 		}
 		body.Add(cards)
-	})
+	}, nil)
 
 	return body
 }

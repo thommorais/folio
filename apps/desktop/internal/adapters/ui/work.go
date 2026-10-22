@@ -179,24 +179,16 @@ func loadWork(a *App, r route) (workData, error) {
 
 func projectPage(a *App, r route) fyne.CanvasObject {
 	body := kit.Column(kit.SpaceLarge, projectCrumbs(a, r, nil), projectNav(a, r))
-	visit := a.visit
 
-	async(a, func() (workData, error) { return loadWork(a, r) }, func(data workData, err error) {
-		if !a.current(visit) {
-			return
-		}
-		if err != nil {
-			body.Add(failure(a, r, err))
-			return
-		}
+	loadPage(a, body, r, func() (workData, error) { return loadWork(a, r) }, func(data workData) {
 		if !data.found {
-			body.Add(gone(r.project, "Back to "+r.domain, func() { a.navigate(route{client: r.client, domain: r.domain}) }))
+			body.Add(projectGone(a, r))
 			return
 		}
 		body.Objects[0] = projectCrumbs(a, r, &data.scope)
 		body.Add(workView(a, data, time.Now()))
 		body.Refresh()
-	})
+	}, nil)
 	return body
 }
 
@@ -333,19 +325,6 @@ func needsInputSection(a *App, data workData) fyne.CanvasObject {
 	return kit.Column(kit.SpaceSmall, kit.SectionHeader("Needs your input", len(waiting), true), kit.NewBorderedList(rows...))
 }
 
-func metaLine(parts ...fyne.CanvasObject) fyne.CanvasObject {
-	items := make([]fyne.CanvasObject, 0, len(parts)*2)
-	for i, p := range parts {
-		if i > 0 {
-			dot := kit.NewText("·", kit.TextSmall)
-			dot.Color = kit.ColorDimmer
-			items = append(items, dot)
-		}
-		items = append(items, p)
-	}
-	return kit.Wrap(kit.SpaceSmall, items...)
-}
-
 func metaLink(text string, onTapped func()) fyne.CanvasObject {
 	if onTapped == nil {
 		return dimmer(text)
@@ -380,7 +359,7 @@ func lastLogSection(a *App, data workData) fyne.CanvasObject {
 		}
 		meta = append(meta, metaLink(target.Title, open))
 	}
-	box := kit.NewBox(kit.Column(4, kit.NewPreview(last.Body, 3, theme.SizeNameText), metaLine(meta...)), kit.Symmetric(12, kit.SpaceMedium))
+	box := kit.NewBox(kit.NewSummary(last.Body, 3, theme.SizeNameText, kit.MetaLine(meta...)), kit.Symmetric(12, kit.SpaceMedium))
 	return kit.Column(kit.SpaceSmall, kit.SectionHeader("Last log", 0, false), box)
 }
 
@@ -421,7 +400,7 @@ func handoffsSection(a *App, data workData) fyne.CanvasObject {
 			branch.Variant = kit.TextMono
 			meta = append(meta, branch)
 		}
-		text := kit.Column(4, kit.NewPreview(h.Body, 3, theme.SizeNameText), metaLine(meta...))
+		text := kit.NewSummary(h.Body, 3, theme.SizeNameText, kit.MetaLine(meta...))
 		rows[i] = kit.Inset(kit.Symmetric(12, kit.SpaceMedium), kit.FillRow(kit.SpaceMedium, 0, text, copyResume(a, "folio resume "+h.IssueID)))
 	}
 	return kit.Column(kit.SpaceSmall, kit.SectionHeader("Handoffs", len(live), true), kit.NewBorderedList(rows...))

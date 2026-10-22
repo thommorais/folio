@@ -2,7 +2,6 @@ package ui
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -78,17 +77,9 @@ func loadRecords(a *App, r route) (recordsData, error) {
 
 func recordsPage(a *App, r route) fyne.CanvasObject {
 	body := kit.Column(24, projectCrumbs(a, r, nil), projectNav(a, r))
-	visit := a.visit
-	async(a, func() (recordsData, error) { return loadRecords(a, r) }, func(data recordsData, err error) {
-		if !a.current(visit) {
-			return
-		}
-		if err != nil {
-			body.Add(failure(a, r, err))
-			return
-		}
+	loadPage(a, body, r, func() (recordsData, error) { return loadRecords(a, r) }, func(data recordsData) {
 		if !data.found {
-			body.Add(gone(r.project, "Back to "+r.domain, func() { a.navigate(route{client: r.client, domain: r.domain}) }))
+			body.Add(projectGone(a, r))
 			return
 		}
 		body.Objects[0] = projectCrumbs(a, r, &data.scope)
@@ -97,7 +88,7 @@ func recordsPage(a *App, r route) fyne.CanvasObject {
 		view.renderList()
 		body.Add(kit.Column(16, view.bar, view.list))
 		body.Refresh()
-	})
+	}, nil)
 	return body
 }
 
@@ -191,10 +182,7 @@ func (v *recordsView) renderBar() {
 func (v *recordsView) filterItems() []fyne.CanvasObject {
 	items := []fyne.CanvasObject{}
 	add := func(label string, build func() []fyne.CanvasObject) {
-		item := kit.NewMenuItem(label, nil)
-		item.Trailing = "›"
-		item.OnTapped = func() { v.submenu(label, build) }
-		items = append(items, item)
+		items = append(items, kit.SubmenuItem(label, func() { v.submenu(label, build) }))
 	}
 	if v.r.section == "plans" {
 		add("Status", v.statusItems)
@@ -212,11 +200,7 @@ func (v *recordsView) filterItems() []fyne.CanvasObject {
 }
 
 func (v *recordsView) submenu(label string, build func() []fyne.CanvasObject) {
-	back := kit.NewMenuItem("‹ "+label, func() { v.menu.SetItems(v.filterItems()...) })
-	contents := kit.Column(4, build()...)
-	scroll := container.NewVScroll(contents)
-	scroll.SetMinSize(fyne.NewSize(0, min(300, contents.MinSize().Height)))
-	v.menu.SetItems(back, kit.NewDivider(), scroll)
+	v.menu.ShowSubmenu(label, build(), func() { v.menu.SetItems(v.filterItems()...) })
 }
 
 func (v *recordsView) statusItems() []fyne.CanvasObject {
@@ -224,80 +208,54 @@ func (v *recordsView) statusItems() []fyne.CanvasObject {
 	if statuses == nil {
 		statuses = domain.DefaultPlanStatuses
 	}
-	items := []fyne.CanvasObject{}
-	for _, s := range domain.PlanStatuses {
-		items = append(items, kit.NewCheckItem(capitalize(s), slices.Contains(statuses, s), func() {
-			v.change(func() { v.filter.Statuses = toggleValue(statuses, s) })
-			v.submenu("Status", v.statusItems)
-		}))
-	}
-	return items
+	return kit.CheckList(kit.ChoicesOf(domain.PlanStatuses, capitalize), statuses, func(s string) {
+		v.change(func() { v.filter.Statuses = toggleValue(statuses, s) })
+		v.submenu("Status", v.statusItems)
+	})
 }
 
 func (v *recordsView) kindItems() []fyne.CanvasObject {
-	items := []fyne.CanvasObject{}
-	for _, k := range domain.JournalKinds {
-		items = append(items, kit.NewCheckItem(entryKindLabel(k), slices.Contains(v.filter.Kinds, k), func() {
-			v.change(func() { v.filter.Kinds = toggleValue(v.filter.Kinds, k) })
-			v.submenu("Type", v.kindItems)
-		}))
-	}
-	return items
+	return kit.CheckList(kit.ChoicesOf(domain.JournalKinds, entryKindLabel), v.filter.Kinds, func(k domain.EntryKind) {
+		v.change(func() { v.filter.Kinds = toggleValue(v.filter.Kinds, k) })
+		v.submenu("Type", v.kindItems)
+	})
 }
 
 func (v *recordsView) ticketItems() []fyne.CanvasObject {
-	items := []fyne.CanvasObject{}
-	for _, t := range v.data.issues {
-		items = append(items, kit.NewCheckItem(t.Title, v.filter.TicketID == t.ID, func() {
-			v.change(func() {
-				if v.filter.TicketID == t.ID {
-					v.filter.TicketID = ""
-				} else {
-					v.filter.TicketID = t.ID
-				}
-				if v.r.section == "logs" {
-					v.filter.PlanID = ""
-				}
-			})
-			v.submenu("Ticket", v.ticketItems)
-		}))
+	choices := make([]kit.Choice[string], len(v.data.issues))
+	for i, t := range v.data.issues {
+		choices[i] = kit.Choice[string]{Value: t.ID, Label: t.Title}
 	}
-	if len(items) == 0 {
-		items = append(items, kit.NewText("No tickets found", kit.TextSmall))
-	}
-	return items
+	return kit.PickOne(choices, v.filter.TicketID, func(id string) {
+		v.change(func() {
+			v.filter.TicketID = id
+			if v.r.section == "logs" {
+				v.filter.PlanID = ""
+			}
+		})
+		v.submenu("Ticket", v.ticketItems)
+	}, "No tickets found")
 }
 
 func (v *recordsView) planItems() []fyne.CanvasObject {
-	items := []fyne.CanvasObject{}
-	for _, p := range v.data.plans {
-		items = append(items, kit.NewCheckItem(p.Title, v.filter.PlanID == p.ID, func() {
-			v.change(func() {
-				if v.filter.PlanID == p.ID {
-					v.filter.PlanID = ""
-				} else {
-					v.filter.PlanID = p.ID
-				}
-				v.filter.TicketID = ""
-			})
-			v.submenu("Plan", v.planItems)
-		}))
+	choices := make([]kit.Choice[string], len(v.data.plans))
+	for i, p := range v.data.plans {
+		choices[i] = kit.Choice[string]{Value: p.ID, Label: p.Title}
 	}
-	if len(items) == 0 {
-		items = append(items, kit.NewText("No plans found", kit.TextSmall))
-	}
-	return items
+	return kit.PickOne(choices, v.filter.PlanID, func(id string) {
+		v.change(func() {
+			v.filter.PlanID = id
+			v.filter.TicketID = ""
+		})
+		v.submenu("Plan", v.planItems)
+	}, "No plans found")
 }
 
 func (v *recordsView) tagItems() []fyne.CanvasObject {
-	items := []fyne.CanvasObject{}
-	for _, tag := range append(slices.Clone(contextTags), kindTags...) {
-		items = append(items, kit.NewCheckItem(tag, slices.Contains(v.filter.Tags, tag), func() {
-			v.change(func() { v.filter.Tags = toggleValue(v.filter.Tags, tag) })
-			v.submenu("Tags", v.tagItems)
-		}))
-	}
-	return items
+	return kit.CheckList(kit.ChoicesOf(allTags(), plainLabel), v.filter.Tags, func(tag string) {
+		v.change(func() { v.filter.Tags = toggleValue(v.filter.Tags, tag) })
+		v.submenu("Tags", v.tagItems)
+	})
 }
 
 func (v *recordsView) sortItems() []fyne.CanvasObject {
@@ -307,24 +265,14 @@ func (v *recordsView) sortItems() []fyne.CanvasObject {
 	} else if v.r.section == "journal" {
 		fields = []string{"title", "slug", "created", "updated"}
 	}
-	items := []fyne.CanvasObject{}
-	for _, field := range fields {
-		item := kit.NewCheckItem(capitalize(field), v.filter.Sort != nil && v.filter.Sort.Field == field, func() {
-			v.change(func() { s := domain.NextSort(v.filter.Sort, field); v.filter.Sort = &s })
-			v.menu.SetItems(v.sortItems()...)
-		})
-		if v.filter.Sort != nil && v.filter.Sort.Field == field {
-			item.Trailing = "↑"
-			if v.filter.Sort.Desc {
-				item.Trailing = "↓"
-			}
-		}
-		items = append(items, item)
-	}
-	if v.filter.Sort != nil {
-		items = append(items, kit.NewCheckItem("Reset to newest", false, func() { v.change(func() { v.filter.Sort = nil }); v.menu.SetItems(v.sortItems()...) }))
-	}
-	return items
+	field, desc := sortState(v.filter.Sort)
+	return kit.SortList(kit.ChoicesOf(fields, capitalize), field, desc, func(f string) {
+		v.change(func() { s := domain.NextSort(v.filter.Sort, f); v.filter.Sort = &s })
+		v.menu.SetItems(v.sortItems()...)
+	}, "newest", func() {
+		v.change(func() { v.filter.Sort = nil })
+		v.menu.SetItems(v.sortItems()...)
+	})
 }
 
 func (v *recordsView) renderList() {
@@ -424,31 +372,28 @@ func entryListRow(e domain.Entry, logs bool, issues []domain.Issue, plans []doma
 	if !logs {
 		parts = append(parts, kit.LeadingRow(16, kit.NewTruncatedText(e.Title, kit.TextBody), kit.Row(12, kit.NewBadge(entryKindLabel(e.Kind), kit.BadgeMuted), dimmer(e.CreatedAt.Local().Format("Jan 2")))))
 	}
-	if strings.TrimSpace(e.Body) != "" {
-		lines := 2
-		if logs {
-			lines = 3
-		}
-		parts = append(parts, kit.NewPreview(e.Body, lines, kit.SizeNameTextSmall))
-	}
+	lines := 2
+	var meta fyne.CanvasObject
 	if logs {
-		meta := e.CreatedAt.Local().Format("Jan 2, 3:04 PM")
+		lines = 3
+		text := e.CreatedAt.Local().Format("Jan 2, 3:04 PM")
 		if t, ok := issueByID(issues, e.IssueID); ok {
-			meta += " · " + t.Title
+			text += " · " + t.Title
 		} else if e.IssueID == "" {
 			for _, p := range plans {
 				if p.ID == e.PlanID {
-					meta += " · " + p.Title
+					text += " · " + p.Title
 				}
 			}
 		}
 		if e.Branch != "" {
-			meta += " · " + e.Branch
+			text += " · " + e.Branch
 		}
-		parts = append(parts, actionHint(meta))
-	} else if meta := entryMeta(e); len(meta) > 0 {
-		parts = append(parts, kit.Wrap(8, meta...))
+		meta = actionHint(text)
+	} else if items := entryMeta(e); len(items) > 0 {
+		meta = kit.Wrap(8, items...)
 	}
+	parts = append(parts, kit.NewSummary(e.Body, lines, kit.SizeNameTextSmall, meta))
 	return kit.NewListRow(kit.Column(8, parts...), onTap)
 }
 
@@ -502,23 +447,18 @@ func loadRecordDetail(a *App, r route) (recordDetail, error) {
 
 func recordDetailPage(a *App, r route) fyne.CanvasObject {
 	body := kit.Column(24, projectCrumbs(a, r, nil), projectNav(a, r))
-	visit := a.visit
-	async(a, func() (recordDetail, error) { return loadRecordDetail(a, r) }, func(data recordDetail, err error) {
-		if !a.current(visit) {
-			return
+	missing := func() fyne.CanvasObject {
+		ref := r.plan
+		if ref == "" {
+			ref = r.entry
 		}
-		if errors.Is(err, domain.ErrNotFound) || (err == nil && !data.data.found) {
-			ref := r.plan
-			if ref == "" {
-				ref = r.entry
-			}
-			back := r
-			back.plan, back.entry = "", ""
-			body.Add(gone(ref, "Back to "+r.section, func() { a.navigate(back) }))
-			return
-		}
-		if err != nil {
-			body.Add(failure(a, r, err))
+		back := r
+		back.plan, back.entry = "", ""
+		return gone(ref, "Back to "+r.section, func() { a.navigate(back) })
+	}
+	loadPage(a, body, r, func() (recordDetail, error) { return loadRecordDetail(a, r) }, func(data recordDetail) {
+		if !data.data.found {
+			body.Add(missing())
 			return
 		}
 		label := data.plan.Title
@@ -535,7 +475,7 @@ func recordDetailPage(a *App, r route) fyne.CanvasObject {
 			body.Add(entryDetailView(a, r, data, label))
 		}
 		body.Refresh()
-	})
+	}, missing)
 	return body
 }
 
@@ -622,7 +562,7 @@ func linkedWorkLog(a *App, r route, entries []domain.Entry) fyne.CanvasObject {
 	}
 	rows := []fyne.CanvasObject{}
 	for _, e := range entries {
-		rows = append(rows, kit.NewListRow(kit.Column(4, kit.NewMarkdownBody(e.Body), dimmer(e.CreatedAt.Local().Format(dateTimeLayout))), func() { a.navigate(r.withEntry("logs", e.ID)) }))
+		rows = append(rows, kit.NewListRow(kit.NewSummary(e.Body, 3, kit.SizeNameTextSmall, dimmer(e.CreatedAt.Local().Format(dateTimeLayout))), func() { a.navigate(r.withEntry("logs", e.ID)) }))
 	}
 	return kit.Column(8, sectionHeading("Work log"), kit.NewBorderedList(rows...))
 }

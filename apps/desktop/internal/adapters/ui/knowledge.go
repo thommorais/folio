@@ -2,7 +2,6 @@ package ui
 
 import (
 	"context"
-	"errors"
 
 	"folio/desktop/internal/adapters/ui/kit"
 	"folio/desktop/internal/domain"
@@ -13,12 +12,6 @@ import (
 func knowledgePage(a *App, r route) fyne.CanvasObject {
 	body := kit.Column(24)
 	visit := a.visit
-	refresh := func() {
-		body.Refresh()
-		if a.current(visit) {
-			a.shell.RefreshContent()
-		}
-	}
 	backRoute := a.knowledgeReturn
 	backLabel := "Back"
 	if r.note != "" {
@@ -30,19 +23,7 @@ func knowledgePage(a *App, r route) fyne.CanvasObject {
 	back.Sizing = kit.ButtonSmall
 	body.Add(kit.Row(0, back))
 	if r.note != "" {
-		async(a, func() (domain.Knowledge, error) { return a.deps.Records.Note(context.Background(), r.note) }, func(note domain.Knowledge, err error) {
-			if !a.current(visit) {
-				return
-			}
-			defer refresh()
-			if errors.Is(err, domain.ErrNotFound) {
-				body.Add(gone(r.note, "Back to knowledge", func() { a.navigate(route{section: "knowledge"}) }))
-				return
-			}
-			if err != nil {
-				body.Add(failure(a, r, err))
-				return
-			}
+		loadPage(a, body, r, func() (domain.Knowledge, error) { return a.deps.Records.Note(context.Background(), r.note) }, func(note domain.Knowledge) {
 			meta := []fyne.CanvasObject{kit.NewText(note.Slug, kit.TextMono), dimmer(note.UpdatedAt.Local().Format("Jan 2, 2006"))}
 			meta = append(meta, tagBadges(note.Tags)...)
 			body.Add(kit.Column(12, kit.NewWrappedText(note.Title, kit.TextHeading), kit.Wrap(12, meta...)))
@@ -51,6 +32,8 @@ func knowledgePage(a *App, r route) fyne.CanvasObject {
 			} else {
 				body.Add(dimmer("This note has no body."))
 			}
+		}, func() fyne.CanvasObject {
+			return gone(r.note, "Back to knowledge", func() { a.navigate(route{section: "knowledge"}) })
 		})
 		return body
 	}
@@ -68,7 +51,6 @@ func knowledgePage(a *App, r route) fyne.CanvasObject {
 			if !a.current(visit) || current != request {
 				return
 			}
-			defer refresh()
 			if err != nil {
 				list.Objects = []fyne.CanvasObject{kit.NewLoadError(err.Error(), func() { a.navigate(r) })}
 				if a.handle(err) {

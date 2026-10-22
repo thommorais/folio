@@ -395,6 +395,7 @@ type MenuItem struct {
 	Checked   bool
 	Trailing  string
 	Muted     bool
+	Dim       bool
 	OnTapped  func()
 	Content   fyne.CanvasObject
 	focused   bool
@@ -489,7 +490,7 @@ func (r *menuItemRenderer) Refresh() {
 	}
 	r.text.Text = r.item.Text
 	r.text.Color = theme.ColorNameForeground
-	if r.item.Muted {
+	if r.item.Muted || r.item.Dim {
 		r.text.Color = ColorDim
 	}
 	r.text.Refresh()
@@ -617,6 +618,8 @@ func (m *Menu) bindKeys(object fyne.CanvasObject) {
 		for _, child := range object.Objects {
 			m.bindKeys(child)
 		}
+	case *nestedScroll:
+		m.bindKeys(object.Content)
 	}
 }
 

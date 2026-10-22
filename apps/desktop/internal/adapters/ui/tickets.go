@@ -62,26 +62,18 @@ type ticketsData struct {
 func ticketsPage(a *App, r route) fyne.CanvasObject {
 	state := a.ticketsState(r.key())
 	body := kit.Column(kit.SpaceLarge, projectCrumbs(a, r, nil), projectNav(a, r))
-	visit := a.visit
 	archived := state.filter.Archived
 
-	async(a, func() (ticketsData, error) {
+	loadPage(a, body, r, func() (ticketsData, error) {
 		scope, found, err := loadScope(a, r)
 		if err != nil || !found {
 			return ticketsData{}, err
 		}
 		issues, err := a.deps.Content.Issues(context.Background(), scope.project.ID, archived)
 		return ticketsData{scope: scope, found: true, issues: issues}, err
-	}, func(data ticketsData, err error) {
-		if !a.current(visit) {
-			return
-		}
-		if err != nil {
-			body.Add(failure(a, r, err))
-			return
-		}
+	}, func(data ticketsData) {
 		if !data.found {
-			body.Add(gone(r.project, "Back to "+r.domain, func() { a.navigate(route{client: r.client, domain: r.domain}) }))
+			body.Add(projectGone(a, r))
 			return
 		}
 		body.Objects[0] = projectCrumbs(a, r, &data.scope)
@@ -89,7 +81,7 @@ func ticketsPage(a *App, r route) fyne.CanvasObject {
 		body.Add(kit.Column(kit.SpaceMedium, view.filterBar(), view.list))
 		view.renderList()
 		body.Refresh()
-	})
+	}, nil)
 	return body
 }
 
@@ -226,72 +218,48 @@ func (v *ticketsView) openFilterMenu(anchor fyne.CanvasObject) {
 }
 
 func (v *ticketsView) filterRoot() []fyne.CanvasObject {
-	sub := func(label string, items func() []fyne.CanvasObject) fyne.CanvasObject {
-		item := kit.NewMenuItem(label, nil)
-		item.Trailing = "›"
-		item.OnTapped = func() { v.showSubmenu(label, items) }
-		return item
-	}
 	archived := kit.NewCheckItem("Archived", v.state.filter.Archived, func() {
 		v.apply(func(f *domain.TicketFilter) { f.Archived = !f.Archived })
 	})
 	return []fyne.CanvasObject{
-		sub("Status", v.statusItems),
-		sub("Priority", v.priorityItems),
+		kit.SubmenuItem("Status", func() { v.showSubmenu("Status", v.statusItems) }),
+		kit.SubmenuItem("Priority", func() { v.showSubmenu("Priority", v.priorityItems) }),
 		archived,
-		sub("Tags", v.tagItems),
+		kit.SubmenuItem("Tags", func() { v.showSubmenu("Tags", v.tagItems) }),
 	}
 }
 
 func (v *ticketsView) showSubmenu(label string, items func() []fyne.CanvasObject) {
-	back := kit.NewMenuItem("‹ "+label, func() { v.menu.SetItems(v.filterRoot()...) })
-	back.Muted = true
+	root := func() { v.menu.SetItems(v.filterRoot()...) }
 	v.onMenuChange = func() {
-		v.menu.SetItems(append([]fyne.CanvasObject{back, kit.NewDivider()}, items()...)...)
+		v.menu.ShowSubmenu(label, items(), func() {
+			v.onMenuChange = root
+			root()
+		})
 	}
 	v.onMenuChange()
 }
 
 func (v *ticketsView) statusItems() []fyne.CanvasObject {
-	statuses := v.state.filter.EffectiveStatuses()
-	var out []fyne.CanvasObject
-	for _, s := range domain.IssueStatuses {
-		out = append(out, kit.NewCheckItem(statusLabel(s), slices.Contains(statuses, s), func() {
-			v.apply(func(f *domain.TicketFilter) { f.Statuses = toggleValue(f.EffectiveStatuses(), s) })
-			v.onMenuChange()
-		}))
-	}
-	return out
+	return kit.CheckList(kit.ChoicesOf(domain.IssueStatuses, statusLabel), v.state.filter.EffectiveStatuses(), func(s domain.IssueStatus) {
+		v.apply(func(f *domain.TicketFilter) { f.Statuses = toggleValue(f.EffectiveStatuses(), s) })
+		v.onMenuChange()
+	})
 }
 
 func (v *ticketsView) priorityItems() []fyne.CanvasObject {
-	var out []fyne.CanvasObject
-	for _, p := range domain.Priorities {
-		out = append(out, kit.NewCheckItem(string(p), v.state.filter.Priority == p, func() {
-			v.apply(func(f *domain.TicketFilter) {
-				if f.Priority == p {
-					f.Priority = ""
-				} else {
-					f.Priority = p
-				}
-			})
-			v.onMenuChange()
-		}))
-	}
-	return out
+	label := func(p domain.Priority) string { return string(p) }
+	return kit.PickOne(kit.ChoicesOf(domain.Priorities, label), v.state.filter.Priority, func(p domain.Priority) {
+		v.apply(func(f *domain.TicketFilter) { f.Priority = p })
+		v.onMenuChange()
+	}, "")
 }
 
 func (v *ticketsView) tagItems() []fyne.CanvasObject {
-	var out []fyne.CanvasObject
-	for _, tag := range append(slices.Clone(contextTags), kindTags...) {
-		out = append(out, kit.NewCheckItem(tag, slices.Contains(v.state.filter.Tags, tag), func() {
-			v.apply(func(f *domain.TicketFilter) { f.Tags = toggleValue(f.Tags, tag) })
-			v.onMenuChange()
-		}))
-	}
-	scroll := container.NewVScroll(kit.Column(kit.SpaceXSmall, out...))
-	scroll.SetMinSize(fyne.NewSize(0, 300))
-	return []fyne.CanvasObject{scroll}
+	return kit.CheckList(kit.ChoicesOf(allTags(), plainLabel), v.state.filter.Tags, func(tag string) {
+		v.apply(func(f *domain.TicketFilter) { f.Tags = toggleValue(f.Tags, tag) })
+		v.onMenuChange()
+	})
 }
 
 func (v *ticketsView) openSortMenu(anchor fyne.CanvasObject) {
@@ -300,32 +268,28 @@ func (v *ticketsView) openSortMenu(anchor fyne.CanvasObject) {
 }
 
 func (v *ticketsView) sortItems() []fyne.CanvasObject {
-	current := v.state.filter.Sort
-	var out []fyne.CanvasObject
-	for _, field := range domain.TicketSortFields {
-		item := kit.NewCheckItem(sortLabels[field], current != nil && current.Field == field, func() {
-			next := domain.NextSort(v.state.filter.Sort, field)
-			v.apply(func(f *domain.TicketFilter) { f.Sort = &next })
-			v.onMenuChange()
-		})
-		if current != nil && current.Field == field {
-			item.Trailing = "↑"
-			if current.Desc {
-				item.Trailing = "↓"
-			}
-		}
-		out = append(out, item)
-	}
-	if current != nil {
-		reset := kit.NewCheckItem("Reset to "+strings.ToLower(defaultSortLabel), false, func() {
-			v.apply(func(f *domain.TicketFilter) { f.Sort = nil })
-			v.onMenuChange()
-		})
-		reset.Muted = true
-		out = append(out, reset)
-	}
-	return out
+	field, desc := sortState(v.state.filter.Sort)
+	label := func(f string) string { return sortLabels[f] }
+	return kit.SortList(kit.ChoicesOf(domain.TicketSortFields, label), field, desc, func(f string) {
+		next := domain.NextSort(v.state.filter.Sort, f)
+		v.apply(func(f *domain.TicketFilter) { f.Sort = &next })
+		v.onMenuChange()
+	}, strings.ToLower(defaultSortLabel), func() {
+		v.apply(func(f *domain.TicketFilter) { f.Sort = nil })
+		v.onMenuChange()
+	})
 }
+
+func sortState(sort *domain.Sort) (string, bool) {
+	if sort == nil {
+		return "", false
+	}
+	return sort.Field, sort.Desc
+}
+
+func allTags() []string { return append(slices.Clone(contextTags), kindTags...) }
+
+func plainLabel(s string) string { return s }
 
 func (v *ticketsView) renderList() {
 	f := v.state.filter

@@ -87,16 +87,8 @@ func loadTicket(a *App, r route) (ticketData, error) {
 
 func ticketPage(a *App, r route) fyne.CanvasObject {
 	body := kit.Column(kit.SpaceLarge, projectCrumbs(a, r, nil), projectNav(a, r))
-	visit := a.visit
 
-	async(a, func() (ticketData, error) { return loadTicket(a, r) }, func(data ticketData, err error) {
-		if !a.current(visit) {
-			return
-		}
-		if err != nil {
-			body.Add(failure(a, r, err))
-			return
-		}
+	loadPage(a, body, r, func() (ticketData, error) { return loadTicket(a, r) }, func(data ticketData) {
 		list := r
 		list.ticket = ""
 		if !data.found {
@@ -107,7 +99,7 @@ func ticketPage(a *App, r route) fyne.CanvasObject {
 		body.Objects[0] = projectCrumbsWithLeaf(a, r, &scope, data.ticket.Title)
 		body.Add(ticketView(a, r, data))
 		body.Refresh()
-	})
+	}, nil)
 	return body
 }
 
