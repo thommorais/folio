@@ -1,6 +1,8 @@
 package kit
 
 import (
+	"image/color"
+
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/theme"
@@ -8,52 +10,127 @@ import (
 )
 
 func NewMarkdownBody(markdown string) fyne.CanvasObject {
-	rt := widget.NewRichTextFromMarkdown(markdown)
-	rt.Segments = pageSegments(rt.Segments)
-	rt.Wrapping = fyne.TextWrapWord
-	return container.NewThemeOverride(rt, flatPopupTheme{})
-}
-
-func pageSegments(segments []widget.RichTextSegment) []widget.RichTextSegment {
-	for index, segment := range segments {
+	parsed := widget.NewRichTextFromMarkdown(markdown)
+	blocks := Column(SpaceMedium)
+	var paragraph []widget.RichTextSegment
+	flush := func() {
+		if len(paragraph) == 0 {
+			return
+		}
+		style := markdownTheme{size: SizeText}
+		for _, segment := range paragraph {
+			if text, ok := segment.(*widget.TextSegment); ok && (text.Style.SizeName == theme.SizeNameHeadingText || text.Style.SizeName == theme.SizeNameSubHeadingText) {
+				style.size, style.serif = SizeTextLarge, true
+				break
+			}
+		}
+		if style.serif {
+			for _, segment := range paragraph {
+				switch segment := segment.(type) {
+				case *widget.TextSegment:
+					segment.Style.TextStyle.Bold = false
+					if !segment.Style.TextStyle.Monospace {
+						segment.Style.SizeName = theme.SizeNameText
+					}
+				case *widget.HyperlinkSegment:
+					segment.TextStyle.Bold = false
+					segment.SizeName = theme.SizeNameText
+				}
+			}
+		}
+		content := markdownText(paragraph, style)
+		if style.serif {
+			content = Inset(Insets{Top: SpaceSmall}, content)
+		}
+		blocks.Add(content)
+		paragraph = nil
+	}
+	for _, segment := range parsed.Segments {
 		switch segment := segment.(type) {
-		case *widget.CodeBlockSegment:
-			segments[index] = &pageCodeSegment{segment}
-		case *widget.TableSegment:
-			segments[index] = &pageTableSegment{segment}
-		case *widget.ParagraphSegment:
-			segment.Texts = pageSegments(segment.Texts)
+		case *widget.TextSegment:
+			if segment.Text != "" {
+				paragraph = append(paragraph, segment)
+			}
+			if !segment.Inline() {
+				flush()
+			}
 		case *widget.ListSegment:
-			segment.Items = pageSegments(segment.Items)
+			flush()
+			blocks.Add(markdownText([]widget.RichTextSegment{segment}, markdownTheme{size: SizeText}))
+		case *widget.CodeBlockSegment:
+			flush()
+			code := markdownText([]widget.RichTextSegment{&widget.TextSegment{Text: segment.Text, Style: widget.RichTextStyleCodeBlock}}, markdownTheme{size: SizeTextSmall})
+			code.(*container.ThemeOverride).Content.(*markdownRichText).Wrapping = fyne.TextWrapOff
+			frame := NewSurface(theme.ColorNameBackground, NewHScroll(Inset(Uniform(SpaceMedium), code)))
+			frame.Stroke = ColorBorder
+			blocks.Add(frame)
+		case *widget.TableSegment:
+			flush()
+			blocks.Add(markdownTable(segment))
+		case *widget.SeparatorSegment:
+			flush()
+			blocks.Add(NewDivider())
+		default:
+			paragraph = append(paragraph, segment)
 		}
 	}
-	return segments
+	flush()
+	return blocks
 }
 
-type pageCodeSegment struct {
-	*widget.CodeBlockSegment
+func markdownText(segments []widget.RichTextSegment, style markdownTheme) fyne.CanvasObject {
+	markdownInline(segments)
+	text := &markdownRichText{RichText: widget.RichText{Segments: segments, Wrapping: fyne.TextWrapWord, Scroll: container.ScrollNone}, style: style}
+	text.ExtendBaseWidget(text)
+	return container.NewThemeOverride(text, style)
 }
 
-func (s *pageCodeSegment) Visual() fyne.CanvasObject {
-	label := widget.NewLabelWithStyle(s.Text, fyne.TextAlignLeading, fyne.TextStyle{Monospace: true})
-	panel := NewSurface(theme.ColorNameInputBackground, NewHScroll(label))
-	panel.Stroke = theme.ColorNameInputBorder
-	return panel
-}
-
-func (s *pageCodeSegment) Update(object fyne.CanvasObject) {
-	panel := object.(*Surface)
-	panel.Content.(*horizontalScroll).Content.(*widget.Label).SetText(s.Text)
-}
-
-type pageTableSegment struct {
-	*widget.TableSegment
-}
-
-func (s *pageTableSegment) Visual() fyne.CanvasObject {
-	visual := s.TableSegment.Visual()
-	if scroll, ok := visual.(*container.Scroll); ok {
-		return NewHScroll(scroll.Content)
+func markdownInline(segments []widget.RichTextSegment) {
+	for _, segment := range segments {
+		switch segment := segment.(type) {
+		case *widget.TextSegment:
+			if segment.Style.TextStyle.Monospace {
+				segment.Style.SizeName = SizeNameTextSmall
+			}
+		case *widget.ParagraphSegment:
+			markdownInline(segment.Texts)
+		case *widget.ListSegment:
+			markdownInline(segment.Items)
+		}
 	}
-	return visual
+}
+
+type markdownTheme struct {
+	size  float32
+	serif bool
+}
+
+func (t markdownTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVariant) color.Color {
+	if name == theme.ColorNameInputBackground {
+		name = ColorAccent
+	}
+	return fyne.CurrentApp().Settings().Theme().Color(name, variant)
+}
+func (t markdownTheme) Font(style fyne.TextStyle) fyne.Resource {
+	if t.serif && !style.Monospace && !style.Symbol {
+		return FontSerif
+	}
+	if style.Bold && !style.Monospace {
+		return theme.DefaultTheme().Font(style)
+	}
+	return fyne.CurrentApp().Settings().Theme().Font(style)
+}
+func (t markdownTheme) Icon(name fyne.ThemeIconName) fyne.Resource {
+	return fyne.CurrentApp().Settings().Theme().Icon(name)
+}
+func (t markdownTheme) Size(name fyne.ThemeSizeName) float32 {
+	switch name {
+	case theme.SizeNamePadding, theme.SizeNameInnerPadding:
+		return 0
+	case theme.SizeNameText:
+		return t.size
+	case theme.SizeNameLineSpacing:
+		return SpaceXSmall
+	}
+	return fyne.CurrentApp().Settings().Theme().Size(name)
 }

@@ -7,8 +7,10 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/theme"
 
 	"folio/desktop/internal/adapters/ui/kit"
+	"folio/desktop/internal/adapters/ui/windowchrome"
 	"folio/desktop/internal/domain"
 	"folio/desktop/internal/ports"
 )
@@ -53,7 +55,21 @@ func New(fyneApp fyne.App, deps Deps) *App {
 	a.window = fyneApp.NewWindow("folio")
 	a.window.SetPadded(false)
 	a.window.Resize(fyne.NewSize(1200, 800))
+	fyneApp.Lifecycle().SetOnStarted(a.syncWindowTheme)
+	fyneApp.Settings().AddListener(func(fyne.Settings) { a.syncWindowTheme() })
 	return a
+}
+
+func (a *App) syncWindowTheme() {
+	settings := a.fyne.Settings()
+	variant := settings.ThemeVariant()
+	switch a.mode() {
+	case kit.ModeLight:
+		variant = theme.VariantLight
+	case kit.ModeDark:
+		variant = theme.VariantDark
+	}
+	windowchrome.Apply(a.window, variant == theme.VariantDark, settings.Theme().Color(theme.ColorNameBackground, variant))
 }
 
 func (a *App) Run() {

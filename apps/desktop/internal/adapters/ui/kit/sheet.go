@@ -178,12 +178,14 @@ func (r *solidRenderer) MinSize() fyne.Size {
 }
 
 func (r *solidRenderer) Refresh() {
+	r.rect.StrokeWidth = 0
 	r.rect.FillColor = color.Transparent
 	if r.fill != "" {
 		r.rect.FillColor = Color(r.fill)
 	}
 	if r.stroke != "" {
 		r.rect.StrokeColor = Color(r.stroke)
+		r.rect.StrokeWidth = BorderWidth
 	}
 	r.rect.Refresh()
 	if r.content != nil {
