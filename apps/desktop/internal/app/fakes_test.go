@@ -41,21 +41,32 @@ type fakeProjects struct {
 	projects        []domain.Project
 	err             error
 	includeArchived bool
+	calls           int
 }
 
 func (f *fakeProjects) List(_ context.Context, includeArchived bool) ([]domain.Project, error) {
+	f.calls++
 	f.includeArchived = includeArchived
 	return f.projects, f.err
 }
 
 type fakeDirectory struct {
-	clients []domain.Client
-	domains []domain.Domain
-	err     error
+	clients     []domain.Client
+	domains     []domain.Domain
+	err         error
+	clientCalls int
+	domainCalls int
 }
 
-func (f *fakeDirectory) Clients(context.Context) ([]domain.Client, error) { return f.clients, f.err }
-func (f *fakeDirectory) Domains(context.Context) ([]domain.Domain, error) { return f.domains, f.err }
+func (f *fakeDirectory) Clients(context.Context) ([]domain.Client, error) {
+	f.clientCalls++
+	return f.clients, f.err
+}
+
+func (f *fakeDirectory) Domains(context.Context) ([]domain.Domain, error) {
+	f.domainCalls++
+	return f.domains, f.err
+}
 
 type fakeContent struct {
 	archived []bool

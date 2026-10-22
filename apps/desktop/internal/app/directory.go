@@ -2,13 +2,16 @@ package app
 
 import (
 	"context"
+	"slices"
 
 	"folio/desktop/internal/domain"
 	"folio/desktop/internal/ports"
 )
 
 type DirectoryService struct {
-	repo ports.DirectoryRepository
+	repo    ports.DirectoryRepository
+	clients memo[[]domain.Client]
+	domains memo[[]domain.Domain]
 }
 
 var _ ports.DirectoryUseCase = (*DirectoryService)(nil)
@@ -18,9 +21,16 @@ func NewDirectoryService(repo ports.DirectoryRepository) *DirectoryService {
 }
 
 func (s *DirectoryService) Clients(ctx context.Context) ([]domain.Client, error) {
-	return s.repo.Clients(ctx)
+	clients, err := s.clients.get(func() ([]domain.Client, error) { return s.repo.Clients(ctx) })
+	return slices.Clone(clients), err
 }
 
 func (s *DirectoryService) Domains(ctx context.Context) ([]domain.Domain, error) {
-	return s.repo.Domains(ctx)
+	domains, err := s.domains.get(func() ([]domain.Domain, error) { return s.repo.Domains(ctx) })
+	return slices.Clone(domains), err
+}
+
+func (s *DirectoryService) Forget() {
+	s.clients.forget()
+	s.domains.forget()
 }

@@ -25,7 +25,16 @@ func (s *stubAuth) SignOut(context.Context) error {
 	return nil
 }
 
-type stubProjects struct{ byDomain map[string][]domain.Project }
+type stubProjects struct {
+	byDomain map[string][]domain.Project
+	forgets  *int
+}
+
+func (s stubProjects) Forget() {
+	if s.forgets != nil {
+		*s.forgets++
+	}
+}
 
 func (s stubProjects) List(context.Context, bool) ([]domain.Project, error) { return nil, nil }
 func (s stubProjects) InDomain(_ context.Context, id string) ([]domain.Project, error) {
@@ -36,6 +45,13 @@ type stubDirectory struct {
 	clients []domain.Client
 	domains []domain.Domain
 	err     error
+	forgets *int
+}
+
+func (s stubDirectory) Forget() {
+	if s.forgets != nil {
+		*s.forgets++
+	}
 }
 
 func (s stubDirectory) Clients(context.Context) ([]domain.Client, error) { return s.clients, s.err }
@@ -241,5 +257,20 @@ func TestStaleLoadDoesNotRedirect(t *testing.T) {
 	waitFor(t, app, "acme · 2 domains")
 	if strings.Contains(strings.Join(strs(app.window.Content()), "\n"), "MAIN DOMAIN") {
 		t.Fatal("stale client load redirected to its only domain")
+	}
+}
+
+func TestSessionChangesForgetCachedDirectory(t *testing.T) {
+	var directoryForgets, projectForgets int
+	app, _ := newTestApp(t, stubDirectory{clients: []domain.Client{acme}, domains: []domain.Domain{web}, forgets: &directoryForgets}, nil)
+	app.deps.Projects = stubProjects{forgets: &projectForgets}
+
+	app.signIn(domain.Session{Name: "Sample User"})
+	if directoryForgets != 1 || projectForgets != 1 {
+		t.Fatalf("after sign in forgets directory %d projects %d, want 1 each", directoryForgets, projectForgets)
+	}
+	app.signOut()
+	if directoryForgets != 2 || projectForgets != 2 {
+		t.Fatalf("after sign out forgets directory %d projects %d, want 2 each", directoryForgets, projectForgets)
 	}
 }

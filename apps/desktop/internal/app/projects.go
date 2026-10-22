@@ -2,13 +2,16 @@ package app
 
 import (
 	"context"
+	"slices"
 
 	"folio/desktop/internal/domain"
 	"folio/desktop/internal/ports"
 )
 
 type ProjectService struct {
-	repo ports.ProjectRepository
+	repo     ports.ProjectRepository
+	active   memo[[]domain.Project]
+	archived memo[[]domain.Project]
 }
 
 var _ ports.ProjectUseCase = (*ProjectService)(nil)
@@ -18,11 +21,21 @@ func NewProjectService(repo ports.ProjectRepository) *ProjectService {
 }
 
 func (s *ProjectService) List(ctx context.Context, includeArchived bool) ([]domain.Project, error) {
-	return s.repo.List(ctx, includeArchived)
+	cache := &s.active
+	if includeArchived {
+		cache = &s.archived
+	}
+	projects, err := cache.get(func() ([]domain.Project, error) { return s.repo.List(ctx, includeArchived) })
+	return slices.Clone(projects), err
+}
+
+func (s *ProjectService) Forget() {
+	s.active.forget()
+	s.archived.forget()
 }
 
 func (s *ProjectService) InDomain(ctx context.Context, domainID string) ([]domain.Project, error) {
-	projects, err := s.repo.List(ctx, true)
+	projects, err := s.List(ctx, true)
 	if err != nil {
 		return nil, err
 	}

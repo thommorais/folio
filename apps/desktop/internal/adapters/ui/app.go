@@ -111,6 +111,7 @@ func (a *App) showLogin() {
 }
 
 func (a *App) signIn(session domain.Session) {
+	a.forgetCache()
 	a.session = session
 	a.knowledgeReturn = route{}
 	a.shell = newShell(a)
@@ -166,7 +167,13 @@ func (a *App) signOut() {
 		return
 	}
 	a.session = domain.Session{}
+	a.forgetCache()
 	a.showLogin()
+}
+
+func (a *App) forgetCache() {
+	a.deps.Directory.Forget()
+	a.deps.Projects.Forget()
 }
 
 func (a *App) handle(err error) bool {
