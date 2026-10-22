@@ -36,7 +36,7 @@ type pageCodeSegment struct {
 
 func (s *pageCodeSegment) Visual() fyne.CanvasObject {
 	label := widget.NewLabelWithStyle(s.Text, fyne.TextAlignLeading, fyne.TextStyle{Monospace: true})
-	panel := NewSurface(theme.ColorNameInputBackground, newHorizontalScroll(label))
+	panel := NewSurface(theme.ColorNameInputBackground, NewHScroll(label))
 	panel.Stroke = theme.ColorNameInputBorder
 	return panel
 }
@@ -53,7 +53,7 @@ type pageTableSegment struct {
 func (s *pageTableSegment) Visual() fyne.CanvasObject {
 	visual := s.TableSegment.Visual()
 	if scroll, ok := visual.(*container.Scroll); ok {
-		return newHorizontalScroll(scroll.Content)
+		return NewHScroll(scroll.Content)
 	}
 	return visual
 }

@@ -8,7 +8,6 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
-	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
@@ -225,7 +224,7 @@ func mapFrontier(a *App, r route, ticket domain.Issue, known, children []domain.
 		return dimmer("No decision tickets on this map yet.")
 	}
 	graph := newMap(ticket.ID, append([]domain.Issue{ticket}, children...), func(t domain.Issue) { a.navigate(r.withTicket(t.Slug)) })
-	scroll := container.NewHScroll(graph)
+	scroll := kit.NewHScroll(graph)
 	scroll.SetMinSize(fyne.NewSize(0, graph.size.Height+16))
 	parts := []fyne.CanvasObject{sectionHeading("The map"), scroll, actionHint("Fill is the status: hatched is blocked, dashed is cancelled. An arrow points from a blocker to what it holds up; a dotted line is a relation. Hover a node to see only what it touches.")}
 	groups := domain.PartitionMap(children)

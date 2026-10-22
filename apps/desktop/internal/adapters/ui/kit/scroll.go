@@ -1,53 +1,38 @@
 package kit
 
 import (
-	"math"
-
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/widget"
 )
 
 type horizontalScroll struct {
 	*container.Scroll
 }
 
-type clippedContent struct {
-	widget.BaseWidget
-	content fyne.CanvasObject
-}
-
-func newClippedContent(content fyne.CanvasObject) *clippedContent {
-	c := &clippedContent{content: content}
-	c.ExtendBaseWidget(c)
-	return c
-}
-
-func (c *clippedContent) CreateRenderer() fyne.WidgetRenderer {
-	return &clipRenderer{WidgetRenderer: widget.NewSimpleRenderer(c.content)}
-}
-
-type clipRenderer struct{ fyne.WidgetRenderer }
-
-func (*clipRenderer) IsClip() {}
-
-func newHorizontalScroll(content fyne.CanvasObject) *horizontalScroll {
+func NewHScroll(content fyne.CanvasObject) *horizontalScroll {
 	s := &horizontalScroll{Scroll: &container.Scroll{Content: content, Direction: container.ScrollHorizontalOnly}}
 	s.ExtendBaseWidget(s)
 	return s
 }
 
 func (s *horizontalScroll) Scrolled(event *fyne.ScrollEvent) {
-	if math.Abs(float64(event.Scrolled.DY)) > math.Abs(float64(event.Scrolled.DX)) {
-		if c := fyne.CurrentApp().Driver().CanvasForObject(s); c != nil {
-			root := c.Content()
-			if overlay := c.Overlays().Top(); overlay != nil {
-				root = overlay
+	if c := fyne.CurrentApp().Driver().CanvasForObject(s); c != nil {
+		root := c.Content()
+		if overlay := c.Overlays().Top(); overlay != nil {
+			root = overlay
+		}
+		if parent := verticalScrollIn(root); parent != nil {
+			if event.Scrolled.DY != 0 {
+				vertical := *event
+				vertical.Scrolled.DX = 0
+				parent.Scrolled(&vertical)
 			}
-			if parent := verticalScrollIn(root); parent != nil {
-				parent.Scrolled(event)
-				return
+			if event.Scrolled.DX != 0 {
+				horizontal := *event
+				horizontal.Scrolled.DY = 0
+				s.Scroll.Scrolled(&horizontal)
 			}
+			return
 		}
 	}
 	s.Scroll.Scrolled(event)
