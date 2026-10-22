@@ -49,7 +49,31 @@ func markdownTable(table *widget.TableSegment) fyne.CanvasObject {
 		}
 	}
 	grid := container.New(&markdownTableLayout{columns: columns}, cells...)
-	return NewHScroll(NewSurface(ColorBorder, grid))
+	return markdownTableFrame(NewSurface(ColorBorder, grid))
+}
+
+const (
+	markdownTableMaxHeight    float32 = 1000
+	markdownTableWindowHeight float32 = 0.9
+)
+
+func markdownTableFrame(content fyne.CanvasObject) *fyne.Container {
+	return container.New(&markdownTableCap{}, NewVScroll(NewHScroll(content)))
+}
+
+type markdownTableCap struct{}
+
+func (l *markdownTableCap) MinSize(objects []fyne.CanvasObject) fyne.Size {
+	tall := objects[0].(*nestedScroll)
+	height := min(tall.Content.MinSize().Height, markdownTableMaxHeight)
+	if c := fyne.CurrentApp().Driver().CanvasForObject(tall); c != nil {
+		height = min(height, c.Size().Height*markdownTableWindowHeight)
+	}
+	return fyne.NewSize(tall.MinSize().Width, height)
+}
+func (l *markdownTableCap) Layout(objects []fyne.CanvasObject, size fyne.Size) {
+	objects[0].Move(fyne.NewPos(0, 0))
+	objects[0].Resize(size)
 }
 
 type markdownTableLayout struct{ columns int }
