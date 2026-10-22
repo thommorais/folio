@@ -88,3 +88,25 @@ func TestParseChecks(t *testing.T) {
 		t.Fatalf("empty gave %v, %v", got, err)
 	}
 }
+
+func TestOverrideSkipAndDeclaredUI(t *testing.T) {
+	p := profile.Profile{
+		Entries: []profile.Entry{{Check: profile.Test, Source: ".verify.yaml", Skip: true}},
+		UI:      &profile.UIServer{DevServer: []string{"sh", "-c", "pnpm dev"}, URL: "http://localhost:5173", Source: ".verify.yaml"},
+	}
+	steps := Build(p, Options{Scope: []profile.Check{profile.Test, profile.UI}})
+	if s := step(t, steps, profile.Test); s.Status != Skipped || s.Reason != ".verify.yaml" || s.Source != ".verify.yaml" {
+		t.Fatalf("test %+v", s)
+	}
+	if s := step(t, steps, profile.UI); s.Status != Skipped || s.Reason != "the UI check is not built yet; .verify.yaml declares its dev server" {
+		t.Fatalf("ui %+v", s)
+	}
+}
+
+func TestChangedFilesAreAppendedWhenTheCommandHasNoDotPath(t *testing.T) {
+	p := profile.Profile{Entries: []profile.Entry{{Check: profile.Lint, Argv: []string{"pnpm", "exec", "eslint"}, Source: ".verify.yaml", Paths: true}}}
+	s := step(t, Build(p, Options{ChangedOnly: true, Changed: []string{"src/a.ts"}}), profile.Lint)
+	if !slices.Equal(s.Argv, []string{"pnpm", "exec", "eslint", "src/a.ts"}) {
+		t.Fatalf("argv %v", s.Argv)
+	}
+}

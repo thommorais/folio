@@ -35,10 +35,12 @@ type Entry struct {
 	Source string   `json:"source"`
 	Hash   string   `json:"hash"`
 	Paths  bool     `json:"paths,omitempty"`
+	Skip   bool     `json:"skip,omitempty"`
 }
 
 type Profile struct {
-	Entries []Entry `json:"entries"`
+	Entries []Entry   `json:"entries"`
+	UI      *UIServer `json:"ui,omitempty"`
 }
 
 func (p Profile) Entry(check Check) (Entry, bool) {

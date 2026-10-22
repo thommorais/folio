@@ -71,6 +71,21 @@ Checks come only from what the repo declares: package.json scripts, Makefile
 and justfile targets, and tool configs. A check the repo does not configure is
 reported as not_configured.
 
+A .verify.yaml in the repo overrides what is discovered. A string command runs
+through sh -c; a list runs as given. paths: true lets --changed-only pass the
+changed files to a list command. skip: true turns a check off.
+
+  checks:
+    lint:
+      run: make check
+    types:
+      run: [pnpm, exec, tsc, --noEmit]
+    test:
+      skip: true
+  ui:
+    dev_server: pnpm dev
+    url: http://localhost:5173
+
 Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -114,7 +129,11 @@ Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 			}
 			r.ChangedFiles = changed
 
-			steps := plan.Build(profile.Discover(dir), plan.Options{Scope: scoped, Skip: skipped, ChangedOnly: changedOnly, Changed: changed})
+			repoProfile, err := profile.Load(dir)
+			if err != nil {
+				return usageError{err}
+			}
+			steps := plan.Build(repoProfile, plan.Options{Scope: scoped, Skip: skipped, ChangedOnly: changedOnly, Changed: changed})
 			session, desktop := connect(noDesktop)
 			session.Start(r, check.Initial(steps))
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)

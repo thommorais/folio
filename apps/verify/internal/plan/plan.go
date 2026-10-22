@@ -51,9 +51,15 @@ func stepFor(p profile.Profile, o Options, check profile.Check) Step {
 	if slices.Contains(o.Skip, check) {
 		return Step{Check: check, Status: Skipped, Reason: "--skip"}
 	}
+	if check == profile.UI && p.UI != nil {
+		return Step{Check: check, Status: Skipped, Source: p.UI.Source, Reason: "the UI check is not built yet; .verify.yaml declares its dev server"}
+	}
 	entry, ok := p.Entry(check)
 	if !ok {
 		return Step{Check: check, Status: NotConfigured}
+	}
+	if entry.Skip {
+		return Step{Check: check, Status: Skipped, Source: entry.Source, Reason: entry.Source}
 	}
 	s := Step{Check: check, Status: Pending, Argv: entry.Argv, Source: entry.Source}
 	if !o.ChangedOnly {
@@ -72,7 +78,11 @@ func stepFor(p profile.Profile, o Options, check profile.Check) Step {
 	if len(files) == 0 {
 		return Step{Check: check, Status: Skipped, Source: entry.Source, Reason: "no changed files this check covers"}
 	}
-	s.Argv = append(slices.Clone(entry.Argv[:len(entry.Argv)-1]), files...)
+	argv := slices.Clone(entry.Argv)
+	if argv[len(argv)-1] == "." {
+		argv = argv[:len(argv)-1]
+	}
+	s.Argv = append(argv, files...)
 	s.ChangedOnly = true
 	return s
 }

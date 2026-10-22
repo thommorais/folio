@@ -188,3 +188,25 @@ func TestNoDesktopIsReportedNotFailed(t *testing.T) {
 		t.Fatalf("code %d desktop %+v", code, r.Desktop)
 	}
 }
+
+func TestInvalidOverridesExitTwo(t *testing.T) {
+	dir := fixture(t, "test:\n\t@true\n")
+	if err := os.WriteFile(filepath.Join(dir, ".verify.yaml"), []byte("checks:\n  format:\n    run: prettier .\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, _, stderr := verify(t, "--repo", dir, "--no-desktop")
+	if code != 2 || !strings.Contains(stderr, `.verify.yaml: unknown check "format"`) {
+		t.Fatalf("code %d stderr %q", code, stderr)
+	}
+}
+
+func TestOverridesDriveTheRun(t *testing.T) {
+	dir := fixture(t, "test:\n\t@exit 1\n")
+	if err := os.WriteFile(filepath.Join(dir, ".verify.yaml"), []byte("checks:\n  test:\n    run: echo from-override\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, r, _ := verify(t, "--repo", dir, "--scope", "test", "--no-desktop")
+	if c := r.Measured.Checks[0]; code != 0 || c.Status != "pass" || c.Output != "from-override" {
+		t.Fatalf("code %d check %+v", code, c)
+	}
+}
