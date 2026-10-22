@@ -2,6 +2,7 @@ package kit
 
 import (
 	"strings"
+	"sync"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
@@ -135,13 +136,34 @@ type clampLayout struct {
 	size  fyne.ThemeSizeName
 }
 
+type lineKey struct {
+	name          fyne.ThemeSizeName
+	text, spacing float32
+}
+
+type lineMetrics struct{ first, step float32 }
+
+var (
+	linesMu sync.Mutex
+	lines   = map[lineKey]lineMetrics{}
+)
+
 func (l *clampLayout) lineHeight() (first, step float32) {
+	sizes := flatPopupTheme{}
+	key := lineKey{l.size, sizes.Size(l.size), sizes.Size(theme.SizeNameLineSpacing)}
+	linesMu.Lock()
+	defer linesMu.Unlock()
+	if m, ok := lines[key]; ok {
+		return m.first, m.step
+	}
 	probe := func(text string) float32 {
 		rt := widget.NewRichText(&widget.TextSegment{Text: text, Style: widget.RichTextStyle{SizeName: l.size, Inline: true}})
 		return container.NewThemeOverride(rt, flatPopupTheme{}).MinSize().Height
 	}
 	one := probe("M")
-	return one, probe("M\nM") - one
+	m := lineMetrics{one, probe("M\nM") - one}
+	lines[key] = m
+	return m.first, m.step
 }
 
 func (l *clampLayout) content(objects []fyne.CanvasObject) fyne.CanvasObject {

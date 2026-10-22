@@ -214,3 +214,20 @@ func TestWrappedTextBreaksAndClamps(t *testing.T) {
 		t.Fatalf("min height did not grow with wrapping: %v", w.MinSize())
 	}
 }
+
+func TestWrappedTextMinSizeReusesItsMeasurements(t *testing.T) {
+	newTestApp(t)
+	w := NewWrappedText("alpha beta gamma delta epsilon", TextBody)
+	w.Resize(fyne.NewSize(400, 100))
+	before := w.MinSize()
+
+	if allocs := testing.AllocsPerRun(50, func() { w.MinSize() }); allocs > 0 {
+		t.Fatalf("MinSize allocates %.0f times per call", allocs)
+	}
+
+	w.Text = "alpha supercalifragilisticexpialidocious"
+	w.Refresh()
+	if after := w.MinSize(); after.Width <= before.Width {
+		t.Fatalf("MinSize %v did not follow the new text, was %v", after, before)
+	}
+}

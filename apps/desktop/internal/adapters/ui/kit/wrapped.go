@@ -87,9 +87,19 @@ type wrappedRenderer struct {
 	width   float32
 	wrapped []string
 	labels  []*canvas.Text
+	widest  float32
+	lineH   float32
 }
 
-func (r *wrappedRenderer) lineHeight() float32 { return r.text.measure("M").Height }
+func (r *wrappedRenderer) lineHeight() float32 { return r.lineH }
+
+func (r *wrappedRenderer) measureWords() {
+	r.widest = 0
+	for _, word := range strings.Fields(r.text.Text) {
+		r.widest = max(r.widest, r.text.measure(word).Width)
+	}
+	r.lineH = r.text.measure("M").Height
+}
 
 func (r *wrappedRenderer) Layout(size fyne.Size) {
 	if size.Width != r.width {
@@ -108,12 +118,8 @@ func (r *wrappedRenderer) Layout(size fyne.Size) {
 }
 
 func (r *wrappedRenderer) MinSize() fyne.Size {
-	widest := float32(0)
-	for _, word := range strings.Fields(r.text.Text) {
-		widest = max(widest, r.text.measure(word).Width)
-	}
 	lines := max(1, len(r.wrapped))
-	return fyne.NewSize(widest, float32(lines)*r.lineHeight())
+	return fyne.NewSize(r.widest, float32(lines)*r.lineH)
 }
 
 func (r *wrappedRenderer) rebuild() {
@@ -133,6 +139,7 @@ func (r *wrappedRenderer) rebuild() {
 }
 
 func (r *wrappedRenderer) Refresh() {
+	r.measureWords()
 	r.rebuild()
 	r.Layout(fyne.NewSize(r.width, 0))
 }

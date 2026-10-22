@@ -3,6 +3,9 @@ package kit
 import (
 	"reflect"
 	"testing"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/test"
 )
 
 func TestFlattenMarkdown(t *testing.T) {
@@ -22,5 +25,19 @@ func TestFlattenMarkdown(t *testing.T) {
 		if got := flatten(tc.in); !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("flatten(%q) = %+v, want %+v", tc.in, got, tc.want)
 		}
+	}
+}
+
+func TestPreviewMinSizeDoesNotRebuildLineProbes(t *testing.T) {
+	app := test.NewTempApp(t)
+	app.Settings().SetTheme(NewTheme(ModeLight))
+	preview := NewPreview("Some **log** text with `code` that wraps across a few lines.", 3, SizeNameTextSmall).(*fyne.Container)
+	preview.Resize(preview.MinSize())
+	text := preview.Layout.(*clampLayout).content(preview.Objects)
+
+	own := testing.AllocsPerRun(50, func() { text.MinSize() })
+	clamped := testing.AllocsPerRun(50, func() { preview.MinSize() })
+	if clamped > own+4 {
+		t.Fatalf("preview MinSize allocates %.0f, its text alone %.0f", clamped, own)
 	}
 }
