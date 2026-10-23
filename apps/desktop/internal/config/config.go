@@ -10,7 +10,7 @@ const (
 	EnvURL     = "FOLIO_URL"
 	EnvWebURL  = "FOLIO_WEB_URL"
 	EnvHome    = "FOLIO_DESKTOP_CONFIG_DIR"
-	DefaultURL = "http://127.0.0.1:8090"
+	DefaultURL = "https://folio.journ.app"
 	AppID      = "app.journ.folio.desktop"
 )
 
