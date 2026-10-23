@@ -9,6 +9,7 @@ import (
 	events "folio/verify-events"
 
 	"folio/desktop/internal/adapters/remote"
+	"folio/desktop/internal/adapters/skills"
 	"folio/desktop/internal/adapters/socket"
 	"folio/desktop/internal/adapters/storage"
 	"folio/desktop/internal/adapters/ui"
@@ -21,6 +22,12 @@ func main() {
 	cfg, err := config.Load()
 	if err != nil {
 		log.Fatal(err)
+	}
+
+	if dirs, err := config.LoadAgentDirs(); err != nil {
+		log.Printf("agent skills: %v", err)
+	} else if err := skills.Install(desktop.Skills(), dirs.Folio, dirs.Claude); err != nil {
+		log.Printf("agent skills: %v", err)
 	}
 
 	sessions := storage.NewSessionFile(cfg.SessionPath)

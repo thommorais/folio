@@ -1,0 +1,74 @@
+---
+name: folio-verify
+description: Verify a change with folio-verify. Use it before you say that work is done, when the user asks you to check, test, lint or type-check a change, or when you must know if a change breaks the build. folio-verify runs the checks that the repo declares and reports measured results.
+---
+
+# folio-verify
+
+`folio-verify` runs the checks of a repo and reports the results. Use it to verify a change. Do not run the checks yourself.
+
+## Rules
+
+1. Do not run lint, type, test or security commands yourself to verify a change. Run `folio-verify`.
+2. Run `folio-verify` before you tell the user that a change is complete.
+3. Report the results that `folio-verify` gives. Do not change them.
+4. A check with status `not_configured` did not run. Do not say that it passed.
+5. If the environment variable `FOLIO_VERIFY_INNER` is `1`, `folio-verify` started you. Do not run `folio-verify`.
+
+## Run it
+
+Run it from the root of the repo:
+
+```sh
+folio-verify --goal "<one line: what you changed>" --format json
+```
+
+Use these flags when necessary:
+
+| Flag | Use |
+| --- | --- |
+| `--goal "<text>"` | Give one line that tells what you changed. Always use it. |
+| `--format json` | Get the report as JSON. Use it when you read the report. |
+| `--changed-only` | Check only the changed files, where the tool of the repo accepts file paths. |
+| `--scope types,lint` | Run only these checks. The checks are `types`, `lint`, `test`, `ui` and `security`. |
+| `--skip test` | Do not run these checks. |
+| `--repo <path>` | Verify a repo that is not the current directory. |
+| `--timeout 20m` | Set the time limit for each check. The default is 10 minutes. |
+
+If the command is not found, tell the user that `folio-verify` is not installed. Do not run the checks in its place.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | No check failed. |
+| `1` | One or more checks failed. |
+| `2` | `folio-verify` could not run. Read the error and tell the user. |
+
+## Read the report
+
+The JSON report has these fields:
+
+- `measured.checks`: one item for each check. These are facts.
+  - `name`: the check, for example `lint`.
+  - `status`: `pass`, `fail`, `not_configured` or `skipped`.
+  - `command` and `source`: the command that ran, and the file that declares it.
+  - `exit_code`, `duration_ms`: the result of the command.
+  - `output`: the output of a failed check.
+  - `reason`: why a check is `skipped`.
+- `judgment`: text from a model that reads a failure. A judgment is not a fact. Use it to find the problem quickly, then read `output` to confirm.
+- `changed_files`: the files that the change touches.
+- `notes`: problems that occurred during the run.
+
+## After a failure
+
+1. Read `output` of each check with status `fail`.
+2. Repair the cause in the code.
+3. Run `folio-verify` again with the same flags.
+4. Do not tell the user that the work is complete until no check fails.
+
+If you cannot repair a failure, tell the user which check failed and give the important lines of `output`.
+
+## Configuration
+
+`folio-verify` finds the checks in `package.json` scripts, Makefile and justfile targets, and tool configuration files. A `.verify.yaml` file at the root of the repo overrides them. Change `.verify.yaml` only when the user tells you to.
