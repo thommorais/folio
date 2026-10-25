@@ -128,7 +128,7 @@ func NewPreview(markdown string, lines int, size fyne.ThemeSizeName) fyne.Canvas
 	}
 	rt := widget.NewRichText(segments...)
 	rt.Wrapping = fyne.TextWrapWord
-	return container.New(&clampLayout{lines: lines, size: size}, container.NewThemeOverride(container.NewClip(rt), flatPopupTheme{}))
+	return container.New(&clampLayout{lines: lines, size: size}, container.NewClip(container.New(&unpadded{}, rt)))
 }
 
 type clampLayout struct {
@@ -149,7 +149,7 @@ var (
 )
 
 func (l *clampLayout) lineHeight() (first, step float32) {
-	sizes := flatPopupTheme{}
+	sizes := fyne.CurrentApp().Settings().Theme()
 	key := lineKey{l.size, sizes.Size(l.size), sizes.Size(theme.SizeNameLineSpacing)}
 	linesMu.Lock()
 	defer linesMu.Unlock()
@@ -158,7 +158,7 @@ func (l *clampLayout) lineHeight() (first, step float32) {
 	}
 	probe := func(text string) float32 {
 		rt := widget.NewRichText(&widget.TextSegment{Text: text, Style: widget.RichTextStyle{SizeName: l.size, Inline: true}})
-		return container.NewThemeOverride(rt, flatPopupTheme{}).MinSize().Height
+		return container.New(&unpadded{}, rt).MinSize().Height
 	}
 	one := probe("M")
 	m := lineMetrics{one, probe("M\nM") - one}
@@ -167,8 +167,8 @@ func (l *clampLayout) lineHeight() (first, step float32) {
 }
 
 func (l *clampLayout) content(objects []fyne.CanvasObject) fyne.CanvasObject {
-	override := objects[0].(*container.ThemeOverride)
-	return override.Content.(*container.Clip).Content
+	unpad := objects[0].(*container.Clip).Content.(*fyne.Container)
+	return unpad.Objects[0]
 }
 
 func (l *clampLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {

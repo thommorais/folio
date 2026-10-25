@@ -9,11 +9,11 @@ import (
 
 type markdownRichText struct {
 	widget.RichText
-	style markdownTheme
+	size float32
 }
 
 func (t *markdownRichText) CreateRenderer() fyne.WidgetRenderer {
-	scale := t.style.size * 1.625 / fyne.MeasureText("M", t.style.size, fyne.TextStyle{}).Height
+	scale := t.size * 1.625 / fyne.MeasureText("M", t.size, fyne.TextStyle{}).Height
 	r := &markdownTextRenderer{WidgetRenderer: t.RichText.CreateRenderer(), text: t, lineHeightScale: scale}
 	r.styleObjects()
 	return r
@@ -47,18 +47,6 @@ func (r *markdownTextRenderer) Refresh() {
 
 func (r *markdownTextRenderer) styleObjects() {
 	for _, object := range r.Objects() {
-		if text, ok := object.(*canvas.Text); ok && !text.TextStyle.Monospace {
-			var font fyne.Resource
-			if r.text.style.serif {
-				font = FontSerif
-			} else if text.TextStyle.Bold {
-				font = theme.DefaultTheme().Font(text.TextStyle)
-			}
-			if font != nil && text.FontSource != font {
-				text.FontSource = font
-				text.Refresh()
-			}
-		}
 		if group, ok := object.(*fyne.Container); ok && len(group.Objects) == 2 {
 			background, hasBackground := group.Objects[0].(*canvas.Rectangle)
 			text, hasText := group.Objects[1].(*canvas.Text)
@@ -70,4 +58,17 @@ func (r *markdownTextRenderer) styleObjects() {
 			}
 		}
 	}
+}
+
+type unpadded struct{}
+
+func (unpadded) Layout(objects []fyne.CanvasObject, size fyne.Size) {
+	pad := theme.Size(theme.SizeNameInnerPadding)
+	objects[0].Move(fyne.NewPos(-pad, -pad))
+	objects[0].Resize(size.AddWidthHeight(2*pad, 2*pad))
+}
+
+func (unpadded) MinSize(objects []fyne.CanvasObject) fyne.Size {
+	pad := theme.Size(theme.SizeNameInnerPadding)
+	return objects[0].MinSize().SubtractWidthHeight(2*pad, 2*pad)
 }

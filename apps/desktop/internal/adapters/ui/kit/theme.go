@@ -116,7 +116,7 @@ func (t *Theme) Color(name fyne.ThemeColorName, variant fyne.ThemeVariant) color
 }
 
 func (t *Theme) Font(style fyne.TextStyle) fyne.Resource {
-	if style.Monospace || style.Symbol || style.Italic {
+	if style.Monospace || style.Symbol || style.Italic || style.Bold {
 		return theme.DefaultTheme().Font(style)
 	}
 	return FontSans

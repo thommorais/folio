@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/test"
 )
 
@@ -26,5 +27,13 @@ func TestMarkdownTableHeightCap(t *testing.T) {
 				t.Fatalf("height %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestMarkdownTableLayoutMinSizeDoesNotAllocate(t *testing.T) {
+	grid := container.New(&markdownTableLayout{columns: 2}, box(10, 10), box(20, 5), box(5, 5), box(8, 12))
+	grid.MinSize()
+	if allocs := testing.AllocsPerRun(50, func() { grid.MinSize() }); allocs != 0 {
+		t.Fatalf("MinSize allocates %.0f times", allocs)
 	}
 }

@@ -32,19 +32,18 @@ func markdownTable(table *widget.TableSegment) fyne.CanvasObject {
 			for _, segment := range segments {
 				switch segment := segment.(type) {
 				case *widget.TextSegment:
-					segment.Style.SizeName = theme.SizeNameText
+					segment.Style.SizeName = SizeNameTextSmall
 					if column < len(table.Alignments) {
 						segment.Style.Alignment = table.Alignments[column]
 					}
 				case *widget.HyperlinkSegment:
-					segment.SizeName = theme.SizeNameText
+					segment.SizeName = SizeNameTextSmall
 					if column < len(table.Alignments) {
 						segment.Alignment = table.Alignments[column]
 					}
 				}
 			}
-			text := markdownText(segments, markdownTheme{size: SizeTextSmall})
-			text.(*container.ThemeOverride).Content.(*markdownRichText).Wrapping = fyne.TextWrapOff
+			text := markdownText(segments, SizeTextSmall, fyne.TextWrapOff)
 			cells = append(cells, NewSurface(theme.ColorNameBackground, Inset(Symmetric(SpaceSmall, SpaceMedium-SpaceXSmall), text)))
 		}
 	}
@@ -76,17 +75,29 @@ func (l *markdownTableCap) Layout(objects []fyne.CanvasObject, size fyne.Size) {
 	objects[0].Resize(size)
 }
 
-type markdownTableLayout struct{ columns int }
+type markdownTableLayout struct {
+	columns         int
+	widths, heights []float32
+}
 
 func (l *markdownTableLayout) measure(objects []fyne.CanvasObject) ([]float32, []float32) {
-	widths := make([]float32, l.columns)
-	heights := make([]float32, (len(objects)+l.columns-1)/l.columns)
+	l.widths = zeroed(l.widths, l.columns)
+	l.heights = zeroed(l.heights, (len(objects)+l.columns-1)/l.columns)
 	for i, object := range objects {
 		size := object.MinSize()
-		widths[i%l.columns] = max(widths[i%l.columns], size.Width)
-		heights[i/l.columns] = max(heights[i/l.columns], size.Height)
+		l.widths[i%l.columns] = max(l.widths[i%l.columns], size.Width)
+		l.heights[i/l.columns] = max(l.heights[i/l.columns], size.Height)
 	}
-	return widths, heights
+	return l.widths, l.heights
+}
+
+func zeroed(values []float32, n int) []float32 {
+	if cap(values) < n {
+		return make([]float32, n)
+	}
+	values = values[:n]
+	clear(values)
+	return values
 }
 func (l *markdownTableLayout) MinSize(objects []fyne.CanvasObject) fyne.Size {
 	widths, heights := l.measure(objects)
