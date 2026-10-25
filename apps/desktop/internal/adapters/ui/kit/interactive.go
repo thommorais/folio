@@ -279,7 +279,7 @@ func (r *dashedBoxRenderer) Layout(size fyne.Size) {
 }
 
 func (r *dashedBoxRenderer) MinSize() fyne.Size {
-	return r.box.Content.MinSize().Add(fyne.NewSize(SpaceMedium*2, SpaceLarge*2))
+	return r.box.Content.MinSize().AddWidthHeight(SpaceMedium*2, SpaceLarge*2)
 }
 
 func (r *dashedBoxRenderer) Refresh() {

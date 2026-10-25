@@ -76,7 +76,7 @@ func (r *cardRenderer) Layout(size fyne.Size) {
 
 func (r *cardRenderer) MinSize() fyne.Size {
 	pad := r.card.Padding * 2
-	return r.card.Content.MinSize().Add(fyne.NewSize(pad, pad))
+	return r.card.Content.MinSize().AddWidthHeight(pad, pad)
 }
 
 func (r *cardRenderer) Refresh() {

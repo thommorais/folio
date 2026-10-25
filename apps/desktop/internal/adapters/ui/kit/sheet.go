@@ -161,6 +161,7 @@ type solidRenderer struct {
 	fill    fyne.ThemeColorName
 	stroke  fyne.ThemeColorName
 	content fyne.CanvasObject
+	objects []fyne.CanvasObject
 }
 
 func (r *solidRenderer) Layout(size fyne.Size) {
@@ -194,10 +195,13 @@ func (r *solidRenderer) Refresh() {
 }
 
 func (r *solidRenderer) Objects() []fyne.CanvasObject {
-	if r.content != nil {
-		return []fyne.CanvasObject{r.rect, r.content}
+	if r.objects == nil {
+		r.objects = []fyne.CanvasObject{r.rect}
+		if r.content != nil {
+			r.objects = append(r.objects, r.content)
+		}
 	}
-	return []fyne.CanvasObject{r.rect}
+	return r.objects
 }
 
 func (r *solidRenderer) Destroy() {}

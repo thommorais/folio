@@ -6,6 +6,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/layout"
+	"fyne.io/fyne/v2/test"
 )
 
 func box(w, h float32) *canvas.Rectangle {
@@ -118,5 +119,43 @@ func TestFillRowGivesRemainderToOneChild(t *testing.T) {
 	row.Resize(fyne.NewSize(200, 10))
 	if b.Size().Width != 200-10-30-8 || c.Position() != fyne.NewPos(170, 2) {
 		t.Fatalf("b=%v c@%v", b.Size(), c.Position())
+	}
+}
+
+type countedBox struct {
+	*canvas.Rectangle
+	calls int
+}
+
+func (c *countedBox) MinSize() fyne.Size {
+	c.calls++
+	return c.Rectangle.MinSize()
+}
+
+func TestNestedLayoutsMeasureEachChildOnce(t *testing.T) {
+	leaf := &countedBox{Rectangle: box(10, 10)}
+	tree := fyne.CanvasObject(leaf)
+	for range 6 {
+		tree = Column(4, Row(4, Inset(Uniform(2), tree)))
+	}
+	tree.MinSize()
+	if leaf.calls != 1 {
+		t.Fatalf("leaf measured %d times for one MinSize", leaf.calls)
+	}
+}
+
+func TestLayoutMinSizeDoesNotAllocate(t *testing.T) {
+	tree := fyne.CanvasObject(box(10, 10))
+	tree = Column(4, Row(4, Inset(Uniform(2), Fixed(0, 20, MaxWidth(100, tree))), box(5, 5)))
+	if allocs := testing.AllocsPerRun(50, func() { tree.MinSize() }); allocs != 0 {
+		t.Fatalf("MinSize allocates %.0f times", allocs)
+	}
+}
+
+func TestSurfaceObjectsDoNotAllocate(t *testing.T) {
+	newTestApp(t)
+	renderer := test.WidgetRenderer(NewSurface(ColorCard, box(10, 10)))
+	if allocs := testing.AllocsPerRun(50, func() { renderer.Objects() }); allocs != 0 {
+		t.Fatalf("Objects allocates %.0f times", allocs)
 	}
 }

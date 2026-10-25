@@ -49,7 +49,7 @@ func (l *columnsLayout) MinSize(objects []fyne.CanvasObject) fyne.Size {
 		m := o.MinSize()
 		s = fyne.NewSize(s.Width+m.Width, max(s.Height, m.Height))
 	}
-	return s.Add(fyne.NewSize(l.gap*float32(max(0, len(objects)-1)), 0))
+	return s.AddWidthHeight(l.gap*float32(max(0, len(objects)-1)), 0)
 }
 
 func SectionHeader(label string, count int, showCount bool) fyne.CanvasObject {

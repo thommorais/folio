@@ -59,14 +59,22 @@ func visible(objects []fyne.CanvasObject) []fyne.CanvasObject {
 }
 
 func (l *stackLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
-	shown := visible(objects)
-	if len(shown) == 0 {
+	shown := 0
+	for _, o := range objects {
+		if o.Visible() {
+			shown++
+		}
+	}
+	if shown == 0 {
 		return
 	}
 
-	fixed := l.gap * float32(len(shown)-1)
+	fixed := l.gap * float32(shown-1)
 	spacers := 0
-	for _, o := range shown {
+	for _, o := range objects {
+		if !o.Visible() {
+			continue
+		}
 		if l.expands(o) {
 			spacers++
 			continue
@@ -80,7 +88,10 @@ func (l *stackLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
 	}
 
 	offset := float32(0)
-	for _, o := range shown {
+	for _, o := range objects {
+		if !o.Visible() {
+			continue
+		}
 		length := l.main(o.MinSize())
 		if l.expands(o) {
 			length = extra
@@ -97,14 +108,19 @@ func (l *stackLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
 }
 
 func (l *stackLayout) MinSize(objects []fyne.CanvasObject) fyne.Size {
-	shown := visible(objects)
 	var mainSize, crossSize float32
-	for i, o := range shown {
-		if i > 0 {
+	shown := 0
+	for _, o := range objects {
+		if !o.Visible() {
+			continue
+		}
+		if shown > 0 {
 			mainSize += l.gap
 		}
-		mainSize += l.main(o.MinSize())
-		crossSize = max(crossSize, l.cross(o.MinSize()))
+		shown++
+		m := o.MinSize()
+		mainSize += l.main(m)
+		crossSize = max(crossSize, l.cross(m))
 	}
 	if l.vertical {
 		return fyne.NewSize(crossSize, mainSize)
@@ -139,9 +155,10 @@ func (l *insetLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
 func (l *insetLayout) MinSize(objects []fyne.CanvasObject) fyne.Size {
 	var s fyne.Size
 	for _, o := range objects {
-		s = s.Max(o.MinSize())
+		m := o.MinSize()
+		s = fyne.NewSize(max(s.Width, m.Width), max(s.Height, m.Height))
 	}
-	return s.Add(fyne.NewSize(l.insets.Left+l.insets.Right, l.insets.Top+l.insets.Bottom))
+	return s.AddWidthHeight(l.insets.Left+l.insets.Right, l.insets.Top+l.insets.Bottom)
 }
 
 type fixedLayout struct {
@@ -162,7 +179,8 @@ func (l *fixedLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
 func (l *fixedLayout) MinSize(objects []fyne.CanvasObject) fyne.Size {
 	var s fyne.Size
 	for _, o := range objects {
-		s = s.Max(o.MinSize())
+		m := o.MinSize()
+		s = fyne.NewSize(max(s.Width, m.Width), max(s.Height, m.Height))
 	}
 	if l.width > 0 {
 		s.Width = l.width
@@ -190,7 +208,8 @@ func (l *maxWidthLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
 func (l *maxWidthLayout) MinSize(objects []fyne.CanvasObject) fyne.Size {
 	var s fyne.Size
 	for _, o := range objects {
-		s = s.Max(o.MinSize())
+		m := o.MinSize()
+		s = fyne.NewSize(max(s.Width, m.Width), max(s.Height, m.Height))
 	}
 	return s
 }
@@ -234,17 +253,22 @@ func (l *gridLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
 }
 
 func (l *gridLayout) MinSize(objects []fyne.CanvasObject) fyne.Size {
-	rows := l.rows(visible(objects))
-	var width, height float32
-	for i, row := range rows {
-		if i > 0 {
-			height += l.gap
+	var width, height, line float32
+	shown := 0
+	for _, o := range objects {
+		if !o.Visible() {
+			continue
 		}
-		height += rowHeight(row)
-		for _, o := range row {
-			width = max(width, o.MinSize().Width)
+		if shown > 0 && shown%l.columns == 0 {
+			height += line + l.gap
+			line = 0
 		}
+		shown++
+		m := o.MinSize()
+		width = max(width, m.Width)
+		line = max(line, m.Height)
 	}
+	height += line
 	return fyne.NewSize(width*float32(l.columns)+l.gap*float32(l.columns-1), height)
 }
 
@@ -272,14 +296,19 @@ func (l *wrapLayout) place(objects []fyne.CanvasObject, width float32, apply boo
 			left += m.Width + l.gap
 		}
 	}
-	for _, o := range visible(objects) {
+	for _, o := range objects {
+		if !o.Visible() {
+			continue
+		}
 		m := o.MinSize()
 		if x > 0 && x+m.Width > width {
 			placeRow()
 			x, y, line = 0, y+line+l.gap, 0
 			row = row[:0]
 		}
-		row = append(row, o)
+		if apply {
+			row = append(row, o)
+		}
 		x += m.Width + l.gap
 		line = max(line, m.Height)
 	}
@@ -294,7 +323,10 @@ func (l *wrapLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
 
 func (l *wrapLayout) MinSize(objects []fyne.CanvasObject) fyne.Size {
 	var widest, total float32
-	for _, o := range visible(objects) {
+	for _, o := range objects {
+		if !o.Visible() {
+			continue
+		}
 		w := o.MinSize().Width
 		widest = max(widest, w)
 		total += w + l.gap
