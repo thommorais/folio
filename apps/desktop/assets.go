@@ -3,19 +3,23 @@ package desktop
 import (
 	"embed"
 	"io/fs"
-
-	"fyne.io/fyne/v2"
 )
 
 //go:embed icon.png
-var iconPNG []byte
-
-var Icon = fyne.NewStaticResource("icon.png", iconPNG)
+var Icon []byte
 
 //go:embed skills
 var skills embed.FS
 
+//go:embed all:frontend/dist
+var frontend embed.FS
+
 func Skills() fs.FS {
 	sub, _ := fs.Sub(skills, "skills")
+	return sub
+}
+
+func Frontend() fs.FS {
+	sub, _ := fs.Sub(frontend, "frontend/dist")
 	return sub
 }

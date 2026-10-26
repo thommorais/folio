@@ -16,6 +16,7 @@ reimplementing the rules.
 | `packages/folio-domain` | Client domain types, ports and pure helpers (TS). |
 | `packages/folio-ui` | Client adapters, hooks, components, pages and routes (React), shared by web and desktop. |
 | `apps/base` | PocketBase backend serving `/api/folio`. |
+| `apps/desktop` | Wails v3 desktop app: `folio-ui` in a webview, with Go for the verify socket and skill install. |
 | `apps/site` | Next.js web app. |
 | `apps/docs` | API contracts. |
 
@@ -31,9 +32,11 @@ mounts the API at `/api/folio`. Create the first superuser at
 `http://127.0.0.1:8090/_/`, then register users through PocketBase's own auth
 endpoints.
 
-Run the desktop app with `pnpm desktop:dev`. `FOLIO_URL` selects the backend
-(default `http://127.0.0.1:8090`). If the web app has a different origin, set
-`FOLIO_WEB_URL` so copied share links open there; it defaults to `FOLIO_URL`.
+Run the desktop app with `pnpm desktop:dev`. It serves the frontend from Vite
+and talks to `http://127.0.0.1:8090` unless `VITE_API_URL` says otherwise.
+`make build` in `apps/desktop` bundles a release build, which reads
+`VITE_API_URL` and `VITE_WEB_URL` from `apps/desktop/frontend/.env.production`.
+`VITE_WEB_URL` is the origin that copied share links open in.
 
 ```bash
 cd packages/folio-core && go test ./...
