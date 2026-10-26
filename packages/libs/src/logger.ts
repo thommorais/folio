@@ -13,9 +13,8 @@ type Logger = {
 // Whether this is a production build has to read correctly from both places
 // the package is consumed: Vite replaces import.meta.env in the app bundles,
 // and leaves it undefined under plain Node (scripts, tests), where NODE_ENV is
-// the convention. Reading only NODE_ENV, as the copy in @thom/ui does, means
-// the check quietly fails open in the browser and every log ships to
-// production.
+// the convention. Reading only NODE_ENV would make the check quietly fail open
+// in the browser, and every log would ship to production.
 type NodeGlobal = { readonly process?: { readonly env?: Record<string, string | undefined> } }
 
 const isProduction = (): boolean => {
