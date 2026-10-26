@@ -1,7 +1,7 @@
 import { Topographic } from '@journ/reckoner/topographic'
 import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
-import { Button } from '@thom/ui/button'
-import { Input } from '@thom/ui/input'
+import { Button } from '@thom/folio-ui/components/ui/button'
+import { Input } from '@journ/bloom/input'
 import { useSession, useSignIn } from '@thom/folio-ui/app/use-session'
 import { useTheme } from '@thom/folio-ui/app/use-theme'
 import type { AuthError } from '@thom/folio-domain/core/ports/auth'
@@ -97,7 +97,7 @@ const Login = () => {
 
 						{error && <p className='text-destructive text-sm'>{error}</p>}
 
-						<Button type='submit' loading={isSubmitting} fullWidth className='h-10'>
+						<Button type='submit' pending={isSubmitting} className='h-10 w-full'>
 							Continue
 						</Button>
 					</form>

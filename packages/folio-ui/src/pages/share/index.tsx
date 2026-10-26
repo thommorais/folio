@@ -1,8 +1,8 @@
 import { useParams } from '@tanstack/react-router'
 import { cn } from '@thom/libs/cn'
-import { Badge } from '@thom/ui/badge'
+import { Badge } from '@thom/folio-ui/components/ui/badge'
 import { Tag } from '@thom/folio-ui/components/issue/tag'
-import { Heading } from '@thom/ui/heading'
+import { Heading } from '@thom/folio-ui/components/ui/heading'
 import { useShared } from '@thom/folio-ui/app/use-shared'
 import { Markdown } from '@thom/folio-ui/components/markdown'
 import {

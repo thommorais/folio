@@ -1,9 +1,4 @@
-import {
-	DropdownMenu,
-	DropdownMenuCheckboxItem,
-	DropdownMenuContent,
-	DropdownMenuTrigger,
-} from '@thom/ui/dropdown-menu'
+import { DropdownMenu } from '@thom/folio-ui/components/ui/dropdown-menu'
 import type { Sort, SortDirection } from '@thom/folio-domain/core/ports/sort'
 import { SortIcon } from './icons'
 import { nextSort } from './next-sort'
@@ -19,8 +14,8 @@ type Props<TField extends string> = {
 }
 
 const SortMenu = <TField extends string>({ fields, labels, sort, onChange, defaultLabel }: Props<TField>) => (
-	<DropdownMenu>
-		<DropdownMenuTrigger asChild>
+	<DropdownMenu.Root>
+		<DropdownMenu.Trigger asChild>
 			<button
 				type='button'
 				aria-label='Sort'
@@ -31,11 +26,11 @@ const SortMenu = <TField extends string>({ fields, labels, sort, onChange, defau
 					{sort ? `${labels[sort.field]} ${ARROW[sort.direction]}` : defaultLabel}
 				</span>
 			</button>
-		</DropdownMenuTrigger>
+		</DropdownMenu.Trigger>
 
-		<DropdownMenuContent className='w-[180px]' align='end' sideOffset={6}>
+		<DropdownMenu.Content className='w-[180px]' align='end' sideOffset={6}>
 			{fields.map(field => (
-				<DropdownMenuCheckboxItem
+				<DropdownMenu.CheckboxItem
 					key={field}
 					checked={sort?.field === field}
 					onCheckedChange={() => {
@@ -49,21 +44,21 @@ const SortMenu = <TField extends string>({ fields, labels, sort, onChange, defau
 						<span>{labels[field]}</span>
 						{sort?.field === field && <span className='text-dim'>{ARROW[sort.direction]}</span>}
 					</span>
-				</DropdownMenuCheckboxItem>
+				</DropdownMenu.CheckboxItem>
 			))}
 
 			{sort !== undefined && (
-				<DropdownMenuCheckboxItem
+				<DropdownMenu.CheckboxItem
 					checked={false}
 					onCheckedChange={() => {
 						onChange(undefined)
 					}}
 				>
 					<span className='text-dim'>Reset to {defaultLabel.toLowerCase()}</span>
-				</DropdownMenuCheckboxItem>
+				</DropdownMenu.CheckboxItem>
 			)}
-		</DropdownMenuContent>
-	</DropdownMenu>
+		</DropdownMenu.Content>
+	</DropdownMenu.Root>
 )
 
 export { SortMenu }

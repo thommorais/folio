@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { Badge } from '@thom/ui/badge'
+import { Badge } from '@thom/folio-ui/components/ui/badge'
 import { useMemo } from 'react'
 import { useIssues } from '@thom/folio-ui/app/use-issues'
 import { IssueLine } from '@thom/folio-ui/components/issue/issue-line'

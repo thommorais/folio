@@ -1,5 +1,5 @@
 import { Link, useParams } from '@tanstack/react-router'
-import { Badge } from '@thom/ui/badge'
+import { Badge } from '@thom/folio-ui/components/ui/badge'
 import { Tag } from '@thom/folio-ui/components/issue/tag'
 import { MarkdownPreview } from '@thom/folio-ui/components/markdown/preview'
 import { StaggerItem } from '@thom/folio-ui/components/motion/stagger'

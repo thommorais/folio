@@ -1,4 +1,4 @@
-import { Button } from '@thom/ui/button'
+import { Button } from '@thom/folio-ui/components/ui/button'
 import {
 	isExploring,
 	pendingActions,
@@ -129,7 +129,7 @@ const Discussion = ({ question, staged, sent, draft, locked, onDraft, onStage }:
 			{!locked && (
 				<div className='space-y-2'>
 					<Field value={draft} disabled={false} placeholder={`Dig deeper on ${question.id}`} onChange={onDraft} />
-					<Button size='sm' variant='outline' disabled={!draft.trim()} onClick={stage}>
+					<Button size='sm' tone='outline' disabled={!draft.trim()} onClick={stage}>
 						Add to discussion
 					</Button>
 				</div>

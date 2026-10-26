@@ -1,4 +1,4 @@
-import { Button } from '@thom/ui/button'
+import { Button } from '@thom/folio-ui/components/ui/button'
 import { Markdown } from '@thom/folio-ui/components/markdown'
 import {
 	isExploring,
@@ -159,7 +159,7 @@ const QuestionCard = ({ question, staged, sent, draft, locked, onDraft, onStage,
 						</span>
 						<Button
 							size='sm'
-							variant='outline'
+							tone='outline'
 							disabled={locked}
 							onClick={() =>
 								onStage(map => stageAnswer(map, question.id, { kind: 'text', text: question.rec.text ?? '' }))
@@ -228,7 +228,7 @@ const QuestionCard = ({ question, staged, sent, draft, locked, onDraft, onStage,
 						}
 						onChange={onDraft}
 					/>
-					<Button size='sm' variant='outline' disabled={!draft.trim()} onClick={stageText}>
+					<Button size='sm' tone='outline' disabled={!draft.trim()} onClick={stageText}>
 						Stage answer
 					</Button>
 				</div>
@@ -238,7 +238,7 @@ const QuestionCard = ({ question, staged, sent, draft, locked, onDraft, onStage,
 				{open ? (
 					<Button
 						size='sm'
-						variant='outline'
+						tone='outline'
 						disabled={locked}
 						aria-pressed={staged?.defer === true}
 						onClick={() =>
@@ -250,7 +250,7 @@ const QuestionCard = ({ question, staged, sent, draft, locked, onDraft, onStage,
 				) : (
 					<Button
 						size='sm'
-						variant='outline'
+						tone='outline'
 						disabled={locked}
 						aria-pressed={staged?.reopen === true}
 						onClick={() =>
@@ -264,7 +264,7 @@ const QuestionCard = ({ question, staged, sent, draft, locked, onDraft, onStage,
 				{hasOptions && (
 					<Button
 						size='sm'
-						variant='ghost'
+						tone='ghost'
 						disabled={locked || exploring}
 						aria-pressed={staged?.explore === true}
 						onClick={() =>

@@ -1,4 +1,4 @@
-import { Badge } from '@thom/ui/badge'
+import { Badge } from '@thom/folio-ui/components/ui/badge'
 import { Link2 } from 'lucide-react'
 
 const ExternalRef = ({ value }: { readonly value: string }) => (

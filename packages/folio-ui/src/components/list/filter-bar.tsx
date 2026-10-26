@@ -1,15 +1,5 @@
 import { cn } from '@thom/libs/cn'
-import {
-	DropdownMenu,
-	DropdownMenuCheckboxItem,
-	DropdownMenuContent,
-	DropdownMenuGroup,
-	DropdownMenuPortal,
-	DropdownMenuSub,
-	DropdownMenuSubContent,
-	DropdownMenuSubTrigger,
-	DropdownMenuTrigger,
-} from '@thom/ui/dropdown-menu'
+import { DropdownMenu } from '@thom/folio-ui/components/ui/dropdown-menu'
 import { useRef, useState } from 'react'
 import { ClearIcon, FilterIcon, SearchIcon } from './icons'
 import { useTypeToSearch } from './type-to-search'
@@ -27,18 +17,16 @@ const FILTER_KEY = {
 } as const
 
 const FilterMenuItem = ({ label, children }: { readonly label: string; readonly children: React.ReactNode }) => (
-	<DropdownMenuGroup>
-		<DropdownMenuSub>
-			<DropdownMenuSubTrigger>
+	<DropdownMenu.Group>
+		<DropdownMenu.Sub>
+			<DropdownMenu.SubTrigger>
 				<span>{label}</span>
-			</DropdownMenuSubTrigger>
-			<DropdownMenuPortal>
-				<DropdownMenuSubContent sideOffset={14} alignOffset={-4} className='p-0'>
-					{children}
-				</DropdownMenuSubContent>
-			</DropdownMenuPortal>
-		</DropdownMenuSub>
-	</DropdownMenuGroup>
+			</DropdownMenu.SubTrigger>
+			<DropdownMenu.SubContent sideOffset={14} alignOffset={-4} className='p-0'>
+				{children}
+			</DropdownMenu.SubContent>
+		</DropdownMenu.Sub>
+	</DropdownMenu.Group>
 )
 
 const FilterCheckboxItem = ({
@@ -50,7 +38,7 @@ const FilterCheckboxItem = ({
 	readonly checked: boolean
 	readonly onCheckedChange: () => void
 }) => (
-	<DropdownMenuCheckboxItem
+	<DropdownMenu.CheckboxItem
 		checked={checked}
 		onCheckedChange={onCheckedChange}
 		// Selecting closes the menu by default, which would end a multi-select
@@ -60,7 +48,7 @@ const FilterCheckboxItem = ({
 		}}
 	>
 		{label}
-	</DropdownMenuCheckboxItem>
+	</DropdownMenu.CheckboxItem>
 )
 
 const Chip = ({ label, onRemove }: { readonly label: string; readonly onRemove: () => void }) => (
@@ -117,7 +105,7 @@ const FilterBar = ({ placeholder, term, onSearch, chips, children, trailing }: P
 	useTypeToSearch(input, text => setDraft(current => current + text))
 
 	return (
-		<DropdownMenu>
+		<DropdownMenu.Root>
 			<div className='flex flex-wrap items-center gap-2'>
 				<form
 					className='relative w-full sm:w-auto'
@@ -148,7 +136,7 @@ const FilterBar = ({ placeholder, term, onSearch, chips, children, trailing }: P
 					/>
 
 					{children !== undefined && (
-						<DropdownMenuTrigger asChild>
+						<DropdownMenu.Trigger asChild>
 							<button
 								type='button'
 								aria-label='Filters'
@@ -159,7 +147,7 @@ const FilterBar = ({ placeholder, term, onSearch, chips, children, trailing }: P
 							>
 								<FilterIcon />
 							</button>
-						</DropdownMenuTrigger>
+						</DropdownMenu.Trigger>
 					)}
 				</form>
 
@@ -171,11 +159,11 @@ const FilterBar = ({ placeholder, term, onSearch, chips, children, trailing }: P
 			</div>
 
 			{children !== undefined && (
-				<DropdownMenuContent className='w-[220px]' align='end' sideOffset={19} alignOffset={-11} side='bottom'>
+				<DropdownMenu.Content className='w-[220px]' align='end' sideOffset={19} alignOffset={-11} side='bottom'>
 					{children}
-				</DropdownMenuContent>
+				</DropdownMenu.Content>
 			)}
-		</DropdownMenu>
+		</DropdownMenu.Root>
 	)
 }
 

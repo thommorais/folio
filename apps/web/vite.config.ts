@@ -142,12 +142,6 @@ export default defineConfig({
 			},
 			workbox: {
 				globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
-				// A 2.24 MB rapier chunk arrives transitively through @thom/ui and no
-				// source file imports it. Precaching it would cost every install that
-				// much for code the app never runs, so it is left to the network.
-				// Raising maximumFileSizeToCacheInBytes instead would ship it to
-				// everyone; dropping the dependency is a separate change.
-				globIgnores: ['**/rapier-*.js'],
 				// The SPA falls back to index.html, which would swallow a missing
 				// API route and answer it with the app shell instead of a 404.
 				navigateFallbackDenylist: [/^\/api/, /^\/_/],

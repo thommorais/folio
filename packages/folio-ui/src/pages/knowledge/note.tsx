@@ -1,6 +1,6 @@
 import { Link, useParams } from '@tanstack/react-router'
 import { Tag } from '@thom/folio-ui/components/issue/tag'
-import { Heading } from '@thom/ui/heading'
+import { Heading } from '@thom/folio-ui/components/ui/heading'
 import { Status } from '@thom/folio-domain/lib/async-status'
 import { Markdown } from '@thom/folio-ui/components/markdown'
 import { RecordGone } from '@thom/folio-ui/components/record/record-gone'

@@ -1,4 +1,4 @@
-import { toast } from '@thom/ui/toast'
+import { Toast } from '@journ/bloom/toast'
 import { registerServiceWorker } from './register-sw'
 import { useEffect } from 'react'
 
@@ -7,7 +7,7 @@ import { useEffect } from 'react'
 const ReloadPrompt = () => {
 	useEffect(() => {
 		registerServiceWorker(({ update }) => {
-			toast('A new version is ready.', {
+			Toast.show('A new version is ready.', {
 				duration: Number.POSITIVE_INFINITY,
 				action: {
 					label: 'Reload',

@@ -1,6 +1,6 @@
 import { Check, Copy } from 'lucide-react'
-import { Button } from '@thom/ui/button'
-import { toast } from '@thom/ui/toast'
+import { Button } from '@thom/folio-ui/components/ui/button'
+import { Toast } from '@journ/bloom/toast'
 import { useCopy } from '@thom/folio-ui/app/use-copy'
 
 const CopyId = ({ id }: { readonly id: string }) => {
@@ -8,10 +8,10 @@ const CopyId = ({ id }: { readonly id: string }) => {
 
 	return (
 		<Button
-			variant='outline'
+			tone='outline'
 			size='sm'
 			onClick={() => {
-				copy(id).catch(() => toast.error('Could not copy the ID.'))
+				copy(id).catch(() => Toast.show.error('Could not copy the ID.'))
 			}}
 		>
 			{copied ? <Check data-slot='icon' /> : <Copy data-slot='icon' />}

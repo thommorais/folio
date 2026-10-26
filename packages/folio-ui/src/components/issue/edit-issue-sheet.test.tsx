@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EditIssueSheet } from './edit-issue-sheet'
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
-vi.mock('@thom/ui/toast', () => ({ toast }))
+vi.mock('@journ/bloom/toast', () => ({ Toast: { show: toast } }))
 
 afterEach(() => {
 	cleanup()

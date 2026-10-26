@@ -1,10 +1,26 @@
 @import 'tailwindcss';
+@import '@journ/bloom/tokens.css';
 
 @source '..';
-@source '../../node_modules/@thom/ui/**/*.{tsx,ts,js,jsx}';
+@source '../../node_modules/@journ/bloom/dist';
 
-/* v4 binds dark: to prefers-color-scheme by default, which ignores the toggle. */
+/* v4 and bloom both bind dark: to prefers-color-scheme, which ignores the toggle. */
 @custom-variant dark (&:where(.dark, .dark *));
+
+/* Bloom's roles take the midday values below, so its components match the rest of the app. */
+@theme {
+	--color-bloom-canvas: hsl(0 0% 100%);
+	--color-bloom-canvas-dark: hsl(0 0% 5%);
+	--color-bloom-surface: hsl(0 0% 100%);
+	--color-bloom-surface-dark: hsl(0 0% 5%);
+	--color-bloom-foreground: hsl(0 0% 7%);
+	--color-bloom-foreground-dark: hsl(0 0% 98%);
+	--color-bloom-line: hsl(45 5% 85%);
+	--color-bloom-line-dark: hsl(0 0% 11%);
+	--color-bloom-coral: hsl(0 84.2% 60.2%);
+
+	--font-bloom-display: var(--font-sans);
+}
 
 /* Ported from midday, which declares these as HSL triples in a v3 JS config. */
 @theme {
@@ -44,6 +60,7 @@
 	--font-serif: 'Hedvig Letters Serif', ui-serif, Georgia, serif;
 
 	--radius: 0.5rem;
+
 
 	--ease-fluid: cubic-bezier(0.3, 0, 0, 1);
 	--ease-snappy: cubic-bezier(0.2, 0, 0, 1);
@@ -146,12 +163,12 @@
 	from {
 		opacity: 0;
 		translate: -50% -45%;
-		scale: 1.05;
+		scale: 1.05
 	}
 	to {
 		opacity: 1;
 		translate: -50% -50%;
-		scale: 1;
+		scale: 1
 	}
 }
 
@@ -159,12 +176,12 @@
 	from {
 		opacity: 1;
 		translate: -50% -50%;
-		scale: 1;
+			scale: 1
 	}
 	to {
 		opacity: 0;
 		translate: -50% -55%;
-		scale: 1.05;
+		scale: 1.05
 	}
 }
 

@@ -1,5 +1,5 @@
 import { createFileRoute, Link, redirect } from '@tanstack/react-router'
-import { Card, CardDescription, CardHeader, CardTitle } from '@thom/ui/card'
+import { Card } from '@journ/bloom/card'
 import { StaggerItem } from '@thom/folio-ui/components/motion/stagger'
 import { useClients } from '@thom/folio-ui/app/use-clients'
 import { useDomains } from '@thom/folio-ui/app/use-domains'
@@ -36,21 +36,19 @@ const Clients = () => {
 						return (
 							<StaggerItem key={client.id} index={index}>
 								<Link to='/$client' params={{ client: client.slug }} className='block'>
-									<Card interactive>
-										<CardHeader>
-											<CardTitle>{client.name}</CardTitle>
+									<Card.Root className='hover:bg-accent/40 gap-1.5 transition-colors'>
+										<Card.Title className='mb-2 leading-none'>{client.name}</Card.Title>
 
-											<CardDescription>{client.descr || 'No description.'}</CardDescription>
+										<Card.Description>{client.descr || 'No description.'}</Card.Description>
 
-											<div className='text-dimmer flex items-center gap-2 pt-2 text-xs'>
-												<span>{client.slug}</span>
-												<span>&middot;</span>
-												<span>
-													{count} {count === 1 ? 'domain' : 'domains'}
-												</span>
-											</div>
-										</CardHeader>
-									</Card>
+										<div className='text-dimmer flex items-center gap-2 pt-2 text-xs'>
+											<span>{client.slug}</span>
+											<span>&middot;</span>
+											<span>
+												{count} {count === 1 ? 'domain' : 'domains'}
+											</span>
+										</div>
+									</Card.Root>
 								</Link>
 							</StaggerItem>
 						)

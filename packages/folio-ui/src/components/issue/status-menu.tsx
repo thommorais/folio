@@ -1,8 +1,8 @@
 import { Check, ChevronDown } from 'lucide-react'
 import { useState } from 'react'
-import { Button } from '@thom/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@thom/ui/dropdown-menu'
-import { toast } from '@thom/ui/toast'
+import { Button } from '@thom/folio-ui/components/ui/button'
+import { DropdownMenu } from '@journ/bloom/dropdown-menu'
+import { Toast } from '@journ/bloom/toast'
 import { useSetIssueStatus } from '@thom/folio-ui/app/use-set-issue-status'
 import { StatusIcon } from '@thom/folio-ui/components/issue/status-icon'
 import { ISSUE_STATUS, type Issue, type IssueStatus } from '@thom/folio-domain/core/domain/issue'
@@ -44,7 +44,7 @@ const StatusMenu = ({ issue, openDecisions }: Props) => {
 		setSaving(false)
 
 		if (!result.success) {
-			toast.error(result.error.message)
+			Toast.show.error(result.error.message)
 			return
 		}
 
@@ -53,18 +53,18 @@ const StatusMenu = ({ issue, openDecisions }: Props) => {
 	}
 
 	return (
-		<DropdownMenu open={open} onOpenChange={onOpenChange}>
-			<DropdownMenuTrigger asChild>
-				<Button variant='ghost' size='sm' className='text-dim -ml-2 gap-1.5' aria-label='Change status'>
+		<DropdownMenu.Root open={open} onOpenChange={onOpenChange}>
+			<DropdownMenu.Trigger asChild>
+				<Button tone='ghost' size='sm' className='text-dim -ml-2 gap-1.5' aria-label='Change status'>
 					{label}
 					<ChevronDown data-slot='icon' />
 				</Button>
-			</DropdownMenuTrigger>
+			</DropdownMenu.Trigger>
 
-			<DropdownMenuContent align='start'>
+			<DropdownMenu.Content align='start'>
 				{pending === undefined ? (
 					choices.map(choice => (
-						<DropdownMenuItem
+						<DropdownMenu.Item
 							key={choice.status}
 							className='gap-2'
 							disabled={choice.disabled !== undefined}
@@ -83,23 +83,23 @@ const StatusMenu = ({ issue, openDecisions }: Props) => {
 								)}
 							</span>
 							{choice.current && <Check className='ml-auto size-4' />}
-						</DropdownMenuItem>
+						</DropdownMenu.Item>
 					))
 				) : (
 					<div className='space-y-2 p-2'>
 						<p className='text-sm'>Cancel this issue? It cannot be reopened.</p>
 						<div className='flex justify-end gap-2'>
-							<Button variant='ghost' size='sm' disabled={saving} onClick={() => setPending(undefined)}>
+							<Button tone='ghost' size='sm' disabled={saving} onClick={() => setPending(undefined)}>
 								Keep
 							</Button>
-							<Button variant='destructive' size='sm' loading={saving} onClick={() => void apply(pending)}>
+							<Button tone='coral' size='sm' pending={saving} onClick={() => void apply(pending)}>
 								Cancel issue
 							</Button>
 						</div>
 					</div>
 				)}
-			</DropdownMenuContent>
-		</DropdownMenu>
+			</DropdownMenu.Content>
+		</DropdownMenu.Root>
 	)
 }
 

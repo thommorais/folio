@@ -1,5 +1,5 @@
 import { Link, useParams } from '@tanstack/react-router'
-import { Heading } from '@thom/ui/heading'
+import { Heading } from '@thom/folio-ui/components/ui/heading'
 import { useEntryById } from '@thom/folio-ui/app/use-entry'
 import { useIssueById } from '@thom/folio-ui/app/use-issue'
 import { usePlan } from '@thom/folio-ui/app/use-plan'

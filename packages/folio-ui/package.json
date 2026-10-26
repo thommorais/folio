@@ -14,13 +14,15 @@
 		"test:run": "vitest run"
 	},
 	"dependencies": {
+		"@journ/bloom": "0.3.2",
+		"@journ/nude": "0.3.2",
 		"@journ/reckoner": "^0.2.4",
 		"@number-flow/react": "^0.6.2",
+		"@radix-ui/react-dropdown-menu": "2.1.25",
 		"@tanstack/react-router": "^1.170.32",
 		"@thom/folio-domain": "workspace:*",
 		"@thom/libs": "workspace:*",
 		"@thom/pb": "workspace:*",
-		"@thom/ui": "workspace:*",
 		"lucide-react": "^0.501.0",
 		"motion": "^12.37.0",
 		"nuqs": "^2.9.2",
@@ -31,6 +33,10 @@
 		"shiki": "^4.4.3",
 		"zod": "^4.3.6",
 		"zustand": "catalog:"
+	},
+	"peerDependencies": {
+		"react": "catalog:",
+		"react-dom": "catalog:"
 	},
 	"devDependencies": {
 		"@testing-library/react": "^16.3.3",
@@ -45,9 +51,5 @@
 		"typescript": "catalog:",
 		"vite": "catalog:",
 		"vitest": "catalog:"
-	},
-	"peerDependencies": {
-		"react": "catalog:",
-		"react-dom": "catalog:"
 	}
 }

@@ -1,7 +1,7 @@
 import { Check, Copy } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
-import { Button } from '@thom/ui/button'
-import { toast } from '@thom/ui/toast'
+import { Button } from '@thom/folio-ui/components/ui/button'
+import { Toast } from '@journ/bloom/toast'
 import { useCopy } from '@thom/folio-ui/app/use-copy'
 import { useEntries } from '@thom/folio-ui/app/use-entries'
 import { useIssues } from '@thom/folio-ui/app/use-issues'
@@ -25,11 +25,11 @@ const CopyResume = ({ command }: { readonly command: string }) => {
 
 	return (
 		<Button
-			variant='outline'
+			tone='outline'
 			size='sm'
 			aria-label={`Copy ${command}`}
 			onClick={() => {
-				copy(command).catch(() => toast.error('Could not copy the command.'))
+				copy(command).catch(() => Toast.show.error('Could not copy the command.'))
 			}}
 		>
 			{copied ? <Check data-slot='icon' /> : <Copy data-slot='icon' />}

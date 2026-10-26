@@ -1,4 +1,4 @@
-import { CommandDialog, CommandDialogContent, CommandDialogTitle } from '@thom/ui/command'
+import { CommandPalette } from '@journ/bloom/command-palette'
 import { useSearchStore } from '@thom/folio-ui/app/search-store'
 import { useHotkeys } from 'react-hotkeys-hook'
 import { Search } from './search'
@@ -10,18 +10,19 @@ const SearchModal = () => {
 	useHotkeys('meta+k', () => setOpen(), { enableOnFormTags: true })
 
 	return (
-		<CommandDialog open={isOpen} onOpenChange={setOpen}>
-			<CommandDialogContent className='m-0 h-130 w-[96dvw] max-w-full border-none bg-transparent p-0 md:max-w-185'>
-				<CommandDialogTitle className='sr-only'>Search</CommandDialogTitle>
-
+		<CommandPalette.Root open={isOpen} onOpenChange={setOpen} shortcut=''>
+			<CommandPalette.Content
+				title='Search'
+				className='m-0 h-130 w-[96dvw] max-w-full border-none bg-transparent p-0 md:max-w-185'
+			>
 				{isOpen && (
 					<>
 						<Search />
 						<SearchFooter />
 					</>
 				)}
-			</CommandDialogContent>
-		</CommandDialog>
+			</CommandPalette.Content>
+		</CommandPalette.Root>
 	)
 }
 

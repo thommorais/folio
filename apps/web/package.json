@@ -17,10 +17,10 @@
 		"clean": "rm -rf dist node_modules"
 	},
 	"dependencies": {
+		"@journ/bloom": "0.3.2",
 		"@tanstack/react-router": "^1.170.32",
 		"@thom/folio-domain": "workspace:*",
 		"@thom/folio-ui": "workspace:*",
-		"@thom/ui": "workspace:*",
 		"comlink": "^4.4.2",
 		"intlayer": "^8.9.8",
 		"react": "catalog:",

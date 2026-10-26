@@ -1,4 +1,4 @@
-import { Badge } from '@thom/ui/badge'
+import { Badge } from '@thom/folio-ui/components/ui/badge'
 import type { Member, Role } from '@thom/folio-domain/core/domain/domain'
 
 const roleColor: Record<Role, 'active' | 'neutral' | 'muted'> = {

@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { IssueMenu } from './issue-menu'
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
-vi.mock('@thom/ui/toast', () => ({ toast }))
+vi.mock('@journ/bloom/toast', () => ({ Toast: { show: toast } }))
 
 afterEach(() => {
 	cleanup()

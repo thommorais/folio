@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Navigate, useParams } from '@tanstack/react-router'
-import { Badge } from '@thom/ui/badge'
-import { Card, CardDescription, CardHeader, CardTitle } from '@thom/ui/card'
+import { Badge } from '@thom/folio-ui/components/ui/badge'
+import { Card } from '@journ/bloom/card'
 import { StaggerItem } from '@thom/folio-ui/components/motion/stagger'
 import { useDomain } from '@thom/folio-ui/app/use-domain'
 import { RecordGone } from '@thom/folio-ui/components/record/record-gone'
@@ -59,20 +59,18 @@ const DomainPage = () => {
 					{state.projects.map((project, index) => (
 						<StaggerItem key={project.id} index={index}>
 							<Link to='/$client/$domain/$slug' params={{ client, domain: slug, slug: project.slug }} className='block'>
-								<Card interactive>
-									<CardHeader>
-										<div className='flex items-start justify-between gap-4'>
-											<CardTitle>{project.name}</CardTitle>
-											{project.archived && <Badge color='muted'>Archived</Badge>}
-										</div>
+								<Card.Root className='hover:bg-accent/40 gap-1.5 transition-colors'>
+									<div className='flex items-start justify-between gap-4'>
+										<Card.Title className='mb-2 leading-none'>{project.name}</Card.Title>
+										{project.archived && <Badge color='muted'>Archived</Badge>}
+									</div>
 
-										<CardDescription>{project.descr || 'No description.'}</CardDescription>
+									<Card.Description>{project.descr || 'No description.'}</Card.Description>
 
-										<div className='text-dimmer flex items-center gap-2 pt-2 text-xs'>
-											<span>{project.slug}</span>
-										</div>
-									</CardHeader>
-								</Card>
+									<div className='text-dimmer flex items-center gap-2 pt-2 text-xs'>
+										<span>{project.slug}</span>
+									</div>
+								</Card.Root>
 							</Link>
 						</StaggerItem>
 					))}

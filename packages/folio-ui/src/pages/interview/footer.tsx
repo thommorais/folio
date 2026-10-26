@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button } from '@thom/ui/button'
+import { Button } from '@thom/folio-ui/components/ui/button'
 import { summarize, type StagedMap } from '@thom/folio-domain/core/domain/interview'
 
 type Props = {
@@ -40,7 +40,7 @@ const Footer = (props: Props) => {
 						<span className='text-dim text-sm'>Close the interview after this Send?</span>
 						<Button
 							size='sm'
-							loading={sending}
+							pending={sending}
 							disabled={!canSend}
 							onClick={() => {
 								setConfirming(false)
@@ -49,7 +49,7 @@ const Footer = (props: Props) => {
 						>
 							Finish
 						</Button>
-						<Button size='sm' variant='ghost' onClick={() => setConfirming(false)}>
+						<Button size='sm' tone='ghost' onClick={() => setConfirming(false)}>
 							Cancel
 						</Button>
 					</>
@@ -57,14 +57,14 @@ const Footer = (props: Props) => {
 					<>
 						<Button
 							size='sm'
-							variant='outline'
+							tone='outline'
 							disabled={!canFinish}
 							title={canFinish ? undefined : 'Answer or defer every open question first'}
 							onClick={() => setConfirming(true)}
 						>
 							Finish
 						</Button>
-						<Button size='sm' loading={sending} disabled={!canSend || count === 0} onClick={() => onSend(false)}>
+						<Button size='sm' pending={sending} disabled={!canSend || count === 0} onClick={() => onSend(false)}>
 							{count > 0 ? `Send ${count}` : 'Send'}
 						</Button>
 					</>

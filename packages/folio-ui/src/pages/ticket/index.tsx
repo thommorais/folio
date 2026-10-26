@@ -1,7 +1,7 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router'
-import { Badge } from '@thom/ui/badge'
-import { Button } from '@thom/ui/button'
-import { Heading } from '@thom/ui/heading'
+import { Badge } from '@thom/folio-ui/components/ui/badge'
+import { Button } from '@thom/folio-ui/components/ui/button'
+import { Heading } from '@thom/folio-ui/components/ui/heading'
 import { clearTicketArt, showTicketArt } from '@thom/folio-ui/app/ticket-art'
 import { useIssue } from '@thom/folio-ui/app/use-issue'
 import { useIssues } from '@thom/folio-ui/app/use-issues'
@@ -198,7 +198,7 @@ const TicketHeader = memo(function TicketHeader({
 				<StatusMenu issue={ticket} openDecisions={openDecisions} />
 				{canResolve && (
 					<>
-						<Button variant='outline' size='sm' onClick={() => setResolving(true)}>
+						<Button tone='outline' size='sm' onClick={() => setResolving(true)}>
 							Record the answer
 						</Button>
 						<ResolveSheet issue={ticket} open={resolving} onOpenChange={setResolving} />

@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { Badge } from '@thom/ui/badge'
+import { Badge } from '@thom/folio-ui/components/ui/badge'
 import { useIssues } from '@thom/folio-ui/app/use-issues'
 import { openBlockers } from '@thom/folio-domain/core/domain/blocked'
 import { partitionChildren } from '@thom/folio-domain/core/domain/frontier'

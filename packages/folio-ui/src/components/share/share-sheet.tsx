@@ -1,9 +1,9 @@
 import { Check, Copy, Link2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Button } from '@thom/ui/button'
-import { Input } from '@thom/ui/input'
-import { Sheet, SheetContent, SheetHeader } from '@thom/ui/sheet'
-import { toast } from '@thom/ui/toast'
+import { Button } from '@thom/folio-ui/components/ui/button'
+import { Input } from '@journ/bloom/input'
+import { Sheet } from '@thom/folio-ui/components/ui/sheet'
+import { Toast } from '@journ/bloom/toast'
 import { useShareLinks } from '@thom/folio-ui/app/use-share-links'
 import {
 	SHARE_LABEL_MAX,
@@ -42,11 +42,11 @@ const CopyButton = ({ token }: { readonly token: string }) => {
 
 	return (
 		<Button
-			variant='ghost'
+			tone='ghost'
 			size='sm'
 			onClick={async () => {
 				if (await copyLink(token)) setCopied(true)
-				else toast.error('Could not copy the link.')
+				else Toast.show.error('Could not copy the link.')
 			}}
 		>
 			{copied ? <Check data-slot='icon' /> : <Copy data-slot='icon' />}
@@ -76,13 +76,13 @@ const LinkRow = ({ link, onRevoke }: RowProps) => {
 
 			{confirming ? (
 				<>
-					<Button variant='ghost' size='sm' onClick={() => setConfirming(false)}>
+					<Button tone='ghost' size='sm' onClick={() => setConfirming(false)}>
 						Keep
 					</Button>
 					<Button
-						variant='destructive'
+						tone='coral'
 						size='sm'
-						loading={revoking}
+						pending={revoking}
 						onClick={async () => {
 							setRevoking(true)
 							await onRevoke()
@@ -96,7 +96,7 @@ const LinkRow = ({ link, onRevoke }: RowProps) => {
 			) : (
 				<>
 					<CopyButton token={link.token} />
-					<Button variant='ghost' size='sm' onClick={() => setConfirming(true)}>
+					<Button tone='ghost' size='sm' onClick={() => setConfirming(true)}>
 						Revoke
 					</Button>
 				</>
@@ -129,18 +129,18 @@ const SharePanel = ({ target }: { readonly target: ShareTarget }) => {
 		}
 
 		setLabel('')
-		if (await copyLink(result.value.token)) toast.success('Link created and copied.')
-		else toast.success('Link created.')
+		if (await copyLink(result.value.token)) Toast.show.success('Link created and copied.')
+		else Toast.show.success('Link created.')
 	}
 
 	return (
 		<div className='flex h-full flex-col gap-6'>
-			<SheetHeader>
+			<Sheet.Header>
 				<h2 className='font-serif text-lg'>Share</h2>
 				<p className='text-dim text-sm'>
 					Anyone with a link can read this {what} without signing in, until you revoke it.
 				</p>
-			</SheetHeader>
+			</Sheet.Header>
 
 			<form onSubmit={onSubmit} className='flex gap-2'>
 				<Input
@@ -153,7 +153,7 @@ const SharePanel = ({ target }: { readonly target: ShareTarget }) => {
 					required
 					aria-invalid={error ? true : undefined}
 				/>
-				<Button type='submit' loading={creating} disabled={label.trim() === ''} className='shrink-0'>
+				<Button type='submit' pending={creating} disabled={label.trim() === ''} className='shrink-0'>
 					Create link
 				</Button>
 			</form>
@@ -172,8 +172,8 @@ const SharePanel = ({ target }: { readonly target: ShareTarget }) => {
 								link={link}
 								onRevoke={async () => {
 									const result = await revoke(link.id)
-									if (result.success) toast.success(`Revoked the link for ${link.label}.`)
-									else toast.error(result.error.message)
+									if (result.success) Toast.show.success(`Revoked the link for ${link.label}.`)
+									else Toast.show.error(result.error.message)
 								}}
 							/>
 						))}
@@ -191,9 +191,9 @@ type ControlledProps = {
 }
 
 const ShareSheetPanel = ({ target, open, onOpenChange }: ControlledProps) => (
-	<Sheet open={open} onOpenChange={onOpenChange}>
-		<SheetContent title='Share'>{open && <SharePanel target={target} />}</SheetContent>
-	</Sheet>
+	<Sheet.Root open={open} onOpenChange={onOpenChange}>
+		<Sheet.Content title='Share'>{open && <SharePanel target={target} />}</Sheet.Content>
+	</Sheet.Root>
 )
 
 const ShareSheet = ({ target }: { readonly target: ShareTarget }) => {
@@ -201,7 +201,7 @@ const ShareSheet = ({ target }: { readonly target: ShareTarget }) => {
 
 	return (
 		<>
-			<Button variant='outline' size='sm' onClick={() => setOpen(true)}>
+			<Button tone='outline' size='sm' onClick={() => setOpen(true)}>
 				<Link2 data-slot='icon' />
 				Share
 			</Button>

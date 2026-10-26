@@ -1,5 +1,5 @@
 import { cn } from '@thom/libs/cn'
-import { Badge } from '@thom/ui/badge'
+import { Badge } from '@thom/folio-ui/components/ui/badge'
 import { tagTone } from './tag-tone'
 
 const Tag = ({ tag }: { readonly tag: string }) => (

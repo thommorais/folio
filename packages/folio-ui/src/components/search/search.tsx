@@ -12,7 +12,7 @@ import {
 import { motion, useReducedMotion } from 'motion/react'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@thom/ui/command'
+import { CommandPalette } from '@journ/bloom/command-palette'
 import { SEARCH_KIND, SEARCH_KINDS, type SearchHit, type SearchKind } from '@thom/folio-domain/core/ports/search'
 import { matchPlaces, PLACE_KIND, type Place } from '@thom/folio-domain/core/domain/places'
 import { useClients } from '@thom/folio-ui/app/use-clients'
@@ -235,16 +235,16 @@ const Search = () => {
 
 	let body: ReactNode = null
 	if (hits.length === 0 && places.length === 0 && debounced && !isFetching) {
-		body = <CommandEmpty>No results found for "{debounced}".</CommandEmpty>
+		body = <CommandPalette.Empty>No results found for "{debounced}".</CommandPalette.Empty>
 	}
 
 	return (
-		<Command
+		<CommandPalette.Frame
 			shouldFilter={false}
-			className='search-container bg-background border-border relative h-[495px] w-full overflow-hidden border p-0 backdrop-blur-lg dark:bg-[#0C0C0C]/99'
+			className='search-container bg-background border-border relative h-[495px] w-full gap-0 overflow-hidden border p-0 backdrop-blur-lg dark:bg-[#0C0C0C]/99'
 		>
 			<div
-				className='border-border relative border-b'
+				className='border-border relative border-b [&_[data-slot=combobox-input]]:border-0 [&_[data-slot=combobox-input]]:outline-none'
 				onPaste={event => {
 					const path = pastedPath(event.clipboardData.getData('text'), window.location.origin)
 					if (path === undefined) return
@@ -254,12 +254,12 @@ const Search = () => {
 					void navigate({ href: path })
 				}}
 			>
-				<CommandInput
+				<CommandPalette.Input
 					autoFocus
 					placeholder='Type a command or search...'
 					value={term}
 					onValueChange={setTerm}
-					className='h-[55px] px-4 py-0'
+					className='h-[55px] px-4 py-0 focus-visible:shadow-none'
 				/>
 
 				{isFetching && (
@@ -270,13 +270,13 @@ const Search = () => {
 			</div>
 
 			<div className='global-search-list px-2' ref={wrapper}>
-				<CommandList ref={list} className='scrollbar-hide'>
+				<CommandPalette.List ref={list} className='scrollbar-hide max-h-[350px] overflow-x-hidden'>
 					{body}
 
 					{matchingShortcuts.length > 0 && (
-						<CommandGroup heading={groupLabels.shortcut}>
+						<CommandPalette.Group heading={groupLabels.shortcut}>
 							{matchingShortcuts.map(shortcut => (
-								<CommandItem
+								<CommandPalette.Item
 									key={shortcut.id}
 									value={shortcut.id}
 									onSelect={shortcut.action}
@@ -286,15 +286,15 @@ const Search = () => {
 										<SearchIcon className='text-dim size-4 shrink-0' />
 										{shortcut.title}
 									</div>
-								</CommandItem>
+								</CommandPalette.Item>
 							))}
-						</CommandGroup>
+						</CommandPalette.Group>
 					)}
 
 					{placeGroups.map(group => (
-						<CommandGroup key={group.kind} heading={groupLabels[group.kind]}>
+						<CommandPalette.Group key={group.kind} heading={groupLabels[group.kind]}>
 							{group.places.map(place => (
-								<CommandItem
+								<CommandPalette.Item
 									key={`${place.kind}-${place.id}`}
 									value={`${place.kind}-${place.id}`}
 									onSelect={() => {
@@ -303,15 +303,15 @@ const Search = () => {
 									className='group/item flex cursor-pointer flex-col items-start gap-1 py-2 text-sm'
 								>
 									<PlaceRow place={place} />
-								</CommandItem>
+								</CommandPalette.Item>
 							))}
-						</CommandGroup>
+						</CommandPalette.Group>
 					))}
 
 					{grouped.map(([kind, items]) => (
-						<CommandGroup key={kind} heading={groupLabels[kind]}>
+						<CommandPalette.Group key={kind} heading={groupLabels[kind]}>
 							{items.map((hit, index) => (
-								<CommandItem
+								<CommandPalette.Item
 									key={`${hit.kind}-${hit.id}`}
 									value={`${hit.kind}-${hit.id}`}
 									onSelect={() => {
@@ -320,13 +320,13 @@ const Search = () => {
 									className='group/item flex cursor-pointer flex-col items-start gap-1 py-2 text-sm'
 								>
 									<HitRow hit={hit} index={index} />
-								</CommandItem>
+								</CommandPalette.Item>
 							))}
-						</CommandGroup>
+						</CommandPalette.Group>
 					))}
-				</CommandList>
+				</CommandPalette.List>
 			</div>
-		</Command>
+		</CommandPalette.Frame>
 	)
 }
 

@@ -1,5 +1,5 @@
 import { useParams } from '@tanstack/react-router'
-import { DropdownMenuItem } from '@thom/ui/dropdown-menu'
+import { DropdownMenu } from '@journ/bloom/dropdown-menu'
 import { useIssues } from '@thom/folio-ui/app/use-issues'
 import {
 	chipPerValue,
@@ -115,7 +115,7 @@ const PlanFilters = () => {
 			<FilterMenuItem label='Ticket'>
 				<div className='max-h-75 overflow-y-auto'>
 					{tickets.status === Status.Ready && tickets.issues.length === 0 && (
-						<DropdownMenuItem disabled>No tickets found</DropdownMenuItem>
+						<DropdownMenu.Item disabled>No tickets found</DropdownMenu.Item>
 					)}
 					{tickets.status === Status.Ready &&
 						tickets.issues.map(ticket => (

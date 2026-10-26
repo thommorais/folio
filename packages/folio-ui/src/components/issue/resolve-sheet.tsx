@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Button } from '@thom/ui/button'
-import { Input } from '@thom/ui/input'
-import { Sheet, SheetContent, SheetHeader } from '@thom/ui/sheet'
-import { toast } from '@thom/ui/toast'
+import { Button } from '@thom/folio-ui/components/ui/button'
+import { Input } from '@journ/bloom/input'
+import { Sheet } from '@thom/folio-ui/components/ui/sheet'
+import { Toast } from '@journ/bloom/toast'
 import { useResolveIssue } from '@thom/folio-ui/app/use-resolve-issue'
 import { controlClasses, FieldLabel, Hint } from '@thom/folio-ui/components/issue/form-fields'
 import type { Issue } from '@thom/folio-domain/core/domain/issue'
@@ -33,7 +33,7 @@ const ResolveForm = ({ issue, onResolved }: FormProps) => {
 			return
 		}
 
-		toast.success(status === 'done' ? 'Answer recorded.' : 'Ruled out.')
+		Toast.show.success(status === 'done' ? 'Answer recorded.' : 'Ruled out.')
 		onResolved()
 	}
 
@@ -45,9 +45,9 @@ const ResolveForm = ({ issue, onResolved }: FormProps) => {
 			}}
 			className='flex h-full flex-col gap-8'
 		>
-			<SheetHeader>
+			<Sheet.Header>
 				<h2 className='font-serif text-lg'>Record the answer</h2>
-			</SheetHeader>
+			</Sheet.Header>
 
 			<div className='min-h-0 flex-1 space-y-8 overflow-y-auto'>
 				<div className='space-y-2'>
@@ -83,17 +83,17 @@ const ResolveForm = ({ issue, onResolved }: FormProps) => {
 			<div className='space-y-2'>
 				<Button
 					type='submit'
-					fullWidth
-					loading={saving === 'done'}
+					className='w-full'
+					pending={saving === 'done'}
 					disabled={answer.trim() === '' || saving !== undefined}
 				>
 					Resolve
 				</Button>
 				<Button
 					type='button'
-					variant='ghost'
-					fullWidth
-					loading={saving === 'cancelled'}
+					tone='ghost'
+					className='w-full'
+					pending={saving === 'cancelled'}
 					disabled={answer.trim() === '' || saving !== undefined}
 					onClick={() => void submit('cancelled')}
 				>
@@ -112,11 +112,11 @@ type Props = {
 }
 
 const ResolveSheet = ({ issue, open, onOpenChange }: Props) => (
-	<Sheet open={open} onOpenChange={onOpenChange}>
-		<SheetContent title='Resolve'>
+	<Sheet.Root open={open} onOpenChange={onOpenChange}>
+		<Sheet.Content title='Resolve'>
 			{open && <ResolveForm issue={issue} onResolved={() => onOpenChange(false)} />}
-		</SheetContent>
-	</Sheet>
+		</Sheet.Content>
+	</Sheet.Root>
 )
 
 export { ResolveSheet }

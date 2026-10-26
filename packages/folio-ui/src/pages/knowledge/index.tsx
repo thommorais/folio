@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { Heading } from '@thom/ui/heading'
+import { Heading } from '@thom/folio-ui/components/ui/heading'
 import { useKnowledgeList } from '@thom/folio-ui/app/use-knowledge'
 import { Tags } from '@thom/folio-ui/components/issue/tag'
 import { FilterBar } from '@thom/folio-ui/components/list/filter-bar'

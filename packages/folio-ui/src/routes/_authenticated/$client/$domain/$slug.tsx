@@ -30,7 +30,7 @@ const ProjectLayout = () => {
 	return (
 		<>
 			<ComplexityRepresentation />
-			<div className='relative z-10 space-y-6'>
+			<div className='relative isolate space-y-6'>
 				<ProjectNavWrapper />
 				<Outlet />
 			</div>

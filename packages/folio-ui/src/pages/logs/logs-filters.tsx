@@ -1,5 +1,5 @@
 import { useParams } from '@tanstack/react-router'
-import { DropdownMenuItem } from '@thom/ui/dropdown-menu'
+import { DropdownMenu } from '@journ/bloom/dropdown-menu'
 import { useIssues } from '@thom/folio-ui/app/use-issues'
 import { usePlans } from '@thom/folio-ui/app/use-plans'
 import {
@@ -69,7 +69,7 @@ const LogsFilters = () => {
 			<FilterMenuItem label='Ticket'>
 				<div className='max-h-75 overflow-y-auto'>
 					{tickets.status === Status.Ready && tickets.issues.length === 0 && (
-						<DropdownMenuItem disabled>No tickets found</DropdownMenuItem>
+						<DropdownMenu.Item disabled>No tickets found</DropdownMenu.Item>
 					)}
 					{tickets.status === Status.Ready &&
 						tickets.issues.map(ticket => (
@@ -88,7 +88,7 @@ const LogsFilters = () => {
 			<FilterMenuItem label='Plan'>
 				<div className='max-h-75 overflow-y-auto'>
 					{plans.status === Status.Ready && plans.plans.length === 0 && (
-						<DropdownMenuItem disabled>No plans found</DropdownMenuItem>
+						<DropdownMenu.Item disabled>No plans found</DropdownMenu.Item>
 					)}
 					{plans.status === Status.Ready &&
 						plans.plans.map(plan => (

@@ -1,6 +1,6 @@
 import { createRootRouteWithContext, type ErrorComponentProps, Outlet, useRouter } from '@tanstack/react-router'
-import { Button } from '@thom/ui/button'
-import { Toaster } from '@thom/ui/toast'
+import { Button } from '@thom/folio-ui/components/ui/button'
+import { Toast } from '@journ/bloom/toast'
 import { ContainerProvider } from '@thom/folio-ui/app/container'
 import { NuqsAdapter } from 'nuqs/adapters/tanstack-router'
 import type { RouterContext } from '@thom/folio-ui/routing/router-context'
@@ -12,7 +12,7 @@ const RootComponent = () => {
 		<ContainerProvider container={container}>
 			<NuqsAdapter>
 				<Outlet />
-				<Toaster />
+				<Toast.Provider position='bottom-right' />
 			</NuqsAdapter>
 		</ContainerProvider>
 	)
@@ -28,7 +28,7 @@ const ErrorComponent = ({ error }: ErrorComponentProps) => {
 				<p className='text-dim text-sm'>{error instanceof Error ? error.message : 'Unknown error'}</p>
 			</div>
 
-			<Button variant='outline' onClick={() => router.invalidate()}>
+			<Button tone='outline' onClick={() => router.invalidate()}>
 				Try again
 			</Button>
 		</main>
