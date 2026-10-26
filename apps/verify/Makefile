@@ -10,12 +10,12 @@ build:
 	$(GO) build -ldflags="$(LDFLAGS)" -o $(BIN_DIR)/$(BINARY) $(SRC)
 
 check:
-	gofmt -l ./cmd ./internal
+	gofmt -l ./cmd ./internal ./plugin
 	$(GO) vet ./...
 	$(GO) test ./...
 
 format:
-	gofmt -w ./cmd ./internal
+	gofmt -w ./cmd ./internal ./plugin
 
 test:
 	$(GO) test ./...

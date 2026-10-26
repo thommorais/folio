@@ -9,20 +9,12 @@ import (
 	events "folio/verify-events"
 
 	"folio/desktop/internal/adapters/bridge"
-	"folio/desktop/internal/adapters/skills"
 	"folio/desktop/internal/adapters/socket"
 	"folio/desktop/internal/app"
-	"folio/desktop/internal/config"
 	"folio/desktop/internal/ports"
 )
 
 func main() {
-	if dirs, err := config.LoadAgentDirs(); err != nil {
-		log.Printf("agent skills: %v", err)
-	} else if err := skills.Install(desktop.Skills(), dirs.Folio, dirs.Claude); err != nil {
-		log.Printf("agent skills: %v", err)
-	}
-
 	var runs ports.RunsUseCase
 	path, unavailable := events.SocketPath()
 	if unavailable == nil {

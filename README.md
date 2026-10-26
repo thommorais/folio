@@ -16,7 +16,8 @@ reimplementing the rules.
 | `packages/folio-domain` | Client domain types, ports and pure helpers (TS). |
 | `packages/folio-ui` | Client adapters, hooks, components, pages and routes (React), shared by web and desktop. |
 | `apps/base` | PocketBase backend serving `/api/folio`. |
-| `apps/desktop` | Wails v3 desktop app: `folio-ui` in a webview, with Go for the verify socket and skill install. |
+| `apps/desktop` | Wails v3 desktop app: `folio-ui` in a webview, with Go for the verify socket. |
+| `apps/verify` | `folio-verify`, which runs a repo's own checks for an agent, and its Claude Code plugin. |
 | `apps/site` | Next.js web app. |
 | `apps/docs` | API contracts. |
 
@@ -37,6 +38,12 @@ and talks to `http://127.0.0.1:8090` unless `VITE_API_URL` says otherwise.
 `make build` in `apps/desktop` bundles a release build, which reads
 `VITE_API_URL` and `VITE_WEB_URL` from `apps/desktop/frontend/.env.production`.
 `VITE_WEB_URL` is the origin that copied share links open in.
+
+Install `folio-verify` with `apps/verify/scripts/install.sh`. The Claude Code
+plugin in `apps/verify/plugin` gives agents the `folio-verify` skill and a
+session reminder to use it. Load it with
+`claude --plugin-dir apps/verify/plugin`, or add its absolute path to
+`CLAUDE_CODE_PLUGIN_DIRS`.
 
 ```bash
 cd packages/folio-core && go test ./...
