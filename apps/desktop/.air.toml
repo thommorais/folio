@@ -4,7 +4,7 @@ tmp_dir = "tmp"
 [build]
   cmd = "go build -o ./tmp/folio-desktop ./cmd/folio-desktop"
   bin = "./tmp/folio-desktop"
-  include_ext = ["go", "ttf", "svg", "png"]
+  include_ext = ["go"]
   exclude_dir = ["bin", "tmp", "frontend", "node_modules"]
   exclude_regex = ["_test\\.go$"]
   delay = 300
