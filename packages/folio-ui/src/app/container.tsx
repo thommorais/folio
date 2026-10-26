@@ -45,6 +45,7 @@ import type { ChangeSignal, Live, Signal } from '@thom/folio-domain/core/ports/l
 import type { PageVisibilityPort } from '@thom/folio-domain/core/ports/page-visibility'
 import type { PlanQuery, PlansPort } from '@thom/folio-domain/core/ports/plans'
 import type { ProjectFilter, ProjectsPort } from '@thom/folio-domain/core/ports/projects'
+import type { RunsPort } from '@thom/folio-domain/core/ports/runs'
 import type { SearchPort } from '@thom/folio-domain/core/ports/search'
 import type { ShareLinksPort } from '@thom/folio-domain/core/ports/share-links'
 import type { SharesPort } from '@thom/folio-domain/core/ports/shares'
@@ -75,6 +76,7 @@ type Container = {
 	readonly pageVisibility: PageVisibilityPort
 	readonly plans: PlansPort
 	readonly projects: ProjectsPort
+	readonly runs?: RunsPort
 	readonly search: SearchPort
 	readonly shareLinks: ShareLinksPort
 	readonly shares: SharesPort

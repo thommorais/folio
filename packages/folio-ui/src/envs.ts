@@ -54,6 +54,7 @@ const clientSchema = z.object({
 		.union([z.url(), z.literal('')])
 		.default('http://127.0.0.1:8090')
 		.transform(value => (value === '' ? '/' : value)),
+	PUBLIC_WEB_URL: z.union([z.url(), z.literal('')]).default(''),
 })
 
 // Don't touch
@@ -74,6 +75,7 @@ const processEnv: PROCESS_ENV = {
 	// Server-side env vars (unused in the SPA; kept for schema parity)
 	NODE_ENV: viteEnv.MODE as 'development' | 'test' | 'production',
 	PUBLIC_API_URL: viteEnv.VITE_API_URL,
+	PUBLIC_WEB_URL: viteEnv.VITE_WEB_URL,
 }
 
 const ENVS = createEnvs(parseEnvs(processEnv, clientSchema))

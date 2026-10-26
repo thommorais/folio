@@ -13,6 +13,7 @@ import {
 	type ShareTarget,
 } from '@thom/folio-domain/core/domain/share'
 import { Status } from '@thom/folio-domain/lib/async-status'
+import { webOrigin } from '@thom/folio-ui/routing/web-origin'
 
 const formatDate = (date: Date): string =>
 	date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
@@ -22,7 +23,7 @@ const formatVisit = (date: Date): string =>
 
 const copyLink = async (token: string): Promise<boolean> => {
 	try {
-		await navigator.clipboard.writeText(shareUrl(window.location.origin, token))
+		await navigator.clipboard.writeText(shareUrl(webOrigin(), token))
 		return true
 	} catch {
 		return false

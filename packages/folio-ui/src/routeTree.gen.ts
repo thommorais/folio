@@ -16,6 +16,8 @@ import { Route as AuthenticatedClientRouteImport } from './routes/_authenticated
 import { Route as ShareTokenRouteImport } from './routes/share/$token'
 import { Route as AuthenticatedClientIndexRouteImport } from './routes/_authenticated/$client/index'
 import { Route as AuthenticatedClientDomainRouteImport } from './routes/_authenticated/$client/$domain'
+import { Route as AuthenticatedChecksIndexRouteImport } from './routes/_authenticated/checks/index'
+import { Route as AuthenticatedChecksRunRouteImport } from './routes/_authenticated/checks/$run'
 import { Route as AuthenticatedKnowledgeIndexRouteImport } from './routes/_authenticated/knowledge/index'
 import { Route as AuthenticatedKnowledgeNoteRouteImport } from './routes/_authenticated/knowledge/$note'
 import { Route as AuthenticatedClientDomainIndexRouteImport } from './routes/_authenticated/$client/$domain/index'
@@ -68,6 +70,17 @@ const AuthenticatedClientDomainRoute =
     path: '/$domain',
     getParentRoute: () => AuthenticatedClientRoute,
   } as any)
+const AuthenticatedChecksIndexRoute =
+  AuthenticatedChecksIndexRouteImport.update({
+    id: '/checks/',
+    path: '/checks/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedChecksRunRoute = AuthenticatedChecksRunRouteImport.update({
+  id: '/checks/$run',
+  path: '/checks/$run',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedKnowledgeIndexRoute =
   AuthenticatedKnowledgeIndexRouteImport.update({
     id: '/knowledge/',
@@ -165,8 +178,10 @@ export interface FileRoutesByFullPath {
   '/$client': typeof AuthenticatedClientRouteWithChildren
   '/share/$token': typeof ShareTokenRoute
   '/$client/$domain': typeof AuthenticatedClientDomainRouteWithChildren
+  '/checks/$run': typeof AuthenticatedChecksRunRoute
   '/knowledge/$note': typeof AuthenticatedKnowledgeNoteRoute
   '/$client/': typeof AuthenticatedClientIndexRoute
+  '/checks/': typeof AuthenticatedChecksIndexRoute
   '/knowledge/': typeof AuthenticatedKnowledgeIndexRoute
   '/$client/$domain/$slug': typeof AuthenticatedClientDomainSlugRouteWithChildren
   '/$client/$domain/': typeof AuthenticatedClientDomainIndexRoute
@@ -186,8 +201,10 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/share/$token': typeof ShareTokenRoute
   '/': typeof AuthenticatedIndexRoute
+  '/checks/$run': typeof AuthenticatedChecksRunRoute
   '/knowledge/$note': typeof AuthenticatedKnowledgeNoteRoute
   '/$client': typeof AuthenticatedClientIndexRoute
+  '/checks': typeof AuthenticatedChecksIndexRoute
   '/knowledge': typeof AuthenticatedKnowledgeIndexRoute
   '/$client/$domain': typeof AuthenticatedClientDomainIndexRoute
   '/$client/$domain/$slug/work': typeof AuthenticatedClientDomainSlugWorkRoute
@@ -210,8 +227,10 @@ export interface FileRoutesById {
   '/share/$token': typeof ShareTokenRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/$client/$domain': typeof AuthenticatedClientDomainRouteWithChildren
+  '/_authenticated/checks/$run': typeof AuthenticatedChecksRunRoute
   '/_authenticated/knowledge/$note': typeof AuthenticatedKnowledgeNoteRoute
   '/_authenticated/$client/': typeof AuthenticatedClientIndexRoute
+  '/_authenticated/checks/': typeof AuthenticatedChecksIndexRoute
   '/_authenticated/knowledge/': typeof AuthenticatedKnowledgeIndexRoute
   '/_authenticated/$client/$domain/$slug': typeof AuthenticatedClientDomainSlugRouteWithChildren
   '/_authenticated/$client/$domain/': typeof AuthenticatedClientDomainIndexRoute
@@ -235,8 +254,10 @@ export interface FileRouteTypes {
     | '/$client'
     | '/share/$token'
     | '/$client/$domain'
+    | '/checks/$run'
     | '/knowledge/$note'
     | '/$client/'
+    | '/checks/'
     | '/knowledge/'
     | '/$client/$domain/$slug'
     | '/$client/$domain/'
@@ -256,8 +277,10 @@ export interface FileRouteTypes {
     | '/login'
     | '/share/$token'
     | '/'
+    | '/checks/$run'
     | '/knowledge/$note'
     | '/$client'
+    | '/checks'
     | '/knowledge'
     | '/$client/$domain'
     | '/$client/$domain/$slug/work'
@@ -279,8 +302,10 @@ export interface FileRouteTypes {
     | '/share/$token'
     | '/_authenticated/'
     | '/_authenticated/$client/$domain'
+    | '/_authenticated/checks/$run'
     | '/_authenticated/knowledge/$note'
     | '/_authenticated/$client/'
+    | '/_authenticated/checks/'
     | '/_authenticated/knowledge/'
     | '/_authenticated/$client/$domain/$slug'
     | '/_authenticated/$client/$domain/'
@@ -353,6 +378,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/$client/$domain'
       preLoaderRoute: typeof AuthenticatedClientDomainRouteImport
       parentRoute: typeof AuthenticatedClientRoute
+    }
+    '/_authenticated/checks/': {
+      id: '/_authenticated/checks/'
+      path: '/checks'
+      fullPath: '/checks/'
+      preLoaderRoute: typeof AuthenticatedChecksIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/checks/$run': {
+      id: '/_authenticated/checks/$run'
+      path: '/checks/$run'
+      fullPath: '/checks/$run'
+      preLoaderRoute: typeof AuthenticatedChecksRunRouteImport
+      parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/knowledge/': {
       id: '/_authenticated/knowledge/'
@@ -540,14 +579,18 @@ const AuthenticatedClientRouteWithChildren =
 interface AuthenticatedRouteChildren {
   AuthenticatedClientRoute: typeof AuthenticatedClientRouteWithChildren
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
+  AuthenticatedChecksRunRoute: typeof AuthenticatedChecksRunRoute
   AuthenticatedKnowledgeNoteRoute: typeof AuthenticatedKnowledgeNoteRoute
+  AuthenticatedChecksIndexRoute: typeof AuthenticatedChecksIndexRoute
   AuthenticatedKnowledgeIndexRoute: typeof AuthenticatedKnowledgeIndexRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedClientRoute: AuthenticatedClientRouteWithChildren,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
+  AuthenticatedChecksRunRoute: AuthenticatedChecksRunRoute,
   AuthenticatedKnowledgeNoteRoute: AuthenticatedKnowledgeNoteRoute,
+  AuthenticatedChecksIndexRoute: AuthenticatedChecksIndexRoute,
   AuthenticatedKnowledgeIndexRoute: AuthenticatedKnowledgeIndexRoute,
 }
 

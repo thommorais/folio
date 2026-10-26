@@ -22,6 +22,7 @@ import { useSearch } from '@thom/folio-ui/app/use-search'
 import { Status } from '@thom/folio-domain/lib/async-status'
 import { useSearchStore } from '@thom/folio-ui/app/search-store'
 import { pastedPath } from './pasted-path'
+import { webOrigin } from '@thom/folio-ui/routing/web-origin'
 
 type Shortcut = {
 	readonly id: string
@@ -246,7 +247,7 @@ const Search = () => {
 			<div
 				className='border-border relative border-b [&_[data-slot=combobox-input]]:border-0 [&_[data-slot=combobox-input]]:outline-none'
 				onPaste={event => {
-					const path = pastedPath(event.clipboardData.getData('text'), window.location.origin)
+					const path = pastedPath(event.clipboardData.getData('text'), webOrigin())
 					if (path === undefined) return
 
 					event.preventDefault()
