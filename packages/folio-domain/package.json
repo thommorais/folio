@@ -1,0 +1,28 @@
+{
+	"name": "@thom/folio-domain",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		"./*": "./src/*"
+	},
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"lint": "oxlint ./src",
+		"format": "oxfmt ./src",
+		"test": "vitest",
+		"test:run": "vitest run"
+	},
+	"dependencies": {
+		"@thom/pb": "workspace:*",
+		"zod": "^4.3.6"
+	},
+	"devDependencies": {
+		"@thom/typescript-config": "workspace:*",
+		"@total-typescript/ts-reset": "^0.6.1",
+		"happy-dom": "catalog:",
+		"typescript": "catalog:",
+		"vitest": "catalog:"
+	}
+}

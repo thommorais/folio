@@ -1,0 +1,66 @@
+import type { Sort, IssueSortField } from './sort'
+import type { Result } from '@thom/folio-domain/lib/result'
+import type { Issue, IssueKind, IssueStatus, Priority, Size } from '../domain/issue'
+import type { ChangeSignal } from './live'
+
+type IssueFilter = {
+	readonly id?: string
+	readonly sort?: Sort<IssueSortField>
+	readonly kind?: IssueKind
+	readonly parentId?: string
+	readonly roots?: boolean
+	readonly planId?: string
+	readonly status?: readonly IssueStatus[]
+	readonly priority?: Priority
+	readonly tags?: readonly string[]
+	readonly search?: string
+	readonly archived?: boolean
+	readonly limit?: number
+	readonly offset?: number
+}
+
+type IssueQuery = {
+	readonly project: string
+	readonly filter: IssueFilter
+}
+
+type IssueSignals = {
+	readonly issues: ChangeSignal<IssueQuery>
+	readonly links: ChangeSignal<{ readonly project: string }>
+}
+
+type CreateIssueInput = {
+	readonly kind: IssueKind
+	readonly title: string
+	readonly body?: string
+	readonly priority?: Priority
+	readonly size?: Size
+}
+
+type UpdateIssueInput = {
+	readonly title: string
+	readonly body: string
+	readonly priority: Priority
+	readonly size: Size | null
+}
+
+type ResolveIssueInput = {
+	readonly answer: string
+	readonly detail: string
+	readonly status: 'done' | 'cancelled'
+}
+
+type IssuesPort = {
+	readonly count: (project: string, filter?: IssueFilter) => Promise<Result<number>>
+	readonly list: (project: string, filter?: IssueFilter) => Promise<Result<ReadonlyArray<Issue>>>
+	readonly get: (project: string, slug: string) => Promise<Result<Issue>>
+	readonly getById: (project: string, id: string) => Promise<Result<Issue>>
+	readonly create: (project: string, input: CreateIssueInput) => Promise<Result<{ readonly slug: string }>>
+	readonly update: (id: string, input: UpdateIssueInput) => Promise<Result<void>>
+	readonly setStatus: (id: string, status: IssueStatus) => Promise<Result<void>>
+	readonly resolve: (projectId: string, id: string, input: ResolveIssueInput) => Promise<Result<void>>
+	readonly setArchived: (id: string, archived: boolean) => Promise<Result<void>>
+	readonly remove: (id: string) => Promise<Result<void>>
+}
+
+export type { CreateIssueInput, IssueFilter, IssueQuery, IssueSignals, IssuesPort, ResolveIssueInput, UpdateIssueInput }

@@ -61,8 +61,8 @@ export default defineConfig({
 	},
 	plugins: [
 		tanstackRouter({
-			routesDirectory: './src/routes',
-			generatedRouteTree: './src/routeTree.gen.ts',
+			routesDirectory: '../../packages/folio-ui/src/routes',
+			generatedRouteTree: '../../packages/folio-ui/src/routeTree.gen.ts',
 			autoCodeSplitting: true,
 			target: 'react',
 		}),
@@ -165,13 +165,15 @@ export default defineConfig({
 	test: {
 		environment: 'happy-dom',
 		setupFiles: ['./src/test/setup-env.ts'],
+		passWithNoTests: true,
 	},
 	worker: {
 		plugins: () => [comlink()],
 	},
 	resolve: {
 		alias: {
-			_: resolve(import.meta.dirname, './src'),
+			'@thom/folio-domain': resolve(import.meta.dirname, '../../packages/folio-domain/src'),
+			'@thom/folio-ui': resolve(import.meta.dirname, '../../packages/folio-ui/src'),
 			'next/image': resolve(import.meta.dirname, './src/libs/next-image-shim.tsx'),
 			'next/link': resolve(import.meta.dirname, './src/libs/next-link-shim.tsx'),
 			'next/navigation': resolve(import.meta.dirname, './src/libs/next-navigation-shim.ts'),

@@ -1,0 +1,24 @@
+{
+	"compilerOptions": {
+		"target": "ESNext",
+		"lib": ["ESNext", "DOM", "DOM.Iterable"],
+		"module": "ESNext",
+		"types": [],
+		"skipLibCheck": true,
+		"moduleResolution": "bundler",
+		"allowImportingTsExtensions": true,
+		"resolveJsonModule": true,
+		"moduleDetection": "force",
+		"isolatedModules": true,
+		"noEmit": true,
+		"strict": true,
+		"noUncheckedIndexedAccess": true,
+		"noFallthroughCasesInSwitch": true,
+		"esModuleInterop": true,
+		"paths": {
+			"@thom/folio-domain/*": ["./src/*"]
+		}
+	},
+	"include": ["src", "reset.d.ts"],
+	"exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/test/**"]
+}

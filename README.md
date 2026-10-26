@@ -13,6 +13,8 @@ reimplementing the rules.
 | Path | What it is |
 | --- | --- |
 | `packages/folio-core` | Domain, ports, services and adapters (Go). |
+| `packages/folio-domain` | Client domain types, ports and pure helpers (TS). |
+| `packages/folio-ui` | Client adapters, hooks, components, pages and routes (React), shared by web and desktop. |
 | `apps/base` | PocketBase backend serving `/api/folio`. |
 | `apps/site` | Next.js web app. |
 | `apps/docs` | API contracts. |
