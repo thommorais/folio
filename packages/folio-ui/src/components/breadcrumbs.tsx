@@ -1,5 +1,7 @@
+import { Breadcrumbs as Trail } from '@journ/bloom/breadcrumbs'
 import { Link, useMatches, useParams } from '@tanstack/react-router'
 import { House } from 'lucide-react'
+import { Fragment } from 'react'
 import { useClient } from '@thom/folio-ui/app/use-client'
 import { useDomain } from '@thom/folio-ui/app/use-domain'
 import { useEntry } from '@thom/folio-ui/app/use-entry'
@@ -23,12 +25,6 @@ type Crumb = {
 	readonly to?: string
 	readonly params?: Record<string, string>
 }
-
-const Separator = () => (
-	<span aria-hidden className='select-none'>
-		/
-	</span>
-)
 
 // A record's title only exists after its fetch resolves, so a leaf crumb falls
 // back to the slug already in the URL rather than collapsing the trail.
@@ -122,32 +118,34 @@ const Breadcrumbs = () => {
 	}
 
 	return (
-		<nav aria-label='Breadcrumb' className='text-dim flex min-w-0 items-center gap-2 text-xs tracking-widest uppercase'>
-			{collapseCrumbs(crumbs).map((crumb, index, shown) => {
-				const isLast = index === shown.length - 1
+		<Trail.Root className='min-w-0'>
+			<Trail.List className='text-dim flex-nowrap gap-2 text-xs tracking-widest uppercase'>
+				{collapseCrumbs(crumbs).map((crumb, index, shown) => {
+					const isLast = index === shown.length - 1
 
-				return (
-					<span key={crumb.key} className='flex min-w-0 items-center gap-2'>
-						{index > 0 && <Separator />}
+					return (
+						<Fragment key={crumb.key}>
+							{index > 0 && <Trail.Slash className='opacity-100 select-none' />}
 
-						{isLast || crumb.to === undefined ? (
-							<span className='text-foreground truncate' aria-current='page'>
-								{crumb.label}
-							</span>
-						) : (
-							<Link
-								to={crumb.to}
-								params={crumb.params}
-								title={crumb.title}
-								className='hover:text-foreground flex shrink-0 items-center transition-colors'
-							>
-								{crumb.label}
-							</Link>
-						)}
-					</span>
-				)
-			})}
-		</nav>
+							<Trail.Item className='min-w-0'>
+								{isLast || crumb.to === undefined ? (
+									<Trail.Page className='text-foreground truncate font-normal'>{crumb.label}</Trail.Page>
+								) : (
+									<Link
+										to={crumb.to}
+										params={crumb.params}
+										title={crumb.title}
+										className='hover:text-foreground flex shrink-0 items-center transition-colors'
+									>
+										{crumb.label}
+									</Link>
+								)}
+							</Trail.Item>
+						</Fragment>
+					)
+				})}
+			</Trail.List>
+		</Trail.Root>
 	)
 }
 
