@@ -1,23 +1,23 @@
-import { Link, useParams } from '@tanstack/react-router';
-import { ChevronRight } from 'lucide-react';
-import { useState } from 'react';
-import { cn } from '@thom/libs/cn';
-import { Badge } from '@thom/ui/badge';
-import { useIssues } from '@thom/folio-ui/app/use-issues';
-import type { IssueFilter } from '@thom/folio-domain/core/ports/issues';
-import { MarkdownPreview } from '@thom/folio-ui/components/markdown/preview';
-import { ISSUE_LINE_INSET, IssueLine } from '@thom/folio-ui/components/issue/issue-line';
-import { StaggerItem } from '@thom/folio-ui/components/motion/stagger';
-import { Flash } from '@thom/folio-ui/components/motion/flash';
-import { isTerminal, ISSUE_KIND, type Issue, type IssueStatus } from '@thom/folio-domain/core/domain/issue';
-import { buildIssueTree, type IssueRow } from '@thom/folio-domain/core/domain/issue-tree';
-import { Status } from '@thom/folio-domain/lib/async-status';
-import { ticketsFilters, useListFilters } from '@thom/folio-ui/routing/list-filters';
-import { useScope } from '@thom/folio-ui/routing/use-scope';
-import { EmptyState } from '@thom/folio-ui/components/empty-state';
-import { IssueFilters } from './issue-filters';
-import { LoadError } from '@thom/folio-ui/components/load-error';
-import { ExternalRef } from '@thom/folio-ui/components/issue/external-ref';
+import { Link, useParams } from '@tanstack/react-router'
+import { ChevronRight } from 'lucide-react'
+import { useState } from 'react'
+import { cn } from '@thom/libs/cn'
+import { Badge } from '@thom/ui/badge'
+import { useIssues } from '@thom/folio-ui/app/use-issues'
+import type { IssueFilter } from '@thom/folio-domain/core/ports/issues'
+import { MarkdownPreview } from '@thom/folio-ui/components/markdown/preview'
+import { ISSUE_LINE_INSET, IssueLine } from '@thom/folio-ui/components/issue/issue-line'
+import { StaggerItem } from '@thom/folio-ui/components/motion/stagger'
+import { Flash } from '@thom/folio-ui/components/motion/flash'
+import { isTerminal, ISSUE_KIND, type Issue, type IssueStatus } from '@thom/folio-domain/core/domain/issue'
+import { buildIssueTree, type IssueRow } from '@thom/folio-domain/core/domain/issue-tree'
+import { Status } from '@thom/folio-domain/lib/async-status'
+import { ticketsFilters, useListFilters } from '@thom/folio-ui/routing/list-filters'
+import { useScope } from '@thom/folio-ui/routing/use-scope'
+import { EmptyState } from '@thom/folio-ui/components/empty-state'
+import { IssueFilters } from './issue-filters'
+import { LoadError } from '@thom/folio-ui/components/load-error'
+import { ExternalRef } from '@thom/folio-ui/components/issue/external-ref'
 import { useProjectRef } from '@thom/folio-ui/routing/use-project-ref'
 
 const INDENT = 22
@@ -124,7 +124,9 @@ const Row = ({
 					/>
 
 					{!row.isContext && issue.body && (
-						<MarkdownPreview className={cn('mt-1 line-clamp-1 text-xs', ISSUE_LINE_INSET)}>{issue.body}</MarkdownPreview>
+						<MarkdownPreview className={cn('mt-1 line-clamp-1 text-xs', ISSUE_LINE_INSET)}>
+							{issue.body}
+						</MarkdownPreview>
 					)}
 				</div>
 			</div>

@@ -1,14 +1,14 @@
-import babel from '@rolldown/plugin-babel';
-import tailwindcss from '@tailwindcss/vite';
-import tanstackRouter from '@tanstack/router-plugin/vite';
-import react, { reactCompilerPreset } from '@vitejs/plugin-react';
-import { execSync } from 'node:child_process';
-import { resolve } from 'node:path';
-import type { Plugin } from 'vite';
-import { intlayer } from 'vite-intlayer';
-import { comlink } from 'vite-plugin-comlink';
-import { VitePWA } from 'vite-plugin-pwa';
-import { defineConfig } from 'vitest/config';
+import babel from '@rolldown/plugin-babel'
+import tailwindcss from '@tailwindcss/vite'
+import tanstackRouter from '@tanstack/router-plugin/vite'
+import react, { reactCompilerPreset } from '@vitejs/plugin-react'
+import { execSync } from 'node:child_process'
+import { resolve } from 'node:path'
+import type { Plugin } from 'vite'
+import { intlayer } from 'vite-intlayer'
+import { comlink } from 'vite-plugin-comlink'
+import { VitePWA } from 'vite-plugin-pwa'
+import { defineConfig } from 'vitest/config'
 
 // Railway passes RAILWAY_GIT_COMMIT_SHA only on GitHub-triggered deploys, so
 // local and `railway up` builds fall back to git, and omit the attribute when
@@ -16,7 +16,9 @@ import { defineConfig } from 'vitest/config';
 const commitSha = (): string | undefined => {
 	if (process.env.COMMIT_SHA) return process.env.COMMIT_SHA
 	try {
-		return execSync('git rev-parse HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+		return execSync('git rev-parse HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+			.toString()
+			.trim()
 	} catch {
 		return undefined
 	}
@@ -67,23 +69,28 @@ export default defineConfig({
 			target: 'react',
 		}),
 		react(),
-		babel({ presets: [reactCompilerPreset({
-  logger: {
-    logEvent(filename, event) {
-      switch (event.kind) {
-        case 'CompileSuccess': {
-          console.log(`✅ Compiled: ${filename}`);
-          break;
-        }
-        case 'CompileError': {
-          console.log(`❌ Skipped: ${filename}`);
-          break;
-        }
-        default: {}
-      }
-    }
-  }
-})] }),
+		babel({
+			presets: [
+				reactCompilerPreset({
+					logger: {
+						logEvent(filename, event) {
+							switch (event.kind) {
+								case 'CompileSuccess': {
+									console.log(`✅ Compiled: ${filename}`)
+									break
+								}
+								case 'CompileError': {
+									console.log(`❌ Skipped: ${filename}`)
+									break
+								}
+								default: {
+								}
+							}
+						},
+					},
+				}),
+			],
+		}),
 		tailwindcss(),
 		commitAttribute(),
 		intlayer(),

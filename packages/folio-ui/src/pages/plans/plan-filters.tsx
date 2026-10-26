@@ -1,15 +1,23 @@
-import { useParams } from '@tanstack/react-router';
-import { DropdownMenuItem } from '@thom/ui/dropdown-menu';
-import { useIssues } from '@thom/folio-ui/app/use-issues';
-import { chipPerValue, ActiveFilter, FilterBar, FilterCheckboxItem, FilterMenuItem, toggle, FILTER_KEY } from '@thom/folio-ui/components/list/filter-bar';
-import { SortMenu } from '@thom/folio-ui/components/list/sort-menu';
-import { DEFAULT_PLAN_STATUSES, PLAN_STATUSES, type PlanStatus } from '@thom/folio-domain/core/domain/plan';
-import { defaultChip } from '@thom/folio-ui/components/list/default-chip';
-import { PLAN_SORT_FIELDS, type PlanSortField } from '@thom/folio-domain/core/ports/sort';
-import { Status } from '@thom/folio-domain/lib/async-status';
-import { CONTEXT_TAGS, KIND_TAGS } from '@thom/folio-ui/pages/issues/tag-vocabulary';
-import { plansFilters, useListFilters } from '@thom/folio-ui/routing/list-filters';
-import { PLAN_STATUS_LABELS } from './status-labels';
+import { useParams } from '@tanstack/react-router'
+import { DropdownMenuItem } from '@thom/ui/dropdown-menu'
+import { useIssues } from '@thom/folio-ui/app/use-issues'
+import {
+	chipPerValue,
+	ActiveFilter,
+	FilterBar,
+	FilterCheckboxItem,
+	FilterMenuItem,
+	toggle,
+	FILTER_KEY,
+} from '@thom/folio-ui/components/list/filter-bar'
+import { SortMenu } from '@thom/folio-ui/components/list/sort-menu'
+import { DEFAULT_PLAN_STATUSES, PLAN_STATUSES, type PlanStatus } from '@thom/folio-domain/core/domain/plan'
+import { defaultChip } from '@thom/folio-ui/components/list/default-chip'
+import { PLAN_SORT_FIELDS, type PlanSortField } from '@thom/folio-domain/core/ports/sort'
+import { Status } from '@thom/folio-domain/lib/async-status'
+import { CONTEXT_TAGS, KIND_TAGS } from '@thom/folio-ui/pages/issues/tag-vocabulary'
+import { plansFilters, useListFilters } from '@thom/folio-ui/routing/list-filters'
+import { PLAN_STATUS_LABELS } from './status-labels'
 import { useProjectRef } from '@thom/folio-ui/routing/use-project-ref'
 
 const SORT_LABELS: Record<PlanSortField, string> = {
@@ -39,15 +47,27 @@ const PlanFilters = () => {
 			},
 		})
 	}
-	const hiding = defaultChip(FILTER_KEY.STATUSES, search.statuses, PLAN_STATUSES, DEFAULT_PLAN_STATUSES, status => PLAN_STATUS_LABELS[status].toLowerCase(), all => {
-		setFilter({ statuses: all })
-	})
+	const hiding = defaultChip(
+		FILTER_KEY.STATUSES,
+		search.statuses,
+		PLAN_STATUSES,
+		DEFAULT_PLAN_STATUSES,
+		status => PLAN_STATUS_LABELS[status].toLowerCase(),
+		all => {
+			setFilter({ statuses: all })
+		},
+	)
 	if (hiding) chips.push(hiding)
 
 	chips.push(
-		...chipPerValue(FILTER_KEY.STATUSES, search.statuses, status => PLAN_STATUS_LABELS[status], statuses => {
-			setFilter({ statuses })
-		}),
+		...chipPerValue(
+			FILTER_KEY.STATUSES,
+			search.statuses,
+			status => PLAN_STATUS_LABELS[status],
+			statuses => {
+				setFilter({ statuses })
+			},
+		),
 	)
 	if (search.tags !== undefined) {
 		chips.push({
@@ -129,4 +149,4 @@ const PlanFilters = () => {
 	)
 }
 
-export { PlanFilters };
+export { PlanFilters }

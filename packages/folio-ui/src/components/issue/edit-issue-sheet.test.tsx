@@ -14,7 +14,10 @@ afterEach(() => {
 	vi.resetAllMocks()
 })
 
-const open = (update: ReturnType<typeof vi.fn>, issue = anIssue('i1', { title: 'Old', body: 'Body', priority: 'low' })) => {
+const open = (
+	update: ReturnType<typeof vi.fn>,
+	issue = anIssue('i1', { title: 'Old', body: 'Body', priority: 'low' }),
+) => {
 	const onOpenChange = vi.fn()
 	const container = { issues: { update } } as unknown as Container
 

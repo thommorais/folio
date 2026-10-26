@@ -5,7 +5,13 @@ import { Tag } from '@thom/folio-ui/components/issue/tag'
 import { Heading } from '@thom/ui/heading'
 import { useShared } from '@thom/folio-ui/app/use-shared'
 import { Markdown } from '@thom/folio-ui/components/markdown'
-import { SHARE_KIND, type SharedEntry, type SharedIssue, type SharedItem, type SharedPlan } from '@thom/folio-domain/core/domain/share'
+import {
+	SHARE_KIND,
+	type SharedEntry,
+	type SharedIssue,
+	type SharedItem,
+	type SharedPlan,
+} from '@thom/folio-domain/core/domain/share'
 import { Status } from '@thom/folio-domain/lib/async-status'
 import { ISSUE_STATUS_LABELS } from '@thom/folio-ui/components/issue/status-labels'
 import { PLAN_STATUS_LABELS } from '@thom/folio-ui/pages/plans/status-labels'
@@ -23,17 +29,17 @@ const Section = ({ title, children }: { readonly title: string; readonly childre
 	</section>
 )
 
-const Tags = ({ tags }: { readonly tags: readonly string[] }) =>
-	tags.map(tag => (
-		<Tag key={tag} tag={tag} />
-	))
+const Tags = ({ tags }: { readonly tags: readonly string[] }) => tags.map(tag => <Tag key={tag} tag={tag} />)
 
 const TicketList = ({ tickets }: { readonly tickets: readonly (SharedIssue & { readonly id: string })[] }) => (
 	<ul className='border-border divide-border divide-y border'>
 		{tickets.map(ticket => (
 			<li key={ticket.id} className='flex items-center gap-3 px-4 py-3'>
 				<span
-					className={cn('border-border size-4 shrink-0 border', ticket.status === ISSUE_STATUS.DONE && 'bg-foreground border-foreground')}
+					className={cn(
+						'border-border size-4 shrink-0 border',
+						ticket.status === ISSUE_STATUS.DONE && 'bg-foreground border-foreground',
+					)}
 				/>
 				<span className={cn('flex-1 truncate text-sm', ticket.status === ISSUE_STATUS.DONE && 'text-dim line-through')}>
 					{ticket.title}

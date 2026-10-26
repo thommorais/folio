@@ -5,7 +5,13 @@ import { Input } from '@thom/ui/input'
 import { Sheet, SheetContent, SheetHeader } from '@thom/ui/sheet'
 import { toast } from '@thom/ui/toast'
 import { useShareLinks } from '@thom/folio-ui/app/use-share-links'
-import { SHARE_LABEL_MAX, shareUrl, SHARE_KIND, type ShareLink, type ShareTarget } from '@thom/folio-domain/core/domain/share'
+import {
+	SHARE_LABEL_MAX,
+	shareUrl,
+	SHARE_KIND,
+	type ShareLink,
+	type ShareTarget,
+} from '@thom/folio-domain/core/domain/share'
 import { Status } from '@thom/folio-domain/lib/async-status'
 
 const formatDate = (date: Date): string =>

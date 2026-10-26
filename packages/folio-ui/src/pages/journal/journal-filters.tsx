@@ -1,15 +1,22 @@
-import { useParams } from '@tanstack/react-router';
-import { DropdownMenuItem } from '@thom/ui/dropdown-menu';
-import { useIssues } from '@thom/folio-ui/app/use-issues';
-import { ActiveFilter, FilterBar, FilterCheckboxItem, FilterMenuItem, toggle, FILTER_KEY } from '@thom/folio-ui/components/list/filter-bar';
-import { SortMenu } from '@thom/folio-ui/components/list/sort-menu';
-import { ADDRESSABLE_KINDS, type AddressableKind } from '@thom/folio-domain/core/domain/entry';
-import { ENTRY_SORT_FIELDS, type EntrySortField } from '@thom/folio-domain/core/ports/sort';
-import { Status } from '@thom/folio-domain/lib/async-status';
-import { CONTEXT_TAGS, KIND_TAGS } from '@thom/folio-ui/pages/issues/tag-vocabulary';
-import { journalFilters, useListFilters } from '@thom/folio-ui/routing/list-filters';
-import { ENTRY_KIND_LABELS } from './kind-labels';
-import { ISSUE_KIND } from '@thom/folio-domain/core/domain/issue';
+import { useParams } from '@tanstack/react-router'
+import { DropdownMenuItem } from '@thom/ui/dropdown-menu'
+import { useIssues } from '@thom/folio-ui/app/use-issues'
+import {
+	ActiveFilter,
+	FilterBar,
+	FilterCheckboxItem,
+	FilterMenuItem,
+	toggle,
+	FILTER_KEY,
+} from '@thom/folio-ui/components/list/filter-bar'
+import { SortMenu } from '@thom/folio-ui/components/list/sort-menu'
+import { ADDRESSABLE_KINDS, type AddressableKind } from '@thom/folio-domain/core/domain/entry'
+import { ENTRY_SORT_FIELDS, type EntrySortField } from '@thom/folio-domain/core/ports/sort'
+import { Status } from '@thom/folio-domain/lib/async-status'
+import { CONTEXT_TAGS, KIND_TAGS } from '@thom/folio-ui/pages/issues/tag-vocabulary'
+import { journalFilters, useListFilters } from '@thom/folio-ui/routing/list-filters'
+import { ENTRY_KIND_LABELS } from './kind-labels'
+import { ISSUE_KIND } from '@thom/folio-domain/core/domain/issue'
 import { useProjectRef } from '@thom/folio-ui/routing/use-project-ref'
 
 const SORT_LABELS: Record<EntrySortField, string> = {
@@ -127,4 +134,4 @@ const JournalFilters = () => {
 	)
 }
 
-export { JournalFilters };
+export { JournalFilters }

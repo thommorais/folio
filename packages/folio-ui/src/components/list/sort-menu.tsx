@@ -27,7 +27,9 @@ const SortMenu = <TField extends string>({ fields, labels, sort, onChange, defau
 				className='border-border text-dim hover:text-foreground flex h-9 items-center gap-2 border px-3 text-sm'
 			>
 				<SortIcon direction={sort?.direction} />
-				<span className='hidden sm:inline'>{sort ? `${labels[sort.field]} ${ARROW[sort.direction]}` : defaultLabel}</span>
+				<span className='hidden sm:inline'>
+					{sort ? `${labels[sort.field]} ${ARROW[sort.direction]}` : defaultLabel}
+				</span>
 			</button>
 		</DropdownMenuTrigger>
 
