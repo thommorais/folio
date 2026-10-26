@@ -15,8 +15,8 @@ type Share struct {
 }
 
 type SharedItem struct {
-	Share Share
-	Brief *IssueBrief
-	Plan  *Plan
+	Share   Share
+	Brief   *IssueBrief
+	Plan    *Plan
 	Tickets []Issue
 }

@@ -9,20 +9,20 @@ import (
 )
 
 type ticketFixture struct {
-	issues     *fakeIssues
-	plans      *fakePlans
-	entries    *fakeEntries
-	issueSvc   *services.IssueService
-	planSvc    *services.PlanService
-	entrySvc   *services.EntryService
+	issues       *fakeIssues
+	plans        *fakePlans
+	entries      *fakeEntries
+	issueSvc     *services.IssueService
+	planSvc      *services.PlanService
+	entrySvc     *services.EntryService
 	interviews   *fakeInterviews
 	interviewSvc *services.InterviewService
-	guard      *services.ProjectGuard
-	owner      ports.Actor
-	viewer     ports.Actor
-	outside    ports.Actor
-	project    domain.ProjectID
-	other      domain.ProjectID
+	guard        *services.ProjectGuard
+	owner        ports.Actor
+	viewer       ports.Actor
+	outside      ports.Actor
+	project      domain.ProjectID
+	other        domain.ProjectID
 }
 
 func newTicketFixture(t *testing.T) *ticketFixture {
@@ -53,17 +53,17 @@ func newTicketFixture(t *testing.T) *ticketFixture {
 
 	return &ticketFixture{
 		issues: issues, plans: plans, entries: entries,
-		issueSvc: issueSvc,
-		guard:    guard,
-		planSvc:  services.NewPlanService(plans, issues, issueSvc, guard, clock, &seqIDs{prefix: "pl"}, nopLogger{}),
-		entrySvc: services.NewEntryService(entries, issues, plans, guard, clock, &seqIDs{prefix: "e"}, nopLogger{}),
+		issueSvc:     issueSvc,
+		guard:        guard,
+		planSvc:      services.NewPlanService(plans, issues, issueSvc, guard, clock, &seqIDs{prefix: "pl"}, nopLogger{}),
+		entrySvc:     services.NewEntryService(entries, issues, plans, guard, clock, &seqIDs{prefix: "e"}, nopLogger{}),
 		interviews:   interviews,
 		interviewSvc: services.NewInterviewService(interviews, issues, projects, domains, guard, clock, &seqIDs{prefix: "iv"}, nopLogger{}),
-		owner:      ports.Actor{UserID: "u-owner"},
-		viewer:     ports.Actor{UserID: "u-viewer"},
-		outside:    ports.Actor{UserID: "u-stranger"},
-		project:    "p001",
-		other:      "p002",
+		owner:        ports.Actor{UserID: "u-owner"},
+		viewer:       ports.Actor{UserID: "u-viewer"},
+		outside:      ports.Actor{UserID: "u-stranger"},
+		project:      "p001",
+		other:        "p002",
 	}
 }
 

@@ -24,7 +24,7 @@ func toPlan(rec *core.Record) domain.Plan {
 	return domain.Plan{
 		ID:        domain.PlanID(rec.Id),
 		ProjectID: domain.ProjectID(rec.GetString("project")),
-		IssueID:  domain.IssueID(rec.GetString("issue")),
+		IssueID:   domain.IssueID(rec.GetString("issue")),
 		Title:     rec.GetString("title"),
 		Goal:      rec.GetString("goal"),
 		Status:    domain.PlanStatus(rec.GetString("status")),
