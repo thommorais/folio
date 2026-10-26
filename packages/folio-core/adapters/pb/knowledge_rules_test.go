@@ -3,7 +3,7 @@ package pb_test
 import (
 	"testing"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 
 	"folio/folio-core/adapters/pb"
 )

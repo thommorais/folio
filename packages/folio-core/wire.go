@@ -6,7 +6,7 @@ package folio
 import (
 	"log/slog"
 
-	pbcore "github.com/pocketbase/pocketbase/core"
+	pbcore "ganigeorgiev.com/pocketbase/pocketbase/core"
 
 	"folio/folio-core/adapters/httpapi"
 	"folio/folio-core/adapters/pb"
