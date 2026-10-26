@@ -3,7 +3,7 @@
 	"name": "@thom/desktop",
 	"targets": {
 		"build": {
-			"outputs": ["{projectRoot}/bin"],
+			"outputs": ["{projectRoot}/bin", "{projectRoot}/frontend/dist"],
 			"cache": true
 		},
 		"dev": {

@@ -65,6 +65,7 @@ apps/web/.intlayer/cache/
 
 .playwright-mcp/
 apps/web/.tanstack/
+apps/desktop/.tanstack/
 
 # desktop build output
 apps/desktop/bin/

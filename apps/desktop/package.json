@@ -6,6 +6,7 @@
 	"scripts": {
 		"dev": "make dev",
 		"build": "make build",
+		"bundle": "make bundle",
 		"bindings": "make bindings",
 		"test": "make test",
 		"test:run": "vitest run",
