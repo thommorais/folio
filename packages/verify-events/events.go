@@ -36,6 +36,7 @@ const (
 
 type Check struct {
 	Name       string `json:"name"`
+	Package    string `json:"package,omitempty"`
 	Status     Status `json:"status"`
 	Command    string `json:"command,omitempty"`
 	Source     string `json:"source,omitempty"`
@@ -49,6 +50,7 @@ type Check struct {
 type Judgment struct {
 	Kind     string   `json:"kind"`
 	Check    string   `json:"check,omitempty"`
+	Package  string   `json:"package,omitempty"`
 	Verdict  string   `json:"verdict"`
 	Lines    []string `json:"lines,omitempty"`
 	Evidence string   `json:"evidence,omitempty"`

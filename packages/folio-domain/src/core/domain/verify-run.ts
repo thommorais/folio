@@ -4,6 +4,7 @@ type CheckState = (typeof CHECK_STATES)[number]
 
 type VerifyCheck = {
 	readonly name: string
+	readonly package: string
 	readonly state: CheckState
 	readonly command: string
 	readonly source: string
@@ -17,6 +18,7 @@ type VerifyCheck = {
 type RunJudgment = {
 	readonly kind: string
 	readonly check: string
+	readonly package: string
 	readonly verdict: string
 	readonly lines: readonly string[]
 	readonly evidence: string

@@ -24,6 +24,7 @@ const CheckRow = ({ check }: { readonly check: VerifyCheck }) => (
 			<span className='flex min-w-0 flex-1 items-center gap-2'>
 				<CheckBadge state={check.state} />
 				<span className='truncate text-sm'>{check.name}</span>
+				{check.package !== '' && <span className='text-dimmer truncate font-mono text-xs'>{check.package}</span>}
 			</span>
 			<span className='text-dimmer text-xs tabular-nums'>{checkFacts(check).join(' · ')}</span>
 		</div>
@@ -45,6 +46,7 @@ const Judgment = ({ judgment }: { readonly judgment: RunJudgment }) => (
 		<div className='flex items-center gap-2'>
 			<Badge color='muted'>{judgment.kind}</Badge>
 			{judgment.check !== '' && <span className='text-sm'>{judgment.check}</span>}
+			{judgment.package !== '' && <span className='text-dimmer font-mono text-xs'>{judgment.package}</span>}
 		</div>
 		<p className='text-sm'>{judgment.verdict}</p>
 		{judgment.lines.length > 0 && <CodeBlock code={judgment.lines.join('\n')} language={undefined} />}
@@ -94,7 +96,7 @@ const CheckRun = () => {
 				<h2 className='text-base font-medium'>Measured</h2>
 				<div className='border-border divide-border divide-y border'>
 					{run.checks.map(check => (
-						<CheckRow key={check.name} check={check} />
+						<CheckRow key={`${check.package}/${check.name}`} check={check} />
 					))}
 				</div>
 			</section>

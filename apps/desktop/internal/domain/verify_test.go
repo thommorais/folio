@@ -68,3 +68,13 @@ func TestLostRunsStopShowingRunningChecks(t *testing.T) {
 		}
 	}
 }
+
+func TestApplyKeepsSameNamedChecksOfDifferentPackagesApart(t *testing.T) {
+	var run VerifyRun
+	run.Apply(RunUpdate{Kind: RunStarted, RunID: "r", Checks: []VerifyCheck{{Name: "test", Package: "pkgs/a", State: CheckPending}, {Name: "test", Package: "pkgs/b", State: CheckPending}}})
+	run.Apply(RunUpdate{Kind: CheckFinished, RunID: "r", Check: &VerifyCheck{Name: "test", Package: "pkgs/b", State: CheckFail}})
+
+	if len(run.Checks) != 2 || run.Checks[0].State != CheckPending || run.Checks[1].State != CheckFail {
+		t.Fatalf("checks %+v", run.Checks)
+	}
+}

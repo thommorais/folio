@@ -98,14 +98,14 @@ func update(e events.Event) domain.RunUpdate {
 		u.Check = &c
 	}
 	if e.Judgment != nil {
-		u.Judgment = &domain.RunJudgment{Kind: e.Judgment.Kind, Check: e.Judgment.Check, Verdict: e.Judgment.Verdict, Lines: e.Judgment.Lines, Evidence: e.Judgment.Evidence}
+		u.Judgment = &domain.RunJudgment{Kind: e.Judgment.Kind, Check: e.Judgment.Check, Package: e.Judgment.Package, Verdict: e.Judgment.Verdict, Lines: e.Judgment.Lines, Evidence: e.Judgment.Evidence}
 	}
 	return u
 }
 
 func check(c events.Check) domain.VerifyCheck {
 	return domain.VerifyCheck{
-		Name: c.Name, State: domain.CheckState(c.Status), Command: c.Command, Source: c.Source, ExitCode: c.ExitCode,
+		Name: c.Name, Package: c.Package, State: domain.CheckState(c.Status), Command: c.Command, Source: c.Source, ExitCode: c.ExitCode,
 		Duration: time.Duration(c.DurationMS) * time.Millisecond, Output: c.Output, Scope: c.Scope, Reason: c.Reason,
 	}
 }

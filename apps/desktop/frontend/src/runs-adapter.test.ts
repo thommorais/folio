@@ -9,7 +9,7 @@ const wire = (over: Partial<Run> = {}): Run =>
 		goal: 'g',
 		startedAt: '2026-10-26T10:00:00Z',
 		finishedAt: '2026-10-26T10:00:02Z',
-		checks: [new Check({ name: 'test', state: 'fail', exitCode: 1, durationMs: 1500 })],
+		checks: [new Check({ name: 'test', package: 'pkgs/a', state: 'fail', exitCode: 1, durationMs: 1500 })],
 		judgments: [new Judgment({ kind: 'risk', verdict: 'v', lines: ['a'] })],
 		finished: true,
 		failed: true,
@@ -27,7 +27,7 @@ describe('createRunsAdapter', () => {
 		const [run] = result.value
 		expect(run?.startedAt).toEqual(new Date('2026-10-26T10:00:00Z'))
 		expect(run?.finishedAt).toEqual(new Date('2026-10-26T10:00:02Z'))
-		expect(run?.checks[0]).toMatchObject({ state: 'fail', exitCode: 1, durationMs: 1500 })
+		expect(run?.checks[0]).toMatchObject({ package: 'pkgs/a', state: 'fail', exitCode: 1, durationMs: 1500 })
 		expect(run?.judgments[0]).toMatchObject({ kind: 'risk', lines: ['a'] })
 	})
 

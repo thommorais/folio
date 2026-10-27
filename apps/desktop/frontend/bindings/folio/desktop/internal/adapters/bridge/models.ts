@@ -7,6 +7,7 @@ import { Create as $Create } from "@wailsio/runtime";
 
 export class Check {
     "name": string;
+    "package": string;
     "state": string;
     "command": string;
     "source": string;
@@ -20,6 +21,9 @@ export class Check {
     constructor($$source: Partial<Check> = {}) {
         if (!("name" in $$source)) {
             this["name"] = "";
+        }
+        if (!("package" in $$source)) {
+            this["package"] = "";
         }
         if (!("state" in $$source)) {
             this["state"] = "";
@@ -61,6 +65,7 @@ export class Check {
 export class Judgment {
     "kind": string;
     "check": string;
+    "package": string;
     "verdict": string;
     "lines": string[];
     "evidence": string;
@@ -72,6 +77,9 @@ export class Judgment {
         }
         if (!("check" in $$source)) {
             this["check"] = "";
+        }
+        if (!("package" in $$source)) {
+            this["package"] = "";
         }
         if (!("verdict" in $$source)) {
             this["verdict"] = "";
@@ -90,10 +98,10 @@ export class Judgment {
      * Creates a new Judgment instance from a string or object.
      */
     static createFrom($$source: any = {}): Judgment {
-        const $$createField3_0 = $$createType0;
+        const $$createField4_0 = $$createType0;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("lines" in $$parsedSource) {
-            $$parsedSource["lines"] = $$createField3_0($$parsedSource["lines"]);
+            $$parsedSource["lines"] = $$createField4_0($$parsedSource["lines"]);
         }
         return new Judgment($$parsedSource as Partial<Judgment>);
     }

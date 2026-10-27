@@ -564,6 +564,142 @@ func TestRunLogFlagsAreChecked(t *testing.T) {
 	}
 }
 
+func repoFixture(t *testing.T, files map[string]string, change ...string) string {
+	t.Helper()
+	dir := t.TempDir()
+	write := func(name, body string) {
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, body := range files {
+		write(name, body)
+	}
+	for _, args := range [][]string{{"init", "-q"}, {"add", "."}, {"commit", "-qm", "init"}} {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@t", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@t", "GIT_CONFIG_GLOBAL=/dev/null")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	for _, name := range change {
+		write(name, "changed")
+	}
+	return dir
+}
+
+func workspaceRepo(t *testing.T, bTest string, change ...string) string {
+	return repoFixture(t, map[string]string{
+		"package.json":        `{"name":"root","workspaces":["pkgs/*"]}`,
+		"Makefile":            "lint:\n\t@true\n",
+		"pkgs/a/package.json": `{"name":"a"}`,
+		"pkgs/a/Makefile":     "test:\n\t@true\n",
+		"pkgs/a/src.txt":      "a",
+		"pkgs/b/package.json": `{"name":"b","dependencies":{"a":"workspace:*"}}`,
+		"pkgs/b/Makefile":     "test:\n\t" + bTest + "\n",
+		"pkgs/c/package.json": `{"name":"c"}`,
+		"pkgs/c/Makefile":     "test:\n\t@true\n",
+	}, change...)
+}
+
+type packaged struct {
+	Measured struct {
+		Checks []struct {
+			Name    string `json:"name"`
+			Package string `json:"package"`
+			Status  string `json:"status"`
+		} `json:"checks"`
+	} `json:"measured"`
+	Judgment []struct {
+		Check   string `json:"check"`
+		Package string `json:"package"`
+	} `json:"judgment"`
+	Notes []string `json:"notes"`
+}
+
+func packagedRun(t *testing.T, args ...string) (int, packaged) {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	code := run(args, &stdout, &stderr, false)
+	var r packaged
+	if err := json.Unmarshal(stdout.Bytes(), &r); err != nil {
+		t.Fatalf("stdout %q stderr %q: %v", stdout.String(), stderr.String(), err)
+	}
+	return code, r
+}
+
+func ran(r packaged) []string {
+	var out []string
+	for _, c := range r.Measured.Checks {
+		if c.Status == "pass" || c.Status == "fail" {
+			out = append(out, c.Package+":"+c.Name)
+		}
+	}
+	return out
+}
+
+func TestAWorkspaceRootChecksTouchedPackagesAndTheirDependents(t *testing.T) {
+	dir := workspaceRepo(t, "@true", "pkgs/a/src.txt")
+
+	code, r := packagedRun(t, "--repo", dir, "--scope", "lint,test", "--no-desktop", "--no-model")
+
+	if code != 0 || !slices.Equal(ran(r), []string{":lint", "pkgs/a:test", "pkgs/b:test"}) {
+		t.Fatalf("code %d ran %q checks %+v", code, ran(r), r.Measured.Checks)
+	}
+}
+
+func TestAFailingDependentFailsTheRunAndItsExcerptNamesThePackage(t *testing.T) {
+	withBackend(t, &fakeBackend{})
+	dir := workspaceRepo(t, "@exit 1", "pkgs/a/src.txt")
+
+	code, r := packagedRun(t, "--repo", dir, "--scope", "test", "--no-desktop")
+
+	if code != 1 || len(r.Judgment) != 1 || r.Judgment[0].Package != "pkgs/b" {
+		t.Fatalf("code %d judgment %+v", code, r.Judgment)
+	}
+}
+
+func TestAWorkspaceRootWithNoPackageChangesChecksOnlyTheRoot(t *testing.T) {
+	dir := workspaceRepo(t, "@true", "README.md")
+
+	_, r := packagedRun(t, "--repo", dir, "--scope", "lint,test", "--no-desktop", "--no-model")
+
+	for _, c := range r.Measured.Checks {
+		if c.Package != "" {
+			t.Fatalf("checks %+v", r.Measured.Checks)
+		}
+	}
+}
+
+func TestGapsAreGroupedByCheck(t *testing.T) {
+	dir := workspaceRepo(t, "@true", "pkgs/a/src.txt")
+
+	_, r := packagedRun(t, "--repo", dir, "--scope", "lint,test,security", "--no-desktop", "--no-model")
+
+	want := "6 checks are not configured: lint (pkgs/a, pkgs/b), security (., pkgs/a, pkgs/b), test (.). Run folio-verify with --propose to get proposed commands."
+	if !slices.Contains(r.Notes, want) {
+		t.Fatalf("notes %q", r.Notes)
+	}
+}
+
+func TestTextGroupsChecksByPackage(t *testing.T) {
+	dir := workspaceRepo(t, "@true", "pkgs/a/src.txt")
+	var stdout, stderr bytes.Buffer
+
+	run([]string{"--repo", dir, "--scope", "test", "--no-desktop", "--no-model", "--format", "text"}, &stdout, &stderr, false)
+
+	for _, want := range []string{"\npkgs/a\n", "\npkgs/b\n"} {
+		if !strings.Contains(stdout.String(), want) {
+			t.Fatalf("missing %q:\n%s", want, stdout.String())
+		}
+	}
+}
+
 func TestMain(m *testing.M) {
 	runFolio = func(context.Context, []string, string) (string, string, int, error) {
 		panic("a test reached the real folio CLI")

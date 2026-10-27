@@ -79,7 +79,20 @@ func (r Report) Text() string {
 	for _, c := range r.Measured.Checks {
 		width = max(width, len(c.Name))
 	}
+	packaged := false
 	for _, c := range r.Measured.Checks {
+		packaged = packaged || c.Package != ""
+	}
+	group := "\x00"
+	for _, c := range r.Measured.Checks {
+		if packaged && c.Package != group {
+			group = c.Package
+			if group == "" {
+				b.WriteString(".\n")
+			} else {
+				fmt.Fprintf(&b, "\n%s\n", group)
+			}
+		}
 		label := "--"
 		if c.Status == Pass || c.Status == Fail {
 			label = string(c.Status)
@@ -106,7 +119,7 @@ func (r Report) Text() string {
 	for _, j := range r.Judgment {
 		label := j.Kind
 		if j.Check != "" {
-			label += ", " + j.Check
+			label += ", " + strings.TrimSpace(j.Package+" "+j.Check)
 		}
 		fmt.Fprintf(&b, "\njudgment (%s): %s\n", label, j.Verdict)
 		for _, line := range j.Lines {

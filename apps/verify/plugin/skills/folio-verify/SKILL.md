@@ -17,7 +17,7 @@ description: Verify a change with folio-verify. Use it before you say that work 
 
 ## Run it
 
-Run it from the root of the repo:
+Run it from the root of the repo. In a monorepo, the root is correct: `folio-verify` also checks each package that holds a changed file, and each package that depends on one of them.
 
 ```sh
 folio-verify --goal "<one line: what you changed>" --format json
@@ -55,6 +55,7 @@ The JSON report has these fields:
 
 - `measured.checks`: one item for each check. These are facts.
   - `name`: the check, for example `lint`.
+  - `package`: the workspace package of the check, for example `packages/ui`. A check without `package` is a check of the directory where `folio-verify` ran.
   - `status`: `pass`, `fail`, `not_configured` or `skipped`.
   - `command` and `source`: the command that ran, and the file that declares it.
   - `exit_code`, `duration_ms`: the result of the command.

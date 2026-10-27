@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -27,6 +29,7 @@ import (
 	"folio/verify/internal/propose"
 	"folio/verify/internal/report"
 	"folio/verify/internal/ui"
+	"folio/verify/internal/workspace"
 )
 
 const (
@@ -108,10 +111,10 @@ func excerpts(ctx context.Context, backend llm.Backend, checks []report.Check) (
 			defer cancel()
 			ex, err := backend.Excerpt(ctx, llm.ExcerptRequest{Check: c.Name, Command: c.Command, Output: c.Output})
 			if err != nil {
-				notes[i] = fmt.Sprintf("The failure excerpt for %s is not available: %v", c.Name, err)
+				notes[i] = fmt.Sprintf("The failure excerpt for %s is not available: %v", label(c.Package, c.Name), err)
 				return
 			}
-			judgments[i] = &report.Judgment{Kind: "failure", Check: c.Name, Verdict: ex.Summary, Lines: ex.Lines}
+			judgments[i] = &report.Judgment{Kind: "failure", Check: c.Name, Package: c.Package, Verdict: ex.Summary, Lines: ex.Lines}
 		})
 	}
 	wg.Wait()
@@ -130,22 +133,111 @@ func excerpts(ctx context.Context, backend llm.Backend, checks []report.Check) (
 
 const proposeTimeout = 5 * time.Minute
 
-func gaps(checks []report.Check) []string {
-	var out []string
+type gap struct {
+	check string
+	pkg   string
+}
+
+func gaps(checks []report.Check) []gap {
+	var out []gap
 	for _, c := range checks {
 		if c.Status == report.NotConfigured && c.Name != string(profile.UI) {
-			out = append(out, c.Name)
+			out = append(out, gap{c.Name, c.Package})
 		}
 	}
 	return out
 }
 
-func gapNote(names []string) string {
+func gapNote(missing []gap, packaged bool) string {
 	verb := "checks are"
-	if len(names) == 1 {
+	if len(missing) == 1 {
 		verb = "check is"
 	}
-	return fmt.Sprintf("%d %s not configured: %s. Run folio-verify with --propose to get proposed commands.", len(names), verb, strings.Join(names, ", "))
+	byCheck := map[string][]string{}
+	var names []string
+	for _, g := range missing {
+		if _, ok := byCheck[g.check]; !ok {
+			names = append(names, g.check)
+		}
+		byCheck[g.check] = append(byCheck[g.check], cmp.Or(g.pkg, "."))
+	}
+	slices.Sort(names)
+	parts := make([]string, len(names))
+	for i, name := range names {
+		parts[i] = name
+		if packaged {
+			parts[i] += " (" + strings.Join(byCheck[name], ", ") + ")"
+		}
+	}
+	return fmt.Sprintf("%d %s not configured: %s. Run folio-verify with --propose to get proposed commands.", len(missing), verb, strings.Join(parts, ", "))
+}
+
+func label(pkg, name string) string {
+	if pkg == "" {
+		return name
+	}
+	return pkg + " " + name
+}
+
+type unit struct {
+	pkg   string
+	dir   string
+	steps []plan.Step
+	pages *pageRun
+}
+
+func units(dir string, changed []string, opts plan.Options) ([]unit, error) {
+	pkgs := []string{""}
+	ws, err := workspace.Load(dir)
+	if err != nil {
+		return nil, fmt.Errorf("workspace: %w", err)
+	}
+	if len(ws.Dirs()) > 0 {
+		pkgs = append(pkgs, ws.Select(changed)...)
+	}
+	out := make([]unit, len(pkgs))
+	for i, pkg := range pkgs {
+		unitDir := filepath.Join(dir, filepath.FromSlash(pkg))
+		p, err := profile.Load(unitDir)
+		if err != nil {
+			if pkg != "" {
+				err = fmt.Errorf("%s: %w", pkg, err)
+			}
+			return nil, err
+		}
+		o := opts
+		o.Changed = within(pkg, changed)
+		out[i] = unit{pkg: pkg, dir: unitDir, steps: plan.Build(p, o), pages: &pageRun{}}
+	}
+	return out, nil
+}
+
+func within(pkg string, files []string) []string {
+	if pkg == "" {
+		return files
+	}
+	var out []string
+	for _, f := range files {
+		if rest, ok := strings.CutPrefix(filepath.ToSlash(f), pkg+"/"); ok {
+			out = append(out, rest)
+		}
+	}
+	return out
+}
+
+type packageObserver struct {
+	inner check.Observer
+	pkg   string
+}
+
+func (o packageObserver) CheckStarted(c report.Check) {
+	c.Package = o.pkg
+	o.inner.CheckStarted(c)
+}
+
+func (o packageObserver) CheckFinished(c report.Check) {
+	c.Package = o.pkg
+	o.inner.CheckFinished(c)
 }
 
 func proposals(ctx context.Context, backend llm.Backend, dir string, wanted, stacks []string, write bool) ([]report.Judgment, []string) {
@@ -217,6 +309,12 @@ func run(args []string, stdout, stderr io.Writer, tty bool) int {
 Checks come only from what the repo declares: package.json scripts, Makefile
 and justfile targets, and tool configs. A check the repo does not configure is
 reported as not_configured.
+
+At the root of a pnpm or npm workspace, folio-verify also checks each
+workspace package that holds a changed file, and each package that depends
+on one of them through package.json or a local go.mod replace. Each package
+uses its own scripts, configs and .verify.yaml, and its checks carry its
+path in package.
 
 A .verify.yaml in the repo overrides what is discovered. A string command runs
 through sh -c; a list runs as given. paths: true lets --changed-only pass the
@@ -305,46 +403,85 @@ Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 			}
 			r.ChangedFiles = changed
 
-			repoProfile, err := profile.Load(dir)
+			all, err := units(dir, changed, plan.Options{Scope: scoped, Skip: skipped, ChangedOnly: changedOnly})
 			if err != nil {
 				return usageError{err}
 			}
-			steps := plan.Build(repoProfile, plan.Options{Scope: scoped, Skip: skipped, ChangedOnly: changedOnly, Changed: changed})
+			var initial []report.Check
+			for _, u := range all {
+				for _, c := range check.Initial(u.steps) {
+					c.Package = u.pkg
+					initial = append(initial, c)
+				}
+			}
 			session, desktop := connect(noDesktop)
-			session.Start(r, check.Initial(steps))
+			session.Start(r, initial)
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
 			defer stop()
-			pages := &pageRun{}
-			r.Measured.Checks = check.Run(ctx, dir, steps, timeout, session, pages.runner(dir, timeout))
+			for _, u := range all {
+				for _, c := range check.Run(ctx, u.dir, u.steps, timeout, packageObserver{session, u.pkg}, u.pages.runner(u.dir, timeout)) {
+					c.Package = u.pkg
+					r.Measured.Checks = append(r.Measured.Checks, c)
+				}
+			}
 			failed = r.Failed()
-			if failed && !noModel {
-				judgments, notes := excerpts(ctx, newBackend(dir), r.Measured.Checks)
-				for _, j := range judgments {
+			judged := func(js []report.Judgment, notes []string) {
+				for _, j := range js {
 					session.Judged(j)
 				}
-				r.Judgment = append(r.Judgment, judgments...)
+				r.Judgment = append(r.Judgment, js...)
 				r.Notes = append(r.Notes, notes...)
 			}
+			if failed && !noModel {
+				judged(excerpts(ctx, newBackend(dir), r.Measured.Checks))
+			}
 			if !noModel {
-				j, note := pages.judge(ctx, newBackend(dir), goal, r.Measured.Checks)
-				if j != nil {
-					session.Judged(*j)
-					r.Judgment = append(r.Judgment, *j)
-				}
-				if note != "" {
-					r.Notes = append(r.Notes, note)
+				for _, u := range all {
+					var own []report.Check
+					for _, c := range r.Measured.Checks {
+						if c.Package == u.pkg {
+							own = append(own, c)
+						}
+					}
+					j, note := u.pages.judge(ctx, newBackend(u.dir), goal, own)
+					if j != nil {
+						j.Package = u.pkg
+						judged([]report.Judgment{*j}, nil)
+					}
+					if note != "" {
+						r.Notes = append(r.Notes, note)
+					}
 				}
 			}
 			if missing := gaps(r.Measured.Checks); len(missing) > 0 {
 				if proposeOn {
-					judgments, notes := proposals(ctx, newBackend(dir), dir, missing, r.Stacks, writeOn)
-					for _, j := range judgments {
-						session.Judged(j)
+					for _, u := range all {
+						var wanted []string
+						for _, g := range missing {
+							if g.pkg == u.pkg {
+								wanted = append(wanted, g.check)
+							}
+						}
+						if len(wanted) == 0 {
+							continue
+						}
+						var stacks []string
+						for _, st := range detect.Stacks(u.dir) {
+							stacks = append(stacks, string(st))
+						}
+						js, notes := proposals(ctx, newBackend(u.dir), u.dir, wanted, stacks, writeOn)
+						for i := range js {
+							js[i].Package = u.pkg
+						}
+						for i := range notes {
+							if u.pkg != "" {
+								notes[i] = u.pkg + ": " + notes[i]
+							}
+						}
+						judged(js, notes)
 					}
-					r.Judgment = append(r.Judgment, judgments...)
-					r.Notes = append(r.Notes, notes...)
 				} else {
-					r.Notes = append(r.Notes, gapNote(missing))
+					r.Notes = append(r.Notes, gapNote(missing, len(all) > 1))
 				}
 			}
 			session.Finish(failed)

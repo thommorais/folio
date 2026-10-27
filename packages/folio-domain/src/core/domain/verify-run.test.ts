@@ -4,6 +4,7 @@ import type { VerifyCheck, VerifyRun } from './verify-run'
 
 const check = (over: Partial<VerifyCheck> = {}): VerifyCheck => ({
 	name: 'test',
+	package: '',
 	state: 'pass',
 	command: '',
 	source: '',

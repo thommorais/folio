@@ -16,6 +16,7 @@ const (
 
 type VerifyCheck struct {
 	Name     string
+	Package  string
 	State    CheckState
 	Command  string
 	Source   string
@@ -29,6 +30,7 @@ type VerifyCheck struct {
 type RunJudgment struct {
 	Kind     string
 	Check    string
+	Package  string
 	Verdict  string
 	Lines    []string
 	Evidence string
@@ -101,7 +103,7 @@ func (r *VerifyRun) Apply(u RunUpdate) {
 
 func (r *VerifyRun) setCheck(c VerifyCheck) {
 	for i := range r.Checks {
-		if r.Checks[i].Name == c.Name {
+		if r.Checks[i].Name == c.Name && r.Checks[i].Package == c.Package {
 			r.Checks[i] = c
 			return
 		}

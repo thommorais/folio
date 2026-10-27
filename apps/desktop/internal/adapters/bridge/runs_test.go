@@ -31,8 +31,8 @@ func TestRunsListsRunsForTheWebview(t *testing.T) {
 	started := time.Date(2026, 10, 26, 10, 0, 0, 0, time.UTC)
 	runs := NewRuns(stubRuns{runs: []domain.VerifyRun{{
 		ID: "r1", Repo: "git@github.com:thom/folio.git", Goal: "g", StartedAt: started,
-		Checks:    []domain.VerifyCheck{{Name: "test", State: domain.CheckFail, ExitCode: &exit, Duration: 1500 * time.Millisecond}},
-		Judgments: []domain.RunJudgment{{Kind: "risk", Verdict: "v"}},
+		Checks:    []domain.VerifyCheck{{Name: "test", Package: "pkgs/a", State: domain.CheckFail, ExitCode: &exit, Duration: 1500 * time.Millisecond}},
+		Judgments: []domain.RunJudgment{{Kind: "risk", Package: "pkgs/a", Verdict: "v"}},
 		Finished:  true, Failed: true, FinishedAt: started.Add(2 * time.Second),
 	}}}, nil, func(Run) {})
 
@@ -47,10 +47,10 @@ func TestRunsListsRunsForTheWebview(t *testing.T) {
 	if got.ID != "r1" || !got.Finished || !got.Failed || got.FinishedAt == nil || !got.FinishedAt.Equal(started.Add(2*time.Second)) {
 		t.Fatalf("run %+v", got)
 	}
-	if c := got.Checks[0]; c.State != "fail" || c.DurationMS != 1500 || c.ExitCode == nil || *c.ExitCode != 1 {
+	if c := got.Checks[0]; c.State != "fail" || c.Package != "pkgs/a" || c.DurationMS != 1500 || c.ExitCode == nil || *c.ExitCode != 1 {
 		t.Fatalf("check %+v", c)
 	}
-	if got.Judgments[0].Kind != "risk" || got.Judgments[0].Lines == nil {
+	if got.Judgments[0].Kind != "risk" || got.Judgments[0].Package != "pkgs/a" || got.Judgments[0].Lines == nil {
 		t.Fatalf("judgment %+v", got.Judgments[0])
 	}
 }

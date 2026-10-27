@@ -116,3 +116,16 @@ func TestBodyHeadlineWhenNothingFailed(t *testing.T) {
 		t.Fatalf("body:\n%s", body)
 	}
 }
+
+func TestBodyNamesThePackageOfEachCheck(t *testing.T) {
+	body := Body(report.Report{Repo: "r", Measured: report.Measured{Checks: []report.Check{
+		{Name: "test", Package: "packages/ui", Status: report.Pass, Command: "make test", Source: "Makefile", ExitCode: code(0)},
+		{Name: "security", Package: "packages/ui", Status: report.NotConfigured},
+	}}, Judgment: []report.Judgment{{Kind: "failure", Check: "test", Package: "packages/ui", Verdict: "v"}}})
+
+	for _, want := range []string{"- pass `test` in `packages/ui`: `make test` (Makefile), 0ms", "- not configured `security` in `packages/ui`", "- failure, test in packages/ui: v"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("body missing %q:\n%s", want, body)
+		}
+	}
+}

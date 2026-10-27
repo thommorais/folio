@@ -101,18 +101,22 @@ func Body(r report.Report) string {
 		fmt.Fprintf(&b, "- Repo: `%s`\n", r.Repo)
 	}
 	for _, c := range r.Measured.Checks {
+		name := "`" + c.Name + "`"
+		if c.Package != "" {
+			name += " in `" + c.Package + "`"
+		}
 		switch c.Status {
 		case report.NotConfigured:
-			fmt.Fprintf(&b, "- not configured `%s`\n", c.Name)
+			fmt.Fprintf(&b, "- not configured %s\n", name)
 		case report.Skipped:
-			fmt.Fprintf(&b, "- skipped `%s`: %s\n", c.Name, c.Reason)
+			fmt.Fprintf(&b, "- skipped %s: %s\n", name, c.Reason)
 		default:
 			facts := []string{}
 			if c.ExitCode != nil && *c.ExitCode != 0 {
 				facts = append(facts, fmt.Sprintf("exit %d", *c.ExitCode))
 			}
 			facts = append(facts, report.Duration(c.DurationMS))
-			fmt.Fprintf(&b, "- %s `%s`: `%s` (%s), %s\n", c.Status, c.Name, c.Command, c.Source, strings.Join(facts, ", "))
+			fmt.Fprintf(&b, "- %s %s: `%s` (%s), %s\n", c.Status, name, c.Command, c.Source, strings.Join(facts, ", "))
 		}
 	}
 	if len(r.Judgment) > 0 {
@@ -121,6 +125,9 @@ func Body(r report.Report) string {
 			label := j.Kind
 			if j.Check != "" {
 				label += ", " + j.Check
+			}
+			if j.Package != "" {
+				label += " in " + j.Package
 			}
 			fmt.Fprintf(&b, "- %s: %s", label, j.Verdict)
 			if j.Evidence != "" {

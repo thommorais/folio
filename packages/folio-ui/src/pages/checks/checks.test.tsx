@@ -29,6 +29,7 @@ afterEach(() => {
 
 const check = (over: Partial<VerifyCheck> = {}): VerifyCheck => ({
 	name: 'test',
+	package: '',
 	state: 'pass',
 	command: '',
 	source: '',
@@ -180,7 +181,7 @@ describe('CheckRun', () => {
 
 	it('shows each judgment, or says there is none', async () => {
 		const { port } = runsOf([
-			run({ judgments: [{ kind: 'risk', check: 'test', verdict: 'flaky', lines: [], evidence: 'a.ts:1' }] }),
+			run({ judgments: [{ kind: 'risk', check: 'test', package: '', verdict: 'flaky', lines: [], evidence: 'a.ts:1' }] }),
 			run({ id: 'r2' }),
 		])
 
@@ -191,6 +192,20 @@ describe('CheckRun', () => {
 
 		renderAt('/checks/r2', port)
 		expect(await screen.findByText('No judgment in this run.')).toBeTruthy()
+	})
+
+	it('names the package of each check and judgment in a workspace run', async () => {
+		const { port } = runsOf([
+			run({
+				checks: [check({ name: 'test', package: 'packages/ui' }), check({ name: 'lint' })],
+				judgments: [{ kind: 'failure', check: 'test', package: 'packages/ui', verdict: 'v', lines: [], evidence: '' }],
+			}),
+		])
+
+		renderAt('/checks/r1', port)
+
+		expect(await screen.findAllByText('packages/ui')).toHaveLength(2)
+		expect(screen.getAllByText('test')).toHaveLength(2)
 	})
 
 	it('says the run is gone once Go drops it', async () => {

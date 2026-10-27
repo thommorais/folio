@@ -19,6 +19,7 @@ func init() {
 
 type Check struct {
 	Name       string `json:"name"`
+	Package    string `json:"package"`
 	State      string `json:"state"`
 	Command    string `json:"command"`
 	Source     string `json:"source"`
@@ -32,6 +33,7 @@ type Check struct {
 type Judgment struct {
 	Kind     string   `json:"kind"`
 	Check    string   `json:"check"`
+	Package  string   `json:"package"`
 	Verdict  string   `json:"verdict"`
 	Lines    []string `json:"lines"`
 	Evidence string   `json:"evidence"`
@@ -106,7 +108,7 @@ func view(run domain.VerifyRun) Run {
 	}
 	for i, c := range run.Checks {
 		out.Checks[i] = Check{
-			Name: c.Name, State: string(c.State), Command: c.Command, Source: c.Source, ExitCode: c.ExitCode,
+			Name: c.Name, Package: c.Package, State: string(c.State), Command: c.Command, Source: c.Source, ExitCode: c.ExitCode,
 			DurationMS: c.Duration.Milliseconds(), Output: c.Output, Scope: c.Scope, Reason: c.Reason,
 		}
 	}
@@ -115,7 +117,7 @@ func view(run domain.VerifyRun) Run {
 		if lines == nil {
 			lines = []string{}
 		}
-		out.Judgments[i] = Judgment{Kind: j.Kind, Check: j.Check, Verdict: j.Verdict, Lines: lines, Evidence: j.Evidence}
+		out.Judgments[i] = Judgment{Kind: j.Kind, Check: j.Check, Package: j.Package, Verdict: j.Verdict, Lines: lines, Evidence: j.Evidence}
 	}
 	return out
 }
