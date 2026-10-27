@@ -18,6 +18,7 @@ import (
 	"golang.org/x/term"
 
 	events "folio/verify-events"
+	"folio/verify/plugin"
 
 	"folio/verify/internal/check"
 	"folio/verify/internal/detect"
@@ -28,6 +29,7 @@ import (
 	"folio/verify/internal/profile"
 	"folio/verify/internal/propose"
 	"folio/verify/internal/report"
+	"folio/verify/internal/setup"
 	"folio/verify/internal/ui"
 	"folio/verify/internal/workspace"
 )
@@ -270,6 +272,45 @@ func proposals(ctx context.Context, backend llm.Backend, dir string, wanted, sta
 	return judgments, notes
 }
 
+func pluginCommand(stdout io.Writer) *cobra.Command {
+	cmd := &cobra.Command{Use: "plugin", Short: "Manage the folio-verify Claude Code plugin", Args: cobra.NoArgs}
+	cmd.AddCommand(&cobra.Command{
+		Use:   "install",
+		Short: "Write the Claude Code plugin and load it in every new session",
+		Long: `Write the Claude Code plugin that ships with this binary to the user config
+folder, and add that folder to CLAUDE_CODE_PLUGIN_DIRS in the env block of the
+Claude Code settings ($CLAUDE_CONFIG_DIR/settings.json, else
+~/.claude/settings.json). Run it again after you update folio-verify.`,
+		Args: cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			config, err := os.UserConfigDir()
+			if err != nil {
+				return err
+			}
+			dest := filepath.Join(config, "folio-verify", "plugin")
+			if err := setup.Write(plugin.Files, dest); err != nil {
+				return err
+			}
+			fmt.Fprintf(stdout, "Wrote the folio-verify plugin to %s.\n", dest)
+			path, err := setup.SettingsPath()
+			if err != nil {
+				return err
+			}
+			changed, err := setup.Register(path, dest)
+			if err != nil {
+				return err
+			}
+			if changed {
+				fmt.Fprintf(stdout, "Added it to CLAUDE_CODE_PLUGIN_DIRS in %s. New Claude Code sessions load it.\n", path)
+			} else {
+				fmt.Fprintf(stdout, "CLAUDE_CODE_PLUGIN_DIRS in %s already names it.\n", path)
+			}
+			return nil
+		},
+	})
+	return cmd
+}
+
 func connect(off bool) (*live.Session, report.Desktop) {
 	if off {
 		return live.Off(), report.Desktop{Reason: "--no-desktop"}
@@ -508,6 +549,8 @@ Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 			return err
 		},
 	}
+	root.CompletionOptions.DisableDefaultCmd = true
+	root.AddCommand(pluginCommand(stdout))
 	root.SetArgs(args)
 	root.SetOut(stdout)
 	root.SetErr(stderr)
