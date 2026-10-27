@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -22,6 +23,7 @@ import (
 	"folio/verify/internal/llm"
 	"folio/verify/internal/plan"
 	"folio/verify/internal/profile"
+	"folio/verify/internal/propose"
 	"folio/verify/internal/report"
 )
 
@@ -74,6 +76,56 @@ func excerpts(ctx context.Context, backend llm.Backend, checks []report.Check) (
 	return outJudgments, outNotes
 }
 
+const proposeTimeout = 5 * time.Minute
+
+func gaps(checks []report.Check) []string {
+	var out []string
+	for _, c := range checks {
+		if c.Status == report.NotConfigured && c.Name != string(profile.UI) {
+			out = append(out, c.Name)
+		}
+	}
+	return out
+}
+
+func gapNote(names []string) string {
+	verb := "checks are"
+	if len(names) == 1 {
+		verb = "check is"
+	}
+	return fmt.Sprintf("%d %s not configured: %s. Run folio-verify with --propose to get proposed commands.", len(names), verb, strings.Join(names, ", "))
+}
+
+func proposals(ctx context.Context, backend llm.Backend, dir string, wanted, stacks []string, write bool) ([]report.Judgment, []string) {
+	ctx, cancel := context.WithTimeout(ctx, proposeTimeout)
+	defer cancel()
+	raw, err := backend.Propose(ctx, llm.ProposeRequest{Checks: wanted, Stacks: stacks})
+	if err != nil {
+		return nil, []string{fmt.Sprintf("Proposals are not available: %v", err)}
+	}
+	kept, notes := propose.Ground(dir, wanted, raw)
+	var judgments []report.Judgment
+	for _, p := range kept {
+		judgments = append(judgments, propose.Judgment(p))
+	}
+	if !write || len(kept) == 0 {
+		return judgments, notes
+	}
+	written, skipped, err := propose.Write(dir, kept)
+	notes = append(notes, skipped...)
+	if err != nil {
+		return judgments, append(notes, err.Error())
+	}
+	switch len(written) {
+	case 0:
+	case 1:
+		notes = append(notes, fmt.Sprintf("Wrote the proposal for %s to %s. Run folio-verify again to run it.", written[0], profile.OverrideFile))
+	default:
+		notes = append(notes, fmt.Sprintf("Wrote the proposals for %s to %s. Run folio-verify again to run them.", strings.Join(written, ", "), profile.OverrideFile))
+	}
+	return judgments, notes
+}
+
 func connect(off bool) (*live.Session, report.Desktop) {
 	if off {
 		return live.Off(), report.Desktop{Reason: "--no-desktop"}
@@ -101,6 +153,8 @@ func run(args []string, stdout, stderr io.Writer, tty bool) int {
 		failed      bool
 		noDesktop   bool
 		noModel     bool
+		proposeOn   bool
+		writeOn     bool
 	)
 	root := &cobra.Command{
 		Use:   "folio-verify",
@@ -126,6 +180,13 @@ changed files to a list command. skip: true turns a check off.
     dev_server: pnpm dev
     url: http://localhost:5173
 
+--propose asks the installed Claude Code to read the repo with read-only tools
+and propose a command for each check that is not configured. Each proposal
+cites the files and lines it is based on, and goes in judgment with a
+.verify.yaml snippet. Nothing runs or is written until you confirm it.
+--write-proposals also adds the proposals to .verify.yaml, and keeps every
+check the file already configures.
+
 Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -136,6 +197,10 @@ Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 				if tty {
 					format = "text"
 				}
+			}
+			proposeOn = proposeOn || writeOn
+			if proposeOn && noModel {
+				return usageError{errors.New("--propose and --write-proposals need the model, so they do not work with --no-model")}
 			}
 			if format != "json" && format != "text" {
 				return usageError{errors.New("--format must be json or text")}
@@ -188,6 +253,18 @@ Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 				r.Judgment = append(r.Judgment, judgments...)
 				r.Notes = append(r.Notes, notes...)
 			}
+			if missing := gaps(r.Measured.Checks); len(missing) > 0 {
+				if proposeOn {
+					judgments, notes := proposals(ctx, newBackend(dir), dir, missing, r.Stacks, writeOn)
+					for _, j := range judgments {
+						session.Judged(j)
+					}
+					r.Judgment = append(r.Judgment, judgments...)
+					r.Notes = append(r.Notes, notes...)
+				} else {
+					r.Notes = append(r.Notes, gapNote(missing))
+				}
+			}
 			session.Finish(failed)
 			if desktop.Reason == "" && !session.Connected() {
 				desktop.Reason = "the desktop stopped receiving during the run"
@@ -219,7 +296,9 @@ Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 	flags.DurationVar(&timeout, "timeout", 10*time.Minute, "timeout for each check")
 	flags.StringVar(&format, "format", "", "json or text (default text on a terminal, json otherwise)")
 	flags.BoolVar(&noDesktop, "no-desktop", false, "do not stream progress to the folio desktop app")
-	flags.BoolVar(&noModel, "no-model", false, "do not ask the model for failure excerpts")
+	flags.BoolVar(&noModel, "no-model", false, "do not ask the model for failure excerpts or proposals")
+	flags.BoolVar(&proposeOn, "propose", false, "ask the model to read the repo and propose commands for checks that are not configured")
+	flags.BoolVar(&writeOn, "write-proposals", false, "like --propose, and also write the proposals to .verify.yaml")
 
 	if err := root.ExecuteContext(context.Background()); err != nil {
 		fmt.Fprintf(stderr, "folio-verify: %v\n", err)

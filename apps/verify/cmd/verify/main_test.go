@@ -216,8 +216,16 @@ func TestOverridesDriveTheRun(t *testing.T) {
 }
 
 type fakeBackend struct {
-	err   error
-	calls int
+	err        error
+	calls      int
+	proposals  []llm.Proposal
+	proposeErr error
+	asked      [][]string
+}
+
+func (f *fakeBackend) Propose(_ context.Context, req llm.ProposeRequest) ([]llm.Proposal, error) {
+	f.asked = append(f.asked, req.Checks)
+	return f.proposals, f.proposeErr
 }
 
 func (f *fakeBackend) Excerpt(_ context.Context, req llm.ExcerptRequest) (llm.Excerpt, error) {
@@ -237,10 +245,11 @@ func withBackend(t *testing.T, b llm.Backend) {
 
 type judged struct {
 	Judgment []struct {
-		Kind    string   `json:"kind"`
-		Check   string   `json:"check"`
-		Verdict string   `json:"verdict"`
-		Lines   []string `json:"lines"`
+		Kind     string   `json:"kind"`
+		Check    string   `json:"check"`
+		Verdict  string   `json:"verdict"`
+		Lines    []string `json:"lines"`
+		Evidence string   `json:"evidence"`
 	} `json:"judgment"`
 	Notes []string `json:"notes"`
 }
@@ -286,6 +295,93 @@ func TestModelFailureIsANoteNotAVerdict(t *testing.T) {
 	code, r := judgedRun(t, "--repo", fixture(t, "test:\n\t@exit 1\n"), "--scope", "test", "--no-desktop")
 	if code != 1 || len(r.Judgment) != 0 || !slices.Contains(r.Notes, "The failure excerpt for test is not available: claude: not found") {
 		t.Fatalf("code %d judgment %+v notes %q", code, r.Judgment, r.Notes)
+	}
+}
+
+var lintFromMakefile = llm.Proposal{Check: "lint", Run: []string{"make", "test"}, Reason: "The Makefile has a test target.", Evidence: []llm.Evidence{{File: "Makefile", Line: 1, Text: "test:"}}}
+
+func TestProposeAsksOnlyForUnconfiguredChecks(t *testing.T) {
+	backend := &fakeBackend{proposals: []llm.Proposal{lintFromMakefile}}
+	withBackend(t, backend)
+	code, r := judgedRun(t, "--repo", fixture(t, "test:\n\t@true\n"), "--scope", "test,lint,ui", "--no-desktop", "--propose")
+
+	if code != 0 || len(backend.asked) != 1 || !slices.Equal(backend.asked[0], []string{"lint"}) {
+		t.Fatalf("code %d asked %v", code, backend.asked)
+	}
+	if len(r.Judgment) != 1 {
+		t.Fatalf("judgment %+v", r.Judgment)
+	}
+	j := r.Judgment[0]
+	if j.Kind != "proposal" || j.Check != "lint" || j.Evidence != "Makefile:1" || !slices.Contains(j.Lines, "    run: [make, test]") {
+		t.Fatalf("judgment %+v", j)
+	}
+}
+
+func TestProposeSkipsTheModelWhenEveryCheckIsConfigured(t *testing.T) {
+	backend := &fakeBackend{}
+	withBackend(t, backend)
+	judgedRun(t, "--repo", fixture(t, "test:\n\t@true\n"), "--scope", "test", "--no-desktop", "--propose")
+
+	if len(backend.asked) != 0 {
+		t.Fatalf("asked %v", backend.asked)
+	}
+}
+
+func TestWithoutProposeAGapGetsANote(t *testing.T) {
+	backend := &fakeBackend{}
+	withBackend(t, backend)
+	_, r := judgedRun(t, "--repo", fixture(t, "test:\n\t@true\n"), "--scope", "test,lint", "--no-desktop")
+
+	if len(backend.asked) != 0 || !slices.Contains(r.Notes, "1 check is not configured: lint. Run folio-verify with --propose to get proposed commands.") {
+		t.Fatalf("asked %v notes %q", backend.asked, r.Notes)
+	}
+}
+
+func TestProposeNeedsTheModel(t *testing.T) {
+	for _, flag := range []string{"--propose", "--write-proposals"} {
+		if code, _, stderr := verify(t, "--repo", fixture(t, "test:\n\t@true\n"), "--no-desktop", "--no-model", flag); code != 2 || !strings.Contains(stderr, "--no-model") {
+			t.Fatalf("%s: code %d stderr %q", flag, code, stderr)
+		}
+	}
+}
+
+func TestProposalsAreNotWrittenWithoutTheFlag(t *testing.T) {
+	withBackend(t, &fakeBackend{proposals: []llm.Proposal{lintFromMakefile}})
+	dir := fixture(t, "test:\n\t@true\n")
+	judgedRun(t, "--repo", dir, "--scope", "test,lint", "--no-desktop", "--propose")
+
+	if _, err := os.Stat(filepath.Join(dir, ".verify.yaml")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf(".verify.yaml: %v", err)
+	}
+}
+
+func TestWriteProposalsWritesVerifyYaml(t *testing.T) {
+	withBackend(t, &fakeBackend{proposals: []llm.Proposal{lintFromMakefile}})
+	dir := fixture(t, "test:\n\t@true\n")
+	code, r := judgedRun(t, "--repo", dir, "--scope", "test,lint", "--no-desktop", "--write-proposals")
+
+	raw, err := os.ReadFile(filepath.Join(dir, ".verify.yaml"))
+	if code != 0 || err != nil || !strings.Contains(string(raw), "run: [make, test]") {
+		t.Fatalf("code %d err %v file %q", code, err, raw)
+	}
+	if !slices.Contains(r.Notes, "Wrote the proposal for lint to .verify.yaml. Run folio-verify again to run it.") {
+		t.Fatalf("notes %q", r.Notes)
+	}
+}
+
+func TestUngroundedProposalsAndModelErrorsAreNotes(t *testing.T) {
+	ungrounded := lintFromMakefile
+	ungrounded.Evidence = []llm.Evidence{{File: "Makefile", Line: 1, Text: "lint:"}}
+	withBackend(t, &fakeBackend{proposals: []llm.Proposal{ungrounded}})
+	code, r := judgedRun(t, "--repo", fixture(t, "test:\n\t@true\n"), "--scope", "test,lint", "--no-desktop", "--propose")
+	if code != 0 || len(r.Judgment) != 0 || !slices.Contains(r.Notes, "The lint proposal was dropped: no evidence matches a line in the repository.") {
+		t.Fatalf("code %d judgment %+v notes %q", code, r.Judgment, r.Notes)
+	}
+
+	withBackend(t, &fakeBackend{proposeErr: errors.New("claude: not found")})
+	code, r = judgedRun(t, "--repo", fixture(t, "test:\n\t@true\n"), "--scope", "test,lint", "--no-desktop", "--propose")
+	if code != 0 || !slices.Contains(r.Notes, "Proposals are not available: claude: not found") {
+		t.Fatalf("code %d notes %q", code, r.Notes)
 	}
 }
 

@@ -34,6 +34,8 @@ Use these flags when necessary:
 | `--skip test` | Do not run these checks. |
 | `--repo <path>` | Verify a repo that is not the current directory. |
 | `--timeout 20m` | Set the time limit for each check. The default is 10 minutes. |
+| `--propose` | Get proposed commands for checks with status `not_configured`. |
+| `--write-proposals` | Write the proposals to `.verify.yaml`. Use it only when the user tells you to. |
 
 If the command is not found, tell the user that `folio-verify` is not installed. Do not run the checks in its place.
 
@@ -56,7 +58,9 @@ The JSON report has these fields:
   - `exit_code`, `duration_ms`: the result of the command.
   - `output`: the output of a failed check.
   - `reason`: why a check is `skipped`.
-- `judgment`: text from a model that reads a failure. A judgment is not a fact. Use it to find the problem quickly, then read `output` to confirm.
+- `judgment`: text from a model. A judgment is not a fact.
+  - `kind` is `failure` for a failed check. Use it to find the problem quickly, then read `output` to confirm.
+  - `kind` is `proposal` for a proposed command. `lines` is a `.verify.yaml` snippet, and `evidence` gives the files and lines that the proposal is based on. A proposed command did not run.
 - `changed_files`: the files that the change touches.
 - `notes`: problems that occurred during the run.
 
@@ -72,3 +76,5 @@ If you cannot repair a failure, tell the user which check failed and give the im
 ## Configuration
 
 `folio-verify` finds the checks in `package.json` scripts, Makefile and justfile targets, and tool configuration files. A `.verify.yaml` file at the root of the repo overrides them. Change `.verify.yaml` only when the user tells you to.
+
+If a check has status `not_configured`, you can run `folio-verify` with `--propose`. Show the proposals to the user. Write them only when the user tells you to: run `folio-verify` with `--write-proposals`, then run `folio-verify` again.

@@ -81,3 +81,15 @@ func TestTextSaysWhetherTheDesktopReceivedTheRun(t *testing.T) {
 		t.Fatalf("disconnected text:\n%s", r.Text())
 	}
 }
+
+func TestTextShowsTheEvidenceOfAJudgment(t *testing.T) {
+	r := Report{Repo: "app", Judgment: []Judgment{{Kind: "proposal", Check: "lint", Verdict: "The repo uses eslint.", Lines: []string{"checks:"}, Evidence: "package.json:3"}}}
+
+	text := r.Text()
+
+	for _, want := range []string{"judgment (proposal, lint): The repo uses eslint.", "      checks:", "      evidence: package.json:3"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("missing %q:\n%s", want, text)
+		}
+	}
+}

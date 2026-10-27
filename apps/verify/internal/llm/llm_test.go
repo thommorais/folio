@@ -97,3 +97,37 @@ func TestExcerptErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestProposeReadsTheRepoWithReadOnlyTools(t *testing.T) {
+	c, got := fake(`{"is_error":false,"structured_output":{"proposals":[{"check":"lint","run":["pnpm","exec","eslint","."],"paths":true,"reason":"The repo uses eslint.","evidence":[{"file":"package.json","line":3,"text":"\"eslint\": \"^9.0.0\""}]}]}}`, nil)
+
+	ps, err := c.Propose(context.Background(), ProposeRequest{Checks: []string{"lint", "types"}, Stacks: []string{"node"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := Proposal{Check: "lint", Run: []string{"pnpm", "exec", "eslint", "."}, Paths: true, Reason: "The repo uses eslint.", Evidence: []Evidence{{File: "package.json", Line: 3, Text: `"eslint": "^9.0.0"`}}}
+	if len(ps) != 1 || !slices.Equal(ps[0].Run, want.Run) || ps[0].Check != want.Check || !ps[0].Paths || ps[0].Reason != want.Reason || !slices.Equal(ps[0].Evidence, want.Evidence) {
+		t.Fatalf("proposals %+v", ps)
+	}
+	argv := strings.Join(got.argv, " ")
+	if !strings.Contains(argv, "--tools Read,Glob,Grep") || !strings.Contains(argv, "--permission-mode dontAsk") {
+		t.Fatalf("argv %s", argv)
+	}
+	if got.dir != "/repo" || !slices.Contains(got.env, "FOLIO_VERIFY_INNER=1") {
+		t.Fatalf("dir %q env %v", got.dir, got.env)
+	}
+	for _, want := range []string{"Checks: lint, types", "Stacks: node"} {
+		if !strings.Contains(got.stdin, want) {
+			t.Fatalf("prompt missing %q:\n%s", want, got.stdin)
+		}
+	}
+}
+
+func TestProposeReturnsTheClaudeError(t *testing.T) {
+	c, _ := fake(`{"is_error":true,"subtype":"error_max_budget_usd"}`, nil)
+
+	if _, err := c.Propose(context.Background(), ProposeRequest{Checks: []string{"lint"}}); err == nil || !strings.Contains(err.Error(), "error_max_budget_usd") {
+		t.Fatalf("err %v", err)
+	}
+}

@@ -112,6 +112,9 @@ func (r Report) Text() string {
 		for _, line := range j.Lines {
 			fmt.Fprintf(&b, "      %s\n", line)
 		}
+		if j.Evidence != "" {
+			fmt.Fprintf(&b, "      evidence: %s\n", j.Evidence)
+		}
 	}
 	for _, note := range r.Notes {
 		fmt.Fprintf(&b, "\nnote: %s\n", note)

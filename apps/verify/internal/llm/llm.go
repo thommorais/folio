@@ -13,13 +13,20 @@ import (
 )
 
 const (
-	MaxLines     = 20
-	DefaultModel = "claude-sonnet-5-5"
-	budgetUSD    = "0.25"
+	MaxLines      = 20
+	DefaultModel  = "claude-sonnet-5-5"
+	excerptBudget = "0.25"
+	proposeBudget = "0.50"
+	readOnlyTools = "Read,Glob,Grep"
 )
 
 //go:embed excerpt-prompt.txt
 var excerptPrompt string
+
+//go:embed propose-prompt.txt
+var proposePrompt string
+
+const proposeSchema = `{"type":"object","properties":{"proposals":{"type":"array","items":{"type":"object","properties":{"check":{"type":"string"},"run":{"type":"array","items":{"type":"string"}},"paths":{"type":"boolean"},"reason":{"type":"string"},"evidence":{"type":"array","items":{"type":"object","properties":{"file":{"type":"string"},"line":{"type":"integer"},"text":{"type":"string"}},"required":["file","line","text"],"additionalProperties":false}}},"required":["check","run","paths","reason","evidence"],"additionalProperties":false}}},"required":["proposals"],"additionalProperties":false}`
 
 const excerptSchema = `{"type":"object","properties":{"summary":{"type":"string"},"lines":{"type":"array","items":{"type":"string"}}},"required":["summary","lines"],"additionalProperties":false}`
 
@@ -34,8 +41,28 @@ type Excerpt struct {
 	Lines   []string
 }
 
+type ProposeRequest struct {
+	Checks []string
+	Stacks []string
+}
+
+type Evidence struct {
+	File string `json:"file"`
+	Line int    `json:"line"`
+	Text string `json:"text"`
+}
+
+type Proposal struct {
+	Check    string     `json:"check"`
+	Run      []string   `json:"run"`
+	Paths    bool       `json:"paths"`
+	Reason   string     `json:"reason"`
+	Evidence []Evidence `json:"evidence"`
+}
+
 type Backend interface {
 	Excerpt(ctx context.Context, req ExcerptRequest) (Excerpt, error)
+	Propose(ctx context.Context, req ProposeRequest) ([]Proposal, error)
 }
 
 type runner func(ctx context.Context, argv []string, dir string, env []string, stdin string) ([]byte, error)
@@ -59,7 +86,7 @@ func (c *Claude) Excerpt(ctx context.Context, req ExcerptRequest) (Excerpt, erro
 		Summary string   `json:"summary"`
 		Lines   []string `json:"lines"`
 	}
-	if err := c.ask(ctx, excerptPrompt, excerptSchema, "", prompt, &out); err != nil {
+	if err := c.ask(ctx, excerptPrompt, excerptSchema, "", excerptBudget, prompt, &out); err != nil {
 		return Excerpt{}, err
 	}
 	if strings.TrimSpace(out.Summary) == "" {
@@ -68,7 +95,18 @@ func (c *Claude) Excerpt(ctx context.Context, req ExcerptRequest) (Excerpt, erro
 	return Excerpt{Summary: strings.TrimSpace(out.Summary), Lines: verbatim(out.Lines, req.Output)}, nil
 }
 
-func (c *Claude) ask(ctx context.Context, system, schema, tools, prompt string, out any) error {
+func (c *Claude) Propose(ctx context.Context, req ProposeRequest) ([]Proposal, error) {
+	prompt := fmt.Sprintf("Checks: %s\nStacks: %s\n", strings.Join(req.Checks, ", "), strings.Join(req.Stacks, ", "))
+	var out struct {
+		Proposals []Proposal `json:"proposals"`
+	}
+	if err := c.ask(ctx, proposePrompt, proposeSchema, readOnlyTools, proposeBudget, prompt, &out); err != nil {
+		return nil, err
+	}
+	return out.Proposals, nil
+}
+
+func (c *Claude) ask(ctx context.Context, system, schema, tools, budget, prompt string, out any) error {
 	argv := []string{
 		c.Bin, "-p",
 		"--model", c.Model,
@@ -77,7 +115,7 @@ func (c *Claude) ask(ctx context.Context, system, schema, tools, prompt string, 
 		"--tools", tools,
 		"--permission-mode", "dontAsk",
 		"--no-session-persistence",
-		"--max-budget-usd", budgetUSD,
+		"--max-budget-usd", budget,
 		"--system-prompt", system,
 	}
 	raw, err := c.run(ctx, argv, c.Dir, append(os.Environ(), "FOLIO_VERIFY_INNER=1"), prompt)
