@@ -18,9 +18,11 @@ type Observer interface {
 	CheckFinished(report.Check)
 }
 
-func Run(ctx context.Context, dir string, steps []plan.Step, timeout time.Duration, observe Observer) []report.Check {
+type UIRunner func(ctx context.Context, s plan.Step) report.Check
+
+func Run(ctx context.Context, dir string, steps []plan.Step, timeout time.Duration, observe Observer, ui UIRunner) []report.Check {
 	out := make([]report.Check, len(steps))
-	var tests []int
+	var tests, pages []int
 	var wg sync.WaitGroup
 	for i, s := range steps {
 		switch {
@@ -28,6 +30,8 @@ func Run(ctx context.Context, dir string, steps []plan.Step, timeout time.Durati
 			out[i] = settled(s)
 		case s.Check == profile.Test:
 			tests = append(tests, i)
+		case s.Check == profile.UI:
+			pages = append(pages, i)
 		default:
 			wg.Go(func() { out[i] = run(ctx, dir, s, timeout, observe) })
 		}
@@ -36,7 +40,26 @@ func Run(ctx context.Context, dir string, steps []plan.Step, timeout time.Durati
 	for _, i := range tests {
 		out[i] = run(ctx, dir, steps[i], timeout, observe)
 	}
+	for _, i := range pages {
+		out[i] = page(ctx, steps[i], observe, ui)
+	}
 	return out
+}
+
+func page(ctx context.Context, s plan.Step, observe Observer, ui UIRunner) report.Check {
+	if ui == nil {
+		return report.Check{Name: string(s.Check), Status: report.Skipped, Source: s.Source, Reason: "the UI check is not available in this run"}
+	}
+	if observe != nil {
+		observe.CheckStarted(report.Check{Name: string(s.Check), Command: runner.Display(s.Argv), Source: s.Source, Scope: "all"})
+	}
+	result := ui(ctx, s)
+	result.Source = s.Source
+	result.Scope = "all"
+	if observe != nil {
+		observe.CheckFinished(result)
+	}
+	return result
 }
 
 func Initial(steps []plan.Step) []report.Check {

@@ -58,8 +58,10 @@ The JSON report has these fields:
   - `exit_code`, `duration_ms`: the result of the command.
   - `output`: the output of a failed check.
   - `reason`: why a check is `skipped`.
+  - For the `ui` check, `output` gives the status of the page, the uncaught errors, the `console.error` lines and the path of the screenshot.
 - `judgment`: text from a model. A judgment is not a fact.
   - `kind` is `failure` for a failed check. Use it to find the problem quickly, then read `output` to confirm.
+  - `kind` is `ui` for the UI check. The model read the screenshot and compared it with `--goal`. `evidence` is the path of the screenshot. Open the screenshot to confirm.
   - `kind` is `proposal` for a proposed command. `lines` is a `.verify.yaml` snippet, and `evidence` gives the files and lines that the proposal is based on. A proposed command did not run.
 - `changed_files`: the files that the change touches.
 - `notes`: problems that occurred during the run.

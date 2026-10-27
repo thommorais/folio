@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,6 +18,7 @@ import (
 	events "folio/verify-events"
 
 	"folio/verify/internal/llm"
+	"folio/verify/internal/ui"
 )
 
 func fixture(t *testing.T, makefile string) string {
@@ -221,6 +224,13 @@ type fakeBackend struct {
 	proposals  []llm.Proposal
 	proposeErr error
 	asked      [][]string
+	judged     []llm.JudgeRequest
+	judgeErr   error
+}
+
+func (f *fakeBackend) Judge(_ context.Context, req llm.JudgeRequest) (string, error) {
+	f.judged = append(f.judged, req)
+	return "The page shows the change.", f.judgeErr
 }
 
 func (f *fakeBackend) Propose(_ context.Context, req llm.ProposeRequest) ([]llm.Proposal, error) {
@@ -385,7 +395,110 @@ func TestUngroundedProposalsAndModelErrorsAreNotes(t *testing.T) {
 	}
 }
 
+type fakeBrowser struct {
+	page ui.Page
+	err  error
+}
+
+func (f fakeBrowser) Capture(_ context.Context, req ui.CaptureRequest) (ui.Page, error) {
+	if f.err != nil {
+		return ui.Page{}, f.err
+	}
+	return f.page, os.WriteFile(req.Screenshot, []byte("png"), 0o644)
+}
+
+func withBrowser(t *testing.T, b ui.Browser) string {
+	t.Helper()
+	cache := t.TempDir()
+	previousBrowser, previousCache := newBrowser, cacheDir
+	newBrowser = func(string) ui.Browser { return b }
+	cacheDir = func() (string, error) { return cache, nil }
+	t.Cleanup(func() { newBrowser, cacheDir = previousBrowser, previousCache })
+	return cache
+}
+
+func uiFixture(t *testing.T) string {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	t.Cleanup(srv.Close)
+	dir := fixture(t, "test:\n\t@true\n")
+	yaml := "ui:\n  dev_server: [\"false\"]\n  url: " + srv.URL + "\n"
+	if err := os.WriteFile(filepath.Join(dir, ".verify.yaml"), []byte(yaml), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func TestUICheckRunsAndTheJudgeReadsTheScreenshot(t *testing.T) {
+	cache := withBrowser(t, fakeBrowser{page: ui.Page{Status: 200}})
+	backend := &fakeBackend{}
+	withBackend(t, backend)
+
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"--repo", uiFixture(t), "--scope", "ui", "--no-desktop", "--goal", "add a login form"}, &stdout, &stderr, false)
+	var r struct {
+		Measured struct {
+			Checks []struct {
+				Name   string `json:"name"`
+				Status string `json:"status"`
+				Output string `json:"output"`
+			} `json:"checks"`
+		} `json:"measured"`
+		judged
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &r); err != nil {
+		t.Fatalf("%v: %s %s", err, stdout.String(), stderr.String())
+	}
+
+	if code != 0 || r.Measured.Checks[0].Status != "pass" {
+		t.Fatalf("code %d checks %+v", code, r.Measured.Checks)
+	}
+	if len(backend.judged) != 1 || backend.judged[0].Goal != "add a login form" || !strings.HasPrefix(backend.judged[0].Screenshot, filepath.Join(cache, "folio-verify", "screenshots")) {
+		t.Fatalf("judged %+v", backend.judged)
+	}
+	if len(r.Judgment) != 1 || r.Judgment[0].Kind != "ui" || r.Judgment[0].Check != "ui" || r.Judgment[0].Evidence != backend.judged[0].Screenshot {
+		t.Fatalf("judgment %+v", r.Judgment)
+	}
+}
+
+func TestTheUIJudgeNeedsAGoalAndTheModel(t *testing.T) {
+	withBrowser(t, fakeBrowser{page: ui.Page{Status: 200}})
+	backend := &fakeBackend{}
+	withBackend(t, backend)
+
+	judgedRun(t, "--repo", uiFixture(t), "--scope", "ui", "--no-desktop")
+	judgedRun(t, "--repo", uiFixture(t), "--scope", "ui", "--no-desktop", "--goal", "g", "--no-model")
+
+	if len(backend.judged) != 0 {
+		t.Fatalf("judged %+v", backend.judged)
+	}
+}
+
+func TestAUIJudgeErrorIsANote(t *testing.T) {
+	withBrowser(t, fakeBrowser{page: ui.Page{Status: 200}})
+	withBackend(t, &fakeBackend{judgeErr: errors.New("claude: not found")})
+
+	code, r := judgedRun(t, "--repo", uiFixture(t), "--scope", "ui", "--no-desktop", "--goal", "g")
+
+	if code != 0 || len(r.Judgment) != 0 || !slices.Contains(r.Notes, "The UI judgment is not available: claude: not found") {
+		t.Fatalf("code %d judgment %+v notes %q", code, r.Judgment, r.Notes)
+	}
+}
+
+func TestASkippedUICheckGetsNoJudgment(t *testing.T) {
+	withBrowser(t, fakeBrowser{err: ui.Unavailable{Reason: "node is not installed"}})
+	backend := &fakeBackend{}
+	withBackend(t, backend)
+
+	code, _ := judgedRun(t, "--repo", uiFixture(t), "--scope", "ui", "--no-desktop", "--goal", "g")
+
+	if code != 0 || len(backend.judged) != 0 {
+		t.Fatalf("code %d judged %+v", code, backend.judged)
+	}
+}
+
 func TestMain(m *testing.M) {
+	newBrowser = func(string) ui.Browser { return fakeBrowser{err: ui.Unavailable{Reason: "no browser in tests"}} }
 	newBackend = func(string) llm.Backend { return &fakeBackend{err: errors.New("no model in tests")} }
 	os.Exit(m.Run())
 }

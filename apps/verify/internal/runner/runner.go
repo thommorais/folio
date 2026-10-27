@@ -42,7 +42,7 @@ func Run(ctx context.Context, c Command) Result {
 	cmd.Dir = c.Dir
 	cmd.Stdout, cmd.Stderr = &out, &out
 	cmd.WaitDelay = 2 * time.Second
-	isolate(cmd)
+	Isolate(cmd)
 
 	result := Result{Command: Display(c.Argv)}
 	start := time.Now()

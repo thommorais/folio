@@ -4,4 +4,4 @@ package runner
 
 import "os/exec"
 
-func isolate(*exec.Cmd) {}
+func Isolate(*exec.Cmd) {}

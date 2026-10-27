@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 )
 
@@ -17,6 +18,7 @@ const (
 	DefaultModel  = "claude-sonnet-5-5"
 	excerptBudget = "0.25"
 	proposeBudget = "0.50"
+	judgeBudget   = "0.25"
 	readOnlyTools = "Read,Glob,Grep"
 )
 
@@ -25,6 +27,11 @@ var excerptPrompt string
 
 //go:embed propose-prompt.txt
 var proposePrompt string
+
+//go:embed judge-prompt.txt
+var judgePrompt string
+
+const judgeSchema = `{"type":"object","properties":{"verdict":{"type":"string"}},"required":["verdict"],"additionalProperties":false}`
 
 const proposeSchema = `{"type":"object","properties":{"proposals":{"type":"array","items":{"type":"object","properties":{"check":{"type":"string"},"run":{"type":"array","items":{"type":"string"}},"paths":{"type":"boolean"},"reason":{"type":"string"},"evidence":{"type":"array","items":{"type":"object","properties":{"file":{"type":"string"},"line":{"type":"integer"},"text":{"type":"string"}},"required":["file","line","text"],"additionalProperties":false}}},"required":["check","run","paths","reason","evidence"],"additionalProperties":false}}},"required":["proposals"],"additionalProperties":false}`
 
@@ -60,9 +67,16 @@ type Proposal struct {
 	Evidence []Evidence `json:"evidence"`
 }
 
+type JudgeRequest struct {
+	Goal       string
+	URL        string
+	Screenshot string
+}
+
 type Backend interface {
 	Excerpt(ctx context.Context, req ExcerptRequest) (Excerpt, error)
 	Propose(ctx context.Context, req ProposeRequest) ([]Proposal, error)
+	Judge(ctx context.Context, req JudgeRequest) (string, error)
 }
 
 type runner func(ctx context.Context, argv []string, dir string, env []string, stdin string) ([]byte, error)
@@ -106,7 +120,21 @@ func (c *Claude) Propose(ctx context.Context, req ProposeRequest) ([]Proposal, e
 	return out.Proposals, nil
 }
 
-func (c *Claude) ask(ctx context.Context, system, schema, tools, budget, prompt string, out any) error {
+func (c *Claude) Judge(ctx context.Context, req JudgeRequest) (string, error) {
+	prompt := fmt.Sprintf("Goal: %s\nURL: %s\nScreenshot: %s\n", req.Goal, req.URL, req.Screenshot)
+	var out struct {
+		Verdict string `json:"verdict"`
+	}
+	if err := c.ask(ctx, judgePrompt, judgeSchema, "Read", judgeBudget, prompt, &out, "--add-dir", filepath.Dir(req.Screenshot)); err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(out.Verdict) == "" {
+		return "", errors.New("claude returned an empty verdict")
+	}
+	return strings.TrimSpace(out.Verdict), nil
+}
+
+func (c *Claude) ask(ctx context.Context, system, schema, tools, budget, prompt string, out any, extra ...string) error {
 	argv := []string{
 		c.Bin, "-p",
 		"--model", c.Model,
@@ -118,6 +146,7 @@ func (c *Claude) ask(ctx context.Context, system, schema, tools, budget, prompt 
 		"--max-budget-usd", budget,
 		"--system-prompt", system,
 	}
+	argv = append(argv, extra...)
 	raw, err := c.run(ctx, argv, c.Dir, append(os.Environ(), "FOLIO_VERIFY_INNER=1"), prompt)
 	if err != nil {
 		return fmt.Errorf("claude: %w", err)

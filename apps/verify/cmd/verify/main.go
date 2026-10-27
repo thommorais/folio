@@ -25,6 +25,7 @@ import (
 	"folio/verify/internal/profile"
 	"folio/verify/internal/propose"
 	"folio/verify/internal/report"
+	"folio/verify/internal/ui"
 )
 
 const (
@@ -40,6 +41,52 @@ func main() {
 }
 
 var newBackend = func(dir string) llm.Backend { return llm.NewClaude(dir) }
+
+var newBrowser = func(toolDir string) ui.Browser { return ui.Playwright{ToolDir: toolDir} }
+
+var cacheDir = os.UserCacheDir
+
+const judgeTimeout = 2 * time.Minute
+
+type pageRun struct {
+	screenshot string
+	url        string
+}
+
+func (p *pageRun) runner(dir string, timeout time.Duration) check.UIRunner {
+	return func(ctx context.Context, s plan.Step) report.Check {
+		cache, err := cacheDir()
+		if err != nil {
+			return report.Check{Name: string(s.Check), Status: report.Skipped, Reason: "no cache folder for screenshots: " + err.Error()}
+		}
+		p.screenshot, p.url = ui.ScreenshotPath(cache, dir, time.Now()), s.URL
+		return ui.Run(ctx, ui.Options{
+			Repo: dir, DevServer: s.Argv, URL: s.URL, Screenshot: p.screenshot, Timeout: timeout,
+			Browser: newBrowser(filepath.Join(cache, "folio-verify", "node")),
+		})
+	}
+}
+
+func (p *pageRun) judge(ctx context.Context, backend llm.Backend, goal string, checks []report.Check) (*report.Judgment, string) {
+	if p.screenshot == "" || goal == "" {
+		return nil, ""
+	}
+	for _, c := range checks {
+		if c.Name == string(profile.UI) && c.Status != report.Pass && c.Status != report.Fail {
+			return nil, ""
+		}
+	}
+	if _, err := os.Stat(p.screenshot); err != nil {
+		return nil, ""
+	}
+	ctx, cancel := context.WithTimeout(ctx, judgeTimeout)
+	defer cancel()
+	verdict, err := backend.Judge(ctx, llm.JudgeRequest{Goal: goal, URL: p.url, Screenshot: p.screenshot})
+	if err != nil {
+		return nil, fmt.Sprintf("The UI judgment is not available: %v", err)
+	}
+	return &report.Judgment{Kind: "ui", Check: string(profile.UI), Verdict: verdict, Evidence: p.screenshot}, ""
+}
 
 const excerptTimeout = 2 * time.Minute
 
@@ -180,6 +227,13 @@ changed files to a list command. skip: true turns a check off.
     dev_server: pnpm dev
     url: http://localhost:5173
 
+The ui block turns on the UI check. If nothing answers at url, folio-verify
+starts dev_server, waits for url, and opens it in Chrome through Playwright:
+the repo's own Playwright, or playwright-core installed once into the user
+cache. The check fails when url does not answer, answers 4xx or 5xx, or the
+page throws an uncaught error. With --goal, the installed Claude Code reads
+the screenshot and writes what it sees in judgment.
+
 --propose asks the installed Claude Code to read the repo with read-only tools
 and propose a command for each check that is not configured. Each proposal
 cites the files and lines it is based on, and goes in judgment with a
@@ -243,7 +297,8 @@ Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 			session.Start(r, check.Initial(steps))
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
 			defer stop()
-			r.Measured.Checks = check.Run(ctx, dir, steps, timeout, session)
+			pages := &pageRun{}
+			r.Measured.Checks = check.Run(ctx, dir, steps, timeout, session, pages.runner(dir, timeout))
 			failed = r.Failed()
 			if failed && !noModel {
 				judgments, notes := excerpts(ctx, newBackend(dir), r.Measured.Checks)
@@ -252,6 +307,16 @@ Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 				}
 				r.Judgment = append(r.Judgment, judgments...)
 				r.Notes = append(r.Notes, notes...)
+			}
+			if !noModel {
+				j, note := pages.judge(ctx, newBackend(dir), goal, r.Measured.Checks)
+				if j != nil {
+					session.Judged(*j)
+					r.Judgment = append(r.Judgment, *j)
+				}
+				if note != "" {
+					r.Notes = append(r.Notes, note)
+				}
 			}
 			if missing := gaps(r.Measured.Checks); len(missing) > 0 {
 				if proposeOn {

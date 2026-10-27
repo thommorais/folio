@@ -98,7 +98,7 @@ func TestOverrideSkipAndDeclaredUI(t *testing.T) {
 	if s := step(t, steps, profile.Test); s.Status != Skipped || s.Reason != ".verify.yaml" || s.Source != ".verify.yaml" {
 		t.Fatalf("test %+v", s)
 	}
-	if s := step(t, steps, profile.UI); s.Status != Skipped || s.Reason != "the UI check is not built yet; .verify.yaml declares its dev server" {
+	if s := step(t, steps, profile.UI); s.Status != Pending || s.URL != "http://localhost:5173" || !slices.Equal(s.Argv, []string{"sh", "-c", "pnpm dev"}) || s.Source != ".verify.yaml" {
 		t.Fatalf("ui %+v", s)
 	}
 }

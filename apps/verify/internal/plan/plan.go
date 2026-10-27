@@ -24,6 +24,7 @@ type Step struct {
 	Source      string
 	Reason      string
 	ChangedOnly bool
+	URL         string
 }
 
 type Options struct {
@@ -52,7 +53,7 @@ func stepFor(p profile.Profile, o Options, check profile.Check) Step {
 		return Step{Check: check, Status: Skipped, Reason: "--skip"}
 	}
 	if check == profile.UI && p.UI != nil {
-		return Step{Check: check, Status: Skipped, Source: p.UI.Source, Reason: "the UI check is not built yet; .verify.yaml declares its dev server"}
+		return Step{Check: check, Status: Pending, Argv: p.UI.DevServer, Source: p.UI.Source, URL: p.UI.URL}
 	}
 	entry, ok := p.Entry(check)
 	if !ok {

@@ -131,3 +131,33 @@ func TestProposeReturnsTheClaudeError(t *testing.T) {
 		t.Fatalf("err %v", err)
 	}
 }
+
+func TestJudgeReadsTheScreenshotAgainstTheGoal(t *testing.T) {
+	c, got := fake(`{"is_error":false,"structured_output":{"verdict":"The page shows a login form with email and password fields."}}`, nil)
+
+	verdict, err := c.Judge(context.Background(), JudgeRequest{Goal: "add a login form", URL: "http://localhost:5173/", Screenshot: "/cache/shots/a.png"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if verdict != "The page shows a login form with email and password fields." {
+		t.Fatalf("verdict %q", verdict)
+	}
+	argv := strings.Join(got.argv, " ")
+	if !strings.Contains(argv, "--tools Read ") || !strings.Contains(argv, "--add-dir /cache/shots") {
+		t.Fatalf("argv %s", argv)
+	}
+	for _, want := range []string{"Goal: add a login form", "URL: http://localhost:5173/", "Screenshot: /cache/shots/a.png"} {
+		if !strings.Contains(got.stdin, want) {
+			t.Fatalf("prompt missing %q:\n%s", want, got.stdin)
+		}
+	}
+}
+
+func TestJudgeRefusesAnEmptyVerdict(t *testing.T) {
+	c, _ := fake(`{"is_error":false,"structured_output":{"verdict":"  "}}`, nil)
+
+	if _, err := c.Judge(context.Background(), JudgeRequest{Goal: "g", Screenshot: "/s.png"}); err == nil {
+		t.Fatal("want an error")
+	}
+}
