@@ -497,7 +497,77 @@ func TestASkippedUICheckGetsNoJudgment(t *testing.T) {
 	}
 }
 
+type folioCall struct {
+	argv  []string
+	stdin string
+}
+
+func withFolio(t *testing.T, stdout, stderr string, code int) *[]folioCall {
+	t.Helper()
+	var calls []folioCall
+	previous := runFolio
+	runFolio = func(_ context.Context, argv []string, stdin string) (string, string, int, error) {
+		calls = append(calls, folioCall{argv, stdin})
+		return stdout, stderr, code, nil
+	}
+	t.Cleanup(func() { runFolio = previous })
+	return &calls
+}
+
+func TestTicketGetsTheRunLog(t *testing.T) {
+	calls := withFolio(t, "wl1\n", "", 0)
+
+	code, r := judgedRun(t, "--repo", fixture(t, "test:\n\t@exit 1\n"), "--scope", "test", "--no-desktop", "--no-model", "--goal", "g", "--ticket", "abc", "--folio-project", "journ/folio/folio")
+
+	if code != 1 || len(*calls) != 1 {
+		t.Fatalf("code %d calls %+v", code, *calls)
+	}
+	c := (*calls)[0]
+	if !slices.Equal(c.argv, []string{"folio", "worklog", "write", "-", "--ticket", "abc", "--project", "journ/folio/folio"}) || !strings.Contains(c.stdin, "## folio-verify: 1 check failed") || !strings.Contains(c.stdin, "- Goal: g") {
+		t.Fatalf("call %+v", c)
+	}
+	if !slices.Contains(r.Notes, "Wrote the run log to ticket abc as work log wl1.") {
+		t.Fatalf("notes %q", r.Notes)
+	}
+}
+
+func TestNoTargetMeansNoRunLog(t *testing.T) {
+	calls := withFolio(t, "wl1\n", "", 0)
+
+	judgedRun(t, "--repo", fixture(t, "test:\n\t@true\n"), "--scope", "test", "--no-desktop")
+
+	if len(*calls) != 0 {
+		t.Fatalf("calls %+v", *calls)
+	}
+}
+
+func TestAFolioFailureIsANoteNotAVerdict(t *testing.T) {
+	withFolio(t, "", "folio: dial tcp: connection refused", 1)
+
+	code, r := judgedRun(t, "--repo", fixture(t, "test:\n\t@true\n"), "--scope", "test", "--no-desktop", "--plan", "p1")
+
+	if code != 0 || !slices.Contains(r.Notes, "folio is not available, so the run log was not written: folio: dial tcp: connection refused") {
+		t.Fatalf("code %d notes %q", code, r.Notes)
+	}
+}
+
+func TestRunLogFlagsAreChecked(t *testing.T) {
+	withFolio(t, "", "", 0)
+	for _, args := range [][]string{
+		{"--ticket", "a", "--plan", "b"},
+		{"--folio-project", "journ/folio/folio"},
+	} {
+		code, _, stderr := verify(t, append([]string{"--repo", fixture(t, "test:\n\t@true\n"), "--no-desktop"}, args...)...)
+		if code != 2 || stderr == "" {
+			t.Fatalf("%v: code %d stderr %q", args, code, stderr)
+		}
+	}
+}
+
 func TestMain(m *testing.M) {
+	runFolio = func(context.Context, []string, string) (string, string, int, error) {
+		panic("a test reached the real folio CLI")
+	}
 	newBrowser = func(string) ui.Browser { return fakeBrowser{err: ui.Unavailable{Reason: "no browser in tests"}} }
 	newBackend = func(string) llm.Backend { return &fakeBackend{err: errors.New("no model in tests")} }
 	os.Exit(m.Run())

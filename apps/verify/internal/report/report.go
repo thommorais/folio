@@ -91,7 +91,7 @@ func (r Report) Text() string {
 		case Skipped:
 			fmt.Fprintf(&b, "skipped: %s", c.Reason)
 		default:
-			fmt.Fprintf(&b, "%s  (%s)  %s", c.Command, c.Source, duration(c.DurationMS))
+			fmt.Fprintf(&b, "%s  (%s)  %s", c.Command, c.Source, Duration(c.DurationMS))
 			if c.Scope == "changed" {
 				b.WriteString("  changed files only")
 			}
@@ -129,7 +129,7 @@ func (r Report) Text() string {
 	return b.String()
 }
 
-func duration(ms int64) string {
+func Duration(ms int64) string {
 	d := time.Duration(ms) * time.Millisecond
 	if d < time.Second {
 		return fmt.Sprintf("%dms", ms)

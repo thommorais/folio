@@ -19,6 +19,7 @@ import (
 
 	"folio/verify/internal/check"
 	"folio/verify/internal/detect"
+	"folio/verify/internal/folio"
 	"folio/verify/internal/live"
 	"folio/verify/internal/llm"
 	"folio/verify/internal/plan"
@@ -45,6 +46,10 @@ var newBackend = func(dir string) llm.Backend { return llm.NewClaude(dir) }
 var newBrowser = func(toolDir string) ui.Browser { return ui.Playwright{ToolDir: toolDir} }
 
 var cacheDir = os.UserCacheDir
+
+var runFolio folio.Runner = folio.Exec
+
+const folioTimeout = 30 * time.Second
 
 const judgeTimeout = 2 * time.Minute
 
@@ -202,6 +207,7 @@ func run(args []string, stdout, stderr io.Writer, tty bool) int {
 		noModel     bool
 		proposeOn   bool
 		writeOn     bool
+		target      folio.Target
 	)
 	root := &cobra.Command{
 		Use:   "folio-verify",
@@ -241,6 +247,11 @@ cites the files and lines it is based on, and goes in judgment with a
 --write-proposals also adds the proposals to .verify.yaml, and keeps every
 check the file already configures.
 
+--ticket or --plan writes a summary of the run as a work log on that folio
+record, through the installed folio CLI and its login. --folio-project picks
+the project; without it the folio CLI uses its own selection. A folio failure
+becomes a note and never changes the exit code.
+
 Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -251,6 +262,12 @@ Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 				if tty {
 					format = "text"
 				}
+			}
+			if target.Ticket != "" && target.Plan != "" {
+				return usageError{errors.New("--ticket and --plan: give one of them, not both")}
+			}
+			if target.Project != "" && !target.Set() {
+				return usageError{errors.New("--folio-project needs --ticket or --plan")}
 			}
 			proposeOn = proposeOn || writeOn
 			if proposeOn && noModel {
@@ -336,6 +353,11 @@ Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 			}
 			desktop.Connected = session.Connected()
 			r.Desktop = &desktop
+			if target.Set() {
+				logCtx, cancel := context.WithTimeout(context.Background(), folioTimeout)
+				r.Notes = append(r.Notes, folio.Log(logCtx, target, folio.Body(r), runFolio))
+				cancel()
+			}
 
 			if format == "text" {
 				_, err = io.WriteString(stdout, r.Text())
@@ -363,6 +385,9 @@ Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 	flags.BoolVar(&noDesktop, "no-desktop", false, "do not stream progress to the folio desktop app")
 	flags.BoolVar(&noModel, "no-model", false, "do not ask the model for failure excerpts or proposals")
 	flags.BoolVar(&proposeOn, "propose", false, "ask the model to read the repo and propose commands for checks that are not configured")
+	flags.StringVar(&target.Ticket, "ticket", "", "write the run log to this folio ticket")
+	flags.StringVar(&target.Plan, "plan", "", "write the run log to this folio plan")
+	flags.StringVar(&target.Project, "folio-project", "", "folio project for --ticket or --plan (default: the folio CLI's selection)")
 	flags.BoolVar(&writeOn, "write-proposals", false, "like --propose, and also write the proposals to .verify.yaml")
 
 	if err := root.ExecuteContext(context.Background()); err != nil {

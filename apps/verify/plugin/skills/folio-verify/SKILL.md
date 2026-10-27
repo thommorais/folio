@@ -34,6 +34,8 @@ Use these flags when necessary:
 | `--skip test` | Do not run these checks. |
 | `--repo <path>` | Verify a repo that is not the current directory. |
 | `--timeout 20m` | Set the time limit for each check. The default is 10 minutes. |
+| `--ticket <id>` | Write a summary of the run as a work log on this folio ticket. Use it when you work on a folio ticket. |
+| `--plan <id>` | Write the summary on this folio plan. Do not use it with `--ticket`. |
 | `--propose` | Get proposed commands for checks with status `not_configured`. |
 | `--write-proposals` | Write the proposals to `.verify.yaml`. Use it only when the user tells you to. |
 
