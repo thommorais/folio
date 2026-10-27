@@ -12,7 +12,8 @@
 	"bracketSameLine": false,
 	"bracketSpacing": true,
 	"ignorePatterns": [
-		"**/pocketbase-types.ts"
+		"**/pocketbase-types.ts",
+		"apps/desktop/frontend/bindings/**"
 	],
 	"sortTailwindcss": {
 		"functions": [
