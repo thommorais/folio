@@ -49,6 +49,7 @@ type correctionView struct {
 
 type threadView struct {
 	ID        string             `json:"id"`
+	Host      string             `json:"host"`
 	Anchor    anchorBody         `json:"anchor"`
 	Messages  []feedbackItemView `json:"messages"`
 	Resolved  bool               `json:"resolved"`
@@ -60,6 +61,7 @@ type threadView struct {
 
 type docView struct {
 	ID          string           `json:"id"`
+	Host        string           `json:"host"`
 	Anchor      anchorBody       `json:"anchor"`
 	Author      string           `json:"author"`
 	Content     string           `json:"content"`
@@ -86,7 +88,7 @@ func toThreadView(t domain.FeedbackThread) threadView {
 		messages = append(messages, toMessageView(m))
 	}
 	return threadView{
-		ID: t.WidgetID, Anchor: anchorOf(t.Anchor), Messages: messages,
+		ID: t.WidgetID, Host: t.Host, Anchor: anchorOf(t.Anchor), Messages: messages,
 		Resolved: t.Status == domain.FeedbackResolved, Status: string(t.Status), IssueID: string(t.IssueID),
 		Author: string(t.Author), CreatedAt: t.CreatedMs,
 	}
@@ -98,17 +100,12 @@ func toDocView(d domain.FeedbackDoc) docView {
 		corrections = append(corrections, toCorrectionView(c))
 	}
 	return docView{
-		ID: d.WidgetID, Anchor: anchorOf(d.Anchor), Author: string(d.Author), Content: d.Content,
+		ID: d.WidgetID, Host: d.Host, Anchor: anchorOf(d.Anchor), Author: string(d.Author), Content: d.Content,
 		Corrections: corrections, Status: string(d.Status), IssueID: string(d.IssueID), CreatedAt: d.CreatedMs,
 	}
 }
 
-func (h *Handler) loadFeedback(e *core.RequestEvent) error {
-	q := e.Request.URL.Query()
-	page, err := h.feedback.LoadFeedback(e.Request.Context(), actorOf(e), q.Get("host"), q.Get("page"))
-	if err != nil {
-		return fail(e, err)
-	}
+func feedbackPageJSON(e *core.RequestEvent, page domain.FeedbackPage) error {
 	threads := make([]threadView, 0, len(page.Threads))
 	for _, t := range page.Threads {
 		threads = append(threads, toThreadView(t))
@@ -118,6 +115,59 @@ func (h *Handler) loadFeedback(e *core.RequestEvent) error {
 		docs = append(docs, toDocView(d))
 	}
 	return e.JSON(http.StatusOK, map[string]any{"threads": threads, "docs": docs})
+}
+
+func (h *Handler) loadFeedback(e *core.RequestEvent) error {
+	q := e.Request.URL.Query()
+	page, err := h.feedback.LoadFeedback(e.Request.Context(), actorOf(e), q.Get("host"), q.Get("page"))
+	if err != nil {
+		return fail(e, err)
+	}
+	return feedbackPageJSON(e, page)
+}
+
+func (h *Handler) listProjectFeedback(e *core.RequestEvent) error {
+	project, err := h.resolveProject(e)
+	if err != nil {
+		return fail(e, err)
+	}
+	page, err := h.feedback.ListProjectFeedback(e.Request.Context(), actorOf(e), project, queryBool(e, "dismissed"))
+	if err != nil {
+		return fail(e, err)
+	}
+	return feedbackPageJSON(e, page)
+}
+
+func (h *Handler) dismissFeedbackThread(e *core.RequestEvent) error {
+	thread, err := h.feedback.DismissFeedbackThread(e.Request.Context(), actorOf(e), e.Request.PathValue("thread"))
+	if err != nil {
+		return fail(e, err)
+	}
+	return e.JSON(http.StatusOK, toThreadView(thread))
+}
+
+func (h *Handler) dismissFeedbackDoc(e *core.RequestEvent) error {
+	doc, err := h.feedback.DismissFeedbackDoc(e.Request.Context(), actorOf(e), e.Request.PathValue("doc"))
+	if err != nil {
+		return fail(e, err)
+	}
+	return e.JSON(http.StatusOK, toDocView(doc))
+}
+
+func (h *Handler) ticketFromFeedbackThread(e *core.RequestEvent) error {
+	issue, err := h.feedback.CreateTicketFromThread(e.Request.Context(), actorOf(e), e.Request.PathValue("thread"))
+	if err != nil {
+		return fail(e, err)
+	}
+	return e.JSON(http.StatusCreated, toIssueView(issue))
+}
+
+func (h *Handler) ticketFromFeedbackDoc(e *core.RequestEvent) error {
+	issue, err := h.feedback.CreateTicketFromDoc(e.Request.Context(), actorOf(e), e.Request.PathValue("doc"))
+	if err != nil {
+		return fail(e, err)
+	}
+	return e.JSON(http.StatusCreated, toIssueView(issue))
 }
 
 type createThreadBody struct {

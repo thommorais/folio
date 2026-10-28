@@ -2,7 +2,7 @@ import type { Answer, Explore, Interview, Message, Option, Question, Term } from
 import { interviewId as toInterviewId } from '@thom/folio-domain/core/domain/interview'
 import type { InterviewsPort } from '@thom/folio-domain/core/ports/interviews'
 import { err, ok, type Result } from '@thom/folio-domain/lib/result'
-import { tryCatch } from '@thom/folio-domain/lib/try-catch'
+import { type ErrorResponse, tryCatch } from '@thom/folio-domain/lib/try-catch'
 import { z } from '@thom/folio-domain/lib/zod'
 import { getPocketBaseClient } from './client'
 import { keyed } from './request-key'
@@ -71,12 +71,10 @@ const sentSchema = z.object({ seq: z.number(), at: z.string(), actions: z.array(
 
 const epoch = new Date(0)
 
-const message = (error: unknown): string => {
-	const served = (error as { response?: { message?: unknown } } | null)?.response?.message
+const message = (error: ErrorResponse): string => {
+	const served = (error.originalError as { response?: { message?: unknown } } | undefined)?.response?.message
 
-	if (typeof served === 'string' && served) return served
-
-	return error instanceof Error ? error.message : 'Unknown error'
+	return typeof served === 'string' && served ? served : error.message
 }
 
 const toMessage = (wire: z.infer<typeof messageSchema>, fallback: Date): Message => ({

@@ -65,7 +65,7 @@ func New(app pbcore.App, logger *slog.Logger) *App {
 		Search:     services.NewSearchService(searchRepo, guard, projectRepo),
 		Shares:     services.NewShareService(shareRepo, issueRepo, planRepo, issues, plans, guard, clock, ids, system.TokenGenerator{}, log),
 		Interviews: services.NewInterviewService(interviewRepo, issueRepo, projectRepo, domainRepo, guard, clock, ids, log),
-		Feedback:   services.NewFeedbackService(pb.NewFeedbackRepository(app), pb.NewProjectSiteRepository(app), guard, clock, ids, log),
+		Feedback:   services.NewFeedbackService(pb.NewFeedbackRepository(app), pb.NewProjectSiteRepository(app), issues, guard, clock, ids, log),
 	}
 }
 

@@ -9,18 +9,19 @@ import (
 )
 
 type FeedbackService struct {
-	repo  ports.FeedbackRepository
-	sites ports.ProjectSiteRepository
-	guard ports.Guard
-	clock ports.Clock
-	ids   ports.IDGenerator
-	log   ports.Logger
+	repo   ports.FeedbackRepository
+	sites  ports.ProjectSiteRepository
+	issues ports.IssueUseCase
+	guard  ports.Guard
+	clock  ports.Clock
+	ids    ports.IDGenerator
+	log    ports.Logger
 }
 
 var _ ports.FeedbackUseCase = (*FeedbackService)(nil)
 
-func NewFeedbackService(repo ports.FeedbackRepository, sites ports.ProjectSiteRepository, guard ports.Guard, clock ports.Clock, ids ports.IDGenerator, log ports.Logger) *FeedbackService {
-	return &FeedbackService{repo: repo, sites: sites, guard: guard, clock: clock, ids: ids, log: log}
+func NewFeedbackService(repo ports.FeedbackRepository, sites ports.ProjectSiteRepository, issues ports.IssueUseCase, guard ports.Guard, clock ports.Clock, ids ports.IDGenerator, log ports.Logger) *FeedbackService {
+	return &FeedbackService{repo: repo, sites: sites, issues: issues, guard: guard, clock: clock, ids: ids, log: log}
 }
 
 func (s *FeedbackService) site(ctx context.Context, actor ports.Actor, host string) (domain.ProjectSite, error) {
@@ -307,4 +308,105 @@ func (s *FeedbackService) RemoveProjectSite(ctx context.Context, actor ports.Act
 		return domain.ErrNotFound
 	}
 	return s.sites.Delete(ctx, site.ID)
+}
+
+func (s *FeedbackService) ListProjectFeedback(ctx context.Context, actor ports.Actor, project domain.ProjectID, includeDismissed bool) (domain.FeedbackPage, error) {
+	if _, err := s.guard.EnsureRead(ctx, actor, project); err != nil {
+		return domain.FeedbackPage{}, err
+	}
+	threads, err := s.repo.ListProjectThreads(ctx, project, includeDismissed)
+	if err != nil {
+		return domain.FeedbackPage{}, err
+	}
+	docs, err := s.repo.ListProjectDocs(ctx, project, includeDismissed)
+	if err != nil {
+		return domain.FeedbackPage{}, err
+	}
+	return domain.FeedbackPage{Threads: threads, Docs: docs}, nil
+}
+
+func (s *FeedbackService) writableThread(ctx context.Context, actor ports.Actor, widgetID string) (domain.FeedbackThread, error) {
+	thread, err := s.repo.ThreadByWidgetID(ctx, widgetID)
+	if err != nil {
+		return domain.FeedbackThread{}, err
+	}
+	if _, err := s.guard.EnsureWrite(ctx, actor, thread.ProjectID); err != nil {
+		return domain.FeedbackThread{}, err
+	}
+	return thread, nil
+}
+
+func (s *FeedbackService) writableDoc(ctx context.Context, actor ports.Actor, widgetID string) (domain.FeedbackDoc, error) {
+	doc, err := s.repo.DocByWidgetID(ctx, widgetID)
+	if err != nil {
+		return domain.FeedbackDoc{}, err
+	}
+	if _, err := s.guard.EnsureWrite(ctx, actor, doc.ProjectID); err != nil {
+		return domain.FeedbackDoc{}, err
+	}
+	return doc, nil
+}
+
+func (s *FeedbackService) DismissFeedbackThread(ctx context.Context, actor ports.Actor, widgetID string) (domain.FeedbackThread, error) {
+	thread, err := s.writableThread(ctx, actor, widgetID)
+	if err != nil {
+		return domain.FeedbackThread{}, err
+	}
+	thread.Status = domain.FeedbackDismissed
+	thread.UpdatedMs = s.clock.Now().UnixMilli()
+	return s.repo.UpdateThread(ctx, thread)
+}
+
+func (s *FeedbackService) DismissFeedbackDoc(ctx context.Context, actor ports.Actor, widgetID string) (domain.FeedbackDoc, error) {
+	doc, err := s.writableDoc(ctx, actor, widgetID)
+	if err != nil {
+		return domain.FeedbackDoc{}, err
+	}
+	doc.Status = domain.FeedbackDismissed
+	doc.UpdatedMs = s.clock.Now().UnixMilli()
+	return s.repo.UpdateDoc(ctx, doc)
+}
+
+func (s *FeedbackService) CreateTicketFromThread(ctx context.Context, actor ports.Actor, widgetID string) (domain.Issue, error) {
+	thread, err := s.writableThread(ctx, actor, widgetID)
+	if err != nil {
+		return domain.Issue{}, err
+	}
+	if thread.IssueID != "" {
+		return domain.Issue{}, domain.ErrConflict
+	}
+	title, body := rules.FeedbackThreadTicket(thread)
+	issue, err := s.issues.CreateIssue(ctx, actor, ports.CreateIssueInput{ProjectID: thread.ProjectID, Kind: domain.IssueTicket, Title: title, Body: body})
+	if err != nil {
+		return domain.Issue{}, err
+	}
+	thread.IssueID = issue.ID
+	thread.UpdatedMs = s.clock.Now().UnixMilli()
+	if _, err := s.repo.UpdateThread(ctx, thread); err != nil {
+		s.log.Error("feedback ticket not linked", map[string]any{"thread_id": thread.ID, "issue_id": issue.ID, "error": err.Error()})
+		return domain.Issue{}, err
+	}
+	return issue, nil
+}
+
+func (s *FeedbackService) CreateTicketFromDoc(ctx context.Context, actor ports.Actor, widgetID string) (domain.Issue, error) {
+	doc, err := s.writableDoc(ctx, actor, widgetID)
+	if err != nil {
+		return domain.Issue{}, err
+	}
+	if doc.IssueID != "" {
+		return domain.Issue{}, domain.ErrConflict
+	}
+	title, body := rules.FeedbackDocTicket(doc)
+	issue, err := s.issues.CreateIssue(ctx, actor, ports.CreateIssueInput{ProjectID: doc.ProjectID, Kind: domain.IssueTicket, Title: title, Body: body})
+	if err != nil {
+		return domain.Issue{}, err
+	}
+	doc.IssueID = issue.ID
+	doc.UpdatedMs = s.clock.Now().UnixMilli()
+	if _, err := s.repo.UpdateDoc(ctx, doc); err != nil {
+		s.log.Error("feedback ticket not linked", map[string]any{"doc_id": doc.ID, "issue_id": issue.ID, "error": err.Error()})
+		return domain.Issue{}, err
+	}
+	return issue, nil
 }

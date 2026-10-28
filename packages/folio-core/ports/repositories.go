@@ -162,4 +162,7 @@ type FeedbackRepository interface {
 	AddCorrection(ctx context.Context, c domain.FeedbackCorrection) (domain.FeedbackCorrection, error)
 	UpdateCorrection(ctx context.Context, c domain.FeedbackCorrection) (domain.FeedbackCorrection, error)
 	DeleteCorrection(ctx context.Context, id domain.FeedbackCorrectionID) error
+
+	ListProjectThreads(ctx context.Context, project domain.ProjectID, includeDismissed bool) ([]domain.FeedbackThread, error)
+	ListProjectDocs(ctx context.Context, project domain.ProjectID, includeDismissed bool) ([]domain.FeedbackDoc, error)
 }

@@ -24,6 +24,7 @@ import { Route as AuthenticatedClientDomainIndexRouteImport } from './routes/_au
 import { Route as AuthenticatedClientDomainSlugRouteImport } from './routes/_authenticated/$client/$domain/$slug'
 import { Route as AuthenticatedClientDomainSlugIndexRouteImport } from './routes/_authenticated/$client/$domain/$slug/index'
 import { Route as AuthenticatedClientDomainSlugWorkRouteImport } from './routes/_authenticated/$client/$domain/$slug/work'
+import { Route as AuthenticatedClientDomainSlugFeedbackIndexRouteImport } from './routes/_authenticated/$client/$domain/$slug/feedback/index'
 import { Route as AuthenticatedClientDomainSlugJournalIndexRouteImport } from './routes/_authenticated/$client/$domain/$slug/journal/index'
 import { Route as AuthenticatedClientDomainSlugJournalEntryRouteImport } from './routes/_authenticated/$client/$domain/$slug/journal/$entry'
 import { Route as AuthenticatedClientDomainSlugLogsIndexRouteImport } from './routes/_authenticated/$client/$domain/$slug/logs/index'
@@ -117,6 +118,12 @@ const AuthenticatedClientDomainSlugWorkRoute =
     path: '/work',
     getParentRoute: () => AuthenticatedClientDomainSlugRoute,
   } as any)
+const AuthenticatedClientDomainSlugFeedbackIndexRoute =
+  AuthenticatedClientDomainSlugFeedbackIndexRouteImport.update({
+    id: '/feedback/',
+    path: '/feedback/',
+    getParentRoute: () => AuthenticatedClientDomainSlugRoute,
+  } as any)
 const AuthenticatedClientDomainSlugJournalIndexRoute =
   AuthenticatedClientDomainSlugJournalIndexRouteImport.update({
     id: '/journal/',
@@ -192,6 +199,7 @@ export interface FileRoutesByFullPath {
   '/$client/$domain/$slug/plans/$plan': typeof AuthenticatedClientDomainSlugPlansPlanRoute
   '/$client/$domain/$slug/tickets/$ticket': typeof AuthenticatedClientDomainSlugTicketsTicketRoute
   '/$client/$domain/$slug/interview/$ticket': typeof AuthenticatedClientDomainSlugInterviewTicketRoute
+  '/$client/$domain/$slug/feedback/': typeof AuthenticatedClientDomainSlugFeedbackIndexRoute
   '/$client/$domain/$slug/journal/': typeof AuthenticatedClientDomainSlugJournalIndexRoute
   '/$client/$domain/$slug/logs/': typeof AuthenticatedClientDomainSlugLogsIndexRoute
   '/$client/$domain/$slug/plans/': typeof AuthenticatedClientDomainSlugPlansIndexRoute
@@ -214,6 +222,7 @@ export interface FileRoutesByTo {
   '/$client/$domain/$slug/plans/$plan': typeof AuthenticatedClientDomainSlugPlansPlanRoute
   '/$client/$domain/$slug/tickets/$ticket': typeof AuthenticatedClientDomainSlugTicketsTicketRoute
   '/$client/$domain/$slug/interview/$ticket': typeof AuthenticatedClientDomainSlugInterviewTicketRoute
+  '/$client/$domain/$slug/feedback': typeof AuthenticatedClientDomainSlugFeedbackIndexRoute
   '/$client/$domain/$slug/journal': typeof AuthenticatedClientDomainSlugJournalIndexRoute
   '/$client/$domain/$slug/logs': typeof AuthenticatedClientDomainSlugLogsIndexRoute
   '/$client/$domain/$slug/plans': typeof AuthenticatedClientDomainSlugPlansIndexRoute
@@ -241,6 +250,7 @@ export interface FileRoutesById {
   '/_authenticated/$client/$domain/$slug/plans/$plan': typeof AuthenticatedClientDomainSlugPlansPlanRoute
   '/_authenticated/$client/$domain/$slug/tickets/$ticket': typeof AuthenticatedClientDomainSlugTicketsTicketRoute
   '/_authenticated/$client/$domain/$slug_/interview/$ticket': typeof AuthenticatedClientDomainSlugInterviewTicketRoute
+  '/_authenticated/$client/$domain/$slug/feedback/': typeof AuthenticatedClientDomainSlugFeedbackIndexRoute
   '/_authenticated/$client/$domain/$slug/journal/': typeof AuthenticatedClientDomainSlugJournalIndexRoute
   '/_authenticated/$client/$domain/$slug/logs/': typeof AuthenticatedClientDomainSlugLogsIndexRoute
   '/_authenticated/$client/$domain/$slug/plans/': typeof AuthenticatedClientDomainSlugPlansIndexRoute
@@ -268,6 +278,7 @@ export interface FileRouteTypes {
     | '/$client/$domain/$slug/plans/$plan'
     | '/$client/$domain/$slug/tickets/$ticket'
     | '/$client/$domain/$slug/interview/$ticket'
+    | '/$client/$domain/$slug/feedback/'
     | '/$client/$domain/$slug/journal/'
     | '/$client/$domain/$slug/logs/'
     | '/$client/$domain/$slug/plans/'
@@ -290,6 +301,7 @@ export interface FileRouteTypes {
     | '/$client/$domain/$slug/plans/$plan'
     | '/$client/$domain/$slug/tickets/$ticket'
     | '/$client/$domain/$slug/interview/$ticket'
+    | '/$client/$domain/$slug/feedback'
     | '/$client/$domain/$slug/journal'
     | '/$client/$domain/$slug/logs'
     | '/$client/$domain/$slug/plans'
@@ -316,6 +328,7 @@ export interface FileRouteTypes {
     | '/_authenticated/$client/$domain/$slug/plans/$plan'
     | '/_authenticated/$client/$domain/$slug/tickets/$ticket'
     | '/_authenticated/$client/$domain/$slug_/interview/$ticket'
+    | '/_authenticated/$client/$domain/$slug/feedback/'
     | '/_authenticated/$client/$domain/$slug/journal/'
     | '/_authenticated/$client/$domain/$slug/logs/'
     | '/_authenticated/$client/$domain/$slug/plans/'
@@ -435,6 +448,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedClientDomainSlugWorkRouteImport
       parentRoute: typeof AuthenticatedClientDomainSlugRoute
     }
+    '/_authenticated/$client/$domain/$slug/feedback/': {
+      id: '/_authenticated/$client/$domain/$slug/feedback/'
+      path: '/feedback'
+      fullPath: '/$client/$domain/$slug/feedback/'
+      preLoaderRoute: typeof AuthenticatedClientDomainSlugFeedbackIndexRouteImport
+      parentRoute: typeof AuthenticatedClientDomainSlugRoute
+    }
     '/_authenticated/$client/$domain/$slug/journal/': {
       id: '/_authenticated/$client/$domain/$slug/journal/'
       path: '/journal'
@@ -508,6 +528,7 @@ interface AuthenticatedClientDomainSlugRouteChildren {
   AuthenticatedClientDomainSlugLogsLogRoute: typeof AuthenticatedClientDomainSlugLogsLogRoute
   AuthenticatedClientDomainSlugPlansPlanRoute: typeof AuthenticatedClientDomainSlugPlansPlanRoute
   AuthenticatedClientDomainSlugTicketsTicketRoute: typeof AuthenticatedClientDomainSlugTicketsTicketRoute
+  AuthenticatedClientDomainSlugFeedbackIndexRoute: typeof AuthenticatedClientDomainSlugFeedbackIndexRoute
   AuthenticatedClientDomainSlugJournalIndexRoute: typeof AuthenticatedClientDomainSlugJournalIndexRoute
   AuthenticatedClientDomainSlugLogsIndexRoute: typeof AuthenticatedClientDomainSlugLogsIndexRoute
   AuthenticatedClientDomainSlugPlansIndexRoute: typeof AuthenticatedClientDomainSlugPlansIndexRoute
@@ -528,6 +549,8 @@ const AuthenticatedClientDomainSlugRouteChildren: AuthenticatedClientDomainSlugR
       AuthenticatedClientDomainSlugPlansPlanRoute,
     AuthenticatedClientDomainSlugTicketsTicketRoute:
       AuthenticatedClientDomainSlugTicketsTicketRoute,
+    AuthenticatedClientDomainSlugFeedbackIndexRoute:
+      AuthenticatedClientDomainSlugFeedbackIndexRoute,
     AuthenticatedClientDomainSlugJournalIndexRoute:
       AuthenticatedClientDomainSlugJournalIndexRoute,
     AuthenticatedClientDomainSlugLogsIndexRoute:

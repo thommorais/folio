@@ -151,3 +151,62 @@ func TestValidateHostAcceptsHostnamesAndAddresses(t *testing.T) {
 		}
 	}
 }
+
+func TestAThreadTicketQuotesTheMessagesAndLinksThePage(t *testing.T) {
+	th := aThread()
+	th.Messages = append(th.Messages, domain.FeedbackMessage{WidgetID: "m2", Content: "Still hidden on mobile.\nSecond line.", CreatedMs: 2})
+
+	title, body := rules.FeedbackThreadTicket(th)
+
+	if title != "The save button is hidden." {
+		t.Errorf("title %q", title)
+	}
+	for _, want := range []string{
+		"[app.acme.test/settings](https://app.acme.test/settings)",
+		"> The save button is hidden.",
+		"> Still hidden on mobile.\n> Second line.",
+		"`t1`",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("body has no %q:\n%s", want, body)
+		}
+	}
+}
+
+func TestATicketTitleIsTheFirstLineCutTo80Characters(t *testing.T) {
+	th := aThread()
+	th.Messages[0].Content = strings.Repeat("é", 100) + "\nmore"
+
+	title, _ := rules.FeedbackThreadTicket(th)
+
+	if n := len([]rune(title)); n != 80 || !strings.HasSuffix(title, "…") {
+		t.Errorf("title has %d runes: %q", n, title)
+	}
+}
+
+func TestALocalPageLinksOverHTTP(t *testing.T) {
+	th := aThread()
+	th.Host = "localhost"
+
+	_, body := rules.FeedbackThreadTicket(th)
+
+	if !strings.Contains(body, "(http://localhost/settings)") {
+		t.Errorf("body:\n%s", body)
+	}
+}
+
+func TestADocTicketCarriesTheContentAndCorrections(t *testing.T) {
+	d := aDoc()
+	d.Corrections = []domain.FeedbackCorrection{{WidgetID: "c1", Content: "Pricing per user", Status: domain.CorrectionPending, CreatedMs: 2}}
+
+	title, body := rules.FeedbackDocTicket(d)
+
+	if title != "Pricing per seat" {
+		t.Errorf("title %q", title)
+	}
+	for _, want := range []string{"(https://app.acme.test/pricing)", "> Pricing per seat", "- pending: Pricing per user", "`d1`"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("body has no %q:\n%s", want, body)
+		}
+	}
+}

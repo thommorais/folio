@@ -230,3 +230,25 @@ func (r *fakeFeedback) DeleteCorrection(_ context.Context, id domain.FeedbackCor
 	}
 	return domain.ErrNotFound
 }
+
+func (r *fakeFeedback) ListProjectThreads(_ context.Context, project domain.ProjectID, includeDismissed bool) ([]domain.FeedbackThread, error) {
+	out := []domain.FeedbackThread{}
+	for _, t := range r.threads {
+		if t.ProjectID == project && (includeDismissed || t.Status != domain.FeedbackDismissed) {
+			out = append(out, t)
+		}
+	}
+	slices.SortFunc(out, func(a, b domain.FeedbackThread) int { return int(b.CreatedMs - a.CreatedMs) })
+	return out, nil
+}
+
+func (r *fakeFeedback) ListProjectDocs(_ context.Context, project domain.ProjectID, includeDismissed bool) ([]domain.FeedbackDoc, error) {
+	out := []domain.FeedbackDoc{}
+	for _, d := range r.docs {
+		if d.ProjectID == project && (includeDismissed || d.Status != domain.FeedbackDismissed) {
+			out = append(out, d)
+		}
+	}
+	slices.SortFunc(out, func(a, b domain.FeedbackDoc) int { return int(b.CreatedMs - a.CreatedMs) })
+	return out, nil
+}

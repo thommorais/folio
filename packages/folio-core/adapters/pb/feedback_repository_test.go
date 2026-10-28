@@ -205,3 +205,45 @@ func TestProjectSitesAreListedCreatedAndDeleted(t *testing.T) {
 		t.Fatalf("deleted site: %v", err)
 	}
 }
+
+func TestTheProjectListsAreNewestFirstAndCanHideDismissed(t *testing.T) {
+	s := setup(t)
+	repo := pb.NewFeedbackRepository(s.app)
+	project := domain.ProjectID(s.project.Id)
+	for i, id := range []string{"t1", "t2", "t3"} {
+		th := aStoredThread(s, id, "/p"+id)
+		th.CreatedMs = int64(10 + i)
+		th.Messages[0].CreatedMs = th.CreatedMs
+		if id == "t3" {
+			th.Status = domain.FeedbackDismissed
+		}
+		if _, err := repo.CreateThread(t.Context(), th); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, id := range []string{"d1", "d2"} {
+		status := domain.FeedbackOpen
+		if id == "d2" {
+			status = domain.FeedbackDismissed
+		}
+		if _, err := repo.CreateDoc(t.Context(), domain.FeedbackDoc{
+			ProjectID: project, WidgetID: id, Host: "app.acme.test", Status: status, Content: "c", CreatedMs: int64(20 + i),
+			Anchor: domain.FeedbackAnchor{XPath: "/x", OffsetX: 0.5, OffsetY: 0.5, Page: "/"},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	threads, err := repo.ListProjectThreads(t.Context(), project, false)
+	if err != nil || len(threads) != 2 || threads[0].WidgetID != "t2" || len(threads[0].Messages) != 1 {
+		t.Fatalf("threads %+v err %v", threads, err)
+	}
+	all, err := repo.ListProjectThreads(t.Context(), project, true)
+	if err != nil || len(all) != 3 || all[0].WidgetID != "t3" {
+		t.Fatalf("all %+v err %v", all, err)
+	}
+	docs, err := repo.ListProjectDocs(t.Context(), project, false)
+	if err != nil || len(docs) != 1 || docs[0].WidgetID != "d1" {
+		t.Fatalf("docs %+v err %v", docs, err)
+	}
+}

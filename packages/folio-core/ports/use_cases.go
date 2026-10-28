@@ -308,4 +308,10 @@ type FeedbackUseCase interface {
 	ListProjectSites(ctx context.Context, actor Actor, project domain.ProjectID) ([]domain.ProjectSite, error)
 	AddProjectSite(ctx context.Context, actor Actor, project domain.ProjectID, host string) (domain.ProjectSite, error)
 	RemoveProjectSite(ctx context.Context, actor Actor, project domain.ProjectID, host string) error
+
+	ListProjectFeedback(ctx context.Context, actor Actor, project domain.ProjectID, includeDismissed bool) (domain.FeedbackPage, error)
+	DismissFeedbackThread(ctx context.Context, actor Actor, widgetID string) (domain.FeedbackThread, error)
+	DismissFeedbackDoc(ctx context.Context, actor Actor, widgetID string) (domain.FeedbackDoc, error)
+	CreateTicketFromThread(ctx context.Context, actor Actor, widgetID string) (domain.Issue, error)
+	CreateTicketFromDoc(ctx context.Context, actor Actor, widgetID string) (domain.Issue, error)
 }

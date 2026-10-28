@@ -12,8 +12,10 @@ import (
 
 type feedbackFixture struct {
 	repo     *fakeFeedback
+	issues   *fakeIssues
 	svc      *services.FeedbackService
 	owner    ports.Actor
+	editor   ports.Actor
 	viewer   ports.Actor
 	stranger ports.Actor
 }
@@ -23,16 +25,22 @@ func newFeedbackFixture(t *testing.T) *feedbackFixture {
 	projects := newFakeProjects()
 	projects.items["p001"] = domain.Project{ID: "p001", Slug: "api", Name: "API", Members: []domain.Member{
 		{UserID: "u-owner", Role: domain.RoleOwner},
+		{UserID: "u-editor", Role: domain.RoleEditor},
 		{UserID: "u-viewer", Role: domain.RoleViewer},
 	}}
 	sites := &fakeSites{items: map[string]domain.ProjectSite{
 		"app.acme.test": {ID: "s001", ProjectID: "p001", Host: "app.acme.test"},
 	}}
 	repo := &fakeFeedback{}
-	svc := services.NewFeedbackService(repo, sites, services.NewProjectGuard(projects), &fakeClock{now: testNow}, &seqIDs{prefix: "fb"}, nopLogger{})
+	guard := services.NewProjectGuard(projects)
+	clock := &fakeClock{now: testNow}
+	issues := newFakeIssues()
+	issueSvc := services.NewIssueService(issues, newFakePlans(), newFakeEntries(), guard, clock, &seqIDs{prefix: "is"}, nopLogger{})
+	svc := services.NewFeedbackService(repo, sites, issueSvc, guard, clock, &seqIDs{prefix: "fb"}, nopLogger{})
 	return &feedbackFixture{
-		repo: repo, svc: svc,
+		repo: repo, issues: issues, svc: svc,
 		owner:    ports.Actor{UserID: "u-owner"},
+		editor:   ports.Actor{UserID: "u-editor"},
 		viewer:   ports.Actor{UserID: "u-viewer"},
 		stranger: ports.Actor{UserID: "u-stranger"},
 	}
@@ -319,5 +327,93 @@ func TestOwnersManageSitesAndAnyRoleListsThem(t *testing.T) {
 	}
 	if err := f.svc.RemoveProjectSite(ctx, f.owner, "p001", "staging.acme.test"); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("removed twice: %v", err)
+	}
+}
+
+func TestTheProjectListShowsEveryPageNewestFirstWithoutDismissed(t *testing.T) {
+	f := newFeedbackFixture(t)
+	ctx := context.Background()
+	older, newer := draftThread("t1"), draftThread("t2")
+	newer.Anchor.Page = "/pricing"
+	newer.Messages[0].CreatedMs = 50
+	for _, d := range []domain.FeedbackThread{older, newer, draftThread("t3")} {
+		if _, err := f.svc.CreateFeedbackThread(ctx, f.viewer, d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := f.svc.CreateFeedbackDoc(ctx, f.viewer, draftDoc("d1")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.DismissFeedbackThread(ctx, f.editor, "t3"); err != nil {
+		t.Fatal(err)
+	}
+
+	page, err := f.svc.ListProjectFeedback(ctx, f.viewer, "p001", false)
+	if err != nil || len(page.Threads) != 2 || page.Threads[0].WidgetID != "t2" || len(page.Docs) != 1 {
+		t.Fatalf("page %+v err %v", page, err)
+	}
+	all, err := f.svc.ListProjectFeedback(ctx, f.viewer, "p001", true)
+	if err != nil || len(all.Threads) != 3 {
+		t.Fatalf("all %+v err %v", all, err)
+	}
+	if _, err := f.svc.ListProjectFeedback(ctx, f.stranger, "p001", false); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("stranger: %v", err)
+	}
+}
+
+func TestEditorsDismissFeedback(t *testing.T) {
+	f := newFeedbackFixture(t)
+	ctx := context.Background()
+	if _, err := f.svc.CreateFeedbackThread(ctx, f.viewer, draftThread("t1")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.CreateFeedbackDoc(ctx, f.viewer, draftDoc("d1")); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := f.svc.DismissFeedbackThread(ctx, f.viewer, "t1"); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("viewer: %v", err)
+	}
+	thread, err := f.svc.DismissFeedbackThread(ctx, f.editor, "t1")
+	if err != nil || thread.Status != domain.FeedbackDismissed {
+		t.Fatalf("thread %+v err %v", thread, err)
+	}
+	doc, err := f.svc.DismissFeedbackDoc(ctx, f.editor, "d1")
+	if err != nil || doc.Status != domain.FeedbackDismissed {
+		t.Fatalf("doc %+v err %v", doc, err)
+	}
+}
+
+func TestEditorsTurnFeedbackIntoOneTicket(t *testing.T) {
+	f := newFeedbackFixture(t)
+	ctx := context.Background()
+	if _, err := f.svc.CreateFeedbackThread(ctx, f.viewer, draftThread("t1")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.CreateFeedbackDoc(ctx, f.viewer, draftDoc("d1")); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := f.svc.CreateTicketFromThread(ctx, f.viewer, "t1"); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("viewer: %v", err)
+	}
+	issue, err := f.svc.CreateTicketFromThread(ctx, f.editor, "t1")
+	if err != nil || issue.ProjectID != "p001" || issue.Title != "The save button is hidden." || issue.Kind != domain.IssueTicket {
+		t.Fatalf("issue %+v err %v", issue, err)
+	}
+	thread, _ := f.repo.ThreadByWidgetID(ctx, "t1")
+	if thread.IssueID != issue.ID {
+		t.Fatalf("thread links %q, want %q", thread.IssueID, issue.ID)
+	}
+	if _, err := f.svc.CreateTicketFromThread(ctx, f.editor, "t1"); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("second ticket: %v", err)
+	}
+
+	docIssue, err := f.svc.CreateTicketFromDoc(ctx, f.editor, "d1")
+	if err != nil || docIssue.Title != "Settings title" {
+		t.Fatalf("doc issue %+v err %v", docIssue, err)
+	}
+	if doc, _ := f.repo.DocByWidgetID(ctx, "d1"); doc.IssueID != docIssue.ID {
+		t.Fatalf("doc links %q", doc.IssueID)
 	}
 }

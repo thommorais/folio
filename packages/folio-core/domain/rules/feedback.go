@@ -2,6 +2,7 @@ package rules
 
 import (
 	"errors"
+	"fmt"
 	"net"
 	"regexp"
 	"strings"
@@ -164,4 +165,62 @@ func validateAnchor(a domain.FeedbackAnchor) error {
 		}
 	}
 	return nil
+}
+
+const FeedbackTicketTitleMax = 80
+
+func FeedbackThreadTicket(t domain.FeedbackThread) (string, string) {
+	first := ""
+	if len(t.Messages) > 0 {
+		first = t.Messages[0].Content
+	}
+	var b strings.Builder
+	b.WriteString("## Feedback\n\n")
+	writePageLink(&b, t.Host, t.Anchor.Page)
+	fmt.Fprintf(&b, "- Thread: `%s`\n\n## Messages\n", t.WidgetID)
+	for _, m := range t.Messages {
+		b.WriteString("\n")
+		b.WriteString(quote(m.Content))
+		b.WriteString("\n")
+	}
+	return ticketTitle(first), b.String()
+}
+
+func FeedbackDocTicket(d domain.FeedbackDoc) (string, string) {
+	var b strings.Builder
+	b.WriteString("## Feedback\n\n")
+	writePageLink(&b, d.Host, d.Anchor.Page)
+	fmt.Fprintf(&b, "- Doc: `%s`\n\n## Doc\n\n%s\n", d.WidgetID, quote(d.Content))
+	if len(d.Corrections) > 0 {
+		b.WriteString("\n## Corrections\n\n")
+		for _, c := range d.Corrections {
+			fmt.Fprintf(&b, "- %s: %s\n", c.Status, strings.ReplaceAll(strings.TrimSpace(c.Content), "\n", " "))
+		}
+	}
+	return ticketTitle(d.Content), b.String()
+}
+
+func writePageLink(b *strings.Builder, host, page string) {
+	scheme := "https"
+	if host == "localhost" || net.ParseIP(host) != nil {
+		scheme = "http"
+	}
+	fmt.Fprintf(b, "- Page: [%s%s](%s://%s%s)\n", host, page, scheme, host, page)
+}
+
+func quote(content string) string {
+	lines := strings.Split(strings.TrimSpace(content), "\n")
+	for i, line := range lines {
+		lines[i] = "> " + line
+	}
+	return strings.Join(lines, "\n")
+}
+
+func ticketTitle(content string) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(content), "\n")
+	runes := []rune(strings.TrimSpace(line))
+	if len(runes) <= FeedbackTicketTitleMax {
+		return string(runes)
+	}
+	return string(runes[:FeedbackTicketTitleMax-1]) + "…"
 }

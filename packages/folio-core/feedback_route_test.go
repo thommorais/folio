@@ -260,3 +260,57 @@ func TestOwnersManageSitesOverTheAPI(t *testing.T) {
 		t.Fatalf("remove = %d %s", res.Code, res.Body)
 	}
 }
+
+func TestTheFeedbackTabListsDismissesAndMakesTickets(t *testing.T) {
+	api, viewer, _ := newFeedbackAPI(t)
+	owner := api.owner
+	for _, id := range []string{"t1", "t2"} {
+		res := api.do(viewer, http.MethodPost, "/api/folio/feedback/threads",
+			`{"id":"`+id+`","host":"app.acme.test","createdAt":10,"anchor":{"xpath":"/html/body","offsetRatio":{"x":0.5,"y":0.5},"page":"/settings"},`+
+				`"messages":[{"id":"`+id+`-m1","content":"The save button is hidden.","timestamp":10}]}`)
+		if res.Code != http.StatusCreated {
+			t.Fatalf("create %s = %d %s", id, res.Code, res.Body)
+		}
+	}
+	project := "/api/folio/projects/acme%2Fweb%2Fredesign/feedback"
+
+	if res := api.do(viewer, http.MethodPost, "/api/folio/feedback/threads/t2/dismiss", ""); res.Code != http.StatusForbidden {
+		t.Fatalf("viewer dismiss = %d %s", res.Code, res.Body)
+	}
+	if res := api.do(owner, http.MethodPost, "/api/folio/feedback/threads/t2/dismiss", ""); res.Code != http.StatusOK {
+		t.Fatalf("dismiss = %d %s", res.Code, res.Body)
+	}
+	res := api.do(owner, http.MethodPost, "/api/folio/feedback/threads/t1/ticket", "")
+	if res.Code != http.StatusCreated {
+		t.Fatalf("ticket = %d %s", res.Code, res.Body)
+	}
+	var issue struct {
+		ID    string `json:"id"`
+		Slug  string `json:"slug"`
+		Title string `json:"title"`
+	}
+	decodeInto(t, res, &issue)
+	if issue.ID == "" || issue.Slug == "" || issue.Title != "The save button is hidden." {
+		t.Fatalf("issue %s", res.Body)
+	}
+	if res := api.do(owner, http.MethodPost, "/api/folio/feedback/threads/t1/ticket", ""); res.Code != http.StatusConflict {
+		t.Fatalf("second ticket = %d %s", res.Code, res.Body)
+	}
+
+	res = api.do(viewer, http.MethodGet, project, "")
+	var page struct {
+		Threads []struct {
+			ID      string `json:"id"`
+			Host    string `json:"host"`
+			IssueID string `json:"issueId"`
+		} `json:"threads"`
+		Docs []docView `json:"docs"`
+	}
+	decodeInto(t, res, &page)
+	if res.Code != http.StatusOK || len(page.Threads) != 1 || page.Threads[0].ID != "t1" || page.Threads[0].Host != "app.acme.test" || page.Threads[0].IssueID != issue.ID {
+		t.Fatalf("list = %d %s", res.Code, res.Body)
+	}
+	if res := api.do(viewer, http.MethodGet, project+"?dismissed=1", ""); !strings.Contains(res.Body.String(), `"id":"t2"`) {
+		t.Fatalf("list with dismissed = %d %s", res.Code, res.Body)
+	}
+}

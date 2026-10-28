@@ -14,6 +14,8 @@ import { createDomainsAdapter } from '@thom/folio-ui/adapters/pocketbase/domains
 import { createDomainsLive } from '@thom/folio-ui/adapters/pocketbase/domains-live'
 import { createEntriesAdapter } from '@thom/folio-ui/adapters/pocketbase/entries-adapter'
 import { createEntrySignal } from '@thom/folio-ui/adapters/pocketbase/entries-live'
+import { createFeedbackAdapter } from '@thom/folio-ui/adapters/pocketbase/feedback-adapter'
+import { createFeedbackSignals, type FeedbackSignals } from '@thom/folio-ui/adapters/pocketbase/feedback-live'
 import { createInterviewsAdapter } from '@thom/folio-ui/adapters/pocketbase/interviews-adapter'
 import { createInterviewSignal } from '@thom/folio-ui/adapters/pocketbase/interviews-live'
 import { createIssuesAdapter } from '@thom/folio-ui/adapters/pocketbase/issues-adapter'
@@ -35,6 +37,7 @@ import type { ClientFilter, ClientsPort } from '@thom/folio-domain/core/ports/cl
 import type { ConnectionPort } from '@thom/folio-domain/core/ports/connection'
 import type { DomainFilter, DomainsPort } from '@thom/folio-domain/core/ports/domains'
 import type { EntriesPort, EntryQuery } from '@thom/folio-domain/core/ports/entries'
+import type { FeedbackPort } from '@thom/folio-domain/core/ports/feedback'
 import type { InterviewSessionPort } from '@thom/folio-domain/core/ports/interview-session'
 import type { InterviewsPort } from '@thom/folio-domain/core/ports/interviews'
 import type { IssueSignals, IssuesPort } from '@thom/folio-domain/core/ports/issues'
@@ -57,6 +60,7 @@ type Container = {
 	readonly connection: ConnectionPort
 	readonly domains: DomainsPort
 	readonly entries: EntriesPort
+	readonly feedback: FeedbackPort
 	readonly interviewSession: InterviewSessionPort
 	readonly interviews: InterviewsPort
 	readonly issues: IssuesPort
@@ -68,6 +72,7 @@ type Container = {
 		readonly domains: Live<Domain, DomainFilter>
 		readonly plans: Live<Plan, PlanQuery>
 		readonly entries: ChangeSignal<EntryQuery>
+		readonly feedback: FeedbackSignals
 		readonly issues: IssueSignals
 		readonly interviews: Signal<string>
 		readonly knowledge: KnowledgeLives
@@ -93,6 +98,7 @@ const createContainer = (): Container => {
 		connection,
 		domains: createDomainsAdapter(),
 		entries: createEntriesAdapter(),
+		feedback: createFeedbackAdapter(),
 		interviewSession: createInterviewSessionAdapter(),
 		interviews: createInterviewsAdapter(),
 		issues: createIssuesAdapter(),
@@ -103,6 +109,7 @@ const createContainer = (): Container => {
 			clients: createClientsLive(realtime),
 			domains: createDomainsLive(realtime),
 			entries: createEntrySignal(realtime),
+			feedback: createFeedbackSignals(realtime),
 			issues: createIssueSignals(realtime),
 			interviews: createInterviewSignal(realtime),
 			knowledge: createKnowledgeLives(realtime),

@@ -23,19 +23,19 @@ type Props = {
 
 // Tabs rather than cards, so the nav no longer reads as one more row of the
 // work page's stat cards.
+const tab = 'text-dim hover:text-foreground -mb-px border-b border-transparent pb-2 text-sm transition-colors'
+const activeTab = { className: 'text-foreground border-foreground', 'aria-current': 'page' } as const
+
 const ProjectNav = ({ client, domain, slug }: Props) => (
 	<nav aria-label='Project' className='border-border flex gap-6 border-b'>
 		{entities.map(entity => (
-			<Link
-				key={entity}
-				to={routes[entity]}
-				params={{ client, domain, slug }}
-				className='text-dim hover:text-foreground -mb-px border-b border-transparent pb-2 text-sm transition-colors'
-				activeProps={{ className: 'text-foreground border-foreground', 'aria-current': 'page' }}
-			>
+			<Link key={entity} to={routes[entity]} params={{ client, domain, slug }} className={tab} activeProps={activeTab}>
 				{labels[entity]}
 			</Link>
 		))}
+		<Link to='/$client/$domain/$slug/feedback' params={{ client, domain, slug }} className={tab} activeProps={activeTab}>
+			Feedback
+		</Link>
 	</nav>
 )
 

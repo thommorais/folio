@@ -492,3 +492,44 @@ func (r *ProjectSiteRepository) Delete(_ context.Context, id domain.ProjectSiteI
 	}
 	return mapErr(r.app.Delete(rec))
 }
+
+func projectFilter(includeDismissed bool) string {
+	if includeDismissed {
+		return "project = {:project}"
+	}
+	return "project = {:project} && status != 'dismissed'"
+}
+
+func (r *FeedbackRepository) ListProjectThreads(_ context.Context, project domain.ProjectID, includeDismissed bool) ([]domain.FeedbackThread, error) {
+	params := dbx.Params{"project": string(project)}
+	records, err := r.app.FindRecordsByFilter(ColFeedbackThreads, projectFilter(includeDismissed), "-created_ms", 0, 0, params)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	threads := make([]domain.FeedbackThread, 0, len(records))
+	for _, rec := range records {
+		thread, err := toThread(rec)
+		if err != nil {
+			return nil, err
+		}
+		threads = append(threads, thread)
+	}
+	return r.withMessages(threads, "project = {:project}", params)
+}
+
+func (r *FeedbackRepository) ListProjectDocs(_ context.Context, project domain.ProjectID, includeDismissed bool) ([]domain.FeedbackDoc, error) {
+	params := dbx.Params{"project": string(project)}
+	records, err := r.app.FindRecordsByFilter(ColFeedbackDocs, projectFilter(includeDismissed), "-created_ms", 0, 0, params)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	docs := make([]domain.FeedbackDoc, 0, len(records))
+	for _, rec := range records {
+		doc, err := toDoc(rec)
+		if err != nil {
+			return nil, err
+		}
+		docs = append(docs, doc)
+	}
+	return r.withCorrections(docs, "project = {:project}", params)
+}
