@@ -1,4 +1,4 @@
-import { createFileRoute, Link, Navigate, useParams } from '@tanstack/react-router'
+import { createFileRoute, Link, redirect, useParams } from '@tanstack/react-router'
 import { Badge } from '@thom/folio-ui/components/ui/badge'
 import { Card } from '@journ/bloom/card'
 import { StaggerItem } from '@thom/folio-ui/components/motion/stagger'
@@ -27,11 +27,6 @@ const DomainPage = () => {
 				</Link>
 			</RecordGone>
 		)
-	}
-
-	const onlyProject = state.status === Status.Ready && state.projects.length === 1 ? state.projects[0] : undefined
-	if (onlyProject) {
-		return <Navigate to='/$client/$domain/$slug' params={{ client, domain: slug, slug: onlyProject.slug }} replace />
 	}
 
 	return (
@@ -81,5 +76,13 @@ const DomainPage = () => {
 }
 
 export const Route = createFileRoute('/_authenticated/$client/$domain/')({
+	beforeLoad: async ({ context, params }) => {
+		const domain = await context.container.domains.get(params.client, params.domain)
+		if (!domain.success) return
+
+		const projects = await context.container.projects.list({ domainId: domain.value.id })
+		const [only] = projects.success && projects.value.length === 1 ? projects.value : []
+		if (only) throw redirect({ to: '/$client/$domain/$slug', params: { ...params, slug: only.slug } })
+	},
 	component: DomainPage,
 })
