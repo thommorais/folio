@@ -789,6 +789,56 @@ func TestPluginInstallWritesThePluginAndRegistersIt(t *testing.T) {
 	}
 }
 
+func hook(t *testing.T, input string) (int, string) {
+	t.Helper()
+	old := stdin
+	stdin = strings.NewReader(input)
+	t.Cleanup(func() { stdin = old })
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"hook", "pre-tool-use"}, &stdout, &stderr, false)
+	return code, stdout.String()
+}
+
+func TestTheHookDeniesACheckCommand(t *testing.T) {
+	t.Setenv("FOLIO_VERIFY_INNER", "")
+	code, out := hook(t, `{"tool_name":"Bash","tool_input":{"command":"pnpm test"}}`)
+
+	var decision struct {
+		HookSpecificOutput struct {
+			HookEventName            string `json:"hookEventName"`
+			PermissionDecision       string `json:"permissionDecision"`
+			PermissionDecisionReason string `json:"permissionDecisionReason"`
+		} `json:"hookSpecificOutput"`
+	}
+	if err := json.Unmarshal([]byte(out), &decision); err != nil {
+		t.Fatalf("stdout %q: %v", out, err)
+	}
+	h := decision.HookSpecificOutput
+	if code != 0 || h.HookEventName != "PreToolUse" || h.PermissionDecision != "deny" || !strings.Contains(h.PermissionDecisionReason, "folio-verify") {
+		t.Fatalf("code %d decision %+v", code, h)
+	}
+}
+
+func TestTheHookStaysQuiet(t *testing.T) {
+	t.Setenv("FOLIO_VERIFY_INNER", "")
+	for _, input := range []string{
+		`{"tool_name":"Bash","tool_input":{"command":"pnpm install"}}`,
+		`{"tool_name":"Read","tool_input":{"file_path":"go test"}}`,
+		`not json`,
+	} {
+		if code, out := hook(t, input); code != 0 || out != "" {
+			t.Errorf("%s: code %d stdout %q", input, code, out)
+		}
+	}
+}
+
+func TestTheHookAllowsEverythingInsideAVerifyRun(t *testing.T) {
+	t.Setenv("FOLIO_VERIFY_INNER", "1")
+	if code, out := hook(t, `{"tool_name":"Bash","tool_input":{"command":"go test ./..."}}`); code != 0 || out != "" {
+		t.Fatalf("code %d stdout %q", code, out)
+	}
+}
+
 func TestMain(m *testing.M) {
 	runFolio = func(context.Context, []string, string) (string, string, int, error) {
 		panic("a test reached the real folio CLI")

@@ -69,6 +69,37 @@ func TestSessionStartRunsTheReminder(t *testing.T) {
 	}
 }
 
+func TestPreToolUseRunsTheGuardOnBash(t *testing.T) {
+	var hooks struct {
+		Hooks map[string][]struct {
+			Matcher string `json:"matcher"`
+			Hooks   []struct {
+				Type    string `json:"type"`
+				Command string `json:"command"`
+			} `json:"hooks"`
+		} `json:"hooks"`
+	}
+	read(t, filepath.Join("hooks", "hooks.json"), &hooks)
+
+	pre := hooks.Hooks["PreToolUse"]
+	if len(pre) != 1 || pre[0].Matcher != "Bash" || len(pre[0].Hooks) != 1 {
+		t.Fatalf("want one PreToolUse hook on Bash, got %+v", pre)
+	}
+	if h := pre[0].Hooks[0]; h.Type != "command" || !strings.Contains(h.Command, "${CLAUDE_PLUGIN_ROOT}/hooks/guard.sh") {
+		t.Fatalf("hook %+v", h)
+	}
+}
+
+func TestTheGuardAllowsTheCallWithoutFolioVerify(t *testing.T) {
+	cmd := exec.Command("/bin/sh", filepath.Join("hooks", "guard.sh"))
+	cmd.Env = []string{"PATH=" + t.TempDir()}
+	cmd.Stdin = strings.NewReader(`{"tool_name":"Bash","tool_input":{"command":"go test ./..."}}`)
+	out, err := cmd.CombinedOutput()
+	if err != nil || len(out) != 0 {
+		t.Fatalf("err %v output %q", err, out)
+	}
+}
+
 func TestManifestAndSkillShareTheName(t *testing.T) {
 	var manifest struct {
 		Name    string `json:"name"`

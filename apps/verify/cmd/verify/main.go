@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -23,6 +24,7 @@ import (
 	"folio/verify/internal/check"
 	"folio/verify/internal/detect"
 	"folio/verify/internal/folio"
+	"folio/verify/internal/guard"
 	"folio/verify/internal/live"
 	"folio/verify/internal/llm"
 	"folio/verify/internal/plan"
@@ -313,6 +315,50 @@ func proposals(ctx context.Context, backend llm.Backend, dir string, wanted, sta
 		notes = append(notes, fmt.Sprintf("Wrote the proposals for %s to %s. Run folio-verify again to run them.", strings.Join(written, ", "), profile.OverrideFile))
 	}
 	return judgments, notes
+}
+
+var stdin io.Reader = os.Stdin
+
+func hookCommand(stdout io.Writer) *cobra.Command {
+	cmd := &cobra.Command{Use: "hook", Short: "Claude Code hooks of the folio-verify plugin", Args: cobra.NoArgs}
+	cmd.AddCommand(&cobra.Command{
+		Use:   "pre-tool-use",
+		Short: "Deny a Bash call that runs a check, and name the folio-verify command to run",
+		Long: `Read a Claude Code PreToolUse event on stdin. When the event is a Bash call
+that runs a lint, type, test or security check, print a deny decision that names
+the folio-verify command to run. Print nothing for every other event, and when
+FOLIO_VERIFY_INNER is 1.`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if os.Getenv("FOLIO_VERIFY_INNER") == "1" {
+				return nil
+			}
+			var event struct {
+				ToolName  string `json:"tool_name"`
+				ToolInput struct {
+					Command string `json:"command"`
+				} `json:"tool_input"`
+			}
+			if err := json.NewDecoder(cmd.InOrStdin()).Decode(&event); err != nil || event.ToolName != "Bash" {
+				return nil
+			}
+			reason, refused := guard.Check(event.ToolInput.Command)
+			if !refused {
+				return nil
+			}
+			type output struct {
+				HookEventName            string `json:"hookEventName"`
+				PermissionDecision       string `json:"permissionDecision"`
+				PermissionDecisionReason string `json:"permissionDecisionReason"`
+			}
+			enc := json.NewEncoder(stdout)
+			enc.SetEscapeHTML(false)
+			return enc.Encode(struct {
+				HookSpecificOutput output `json:"hookSpecificOutput"`
+			}{output{"PreToolUse", "deny", reason}})
+		},
+	})
+	return cmd
 }
 
 func pluginCommand(stdout io.Writer) *cobra.Command {
@@ -618,7 +664,8 @@ Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 		},
 	}
 	root.CompletionOptions.DisableDefaultCmd = true
-	root.AddCommand(pluginCommand(stdout))
+	root.AddCommand(pluginCommand(stdout), hookCommand(stdout))
+	root.SetIn(stdin)
 	root.SetArgs(args)
 	root.SetOut(stdout)
 	root.SetErr(stderr)
