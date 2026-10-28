@@ -4,6 +4,7 @@ import { Heading } from '@thom/folio-ui/components/ui/heading'
 import { Status } from '@thom/folio-domain/lib/async-status'
 import { Markdown } from '@thom/folio-ui/components/markdown'
 import { RecordGone } from '@thom/folio-ui/components/record/record-gone'
+import { BackLink } from '@thom/folio-ui/components/record/back-link'
 import { useKnowledge } from '@thom/folio-ui/app/use-knowledge'
 import { LoadError } from '@thom/folio-ui/components/load-error'
 
@@ -31,9 +32,7 @@ const KnowledgeNote = () => {
 	return (
 		<article className='space-y-8'>
 			<header className='space-y-3'>
-				<Link to='/knowledge' className='text-dimmer hover:text-foreground text-xs transition-colors'>
-					← Knowledge
-				</Link>
+				<BackLink to='/knowledge' label='Knowledge' />
 
 				<Heading>{note.title}</Heading>
 

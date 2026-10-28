@@ -1,9 +1,10 @@
-import { Link, useParams } from '@tanstack/react-router'
+import { useParams } from '@tanstack/react-router'
 import { checkFacts, runDuration, runOutcome, runTitle, runWhere } from '@thom/folio-domain/core/domain/verify-run'
 import type { RunJudgment, VerifyCheck } from '@thom/folio-domain/core/domain/verify-run'
 import { Status } from '@thom/folio-domain/lib/async-status'
 import { useRuns } from '@thom/folio-ui/app/use-runs'
 import { CodeBlock } from '@thom/folio-ui/components/markdown/code-block'
+import { BackLink } from '@thom/folio-ui/components/record/back-link'
 import { RecordGone } from '@thom/folio-ui/components/record/record-gone'
 import { Badge } from '@thom/folio-ui/components/ui/badge'
 import { Heading } from '@thom/folio-ui/components/ui/heading'
@@ -54,11 +55,7 @@ const Judgment = ({ judgment }: { readonly judgment: RunJudgment }) => (
 	</div>
 )
 
-const Back = () => (
-	<Link to='/checks' className='text-dimmer hover:text-foreground text-xs transition-colors'>
-		← Checks
-	</Link>
-)
+const Back = () => <BackLink to='/checks' label='Checks' />
 
 const CheckRun = () => {
 	const { run: id } = useParams({ from: '/_authenticated/checks/$run' })
