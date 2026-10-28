@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { ConnectionStatus } from './connection-status'
+import { Logo } from './logo'
 import { OpenSearchButton } from './search/open-search-button'
 import { SearchModal } from './search/search-modal'
 import { UserMenu } from './user-menu'
@@ -14,7 +15,16 @@ const Header = () => {
 
 	return (
 		<header className='border-border group flex h-[70px] items-center justify-between border-b px-4 md:px-6'>
-			<OpenSearchButton />
+			<div className='flex min-w-0 flex-1 items-center gap-4 md:flex-none'>
+				<Link
+					to='/'
+					aria-label='Folio home'
+					className='text-foreground shrink-0 transition-transform duration-200 hover:scale-110'
+				>
+					<Logo className='size-5' />
+				</Link>
+				<OpenSearchButton />
+			</div>
 
 			<div className='ml-auto flex items-center space-x-4'>
 				<ConnectionStatus />
