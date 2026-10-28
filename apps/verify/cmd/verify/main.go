@@ -425,6 +425,7 @@ func run(args []string, stdout, stderr io.Writer, tty bool) int {
 		testFile    string
 		timeout     time.Duration
 		format      string
+		full        bool
 		failed      bool
 		noDesktop   bool
 		noModel     bool
@@ -485,6 +486,9 @@ vitest or jest script or config, or a .verify.yaml test check with paths: true.
 record, through the installed folio CLI and its login. --folio-project picks
 the project; without it the folio CLI uses its own selection. A folio failure
 becomes a note and never changes the exit code.
+
+The JSON report is compact: the passed, not configured and skipped checks by
+name, and every field only for a failed check. --full gives the full report.
 
 Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 		SilenceUsage:  true,
@@ -655,7 +659,11 @@ Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 				_, err = io.WriteString(stdout, r.Text())
 				return err
 			}
-			raw, err := r.JSON()
+			compose := r.Compact
+			if full {
+				compose = r.JSON
+			}
+			raw, err := compose()
 			if err != nil {
 				return err
 			}
@@ -678,6 +686,7 @@ Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 	flags.StringVar(&testFile, "test", "", "run only the test check, on this one test file")
 	flags.DurationVar(&timeout, "timeout", 10*time.Minute, "timeout for each check")
 	flags.StringVar(&format, "format", "", "json or text (default text on a terminal, json otherwise)")
+	flags.BoolVar(&full, "full", false, "with --format json, give every field of every check, not only the failures")
 	flags.BoolVar(&noDesktop, "no-desktop", false, "do not stream progress to the folio desktop app")
 	flags.BoolVar(&noModel, "no-model", false, "do not ask the model for failure excerpts or proposals")
 	flags.BoolVar(&proposeOn, "propose", false, "ask the model to read the repo and propose commands for checks that are not configured")

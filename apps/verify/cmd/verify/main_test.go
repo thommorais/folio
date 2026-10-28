@@ -53,7 +53,7 @@ type result struct {
 func verify(t *testing.T, args ...string) (int, result, string) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	code := run(args, &stdout, &stderr, false)
+	code := run(append(args, "--full"), &stdout, &stderr, false)
 	var r result
 	if stdout.Len() > 0 {
 		if err := json.Unmarshal(stdout.Bytes(), &r); err != nil {
@@ -83,6 +83,17 @@ func TestFailingCheckExitsOne(t *testing.T) {
 	code, r, _ := verify(t, "--repo", dir, "--scope", "test")
 	if code != 1 || r.Measured.Checks[0].Status != "fail" || *r.Measured.Checks[0].ExitCode != 2 {
 		t.Fatalf("code %d report %+v", code, r)
+	}
+}
+
+func TestJSONIsCompactUnlessFull(t *testing.T) {
+	dir := fixture(t, "test:\n\t@echo ok\n")
+	var stdout, stderr bytes.Buffer
+
+	code := run([]string{"--repo", dir, "--scope", "test,lint", "--no-desktop", "--no-model"}, &stdout, &stderr, false)
+
+	if code != 0 || !strings.HasPrefix(stdout.String(), `{"failed":false,"passed":["test"],"not_configured":["lint"]`) {
+		t.Fatalf("code %d stdout %s stderr %s", code, stdout.String(), stderr.String())
 	}
 }
 
@@ -142,7 +153,7 @@ type desktopReport struct {
 func desktopOf(t *testing.T, args ...string) (int, desktopReport) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	code := run(args, &stdout, &stderr, false)
+	code := run(append(args, "--full"), &stdout, &stderr, false)
 	var r desktopReport
 	if err := json.Unmarshal(stdout.Bytes(), &r); err != nil {
 		t.Fatalf("stdout %q stderr %q: %v", stdout.String(), stderr.String(), err)
@@ -267,7 +278,7 @@ type judged struct {
 func judgedRun(t *testing.T, args ...string) (int, judged) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	code := run(args, &stdout, &stderr, false)
+	code := run(append(args, "--full"), &stdout, &stderr, false)
 	var r judged
 	if err := json.Unmarshal(stdout.Bytes(), &r); err != nil {
 		t.Fatalf("stdout %q stderr %q: %v", stdout.String(), stderr.String(), err)
@@ -435,7 +446,7 @@ func TestUICheckRunsAndTheJudgeReadsTheScreenshot(t *testing.T) {
 	withBackend(t, backend)
 
 	var stdout, stderr bytes.Buffer
-	code := run([]string{"--repo", uiFixture(t), "--scope", "ui", "--no-desktop", "--goal", "add a login form"}, &stdout, &stderr, false)
+	code := run([]string{"--repo", uiFixture(t), "--scope", "ui", "--no-desktop", "--goal", "add a login form", "--full"}, &stdout, &stderr, false)
 	var r struct {
 		Measured struct {
 			Checks []struct {
@@ -625,7 +636,7 @@ type packaged struct {
 func packagedRun(t *testing.T, args ...string) (int, packaged) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	code := run(args, &stdout, &stderr, false)
+	code := run(append(args, "--full"), &stdout, &stderr, false)
 	var r packaged
 	if err := json.Unmarshal(stdout.Bytes(), &r); err != nil {
 		t.Fatalf("stdout %q stderr %q: %v", stdout.String(), stderr.String(), err)
@@ -693,7 +704,7 @@ func TestOneTestFileRunsOnlyThatFileInItsPackage(t *testing.T) {
 	dir := testFileRepo(t)
 	var stdout, stderr bytes.Buffer
 
-	code := run([]string{"--repo", dir, "--test", filepath.Join(dir, "pkgs/a/src/x.test.ts"), "--no-desktop", "--no-model"}, &stdout, &stderr, false)
+	code := run([]string{"--repo", dir, "--test", filepath.Join(dir, "pkgs/a/src/x.test.ts"), "--no-desktop", "--no-model", "--full"}, &stdout, &stderr, false)
 
 	var r struct {
 		Measured struct {

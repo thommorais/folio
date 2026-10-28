@@ -56,6 +56,42 @@ func (r Report) JSON() ([]byte, error) {
 	return json.MarshalIndent(r, "", "  ")
 }
 
+type skip struct {
+	Check  string `json:"check"`
+	Reason string `json:"reason,omitempty"`
+}
+
+type compact struct {
+	Failed        bool       `json:"failed"`
+	Passed        []string   `json:"passed,omitempty"`
+	Failures      []Check    `json:"failures,omitempty"`
+	NotConfigured []string   `json:"not_configured,omitempty"`
+	Skipped       []skip     `json:"skipped,omitempty"`
+	Judgment      []Judgment `json:"judgment,omitempty"`
+	Notes         []string   `json:"notes,omitempty"`
+}
+
+func (r Report) Compact() ([]byte, error) {
+	c := compact{Failed: r.Failed(), Judgment: r.Judgment, Notes: r.Notes}
+	for _, check := range r.Measured.Checks {
+		label := check.Name
+		if check.Package != "" {
+			label = check.Package + ":" + check.Name
+		}
+		switch check.Status {
+		case Pass:
+			c.Passed = append(c.Passed, label)
+		case Fail:
+			c.Failures = append(c.Failures, check)
+		case NotConfigured:
+			c.NotConfigured = append(c.NotConfigured, label)
+		default:
+			c.Skipped = append(c.Skipped, skip{label, check.Reason})
+		}
+	}
+	return json.Marshal(c)
+}
+
 func (r Report) Failed() bool {
 	for _, c := range r.Measured.Checks {
 		if c.Status == Fail {

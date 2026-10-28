@@ -93,3 +93,55 @@ func TestTextShowsTheEvidenceOfAJudgment(t *testing.T) {
 		}
 	}
 }
+
+func TestCompactGivesDetailOnlyForFailures(t *testing.T) {
+	r := sample()
+	r.Measured.Checks = append(r.Measured.Checks,
+		Check{Name: "test", Package: "apps/web", Status: Pass, Command: "pnpm run test", ExitCode: code(0), Output: "42 tests passed"},
+		Check{Name: "security", Package: "apps/web", Status: Skipped, Reason: "--skip"},
+	)
+	r.Notes = []string{"a note"}
+
+	raw, err := r.Compact()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded struct {
+		Failed        bool     `json:"failed"`
+		Passed        []string `json:"passed"`
+		Failures      []Check  `json:"failures"`
+		NotConfigured []string `json:"not_configured"`
+		Skipped       []struct {
+			Check  string `json:"check"`
+			Reason string `json:"reason"`
+		} `json:"skipped"`
+		Notes []string `json:"notes"`
+	}
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if !decoded.Failed || strings.Join(decoded.Passed, ",") != "types,apps/web:test" || strings.Join(decoded.NotConfigured, ",") != "ui" {
+		t.Fatalf("decoded %+v", decoded)
+	}
+	if len(decoded.Failures) != 1 || decoded.Failures[0].Output != "src/a.tsx:3 unused import" || decoded.Failures[0].Command == "" {
+		t.Fatalf("failures %+v", decoded.Failures)
+	}
+	if len(decoded.Skipped) != 1 || decoded.Skipped[0].Check != "apps/web:security" || decoded.Skipped[0].Reason != "--skip" {
+		t.Fatalf("skipped %+v", decoded.Skipped)
+	}
+	for _, gone := range []string{"42 tests passed", "make labels green", "github.com", "\n"} {
+		if strings.Contains(string(raw), gone) {
+			t.Errorf("compact report holds %q: %s", gone, raw)
+		}
+	}
+}
+
+func TestCompactLeavesOutEmptyLists(t *testing.T) {
+	raw, err := Report{Measured: Measured{Checks: []Check{{Name: "lint", Status: Pass}}}}.Compact()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(raw) != `{"failed":false,"passed":["lint"]}` {
+		t.Fatalf("raw %s", raw)
+	}
+}
