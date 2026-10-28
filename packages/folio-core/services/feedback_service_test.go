@@ -284,3 +284,40 @@ func TestDocsMoveAndCorrectionsFollowTheirLifecycle(t *testing.T) {
 		t.Fatalf("doc still there: %v", err)
 	}
 }
+
+func TestOwnersManageSitesAndAnyRoleListsThem(t *testing.T) {
+	f := newFeedbackFixture(t)
+	ctx := context.Background()
+
+	site, err := f.svc.AddProjectSite(ctx, f.owner, "p001", "https://Staging.Acme.test:8443/")
+	if err != nil || site.Host != "staging.acme.test" || site.ProjectID != "p001" || site.ID == "" {
+		t.Fatalf("site %+v err %v", site, err)
+	}
+	if _, err := f.svc.AddProjectSite(ctx, f.viewer, "p001", "other.acme.test"); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("viewer add: %v", err)
+	}
+	if _, err := f.svc.AddProjectSite(ctx, f.owner, "p001", "app.acme.test"); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("taken host: %v", err)
+	}
+	if _, err := f.svc.AddProjectSite(ctx, f.owner, "p001", "bad host"); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("bad host: %v", err)
+	}
+
+	sites, err := f.svc.ListProjectSites(ctx, f.viewer, "p001")
+	if err != nil || len(sites) != 2 {
+		t.Fatalf("sites %+v err %v", sites, err)
+	}
+	if _, err := f.svc.ListProjectSites(ctx, f.stranger, "p001"); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("stranger list: %v", err)
+	}
+
+	if err := f.svc.RemoveProjectSite(ctx, f.viewer, "p001", "staging.acme.test"); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("viewer remove: %v", err)
+	}
+	if err := f.svc.RemoveProjectSite(ctx, f.owner, "p001", "STAGING.acme.test"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.RemoveProjectSite(ctx, f.owner, "p001", "staging.acme.test"); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("removed twice: %v", err)
+	}
+}

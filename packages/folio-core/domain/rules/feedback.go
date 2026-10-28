@@ -2,6 +2,8 @@ package rules
 
 import (
 	"errors"
+	"net"
+	"regexp"
 	"strings"
 
 	"folio/folio-core/domain"
@@ -35,6 +37,26 @@ func NormalizeHost(value string) string {
 		host = host[:i]
 	}
 	return strings.TrimSuffix(host, ".")
+}
+
+var hostLabel = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
+
+func ValidateHost(host string) error {
+	if host == "" {
+		return domain.Invalid("host", "is required")
+	}
+	if len(host) > HostMaxLen {
+		return domain.Invalid("host", "is too long")
+	}
+	if net.ParseIP(host) != nil {
+		return nil
+	}
+	for _, label := range strings.Split(host, ".") {
+		if !hostLabel.MatchString(label) {
+			return domain.Invalid("host", "must be a hostname such as app.example.com")
+		}
+	}
+	return nil
 }
 
 func ValidateFeedbackThread(t domain.FeedbackThread) error {

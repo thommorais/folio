@@ -266,3 +266,45 @@ func (s *FeedbackService) DeleteFeedbackCorrection(ctx context.Context, actor po
 	}
 	return s.repo.DeleteCorrection(ctx, c.ID)
 }
+
+func (s *FeedbackService) ListProjectSites(ctx context.Context, actor ports.Actor, project domain.ProjectID) ([]domain.ProjectSite, error) {
+	if _, err := s.guard.EnsureRead(ctx, actor, project); err != nil {
+		return nil, err
+	}
+	return s.sites.ListByProject(ctx, project)
+}
+
+func (s *FeedbackService) AddProjectSite(ctx context.Context, actor ports.Actor, project domain.ProjectID, host string) (domain.ProjectSite, error) {
+	if _, err := s.guard.EnsureAdmin(ctx, actor, project); err != nil {
+		return domain.ProjectSite{}, err
+	}
+	normalized := rules.NormalizeHost(host)
+	if err := rules.ValidateHost(normalized); err != nil {
+		return domain.ProjectSite{}, err
+	}
+	if _, err := s.sites.ByHost(ctx, normalized); err == nil {
+		return domain.ProjectSite{}, domain.ErrConflict
+	} else if !notFound(err) {
+		return domain.ProjectSite{}, err
+	}
+	site, err := s.sites.Create(ctx, domain.ProjectSite{ID: domain.ProjectSiteID(s.ids.NewID()), ProjectID: project, Host: normalized})
+	if err != nil {
+		return domain.ProjectSite{}, err
+	}
+	s.log.Info("project site added", map[string]any{"project_id": project, "host": normalized})
+	return site, nil
+}
+
+func (s *FeedbackService) RemoveProjectSite(ctx context.Context, actor ports.Actor, project domain.ProjectID, host string) error {
+	if _, err := s.guard.EnsureAdmin(ctx, actor, project); err != nil {
+		return err
+	}
+	site, err := s.sites.ByHost(ctx, rules.NormalizeHost(host))
+	if err != nil {
+		return err
+	}
+	if site.ProjectID != project {
+		return domain.ErrNotFound
+	}
+	return s.sites.Delete(ctx, site.ID)
+}

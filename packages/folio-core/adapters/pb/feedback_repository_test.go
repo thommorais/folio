@@ -179,3 +179,29 @@ func TestADocRoundTripsWithItsCorrections(t *testing.T) {
 		t.Fatalf("doc: %v", err)
 	}
 }
+
+func TestProjectSitesAreListedCreatedAndDeleted(t *testing.T) {
+	s := setup(t)
+	sites := pb.NewProjectSiteRepository(s.app)
+	project := domain.ProjectID(s.project.Id)
+
+	for _, host := range []string{"stg.acme.test", "app.acme.test"} {
+		if _, err := sites.Create(t.Context(), domain.ProjectSite{ProjectID: project, Host: host}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := sites.Create(t.Context(), domain.ProjectSite{ProjectID: project, Host: "app.acme.test"}); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("taken host: %v", err)
+	}
+
+	listed, err := sites.ListByProject(t.Context(), project)
+	if err != nil || len(listed) != 2 || listed[0].Host != "app.acme.test" {
+		t.Fatalf("listed %+v err %v", listed, err)
+	}
+	if err := sites.Delete(t.Context(), listed[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sites.ByHost(t.Context(), "app.acme.test"); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("deleted site: %v", err)
+	}
+}

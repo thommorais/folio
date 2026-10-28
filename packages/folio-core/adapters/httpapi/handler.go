@@ -85,6 +85,10 @@ func (h *Handler) Mount(e *core.ServeEvent) {
 	g.PATCH("/projects/{project}/members/{user}", h.setMemberRole)
 	g.DELETE("/projects/{project}/members/{user}", h.removeMember)
 
+	g.GET("/projects/{project}/sites", h.listProjectSites)
+	g.POST("/projects/{project}/sites", h.addProjectSite)
+	g.DELETE("/projects/{project}/sites/{host}", h.removeProjectSite)
+
 	g.GET("/projects/{project}/plans", h.listPlans)
 	g.POST("/projects/{project}/plans", h.createPlan)
 	g.GET("/plans/{plan}", h.getPlan)

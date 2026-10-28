@@ -140,6 +140,9 @@ type KnowledgeRepository interface {
 
 type ProjectSiteRepository interface {
 	ByHost(ctx context.Context, host string) (domain.ProjectSite, error)
+	ListByProject(ctx context.Context, project domain.ProjectID) ([]domain.ProjectSite, error)
+	Create(ctx context.Context, s domain.ProjectSite) (domain.ProjectSite, error)
+	Delete(ctx context.Context, id domain.ProjectSiteID) error
 }
 
 type FeedbackRepository interface {

@@ -27,11 +27,7 @@ func (r *ProjectSiteRepository) ByHost(_ context.Context, host string) (domain.P
 	if err != nil {
 		return domain.ProjectSite{}, mapErr(err)
 	}
-	return domain.ProjectSite{
-		ID:        domain.ProjectSiteID(rec.Id),
-		ProjectID: domain.ProjectID(rec.GetString("project")),
-		Host:      rec.GetString("host"),
-	}, nil
+	return toSite(rec), nil
 }
 
 type FeedbackRepository struct {
@@ -447,4 +443,52 @@ func (r *FeedbackRepository) UpdateCorrection(_ context.Context, c domain.Feedba
 
 func (r *FeedbackRepository) DeleteCorrection(_ context.Context, id domain.FeedbackCorrectionID) error {
 	return r.deleteByID(ColFeedbackCorrections, string(id))
+}
+
+func toSite(rec *core.Record) domain.ProjectSite {
+	return domain.ProjectSite{
+		ID:        domain.ProjectSiteID(rec.Id),
+		ProjectID: domain.ProjectID(rec.GetString("project")),
+		Host:      rec.GetString("host"),
+	}
+}
+
+func (r *ProjectSiteRepository) ListByProject(_ context.Context, project domain.ProjectID) ([]domain.ProjectSite, error) {
+	records, err := r.app.FindRecordsByFilter(ColProjectSites, "project = {:project}", "host", 0, 0, dbx.Params{"project": string(project)})
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	out := make([]domain.ProjectSite, 0, len(records))
+	for _, rec := range records {
+		out = append(out, toSite(rec))
+	}
+	return out, nil
+}
+
+func (r *ProjectSiteRepository) Create(_ context.Context, s domain.ProjectSite) (domain.ProjectSite, error) {
+	if _, err := r.app.FindFirstRecordByData(ColProjectSites, "host", s.Host); err == nil {
+		return domain.ProjectSite{}, domain.ErrConflict
+	}
+	collection, err := r.app.FindCollectionByNameOrId(ColProjectSites)
+	if err != nil {
+		return domain.ProjectSite{}, mapErr(err)
+	}
+	rec := core.NewRecord(collection)
+	if s.ID != "" {
+		rec.Id = string(s.ID)
+	}
+	rec.Set("project", string(s.ProjectID))
+	rec.Set("host", s.Host)
+	if err := r.app.Save(rec); err != nil {
+		return domain.ProjectSite{}, mapErr(err)
+	}
+	return toSite(rec), nil
+}
+
+func (r *ProjectSiteRepository) Delete(_ context.Context, id domain.ProjectSiteID) error {
+	rec, err := r.app.FindRecordById(ColProjectSites, string(id))
+	if err != nil {
+		return mapErr(err)
+	}
+	return mapErr(r.app.Delete(rec))
 }

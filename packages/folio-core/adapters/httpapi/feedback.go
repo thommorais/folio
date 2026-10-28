@@ -286,3 +286,60 @@ func (h *Handler) deleteFeedbackCorrection(e *core.RequestEvent) error {
 	}
 	return e.NoContent(http.StatusNoContent)
 }
+
+type siteView struct {
+	ID        string `json:"id"`
+	ProjectID string `json:"project_id"`
+	Host      string `json:"host"`
+}
+
+func toSiteView(s domain.ProjectSite) siteView {
+	return siteView{ID: string(s.ID), ProjectID: string(s.ProjectID), Host: s.Host}
+}
+
+func (h *Handler) listProjectSites(e *core.RequestEvent) error {
+	project, err := h.resolveProject(e)
+	if err != nil {
+		return fail(e, err)
+	}
+	sites, err := h.feedback.ListProjectSites(e.Request.Context(), actorOf(e), project)
+	if err != nil {
+		return fail(e, err)
+	}
+	views := make([]siteView, 0, len(sites))
+	for _, s := range sites {
+		views = append(views, toSiteView(s))
+	}
+	return e.JSON(http.StatusOK, map[string]any{"sites": views})
+}
+
+type siteBody struct {
+	Host string `json:"host"`
+}
+
+func (h *Handler) addProjectSite(e *core.RequestEvent) error {
+	var body siteBody
+	if err := e.BindBody(&body); err != nil {
+		return e.BadRequestError("invalid request body", err)
+	}
+	project, err := h.resolveProject(e)
+	if err != nil {
+		return fail(e, err)
+	}
+	site, err := h.feedback.AddProjectSite(e.Request.Context(), actorOf(e), project, body.Host)
+	if err != nil {
+		return fail(e, err)
+	}
+	return e.JSON(http.StatusCreated, toSiteView(site))
+}
+
+func (h *Handler) removeProjectSite(e *core.RequestEvent) error {
+	project, err := h.resolveProject(e)
+	if err != nil {
+		return fail(e, err)
+	}
+	if err := h.feedback.RemoveProjectSite(e.Request.Context(), actorOf(e), project, e.Request.PathValue("host")); err != nil {
+		return fail(e, err)
+	}
+	return e.NoContent(http.StatusNoContent)
+}

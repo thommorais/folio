@@ -3,6 +3,7 @@ package services_test
 import (
 	"context"
 	"slices"
+	"strings"
 
 	"folio/folio-core/domain"
 	"folio/folio-core/ports"
@@ -20,6 +21,35 @@ func (r *fakeSites) ByHost(_ context.Context, host string) (domain.ProjectSite, 
 		return domain.ProjectSite{}, domain.ErrNotFound
 	}
 	return s, nil
+}
+
+func (r *fakeSites) ListByProject(_ context.Context, project domain.ProjectID) ([]domain.ProjectSite, error) {
+	out := []domain.ProjectSite{}
+	for _, s := range r.items {
+		if s.ProjectID == project {
+			out = append(out, s)
+		}
+	}
+	slices.SortFunc(out, func(a, b domain.ProjectSite) int { return strings.Compare(a.Host, b.Host) })
+	return out, nil
+}
+
+func (r *fakeSites) Create(_ context.Context, s domain.ProjectSite) (domain.ProjectSite, error) {
+	if _, ok := r.items[s.Host]; ok {
+		return domain.ProjectSite{}, domain.ErrConflict
+	}
+	r.items[s.Host] = s
+	return s, nil
+}
+
+func (r *fakeSites) Delete(_ context.Context, id domain.ProjectSiteID) error {
+	for host, s := range r.items {
+		if s.ID == id {
+			delete(r.items, host)
+			return nil
+		}
+	}
+	return domain.ErrNotFound
 }
 
 type fakeFeedback struct {

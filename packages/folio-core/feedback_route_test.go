@@ -17,8 +17,9 @@ import (
 )
 
 type feedbackAPI struct {
-	t   *testing.T
-	mux http.Handler
+	t     *testing.T
+	mux   http.Handler
+	owner string
 }
 
 func (a feedbackAPI) do(token, method, path, body string) *httptest.ResponseRecorder {
@@ -50,11 +51,13 @@ func newFeedbackAPI(t *testing.T) (feedbackAPI, string, string) {
 		t.Fatal(err)
 	}
 
+	owner := record(t, app, pb.ColUsers, map[string]any{"email": "owner@test.local", "password": "password12345", "verified": true})
 	viewer := record(t, app, pb.ColUsers, map[string]any{"email": "viewer@test.local", "password": "password12345", "verified": true})
 	stranger := record(t, app, pb.ColUsers, map[string]any{"email": "stranger@test.local", "password": "password12345", "verified": true})
 	client := record(t, app, pb.ColClients, map[string]any{"slug": "acme", "name": "Acme"})
 	dom := record(t, app, pb.ColDomains, map[string]any{"client": client.Id, "slug": "web", "name": "Web"})
 	project := record(t, app, pb.ColProjects, map[string]any{"slug": "redesign", "name": "Redesign", "domain": dom.Id})
+	record(t, app, pb.ColProjectGrants, map[string]any{"project": project.Id, "user": owner.Id, "role": "owner"})
 	record(t, app, pb.ColProjectGrants, map[string]any{"project": project.Id, "user": viewer.Id, "role": "viewer"})
 	record(t, app, pb.ColProjectSites, map[string]any{"project": project.Id, "host": "app.acme.test"})
 
@@ -75,7 +78,11 @@ func newFeedbackAPI(t *testing.T) (feedbackAPI, string, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return feedbackAPI{t: t, mux: mux}, viewerToken, strangerToken
+	ownerToken, err := owner.NewAuthToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return feedbackAPI{t: t, mux: mux, owner: ownerToken}, viewerToken, strangerToken
 }
 
 type threadView struct {
@@ -219,5 +226,37 @@ func TestFeedbackRefusesAnUnknownHostAndAStranger(t *testing.T) {
 	}
 	if res := api.do("", http.MethodGet, "/api/folio/feedback?host=app.acme.test&page=%2F", ""); res.Code != http.StatusUnauthorized {
 		t.Fatalf("anonymous = %d %s", res.Code, res.Body)
+	}
+}
+
+func TestOwnersManageSitesOverTheAPI(t *testing.T) {
+	api, viewer, _ := newFeedbackAPI(t)
+	owner := api.owner
+	path := "/api/folio/projects/acme%2Fweb%2Fredesign/sites"
+
+	res := api.do(owner, http.MethodPost, path, `{"host":"https://Staging.Acme.test/"}`)
+	if res.Code != http.StatusCreated || !strings.Contains(res.Body.String(), `"host":"staging.acme.test"`) {
+		t.Fatalf("add = %d %s", res.Code, res.Body)
+	}
+	if res := api.do(owner, http.MethodPost, path, `{"host":"app.acme.test"}`); res.Code != http.StatusConflict {
+		t.Fatalf("taken = %d %s", res.Code, res.Body)
+	}
+	if res := api.do(viewer, http.MethodPost, path, `{"host":"other.acme.test"}`); res.Code != http.StatusForbidden {
+		t.Fatalf("viewer add = %d %s", res.Code, res.Body)
+	}
+
+	res = api.do(viewer, http.MethodGet, path, "")
+	var listed struct {
+		Sites []struct {
+			Host string `json:"host"`
+		} `json:"sites"`
+	}
+	decodeInto(t, res, &listed)
+	if res.Code != http.StatusOK || len(listed.Sites) != 2 || listed.Sites[0].Host != "app.acme.test" {
+		t.Fatalf("list = %d %s", res.Code, res.Body)
+	}
+
+	if res := api.do(owner, http.MethodDelete, path+"/staging.acme.test", ""); res.Code != http.StatusNoContent {
+		t.Fatalf("remove = %d %s", res.Code, res.Body)
 	}
 }

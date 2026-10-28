@@ -138,3 +138,16 @@ func TestACorrectionNeedsAKnownStatus(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateHostAcceptsHostnamesAndAddresses(t *testing.T) {
+	for _, host := range []string{"app.acme.test", "localhost", "stg-1.acme.io", "127.0.0.1", "::1", "2001:db8::1"} {
+		if err := rules.ValidateHost(host); err != nil {
+			t.Errorf("%q: %v", host, err)
+		}
+	}
+	for _, host := range []string{"", "-app.acme.test", "app..acme.test", "app_acme.test", "app.acme.test/path", strings.Repeat("a", 64) + ".test", "a b"} {
+		if err := rules.ValidateHost(host); !errors.Is(err, domain.ErrValidation) {
+			t.Errorf("%q: want invalid, got %v", host, err)
+		}
+	}
+}

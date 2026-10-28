@@ -304,4 +304,8 @@ type FeedbackUseCase interface {
 	AddFeedbackCorrection(ctx context.Context, actor Actor, docWidgetID string, c domain.FeedbackCorrection) (domain.FeedbackCorrection, error)
 	SetFeedbackCorrectionStatus(ctx context.Context, actor Actor, docWidgetID, correctionWidgetID string, status domain.CorrectionStatus) (domain.FeedbackCorrection, error)
 	DeleteFeedbackCorrection(ctx context.Context, actor Actor, docWidgetID, correctionWidgetID string) error
+
+	ListProjectSites(ctx context.Context, actor Actor, project domain.ProjectID) ([]domain.ProjectSite, error)
+	AddProjectSite(ctx context.Context, actor Actor, project domain.ProjectID, host string) (domain.ProjectSite, error)
+	RemoveProjectSite(ctx context.Context, actor Actor, project domain.ProjectID, host string) error
 }
