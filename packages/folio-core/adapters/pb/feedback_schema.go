@@ -139,9 +139,9 @@ func applyFeedbackRules(app core.App) error {
 		}
 		c.ListRule = strPtr(read)
 		c.ViewRule = strPtr(read)
-		c.CreateRule = strPtr(read)
-		c.UpdateRule = strPtr(read)
-		c.DeleteRule = strPtr(read)
+		c.CreateRule = nil
+		c.UpdateRule = nil
+		c.DeleteRule = nil
 		if err := app.Save(c); err != nil {
 			return err
 		}

@@ -46,7 +46,7 @@ func canDelete(t *testing.T, app core.App, record, user *core.Record) bool {
 	return ok
 }
 
-func TestAnyProjectRoleReadsAndWritesFeedback(t *testing.T) {
+func TestAnyProjectRoleReadsFeedback(t *testing.T) {
 	s := setup(t)
 	c := castFeedback(t, s)
 
@@ -62,22 +62,15 @@ func TestAnyProjectRoleReadsAndWritesFeedback(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, record := range []*core.Record{c.thread, c.message, c.doc, c.correction} {
-				name := record.Collection().Name
 				if got := canView(t, s.app, record, tc.user); got != tc.allow {
-					t.Errorf("read %s = %v, want %v", name, got, tc.allow)
-				}
-				if got := canUpdate(t, s.app, record, tc.user); got != tc.allow {
-					t.Errorf("update %s = %v, want %v", name, got, tc.allow)
-				}
-				if got := canDelete(t, s.app, record, tc.user); got != tc.allow {
-					t.Errorf("delete %s = %v, want %v", name, got, tc.allow)
+					t.Errorf("read %s = %v, want %v", record.Collection().Name, got, tc.allow)
 				}
 			}
 		})
 	}
 }
 
-func TestFeedbackIsCreatedWithTheReadRule(t *testing.T) {
+func TestFeedbackIsWrittenOnlyThroughTheAPI(t *testing.T) {
 	app := newApp(t)
 
 	for _, name := range []string{pb.ColFeedbackThreads, pb.ColFeedbackMessages, pb.ColFeedbackDocs, pb.ColFeedbackCorrections} {
@@ -85,8 +78,10 @@ func TestFeedbackIsCreatedWithTheReadRule(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if c.CreateRule == nil || c.ListRule == nil || *c.CreateRule != *c.ListRule {
-			t.Errorf("%s: create rule %v, want the read rule %v", name, c.CreateRule, c.ListRule)
+		for label, rule := range map[string]*string{"create": c.CreateRule, "update": c.UpdateRule, "delete": c.DeleteRule} {
+			if rule != nil {
+				t.Errorf("%s has a %s rule %q: a write over REST would skip the feedback service", name, label, *rule)
+			}
 		}
 	}
 }

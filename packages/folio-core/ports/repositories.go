@@ -137,3 +137,26 @@ type KnowledgeRepository interface {
 	Update(ctx context.Context, k domain.Knowledge) (domain.Knowledge, error)
 	Delete(ctx context.Context, id domain.KnowledgeID) error
 }
+
+type ProjectSiteRepository interface {
+	ByHost(ctx context.Context, host string) (domain.ProjectSite, error)
+}
+
+type FeedbackRepository interface {
+	ListThreads(ctx context.Context, project domain.ProjectID, host, page string) ([]domain.FeedbackThread, error)
+	ThreadByWidgetID(ctx context.Context, widgetID string) (domain.FeedbackThread, error)
+	CreateThread(ctx context.Context, t domain.FeedbackThread) (domain.FeedbackThread, error)
+	UpdateThread(ctx context.Context, t domain.FeedbackThread) (domain.FeedbackThread, error)
+	DeleteThread(ctx context.Context, id domain.FeedbackThreadID) error
+	AddMessage(ctx context.Context, m domain.FeedbackMessage) (domain.FeedbackMessage, error)
+	DeleteMessage(ctx context.Context, id domain.FeedbackMessageID) error
+
+	ListDocs(ctx context.Context, project domain.ProjectID, host, page string) ([]domain.FeedbackDoc, error)
+	DocByWidgetID(ctx context.Context, widgetID string) (domain.FeedbackDoc, error)
+	CreateDoc(ctx context.Context, d domain.FeedbackDoc) (domain.FeedbackDoc, error)
+	UpdateDoc(ctx context.Context, d domain.FeedbackDoc) (domain.FeedbackDoc, error)
+	DeleteDoc(ctx context.Context, id domain.FeedbackDocID) error
+	AddCorrection(ctx context.Context, c domain.FeedbackCorrection) (domain.FeedbackCorrection, error)
+	UpdateCorrection(ctx context.Context, c domain.FeedbackCorrection) (domain.FeedbackCorrection, error)
+	DeleteCorrection(ctx context.Context, id domain.FeedbackCorrectionID) error
+}

@@ -28,6 +28,7 @@ type App struct {
 	Search     ports.SearchUseCase
 	Shares     ports.ShareUseCase
 	Interviews ports.InterviewUseCase
+	Feedback   ports.FeedbackUseCase
 }
 
 // New builds the use cases against a PocketBase app running in-process.
@@ -64,6 +65,7 @@ func New(app pbcore.App, logger *slog.Logger) *App {
 		Search:     services.NewSearchService(searchRepo, guard, projectRepo),
 		Shares:     services.NewShareService(shareRepo, issueRepo, planRepo, issues, plans, guard, clock, ids, system.TokenGenerator{}, log),
 		Interviews: services.NewInterviewService(interviewRepo, issueRepo, projectRepo, domainRepo, guard, clock, ids, log),
+		Feedback:   services.NewFeedbackService(pb.NewFeedbackRepository(app), pb.NewProjectSiteRepository(app), guard, clock, ids, log),
 	}
 }
 
@@ -79,6 +81,7 @@ func (a *App) Deps() httpapi.Deps {
 		Search:     a.Search,
 		Shares:     a.Shares,
 		Interviews: a.Interviews,
+		Feedback:   a.Feedback,
 	}
 }
 
