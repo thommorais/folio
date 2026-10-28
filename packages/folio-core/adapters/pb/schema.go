@@ -948,7 +948,7 @@ func applyRules(app core.App) error {
 		return err
 	}
 
-	return nil
+	return applyFeedbackRules(app)
 }
 
 // ensureKnowledge creates the knowledge base. It is the one collection with no
