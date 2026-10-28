@@ -84,7 +84,7 @@ func (w Workspace) Dirs() []string {
 func (w Workspace) Select(changed []string) []string {
 	picked := map[string]bool{}
 	for _, f := range changed {
-		if dir := w.owner(filepath.ToSlash(f)); dir != "" {
+		if dir := w.Owner(filepath.ToSlash(f)); dir != "" {
 			picked[dir] = true
 		}
 	}
@@ -110,7 +110,7 @@ func (w Workspace) Select(changed []string) []string {
 	return out
 }
 
-func (w Workspace) owner(file string) string {
+func (w Workspace) Owner(file string) string {
 	best := ""
 	for _, m := range w.members {
 		if strings.HasPrefix(file, m.dir+"/") && len(m.dir) > len(best) {

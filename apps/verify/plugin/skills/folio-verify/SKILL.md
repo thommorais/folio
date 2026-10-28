@@ -30,6 +30,7 @@ Use these flags when necessary:
 | `--goal "<text>"` | Give one line that tells what you changed. Always use it. |
 | `--format json` | Get the report as JSON. Use it when you read the report. |
 | `--changed-only` | Check only the changed files, where the tool of the repo accepts file paths. |
+| `--test <file>` | Run only the test check, on one test file. Use it for each red and green step of TDD. |
 | `--scope types,lint` | Run only these checks. The checks are `types`, `lint`, `test`, `ui` and `security`. |
 | `--skip test` | Do not run these checks. |
 | `--repo <path>` | Verify a repo that is not the current directory. |

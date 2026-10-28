@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -30,12 +31,13 @@ var names = map[Check][]string{
 }
 
 type Entry struct {
-	Check  Check    `json:"check"`
-	Argv   []string `json:"argv"`
-	Source string   `json:"source"`
-	Hash   string   `json:"hash"`
-	Paths  bool     `json:"paths,omitempty"`
-	Skip   bool     `json:"skip,omitempty"`
+	Check    Check    `json:"check"`
+	Argv     []string `json:"argv"`
+	Source   string   `json:"source"`
+	Hash     string   `json:"hash"`
+	Paths    bool     `json:"paths,omitempty"`
+	Skip     bool     `json:"skip,omitempty"`
+	FileArgv []string `json:"file_argv,omitempty"`
 }
 
 type Profile struct {
@@ -67,15 +69,16 @@ type tool struct {
 	argv   []string
 	paths  bool
 	inNode bool
+	file   bool
 }
 
 var tools = []tool{
-	{Lint, []string{"biome.json", "biome.jsonc"}, []string{"biome", "lint", "."}, true, true},
-	{Lint, []string{"eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", "eslint.config.ts", "eslint.config.mts", "eslint.config.cts", ".eslintrc", ".eslintrc.js", ".eslintrc.cjs", ".eslintrc.json", ".eslintrc.yml", ".eslintrc.yaml"}, []string{"eslint", "."}, true, true},
-	{Lint, []string{".golangci.yml", ".golangci.yaml", ".golangci.toml", ".golangci.json"}, []string{"golangci-lint", "run", "./..."}, false, false},
-	{Types, []string{"tsconfig.json"}, []string{"tsc", "--noEmit", "-p", "tsconfig.json"}, false, true},
-	{Test, []string{"vitest.config.ts", "vitest.config.mts", "vitest.config.cts", "vitest.config.js", "vitest.config.mjs", "vitest.config.cjs"}, []string{"vitest", "run"}, false, true},
-	{Test, []string{"jest.config.js", "jest.config.ts", "jest.config.mjs", "jest.config.cjs", "jest.config.json"}, []string{"jest"}, false, true},
+	{Lint, []string{"biome.json", "biome.jsonc"}, []string{"biome", "lint", "."}, true, true, false},
+	{Lint, []string{"eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", "eslint.config.ts", "eslint.config.mts", "eslint.config.cts", ".eslintrc", ".eslintrc.js", ".eslintrc.cjs", ".eslintrc.json", ".eslintrc.yml", ".eslintrc.yaml"}, []string{"eslint", "."}, true, true, false},
+	{Lint, []string{".golangci.yml", ".golangci.yaml", ".golangci.toml", ".golangci.json"}, []string{"golangci-lint", "run", "./..."}, false, false, false},
+	{Types, []string{"tsconfig.json"}, []string{"tsc", "--noEmit", "-p", "tsconfig.json"}, false, true, false},
+	{Test, []string{"vitest.config.ts", "vitest.config.mts", "vitest.config.cts", "vitest.config.js", "vitest.config.mjs", "vitest.config.cjs"}, []string{"vitest", "run"}, false, true, true},
+	{Test, []string{"jest.config.js", "jest.config.ts", "jest.config.mjs", "jest.config.cjs", "jest.config.json"}, []string{"jest"}, false, true, true},
 }
 
 func Discover(dir string) Profile {
@@ -88,9 +91,20 @@ func Discover(dir string) Profile {
 	pm, node := packageManager(dir)
 	if node {
 		scripts, hash := packageScripts(dir)
+		declared := map[string]bool{}
+		for name := range scripts {
+			declared[name] = true
+		}
 		for _, check := range Checks {
-			if name, ok := firstName(check, scripts); ok {
-				add(Entry{Check: check, Argv: []string{pm.run, "run", name}, Source: "package.json", Hash: hash})
+			if name, ok := firstName(check, declared); ok {
+				e := Entry{Check: check, Argv: []string{pm.run, "run", name}, Source: "package.json", Hash: hash}
+				if check == Test && runsOneFile(scripts[name]) {
+					e.FileArgv = slices.Clone(e.Argv)
+					if pm.run == "npm" {
+						e.FileArgv = append(e.FileArgv, "--")
+					}
+				}
+				add(e)
 			}
 		}
 	}
@@ -126,7 +140,11 @@ func Discover(dir string) Profile {
 			if t.inNode {
 				argv = append(append([]string{}, pm.exec...), t.argv...)
 			}
-			add(Entry{Check: t.check, Argv: argv, Source: file, Hash: hash, Paths: t.paths})
+			e := Entry{Check: t.check, Argv: argv, Source: file, Hash: hash, Paths: t.paths}
+			if t.file {
+				e.FileArgv = argv
+			}
+			add(e)
 			break
 		}
 	}
@@ -187,7 +205,12 @@ func declaredManager(dir string) (manager, bool) {
 	return manager{}, false
 }
 
-func packageScripts(dir string) (map[string]bool, string) {
+func runsOneFile(script string) bool {
+	fields := strings.Fields(script)
+	return len(fields) > 0 && (fields[0] == "vitest" || fields[0] == "jest")
+}
+
+func packageScripts(dir string) (map[string]string, string) {
 	raw, err := os.ReadFile(filepath.Join(dir, "package.json"))
 	if err != nil {
 		return nil, ""
@@ -196,11 +219,7 @@ func packageScripts(dir string) (map[string]bool, string) {
 		Scripts map[string]string `json:"scripts"`
 	}
 	_ = json.Unmarshal(raw, &pkg)
-	scripts := map[string]bool{}
-	for name := range pkg.Scripts {
-		scripts[name] = true
-	}
-	return scripts, digest(raw)
+	return pkg.Scripts, digest(raw)
 }
 
 var makeTarget = regexp.MustCompile(`^([A-Za-z0-9][A-Za-z0-9_.-]*)\s*:([^=]|$)`)

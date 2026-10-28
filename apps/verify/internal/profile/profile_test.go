@@ -198,3 +198,44 @@ func TestPackageManagerSearchStopsAtTheGitRoot(t *testing.T) {
 		t.Fatalf("argv %v, a lockfile outside the repo was used", got)
 	}
 }
+
+func TestATestScriptThatRunsVitestOrJestTakesOneFile(t *testing.T) {
+	for _, c := range []struct {
+		pkg, lock string
+		want      []string
+	}{
+		{`{"scripts":{"test":"vitest"}}`, "pnpm-lock.yaml", []string{"pnpm", "run", "test"}},
+		{`{"scripts":{"test":"jest --ci"}}`, "package-lock.json", []string{"npm", "run", "test", "--"}},
+		{`{"scripts":{"test":"make test"}}`, "pnpm-lock.yaml", nil},
+	} {
+		p := Discover(repo(t, map[string]string{"package.json": c.pkg, c.lock: ""}))
+
+		if e := entry(t, p, Test); !slices.Equal(e.FileArgv, c.want) {
+			t.Fatalf("%s: file argv %q, want %q", c.pkg, e.FileArgv, c.want)
+		}
+	}
+}
+
+func TestATestToolConfigTakesOneFile(t *testing.T) {
+	p := Discover(repo(t, map[string]string{"package.json": `{}`, "pnpm-lock.yaml": "", "vitest.config.ts": ""}))
+
+	if e := entry(t, p, Test); !slices.Equal(e.FileArgv, []string{"pnpm", "exec", "vitest", "run"}) {
+		t.Fatalf("file argv %q", e.FileArgv)
+	}
+}
+
+func TestAnOverrideTakesOneFileOnlyWithPaths(t *testing.T) {
+	for override, want := range map[string][]string{
+		"checks:\n  test:\n    run: [bun, test]\n    paths: true\n": {"bun", "test"},
+		"checks:\n  test:\n    run: [bun, test]\n":                  nil,
+	} {
+		p, err := Load(repo(t, map[string]string{"package.json": `{"scripts":{"test":"vitest"}}`, OverrideFile: override}))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if e := entry(t, p, Test); !slices.Equal(e.FileArgv, want) {
+			t.Fatalf("%q: file argv %q, want %q", override, e.FileArgv, want)
+		}
+	}
+}

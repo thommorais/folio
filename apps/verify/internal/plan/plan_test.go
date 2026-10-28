@@ -1,7 +1,10 @@
 package plan
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"folio/verify/internal/profile"
@@ -108,5 +111,56 @@ func TestChangedFilesAreAppendedWhenTheCommandHasNoDotPath(t *testing.T) {
 	s := step(t, Build(p, Options{ChangedOnly: true, Changed: []string{"src/a.ts"}}), profile.Lint)
 	if !slices.Equal(s.Argv, []string{"pnpm", "exec", "eslint", "src/a.ts"}) {
 		t.Fatalf("argv %v", s.Argv)
+	}
+}
+
+func TestOneTestFileRunsThroughTheFileArgv(t *testing.T) {
+	p := profile.Profile{Entries: []profile.Entry{
+		{Check: profile.Test, Argv: []string{"pnpm", "run", "test"}, FileArgv: []string{"pnpm", "run", "test"}, Source: "package.json"},
+	}}
+
+	s, err := TestFile(p, t.TempDir(), "src/app.test.ts")
+
+	if err != nil || s.Status != Pending || s.File != "src/app.test.ts" ||
+		!slices.Equal(s.Argv, []string{"pnpm", "run", "test", "src/app.test.ts"}) {
+		t.Fatalf("step %+v err %v", s, err)
+	}
+}
+
+func TestOneGoTestFileRunsItsPackage(t *testing.T) {
+	root := t.TempDir()
+	for _, dir := range []string{"internal/plan", "tools/gen"} {
+		if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, mod := range []string{"go.mod", "tools/go.mod"} {
+		if err := os.WriteFile(filepath.Join(root, mod), []byte("module x\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for file, want := range map[string][]string{
+		"internal/plan/plan_test.go": {"go", "test", "./internal/plan"},
+		"main_test.go":               {"go", "test", "."},
+		"tools/gen/gen_test.go":      {"go", "-C", "tools", "test", "./gen"},
+	} {
+		s, err := TestFile(repoProfile, root, file)
+
+		if err != nil || !slices.Equal(s.Argv, want) {
+			t.Fatalf("%s: argv %q err %v, want %q", file, s.Argv, err, want)
+		}
+	}
+}
+
+func TestOneTestFileNeedsACommandThatTakesIt(t *testing.T) {
+	if _, err := TestFile(repoProfile, t.TempDir(), "src/app.test.ts"); err == nil || !strings.Contains(err.Error(), "paths: true") {
+		t.Fatalf("err %v", err)
+	}
+	if _, err := TestFile(profile.Profile{}, t.TempDir(), "src/app.test.ts"); err == nil || !strings.Contains(err.Error(), "not configured") {
+		t.Fatalf("err %v", err)
+	}
+	if _, err := TestFile(repoProfile, t.TempDir(), "plan_test.go"); err == nil || !strings.Contains(err.Error(), "go.mod") {
+		t.Fatalf("err %v", err)
 	}
 }

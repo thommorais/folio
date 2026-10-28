@@ -676,6 +676,66 @@ func TestAWorkspaceRootWithNoPackageChangesChecksOnlyTheRoot(t *testing.T) {
 	}
 }
 
+func testFileRepo(t *testing.T) string {
+	return repoFixture(t, map[string]string{
+		"package.json":         `{"name":"root","workspaces":["pkgs/*"]}`,
+		"Makefile":             "lint:\n\t@true\ntest:\n\t@true\n",
+		"pkgs/a/package.json":  `{"name":"a"}`,
+		"pkgs/a/.verify.yaml":  "checks:\n  test:\n    run: [echo]\n    paths: true\n",
+		"pkgs/a/src/x.test.ts": "",
+		"pkgs/b/package.json":  `{"name":"b","dependencies":{"a":"workspace:*"}}`,
+		"pkgs/b/Makefile":      "test:\n\t@true\n",
+		"pkgs/b/y.test.ts":     "",
+	}, "pkgs/a/src/x.test.ts")
+}
+
+func TestOneTestFileRunsOnlyThatFileInItsPackage(t *testing.T) {
+	dir := testFileRepo(t)
+	var stdout, stderr bytes.Buffer
+
+	code := run([]string{"--repo", dir, "--test", filepath.Join(dir, "pkgs/a/src/x.test.ts"), "--no-desktop", "--no-model"}, &stdout, &stderr, false)
+
+	var r struct {
+		Measured struct {
+			Checks []struct {
+				Name    string `json:"name"`
+				Package string `json:"package"`
+				Status  string `json:"status"`
+				Output  string `json:"output"`
+				Scope   string `json:"scope"`
+			} `json:"checks"`
+		} `json:"measured"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &r); err != nil {
+		t.Fatalf("stdout %q stderr %q: %v", stdout.String(), stderr.String(), err)
+	}
+	if code != 0 || len(r.Measured.Checks) != 1 {
+		t.Fatalf("code %d checks %+v", code, r.Measured.Checks)
+	}
+	if c := r.Measured.Checks[0]; c.Name != "test" || c.Package != "pkgs/a" || c.Status != "pass" || c.Output != "src/x.test.ts" || c.Scope != "file" {
+		t.Fatalf("check %+v", c)
+	}
+}
+
+func TestTestFlagErrorsExitTwo(t *testing.T) {
+	dir := testFileRepo(t)
+	file := filepath.Join(dir, "pkgs/a/src/x.test.ts")
+	cases := map[string][]string{
+		"--test runs only the test check": {"--test", file, "--scope", "lint"},
+		"--test and --skip":               {"--test", file, "--skip", "lint"},
+		"--test and --changed-only":       {"--test", file, "--changed-only"},
+		"no such file":                    {"--test", filepath.Join(dir, "missing.test.ts")},
+		"outside the repo":                {"--test", filepath.Join(t.TempDir())},
+		"pkgs/b: the test command":        {"--test", filepath.Join(dir, "pkgs/b/y.test.ts")},
+	}
+	for want, args := range cases {
+		code, _, stderr := verify(t, append([]string{"--repo", dir, "--no-desktop", "--no-model"}, args...)...)
+		if code != 2 || !strings.Contains(stderr, want) {
+			t.Errorf("%v: code %d stderr %q, want %q", args, code, stderr, want)
+		}
+	}
+}
+
 func TestGapsAreGroupedByCheck(t *testing.T) {
 	dir := workspaceRepo(t, "@true", "pkgs/a/src.txt")
 

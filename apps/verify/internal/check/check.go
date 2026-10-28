@@ -84,8 +84,11 @@ func settled(s plan.Step) report.Check {
 
 func run(ctx context.Context, dir string, s plan.Step, timeout time.Duration, observe Observer) report.Check {
 	scope := "all"
-	if s.ChangedOnly {
+	switch {
+	case s.ChangedOnly:
 		scope = "changed"
+	case s.File != "":
+		scope = "file"
 	}
 	if observe != nil {
 		observe.CheckStarted(report.Check{Name: string(s.Check), Command: runner.Display(s.Argv), Source: s.Source, Scope: scope})

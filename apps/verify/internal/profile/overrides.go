@@ -84,7 +84,11 @@ func Load(dir string) (Profile, error) {
 		case c.Paths && c.Run.shell:
 			return Profile{}, fmt.Errorf("%s: %s: paths needs run as a list", OverrideFile, check)
 		}
-		p.set(Entry{Check: check, Argv: c.Run.argv, Source: OverrideFile, Hash: hash, Paths: c.Paths, Skip: c.Skip})
+		e := Entry{Check: check, Argv: c.Run.argv, Source: OverrideFile, Hash: hash, Paths: c.Paths, Skip: c.Skip}
+		if check == Test && c.Paths {
+			e.FileArgv = c.Run.argv
+		}
+		p.set(e)
 	}
 	for name := range o.Checks {
 		if !slices.Contains(Checks, name) {

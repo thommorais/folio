@@ -105,8 +105,11 @@ func (r Report) Text() string {
 			fmt.Fprintf(&b, "skipped: %s", c.Reason)
 		default:
 			fmt.Fprintf(&b, "%s  (%s)  %s", c.Command, c.Source, Duration(c.DurationMS))
-			if c.Scope == "changed" {
+			switch c.Scope {
+			case "changed":
 				b.WriteString("  changed files only")
+			case "file":
+				b.WriteString("  one test file")
 			}
 		}
 		b.WriteString("\n")

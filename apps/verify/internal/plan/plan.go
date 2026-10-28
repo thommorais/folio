@@ -1,7 +1,9 @@
 package plan
 
 import (
+	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -24,6 +26,7 @@ type Step struct {
 	Source      string
 	Reason      string
 	ChangedOnly bool
+	File        string
 	URL         string
 }
 
@@ -86,6 +89,48 @@ func stepFor(p profile.Profile, o Options, check profile.Check) Step {
 	s.Argv = append(argv, files...)
 	s.ChangedOnly = true
 	return s
+}
+
+func TestFile(p profile.Profile, dir, file string) (Step, error) {
+	if strings.HasSuffix(file, "_test.go") {
+		return goTestFile(dir, file)
+	}
+	entry, ok := p.Entry(profile.Test)
+	switch {
+	case !ok:
+		return Step{}, errors.New("the test check is not configured")
+	case entry.Skip:
+		return Step{}, fmt.Errorf("the test check is set to skip in %s", entry.Source)
+	case len(entry.FileArgv) == 0:
+		return Step{}, fmt.Errorf("the test command %q cannot run one file. Set paths: true on the test check in %s", strings.Join(entry.Argv, " "), profile.OverrideFile)
+	}
+	argv := append(slices.Clone(entry.FileArgv), file)
+	return Step{Check: profile.Test, Status: Pending, Argv: argv, Source: entry.Source, File: file}, nil
+}
+
+func goTestFile(dir, file string) (Step, error) {
+	pkg := filepath.Dir(file)
+	for mod := pkg; ; mod = filepath.Dir(mod) {
+		if _, err := os.Stat(filepath.Join(dir, mod, "go.mod")); err == nil {
+			rel, err := filepath.Rel(mod, pkg)
+			if err != nil {
+				return Step{}, err
+			}
+			argv := []string{"go"}
+			if mod != "." {
+				argv = append(argv, "-C", filepath.ToSlash(mod))
+			}
+			target := "."
+			if rel != "." {
+				target = "./" + filepath.ToSlash(rel)
+			}
+			argv = append(argv, "test", target)
+			return Step{Check: profile.Test, Status: Pending, Argv: argv, Source: filepath.ToSlash(filepath.Join(mod, "go.mod")), File: file}, nil
+		}
+		if mod == "." {
+			return Step{}, fmt.Errorf("no go.mod holds %s", file)
+		}
+	}
 }
 
 func ParseChecks(list string) ([]profile.Check, error) {

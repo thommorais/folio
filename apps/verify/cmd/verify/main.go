@@ -214,6 +214,49 @@ func units(dir string, changed []string, opts plan.Options) ([]unit, error) {
 	return out, nil
 }
 
+func testUnit(dir, file string) (unit, error) {
+	abs, err := filepath.Abs(file)
+	if err != nil {
+		return unit{}, err
+	}
+	rel, err := filepath.Rel(dir, abs)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return unit{}, fmt.Errorf("--test: %s is outside the repo", file)
+	}
+	info, err := os.Stat(abs)
+	if err != nil {
+		return unit{}, fmt.Errorf("--test: no such file: %s", file)
+	}
+	if info.IsDir() {
+		return unit{}, fmt.Errorf("--test: %s is a directory. Give one test file", file)
+	}
+	rel = filepath.ToSlash(rel)
+	ws, err := workspace.Load(dir)
+	if err != nil {
+		return unit{}, fmt.Errorf("workspace: %w", err)
+	}
+	pkg := ""
+	if len(ws.Dirs()) > 0 {
+		pkg = ws.Owner(rel)
+	}
+	unitDir := filepath.Join(dir, filepath.FromSlash(pkg))
+	named := func(err error) error {
+		if pkg == "" {
+			return err
+		}
+		return fmt.Errorf("%s: %w", pkg, err)
+	}
+	p, err := profile.Load(unitDir)
+	if err != nil {
+		return unit{}, named(err)
+	}
+	s, err := plan.TestFile(p, unitDir, within(pkg, []string{rel})[0])
+	if err != nil {
+		return unit{}, named(err)
+	}
+	return unit{pkg: pkg, dir: unitDir, steps: []plan.Step{s}, pages: &pageRun{}}, nil
+}
+
 func within(pkg string, files []string) []string {
 	if pkg == "" {
 		return files
@@ -333,6 +376,7 @@ func run(args []string, stdout, stderr io.Writer, tty bool) int {
 		scope       string
 		skip        string
 		changedOnly bool
+		testFile    string
 		timeout     time.Duration
 		format      string
 		failed      bool
@@ -386,6 +430,11 @@ cites the files and lines it is based on, and goes in judgment with a
 --write-proposals also adds the proposals to .verify.yaml, and keeps every
 check the file already configures.
 
+--test <file> runs only the test check, on one test file, in the workspace
+package that holds the file. A _test.go file runs go test on its Go package.
+Other files go to the test command of the package when it takes a file: a
+vitest or jest script or config, or a .verify.yaml test check with paths: true.
+
 --ticket or --plan writes a summary of the run as a work log on that folio
 record, through the installed folio CLI and its login. --folio-project picks
 the project; without it the folio CLI uses its own selection. A folio failure
@@ -414,6 +463,16 @@ Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 			}
 			if format != "json" && format != "text" {
 				return usageError{errors.New("--format must be json or text")}
+			}
+			if testFile != "" {
+				switch {
+				case scope != "":
+					return usageError{errors.New("--test runs only the test check. Do not use it with --scope")}
+				case skip != "":
+					return usageError{errors.New("--test and --skip: --test runs only the test check, so do not give --skip")}
+				case changedOnly:
+					return usageError{errors.New("--test and --changed-only: give one of them, not both")}
+				}
 			}
 			scoped, err := plan.ParseChecks(scope)
 			if err != nil {
@@ -444,9 +503,18 @@ Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 			}
 			r.ChangedFiles = changed
 
-			all, err := units(dir, changed, plan.Options{Scope: scoped, Skip: skipped, ChangedOnly: changedOnly})
-			if err != nil {
-				return usageError{err}
+			var all []unit
+			if testFile != "" {
+				u, err := testUnit(dir, testFile)
+				if err != nil {
+					return usageError{err}
+				}
+				all = []unit{u}
+			} else {
+				all, err = units(dir, changed, plan.Options{Scope: scoped, Skip: skipped, ChangedOnly: changedOnly})
+				if err != nil {
+					return usageError{err}
+				}
 			}
 			var initial []report.Check
 			for _, u := range all {
@@ -560,6 +628,7 @@ Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 	flags.StringVar(&scope, "scope", "", "comma list of checks to run: types, lint, test, ui, security")
 	flags.StringVar(&skip, "skip", "", "comma list of checks to leave out")
 	flags.BoolVar(&changedOnly, "changed-only", false, "limit checks to changed files where the repo's tool takes file paths")
+	flags.StringVar(&testFile, "test", "", "run only the test check, on this one test file")
 	flags.DurationVar(&timeout, "timeout", 10*time.Minute, "timeout for each check")
 	flags.StringVar(&format, "format", "", "json or text (default text on a terminal, json otherwise)")
 	flags.BoolVar(&noDesktop, "no-desktop", false, "do not stream progress to the folio desktop app")
