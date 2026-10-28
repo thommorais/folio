@@ -23,11 +23,22 @@ func reminder(t *testing.T, env ...string) string {
 	return string(out)
 }
 
-func TestReminderTellsTheAgentToUseFolioVerify(t *testing.T) {
+func TestReminderGivesTheRules(t *testing.T) {
 	out := reminder(t, "FOLIO_VERIFY_INNER=")
 
-	if strings.Count(strings.TrimRight(out, "\n"), "\n") != 0 || !strings.Contains(out, "folio-verify") {
-		t.Fatalf("want one line naming folio-verify, got %q", out)
+	for _, want := range []string{
+		"Do not run lint, type, test or security commands yourself",
+		"before you tell the user that a change is complete",
+		"Do not change the results",
+		"not_configured",
+		"load the folio-verify skill",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("reminder does not say %q:\n%s", want, out)
+		}
+	}
+	if words := len(strings.Fields(out)); words > 70 {
+		t.Errorf("want at most 70 words, got %d", words)
 	}
 }
 
