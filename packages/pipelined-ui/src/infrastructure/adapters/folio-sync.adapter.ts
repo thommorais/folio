@@ -121,6 +121,8 @@ const createFolioSyncAdapter = ({
 		client.send(target, body === undefined ? { method } : { method, body })
 
 	const fetchSnapshot = async (page: string): Promise<SyncSnapshot> => {
+		if (!client.authStore.isValid) return { threads: [], docs: [] }
+
 		const response = (await client.send(API, { method: 'GET', query: locate(page) })) as PageView
 
 		return {

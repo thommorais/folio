@@ -33,7 +33,7 @@ type Collection = {
 	unsubscribe: ReturnType<typeof vi.fn>
 }
 
-const fakeClient = (page: unknown = { threads: [threadView], docs: [docView] }) => {
+const fakeClient = (page: unknown = { threads: [threadView], docs: [docView] }, signedIn = true) => {
 	const collections: Record<string, Collection> = {}
 	const collection = (name: string) => {
 		collections[name] ??= { subscribe: vi.fn(async () => () => {}), unsubscribe: vi.fn(async () => {}) }
@@ -44,6 +44,7 @@ const fakeClient = (page: unknown = { threads: [threadView], docs: [docView] }) 
 		send,
 		collection,
 		filter: (expr: string, params: Record<string, string>) => `${expr}|${JSON.stringify(params)}`,
+		authStore: { isValid: signedIn },
 	}
 
 	return { client: client as unknown as PocketBase, send, collections }
@@ -96,6 +97,14 @@ describe('load', () => {
 			method: 'GET',
 			query: { host: 'rumpus.journ.app', page: '/' },
 		})
+	})
+
+	it('skips the request and returns nothing before sign-in', async () => {
+		const { client, send } = fakeClient(undefined, false)
+		const snapshot = await adapter(client).load(PAGE)
+
+		expect(send).not.toHaveBeenCalled()
+		expect(snapshot).toEqual({ threads: [], docs: [] })
 	})
 
 	it('drops a thread with no messages', async () => {
