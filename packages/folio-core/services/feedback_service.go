@@ -25,21 +25,35 @@ func NewFeedbackService(repo ports.FeedbackRepository, sites ports.ProjectSiteRe
 }
 
 func (s *FeedbackService) site(ctx context.Context, actor ports.Actor, host string) (domain.ProjectSite, error) {
+	site, _, err := s.siteProject(ctx, actor, host)
+	return site, err
+}
+
+func (s *FeedbackService) siteProject(ctx context.Context, actor ports.Actor, host string) (domain.ProjectSite, domain.Project, error) {
 	normalized := rules.NormalizeHost(host)
 	if normalized == "" {
-		return domain.ProjectSite{}, domain.Invalid("host", "is required")
+		return domain.ProjectSite{}, domain.Project{}, domain.Invalid("host", "is required")
 	}
 	site, err := s.sites.ByHost(ctx, normalized)
 	if notFound(err) {
-		return domain.ProjectSite{}, domain.Invalid("host", "is not registered to a project")
+		return domain.ProjectSite{}, domain.Project{}, domain.Invalid("host", "is not registered to a project")
 	}
 	if err != nil {
-		return domain.ProjectSite{}, err
+		return domain.ProjectSite{}, domain.Project{}, err
 	}
-	if _, err := s.guard.EnsureRead(ctx, actor, site.ProjectID); err != nil {
-		return domain.ProjectSite{}, err
+	project, err := s.guard.EnsureRead(ctx, actor, site.ProjectID)
+	if err != nil {
+		return domain.ProjectSite{}, domain.Project{}, err
 	}
-	return site, nil
+	return site, project, nil
+}
+
+func (s *FeedbackService) ListFeedbackMembers(ctx context.Context, actor ports.Actor, host string) ([]domain.Member, error) {
+	_, project, err := s.siteProject(ctx, actor, host)
+	if err != nil {
+		return nil, err
+	}
+	return project.Members, nil
 }
 
 func (s *FeedbackService) thread(ctx context.Context, actor ports.Actor, widgetID string) (domain.FeedbackThread, error) {

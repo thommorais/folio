@@ -126,6 +126,27 @@ func (h *Handler) loadFeedback(e *core.RequestEvent) error {
 	return feedbackPageJSON(e, page)
 }
 
+type widgetMemberView struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+func (h *Handler) listFeedbackMembers(e *core.RequestEvent) error {
+	members, err := h.feedback.ListFeedbackMembers(e.Request.Context(), actorOf(e), e.Request.URL.Query().Get("host"))
+	if err != nil {
+		return fail(e, err)
+	}
+	views := make([]widgetMemberView, 0, len(members))
+	for _, m := range members {
+		name := m.Name
+		if name == "" {
+			name = m.Email
+		}
+		views = append(views, widgetMemberView{ID: string(m.UserID), Name: name})
+	}
+	return e.JSON(http.StatusOK, map[string]any{"members": views})
+}
+
 func (h *Handler) listProjectFeedback(e *core.RequestEvent) error {
 	project, err := h.resolveProject(e)
 	if err != nil {

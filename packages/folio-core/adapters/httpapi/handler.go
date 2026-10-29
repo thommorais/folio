@@ -144,6 +144,7 @@ func (h *Handler) Mount(e *core.ServeEvent) {
 	g.DELETE("/shares/{share}", h.revokeShare)
 
 	g.GET("/feedback", h.loadFeedback)
+	g.GET("/feedback/members", h.listFeedbackMembers)
 	g.POST("/feedback/threads", h.createFeedbackThread)
 	g.PATCH("/feedback/threads/{thread}", h.updateFeedbackThread)
 	g.DELETE("/feedback/threads/{thread}", h.deleteFeedbackThread)

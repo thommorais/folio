@@ -15,6 +15,18 @@ describe('createPocketBaseDirectoryAdapter', () => {
 		})
 	})
 
+	it('asks another endpoint when given a path', async () => {
+		const send = vi.fn(async () => ({ members: [] }))
+		await createPocketBaseDirectoryAdapter({ client: client(send), path: '/api/folio/feedback/members' }).load(
+			'rumpus.journ.app/settings',
+		)
+
+		expect(send).toHaveBeenCalledWith('/api/folio/feedback/members', {
+			method: 'GET',
+			query: { host: 'rumpus.journ.app' },
+		})
+	})
+
 	it('returns the members it was given', async () => {
 		const send = vi.fn(async () => ({
 			members: [

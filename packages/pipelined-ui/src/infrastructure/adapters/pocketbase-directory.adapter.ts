@@ -6,6 +6,7 @@ type PocketBaseDirectoryConfig = {
 	readonly baseUrl?: string
 	/** Share the client with the auth adapter so the request carries its token. */
 	readonly client?: PocketBase
+	readonly path?: string
 }
 
 type MembersResponse = { members?: unknown }
@@ -30,10 +31,11 @@ const isEntry = (value: unknown): value is DirectoryEntry => {
 const createPocketBaseDirectoryAdapter = ({
 	baseUrl,
 	client = new PocketBase(baseUrl),
+	path = '/api/teams/members',
 }: PocketBaseDirectoryConfig): DirectoryPort => ({
 	load: async (page: string): Promise<ReadonlyArray<DirectoryEntry>> => {
 		try {
-			const response = (await client.send('/api/teams/members', {
+			const response = (await client.send(path, {
 				method: 'GET',
 				query: { host: hostOf(page) },
 			})) as MembersResponse

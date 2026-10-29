@@ -314,3 +314,33 @@ func TestTheFeedbackTabListsDismissesAndMakesTickets(t *testing.T) {
 		t.Fatalf("list with dismissed = %d %s", res.Code, res.Body)
 	}
 }
+
+func TestTheWidgetListsTheMembersOfASite(t *testing.T) {
+	api, viewer, stranger := newFeedbackAPI(t)
+
+	res := api.do(viewer, http.MethodGet, "/api/folio/feedback/members?host=app.acme.test", "")
+	var body struct {
+		Members []struct {
+			ID   string `json:"id"`
+			Name string `json:"name"`
+		} `json:"members"`
+	}
+	decodeInto(t, res, &body)
+	if res.Code != http.StatusOK || len(body.Members) != 2 {
+		t.Fatalf("members = %d %s", res.Code, res.Body)
+	}
+	names := map[string]bool{}
+	for _, m := range body.Members {
+		if m.ID == "" {
+			t.Fatalf("member without id: %s", res.Body)
+		}
+		names[m.Name] = true
+	}
+	if !names["owner@test.local"] || !names["viewer@test.local"] {
+		t.Fatalf("names %s", res.Body)
+	}
+
+	if res := api.do(stranger, http.MethodGet, "/api/folio/feedback/members?host=app.acme.test", ""); res.Code != http.StatusNotFound {
+		t.Fatalf("stranger = %d %s", res.Code, res.Body)
+	}
+}

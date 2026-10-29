@@ -417,3 +417,20 @@ func TestEditorsTurnFeedbackIntoOneTicket(t *testing.T) {
 		t.Fatalf("doc links %q", doc.IssueID)
 	}
 }
+
+func TestAnyRoleListsTheMembersOfTheSiteProject(t *testing.T) {
+	f := newFeedbackFixture(t)
+	ctx := context.Background()
+
+	members, err := f.svc.ListFeedbackMembers(ctx, f.viewer, "https://APP.acme.test/settings")
+
+	if err != nil || len(members) != 3 || members[0].UserID != "u-owner" {
+		t.Fatalf("members %+v err %v", members, err)
+	}
+	if _, err := f.svc.ListFeedbackMembers(ctx, f.stranger, "app.acme.test"); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("stranger err %v", err)
+	}
+	if _, err := f.svc.ListFeedbackMembers(ctx, f.viewer, "unknown.acme.test"); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("unknown host err %v", err)
+	}
+}

@@ -291,6 +291,7 @@ type InterviewPatchSummary struct {
 
 type FeedbackUseCase interface {
 	LoadFeedback(ctx context.Context, actor Actor, host, page string) (domain.FeedbackPage, error)
+	ListFeedbackMembers(ctx context.Context, actor Actor, host string) ([]domain.Member, error)
 	CreateFeedbackThread(ctx context.Context, actor Actor, t domain.FeedbackThread) (domain.FeedbackThread, error)
 	SetFeedbackThreadResolved(ctx context.Context, actor Actor, widgetID string, resolved bool) (domain.FeedbackThread, error)
 	MoveFeedbackThread(ctx context.Context, actor Actor, widgetID string, anchor domain.FeedbackAnchor) (domain.FeedbackThread, error)
