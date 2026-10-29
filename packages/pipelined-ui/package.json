@@ -1,0 +1,50 @@
+{
+	"name": "@thom/pipelined-ui",
+	"private": true,
+	"version": "0.0.1",
+	"type": "module",
+	"main": "./dist/index.js",
+	"module": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js"
+		}
+	},
+	"files": [
+		"dist"
+	],
+	"scripts": {
+		"dev": "vite build --watch",
+		"build": "tsc -b && vite build",
+		"icons": "node ./src/scripts/build-icons.mjs",
+		"test": "vite build && vitest",
+		"test:run": "vite build && vitest run",
+		"typecheck": "tsc -p tsconfig.app.json --noEmit",
+		"lint": "oxlint ./src",
+		"format": "oxfmt ./src",
+		"preview": "vite preview",
+		"clean": "rm -rf node_modules && rm -rf dist"
+	},
+	"devDependencies": {
+		"@phosphor-icons/core": "^2.1.1",
+		"@tailwindcss/vite": "^4.3.3",
+		"@total-typescript/ts-reset": "^0.6.1",
+		"@types/node": "catalog:",
+		"@typescript/typescript6": "^6.0.2",
+		"jsdom": "^30.0.1",
+		"tailwindcss": "catalog:",
+		"typescript": "catalog:",
+		"vite": "catalog:",
+		"vite-plugin-dts": "^5.0.3",
+		"vitest": "catalog:"
+	},
+	"dependencies": {
+		"lit": "^3.3.3",
+		"pocketbase": "^0.28.1",
+		"tailwind-merge": "^3.6.0",
+		"tailwind-variants": "catalog:",
+		"tinykeys": "^4.0.0"
+	}
+}
