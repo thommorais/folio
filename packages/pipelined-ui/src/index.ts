@@ -16,6 +16,8 @@ export type { Preferences, WidgetPosition } from './domain/value-objects/prefere
 export { WIDGET_POSITIONS } from './domain/value-objects/preferences.vo'
 export type { WidgetUser } from './domain/value-objects/user.vo'
 export type { PanelTab, PinKind, PlacementMode, WidgetState } from './domain/value-objects/widget-state.vo'
+export type { FolioSync, FolioSyncConfig } from './infrastructure/adapters/folio-sync.adapter'
+export { createFolioSyncAdapter } from './infrastructure/adapters/folio-sync.adapter'
 export { createLocationPageAdapter } from './infrastructure/adapters/location-page.adapter'
 export type { PocketBaseAuthConfig } from './infrastructure/adapters/pocketbase-auth.adapter'
 export { createPocketBaseAuthAdapter } from './infrastructure/adapters/pocketbase-auth.adapter'

@@ -1,0 +1,4 @@
+checks:
+  test:
+    run: [sh, -c, 'pnpm exec vite build && pnpm exec vitest run "$@"', sh]
+    paths: true
