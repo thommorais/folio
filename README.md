@@ -45,6 +45,11 @@ session reminder to use it. Load it with
 `claude --plugin-dir apps/verify/plugin`, or add its absolute path to
 `CLAUDE_CODE_PLUGIN_DIRS`.
 
+Verification runs without model calls by default. `--goal` describes the change.
+Use `--interpret` for model explanations of failed checks, `--judge-ui` with
+`--goal` for visual judgment, or `--propose` for missing check commands.
+The command exit status determines the measured verdict in every mode.
+
 ```bash
 cd packages/folio-core && go test ./...
 ```

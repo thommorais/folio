@@ -25,6 +25,7 @@ var valued = map[string][]string{
 	"make": {"-C", "-f", "--file", "--directory", "-j", "-l", "-o", "-W"},
 	"just": {"-f", "--justfile", "-d", "--working-directory"},
 	"go":   {"-C"},
+	"node": {"-r", "--require", "--import", "--loader", "--test-reporter", "--test-reporter-destination", "--test-name-pattern", "--test-skip-pattern"},
 }
 
 var testFile = regexp.MustCompile(`(\.(test|spec)\.[cm]?[jt]sx?|_test\.go)$`)
@@ -67,6 +68,10 @@ func refused(words []string) bool {
 		return len(rest) > 0 && slices.Contains([]string{"lint", "check", "ci"}, rest[0])
 	case head == "playwright":
 		return len(rest) > 0 && rest[0] == "test"
+	case head == "node":
+		return nodeTest(rest)
+	case head == "nx":
+		return nxCheck(skipFlags("", rest))
 	case head == "sh" || head == "bash" || head == "zsh":
 		if len(rest) >= 2 && rest[0] == "-c" {
 			_, blocked := Check(rest[1])
@@ -94,6 +99,8 @@ func manager(head string, rest []string) bool {
 		return false
 	}
 	switch sub := rest[0]; sub {
+	case "nx":
+		return nxCheck(skipFlags("", rest[1:]))
 	case "exec", "dlx", "x":
 		return refused(skipFlags("", rest[1:]))
 	case "run", "run-script":
@@ -104,6 +111,63 @@ func manager(head string, rest []string) bool {
 	default:
 		return isScript(sub)
 	}
+}
+
+func nodeTest(words []string) bool {
+	for len(words) > 0 {
+		word := words[0]
+		if word == "--test" || strings.HasPrefix(word, "--test=") {
+			return true
+		}
+		if !strings.HasPrefix(word, "-") || slices.Contains([]string{"--", "-", "-e", "--eval", "-p", "--print"}, word) {
+			return false
+		}
+		if slices.Contains(valued["node"], word) && len(words) > 1 {
+			words = words[2:]
+		} else {
+			words = words[1:]
+		}
+	}
+	return false
+}
+
+func nxCheck(words []string) bool {
+	if len(words) == 0 {
+		return false
+	}
+	switch words[0] {
+	case "run":
+		args := skipFlags("", words[1:])
+		if len(args) > 0 {
+			parts := strings.Split(args[0], ":")
+			return len(parts) > 1 && isScript(parts[1])
+		}
+	case "run-many", "affected":
+		targets := false
+		for _, word := range words[1:] {
+			if word == "--" {
+				break
+			}
+			if strings.HasPrefix(word, "-") {
+				flag, value, assigned := strings.Cut(word, "=")
+				targets = slices.Contains([]string{"-t", "--target", "--targets"}, flag)
+				if !targets || !assigned {
+					continue
+				}
+				word = value
+			}
+			if targets {
+				for _, target := range strings.Split(word, ",") {
+					if isScript(target) {
+						return true
+					}
+				}
+			}
+		}
+	default:
+		return isScript(words[0])
+	}
+	return false
 }
 
 func isScript(name string) bool {

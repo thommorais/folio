@@ -45,6 +45,26 @@ func TestCheckCommandsAreRefused(t *testing.T) {
 		"sh -c 'go test ./...'",
 		"bash -c \"pnpm run typecheck\"",
 		"pnpm exec playwright test",
+		"node --test",
+		"node --experimental-strip-types --test tests/example.test.ts",
+		"node --test=tests/example.test.ts",
+		"node --test-only --test tests/example.test.ts",
+		"pnpm exec node --test tests/example.test.ts",
+		"node --import tsx --test tests/example.test.ts",
+		"node --test-reporter spec --test tests/example.test.ts",
+		"nx test web",
+		"pnpm nx lint web",
+		"pnpm exec nx typecheck web",
+		"npx nx run web:test",
+		"nx run web:test:ci",
+		"nx run-many -t build test:run -p web",
+		"nx run-many --targets=build,lint,typecheck --all",
+		"nx affected --target test",
+		"nx affected -t=types,lint",
+		"nx run-many --target=check-types",
+		"nx run web:check",
+		"yarn nx affected --targets test:unit,lint --base main",
+		"bunx nx run-many -t build --targets lint",
 	} {
 		if _, refused := Check(command); !refused {
 			t.Errorf("%q: want refused", command)
@@ -75,6 +95,17 @@ func TestOtherCommandsAreAllowed(t *testing.T) {
 		"cat <<-EOF > notes.md\n\tvitest run\n\tEOF\necho done",
 		"git log --oneline # go test later",
 		"cat <<< 'go test'",
+		"node app.js --test",
+		"node --test-reporter spec app.js",
+		"node -e 'console.log(1)' --test",
+		"pnpm nx build web",
+		"nx run web:build",
+		"nx run-many -t build,dev -p test",
+		"nx graph --focus test",
+		"nx show project test",
+		"node --require --test app.js",
+		"nx run-many -t build -- --target test",
+		"nx run-many -p test -t build",
 	} {
 		if reason, refused := Check(command); refused {
 			t.Errorf("%q: want allowed, got %q", command, reason)
@@ -97,6 +128,7 @@ func TestTheReasonGivesTheTestFile(t *testing.T) {
 		"cd packages/ui && pnpm exec vitest run src/a.test.ts": "packages/ui/src/a.test.ts",
 		"cd apps && cd web && npx jest b.spec.ts":              "apps/web/b.spec.ts",
 		"cd /repo/web && vitest run src/c.test.ts":             "/repo/web/src/c.test.ts",
+		"node --test tests/example.test.ts":                    "tests/example.test.ts",
 	} {
 		reason, _ := Check(command)
 		if !strings.Contains(reason, "folio-verify --test "+file) {

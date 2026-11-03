@@ -429,6 +429,8 @@ func run(args []string, stdout, stderr io.Writer, tty bool) int {
 		failed      bool
 		noDesktop   bool
 		noModel     bool
+		interpret   bool
+		judgeUI     bool
 		proposeOn   bool
 		writeOn     bool
 		target      folio.Target
@@ -441,6 +443,10 @@ func run(args []string, stdout, stderr io.Writer, tty bool) int {
 Checks come only from what the repo declares: package.json scripts, Makefile
 and justfile targets, and tool configs. A check the repo does not configure is
 reported as not_configured.
+
+Model calls are disabled by default. --interpret adds failure explanations,
+--judge-ui adds a visual judgment when --goal is set, and --propose asks for
+commands for checks that are not configured. None changes the measured verdict.
 
 At the root of a pnpm or npm workspace, folio-verify also checks each
 workspace package that holds a changed file, and each package that depends
@@ -467,8 +473,8 @@ The ui block turns on the UI check. If nothing answers at url, folio-verify
 starts dev_server, waits for url, and opens it in Chrome through Playwright:
 the repo's own Playwright, or playwright-core installed once into the user
 cache. The check fails when url does not answer, answers 4xx or 5xx, or the
-page throws an uncaught error. With --goal, the installed Claude Code reads
-the screenshot and writes what it sees in judgment.
+page throws an uncaught error. With --judge-ui and --goal, the installed Claude
+Code reads the screenshot and writes what it sees in judgment.
 
 --propose asks the installed Claude Code to read the repo with read-only tools
 and propose a command for each check that is not configured. Each proposal
@@ -510,6 +516,9 @@ Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 			proposeOn = proposeOn || writeOn
 			if proposeOn && noModel {
 				return usageError{errors.New("--propose and --write-proposals need the model, so they do not work with --no-model")}
+			}
+			if noModel && (interpret || judgeUI) {
+				return usageError{errors.New("--interpret and --judge-ui do not work with --no-model")}
 			}
 			if format != "json" && format != "text" {
 				return usageError{errors.New("--format must be json or text")}
@@ -591,10 +600,10 @@ Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 				r.Judgment = append(r.Judgment, js...)
 				r.Notes = append(r.Notes, notes...)
 			}
-			if failed && !noModel {
+			if failed && interpret {
 				judged(excerpts(ctx, newBackend(dir), r.Measured.Checks))
 			}
-			if !noModel {
+			if judgeUI {
 				for _, u := range all {
 					var own []report.Check
 					for _, c := range r.Measured.Checks {
@@ -688,7 +697,9 @@ Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.`,
 	flags.StringVar(&format, "format", "", "json or text (default text on a terminal, json otherwise)")
 	flags.BoolVar(&full, "full", false, "with --format json, give every field of every check, not only the failures")
 	flags.BoolVar(&noDesktop, "no-desktop", false, "do not stream progress to the folio desktop app")
-	flags.BoolVar(&noModel, "no-model", false, "do not ask the model for failure excerpts or proposals")
+	flags.BoolVar(&noModel, "no-model", false, "reject options that request model calls")
+	flags.BoolVar(&interpret, "interpret", false, "ask the model to explain failed checks")
+	flags.BoolVar(&judgeUI, "judge-ui", false, "ask the model to judge the UI screenshot against --goal")
 	flags.BoolVar(&proposeOn, "propose", false, "ask the model to read the repo and propose commands for checks that are not configured")
 	flags.StringVar(&target.Ticket, "ticket", "", "write the run log to this folio ticket")
 	flags.StringVar(&target.Plan, "plan", "", "write the run log to this folio plan")

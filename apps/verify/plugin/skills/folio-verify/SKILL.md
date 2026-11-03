@@ -7,7 +7,7 @@ description: Verify a change with folio-verify. Use it before you say that work 
 
 ## Rules
 
-1. Do not run lint, type, test or security commands yourself. Run `folio-verify`. A hook refuses these commands.
+1. Do not run lint, type, test or security commands yourself. Run `folio-verify`. The guard rejects recognized direct check commands.
 2. Run `folio-verify` before you tell the user that a change is complete.
 3. Report the results that `folio-verify` gives. Do not change them.
 4. A check in `not_configured` did not run. Do not say that it passed.
@@ -16,7 +16,15 @@ description: Verify a change with folio-verify. Use it before you say that work 
 
 ## Run it
 
+The command guard recognizes common check tools, package scripts, Node test mode, and Nx check targets.
+Nx targets include `test`, `test:*`, `lint`, `lint:*`, `typecheck`, `type-check`, `types`, `check-types`, `tsc`, `vet`, and `check`.
+It handles direct targets, `run`, `run-many`, and `affected` through supported package managers.
+Custom target aliases and arbitrary shell programs can escape recognition. The guard is not a sandbox.
+
 Run it from the root of the repo. It also checks each workspace package that holds a changed file, and each package that depends on one.
+
+Checks run without model calls by default. A goal describes the run and does not enable model interpretation.
+Use model interpretation only when deterministic diagnostics are insufficient or the user requests it.
 
 ```sh
 folio-verify --goal "<one line: what you changed>" --format json
@@ -37,10 +45,14 @@ folio-verify --test <file> --format json
 | `--changed-only` | Give only the changed files to the tools that take file paths. |
 | `--timeout 20m` | Set the time limit for each check. The default is 10 minutes. |
 | `--full` | Give every field of every check. Use it only when the compact report is not sufficient. |
+| `--interpret` | Ask the model to explain failed checks. |
+| `--judge-ui` | Ask the model to judge the UI screenshot against `--goal`. |
+| `--no-model` | Reject options that request model calls. |
 | `--propose` | Get proposed commands for the checks in `not_configured`. |
 | `--write-proposals` | Write the proposals to `.verify.yaml`. Use it only when the user tells you to. |
 
 Do not use `--test` with `--scope`, `--skip` or `--changed-only`.
+Do not combine `--no-model` with `--interpret`, `--judge-ui`, `--propose`, or `--write-proposals`.
 
 ## Exit codes
 

@@ -290,7 +290,7 @@ func TestFailedChecksGetAnExcerptInJudgment(t *testing.T) {
 	backend := &fakeBackend{}
 	withBackend(t, backend)
 	dir := fixture(t, "test:\n\t@echo broken; exit 1\nlint:\n\t@true\n")
-	code, r := judgedRun(t, "--repo", dir, "--scope", "test,lint", "--no-desktop")
+	code, r := judgedRun(t, "--repo", dir, "--scope", "test,lint", "--no-desktop", "--interpret")
 
 	if code != 1 || backend.calls != 1 || len(r.Judgment) != 1 {
 		t.Fatalf("code %d calls %d judgment %+v", code, backend.calls, r.Judgment)
@@ -311,9 +311,28 @@ func TestPassingRunsAndNoModelSkipTheModel(t *testing.T) {
 	}
 }
 
+func TestFailingRunsDoNotUseAModelByDefault(t *testing.T) {
+	backend := &fakeBackend{}
+	withBackend(t, backend)
+	code, r := judgedRun(t, "--repo", fixture(t, "test:\n\t@echo broken; exit 1\n"), "--scope", "test", "--no-desktop", "--goal", "repair a check")
+	if code != 1 || backend.calls != 0 || len(r.Judgment) != 0 {
+		t.Fatalf("code %d calls %d judgment %+v", code, backend.calls, r.Judgment)
+	}
+}
+
+func TestUIGoalsDoNotEnableModelJudgmentByDefault(t *testing.T) {
+	withBrowser(t, fakeBrowser{page: ui.Page{Status: 200}})
+	backend := &fakeBackend{}
+	withBackend(t, backend)
+	code, r := judgedRun(t, "--repo", uiFixture(t), "--scope", "ui", "--no-desktop", "--goal", "add a login form")
+	if code != 0 || len(backend.judged) != 0 || len(r.Judgment) != 0 {
+		t.Fatalf("code %d calls %d judgment %+v", code, len(backend.judged), r.Judgment)
+	}
+}
+
 func TestModelFailureIsANoteNotAVerdict(t *testing.T) {
 	withBackend(t, &fakeBackend{err: errors.New("claude: not found")})
-	code, r := judgedRun(t, "--repo", fixture(t, "test:\n\t@exit 1\n"), "--scope", "test", "--no-desktop")
+	code, r := judgedRun(t, "--repo", fixture(t, "test:\n\t@exit 1\n"), "--scope", "test", "--no-desktop", "--interpret")
 	if code != 1 || len(r.Judgment) != 0 || !slices.Contains(r.Notes, "The failure excerpt for test is not available: claude: not found") {
 		t.Fatalf("code %d judgment %+v notes %q", code, r.Judgment, r.Notes)
 	}
@@ -359,7 +378,7 @@ func TestWithoutProposeAGapGetsANote(t *testing.T) {
 }
 
 func TestProposeNeedsTheModel(t *testing.T) {
-	for _, flag := range []string{"--propose", "--write-proposals"} {
+	for _, flag := range []string{"--propose", "--write-proposals", "--interpret", "--judge-ui"} {
 		if code, _, stderr := verify(t, "--repo", fixture(t, "test:\n\t@true\n"), "--no-desktop", "--no-model", flag); code != 2 || !strings.Contains(stderr, "--no-model") {
 			t.Fatalf("%s: code %d stderr %q", flag, code, stderr)
 		}
@@ -446,7 +465,7 @@ func TestUICheckRunsAndTheJudgeReadsTheScreenshot(t *testing.T) {
 	withBackend(t, backend)
 
 	var stdout, stderr bytes.Buffer
-	code := run([]string{"--repo", uiFixture(t), "--scope", "ui", "--no-desktop", "--goal", "add a login form", "--full"}, &stdout, &stderr, false)
+	code := run([]string{"--repo", uiFixture(t), "--scope", "ui", "--no-desktop", "--judge-ui", "--goal", "add a login form", "--full"}, &stdout, &stderr, false)
 	var r struct {
 		Measured struct {
 			Checks []struct {
@@ -489,7 +508,7 @@ func TestAUIJudgeErrorIsANote(t *testing.T) {
 	withBrowser(t, fakeBrowser{page: ui.Page{Status: 200}})
 	withBackend(t, &fakeBackend{judgeErr: errors.New("claude: not found")})
 
-	code, r := judgedRun(t, "--repo", uiFixture(t), "--scope", "ui", "--no-desktop", "--goal", "g")
+	code, r := judgedRun(t, "--repo", uiFixture(t), "--scope", "ui", "--no-desktop", "--judge-ui", "--goal", "g")
 
 	if code != 0 || len(r.Judgment) != 0 || !slices.Contains(r.Notes, "The UI judgment is not available: claude: not found") {
 		t.Fatalf("code %d judgment %+v notes %q", code, r.Judgment, r.Notes)
@@ -501,7 +520,7 @@ func TestASkippedUICheckGetsNoJudgment(t *testing.T) {
 	backend := &fakeBackend{}
 	withBackend(t, backend)
 
-	code, _ := judgedRun(t, "--repo", uiFixture(t), "--scope", "ui", "--no-desktop", "--goal", "g")
+	code, _ := judgedRun(t, "--repo", uiFixture(t), "--scope", "ui", "--no-desktop", "--judge-ui", "--goal", "g")
 
 	if code != 0 || len(backend.judged) != 0 {
 		t.Fatalf("code %d judged %+v", code, backend.judged)
@@ -668,7 +687,7 @@ func TestAFailingDependentFailsTheRunAndItsExcerptNamesThePackage(t *testing.T) 
 	withBackend(t, &fakeBackend{})
 	dir := workspaceRepo(t, "@exit 1", "pkgs/a/src.txt")
 
-	code, r := packagedRun(t, "--repo", dir, "--scope", "test", "--no-desktop")
+	code, r := packagedRun(t, "--repo", dir, "--scope", "test", "--no-desktop", "--interpret")
 
 	if code != 1 || len(r.Judgment) != 1 || r.Judgment[0].Package != "pkgs/b" {
 		t.Fatalf("code %d judgment %+v", code, r.Judgment)
@@ -847,6 +866,24 @@ func TestTheHookAllowsEverythingInsideAVerifyRun(t *testing.T) {
 	t.Setenv("FOLIO_VERIFY_INNER", "1")
 	if code, out := hook(t, `{"tool_name":"Bash","tool_input":{"command":"go test ./..."}}`); code != 0 || out != "" {
 		t.Fatalf("code %d stdout %q", code, out)
+	}
+}
+
+func TestTheHookRecognizesNxAndNodeFromEitherAgent(t *testing.T) {
+	t.Setenv("FOLIO_VERIFY_INNER", "")
+	for _, input := range []string{
+		`{"tool_name":"Bash","tool_input":{"command":"pnpm nx run-many -t build test:run -p web"}}`,
+		`{"hook_event_name":"PreToolUse","session_id":"codex","tool_name":"Bash","tool_input":{"command":"node --test"}}`,
+	} {
+		code, out := hook(t, input)
+		var decision struct {
+			HookSpecificOutput struct {
+				PermissionDecision string `json:"permissionDecision"`
+			} `json:"hookSpecificOutput"`
+		}
+		if err := json.Unmarshal([]byte(out), &decision); err != nil || code != 0 || decision.HookSpecificOutput.PermissionDecision != "deny" {
+			t.Fatalf("code %d output %q error %v", code, out, err)
+		}
 	}
 }
 
