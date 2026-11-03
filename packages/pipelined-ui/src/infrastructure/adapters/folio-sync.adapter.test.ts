@@ -54,6 +54,17 @@ const adapter = (client: PocketBase, onRemoteChange?: (s: never) => void) =>
 	createFolioSyncAdapter({ client, onRemoteChange: onRemoteChange as never })
 
 describe('load', () => {
+	it('keeps the requested port when Folio returns the normalized hostname', async () => {
+		const { client } = fakeClient({
+			threads: [{ ...threadView, host: 'localhost' }],
+			docs: [{ ...docView, host: 'localhost' }],
+		})
+		const snapshot = await adapter(client).load('localhost:3000/settings')
+
+		expect(snapshot.threads[0]?.anchor.page).toBe('localhost:3000/settings')
+		expect(snapshot.docs[0]?.anchor.page).toBe('localhost:3000/settings')
+	})
+
 	it('asks for the host and the path apart', async () => {
 		const { client, send } = fakeClient()
 		await adapter(client).load(PAGE)
@@ -142,7 +153,13 @@ describe('writes', () => {
 	})
 
 	it.each([
-		['setThreadResolved', ['thread-uuid', true], 'PATCH', '/api/folio/feedback/threads/thread-uuid', { resolved: true }],
+		[
+			'setThreadResolved',
+			['thread-uuid', true],
+			'PATCH',
+			'/api/folio/feedback/threads/thread-uuid',
+			{ resolved: true },
+		],
 		['moveThread', ['thread-uuid', anchor], 'PATCH', '/api/folio/feedback/threads/thread-uuid', { anchor: wireAnchor }],
 		['deleteThread', ['thread-uuid'], 'DELETE', '/api/folio/feedback/threads/thread-uuid', undefined],
 		[
@@ -152,7 +169,13 @@ describe('writes', () => {
 			'/api/folio/feedback/threads/thread-uuid/messages',
 			{ id: 'msg-2', content: 'reply', timestamp: 2000 },
 		],
-		['deleteMessage', ['thread-uuid', 'msg-2'], 'DELETE', '/api/folio/feedback/threads/thread-uuid/messages/msg-2', undefined],
+		[
+			'deleteMessage',
+			['thread-uuid', 'msg-2'],
+			'DELETE',
+			'/api/folio/feedback/threads/thread-uuid/messages/msg-2',
+			undefined,
+		],
 		['moveDoc', ['doc-uuid', anchor], 'PATCH', '/api/folio/feedback/docs/doc-uuid', { anchor: wireAnchor }],
 		['deleteDoc', ['doc-uuid'], 'DELETE', '/api/folio/feedback/docs/doc-uuid', undefined],
 		[
@@ -169,7 +192,13 @@ describe('writes', () => {
 			'/api/folio/feedback/docs/doc-uuid/corrections/corr-2',
 			{ status: 'accepted' },
 		],
-		['deleteCorrection', ['doc-uuid', 'corr-2'], 'DELETE', '/api/folio/feedback/docs/doc-uuid/corrections/corr-2', undefined],
+		[
+			'deleteCorrection',
+			['doc-uuid', 'corr-2'],
+			'DELETE',
+			'/api/folio/feedback/docs/doc-uuid/corrections/corr-2',
+			undefined,
+		],
 	] as const)('%s sends %s %s', async (operation, args, method, path, body) => {
 		const { client, send } = fakeClient()
 		const sync = adapter(client) as unknown as Record<string, (...a: unknown[]) => Promise<void>>

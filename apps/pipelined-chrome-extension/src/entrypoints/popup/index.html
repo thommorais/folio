@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>Pipelined</title>
+		<link rel="stylesheet" href="./popup.css" />
+	</head>
+	<body>
+		<main class="popup">
+			<header class="header">
+				<span class="brand">Pipelined</span>
+				<p class="origin" id="origin">&nbsp;</p>
+			</header>
+
+			<div class="divider"></div>
+
+			<div class="field">
+				<div class="field-text">
+					<label class="label" for="toggle">Show widget</label>
+					<p class="description" id="description">Leave feedback on this site.</p>
+				</div>
+				<!-- A bare checkbox, painted as a Catalyst switch by popup.css. -->
+				<input class="switch" id="toggle" type="checkbox" disabled />
+			</div>
+		</main>
+		<script type="module" src="./popup.ts"></script>
+	</body>
+</html>

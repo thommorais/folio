@@ -88,17 +88,17 @@ const toCorrection = (view: CorrectionView): Correction => ({
 	timestamp: view.timestamp,
 })
 
-const toThread = (view: ThreadView): Thread => ({
+const toThread = (view: ThreadView, host: string): Thread => ({
 	id: view.id,
-	anchor: fromWire(view.host, view.anchor),
+	anchor: fromWire(host, view.anchor),
 	messages: view.messages.map(toMessage),
 	resolved: Boolean(view.resolved),
 	createdAt: view.createdAt,
 })
 
-const toDoc = (view: DocView): Doc => ({
+const toDoc = (view: DocView, host: string): Doc => ({
 	id: view.id,
-	anchor: fromWire(view.host, view.anchor),
+	anchor: fromWire(host, view.anchor),
 	author: nullableId(view.author),
 	content: view.content,
 	corrections: view.corrections.map(toCorrection),
@@ -123,11 +123,14 @@ const createFolioSyncAdapter = ({
 	const fetchSnapshot = async (page: string): Promise<SyncSnapshot> => {
 		if (!client.authStore.isValid) return { threads: [], docs: [] }
 
-		const response = (await client.send(API, { method: 'GET', query: locate(page) })) as PageView
+		const location = locate(page)
+		const response = (await client.send(API, { method: 'GET', query: location })) as PageView
 
 		return {
-			threads: (response.threads ?? []).map(toThread).filter(thread => thread.messages.length > 0),
-			docs: (response.docs ?? []).map(toDoc),
+			threads: (response.threads ?? [])
+				.map(view => toThread(view, location.host))
+				.filter(thread => thread.messages.length > 0),
+			docs: (response.docs ?? []).map(view => toDoc(view, location.host)),
 		}
 	}
 

@@ -1,0 +1,197 @@
+/*
+ * Catalyst's look ported to plain CSS: the popup ships no framework, so the
+ * zinc palette, the switch geometry and the focus treatment are transcribed
+ * rather than pulled from Tailwind.
+ */
+:root {
+	--zinc-950: #09090b;
+	--zinc-900: #18181b;
+	--zinc-700: #3f3f46;
+	--zinc-500: #71717a;
+	--zinc-400: #a1a1aa;
+	--zinc-200: #e4e4e7;
+	--white: #fff;
+
+	--bg: var(--white);
+	--text: var(--zinc-950);
+	--text-muted: var(--zinc-500);
+	--border: rgb(9 9 11 / 10%);
+	--switch-track: var(--zinc-200);
+	--switch-track-ring: rgb(0 0 0 / 5%);
+	--switch-track-ring-hover: rgb(0 0 0 / 15%);
+	--switch-track-on: var(--zinc-900);
+	--switch-track-on-ring: rgb(9 9 11 / 90%);
+	--switch-knob: var(--white);
+
+	color-scheme: light dark;
+	font-family:
+		ui-sans-serif,
+		system-ui,
+		-apple-system,
+		'Segoe UI',
+		Roboto,
+		'Helvetica Neue',
+		Arial,
+		sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--bg: var(--zinc-900);
+		--text: var(--white);
+		--text-muted: var(--zinc-400);
+		--border: rgb(255 255 255 / 10%);
+		--switch-track: rgb(255 255 255 / 5%);
+		--switch-track-ring: rgb(255 255 255 / 15%);
+		--switch-track-ring-hover: rgb(255 255 255 / 25%);
+		--switch-track-on: rgb(255 255 255 / 25%);
+		--switch-track-on-ring: transparent;
+	}
+}
+
+* {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--text);
+}
+
+.popup {
+	display: flex;
+	flex-direction: column;
+	gap: 0.875rem;
+	padding: 1rem;
+	width: 18rem;
+}
+
+.header {
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	min-width: 0;
+}
+
+/* Catalyst's bordered pill, as used for the widget's own menu brand. */
+.brand {
+	align-self: flex-start;
+	border: 1px solid var(--border);
+	border-radius: 0.375rem;
+	padding: 0.125rem 0.5rem;
+	color: var(--text-muted);
+	font-weight: 500;
+	font-size: 0.75rem;
+	line-height: 1.25rem;
+}
+
+.origin {
+	margin: 0;
+	overflow: hidden;
+	color: var(--text-muted);
+	font-size: 0.75rem;
+	line-height: 1.25rem;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.divider {
+	border-top: 1px solid var(--border);
+}
+
+/* Catalyst SwitchField: label and description on the left, control on the right. */
+.field {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	align-items: start;
+	gap: 0 2rem;
+}
+
+.field-text {
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	min-width: 0;
+}
+
+.label {
+	font-weight: 500;
+	font-size: 0.875rem;
+	line-height: 1.25rem;
+}
+
+.description {
+	margin: 0;
+	color: var(--text-muted);
+	font-size: 0.75rem;
+	line-height: 1.125rem;
+}
+
+/*
+ * Catalyst's switch is a Headless UI button; here the native checkbox is
+ * restyled directly so the popup keeps working without JS for the visual state.
+ */
+.switch {
+	appearance: none;
+	position: relative;
+	flex-shrink: 0;
+	margin: 0.125rem 0 0;
+	border-radius: 9999px;
+	box-shadow: inset 0 0 0 1px var(--switch-track-ring);
+	background: var(--switch-track);
+	padding: 3px;
+	width: 2rem;
+	height: 1.25rem;
+	transition:
+		background-color 200ms ease-in-out,
+		box-shadow 200ms ease-in-out;
+}
+
+.switch:hover {
+	box-shadow: inset 0 0 0 1px var(--switch-track-ring-hover);
+}
+
+.switch::after {
+	display: block;
+	position: relative;
+	transform: translateX(0);
+	border-radius: 9999px;
+	box-shadow:
+		0 1px 2px rgb(0 0 0 / 10%),
+		inset 0 0 0 1px rgb(0 0 0 / 5%);
+	background: var(--switch-knob);
+	width: 0.875rem;
+	height: 0.875rem;
+	content: '';
+	transition: transform 200ms ease-in-out;
+}
+
+.switch:checked {
+	box-shadow: inset 0 0 0 1px var(--switch-track-on-ring);
+	background: var(--switch-track-on);
+}
+
+.switch:checked::after {
+	transform: translateX(0.75rem);
+}
+
+.switch:focus-visible {
+	outline: 2px solid #3b82f6;
+	outline-offset: 2px;
+}
+
+.switch:disabled {
+	opacity: 0.5;
+}
+
+.switch:not(:disabled) {
+	cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.switch,
+	.switch::after {
+		transition: none;
+	}
+}
