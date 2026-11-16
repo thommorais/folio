@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	folio/folio-core v0.0.0
-	ganigeorgiev.com/pocketbase/pocketbase v0.41.1
+	ganigeorgiev.com/pocketbase/pocketbase v0.42.2
 	github.com/spf13/cobra v1.10.2
 )
 
