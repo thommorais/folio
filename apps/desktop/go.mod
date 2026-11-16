@@ -1,6 +1,6 @@
 module folio/desktop
 
-go 1.27.3
+go 1.27.4
 
 require (
 	folio/verify-events v0.0.0

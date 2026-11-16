@@ -1,6 +1,6 @@
 module folio/base
 
-go 1.27
+go 1.27.4
 
 require (
 	folio/folio-core v0.0.0
