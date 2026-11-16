@@ -345,8 +345,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/pipelined-ui
       pocketbase:
-        specifier: ^0.28.1
-        version: 0.28.1
+        specifier: ^0.29.0
+        version: 0.29.0
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -523,8 +523,8 @@ importers:
         specifier: ^2.9.2
         version: 2.10.1(@tanstack/react-router@1.170.41(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)
       pocketbase:
-        specifier: ^0.28.1
-        version: 0.28.1
+        specifier: ^0.29.0
+        version: 0.29.0
       react-hotkeys-hook:
         specifier: ^5.3.3
         version: 5.3.3(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -658,8 +658,8 @@ importers:
         specifier: ^3.3.3
         version: 3.3.3
       pocketbase:
-        specifier: ^0.28.1
-        version: 0.28.1
+        specifier: ^0.29.0
+        version: 0.29.0
       tailwind-merge:
         specifier: ^3.6.0
         version: 3.7.0
@@ -5910,8 +5910,8 @@ packages:
   pkg-types@2.4.0:
     resolution: {integrity: sha512-07Fys7iVx0X6TcviMOgogM1Lk33ZyqOezMnU79S+kffWqwolG/5W9V8EgQSeYCIfFTYVgssRbnH630Oa2+soBA==}
 
-  pocketbase@0.28.1:
-    resolution: {integrity: sha512-/3ihkq+rvfcs0MQgrK4sEElOg6gfenHW9S/O+3BSO+V1yT+4B10+9aT22uTQUPqze9ItwNtwWyY5ZmdgVCTdVA==}
+  pocketbase@0.29.0:
+    resolution: {integrity: sha512-GIEcwI9zTeK++TMV97nIjMbcLvzTzvbQQF32af5WikWQpELHQosI5Rb6+y1ikVL2ezl0X+Itd9ds1USpYvGYug==}
 
   possible-typed-array-names@1.1.0:
     resolution: {integrity: sha512-/+5VFTchJDoVj3bhoqi6UeymcD00DAwb1nJwamzPvHEszJ4FpF6SNNbUbOS8yI56qHzdV8eK0qEfOSiodkTdxg==}
@@ -12574,7 +12574,7 @@ snapshots:
       exsolve: 1.2.0
       pathe: 2.0.3
 
-  pocketbase@0.28.1: {}
+  pocketbase@0.29.0: {}
 
   possible-typed-array-names@1.1.0: {}
 

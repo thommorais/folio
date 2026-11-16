@@ -16,7 +16,7 @@
 	},
 	"dependencies": {
 		"@thom/pipelined-ui": "workspace:*",
-		"pocketbase": "^0.28.1"
+		"pocketbase": "^0.29.0"
 	},
 	"devDependencies": {
 		"@types/node": "catalog:",
