@@ -281,6 +281,15 @@ type InterviewUseCase interface {
 	FinishInterview(ctx context.Context, actor Actor, ticket domain.IssueID, answer, doc string) (domain.Interview, error)
 }
 
+type DecisionUseCase interface {
+	ListDecisions(ctx context.Context, actor Actor, project domain.ProjectID, f domain.DecisionFilter) ([]domain.Decision, error)
+	GetDecision(ctx context.Context, actor Actor, project domain.ProjectID, number int) (domain.Decision, error)
+	DecisionHistory(ctx context.Context, actor Actor, project domain.ProjectID, number int) ([]domain.DecisionVersion, error)
+	ReviseDecision(ctx context.Context, actor Actor, project domain.ProjectID, number int, content domain.DecisionContent) (domain.Decision, error)
+	DecideDecision(ctx context.Context, actor Actor, project domain.ProjectID, number int, to domain.DecisionStatus) (domain.Decision, error)
+	SupersedeDecision(ctx context.Context, actor Actor, project domain.ProjectID, number int) (domain.Decision, error)
+}
+
 type InterviewPatchSummary struct {
 	Interview domain.Interview
 	Round     int

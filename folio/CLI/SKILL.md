@@ -298,6 +298,31 @@ Before `finish`, list the durable questions with the other locked decisions, so 
 
 The doc is self-contained: summary, Terms with their Avoid lists, Why, Locked decisions with the options rejected and why, Routine choices, Verified facts, Risks, Deferred, Open threads. It must stay under 500000 characters, so summarise routine choices instead of pasting threads. For each deferred question and open thread, ask whether it becomes a decision ticket on the map, fog in the map's Not yet specified, or stays in the doc only.
 
+## Decisions (ADRs)
+
+An architecture decision record (ADR) keeps one hard-to-reverse decision and
+its reason. `interview finish` creates one for each answered durable question
+and prints `proposed ADR-0007: <title>` for each. Every command takes
+`ADR-0007`, `adr-7` or `7`, and needs a project.
+
+```bash
+folio adr list [--status proposed]   # REF STATUS TITLE, by number
+folio adr show <adr>                 # MADR markdown; --json for the record
+folio adr history <adr>              # every version, oldest first
+folio adr revise <adr> --why "..." --good "..." --bad "..."
+folio adr accept|reject|deprecate <adr>
+folio adr supersede <adr>            # a proposed copy you then revise and accept
+```
+
+- Revise only while the ADR is `proposed`. Each flag replaces its field, and a
+  list flag (`--driver`, `--good`, `--bad`, `--link`) replaces the whole list.
+- After a finish, fill in what the interview could not know: `--why` when the
+  user picked an option other than the recommendation, and the consequences.
+- Only the ADR's creator accepts, rejects or deprecates it. The user approves
+  it outside folio, so never accept an ADR unless the user tells you to.
+- An accepted ADR does not change. To change it, run `supersede`, revise the
+  copy, and accept the copy. That marks the old ADR as superseded.
+
 ## Knowledge base
 
 `folio kb` holds notes that outlive a project: a fix, a snippet, a tool quirk.

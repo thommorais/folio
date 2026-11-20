@@ -131,7 +131,7 @@ func CanTransitionDecision(from, to domain.DecisionStatus) error {
 
 func CheckDecisionRevisable(d domain.Decision) error {
 	if d.Status != domain.DecisionProposed {
-		return fmt.Errorf("%w: a %s decision is immutable; supersede it with a new one", domain.ErrConflict, d.Status)
+		return fmt.Errorf("%w: the decision is %s and cannot change; supersede it with a new one", domain.ErrConflict, d.Status)
 	}
 	return nil
 }

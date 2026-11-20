@@ -174,6 +174,10 @@ func (r *DecisionRepository) List(ctx context.Context, project domain.ProjectID,
 		filter += " && status = {:status}"
 		params["status"] = string(f.Status)
 	}
+	if f.InterviewID != "" {
+		filter += " && interview = {:interview}"
+		params["interview"] = string(f.InterviewID)
+	}
 	if f.Search != "" {
 		filter += " && title ~ {:search}"
 		params["search"] = f.Search

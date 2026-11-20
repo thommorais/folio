@@ -25,6 +25,7 @@ type Handler struct {
 	knowledge  ports.KnowledgeUseCase
 	shares     ports.ShareUseCase
 	interviews ports.InterviewUseCase
+	decisions  ports.DecisionUseCase
 	feedback   ports.FeedbackUseCase
 	webURL     func() string
 }
@@ -40,6 +41,7 @@ type Deps struct {
 	Search     ports.SearchUseCase
 	Shares     ports.ShareUseCase
 	Interviews ports.InterviewUseCase
+	Decisions  ports.DecisionUseCase
 	Feedback   ports.FeedbackUseCase
 	// WebURL returns the origin of the web app, for links an API response
 	// hands out, read per request so a changed setting applies at once. Nil or
@@ -50,7 +52,7 @@ type Deps struct {
 func New(d Deps) *Handler {
 	return &Handler{
 		projects: d.Projects, clients: d.Clients, domains: d.Domains, plans: d.Plans, issues: d.Issues, entries: d.Entries, search: d.Search,
-		knowledge: d.Knowledge, shares: d.Shares, interviews: d.Interviews, feedback: d.Feedback, webURL: d.WebURL,
+		knowledge: d.Knowledge, shares: d.Shares, interviews: d.Interviews, decisions: d.Decisions, feedback: d.Feedback, webURL: d.WebURL,
 	}
 }
 
@@ -105,6 +107,13 @@ func (h *Handler) Mount(e *core.ServeEvent) {
 	g.GET("/issues/{issue}/interview/pending", h.pendingSends)
 	g.POST("/issues/{issue}/interview/sends", h.sendToInterview)
 	g.POST("/issues/{issue}/interview/finish", h.finishInterview)
+
+	g.GET("/projects/{project}/decisions", h.listDecisions)
+	g.GET("/projects/{project}/decisions/{number}", h.getDecision)
+	g.PATCH("/projects/{project}/decisions/{number}", h.reviseDecision)
+	g.GET("/projects/{project}/decisions/{number}/versions", h.decisionVersions)
+	g.POST("/projects/{project}/decisions/{number}/status", h.decideDecision)
+	g.POST("/projects/{project}/decisions/{number}/supersede", h.supersedeDecision)
 
 	g.GET("/projects/{project}/issues", h.listIssues)
 	g.POST("/projects/{project}/issues", h.createIssues)

@@ -315,6 +315,7 @@ answered or deferred first.
 				return encode(interview)
 			}
 			fmt.Printf("interview %s finished; ticket %s resolved: %s\n", interview.ID, ticket, args[1])
+			printProposedADRs(cmd.ErrOrStderr(), folio, interview)
 			state, err := guideState(interview, pendingUnknown, 0)
 			if err != nil {
 				return err
@@ -327,4 +328,18 @@ answered or deferred first.
 	cmd.Flags().StringVar(&doc, "doc", "", "the design doc, kept as the resolution entry; - reads stdin")
 
 	return cmd
+}
+
+func printProposedADRs(errOut io.Writer, folio *client.Client, interview client.Interview) {
+	if interview.ProjectID == "" {
+		return
+	}
+	list, err := folio.ListDecisions(interview.ProjectID, client.DecisionFilter{InterviewID: interview.ID})
+	if err != nil {
+		fmt.Fprintf(errOut, "folio: the interview finished, but the new ADRs could not be listed: %v\n", err)
+		return
+	}
+	for _, d := range list {
+		fmt.Printf("%s %s: %s\n", d.Status, d.Ref, d.Content.Title)
+	}
 }

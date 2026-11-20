@@ -28,6 +28,7 @@ type App struct {
 	Search     ports.SearchUseCase
 	Shares     ports.ShareUseCase
 	Interviews ports.InterviewUseCase
+	Decisions  ports.DecisionUseCase
 	Feedback   ports.FeedbackUseCase
 }
 
@@ -66,6 +67,7 @@ func New(app pbcore.App, logger *slog.Logger) *App {
 		Search:     services.NewSearchService(searchRepo, guard, projectRepo),
 		Shares:     services.NewShareService(shareRepo, issueRepo, planRepo, issues, plans, guard, clock, ids, system.TokenGenerator{}, log),
 		Interviews: services.NewInterviewService(interviewRepo, decisionRepo, issueRepo, projectRepo, domainRepo, guard, clock, ids, log),
+		Decisions:  services.NewDecisionService(decisionRepo, guard, clock, ids, log),
 		Feedback:   services.NewFeedbackService(pb.NewFeedbackRepository(app), pb.NewProjectSiteRepository(app), issues, guard, clock, ids, log),
 	}
 }
@@ -82,6 +84,7 @@ func (a *App) Deps() httpapi.Deps {
 		Search:     a.Search,
 		Shares:     a.Shares,
 		Interviews: a.Interviews,
+		Decisions:  a.Decisions,
 		Feedback:   a.Feedback,
 	}
 }

@@ -62,8 +62,9 @@ type DecisionVersion struct {
 }
 
 type DecisionFilter struct {
-	Status DecisionStatus
-	Search string
-	Limit  int
-	Offset int
+	Status      DecisionStatus
+	InterviewID InterviewID
+	Search      string
+	Limit       int
+	Offset      int
 }

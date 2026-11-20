@@ -208,6 +208,11 @@ func TestFinishSavesDecisionsWithTheTicket(t *testing.T) {
 	if len(list) != 1 || list[0].Number != 1 || list[0].InterviewID != interview.ID || list[0].QuestionID != "q1" {
 		t.Fatalf("decisions = %+v", list)
 	}
+	createDecision(t, pb.NewDecisionRepository(s.app), aStoredDecision(s, "unrelated"))
+	mine, err := pb.NewDecisionRepository(s.app).List(t.Context(), ticket.ProjectID, domain.DecisionFilter{InterviewID: interview.ID})
+	if err != nil || len(mine) != 1 || mine[0].QuestionID != "q1" {
+		t.Fatalf("by interview = %+v, %v", mine, err)
+	}
 }
 
 func TestFinishKeepsNothingWhenADecisionFails(t *testing.T) {
