@@ -120,6 +120,9 @@ func Register(app core.App) error {
 	if err := ensureFeedback(app); err != nil {
 		return fmt.Errorf("feedback: %w", err)
 	}
+	if err := ensureDecisions(app); err != nil {
+		return fmt.Errorf("decisions: %w", err)
+	}
 	if err := applyRules(app); err != nil {
 		return fmt.Errorf("rules: %w", err)
 	}

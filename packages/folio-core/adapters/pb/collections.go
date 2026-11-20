@@ -29,6 +29,8 @@ const (
 	ColFeedbackMessages    = "journ_feedback_messages"
 	ColFeedbackDocs        = "journ_feedback_docs"
 	ColFeedbackCorrections = "journ_feedback_corrections"
+	ColDecisions           = "journ_decisions"
+	ColDecisionVersions    = "journ_decision_versions"
 
 	// ColUsers is PocketBase's built-in auth collection.
 	ColUsers = "users"

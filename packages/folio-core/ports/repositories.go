@@ -110,6 +110,16 @@ type InterviewRepository interface {
 	Finish(ctx context.Context, i domain.Interview, ticket domain.Issue, resolution domain.Entry) error
 }
 
+type DecisionRepository interface {
+	Create(ctx context.Context, d domain.Decision) (domain.Decision, error)
+	GetByID(ctx context.Context, id domain.DecisionID) (domain.Decision, error)
+	GetByNumber(ctx context.Context, project domain.ProjectID, number int) (domain.Decision, error)
+	List(ctx context.Context, project domain.ProjectID, f domain.DecisionFilter) ([]domain.Decision, error)
+	Update(ctx context.Context, d domain.Decision, v domain.DecisionVersion) (domain.Decision, error)
+	Supersede(ctx context.Context, replacement domain.Decision, rv domain.DecisionVersion, old domain.Decision, ov domain.DecisionVersion) error
+	Versions(ctx context.Context, id domain.DecisionID) ([]domain.DecisionVersion, error)
+}
+
 type SearchRepository interface {
 	Search(ctx context.Context, project domain.ProjectID, q domain.SearchQuery) ([]domain.SearchHit, error)
 	// SearchAcross ranks one result set over several projects at once.
