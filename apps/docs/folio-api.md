@@ -276,9 +276,14 @@ per-domain tag vocabulary the other resources use.
 `GET /projects/{project}/search?q=FTS5&kind=doc,log&tags=&limit=&offset=`
 `GET /search?q=FTS5&kind=&tags=&limit=&offset=`
 
-Spans `log`, `doc`, `plan`, `ticket`, `resolution` and `knowledge`;
+Spans `log`, `doc`, `plan`, `ticket`, `resolution`, `adr` and `knowledge`;
 omit `kind` for all of them. Hits match on title and body, so a decision
 recorded weeks ago is findable by a phrase from it.
+
+An `adr` hit matches on the title, the `ADR-0007` reference and every text in
+the decision: context, outcome, reason, drivers, consequences and options.
+Its `slug` is the decision number, which is what
+`/projects/{project}/decisions/{number}` takes.
 
 Results are ranked by relevance, with a title match weighted well above a body
 match, each hit carrying a `snippet`, a `project_slug` and a `slug` where it

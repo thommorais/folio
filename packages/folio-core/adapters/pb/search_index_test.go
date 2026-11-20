@@ -4,11 +4,13 @@ import (
 	"context"
 	"slices"
 	"testing"
+	"time"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 
 	"folio/folio-core/adapters/pb"
 	"folio/folio-core/domain"
+	"folio/folio-core/domain/rules"
 )
 
 // find returns the hit for a record id, so an assertion can name what it
@@ -402,5 +404,41 @@ func TestArchivedIssueLeavesTheIndexUntilRestored(t *testing.T) {
 	}
 	if !found() {
 		t.Error("a restored issue is not searchable again")
+	}
+}
+
+func TestDecisionsAreSearchableAsADRs(t *testing.T) {
+	s := setup(t)
+	repo := pb.NewDecisionRepository(s.app)
+	d := aStoredDecision(s, "tree-or-graph")
+	d.Content.Title = "Tree or graph"
+	d.Content.Context = "Blockers cross branches."
+	d.Content.Why = "Edges show dependencies."
+	d.Content.Positive = []string{"one view of the frontier"}
+	d.Content.Options[1].Text = "Graph with cycles refused"
+	created := createDecision(t, repo, d)
+
+	for _, text := range []string{"blockers", "dependencies", "frontier", "refused", "ADR-0001"} {
+		hits := search(t, s.app, s.project.Id, domain.SearchQuery{Text: text, Kinds: []domain.SearchKind{domain.SearchKindADR}})
+		if len(hits) != 1 || hits[0].ID != string(created.ID) || hits[0].Kind != domain.SearchKindADR || hits[0].Slug != "1" ||
+			hits[0].Title != "Tree or graph" {
+			t.Errorf("%q: hits = %+v", text, hits)
+		}
+	}
+
+	content := created.Content
+	content.Why = "Arrows show what waits on what."
+	revised, version, err := rules.ReviseDecision(created, content, created.CreatedBy, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.Update(t.Context(), revised, version); err != nil {
+		t.Fatal(err)
+	}
+	if hits := search(t, s.app, s.project.Id, domain.SearchQuery{Text: "dependencies"}); len(hits) != 0 {
+		t.Errorf("the old reason still matches: %+v", hits)
+	}
+	if hits := search(t, s.app, s.project.Id, domain.SearchQuery{Text: "arrows"}); len(hits) != 1 {
+		t.Errorf("the new reason does not match: %+v", hits)
 	}
 }

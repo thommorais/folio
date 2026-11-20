@@ -9,6 +9,7 @@ import type { ProjectId } from '../domain/project'
 // that cannot be opened.
 const SEARCH_KIND = {
 	KNOWLEDGE: 'knowledge',
+	ADR: 'adr',
 	TICKET: 'ticket',
 	PLAN: 'plan',
 	DOC: 'doc',
@@ -17,6 +18,7 @@ const SEARCH_KIND = {
 
 const SEARCH_KINDS = [
 	SEARCH_KIND.KNOWLEDGE,
+	SEARCH_KIND.ADR,
 	SEARCH_KIND.TICKET,
 	SEARCH_KIND.PLAN,
 	SEARCH_KIND.DOC,

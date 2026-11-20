@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 
@@ -18,7 +19,7 @@ func searchCommand() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "search [term]",
-		Short: "Search tickets, plans, docs, journal, work logs and knowledge",
+		Short: "Search tickets, plans, docs, journal, work logs, ADRs and knowledge",
 		Long: `Search every kind at once, ranked by relevance, each hit carrying a snippet
 so it is judgeable without a second call.
 
@@ -27,6 +28,7 @@ Knowledge is not scoped to a project, so it answers from wherever you are.
   folio search fts5
   folio search rules --kind journal,doc
   folio search railway --kind knowledge
+  folio search "collection" --kind adr
   folio search --tags decision
   folio search "index strategy" --all --limit 5 --json`,
 		Args: cobra.MaximumNArgs(1),
@@ -71,7 +73,7 @@ Knowledge is not scoped to a project, so it answers from wherever you are.
 
 	cmd.PersistentFlags().StringVarP(&flagProject, "project", "p", "", "project id or slug")
 	cmd.Flags().BoolVar(&all, "all", false, "search every project you can read, not just the current one")
-	cmd.Flags().StringVar(&kinds, "kind", "", "comma separated: ticket,plan,doc,journal,worklog,resolution,decision,knowledge")
+	cmd.Flags().StringVar(&kinds, "kind", "", "comma separated: ticket,plan,doc,journal,worklog,resolution,decision,adr,knowledge")
 	cmd.Flags().StringVar(&tags, "tags", "", "comma separated tags")
 	registerTagCompletion(cmd)
 	cmd.Flags().IntVar(&query.Limit, "limit", 0, "maximum hits")
@@ -112,10 +114,10 @@ func renderHits(hits []client.SearchHit) error {
 			if project == "" {
 				project = "-"
 			}
-			fmt.Fprintf(out, "%s\t%s\t%s\t%s\n", hit.Kind, project, hit.ID, oneLine(hit.Title))
+			fmt.Fprintf(out, "%s\t%s\t%s\t%s\n", hit.Kind, project, hitRef(hit), oneLine(hit.Title))
 			continue
 		}
-		fmt.Fprintf(out, "%s\t%s\t%s\n", hit.Kind, hit.ID, oneLine(hit.Title))
+		fmt.Fprintf(out, "%s\t%s\t%s\n", hit.Kind, hitRef(hit), oneLine(hit.Title))
 	}
 	if err := out.Flush(); err != nil {
 		return err
@@ -129,6 +131,16 @@ func renderHits(hits []client.SearchHit) error {
 		}
 	}
 	return nil
+}
+
+func hitRef(hit client.SearchHit) string {
+	if hit.Kind != "adr" {
+		return hit.ID
+	}
+	if n, err := strconv.Atoi(hit.Slug); err == nil {
+		return fmt.Sprintf("ADR-%04d", n)
+	}
+	return hit.ID
 }
 
 func oneLine(text string) string {

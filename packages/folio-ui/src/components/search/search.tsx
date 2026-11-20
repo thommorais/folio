@@ -8,12 +8,13 @@ import {
 	NotebookPen,
 	Search as SearchIcon,
 	Ticket,
+	Scale,
 } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
 import { CommandPalette } from '@journ/bloom/command-palette'
-import { SEARCH_KIND, SEARCH_KINDS, type SearchHit, type SearchKind } from '@thom/folio-domain/core/ports/search'
+import { SEARCH_KINDS, type SearchHit, type SearchKind } from '@thom/folio-domain/core/ports/search'
 import { matchPlaces, PLACE_KIND, type Place } from '@thom/folio-domain/core/domain/places'
 import { useClients } from '@thom/folio-ui/app/use-clients'
 import { useDomains } from '@thom/folio-ui/app/use-domains'
@@ -21,6 +22,7 @@ import { useProjects } from '@thom/folio-ui/app/use-projects'
 import { useSearch } from '@thom/folio-ui/app/use-search'
 import { Status } from '@thom/folio-domain/lib/async-status'
 import { useSearchStore } from '@thom/folio-ui/app/search-store'
+import { hitRoute } from './hit-route'
 import { pastedPath } from './pasted-path'
 import { webOrigin } from '@thom/folio-ui/routing/web-origin'
 
@@ -36,6 +38,7 @@ const kindIcons: Record<SearchKind, typeof BookText> = {
 	plan: FolderKanban,
 	doc: NotebookPen,
 	journal: BookText,
+	adr: Scale,
 }
 
 // A key that misses leaves the group with no heading at all, so this covers
@@ -49,6 +52,7 @@ const groupLabels: Record<SearchKind | 'shortcut' | 'domain' | 'project', string
 	plan: 'Plans',
 	doc: 'Docs',
 	journal: 'Journal',
+	adr: 'Decisions',
 }
 
 const PlaceRow = ({ place }: { place: Place }) => {
@@ -166,29 +170,7 @@ const Search = () => {
 
 	const openHit = (hit: SearchHit) => {
 		setOpen(false)
-
-		// Knowledge belongs to no project, so it has none of the path the
-		// other kinds route by and lives at the top level instead.
-		if (hit.kind === SEARCH_KIND.KNOWLEDGE) {
-			void navigate({ to: '/knowledge/$note', params: { note: hit.slug } })
-			return
-		}
-
-		const scope = { client: hit.clientSlug, domain: hit.domainSlug, slug: hit.projectSlug }
-
-		if (hit.kind === SEARCH_KIND.PLAN) {
-			void navigate({ to: '/$client/$domain/$slug/plans/$plan', params: { ...scope, plan: hit.id } })
-			return
-		}
-
-		if (hit.kind === SEARCH_KIND.TICKET) {
-			void navigate({ to: '/$client/$domain/$slug/tickets/$ticket', params: { ...scope, ticket: hit.slug } })
-			return
-		}
-
-		// Docs and journal entries share one route: both are entries addressed
-		// by slug.
-		void navigate({ to: '/$client/$domain/$slug/journal/$entry', params: { ...scope, entry: hit.slug } })
+		void navigate(hitRoute(hit))
 	}
 
 	const grouped = useMemo(() => {

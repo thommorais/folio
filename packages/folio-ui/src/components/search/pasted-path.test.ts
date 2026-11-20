@@ -5,11 +5,15 @@ const origin = 'https://folio.journ.app'
 
 describe('pastedPath', () => {
 	it('opens a pasted link to a page in this app', () => {
-		expect(pastedPath('https://folio.journ.app/acme/web/site/tickets/fix-nav', origin)).toBe('/acme/web/site/tickets/fix-nav')
+		expect(pastedPath('https://folio.journ.app/acme/web/site/tickets/fix-nav', origin)).toBe(
+			'/acme/web/site/tickets/fix-nav',
+		)
 	})
 
 	it('keeps the query string', () => {
-		expect(pastedPath('https://folio.journ.app/acme/web/site/tickets?q=nav', origin)).toBe('/acme/web/site/tickets?q=nav')
+		expect(pastedPath('https://folio.journ.app/acme/web/site/tickets?q=nav', origin)).toBe(
+			'/acme/web/site/tickets?q=nav',
+		)
 	})
 
 	it('tolerates surrounding whitespace', () => {

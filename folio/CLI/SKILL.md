@@ -219,7 +219,8 @@ The wayfinder skill asks the tracker for these. In folio:
 
 A decision cannot close without an answer, so `ticket resolve` is the only
 close. The answer is the gist the map lists; `--detail` becomes a resolution
-entry linked from the ticket and found by `folio search --kind decision`.
+entry linked from the ticket and found by `folio search --kind decision`. An ADR
+is found by `folio search --kind adr`, which lists it as `ADR-0007`.
 
 ## Interviews
 

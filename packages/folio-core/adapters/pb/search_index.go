@@ -200,6 +200,16 @@ var sources = []indexed{
 		// on entries and issues, so the index can read it directly.
 		Tags: `COALESCE({a}.tags, '[]')`,
 	},
+	{
+		Collection: ColDecisions,
+		Kind:       quote(domain.SearchKindADR),
+		Title:      `{a}.title`,
+		Body: `COALESCE((SELECT group_concat(value, char(10)) FROM json_tree(COALESCE(NULLIF({a}.content, ''), '{}')) ` +
+			`WHERE type = 'text' AND key NOT IN ('title', 'k', 'chosen')), '')`,
+		Slug: `CAST({a}.number AS TEXT)`,
+		Refs: `'ADR-' || printf('%04d', {a}.number) || ' ' || {a}.slug`,
+		Tags: noTags,
+	},
 }
 
 // ensureSearchIndex creates the FTS5 table, the triggers that keep it current
