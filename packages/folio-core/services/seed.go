@@ -28,6 +28,8 @@ type SeedReport struct {
 	Journal  int
 	Docs     int
 	WorkLogs int
+
+	ScenariosProject domain.ProjectID
 }
 
 func (r SeedReport) String() string {

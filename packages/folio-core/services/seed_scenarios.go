@@ -40,6 +40,7 @@ func seedScenarios(ctx context.Context, uc SeedUseCases, actor ports.Actor, repo
 		return fmt.Errorf("scenarios project: %w", err)
 	}
 	report.Projects++
+	report.ScenariosProject = project.ID
 
 	s := &scenarioSeed{ctx: ctx, uc: uc, actor: actor, project: project.ID, report: report}
 

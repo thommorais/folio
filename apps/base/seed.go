@@ -66,7 +66,7 @@ func newSeedCommand(app *pocketbase.PocketBase) *cobra.Command {
 			}
 
 			actor := ports.Actor{UserID: domain.UserID(user.Id), Email: user.Email()}
-			if err := addScenarioMembers(context.Background(), app, useCases.Projects, actor); err != nil {
+			if err := addScenarioMembers(context.Background(), app, useCases.Projects, actor, report.ScenariosProject); err != nil {
 				return err
 			}
 
@@ -113,10 +113,9 @@ func ensureUser(app core.App, email, name string) (*core.Record, error) {
 
 // addScenarioMembers gives the scenarios project a read-only and a read-write
 // member, so a screen can be checked as someone who may not change things.
-func addScenarioMembers(ctx context.Context, app core.App, projects ports.ProjectUseCase, owner ports.Actor) error {
-	project, err := projects.GetProject(ctx, owner, services.ScenariosSlug)
-	if err != nil {
-		return fmt.Errorf("scenarios project: %w", err)
+func addScenarioMembers(ctx context.Context, app core.App, projects ports.ProjectUseCase, owner ports.Actor, project domain.ProjectID) error {
+	if project == "" {
+		return nil
 	}
 	for _, member := range []struct {
 		email, name string
@@ -128,7 +127,7 @@ func addScenarioMembers(ctx context.Context, app core.App, projects ports.Projec
 		if _, err := ensureUser(app, member.email, member.name); err != nil {
 			return fmt.Errorf("%s: %w", member.email, err)
 		}
-		if _, err := projects.AddMember(ctx, owner, project.ID, member.email, member.role); err != nil && !errors.Is(err, domain.ErrConflict) {
+		if _, err := projects.AddMember(ctx, owner, project, member.email, member.role); err != nil && !errors.Is(err, domain.ErrConflict) {
 			return fmt.Errorf("add %s: %w", member.email, err)
 		}
 	}
