@@ -17,6 +17,9 @@ type (
 	InterviewID string
 	EventID     string
 
+	DecisionID        string
+	DecisionVersionID string
+
 	ProjectSiteID        string
 	FeedbackThreadID     string
 	FeedbackMessageID    string
