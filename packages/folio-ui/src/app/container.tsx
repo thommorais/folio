@@ -14,6 +14,8 @@ import { createDomainsAdapter } from '@thom/folio-ui/adapters/pocketbase/domains
 import { createDomainsLive } from '@thom/folio-ui/adapters/pocketbase/domains-live'
 import { createEntriesAdapter } from '@thom/folio-ui/adapters/pocketbase/entries-adapter'
 import { createEntrySignal } from '@thom/folio-ui/adapters/pocketbase/entries-live'
+import { createDecisionsAdapter } from '@thom/folio-ui/adapters/pocketbase/decisions-adapter'
+import { createDecisionSignal } from '@thom/folio-ui/adapters/pocketbase/decisions-live'
 import { createFeedbackAdapter } from '@thom/folio-ui/adapters/pocketbase/feedback-adapter'
 import { createFeedbackSignals, type FeedbackSignals } from '@thom/folio-ui/adapters/pocketbase/feedback-live'
 import { createInterviewsAdapter } from '@thom/folio-ui/adapters/pocketbase/interviews-adapter'
@@ -37,6 +39,7 @@ import type { ClientFilter, ClientsPort } from '@thom/folio-domain/core/ports/cl
 import type { ConnectionPort } from '@thom/folio-domain/core/ports/connection'
 import type { DomainFilter, DomainsPort } from '@thom/folio-domain/core/ports/domains'
 import type { EntriesPort, EntryQuery } from '@thom/folio-domain/core/ports/entries'
+import type { DecisionsPort } from '@thom/folio-domain/core/ports/decisions'
 import type { FeedbackPort } from '@thom/folio-domain/core/ports/feedback'
 import type { InterviewSessionPort } from '@thom/folio-domain/core/ports/interview-session'
 import type { InterviewsPort } from '@thom/folio-domain/core/ports/interviews'
@@ -58,6 +61,7 @@ type Container = {
 	readonly auth: AuthPort
 	readonly clients: ClientsPort
 	readonly connection: ConnectionPort
+	readonly decisions: DecisionsPort
 	readonly domains: DomainsPort
 	readonly entries: EntriesPort
 	readonly feedback: FeedbackPort
@@ -71,6 +75,7 @@ type Container = {
 		readonly clients: Live<Client, ClientFilter>
 		readonly domains: Live<Domain, DomainFilter>
 		readonly plans: Live<Plan, PlanQuery>
+		readonly decisions: ChangeSignal<string>
 		readonly entries: ChangeSignal<EntryQuery>
 		readonly feedback: FeedbackSignals
 		readonly issues: IssueSignals
@@ -96,6 +101,7 @@ const createContainer = (): Container => {
 		auth: createAuthAdapter(),
 		clients: createClientsAdapter(),
 		connection,
+		decisions: createDecisionsAdapter(),
 		domains: createDomainsAdapter(),
 		entries: createEntriesAdapter(),
 		feedback: createFeedbackAdapter(),
@@ -107,6 +113,7 @@ const createContainer = (): Container => {
 		listMemory: createListMemory(),
 		live: {
 			clients: createClientsLive(realtime),
+			decisions: createDecisionSignal(realtime),
 			domains: createDomainsLive(realtime),
 			entries: createEntrySignal(realtime),
 			feedback: createFeedbackSignals(realtime),

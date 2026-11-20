@@ -19,7 +19,15 @@ const stamp = (signal: LiveCollectionState<Changed>): string => {
 	return `${signal.totalItems}:${String(first?.id)}:${String(first?.updated)}`
 }
 
-const useSignaledList = <T,>({ load, deps, signals }: Options<T>): AsyncState<readonly T[]> => {
+type SignaledOptions<T> = {
+	readonly load: () => Promise<Result<T>>
+	readonly deps: readonly unknown[]
+	readonly signals: readonly LiveCollectionState<Changed>[]
+}
+
+const useSignaledList = <T>(options: Options<T>): AsyncState<readonly T[]> => useSignaled(options)
+
+const useSignaled = <T>({ load, deps, signals }: SignaledOptions<T>): AsyncState<T> => {
 	const { state, refetch } = useAsyncState(load, deps, true, true)
 
 	const failed = signals.find(signal => signal.status === LiveStatus.Failed)
@@ -37,4 +45,4 @@ const useSignaledList = <T,>({ load, deps, signals }: Options<T>): AsyncState<re
 	return state
 }
 
-export { useSignaledList }
+export { useSignaled, useSignaledList }

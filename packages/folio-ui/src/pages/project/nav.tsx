@@ -33,7 +33,20 @@ const ProjectNav = ({ client, domain, slug }: Props) => (
 				{labels[entity]}
 			</Link>
 		))}
-		<Link to='/$client/$domain/$slug/feedback' params={{ client, domain, slug }} className={tab} activeProps={activeTab}>
+		<Link
+			to='/$client/$domain/$slug/decisions'
+			params={{ client, domain, slug }}
+			className={tab}
+			activeProps={activeTab}
+		>
+			Decisions
+		</Link>
+		<Link
+			to='/$client/$domain/$slug/feedback'
+			params={{ client, domain, slug }}
+			className={tab}
+			activeProps={activeTab}
+		>
 			Feedback
 		</Link>
 	</nav>
