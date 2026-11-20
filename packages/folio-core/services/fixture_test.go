@@ -16,6 +16,7 @@ type ticketFixture struct {
 	planSvc      *services.PlanService
 	entrySvc     *services.EntryService
 	interviews   *fakeInterviews
+	decisions    *fakeDecisions
 	interviewSvc *services.InterviewService
 	guard        *services.ProjectGuard
 	owner        ports.Actor
@@ -45,7 +46,8 @@ func newTicketFixture(t *testing.T) *ticketFixture {
 	issues := newFakeIssues()
 	plans := newFakePlans()
 	entries := newFakeEntries()
-	interviews := newFakeInterviews(issues, entries)
+	decisions := newFakeDecisions()
+	interviews := newFakeInterviews(issues, entries, decisions)
 	guard := services.NewProjectGuard(projects)
 	clock := &fakeClock{now: testNow}
 
@@ -58,7 +60,8 @@ func newTicketFixture(t *testing.T) *ticketFixture {
 		planSvc:      services.NewPlanService(plans, issues, issueSvc, guard, clock, &seqIDs{prefix: "pl"}, nopLogger{}),
 		entrySvc:     services.NewEntryService(entries, issues, plans, guard, clock, &seqIDs{prefix: "e"}, nopLogger{}),
 		interviews:   interviews,
-		interviewSvc: services.NewInterviewService(interviews, issues, projects, domains, guard, clock, &seqIDs{prefix: "iv"}, nopLogger{}),
+		decisions:    decisions,
+		interviewSvc: services.NewInterviewService(interviews, decisions, issues, projects, domains, guard, clock, &seqIDs{prefix: "iv"}, nopLogger{}),
 		owner:        ports.Actor{UserID: "u-owner"},
 		viewer:       ports.Actor{UserID: "u-viewer"},
 		outside:      ports.Actor{UserID: "u-stranger"},

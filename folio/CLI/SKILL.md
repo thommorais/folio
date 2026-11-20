@@ -288,6 +288,14 @@ Patch rules the server enforces:
 
 Before running it, show the user the proposed one-line answer and the locked decisions in the chat, and run `finish` only once they confirm. The server then writes the doc as the ticket's resolution entry, resolves and closes the ticket, and locks the page in one transaction. A finished interview is read-only; reopening the ticket starts a new one.
 
+`finish` also writes one architecture decision record (ADR) for each answered question marked `"durable": true`, in the same transaction. Each ADR starts as `proposed`, and only the user who finished the interview can accept it. Set `durable` only when all three are true:
+
+1. The decision is hard to reverse.
+2. A future reader would find it surprising without context.
+3. It came from a real trade-off between genuine options.
+
+Before `finish`, list the durable questions with the other locked decisions, so the user can confirm or remove the flag.
+
 The doc is self-contained: summary, Terms with their Avoid lists, Why, Locked decisions with the options rejected and why, Routine choices, Verified facts, Risks, Deferred, Open threads. It must stay under 500000 characters, so summarise routine choices instead of pasting threads. For each deferred question and open thread, ask whether it becomes a decision ticket on the map, fog in the map's Not yet specified, or stays in the doc only.
 
 ## Knowledge base

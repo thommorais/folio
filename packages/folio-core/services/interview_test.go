@@ -221,3 +221,56 @@ func TestPagePathNeedsReadAccess(t *testing.T) {
 		t.Fatalf("a stranger should be refused, got %v", err)
 	}
 }
+
+func TestFinishProposesADecisionForEachDurableAnswer(t *testing.T) {
+	f := newTicketFixture(t)
+	ctx := t.Context()
+	ticket := f.grilling(t, "Tree or graph")
+	if _, _, err := f.interviewSvc.StartInterview(ctx, f.owner, ticket.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.interviewSvc.PatchInterview(ctx, f.owner, ticket.ID, []byte(firstRound)); err != nil {
+		t.Fatal(err)
+	}
+	settle := `{"questions":[{"id":"q1","durable":true,"status":"answered","answer":{"kind":"accept","option":"b"}},{"id":"q2","status":"answered","answer":{"kind":"text","text":"interview"}}]}`
+	if _, err := f.interviewSvc.PatchInterview(ctx, f.owner, ticket.ID, []byte(settle)); err != nil {
+		t.Fatal(err)
+	}
+	finished, err := f.interviewSvc.FinishInterview(ctx, f.owner, ticket.ID, "A graph.", "# Doc")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, _ := f.decisions.List(ctx, ticket.ProjectID, domain.DecisionFilter{})
+	if len(got) != 1 {
+		t.Fatalf("decisions = %+v", got)
+	}
+	d := got[0]
+	if d.Number != 1 || d.Status != domain.DecisionProposed || d.QuestionID != "q1" || d.InterviewID != finished.ID ||
+		d.IssueID != ticket.ID || d.CreatedBy != f.owner.UserID || d.Content.Outcome != "Graph" || d.Slug != "tree-or-graph" {
+		t.Fatalf("decision = %+v", d)
+	}
+}
+
+func TestFinishGivesADecisionAFreeSlug(t *testing.T) {
+	f := newTicketFixture(t)
+	ctx := t.Context()
+	if _, err := f.decisions.Create(ctx, domain.Decision{ID: "old", ProjectID: f.project, Slug: "tree-or-graph", Status: domain.DecisionAccepted}); err != nil {
+		t.Fatal(err)
+	}
+	ticket := f.grilling(t, "Tree or graph")
+	if _, _, err := f.interviewSvc.StartInterview(ctx, f.owner, ticket.ID); err != nil {
+		t.Fatal(err)
+	}
+	round := `{"questions":[{"id":"q1","round":1,"title":"Tree or graph","durable":true,"options":[{"k":"a","text":"Tree"},{"k":"b","text":"Graph"}],"rec":{"option":"b","why":"Edges."},"status":"answered","answer":{"kind":"option","option":"a"}}]}`
+	if _, err := f.interviewSvc.PatchInterview(ctx, f.owner, ticket.ID, []byte(round)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.interviewSvc.FinishInterview(ctx, f.owner, ticket.ID, "A tree.", "# Doc"); err != nil {
+		t.Fatal(err)
+	}
+	d, err := f.decisions.GetByNumber(ctx, f.project, 2)
+	if err != nil || d.Slug != "tree-or-graph-2" {
+		t.Fatalf("decision = %+v, %v", d, err)
+	}
+}

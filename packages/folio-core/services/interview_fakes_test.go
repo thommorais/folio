@@ -10,16 +10,17 @@ import (
 )
 
 type fakeInterviews struct {
-	items   map[domain.InterviewID]domain.Interview
-	events  map[domain.InterviewID][]domain.InterviewEvent
-	issues  *fakeIssues
-	entries *fakeEntries
+	items     map[domain.InterviewID]domain.Interview
+	events    map[domain.InterviewID][]domain.InterviewEvent
+	issues    *fakeIssues
+	entries   *fakeEntries
+	decisions *fakeDecisions
 }
 
-func newFakeInterviews(issues *fakeIssues, entries *fakeEntries) *fakeInterviews {
+func newFakeInterviews(issues *fakeIssues, entries *fakeEntries, decisions *fakeDecisions) *fakeInterviews {
 	return &fakeInterviews{
 		items: map[domain.InterviewID]domain.Interview{}, events: map[domain.InterviewID][]domain.InterviewEvent{},
-		issues: issues, entries: entries,
+		issues: issues, entries: entries, decisions: decisions,
 	}
 }
 
@@ -76,9 +77,14 @@ func (r *fakeInterviews) EventsAfter(_ context.Context, id domain.InterviewID, s
 	return out, nil
 }
 
-func (r *fakeInterviews) Finish(ctx context.Context, i domain.Interview, ticket domain.Issue, resolution domain.Entry) error {
+func (r *fakeInterviews) Finish(ctx context.Context, i domain.Interview, ticket domain.Issue, resolution domain.Entry, decisions []domain.Decision) error {
 	if _, err := r.entries.Create(ctx, resolution); err != nil {
 		return err
+	}
+	for _, d := range decisions {
+		if _, err := r.decisions.Create(ctx, d); err != nil {
+			return err
+		}
 	}
 	if _, err := r.issues.Update(ctx, ticket); err != nil {
 		return err

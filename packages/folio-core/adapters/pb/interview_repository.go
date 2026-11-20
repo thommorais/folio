@@ -175,10 +175,15 @@ func toEvent(rec *core.Record) (domain.InterviewEvent, error) {
 	}, nil
 }
 
-func (r *InterviewRepository) Finish(ctx context.Context, i domain.Interview, ticket domain.Issue, resolution domain.Entry) error {
+func (r *InterviewRepository) Finish(ctx context.Context, i domain.Interview, ticket domain.Issue, resolution domain.Entry, decisions []domain.Decision) error {
 	return mapErr(r.app.RunInTransaction(func(tx core.App) error {
 		if _, err := NewEntryRepository(tx).Create(ctx, resolution); err != nil {
 			return err
+		}
+		for _, d := range decisions {
+			if _, err := NewDecisionRepository(tx).Create(ctx, d); err != nil {
+				return err
+			}
 		}
 		if _, err := NewIssueRepository(tx).Update(ctx, ticket); err != nil {
 			return err

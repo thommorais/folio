@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"strings"
+	"time"
 
 	"folio/folio-core/domain"
 	"folio/folio-core/domain/rules"
@@ -11,18 +12,19 @@ import (
 )
 
 type InterviewService struct {
-	repo     ports.InterviewRepository
-	issues   ports.IssueRepository
-	projects ports.ProjectRepository
-	domains  ports.DomainRepository
-	guard    ports.Guard
-	clock    ports.Clock
-	ids      ports.IDGenerator
-	log      ports.Logger
+	repo      ports.InterviewRepository
+	decisions ports.DecisionRepository
+	issues    ports.IssueRepository
+	projects  ports.ProjectRepository
+	domains   ports.DomainRepository
+	guard     ports.Guard
+	clock     ports.Clock
+	ids       ports.IDGenerator
+	log       ports.Logger
 }
 
-func NewInterviewService(repo ports.InterviewRepository, issues ports.IssueRepository, projects ports.ProjectRepository, domains ports.DomainRepository, guard ports.Guard, clock ports.Clock, ids ports.IDGenerator, log ports.Logger) *InterviewService {
-	return &InterviewService{repo: repo, issues: issues, projects: projects, domains: domains, guard: guard, clock: clock, ids: ids, log: log}
+func NewInterviewService(repo ports.InterviewRepository, decisions ports.DecisionRepository, issues ports.IssueRepository, projects ports.ProjectRepository, domains ports.DomainRepository, guard ports.Guard, clock ports.Clock, ids ports.IDGenerator, log ports.Logger) *InterviewService {
+	return &InterviewService{repo: repo, decisions: decisions, issues: issues, projects: projects, domains: domains, guard: guard, clock: clock, ids: ids, log: log}
 }
 
 var _ ports.InterviewUseCase = (*InterviewService)(nil)
@@ -241,6 +243,11 @@ func (s *InterviewService) FinishInterview(ctx context.Context, actor ports.Acto
 		return domain.Interview{}, err
 	}
 
+	decisions, err := s.proposeDecisions(ctx, interview, ticket, actor.UserID, now)
+	if err != nil {
+		return domain.Interview{}, err
+	}
+
 	sent, err := s.repo.EventsAfter(ctx, interview.ID, interview.Handled)
 	if err != nil {
 		return domain.Interview{}, err
@@ -252,8 +259,27 @@ func (s *InterviewService) FinishInterview(ctx context.Context, actor ports.Acto
 	interview.AgentStatus = domain.AgentWaiting
 	interview.AgentSince = now
 	interview.UpdatedAt = now
-	if err := s.repo.Finish(ctx, interview, ticket, resolution); err != nil {
+	if err := s.repo.Finish(ctx, interview, ticket, resolution, decisions); err != nil {
 		return domain.Interview{}, err
 	}
 	return interview, nil
+}
+
+func (s *InterviewService) proposeDecisions(ctx context.Context, interview domain.Interview, ticket domain.Issue, author domain.UserID, now time.Time) ([]domain.Decision, error) {
+	existing, err := s.decisions.List(ctx, ticket.ProjectID, domain.DecisionFilter{})
+	if err != nil {
+		return nil, err
+	}
+	taken := make(map[string]bool, len(existing))
+	for _, d := range existing {
+		taken[d.Slug] = true
+	}
+	decisions, err := rules.DecisionsFromInterview(interview, ticket, author, now, taken)
+	if err != nil {
+		return nil, err
+	}
+	for i := range decisions {
+		decisions[i].ID = domain.DecisionID(s.ids.NewID())
+	}
+	return decisions, nil
 }
