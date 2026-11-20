@@ -1,13 +1,14 @@
 ---
 name: folio-cli
-description: How to drive the folio CLI — the `folio` command for projects, tickets, plans, work logs, journal and docs. Use when reading or writing anything in a folio workspace, when a task mentions folio tickets/plans/worklogs/journal/docs, when resuming or ending a session on a ticket, when running wayfinder against folio, or when `folio` appears in a command.
+description: How to drive the folio CLI, the `folio` command for projects, tickets, plans, work logs, journal, docs and architecture decision records (ADRs). Use when reading or writing anything in a folio workspace, when a task mentions folio tickets/plans/worklogs/journal/docs/ADRs, when proposing, revising, accepting, superseding or exporting an ADR, when resuming or ending a session on a ticket, when running wayfinder against folio, or when `folio` appears in a command.
 ---
 
 # folio CLI
 
 `folio` is a Go/cobra CLI over the folio HTTP API. Record kinds under a project:
 **tickets** (units of work, sluggable), **plans** (intent, with tickets as steps),
-**journal** (what happened, newest first), **docs** (reference, sluggable).
+**journal** (what happened, newest first), **docs** (reference, sluggable),
+**ADRs** (one decision each, numbered `ADR-0007`, see Decisions below).
 Under a ticket: **work logs**; plans carry work logs too.
 
 The journal and the work log are not the same thing. The journal is yours,
