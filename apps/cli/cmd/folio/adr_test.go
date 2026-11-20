@@ -133,7 +133,7 @@ func TestRenderMADR(t *testing.T) {
 				{Key: "a", Text: "Tree", Pros: []string{"simple"}, Cons: []string{"no cross links"}},
 				{Key: "b", Text: "Graph"},
 			},
-			Chosen: "b", Outcome: "Graph", Why: "edges show blockers",
+			Chosen: "b", Outcome: "Graph", Why: "Edges show blockers.",
 			Positive: []string{"one view"}, Negative: []string{"cycles need a check"},
 			Links: []string{"https://example.test/spec"},
 		},
@@ -158,7 +158,9 @@ Blockers cross branches.
 
 ## Decision Outcome
 
-Chosen option: "Graph", because edges show blockers.
+Chosen option: "Graph".
+
+Edges show blockers.
 
 ### Positive Consequences
 
@@ -197,8 +199,12 @@ func TestRenderMADRLeavesOutEmptySections(t *testing.T) {
 	}
 	d.Content.Chosen, d.Content.Options = "a", []client.DecisionOption{{Key: "a", Text: "State"}, {Key: "b", Text: "Status"}}
 	d.Content.Outcome = "State"
-	if got := renderMADR(d, nil); !strings.Contains(got, "Chosen option: \"State\".\n") {
-		t.Fatalf("no why must end the sentence, got:\n%s", got)
+	if got := renderMADR(d, nil); !strings.HasSuffix(got, "Chosen option: \"State\".\n") {
+		t.Fatalf("no why must end the outcome, got:\n%s", got)
+	}
+	d.Content.Why = "API clients already send state."
+	if got := renderMADR(d, nil); !strings.HasSuffix(got, "Chosen option: \"State\".\n\nAPI clients already send state.\n") {
+		t.Fatalf("the why must stay as written, got:\n%s", got)
 	}
 }
 

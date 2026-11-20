@@ -289,7 +289,7 @@ text unless --outcome is given.`,
 	cmd.Flags().StringVar(&flags.title, "title", "", "title")
 	cmd.Flags().StringVar(&flags.context, "context", "", "context and problem statement, or - for stdin")
 	cmd.Flags().StringVar(&flags.outcome, "outcome", "", "decision outcome")
-	cmd.Flags().StringVar(&flags.why, "why", "", "the reason for the chosen option")
+	cmd.Flags().StringVar(&flags.why, "why", "", "the reason for the outcome, as one or more full sentences")
 	cmd.Flags().StringVar(&flags.chosen, "chosen", "", "key of the chosen option, a to d")
 	cmd.Flags().StringArrayVar(&flags.drivers, "driver", nil, "decision driver, repeat for each")
 	cmd.Flags().StringArrayVar(&flags.good, "good", nil, "positive consequence, repeat for each")
@@ -395,16 +395,13 @@ func renderMADR(d client.Decision, refs map[string]int) string {
 	madrList(&b, "## Considered Options", options, "")
 
 	b.WriteString("\n## Decision Outcome\n\n")
-	why := strings.TrimRight(strings.TrimSpace(c.Why), ".")
-	switch {
-	case c.Chosen != "" && why != "":
-		fmt.Fprintf(&b, "Chosen option: %q, because %s.\n", c.Outcome, why)
-	case c.Chosen != "":
+	if c.Chosen != "" {
 		fmt.Fprintf(&b, "Chosen option: %q.\n", c.Outcome)
-	case why != "":
-		fmt.Fprintf(&b, "%s\n\n%s.\n", strings.TrimSpace(c.Outcome), why)
-	default:
+	} else {
 		fmt.Fprintf(&b, "%s\n", strings.TrimSpace(c.Outcome))
+	}
+	if why := strings.TrimSpace(c.Why); why != "" {
+		fmt.Fprintf(&b, "\n%s\n", why)
 	}
 	madrList(&b, "### Positive Consequences", c.Positive, "")
 	madrList(&b, "### Negative Consequences", c.Negative, "")
