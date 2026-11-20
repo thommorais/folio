@@ -312,6 +312,7 @@ folio adr history <adr>              # every version, oldest first
 folio adr revise <adr> --why "..." --good "..." --bad "..."
 folio adr accept|reject|deprecate <adr>
 folio adr supersede <adr>            # a proposed copy you then revise and accept
+folio adr export [--dir <path>]      # NNNN-slug.md files and a README.md index
 ```
 
 - Revise only while the ADR is `proposed`. Each flag replaces its field, and a
@@ -320,6 +321,9 @@ folio adr supersede <adr>            # a proposed copy you then revise and accep
   user picked an option other than the recommendation, and the consequences.
 - Only the ADR's creator accepts, rejects or deprecates it. The user approves
   it outside folio, so never accept an ADR unless the user tells you to.
+- Export is optional, and folio stays the source of truth. It writes to
+  `docs/adr` at the git root and rewrites only the files it owns. It writes
+  nothing if another file holds an ADR's number or `README.md` is not folio's.
 - An accepted ADR does not change. To change it, run `supersede`, revise the
   copy, and accept the copy. That marks the old ADR as superseded.
 

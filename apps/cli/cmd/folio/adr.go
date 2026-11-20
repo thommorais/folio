@@ -43,7 +43,7 @@ the new proposal, and accept that. Every command takes ADR-0003, adr-3 or 3.`,
 		adrStatusCommand("accept", "accepted", "Accept a proposed ADR; a replacement also supersedes the ADR it replaces"),
 		adrStatusCommand("reject", "rejected", "Reject a proposed ADR"),
 		adrStatusCommand("deprecate", "deprecated", "Deprecate an accepted ADR that no longer applies"),
-		adrSupersedeCommand())
+		adrSupersedeCommand(), adrExportCommand())
 	return cmd
 }
 
@@ -115,22 +115,6 @@ func renderDecisions(list []client.Decision) error {
 	return out.Flush()
 }
 
-func decisionNumbers(folio *client.Client, project string) (map[string]int, error) {
-	refs := map[string]int{}
-	for offset := 0; ; offset += decisionPageSize {
-		page, err := folio.ListDecisions(project, client.DecisionFilter{Limit: decisionPageSize, Offset: offset})
-		if err != nil {
-			return nil, err
-		}
-		for _, d := range page {
-			refs[d.ID] = d.Number
-		}
-		if len(page) < decisionPageSize {
-			return refs, nil
-		}
-	}
-}
-
 func adrShowCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "show <adr>",
@@ -150,9 +134,11 @@ func adrShowCommand() *cobra.Command {
 			}
 			var refs map[string]int
 			if d.Supersedes != "" || d.SupersededBy != "" {
-				if refs, err = decisionNumbers(target.folio, target.project); err != nil {
+				list, err := allDecisions(target.folio, target.project)
+				if err != nil {
 					return err
 				}
+				refs = numbersByID(list)
 			}
 			fmt.Print(renderMADR(d, refs))
 			return nil
@@ -374,11 +360,7 @@ func renderMADR(d client.Decision, refs map[string]int) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s\n\n", c.Title)
 
-	status := d.Status
-	if ref, ok := madrRef(refs, d.SupersededBy); ok && d.Status == "superseded" {
-		status = "superseded by " + ref
-	}
-	fmt.Fprintf(&b, "- Status: %s\n- Date: %s\n", status, madrDate(d))
+	fmt.Fprintf(&b, "- Status: %s\n- Date: %s\n", madrStatus(d, refs), madrDate(d))
 
 	if strings.TrimSpace(c.Context) != "" {
 		fmt.Fprintf(&b, "\n## Context and Problem Statement\n\n%s\n", strings.TrimSpace(c.Context))

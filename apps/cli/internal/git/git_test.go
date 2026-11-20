@@ -172,3 +172,24 @@ func TestChanges(t *testing.T) {
 		}
 	})
 }
+
+func TestRoot(t *testing.T) {
+	t.Run("finds the top level from a subfolder", func(t *testing.T) {
+		dir := repo(t)
+		sub := filepath.Join(dir, "apps", "cli")
+		if err := os.MkdirAll(sub, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		want, _ := filepath.EvalSymlinks(dir)
+		got, _ := filepath.EvalSymlinks(Root(sub))
+		if got != want {
+			t.Errorf("Root = %q, want %q", got, want)
+		}
+	})
+
+	t.Run("is empty outside a repository", func(t *testing.T) {
+		if got := Root(t.TempDir()); got != "" {
+			t.Errorf("Root = %q, want empty", got)
+		}
+	})
+}
