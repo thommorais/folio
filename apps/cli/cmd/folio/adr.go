@@ -163,14 +163,35 @@ func adrHistoryCommand() *cobra.Command {
 			if flagJSON {
 				return encode(versions)
 			}
+			names := map[string]string{}
+			if project, err := target.folio.GetProject(target.project); err == nil {
+				names = memberNames(project.Members)
+			}
 			out := tabwriter.NewWriter(os.Stdout, 0, 8, 2, ' ', 0)
 			fmt.Fprintln(out, "VERSION\tSTATUS\tAUTHOR\tAT\tTITLE")
 			for _, v := range versions {
-				fmt.Fprintf(out, "%d\t%s\t%s\t%s\t%s\n", v.Version, v.Status, v.Author, v.At, v.Content.Title)
+				author := v.Author
+				if name, ok := names[v.Author]; ok {
+					author = name
+				}
+				fmt.Fprintf(out, "%d\t%s\t%s\t%s\t%s\n", v.Version, v.Status, author, v.At, v.Content.Title)
 			}
 			return out.Flush()
 		},
 	}
+}
+
+func memberNames(members []client.Member) map[string]string {
+	names := make(map[string]string, len(members))
+	for _, m := range members {
+		switch {
+		case m.Name != "":
+			names[m.UserID] = m.Name
+		case m.Email != "":
+			names[m.UserID] = m.Email
+		}
+	}
+	return names
 }
 
 type reviseFlags struct {

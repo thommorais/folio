@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -71,18 +72,18 @@ func TestADRRoutes(t *testing.T) {
 			if err := runADR(t, append(tc.args, "-p", "p1")...); err != nil {
 				t.Fatal(err)
 			}
-			var last request
-			for _, r := range *got {
-				if r.method != http.MethodGet || tc.method == http.MethodGet {
-					last = r
+			var sent *request
+			for i, r := range *got {
+				if r.method == tc.method && r.path == tc.path {
+					sent = &(*got)[i]
 				}
 			}
-			if last.method != tc.method || last.path != tc.path {
-				t.Fatalf("sent %s %s, want %s %s (all: %+v)", last.method, last.path, tc.method, tc.path, *got)
+			if sent == nil {
+				t.Fatalf("no %s %s among %+v", tc.method, tc.path, *got)
 			}
 			for k, v := range tc.body {
-				if last.body[k] != v {
-					t.Fatalf("body %v, want %s=%v", last.body, k, v)
+				if sent.body[k] != v {
+					t.Fatalf("body %v, want %s=%v", sent.body, k, v)
 				}
 			}
 		})
@@ -198,5 +199,38 @@ func TestRenderMADRLeavesOutEmptySections(t *testing.T) {
 	d.Content.Outcome = "State"
 	if got := renderMADR(d, nil); !strings.Contains(got, "Chosen option: \"State\".\n") {
 		t.Fatalf("no why must end the sentence, got:\n%s", got)
+	}
+}
+
+func TestHistoryNamesTheAuthors(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/folio/projects/p1":
+			_, _ = w.Write([]byte(`{"id":"p1","ref":"acme/web/p1","slug":"p1","members":[
+				{"user_id":"u1","name":"Ada Lovelace","email":"ada@example.test","role":"owner"},
+				{"user_id":"u2","email":"bob@example.test","role":"editor"}]}`))
+		case "/api/folio/projects/p1/decisions/3/versions":
+			_, _ = w.Write([]byte(`{"versions":[
+				{"version":1,"status":"proposed","author":"u1","at":"2026-11-20T10:00:00Z","content":{"title":"Tree or graph"}},
+				{"version":2,"status":"proposed","author":"u2","at":"2026-11-20T11:00:00Z","content":{"title":"Tree or graph"}},
+				{"version":3,"status":"accepted","author":"u9","at":"2026-11-20T12:00:00Z","content":{"title":"Tree or graph"}}]}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+	t.Setenv("FOLIO_URL", server.URL)
+	t.Setenv("FOLIO_TOKEN", "tok")
+
+	t.Cleanup(func() { flagProject = "" })
+	out := captureStdout(t, func() error {
+		cmd := adrCommand()
+		cmd.SetArgs([]string{"history", "3", "-p", "p1"})
+		return cmd.Execute()
+	})
+	for _, want := range []string{"Ada Lovelace", "bob@example.test", "u9"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("history does not show %q:\n%s", want, out)
+		}
 	}
 }
