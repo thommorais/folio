@@ -55,9 +55,10 @@ const Chip = ({ label, onRemove }: { readonly label: string; readonly onRemove: 
 	<button
 		type='button'
 		onClick={onRemove}
-		className='bg-secondary text-dim group flex h-9 max-w-full items-center gap-1 px-2 text-sm font-normal'
+		aria-label={`Remove filter ${label}`}
+		className='bg-secondary text-dim hover:text-foreground focus-visible:text-foreground group flex h-9 max-w-full items-center gap-1 px-2 text-sm font-normal transition-colors'
 	>
-		<ClearIcon className='w-0 shrink-0 scale-0 transition-all group-hover:w-4 group-hover:scale-100' />
+		<ClearIcon className='size-4 shrink-0 scale-90 opacity-0 transition-[opacity,scale] duration-150 group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100' />
 		<span className='truncate'>{label}</span>
 	</button>
 )
