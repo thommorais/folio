@@ -10,7 +10,7 @@ build:
 	$(GO) build -ldflags="$(LDFLAGS)" -o $(BIN_DIR)/$(BINARY) $(SRC)
 
 check:
-	gofmt -l ./cmd ./internal ./plugin
+	@test -z "$$(gofmt -l ./cmd ./internal ./plugin)" || { gofmt -l ./cmd ./internal ./plugin; exit 1; }
 	$(GO) vet ./...
 	$(GO) test ./...
 
