@@ -146,19 +146,6 @@ export default defineConfig({
 				// API route and answer it with the app shell instead of a 404.
 				navigateFallbackDenylist: [/^\/api/, /^\/_/],
 				cleanupOutdatedCaches: true,
-				runtimeCaching: [
-					{
-						// Google Fonts ships immutable, hashed files, so they are worth
-						// keeping across deploys rather than refetching on every visit.
-						urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\//,
-						handler: 'CacheFirst',
-						options: {
-							cacheName: 'google-fonts',
-							expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 },
-							cacheableResponse: { statuses: [0, 200] },
-						},
-					},
-				],
 			},
 			devOptions: { enabled: false },
 		}),
