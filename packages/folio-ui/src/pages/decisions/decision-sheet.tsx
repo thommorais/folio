@@ -297,8 +297,14 @@ const SheetBody = ({
 }
 
 const DecisionSheet = ({ project, slug, number, nameOf, ticketSlugOf, onClose }: Props) => (
-	<Sheet.Root open={number !== undefined} onOpenChange={open => !open && onClose()}>
-		<Sheet.Content title='Decision' className='sm:max-w-lg'>
+	<Sheet.Root modal={false} open={number !== undefined} onOpenChange={open => !open && onClose()}>
+		<Sheet.Content
+			title='Decision'
+			className='shadow-xl sm:max-w-lg'
+			onInteractOutside={event => {
+				if (event.target instanceof Element && event.target.closest('[data-row]')) event.preventDefault()
+			}}
+		>
 			{number !== undefined && (
 				<SheetBody
 					key={number}

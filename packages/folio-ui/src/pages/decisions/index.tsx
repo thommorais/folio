@@ -76,6 +76,7 @@ const DecisionRow = ({ decision, ticket, onOpen }: RowProps) => {
 	return (
 		<tr
 			tabIndex={0}
+			data-row
 			onClick={onOpen}
 			onKeyDown={event => {
 				if (event.key === 'Enter') onOpen()

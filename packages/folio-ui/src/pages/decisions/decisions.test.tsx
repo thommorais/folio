@@ -166,6 +166,35 @@ describe('Decisions', () => {
 		expect(await screen.findByRole('heading', { name: 'Who may accept a decision' })).toBeTruthy()
 	})
 
+	it('keeps the list in reach while a decision is open', async () => {
+		setup('/acme/web/folio/decisions/2')
+
+		expect(await screen.findByRole('heading', { name: 'Who may accept a decision' })).toBeTruthy()
+		expect(rows()).toHaveLength(3)
+	})
+
+	it('switches to another decision from the list without closing first', async () => {
+		const { router } = setup('/acme/web/folio/decisions/2')
+		const user = userEvent.setup()
+
+		await screen.findByRole('heading', { name: 'Who may accept a decision' })
+		await user.click(screen.getByText('Store ADRs in a collection'))
+
+		await waitFor(() => expect(router.state.location.pathname).toBe('/acme/web/folio/decisions/3'))
+		expect(await screen.findByRole('heading', { name: 'Store ADRs in a collection' })).toBeTruthy()
+	})
+
+	it('closes on Escape while focus stays in the list', async () => {
+		const { router } = setup('/acme/web/folio/decisions/2')
+		const user = userEvent.setup()
+
+		await screen.findByRole('heading', { name: 'Who may accept a decision' })
+		rows()[0]!.focus()
+		await user.keyboard('{Escape}')
+
+		await waitFor(() => expect(router.state.location.pathname).toBe('/acme/web/folio/decisions'))
+	})
+
 	it('shows the creator the status actions and Revise, with the activity', async () => {
 		const { setStatus } = setup('/acme/web/folio/decisions/2')
 		const user = userEvent.setup()
