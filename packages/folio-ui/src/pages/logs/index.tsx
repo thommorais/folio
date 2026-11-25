@@ -6,7 +6,6 @@ import { EmptyState } from '@thom/folio-ui/components/empty-state'
 import { LoadError } from '@thom/folio-ui/components/load-error'
 import { MarkdownPreview } from '@thom/folio-ui/components/markdown/preview'
 import { Flash } from '@thom/folio-ui/components/motion/flash'
-import { StaggerItem } from '@thom/folio-ui/components/motion/stagger'
 import { ENTRY_KIND } from '@thom/folio-domain/core/domain/entry'
 import { logTarget } from '@thom/folio-domain/core/domain/log-target'
 import { Status } from '@thom/folio-domain/lib/async-status'
@@ -50,11 +49,11 @@ const Logs = () => {
 
 		return (
 			<div className='border-border divide-border divide-y border'>
-				{entries.map((entry, index) => {
+				{entries.map(entry => {
 					const target = logTarget(entry, tickets, planList)
 
 					return (
-						<StaggerItem key={entry.id} index={index}>
+						<div key={entry.id}>
 							<Link
 								to='/$client/$domain/$slug/logs/$log'
 								params={{ client, domain, slug, log: entry.id }}
@@ -79,7 +78,7 @@ const Logs = () => {
 									)}
 								</p>
 							</Link>
-						</StaggerItem>
+						</div>
 					)
 				})}
 			</div>

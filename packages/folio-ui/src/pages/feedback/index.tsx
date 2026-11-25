@@ -6,7 +6,6 @@ import { useFeedback } from '@thom/folio-ui/app/use-feedback'
 import { useIssues } from '@thom/folio-ui/app/use-issues'
 import { EmptyState } from '@thom/folio-ui/components/empty-state'
 import { LoadError } from '@thom/folio-ui/components/load-error'
-import { StaggerItem } from '@thom/folio-ui/components/motion/stagger'
 import { Badge } from '@thom/folio-ui/components/ui/badge'
 import { Button } from '@thom/folio-ui/components/ui/button'
 import { useProjectRef } from '@thom/folio-ui/routing/use-project-ref'
@@ -147,10 +146,10 @@ const Feedback = () => {
 						{group.page}
 					</a>
 					<ul className='border-border divide-border divide-y border'>
-						{group.items.map((item, index) => (
-							<StaggerItem key={`${item.kind}:${item.id}`} index={index} as='li'>
+						{group.items.map(item => (
+							<li key={`${item.kind}:${item.id}`}>
 								<Row item={item} nameOf={nameOf} ticketSlug={slugOf(item.issueId)} project={slug} />
-							</StaggerItem>
+							</li>
 						))}
 					</ul>
 				</section>

@@ -2,7 +2,6 @@ import { Link, useParams } from '@tanstack/react-router'
 import { Badge } from '@thom/folio-ui/components/ui/badge'
 import { Tag } from '@thom/folio-ui/components/issue/tag'
 import { MarkdownPreview } from '@thom/folio-ui/components/markdown/preview'
-import { StaggerItem } from '@thom/folio-ui/components/motion/stagger'
 import { Flash } from '@thom/folio-ui/components/motion/flash'
 import { EmptyState } from '@thom/folio-ui/components/empty-state'
 import { useEntries } from '@thom/folio-ui/app/use-entries'
@@ -47,8 +46,8 @@ const Journal = () => {
 
 		return (
 			<div className='border-border divide-border divide-y border'>
-				{state.entries.map((entry, index) => (
-					<StaggerItem key={entry.id} index={index}>
+				{state.entries.map(entry => (
+					<div key={entry.id}>
 						<Link
 							to='/$client/$domain/$slug/journal/$entry'
 							params={{ client, domain, slug, entry: entry.slug }}
@@ -75,7 +74,7 @@ const Journal = () => {
 								))}
 							</div>
 						</Link>
-					</StaggerItem>
+					</div>
 				))}
 			</div>
 		)

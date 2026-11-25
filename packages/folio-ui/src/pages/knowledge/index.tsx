@@ -4,7 +4,6 @@ import { useKnowledgeList } from '@thom/folio-ui/app/use-knowledge'
 import { Tags } from '@thom/folio-ui/components/issue/tag'
 import { FilterBar } from '@thom/folio-ui/components/list/filter-bar'
 import { EmptyState } from '@thom/folio-ui/components/empty-state'
-import { StaggerItem } from '@thom/folio-ui/components/motion/stagger'
 import { Flash } from '@thom/folio-ui/components/motion/flash'
 import { Status } from '@thom/folio-domain/lib/async-status'
 import { knowledgeFilters, useListFilters } from '@thom/folio-ui/routing/list-filters'
@@ -31,8 +30,8 @@ const KnowledgeList = () => {
 
 		return (
 			<div className='border-border divide-border divide-y border'>
-				{state.notes.map((note, index) => (
-					<StaggerItem key={note.id} index={index}>
+				{state.notes.map(note => (
+					<div key={note.id}>
 						<Link
 							to='/knowledge/$note'
 							params={{ note: note.slug }}
@@ -46,7 +45,7 @@ const KnowledgeList = () => {
 								{dayMonth.format(note.updatedAt)}
 							</span>
 						</Link>
-					</StaggerItem>
+					</div>
 				))}
 			</div>
 		)

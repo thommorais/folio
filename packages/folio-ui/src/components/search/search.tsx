@@ -10,7 +10,6 @@ import {
 	Ticket,
 	Scale,
 } from 'lucide-react'
-import { motion, useReducedMotion } from 'motion/react'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
 import { CommandPalette } from '@journ/bloom/command-palette'
@@ -67,11 +66,10 @@ const PlaceRow = ({ place }: { place: Place }) => {
 	)
 }
 
-const HitRow = ({ hit, index }: { hit: SearchHit; index: number }) => {
+const HitRow = ({ hit }: { hit: SearchHit }) => {
 	const Icon = kindIcons[hit.kind]
-	const reduced = useReducedMotion()
 
-	const content = (
+	return (
 		<div className='flex w-full items-center gap-3'>
 			<Icon className='text-dim size-4 shrink-0' />
 			{/* The title identifies the hit, so it keeps its share of the row
@@ -80,19 +78,6 @@ const HitRow = ({ hit, index }: { hit: SearchHit; index: number }) => {
 			{hit.snippet && <span className='text-dim hidden min-w-0 flex-1 truncate text-xs md:block'>{hit.snippet}</span>}
 			<span className='text-dimmer ml-auto shrink-0 pl-2 text-xs'>{hit.projectSlug}</span>
 		</div>
-	)
-
-	if (reduced) return content
-
-	return (
-		<motion.div
-			className='w-full'
-			initial={{ opacity: 0, y: 4 }}
-			animate={{ opacity: 1, y: 0 }}
-			transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1], delay: Math.min(index, 6) * 0.02 }}
-		>
-			{content}
-		</motion.div>
 	)
 }
 
@@ -246,8 +231,10 @@ const Search = () => {
 				/>
 
 				{isFetching && (
-					<div className='absolute bottom-0 h-[2px] w-full overflow-hidden'>
-						<div className='animate-slide-effect absolute top-[1px] h-full w-40 bg-gradient-to-r from-gray-200 via-black via-80% to-gray-200 dark:from-gray-800 dark:via-white dark:via-80% dark:to-gray-800' />
+					<div className='animate-delayed-show absolute bottom-0 h-[2px] w-full overflow-hidden'>
+						<div className='animate-slide-effect absolute top-[1px] h-full w-full'>
+							<div className='h-full w-40 bg-gradient-to-r from-gray-200 via-black via-80% to-gray-200 dark:from-gray-800 dark:via-white dark:via-80% dark:to-gray-800' />
+						</div>
 					</div>
 				)}
 			</div>
@@ -293,7 +280,7 @@ const Search = () => {
 
 					{grouped.map(([kind, items]) => (
 						<CommandPalette.Group key={kind} heading={groupLabels[kind]}>
-							{items.map((hit, index) => (
+							{items.map(hit => (
 								<CommandPalette.Item
 									key={`${hit.kind}-${hit.id}`}
 									value={`${hit.kind}-${hit.id}`}
@@ -302,7 +289,7 @@ const Search = () => {
 									}}
 									className='group/item flex cursor-pointer flex-col items-start gap-1 py-2 text-sm'
 								>
-									<HitRow hit={hit} index={index} />
+									<HitRow hit={hit} />
 								</CommandPalette.Item>
 							))}
 						</CommandPalette.Group>

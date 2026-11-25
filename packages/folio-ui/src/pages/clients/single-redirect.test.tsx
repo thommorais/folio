@@ -17,10 +17,6 @@ import { Route as ClientRoute } from '@thom/folio-ui/routes/_authenticated/$clie
 import { Route as DomainRoute } from '@thom/folio-ui/routes/_authenticated/$client/$domain/index'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@thom/folio-ui/components/motion/stagger', () => ({
-	StaggerItem: ({ children }: { readonly children: React.ReactNode }) => <>{children}</>,
-}))
-
 afterEach(cleanup)
 
 const at = new Date('2026-01-01')

@@ -1,6 +1,5 @@
 import { createFileRoute, Link, redirect, useParams } from '@tanstack/react-router'
 import { Card } from '@journ/bloom/card'
-import { StaggerItem } from '@thom/folio-ui/components/motion/stagger'
 import { useClient } from '@thom/folio-ui/app/use-client'
 import { RecordGone } from '@thom/folio-ui/components/record/record-gone'
 import { useDomains } from '@thom/folio-ui/app/use-domains'
@@ -43,24 +42,22 @@ const ClientPage = () => {
 
 			{state.status === Status.Ready && state.domains.length > 0 && (
 				<div className='grid gap-4 sm:grid-cols-2'>
-					{state.domains.map((domain, index) => (
-						<StaggerItem key={domain.id} index={index}>
-							<Link to='/$client/$domain' params={{ client: slug, domain: domain.slug }} className='block'>
-								<Card.Root className='hover:bg-accent/40 gap-1.5 transition-colors'>
-									<Card.Title className='mb-2 leading-none'>{domain.name}</Card.Title>
+					{state.domains.map(domain => (
+						<Link key={domain.id} to='/$client/$domain' params={{ client: slug, domain: domain.slug }} className='block'>
+							<Card.Root className='hover:bg-accent/40 gap-1.5 transition-colors'>
+								<Card.Title className='mb-2 leading-none'>{domain.name}</Card.Title>
 
-									<Card.Description>{domain.descr || 'No description.'}</Card.Description>
+								<Card.Description>{domain.descr || 'No description.'}</Card.Description>
 
-									<div className='text-dimmer flex items-center gap-2 pt-2 text-xs'>
-										<span>{domain.slug}</span>
-										<span>&middot;</span>
-										<span>
-											{domain.members.length} {domain.members.length === 1 ? 'member' : 'members'}
-										</span>
-									</div>
-								</Card.Root>
-							</Link>
-						</StaggerItem>
+								<div className='text-dimmer flex items-center gap-2 pt-2 text-xs'>
+									<span>{domain.slug}</span>
+									<span>&middot;</span>
+									<span>
+										{domain.members.length} {domain.members.length === 1 ? 'member' : 'members'}
+									</span>
+								</div>
+							</Card.Root>
+						</Link>
 					))}
 				</div>
 			)}

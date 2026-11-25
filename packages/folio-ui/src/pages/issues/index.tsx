@@ -7,7 +7,6 @@ import { useIssues } from '@thom/folio-ui/app/use-issues'
 import type { IssueFilter } from '@thom/folio-domain/core/ports/issues'
 import { MarkdownPreview } from '@thom/folio-ui/components/markdown/preview'
 import { ISSUE_LINE_INSET, IssueLine } from '@thom/folio-ui/components/issue/issue-line'
-import { StaggerItem } from '@thom/folio-ui/components/motion/stagger'
 import { Flash } from '@thom/folio-ui/components/motion/flash'
 import { isTerminal, ISSUE_KIND, type Issue, type IssueStatus } from '@thom/folio-domain/core/domain/issue'
 import { buildIssueTree, type IssueRow } from '@thom/folio-domain/core/domain/issue-tree'
@@ -146,11 +145,11 @@ const Tree = ({ issues, context, project }: TreeProps) => {
 	return (
 		<div className='border-border border'>
 			{rows.map((row, index) => (
-				<StaggerItem key={row.issue.id} index={index}>
+				<div key={row.issue.id}>
 					<div className={cn(index > 0 && row.depth === 0 && 'border-border border-t')}>
 						<Row row={row} project={project} />
 					</div>
-				</StaggerItem>
+				</div>
 			))}
 		</div>
 	)
@@ -229,7 +228,7 @@ type RootsProps = {
 const Roots = ({ issues, project, filter }: RootsProps) => (
 	<div className='border-border border'>
 		{issues.map((issue, index) => (
-			<StaggerItem key={issue.id} index={index}>
+			<div key={issue.id}>
 				<div className={cn(index > 0 && 'border-border border-t')}>
 					<Node
 						issue={issue}
@@ -240,7 +239,7 @@ const Roots = ({ issues, project, filter }: RootsProps) => (
 						filter={filter}
 					/>
 				</div>
-			</StaggerItem>
+			</div>
 		))}
 	</div>
 )

@@ -1,7 +1,6 @@
 import { Link, useParams } from '@tanstack/react-router'
 import { cn } from '@thom/libs/cn'
 import { Tag } from '@thom/folio-ui/components/issue/tag'
-import { StaggerItem } from '@thom/folio-ui/components/motion/stagger'
 import { Flash } from '@thom/folio-ui/components/motion/flash'
 import { MarkdownPreview } from '@thom/folio-ui/components/markdown/preview'
 import { EmptyState } from '@thom/folio-ui/components/empty-state'
@@ -85,10 +84,10 @@ const Plans = () => {
 					<section key={target ? `${target.kind}:${target.id}` : 'none'} className='space-y-2'>
 						{(target !== undefined || groups.length > 1) && <GroupHeader target={target} slug={slug} />}
 						<ul className='border-border divide-border divide-y border'>
-							{items.map((plan, index) => (
-								<StaggerItem key={plan.id} index={index} as='li'>
+							{items.map(plan => (
+								<li key={plan.id}>
 									<Row plan={plan} project={slug} />
-								</StaggerItem>
+								</li>
 							))}
 						</ul>
 					</section>

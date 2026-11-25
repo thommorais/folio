@@ -1,7 +1,6 @@
 import { createFileRoute, Link, redirect, useParams } from '@tanstack/react-router'
 import { Badge } from '@thom/folio-ui/components/ui/badge'
 import { Card } from '@journ/bloom/card'
-import { StaggerItem } from '@thom/folio-ui/components/motion/stagger'
 import { useDomain } from '@thom/folio-ui/app/use-domain'
 import { RecordGone } from '@thom/folio-ui/components/record/record-gone'
 import { EmptyState } from '@thom/folio-ui/components/empty-state'
@@ -51,23 +50,21 @@ const DomainPage = () => {
 
 			{state.status === Status.Ready && state.projects.length > 0 && (
 				<div className='grid gap-4 sm:grid-cols-2'>
-					{state.projects.map((project, index) => (
-						<StaggerItem key={project.id} index={index}>
-							<Link to='/$client/$domain/$slug' params={{ client, domain: slug, slug: project.slug }} className='block'>
-								<Card.Root className='hover:bg-accent/40 gap-1.5 transition-colors'>
-									<div className='flex items-start justify-between gap-4'>
-										<Card.Title className='mb-2 leading-none'>{project.name}</Card.Title>
-										{project.archived && <Badge color='muted'>Archived</Badge>}
-									</div>
+					{state.projects.map(project => (
+						<Link key={project.id} to='/$client/$domain/$slug' params={{ client, domain: slug, slug: project.slug }} className='block'>
+							<Card.Root className='hover:bg-accent/40 gap-1.5 transition-colors'>
+								<div className='flex items-start justify-between gap-4'>
+									<Card.Title className='mb-2 leading-none'>{project.name}</Card.Title>
+									{project.archived && <Badge color='muted'>Archived</Badge>}
+								</div>
 
-									<Card.Description>{project.descr || 'No description.'}</Card.Description>
+								<Card.Description>{project.descr || 'No description.'}</Card.Description>
 
-									<div className='text-dimmer flex items-center gap-2 pt-2 text-xs'>
-										<span>{project.slug}</span>
-									</div>
-								</Card.Root>
-							</Link>
-						</StaggerItem>
+								<div className='text-dimmer flex items-center gap-2 pt-2 text-xs'>
+									<span>{project.slug}</span>
+								</div>
+							</Card.Root>
+						</Link>
 					))}
 				</div>
 			)}

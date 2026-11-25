@@ -3,7 +3,6 @@ import { checkCounts, runOutcome, runTitle, runWhere } from '@thom/folio-domain/
 import { Status } from '@thom/folio-domain/lib/async-status'
 import { useRuns } from '@thom/folio-ui/app/use-runs'
 import { EmptyState } from '@thom/folio-ui/components/empty-state'
-import { StaggerItem } from '@thom/folio-ui/components/motion/stagger'
 import { Heading } from '@thom/folio-ui/components/ui/heading'
 import { RunBadge } from './run-badges'
 
@@ -23,8 +22,8 @@ const ChecksList = () => {
 
 		return (
 			<div className='border-border divide-border divide-y border'>
-				{state.runs.map((run, index) => (
-					<StaggerItem key={run.id} index={index}>
+				{state.runs.map(run => (
+					<div key={run.id}>
 						<Link
 							to='/checks/$run'
 							params={{ run: run.id }}
@@ -41,7 +40,7 @@ const ChecksList = () => {
 								<span>{checkCounts(run)}</span>
 							</span>
 						</Link>
-					</StaggerItem>
+					</div>
 				))}
 			</div>
 		)

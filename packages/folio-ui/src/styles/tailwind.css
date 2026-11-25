@@ -161,65 +161,31 @@
 	}
 }
 
-@keyframes dialog-overlay-show {
-	from {
-		opacity: 0;
-	}
-	to {
-		opacity: 1;
-	}
-}
-
-@keyframes dialog-overlay-hide {
-	from {
-		opacity: 1;
-	}
-	to {
-		opacity: 0;
-	}
-}
-
-@keyframes dialog-content-show {
-	from {
-		opacity: 0;
-		translate: -50% -45%;
-		scale: 1.05
-	}
-	to {
-		opacity: 1;
-		translate: -50% -50%;
-		scale: 1
-	}
-}
-
-@keyframes dialog-content-hide {
-	from {
-		opacity: 1;
-		translate: -50% -50%;
-			scale: 1
-	}
-	to {
-		opacity: 0;
-		translate: -50% -55%;
-		scale: 1.05
-	}
-}
-
 /* Indeterminate progress bar under the search input while a query is in flight. */
 @keyframes slide-effect {
 	0% {
-		left: 0%;
+		transform: translateX(0);
 	}
 	50% {
-		left: calc(100% - 80px);
+		transform: translateX(calc(100% - 80px));
 	}
 	100% {
-		left: 0%;
+		transform: translateX(0);
+	}
+}
+
+@keyframes delayed-show {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
 	}
 }
 
 @theme {
 	--animate-slide-effect: slide-effect 1.3s ease-in-out infinite;
+	--animate-delayed-show: delayed-show 0s linear 1s both;
 }
 
 .global-search-list {
@@ -246,44 +212,6 @@
 .shiki-host pre.shiki {
 	margin: 0;
 	padding: calc(var(--spacing) * 4);
-}
-
-/* The sheet slides in from its edge; Radix drives the state, so the panel needs
-   the matching keyframes rather than the tailwindcss-animate utilities. */
-@keyframes sheet-in-right {
-	from {
-		transform: translateX(100%);
-	}
-	to {
-		transform: translateX(0);
-	}
-}
-
-@keyframes sheet-out-right {
-	from {
-		transform: translateX(0);
-	}
-	to {
-		transform: translateX(100%);
-	}
-}
-
-@keyframes sheet-in-left {
-	from {
-		transform: translateX(-100%);
-	}
-	to {
-		transform: translateX(0);
-	}
-}
-
-@keyframes sheet-out-left {
-	from {
-		transform: translateX(0);
-	}
-	to {
-		transform: translateX(-100%);
-	}
 }
 
 @media (prefers-reduced-motion: reduce) {

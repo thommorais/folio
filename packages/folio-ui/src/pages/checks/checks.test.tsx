@@ -18,10 +18,6 @@ import { CheckRun } from './run'
 
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }))
 vi.mock('@journ/bloom/toast', () => ({ Toast: { show: toast } }))
-vi.mock('@thom/folio-ui/components/motion/stagger', () => ({
-	StaggerItem: ({ children }: { readonly children: React.ReactNode }) => <>{children}</>,
-}))
-
 afterEach(() => {
 	cleanup()
 	vi.clearAllMocks()
