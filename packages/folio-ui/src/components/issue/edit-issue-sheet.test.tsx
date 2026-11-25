@@ -82,13 +82,18 @@ describe('EditIssueSheet', () => {
 		expect(update).toHaveBeenCalledWith('i1', expect.objectContaining({ size: null }))
 	})
 
-	it('keeps Save disabled while the title is blank', async () => {
-		open(vi.fn())
+	it('asks for a title when Save is pressed with a blank one', async () => {
+		const update = vi.fn()
+		open(update)
 		const user = userEvent.setup()
 
 		await user.clear(field('Title'))
+		await user.click(screen.getByRole('button', { name: 'Save' }))
 
-		expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true)
+		expect(screen.getByText('Add a title.')).toBeDefined()
+		expect(field('Title').getAttribute('aria-invalid')).toBe('true')
+		expect(document.activeElement).toBe(field('Title'))
+		expect(update).not.toHaveBeenCalled()
 	})
 
 	it('shows the error and stays open when the save fails', async () => {

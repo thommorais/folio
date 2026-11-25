@@ -36,11 +36,31 @@ describe('ReviseForm', () => {
 		expect(screen.getByRole('button', { name: 'Save as version 2' })).toBeTruthy()
 	})
 
-	it('keeps Save off without a title', async () => {
-		open(vi.fn())
-		await userEvent.setup().clear(screen.getByLabelText('Title'))
+	it('asks for a title instead of saving without one', async () => {
+		const revise = vi.fn()
+		open(revise)
+		const user = userEvent.setup()
 
-		expect((screen.getByRole('button', { name: 'Save as version 2' }) as HTMLButtonElement).disabled).toBe(true)
+		await user.clear(screen.getByLabelText('Title'))
+		await user.click(screen.getByRole('button', { name: 'Save as version 2' }))
+
+		expect(screen.getByText('Add a title.')).toBeTruthy()
+		expect(document.activeElement).toBe(screen.getByLabelText('Title'))
+		expect(revise).not.toHaveBeenCalled()
+	})
+
+	it('asks for the outcome when no option is chosen', async () => {
+		const revise = vi.fn()
+		open(revise)
+		const user = userEvent.setup()
+
+		await user.selectOptions(screen.getByLabelText('Chosen option'), '')
+		await user.clear(screen.getByLabelText('Outcome'))
+		await user.click(screen.getByRole('button', { name: 'Save as version 2' }))
+
+		expect(screen.getByText('Write the outcome.')).toBeTruthy()
+		expect(document.activeElement).toBe(screen.getByLabelText('Outcome'))
+		expect(revise).not.toHaveBeenCalled()
 	})
 
 	it('saves a written outcome when no option is chosen, then closes', async () => {

@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from '@thom/folio-ui/components/ui/button'
 import { Input } from '@journ/bloom/input'
 import { Sheet } from '@thom/folio-ui/components/ui/sheet'
 import { Toast } from '@journ/bloom/toast'
 import { useUpdateIssue } from '@thom/folio-ui/app/use-update-issue'
-import { controlClasses, FieldLabel, Hint } from '@thom/folio-ui/components/issue/form-fields'
+import { controlClasses, FieldError, FieldLabel, Hint } from '@thom/folio-ui/components/issue/form-fields'
 import { PRIORITIES, SIZES, isSize, type Issue, type Priority } from '@thom/folio-domain/core/domain/issue'
 
 type FormProps = {
@@ -19,11 +19,17 @@ const EditIssueForm = ({ issue, onSaved }: FormProps) => {
 	const [priority, setPriority] = useState<Priority>(issue.priority)
 	const [size, setSize] = useState(issue.size === undefined ? '' : String(issue.size))
 	const [error, setError] = useState<string>()
+	const [missingTitle, setMissingTitle] = useState(false)
+	const titleField = useRef<HTMLInputElement>(null)
 	const [saving, setSaving] = useState(false)
 
 	const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
 		event.preventDefault()
-		if (title.trim() === '') return
+		if (title.trim() === '') {
+			setMissingTitle(true)
+			titleField.current?.focus()
+			return
+		}
 
 		const points = Number(size)
 
@@ -47,7 +53,7 @@ const EditIssueForm = ({ issue, onSaved }: FormProps) => {
 	}
 
 	return (
-		<form onSubmit={onSubmit} className='flex h-full flex-col gap-8'>
+		<form onSubmit={onSubmit} noValidate className='flex h-full flex-col gap-8'>
 			<Sheet.Header>
 				<h2 className='font-serif text-lg'>Edit ticket</h2>
 			</Sheet.Header>
@@ -56,15 +62,21 @@ const EditIssueForm = ({ issue, onSaved }: FormProps) => {
 				<div className='space-y-2'>
 					<FieldLabel htmlFor='issue-title'>Title</FieldLabel>
 					<Input
+						ref={titleField}
 						id='issue-title'
 						type='text'
 						value={title}
-						onChange={event => setTitle(event.target.value)}
+						onChange={event => {
+							setTitle(event.target.value)
+							setMissingTitle(false)
+						}}
 						autoComplete='off'
 						autoFocus
 						required
-						aria-invalid={error ? true : undefined}
+						aria-invalid={missingTitle || error ? true : undefined}
+						aria-describedby={missingTitle ? 'issue-title-error' : undefined}
 					/>
+					{missingTitle && <FieldError id='issue-title-error'>Add a title.</FieldError>}
 					<Hint>The slug stays {issue.slug}.</Hint>
 				</div>
 
@@ -118,7 +130,7 @@ const EditIssueForm = ({ issue, onSaved }: FormProps) => {
 				{error && <p className='text-destructive text-sm'>{error}</p>}
 			</div>
 
-			<Button type='submit' className='w-full' pending={saving} disabled={title.trim() === ''}>
+			<Button type='submit' className='w-full' pending={saving}>
 				Save
 			</Button>
 		</form>

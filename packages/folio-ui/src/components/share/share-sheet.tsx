@@ -1,9 +1,10 @@
 import { Check, Copy, Link2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@thom/folio-ui/components/ui/button'
 import { Input } from '@journ/bloom/input'
 import { Sheet } from '@thom/folio-ui/components/ui/sheet'
 import { Toast } from '@journ/bloom/toast'
+import { FieldError } from '@thom/folio-ui/components/issue/form-fields'
 import { useShareLinks } from '@thom/folio-ui/app/use-share-links'
 import {
 	SHARE_LABEL_MAX,
@@ -111,13 +112,19 @@ const SharePanel = ({ target }: { readonly target: ShareTarget }) => {
 	const [label, setLabel] = useState('')
 	const [error, setError] = useState<string>()
 	const [creating, setCreating] = useState(false)
+	const [missingLabel, setMissingLabel] = useState(false)
+	const labelField = useRef<HTMLInputElement>(null)
 
 	const what =
 		target.kind === SHARE_KIND.ISSUE ? 'ticket, with its tickets, plans, docs and journal,' : 'plan and its tickets'
 
 	const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
 		event.preventDefault()
-		if (label.trim() === '') return
+		if (label.trim() === '') {
+			setMissingLabel(true)
+			labelField.current?.focus()
+			return
+		}
 
 		setCreating(true)
 		setError(undefined)
@@ -143,20 +150,29 @@ const SharePanel = ({ target }: { readonly target: ShareTarget }) => {
 				</p>
 			</Sheet.Header>
 
-			<form onSubmit={onSubmit} className='flex gap-2'>
-				<Input
-					type='text'
-					name='label'
-					value={label}
-					onChange={event => setLabel(event.target.value)}
-					placeholder='Who is this link for?'
-					maxLength={SHARE_LABEL_MAX}
-					required
-					aria-invalid={error ? true : undefined}
-				/>
-				<Button type='submit' pending={creating} disabled={label.trim() === ''} className='shrink-0'>
-					Create link
-				</Button>
+			<form onSubmit={onSubmit} noValidate className='space-y-2'>
+				<div className='flex gap-2'>
+					<Input
+						ref={labelField}
+						type='text'
+						name='label'
+						value={label}
+						onChange={event => {
+							setLabel(event.target.value)
+							setMissingLabel(false)
+						}}
+						placeholder='Who is this link for?'
+						aria-label='Who is this link for?'
+						maxLength={SHARE_LABEL_MAX}
+						required
+						aria-invalid={missingLabel || error ? true : undefined}
+						aria-describedby={missingLabel ? 'share-label-error' : undefined}
+					/>
+					<Button type='submit' pending={creating} className='shrink-0'>
+						Create link
+					</Button>
+				</div>
+				{missingLabel && <FieldError id='share-label-error'>Name who the link is for.</FieldError>}
 			</form>
 
 			{error && <p className='text-destructive text-sm'>{error}</p>}

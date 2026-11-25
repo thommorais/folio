@@ -9,4 +9,10 @@ const FieldLabel = ({ htmlFor, children }: { readonly htmlFor: string; readonly 
 
 const Hint = ({ children }: { readonly children: React.ReactNode }) => <p className='text-dim text-xs'>{children}</p>
 
-export { controlClasses, FieldLabel, Hint }
+const FieldError = ({ id, children }: { readonly id: string; readonly children: React.ReactNode }) => (
+	<p id={id} className='text-destructive text-xs'>
+		{children}
+	</p>
+)
+
+export { controlClasses, FieldError, FieldLabel, Hint }

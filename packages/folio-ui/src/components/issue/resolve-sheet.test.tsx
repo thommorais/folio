@@ -28,11 +28,41 @@ const open = (resolve: ReturnType<typeof vi.fn>) => {
 }
 
 describe('ResolveSheet', () => {
-	it('keeps both actions off until there is an answer', () => {
-		open(vi.fn())
+	it('asks for an answer before resolving', async () => {
+		const resolve = vi.fn()
+		open(resolve)
+		const user = userEvent.setup()
 
-		expect((screen.getByRole('button', { name: 'Resolve' }) as HTMLButtonElement).disabled).toBe(true)
-		expect((screen.getByRole('button', { name: 'Rule out of scope' }) as HTMLButtonElement).disabled).toBe(true)
+		await user.click(screen.getByRole('button', { name: 'Resolve' }))
+
+		expect(screen.getByText('Write the answer first.')).toBeDefined()
+		expect(document.activeElement).toBe(screen.getByLabelText('Answer'))
+		expect(resolve).not.toHaveBeenCalled()
+	})
+
+	it('asks for an answer before ruling out', async () => {
+		const resolve = vi.fn()
+		open(resolve)
+		const user = userEvent.setup()
+
+		await user.click(screen.getByRole('button', { name: 'Rule out of scope' }))
+
+		expect(screen.getByText('Write the answer first.')).toBeDefined()
+		expect(screen.queryByText('Cancel this ticket? It cannot be reopened.')).toBeNull()
+		expect(resolve).not.toHaveBeenCalled()
+	})
+
+	it('goes back from the rule-out confirmation on Keep', async () => {
+		const resolve = vi.fn()
+		open(resolve)
+		const user = userEvent.setup()
+
+		await user.type(screen.getByLabelText('Answer'), 'No map needs it.')
+		await user.click(screen.getByRole('button', { name: 'Rule out of scope' }))
+		await user.click(screen.getByRole('button', { name: 'Keep' }))
+
+		expect(screen.getByRole('button', { name: 'Rule out of scope' })).toBeDefined()
+		expect(resolve).not.toHaveBeenCalled()
 	})
 
 	it('resolves with the trimmed answer and the reasoning, then closes', async () => {
@@ -60,6 +90,12 @@ describe('ResolveSheet', () => {
 
 		await user.type(screen.getByLabelText('Answer'), 'No map needs it.')
 		await user.click(screen.getByRole('button', { name: 'Rule out of scope' }))
+
+		expect(screen.getByText('Cancel this ticket? It cannot be reopened.')).toBeDefined()
+		expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep' }))
+		expect(resolve).not.toHaveBeenCalled()
+
+		await user.click(screen.getByRole('button', { name: 'Rule out' }))
 
 		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
 		expect(resolve).toHaveBeenCalledWith('p1', 'i1', { answer: 'No map needs it.', detail: '', status: 'cancelled' })

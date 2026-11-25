@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from '@thom/folio-ui/components/ui/button'
 import { Input } from '@journ/bloom/input'
 import { Sheet } from '@thom/folio-ui/components/ui/sheet'
 import { Toast } from '@journ/bloom/toast'
 import { useResolveIssue } from '@thom/folio-ui/app/use-resolve-issue'
-import { controlClasses, FieldLabel, Hint } from '@thom/folio-ui/components/issue/form-fields'
+import { controlClasses, FieldError, FieldLabel, Hint } from '@thom/folio-ui/components/issue/form-fields'
+import { focusOnMount } from '@thom/folio-ui/components/ui/focus-on-mount'
 import type { Issue } from '@thom/folio-domain/core/domain/issue'
 import type { ResolveIssueInput } from '@thom/folio-domain/core/ports/issues'
 
@@ -18,15 +19,27 @@ const ResolveForm = ({ issue, onResolved }: FormProps) => {
 	const [answer, setAnswer] = useState('')
 	const [detail, setDetail] = useState('')
 	const [error, setError] = useState<string>()
+	const [missingAnswer, setMissingAnswer] = useState(false)
+	const [confirming, setConfirming] = useState(false)
 	const [saving, setSaving] = useState<ResolveIssueInput['status']>()
+	const answerField = useRef<HTMLInputElement>(null)
+
+	const hasAnswer = () => {
+		if (answer.trim() !== '') return true
+
+		setMissingAnswer(true)
+		answerField.current?.focus()
+		return false
+	}
 
 	const submit = async (status: ResolveIssueInput['status']) => {
-		if (answer.trim() === '') return
+		if (!hasAnswer()) return
 
 		setSaving(status)
 		setError(undefined)
 		const result = await resolveIssue(issue.projectId, issue.id, { answer: answer.trim(), detail, status })
 		setSaving(undefined)
+		setConfirming(false)
 
 		if (!result.success) {
 			setError(result.error.message)
@@ -39,6 +52,7 @@ const ResolveForm = ({ issue, onResolved }: FormProps) => {
 
 	return (
 		<form
+			noValidate
 			onSubmit={event => {
 				event.preventDefault()
 				void submit('done')
@@ -53,15 +67,21 @@ const ResolveForm = ({ issue, onResolved }: FormProps) => {
 				<div className='space-y-2'>
 					<FieldLabel htmlFor='resolve-answer'>Answer</FieldLabel>
 					<Input
+						ref={answerField}
 						id='resolve-answer'
 						type='text'
 						value={answer}
-						onChange={event => setAnswer(event.target.value)}
+						onChange={event => {
+							setAnswer(event.target.value)
+							setMissingAnswer(false)
+						}}
 						autoComplete='off'
 						autoFocus
 						required
-						aria-invalid={error ? true : undefined}
+						aria-invalid={missingAnswer || error ? true : undefined}
+						aria-describedby={missingAnswer ? 'resolve-answer-error' : undefined}
 					/>
+					{missingAnswer && <FieldError id='resolve-answer-error'>Write the answer first.</FieldError>}
 					<Hint>One line. A map lists it next to the ticket title.</Hint>
 				</div>
 
@@ -80,27 +100,50 @@ const ResolveForm = ({ issue, onResolved }: FormProps) => {
 				{error && <p className='text-destructive text-sm'>{error}</p>}
 			</div>
 
-			<div className='space-y-2'>
-				<Button
-					type='submit'
-					className='w-full'
-					pending={saving === 'done'}
-					disabled={answer.trim() === '' || saving !== undefined}
-				>
-					Resolve
-				</Button>
-				<Button
-					type='button'
-					tone='ghost'
-					className='w-full'
-					pending={saving === 'cancelled'}
-					disabled={answer.trim() === '' || saving !== undefined}
-					onClick={() => void submit('cancelled')}
-				>
-					Rule out of scope
-				</Button>
-				<Hint>Ruling out cancels the ticket, and the answer says why. A cancelled ticket cannot be reopened.</Hint>
-			</div>
+			{confirming ? (
+				<div className='space-y-2'>
+					<p className='text-sm'>Cancel this ticket? It cannot be reopened.</p>
+					<div className='flex gap-2'>
+						<Button
+							ref={focusOnMount}
+							type='button'
+							tone='outline'
+							className='flex-1'
+							disabled={saving !== undefined}
+							onClick={() => setConfirming(false)}
+						>
+							Keep
+						</Button>
+						<Button
+							type='button'
+							tone='coral'
+							className='flex-1'
+							pending={saving === 'cancelled'}
+							onClick={() => void submit('cancelled')}
+						>
+							Rule out
+						</Button>
+					</div>
+				</div>
+			) : (
+				<div className='space-y-2'>
+					<Button type='submit' className='w-full' pending={saving === 'done'} disabled={saving !== undefined}>
+						Resolve
+					</Button>
+					<Button
+						type='button'
+						tone='ghost'
+						className='w-full'
+						disabled={saving !== undefined}
+						onClick={() => {
+							if (hasAnswer()) setConfirming(true)
+						}}
+					>
+						Rule out of scope
+					</Button>
+					<Hint>Ruling out cancels the ticket, and the answer says why. A cancelled ticket cannot be reopened.</Hint>
+				</div>
+			)}
 		</form>
 	)
 }

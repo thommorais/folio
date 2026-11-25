@@ -1,8 +1,8 @@
 import { Input } from '@journ/bloom/input'
 import { Toast } from '@journ/bloom/toast'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useContainer } from '@thom/folio-ui/app/container'
-import { controlClasses, FieldLabel, Hint } from '@thom/folio-ui/components/issue/form-fields'
+import { controlClasses, FieldError, FieldLabel, Hint } from '@thom/folio-ui/components/issue/form-fields'
 import { Button } from '@thom/folio-ui/components/ui/button'
 import {
 	applyDecisionForm,
@@ -45,11 +45,29 @@ const ReviseForm = ({ decision, project, onDone }: FormProps) => {
 	const [form, setForm] = useState<DecisionForm>(() => decisionForm(decision.content))
 	const [error, setError] = useState<string>()
 	const [saving, setSaving] = useState(false)
+	const [missing, setMissing] = useState<'title' | 'outcome'>()
+	const titleField = useRef<HTMLInputElement>(null)
+	const outcomeField = useRef<HTMLInputElement>(null)
 	const { options } = decision.content
-	const change = (field: keyof DecisionForm, value: string) => setForm(current => ({ ...current, [field]: value }))
+	const change = (field: keyof DecisionForm, value: string) => {
+		setForm(current => ({ ...current, [field]: value }))
+		if (field === missing) setMissing(undefined)
+	}
 	const area = { form, onChange: change }
 
 	const submit = async () => {
+		if (form.title.trim() === '') {
+			setMissing('title')
+			titleField.current?.focus()
+			return
+		}
+
+		if (form.chosen === '' && form.outcome.trim() === '') {
+			setMissing('outcome')
+			outcomeField.current?.focus()
+			return
+		}
+
 		setSaving(true)
 		setError(undefined)
 		const result = await decisions.revise(project, decision.number, applyDecisionForm(decision.content, form))
@@ -62,10 +80,9 @@ const ReviseForm = ({ decision, project, onDone }: FormProps) => {
 		onDone()
 	}
 
-	const incomplete = form.title.trim() === '' || (form.chosen === '' && form.outcome.trim() === '')
-
 	return (
 		<form
+			noValidate
 			onSubmit={event => {
 				event.preventDefault()
 				void submit()
@@ -81,13 +98,17 @@ const ReviseForm = ({ decision, project, onDone }: FormProps) => {
 				<div className='space-y-2'>
 					<FieldLabel htmlFor='decision-title'>Title</FieldLabel>
 					<Input
+						ref={titleField}
 						id='decision-title'
 						type='text'
 						value={form.title}
 						onChange={event => change('title', event.target.value)}
 						autoComplete='off'
 						required
+						aria-invalid={missing === 'title' ? true : undefined}
+						aria-describedby={missing === 'title' ? 'decision-title-error' : undefined}
 					/>
+					{missing === 'title' && <FieldError id='decision-title-error'>Add a title.</FieldError>}
 				</div>
 
 				<TextArea id='context' label='Context and problem statement' hint='Markdown.' rows={6} {...area} />
@@ -117,13 +138,17 @@ const ReviseForm = ({ decision, project, onDone }: FormProps) => {
 					<div className='space-y-2'>
 						<FieldLabel htmlFor='decision-outcome'>Outcome</FieldLabel>
 						<Input
+							ref={outcomeField}
 							id='decision-outcome'
 							type='text'
 							value={form.outcome}
 							onChange={event => change('outcome', event.target.value)}
 							autoComplete='off'
 							required
+							aria-invalid={missing === 'outcome' ? true : undefined}
+							aria-describedby={missing === 'outcome' ? 'decision-outcome-error' : undefined}
 						/>
+						{missing === 'outcome' && <FieldError id='decision-outcome-error'>Write the outcome.</FieldError>}
 					</div>
 				)}
 
@@ -146,7 +171,7 @@ const ReviseForm = ({ decision, project, onDone }: FormProps) => {
 					<Button type='button' tone='outline' className='flex-1' disabled={saving} onClick={onDone}>
 						Cancel
 					</Button>
-					<Button type='submit' className='flex-1' pending={saving} disabled={incomplete || saving}>
+					<Button type='submit' className='flex-1' pending={saving} disabled={saving}>
 						Save as version {decision.version + 1}
 					</Button>
 				</div>

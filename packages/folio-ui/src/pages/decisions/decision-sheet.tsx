@@ -8,6 +8,7 @@ import { LoadError } from '@thom/folio-ui/components/load-error'
 import { Markdown } from '@thom/folio-ui/components/markdown'
 import { Button } from '@thom/folio-ui/components/ui/button'
 import { Sheet } from '@thom/folio-ui/components/ui/sheet'
+import { focusOnMount } from '@thom/folio-ui/components/ui/focus-on-mount'
 import { useScope } from '@thom/folio-ui/routing/use-scope'
 import {
 	canReviseDecision,
@@ -78,7 +79,8 @@ const DecisionView = ({ decision, project, slug, refOf, nameOf, ticketSlugOf, ac
 	const { decisions } = useContainer()
 	const { client, domain } = useScope()
 	const user = useCurrentUser()
-	const [busy, setBusy] = useState(false)
+	const [running, setRunning] = useState<DecisionAction>()
+	const [confirming, setConfirming] = useState<DecisionAction>()
 	const [error, setError] = useState<string>()
 	const { content } = decision
 	const actions = decisionActions(decision, user?.id)
@@ -86,11 +88,17 @@ const DecisionView = ({ decision, project, slug, refOf, nameOf, ticketSlugOf, ac
 	const ticket = ticketSlugOf(decision.issueId)
 
 	const run = async (status: DecisionAction) => {
-		setBusy(true)
+		setRunning(status)
 		setError(undefined)
 		const result = await decisions.setStatus(project, decision.number, status)
-		setBusy(false)
+		setRunning(undefined)
+		setConfirming(undefined)
 		if (!result.success) setError(result.error.message)
+	}
+
+	const press = (action: DecisionAction) => {
+		if (action === DECISION_STATUS.ACCEPTED) void run(action)
+		else setConfirming(action)
 	}
 
 	const decisionLink = (target: Decision | undefined) =>
@@ -116,15 +124,37 @@ const DecisionView = ({ decision, project, slug, refOf, nameOf, ticketSlugOf, ac
 						<DecisionStatusBadge status={decision.status} />
 					</div>
 					<h2 className='font-serif text-2xl leading-tight'>{content.title}</h2>
-					{(actions.length > 0 || revisable) && (
+					{confirming !== undefined && (
+						<div className='space-y-2'>
+							<p className='text-sm'>
+								{ACTION_LABELS[confirming]} {decision.ref}? It cannot be undone.
+							</p>
+							<div className='grid grid-cols-2 gap-2'>
+								<Button
+									ref={focusOnMount}
+									size='sm'
+									tone='outline'
+									disabled={running !== undefined}
+									onClick={() => setConfirming(undefined)}
+								>
+									Keep
+								</Button>
+								<Button size='sm' tone='coral' pending={running === confirming} onClick={() => void run(confirming)}>
+									{ACTION_LABELS[confirming]}
+								</Button>
+							</div>
+						</div>
+					)}
+					{confirming === undefined && (actions.length > 0 || revisable) && (
 						<div className='grid auto-cols-fr grid-flow-col gap-2'>
 							{actions.map(action => (
 								<Button
 									key={action}
 									size='sm'
-									disabled={busy}
+									pending={running === action}
+									disabled={running !== undefined && running !== action}
 									{...(action === DECISION_STATUS.ACCEPTED ? {} : { tone: 'outline' as const })}
-									onClick={() => void run(action)}
+									onClick={() => press(action)}
 								>
 									{ACTION_LABELS[action]}
 								</Button>

@@ -212,6 +212,31 @@ describe('Decisions', () => {
 		expect(setStatus).toHaveBeenCalledWith(REF, 2, DECISION_STATUS.ACCEPTED)
 	})
 
+	it('asks before rejecting, then rejects', async () => {
+		const { setStatus } = setup('/acme/web/folio/decisions/2')
+		const user = userEvent.setup()
+
+		await user.click(await screen.findByRole('button', { name: 'Reject' }))
+
+		expect(screen.getByText('Reject ADR-0002? It cannot be undone.')).toBeTruthy()
+		expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep' }))
+		expect(setStatus).not.toHaveBeenCalled()
+
+		await user.click(screen.getByRole('button', { name: 'Reject' }))
+		expect(setStatus).toHaveBeenCalledWith(REF, 2, DECISION_STATUS.REJECTED)
+	})
+
+	it('keeps the decision on Keep', async () => {
+		const { setStatus } = setup('/acme/web/folio/decisions/2')
+		const user = userEvent.setup()
+
+		await user.click(await screen.findByRole('button', { name: 'Reject' }))
+		await user.click(screen.getByRole('button', { name: 'Keep' }))
+
+		expect(screen.getByRole('button', { name: 'Accept' })).toBeTruthy()
+		expect(setStatus).not.toHaveBeenCalled()
+	})
+
 	it('shows another member only Revise', async () => {
 		setup('/acme/web/folio/decisions/2', 'u2')
 

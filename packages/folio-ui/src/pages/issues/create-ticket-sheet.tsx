@@ -1,11 +1,11 @@
 import { Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from '@thom/folio-ui/components/ui/button'
 import { Input } from '@journ/bloom/input'
 import { Sheet } from '@thom/folio-ui/components/ui/sheet'
 import { Toast } from '@journ/bloom/toast'
 import { useCreateIssue } from '@thom/folio-ui/app/use-create-issue'
-import { controlClasses, FieldLabel, Hint } from '@thom/folio-ui/components/issue/form-fields'
+import { controlClasses, FieldError, FieldLabel, Hint } from '@thom/folio-ui/components/issue/form-fields'
 import { useProjectRef } from '@thom/folio-ui/routing/use-project-ref'
 import { ISSUE_KIND, PRIORITIES, PRIORITY, SIZES, isSize, type Priority } from '@thom/folio-domain/core/domain/issue'
 
@@ -17,11 +17,17 @@ const CreateTicketForm = ({ project, onCreated }: { readonly project: string; re
 	const [priority, setPriority] = useState<Priority>(PRIORITY.MEDIUM)
 	const [size, setSize] = useState('')
 	const [error, setError] = useState<string>()
+	const [missingTitle, setMissingTitle] = useState(false)
+	const titleField = useRef<HTMLInputElement>(null)
 	const [creating, setCreating] = useState(false)
 
 	const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
 		event.preventDefault()
-		if (title.trim() === '') return
+		if (title.trim() === '') {
+			setMissingTitle(true)
+			titleField.current?.focus()
+			return
+		}
 
 		const points = Number(size)
 
@@ -46,7 +52,7 @@ const CreateTicketForm = ({ project, onCreated }: { readonly project: string; re
 	}
 
 	return (
-		<form onSubmit={onSubmit} className='flex h-full flex-col gap-8'>
+		<form onSubmit={onSubmit} noValidate className='flex h-full flex-col gap-8'>
 			<Sheet.Header>
 				<h2 className='font-serif text-lg'>Create ticket</h2>
 			</Sheet.Header>
@@ -55,16 +61,22 @@ const CreateTicketForm = ({ project, onCreated }: { readonly project: string; re
 				<div className='space-y-2'>
 					<FieldLabel htmlFor='ticket-title'>Title</FieldLabel>
 					<Input
+						ref={titleField}
 						id='ticket-title'
 						type='text'
 						value={title}
-						onChange={event => setTitle(event.target.value)}
+						onChange={event => {
+							setTitle(event.target.value)
+							setMissingTitle(false)
+						}}
 						placeholder='What needs doing?'
 						autoComplete='off'
 						autoFocus
 						required
-						aria-invalid={error ? true : undefined}
+						aria-invalid={missingTitle || error ? true : undefined}
+						aria-describedby={missingTitle ? 'ticket-title-error' : undefined}
 					/>
+					{missingTitle && <FieldError id='ticket-title-error'>Add a title.</FieldError>}
 					<Hint>The slug is derived from it.</Hint>
 				</div>
 
@@ -118,7 +130,7 @@ const CreateTicketForm = ({ project, onCreated }: { readonly project: string; re
 				{error && <p className='text-destructive text-sm'>{error}</p>}
 			</div>
 
-			<Button type='submit' className='w-full' pending={creating} disabled={title.trim() === ''}>
+			<Button type='submit' className='w-full' pending={creating}>
 				Create
 			</Button>
 		</form>
