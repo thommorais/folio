@@ -2,12 +2,14 @@ package main
 
 import (
 	"log"
+	"os"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"folio/desktop"
 	events "folio/verify-events"
 
+	"folio/desktop/internal/adapters/assets"
 	"folio/desktop/internal/adapters/bridge"
 	"folio/desktop/internal/adapters/socket"
 	"folio/desktop/internal/app"
@@ -21,6 +23,11 @@ func main() {
 		runs = app.NewRunsService(socket.New(path))
 	}
 
+	frontend := desktop.Frontend()
+	handler := application.AssetFileServerFS(frontend)
+	if os.Getenv("FRONTEND_DEVSERVER_URL") == "" {
+		handler = assets.SPA(frontend, handler)
+	}
 	var folio *application.App
 	checks := bridge.NewRuns(runs, unavailable, func(run bridge.Run) { folio.Event.Emit(bridge.RunChanged, run) })
 
@@ -28,7 +35,7 @@ func main() {
 		Name:     "folio",
 		Icon:     desktop.Icon,
 		Services: []application.Service{application.NewService(checks)},
-		Assets:   application.AssetOptions{Handler: application.AssetFileServerFS(desktop.Frontend())},
+		Assets:   application.AssetOptions{Handler: handler},
 		Mac:      application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 	})
 
