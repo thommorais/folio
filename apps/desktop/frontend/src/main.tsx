@@ -16,7 +16,7 @@ const runs = createRunsAdapter({
 	on: listener => Events.On(RunsChanged, event => listener(event.data)),
 })
 
-const router = createFolioRouter({ ...createContainer(), runs })
+const router = createFolioRouter({ ...createContainer(), runs, historyControls: true })
 
 const rootElement = document.getElementById('root')
 if (!rootElement) {

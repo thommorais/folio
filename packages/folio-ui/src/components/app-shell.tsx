@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { ConnectionStatus } from './connection-status'
+import { HistoryNav } from './history/history-nav'
 import { Logo } from './logo'
 import { OpenSearchButton } from './search/open-search-button'
 import { SearchModal } from './search/search-modal'
@@ -11,7 +12,7 @@ import { useRunNotices } from '@thom/folio-ui/app/use-runs'
 // Knowledge sits in the header rather than under a project, because it belongs
 // to none: there is no breadcrumb that would ever lead to it.
 const Header = () => {
-	const { runs } = useContainer()
+	const { runs, historyControls } = useContainer()
 
 	return (
 		<header className='border-border group flex h-[70px] items-center justify-between border-b px-4 md:px-6'>
@@ -23,6 +24,7 @@ const Header = () => {
 				>
 					<Logo className='size-5' />
 				</Link>
+				{historyControls && <HistoryNav />}
 				<OpenSearchButton />
 			</div>
 

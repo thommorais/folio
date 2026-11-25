@@ -65,6 +65,7 @@ type Container = {
 	readonly domains: DomainsPort
 	readonly entries: EntriesPort
 	readonly feedback: FeedbackPort
+	readonly historyControls?: boolean
 	readonly interviewSession: InterviewSessionPort
 	readonly interviews: InterviewsPort
 	readonly issues: IssuesPort
