@@ -1,6 +1,7 @@
 import { Archive, ArchiveRestore, Link2, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@thom/folio-ui/components/ui/button'
+import { focusOnMount } from '@thom/folio-ui/components/ui/focus-on-mount'
 import { DropdownMenu } from '@journ/bloom/dropdown-menu'
 import { Toast } from '@journ/bloom/toast'
 import { useArchiveIssue } from '@thom/folio-ui/app/use-archive-issue'
@@ -71,17 +72,29 @@ const IssueMenu = ({ issue, onDeleted, onArchived, share }: Props) => {
 
 				<DropdownMenu.Content align='end'>
 					{confirming ? (
-						<div className='space-y-2 p-2'>
-							<p className='text-sm'>Delete this issue?</p>
-							<div className='flex justify-end gap-2'>
-								<Button tone='ghost' size='sm' disabled={deleting} onClick={() => setConfirming(false)}>
-									Keep
-								</Button>
-								<Button tone='coral' size='sm' pending={deleting} onClick={onDelete}>
-									Delete
-								</Button>
-							</div>
-						</div>
+						<>
+							<DropdownMenu.Label className='text-sm font-normal'>Delete this issue?</DropdownMenu.Label>
+							<DropdownMenu.Item
+								ref={focusOnMount}
+								disabled={deleting}
+								onSelect={event => {
+									event.preventDefault()
+									setConfirming(false)
+								}}
+							>
+								Keep
+							</DropdownMenu.Item>
+							<DropdownMenu.Item
+								className='text-destructive'
+								disabled={deleting}
+								onSelect={event => {
+									event.preventDefault()
+									void onDelete()
+								}}
+							>
+								{deleting ? 'Deleting…' : 'Delete'}
+							</DropdownMenu.Item>
+						</>
 					) : (
 						<>
 							<DropdownMenu.Item className='gap-2' onSelect={() => setEditing(true)}>

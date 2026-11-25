@@ -74,7 +74,7 @@ describe('IssueMenu', () => {
 
 		await openMenu(user)
 		await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
-		await user.click(screen.getByRole('button', { name: 'Keep' }))
+		await user.click(screen.getByRole('menuitem', { name: 'Keep' }))
 
 		expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeDefined()
 		expect(remove).not.toHaveBeenCalled()
@@ -86,7 +86,7 @@ describe('IssueMenu', () => {
 
 		await openMenu(user)
 		await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
-		await user.click(screen.getByRole('button', { name: 'Delete' }))
+		await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
 
 		await waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1))
 		expect(remove).toHaveBeenCalledWith('i1')
@@ -99,11 +99,26 @@ describe('IssueMenu', () => {
 
 		await openMenu(user)
 		await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
-		await user.click(screen.getByRole('button', { name: 'Delete' }))
+		await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
 
 		await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Could not delete the issue: forbidden'))
 		expect(onDeleted).not.toHaveBeenCalled()
 		expect(toast.success).not.toHaveBeenCalled()
+	})
+
+	it('confirms a delete with the keyboard alone', async () => {
+		const remove = vi.fn(async () => ok(undefined))
+		const { user, onDeleted } = mount(remove)
+
+		await openMenu(user)
+		await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
+
+		await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Keep' })))
+
+		await user.keyboard('{ArrowDown}{Enter}')
+
+		await waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1))
+		expect(remove).toHaveBeenCalledWith('i1')
 	})
 
 	it('opens the edit sheet from Edit', async () => {

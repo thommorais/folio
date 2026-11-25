@@ -1,6 +1,7 @@
 import { Check, ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@thom/folio-ui/components/ui/button'
+import { focusOnMount } from '@thom/folio-ui/components/ui/focus-on-mount'
 import { DropdownMenu } from '@journ/bloom/dropdown-menu'
 import { Toast } from '@journ/bloom/toast'
 import { useSetIssueStatus } from '@thom/folio-ui/app/use-set-issue-status'
@@ -86,17 +87,31 @@ const StatusMenu = ({ issue, openDecisions }: Props) => {
 						</DropdownMenu.Item>
 					))
 				) : (
-					<div className='space-y-2 p-2'>
-						<p className='text-sm'>Cancel this issue? It cannot be reopened.</p>
-						<div className='flex justify-end gap-2'>
-							<Button tone='ghost' size='sm' disabled={saving} onClick={() => setPending(undefined)}>
-								Keep
-							</Button>
-							<Button tone='coral' size='sm' pending={saving} onClick={() => void apply(pending)}>
-								Cancel issue
-							</Button>
-						</div>
-					</div>
+					<>
+						<DropdownMenu.Label className='max-w-64 text-sm font-normal'>
+							Cancel this issue? It cannot be reopened.
+						</DropdownMenu.Label>
+						<DropdownMenu.Item
+							ref={focusOnMount}
+							disabled={saving}
+							onSelect={event => {
+								event.preventDefault()
+								setPending(undefined)
+							}}
+						>
+							Keep
+						</DropdownMenu.Item>
+						<DropdownMenu.Item
+							className='text-destructive'
+							disabled={saving}
+							onSelect={event => {
+								event.preventDefault()
+								void apply(pending)
+							}}
+						>
+							{saving ? 'Cancelling…' : 'Cancel issue'}
+						</DropdownMenu.Item>
+					</>
 				)}
 			</DropdownMenu.Content>
 		</DropdownMenu.Root>
