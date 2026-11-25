@@ -45,15 +45,14 @@
 	--color-accent: hsl(40 10% 94%);
 	--color-accent-foreground: hsl(240 5.9% 10%);
 
-	--color-destructive: hsl(0 84.2% 60.2%);
+	--color-destructive: hsl(0 75% 45%);
 	--color-destructive-foreground: hsl(0 0% 98%);
 
 	--color-border: hsl(45 5% 85%);
 	--color-input: hsl(240 5.9% 90%);
 	--color-ring: hsl(240 5.9% 10%);
 
-	/* Hardcoded as #878787 and #606060 throughout midday. */
-	--color-dim: #878787;
+	--color-dim: #666666;
 	--color-dimmer: #606060;
 
 	--font-sans: 'Hedvig Letters Sans', ui-sans-serif, system-ui, sans-serif;
@@ -89,7 +88,7 @@
 		--color-secondary-foreground: hsl(0 0% 98%);
 
 		--color-muted: hsl(0 0% 11%);
-		--color-muted-foreground: hsl(0 0% 38%);
+		--color-muted-foreground: hsl(0 0% 52%);
 
 		--color-accent: hsl(0 0% 11%);
 		--color-accent-foreground: hsl(0 0% 98%);
@@ -100,6 +99,23 @@
 		--color-border: hsl(0 0% 11%);
 		--color-input: hsl(0 0% 11%);
 		--color-ring: hsl(240 4.9% 83.9%);
+
+		--color-dim: #878787;
+		--color-dimmer: #848484;
+	}
+
+	@media (prefers-contrast: more) {
+		:root {
+			--color-dim: #4d4d4d;
+			--color-dimmer: #4d4d4d;
+			--color-muted-foreground: #4d4d4d;
+		}
+
+		.dark {
+			--color-dim: #b3b3b3;
+			--color-dimmer: #b3b3b3;
+			--color-muted-foreground: #b3b3b3;
+		}
 	}
 }
 
