@@ -1,0 +1,12 @@
+{
+	"$schema": "../../node_modules/nx/schemas/project-schema.json",
+	"name": "@thom/review",
+	"targets": {
+		"build": {
+			"outputs": [
+				"{projectRoot}/bin"
+			],
+			"cache": true
+		}
+	}
+}

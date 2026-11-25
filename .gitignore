@@ -59,6 +59,7 @@ apps/base/pb_data/
 # CLI build output
 apps/cli/bin/
 apps/verify/bin/
+apps/review/bin/
 
 # intlayer generated cache
 apps/web/.intlayer/cache/
