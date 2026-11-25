@@ -47,7 +47,7 @@ const LogsFilters = () => {
 
 	return (
 		<FilterBar
-			placeholder='Search the logs...'
+			placeholder='Search the logs…'
 			term={search.q}
 			onSearch={q => {
 				setFilter({ q })

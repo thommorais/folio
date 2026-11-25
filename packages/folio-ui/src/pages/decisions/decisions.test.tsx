@@ -146,7 +146,7 @@ describe('Decisions', () => {
 	it('searches by title and by reference', async () => {
 		setup('/acme/web/folio/decisions')
 		const user = userEvent.setup()
-		const search = await screen.findByPlaceholderText('Search decisions...')
+		const search = await screen.findByPlaceholderText('Search decisions…')
 
 		await user.type(search, 'accept{enter}')
 		await waitFor(() => expect(rows()).toHaveLength(1))

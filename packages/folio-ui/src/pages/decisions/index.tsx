@@ -184,7 +184,7 @@ const Decisions = () => {
 			</div>
 
 			<FilterBar
-				placeholder='Search decisions...'
+				placeholder='Search decisions…'
 				term={term}
 				onSearch={setTerm}
 				chips={chipPerValue(FILTER_KEY.STATUSES, shown, status => DECISION_LABELS[status], setShown)}

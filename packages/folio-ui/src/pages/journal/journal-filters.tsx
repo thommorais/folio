@@ -66,7 +66,7 @@ const JournalFilters = () => {
 
 	return (
 		<FilterBar
-			placeholder='Search the journal...'
+			placeholder='Search the journal…'
 			term={search.q}
 			onSearch={q => {
 				setFilter({ q })

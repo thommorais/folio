@@ -20,7 +20,7 @@ const Header = () => {
 				<Link
 					to='/'
 					aria-label='Folio home'
-					className='text-foreground shrink-0 transition-transform duration-200 hover:scale-110'
+					className='text-foreground shrink-0'
 				>
 					<Logo className='size-5' />
 				</Link>

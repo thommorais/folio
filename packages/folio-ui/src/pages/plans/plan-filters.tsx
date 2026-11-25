@@ -81,7 +81,7 @@ const PlanFilters = () => {
 
 	return (
 		<FilterBar
-			placeholder='Search plans...'
+			placeholder='Search plans…'
 			term={search.q}
 			onSearch={q => {
 				setFilter({ q })

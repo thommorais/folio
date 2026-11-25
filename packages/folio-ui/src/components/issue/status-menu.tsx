@@ -20,6 +20,7 @@ const StatusMenu = ({ issue, openDecisions }: Props) => {
 	const [open, setOpen] = useState(false)
 	const [pending, setPending] = useState<IssueStatus>()
 	const [saving, setSaving] = useState(false)
+	const [applying, setApplying] = useState<IssueStatus>()
 
 	const label = (
 		<>
@@ -41,8 +42,10 @@ const StatusMenu = ({ issue, openDecisions }: Props) => {
 
 	const apply = async (status: IssueStatus) => {
 		setSaving(true)
+		setApplying(status)
 		const result = await setStatus(issue.id, status)
 		setSaving(false)
+		setApplying(undefined)
 
 		if (!result.success) {
 			Toast.show.error(result.error.message)
@@ -68,7 +71,7 @@ const StatusMenu = ({ issue, openDecisions }: Props) => {
 						<DropdownMenu.Item
 							key={choice.status}
 							className='gap-2'
-							disabled={choice.disabled !== undefined}
+							disabled={choice.disabled !== undefined || (applying !== undefined && applying !== choice.status)}
 							onSelect={event => {
 								event.preventDefault()
 								if (choice.current) return setOpen(false)

@@ -72,7 +72,7 @@ const IssueFilters = ({ project, defaultStatuses }: IssueFiltersProps) => {
 
 	return (
 		<FilterBar
-			placeholder='Search...'
+			placeholder='Search…'
 			term={search.q}
 			onSearch={q => {
 				setFilter({ q })

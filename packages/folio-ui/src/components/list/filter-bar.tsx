@@ -142,7 +142,7 @@ const FilterBar = ({ placeholder, term, onSearch, chips, children, trailing }: P
 								type='button'
 								aria-label='Filters'
 								className={cn(
-									'absolute top-2.5 right-3 z-10 opacity-50 transition-opacity duration-300 hover:opacity-100',
+									'absolute top-0 right-0 z-10 flex size-9 items-center justify-center opacity-50 transition-opacity duration-150 hover:opacity-100 focus-visible:opacity-100',
 									chips.length > 0 && 'opacity-100',
 								)}
 							>

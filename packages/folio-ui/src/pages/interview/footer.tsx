@@ -15,9 +15,12 @@ type Props = {
 	readonly onSend: (finish: boolean) => void
 }
 
-const status = ({ count, staged, pending, working, locked, error }: Props): string => {
+const FINISH_BLOCKED = 'Answer or defer every open question first.'
+
+const status = ({ count, staged, pending, working, locked, error }: Props, finishBlocked: boolean): string => {
 	if (locked) return 'This interview is finished.'
 	if (error) return error
+	if (finishBlocked) return FINISH_BLOCKED
 	if (pending) return 'Sent. Tell the agent to continue.'
 	if (working) return 'The agent is working. Send unlocks when it is waiting.'
 
@@ -27,11 +30,13 @@ const status = ({ count, staged, pending, working, locked, error }: Props): stri
 const Footer = (props: Props) => {
 	const { canSend, canFinish, sending, count, onSend, error } = props
 	const [confirming, setConfirming] = useState(false)
+	const [finishBlocked, setFinishBlocked] = useState(false)
+	const blocked = finishBlocked && !canFinish
 
 	return (
 		<footer className='border-border bg-background sticky bottom-0 flex items-center justify-between gap-4 border-t py-4'>
-			<p className={error ? 'text-destructive text-sm' : 'text-dim text-sm'} role='status'>
-				{status(props)}
+			<p className={error || blocked ? 'text-destructive text-sm' : 'text-dim text-sm'} role='status'>
+				{status(props, blocked)}
 			</p>
 
 			<div className='flex items-center gap-2'>
@@ -58,9 +63,11 @@ const Footer = (props: Props) => {
 						<Button
 							size='sm'
 							tone='outline'
-							disabled={!canFinish}
-							title={canFinish ? undefined : 'Answer or defer every open question first'}
-							onClick={() => setConfirming(true)}
+							disabled={props.locked}
+							onClick={() => {
+								if (canFinish) setConfirming(true)
+								else setFinishBlocked(true)
+							}}
 						>
 							Finish
 						</Button>

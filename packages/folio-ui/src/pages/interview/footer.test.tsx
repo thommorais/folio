@@ -52,6 +52,15 @@ describe('Footer', () => {
 		expect(button('Send').disabled).toBe(true)
 	})
 
+	it('says why Finish cannot run yet instead of opening the confirmation', async () => {
+		render(<Footer {...props} canFinish={false} />)
+
+		await userEvent.click(button('Finish'))
+
+		expect(screen.getByText('Answer or defer every open question first.')).toBeDefined()
+		expect(screen.queryByText('Close the interview after this Send?')).toBeNull()
+	})
+
 	it('shows a failed Send in place of the status', () => {
 		render(<Footer {...props} count={1} error='Q1.answer: must name one of the options.' />)
 

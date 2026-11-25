@@ -89,7 +89,7 @@ const ShippedChart = ({ weeks }: { readonly weeks: readonly WeekActivity[] }) =>
 						className='group flex h-full flex-1 items-end'
 					>
 						<div
-							className='bg-foreground group-hover:bg-dim w-full transition-[height,background-color] duration-300'
+							className='bg-foreground group-hover:bg-dim w-full transition-[height,background-color] duration-150'
 							style={{ height: `${(week.done / peak) * 100}%`, minHeight: week.done > 0 ? 2 : 0 }}
 						/>
 					</div>

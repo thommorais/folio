@@ -62,7 +62,7 @@ const KnowledgeList = () => {
 
 			<div className='space-y-4'>
 				<FilterBar
-					placeholder='Search knowledge...'
+					placeholder='Search knowledge…'
 					term={search.q}
 					chips={[]}
 					onSearch={q => {

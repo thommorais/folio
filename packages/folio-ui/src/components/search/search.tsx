@@ -224,7 +224,7 @@ const Search = () => {
 			>
 				<CommandPalette.Input
 					autoFocus
-					placeholder='Type a command or search...'
+					placeholder='Type a command or search…'
 					value={term}
 					onValueChange={setTerm}
 					className='h-[55px] px-4 py-0 focus-visible:outline-none'
