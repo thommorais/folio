@@ -12,7 +12,7 @@
 		"cli:dev": "pnpm --filter @thom/cli dev",
 		"cli:install": "pnpm --filter @thom/cli install:cli",
 		"desktop:build": "pnpm --filter @thom/desktop build",
-		"desktop:dev": "nx dev @thom/desktop",
+		"desktop:dev": "nx run-many -t dev -p dashboard @thom/desktop",
 		"desktop:bundle": "pnpm --filter @thom/desktop bundle",
 		"desktop:bindings": "pnpm --filter @thom/desktop bindings",
 		"web:dev": "nx run-many -t dev -p dashboard @thom/web",
