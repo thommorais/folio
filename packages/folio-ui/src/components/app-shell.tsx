@@ -15,7 +15,7 @@ const Header = () => {
 	const { runs, historyControls } = useContainer()
 
 	return (
-		<header className='border-border group flex h-[70px] items-center justify-between border-b px-4 md:px-6'>
+		<header className='border-border bg-background group sticky top-0 z-40 flex h-[70px] items-center justify-between border-b px-4 md:px-6'>
 			<div className='flex min-w-0 flex-1 items-center gap-4 md:flex-none'>
 				<Link
 					to='/'
