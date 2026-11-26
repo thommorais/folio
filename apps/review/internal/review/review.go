@@ -148,6 +148,7 @@ type DecisionPayload struct {
 	Snapshot string  `json:"snapshot"`
 	Outcome  Outcome `json:"outcome"`
 	Reason   string  `json:"reason,omitempty"`
+	By       string  `json:"by,omitempty"`
 }
 
 type Review struct {

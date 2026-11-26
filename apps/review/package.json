@@ -3,6 +3,7 @@
 	"version": "0.0.0",
 	"private": true,
 	"scripts": {
+		"install:review": "./scripts/install.sh",
 		"build": "make build",
 		"test": "make test",
 		"lint": "make check",

@@ -86,7 +86,9 @@ func run(args []string, stdout, stderr io.Writer, tty bool) int {
 	root.SetArgs(args)
 	root.SetOut(stdout)
 	root.SetErr(stderr)
-	root.AddCommand(startCommand(&repo), submitCommand(&repo), statusCommand(&repo), findingsCommand(&repo))
+	root.SetIn(stdin)
+	root.AddCommand(startCommand(&repo), submitCommand(&repo), statusCommand(&repo), findingsCommand(&repo),
+		decideCommand(&repo, tty), hookCommand(stdout))
 
 	err := root.Execute()
 	if code, ok := errors.AsType[exitCode](err); ok {
