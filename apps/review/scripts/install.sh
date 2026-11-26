@@ -22,6 +22,7 @@ fi
 
 install -m 0755 "$REVIEW_DIR/bin/$BINARY" "$PREFIX/$BINARY"
 echo -e "${GREEN}✓${NC} installed $PREFIX/$BINARY"
+echo "Run $BINARY plugin install to load the Claude Code plugin in every new session."
 
 if ! printf '%s' ":$PATH:" | grep -q ":$PREFIX:"; then
 	echo -e "${YELLOW}$PREFIX is not on your PATH. Add this to your shell profile:${NC}"
