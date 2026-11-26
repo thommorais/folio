@@ -19,16 +19,17 @@ const (
 var agents = []string{AgentA, AgentB}
 
 const (
-	Started   = "review_started"
-	Verified  = "verification_recorded"
-	Evidenced = "evidence_recorded"
-	Submitted = "finding_submitted"
-	Assessed  = "assessment_submitted"
-	Disposed  = "disposition_set"
-	SignedOff = "agent_signed_off"
-	Exhausted = "budget_exhausted"
-	Replaced  = "snapshot_replaced"
-	Decided   = "decision_recorded"
+	Started    = "review_started"
+	Verified   = "verification_recorded"
+	Evidenced  = "evidence_recorded"
+	Submitted  = "finding_submitted"
+	Discovered = "discovery_completed"
+	Assessed   = "assessment_submitted"
+	Disposed   = "disposition_set"
+	SignedOff  = "agent_signed_off"
+	Exhausted  = "budget_exhausted"
+	Replaced   = "snapshot_replaced"
+	Decided    = "decision_recorded"
 )
 
 type Status string
@@ -95,6 +96,12 @@ type Evidence struct {
 	Ref      string `json:"ref"`
 }
 
+type Citation struct {
+	File string `json:"file"`
+	Line int    `json:"line,omitempty"`
+	Text string `json:"text"`
+}
+
 type Location struct {
 	File   string `json:"file"`
 	Symbol string `json:"symbol,omitempty"`
@@ -111,18 +118,33 @@ type Finding struct {
 	Impact      string            `json:"impact"`
 	Location    Location          `json:"location"`
 	Evidence    []string          `json:"evidence,omitempty"`
+	Citations   []Citation        `json:"citations,omitempty"`
 	Reproduced  bool              `json:"reproduced,omitempty"`
 	Author      string            `json:"author,omitempty"`
 	Disposition Disposition       `json:"disposition,omitempty"`
 	Stances     map[string]Stance `json:"stances,omitempty"`
 }
 
+type Run struct {
+	Model  string `json:"model"`
+	Prompt string `json:"prompt"`
+	Schema string `json:"schema"`
+}
+
+type DiscoveryPayload struct {
+	Snapshot string   `json:"snapshot"`
+	Findings []string `json:"findings"`
+	Run      Run      `json:"run"`
+}
+
 type Assessment struct {
-	Finding   string   `json:"finding"`
-	Snapshot  string   `json:"snapshot"`
-	Stance    Stance   `json:"stance"`
-	Rationale string   `json:"rationale,omitempty"`
-	Evidence  []string `json:"evidence,omitempty"`
+	Finding   string     `json:"finding"`
+	Snapshot  string     `json:"snapshot"`
+	Stance    Stance     `json:"stance"`
+	Rationale string     `json:"rationale,omitempty"`
+	Evidence  []string   `json:"evidence,omitempty"`
+	Citations []Citation `json:"citations,omitempty"`
+	Run       *Run       `json:"run,omitempty"`
 }
 
 type DispositionPayload struct {
@@ -158,6 +180,7 @@ type Review struct {
 	Verification *VerifiedPayload
 	Findings     []*Finding
 	Evidence     map[string]Evidence
+	Discoveries  map[string]DiscoveryPayload
 	SignOffs     map[string]string
 	Exhausted    bool
 	Decision     *DecisionPayload
@@ -165,7 +188,7 @@ type Review struct {
 }
 
 func Fold(events []store.Event) (Review, error) {
-	r := Review{Evidence: map[string]Evidence{}, SignOffs: map[string]string{}}
+	r := Review{Evidence: map[string]Evidence{}, Discoveries: map[string]DiscoveryPayload{}, SignOffs: map[string]string{}}
 	for _, e := range events {
 		if err := r.Check(e); err != nil {
 			return Review{}, fmt.Errorf("event %d (%s by %s) breaks the review rules: %w", e.Seq, e.Action, e.Actor, err)
@@ -243,6 +266,27 @@ func (r Review) Check(e store.Event) error {
 			return r.proven(p.Evidence)
 		}
 		return nil
+	case Discovered:
+		var p DiscoveryPayload
+		if err := r.by(e, &p, agents...); err != nil {
+			return err
+		}
+		if err := r.current(p.Snapshot); err != nil {
+			return err
+		}
+		if p.Run.Model == "" || p.Run.Prompt == "" || p.Run.Schema == "" {
+			return errors.New("a discovery needs the model, the prompt hash and the schema version")
+		}
+		if r.Discoveries[e.Actor].Snapshot == r.Snapshot {
+			return fmt.Errorf("%s already ran discover on %s", e.Actor, r.Snapshot)
+		}
+		for _, id := range p.Findings {
+			f := r.Finding(id)
+			if f == nil || f.Author != e.Actor || f.Snapshot != r.Snapshot {
+				return fmt.Errorf("finding %s is not a finding of %s on %s", id, e.Actor, r.Snapshot)
+			}
+		}
+		return nil
 	case Assessed:
 		var p Assessment
 		if err := r.by(e, &p, agents...); err != nil {
@@ -251,8 +295,12 @@ func (r Review) Check(e store.Event) error {
 		if err := r.current(p.Snapshot); err != nil {
 			return err
 		}
-		if r.Finding(p.Finding) == nil {
+		f := r.Finding(p.Finding)
+		if f == nil {
 			return fmt.Errorf("finding %s does not exist", p.Finding)
+		}
+		if e.Actor == AgentB && f.Author == AgentA && r.Discoveries[AgentB].Snapshot != r.Snapshot {
+			return fmt.Errorf("%s must run discover on %s before it assesses the findings of %s", AgentB, r.Snapshot, AgentA)
 		}
 		if !slices.Contains([]Stance{Confirmed, Disputes, NeedsEvidence}, p.Stance) {
 			return fmt.Errorf("stance %q is not known", p.Stance)
@@ -349,6 +397,10 @@ func (r *Review) apply(e store.Event) {
 		decode(e, &p)
 		p.Author, p.Disposition, p.Stances = e.Actor, Open, map[string]Stance{e.Actor: Confirmed}
 		r.Findings = append(r.Findings, &p)
+	case Discovered:
+		var p DiscoveryPayload
+		decode(e, &p)
+		r.Discoveries[e.Actor] = p
 	case Assessed:
 		var p Assessment
 		decode(e, &p)

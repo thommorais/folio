@@ -175,3 +175,21 @@ func TestCaptureRefusesAnUnknownBase(t *testing.T) {
 		t.Fatalf("err %v", err)
 	}
 }
+
+func TestDiffGivesTheTrackedChangeTheSnapshotHashesWithoutSecrets(t *testing.T) {
+	dir, base := repo(t)
+	write(t, dir, "a.go", "package a\n\nfunc A() {}\n")
+	write(t, dir, "certs/server.pem", "v2\n")
+
+	diff, err := Diff(context.Background(), dir, base, DefaultExclude)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(diff, "+func A() {}") || strings.Contains(diff, "server.pem") {
+		t.Fatalf("diff %q", diff)
+	}
+	if hash([]byte(diff)) != capture(t, dir, base).DiffHash {
+		t.Fatal("the diff is not the one the snapshot hashes")
+	}
+}

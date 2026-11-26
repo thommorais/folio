@@ -82,11 +82,7 @@ func Capture(ctx context.Context, dir, base string, exclude []string) (Snapshot,
 		}
 	}
 
-	args := []string{"diff", "--binary", "--no-ext-diff", "--no-textconv", "--no-color", "-M", s.Base, "--", "."}
-	for _, p := range exclude {
-		args = append(args, ":(exclude,glob)**/"+p)
-	}
-	diff, err := run(ctx, root, nil, args...)
+	diff, err := Diff(ctx, root, s.Base, exclude)
 	if err != nil {
 		return Snapshot{}, err
 	}
@@ -115,6 +111,18 @@ func Capture(ctx context.Context, dir, base string, exclude []string) (Snapshot,
 	s.Excluded = slices.Compact(s.Excluded)
 	slices.SortFunc(s.Untracked, func(a, b File) int { return strings.Compare(a.Path, b.Path) })
 	return s, nil
+}
+
+func Diff(ctx context.Context, dir, base string, exclude []string) (string, error) {
+	root, err := run(ctx, dir, nil, "rev-parse", "--show-toplevel")
+	if err != nil {
+		return "", err
+	}
+	args := []string{"diff", "--binary", "--no-ext-diff", "--no-textconv", "--no-color", "-M", base, "--", "."}
+	for _, p := range exclude {
+		args = append(args, ":(exclude,glob)**/"+p)
+	}
+	return run(ctx, strings.TrimSpace(root), nil, args...)
 }
 
 func secret(file string, exclude []string) bool {

@@ -72,6 +72,10 @@ func (l *log) finding(actor, id string) *log {
 		Claim: "c", Trigger: "t", Impact: "i", Location: Location{File: "a.go", Line: 3}})
 }
 
+func (l *log) discovered(actor string, findings ...string) *log {
+	return l.add(actor, Discovered, DiscoveryPayload{Snapshot: "snap_1", Findings: findings, Run: Run{Model: "m", Prompt: "sha256:p", Schema: "1"}})
+}
+
 func (l *log) signoffs() *log {
 	return l.add(AgentA, SignedOff, SignOffPayload{Snapshot: "snap_1"}).add(AgentB, SignedOff, SignOffPayload{Snapshot: "snap_1"})
 }
@@ -138,6 +142,7 @@ func TestASignOffIsRefusedWhileAFindingIsOpen(t *testing.T) {
 func TestAHumanAcceptanceOverADisputeIsAnOverrideAndKeepsBothStances(t *testing.T) {
 	l := started(t).verified(map[string]string{"test": "pass"}, "test").finding(AgentA, "f1")
 	l.add(AgentA, Assessed, Assessment{Finding: "f1", Snapshot: "snap_1", Stance: Confirmed})
+	l.discovered(AgentB)
 	l.add(AgentB, Assessed, Assessment{Finding: "f1", Snapshot: "snap_1", Stance: Disputes, Rationale: "the caller checks it"})
 	if status, _ := l.status(); status != Disputed {
 		t.Fatalf("status %s", status)
@@ -266,4 +271,42 @@ func TestFoldRefusesAStoredEventThatBreaksTheRules(t *testing.T) {
 	if _, err := Fold(l.events); err == nil {
 		t.Fatal("want an error")
 	}
+}
+
+func TestBAssessesAFindingOfAOnlyAfterItsOwnDiscovery(t *testing.T) {
+	l := started(t).verified(map[string]string{"test": "pass"}, "test").finding(AgentA, "f1")
+	assessment := Assessment{Finding: "f1", Snapshot: "snap_1", Stance: Confirmed}
+
+	err := l.refused(AgentB, Assessed, assessment)
+	l.finding(AgentB, "b1").discovered(AgentB, "b1")
+	l.add(AgentB, Assessed, assessment)
+
+	if !strings.Contains(err.Error(), "discover") {
+		t.Fatalf("err %v", err)
+	}
+	if got := l.fold().Discoveries[AgentB]; got.Snapshot != "snap_1" || !slices.Equal(got.Findings, []string{"b1"}) {
+		t.Fatalf("discovery %+v", got)
+	}
+}
+
+func TestADiscoveryOnAnOlderSnapshotDoesNotLetBAssess(t *testing.T) {
+	l := started(t).verified(map[string]string{"test": "pass"}, "test").discovered(AgentB)
+	l.add(Tool, Replaced, ReplacedPayload{Snapshot: "snap_2"})
+	l.add(AgentA, Submitted, Finding{ID: "f1", Snapshot: "snap_2", Claim: "c", Trigger: "t", Impact: "i", Location: Location{File: "a.go"}})
+
+	l.refused(AgentB, Assessed, Assessment{Finding: "f1", Snapshot: "snap_2", Stance: Confirmed})
+}
+
+func TestADiscoveryIsRecordedOnceAndOnlyListsTheAgentsOwnFindings(t *testing.T) {
+	l := started(t).verified(map[string]string{"test": "pass"}, "test").finding(AgentA, "f1")
+	payload := func(ids ...string) DiscoveryPayload {
+		return DiscoveryPayload{Snapshot: "snap_1", Findings: ids, Run: Run{Model: "m", Prompt: "sha256:p", Schema: "1"}}
+	}
+
+	l.refused(AgentB, Discovered, payload("f1"))
+	l.refused(AgentB, Discovered, payload("missing"))
+	l.refused(Human, Discovered, payload())
+	l.refused(AgentB, Discovered, DiscoveryPayload{Snapshot: "snap_1"})
+	l.discovered(AgentB)
+	l.refused(AgentB, Discovered, payload())
 }
