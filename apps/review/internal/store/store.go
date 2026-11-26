@@ -34,7 +34,7 @@ func (l Log) Revision() int {
 	return l.Events[len(l.Events)-1].Seq
 }
 
-func (l Log) find(key string) (Event, bool) {
+func (l Log) Find(key string) (Event, bool) {
 	for _, e := range l.Events {
 		if e.Key == key {
 			return e, true
@@ -101,7 +101,7 @@ func (s *Store) Append(e Event) (Event, error) {
 	if err != nil {
 		return Event{}, err
 	}
-	if original, ok := log.find(e.Key); ok {
+	if original, ok := log.Find(e.Key); ok {
 		return original, nil
 	}
 	if e.ExpectedRevision != log.Revision() {

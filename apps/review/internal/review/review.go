@@ -73,12 +73,13 @@ const (
 )
 
 type StartedPayload struct {
-	Snapshot string `json:"snapshot"`
-	Base     string `json:"base"`
-	Head     string `json:"head"`
-	Goal     string `json:"goal,omitempty"`
-	Ticket   string `json:"ticket,omitempty"`
-	Plan     string `json:"plan,omitempty"`
+	Snapshot string   `json:"snapshot"`
+	Base     string   `json:"base"`
+	Head     string   `json:"head"`
+	Excluded []string `json:"excluded,omitempty"`
+	Goal     string   `json:"goal,omitempty"`
+	Ticket   string   `json:"ticket,omitempty"`
+	Plan     string   `json:"plan,omitempty"`
 }
 
 type VerifiedPayload struct {
@@ -444,6 +445,13 @@ func (r Review) gaps() []string {
 
 func (r Review) disputed() bool {
 	return slices.ContainsFunc(r.Findings, func(f *Finding) bool { return f.Disposition == Open && disputed(f) })
+}
+
+func (f *Finding) State() string {
+	if f.Disposition == Open && disputed(f) {
+		return string(Disputed)
+	}
+	return string(f.Disposition)
 }
 
 func disputed(f *Finding) bool {
