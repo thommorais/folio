@@ -45,21 +45,21 @@ func (s Snapshot) ID() string {
 }
 
 func Capture(ctx context.Context, dir, base string, exclude []string) (Snapshot, error) {
-	root, err := run(ctx, dir, "rev-parse", "--show-toplevel")
+	root, err := run(ctx, dir, nil, "rev-parse", "--show-toplevel")
 	if err != nil {
 		return Snapshot{}, err
 	}
 	root = strings.TrimSpace(root)
 	var s Snapshot
-	if s.Base, err = run(ctx, root, "rev-parse", "--verify", "--quiet", base+"^{commit}"); err != nil {
+	if s.Base, err = run(ctx, root, nil, "rev-parse", "--verify", "--quiet", base+"^{commit}"); err != nil {
 		return Snapshot{}, fmt.Errorf("the base %q is not a commit in %s", base, root)
 	}
-	if s.Head, err = run(ctx, root, "rev-parse", "--verify", "HEAD^{commit}"); err != nil {
+	if s.Head, err = run(ctx, root, nil, "rev-parse", "--verify", "HEAD^{commit}"); err != nil {
 		return Snapshot{}, err
 	}
 	s.Base, s.Head = strings.TrimSpace(s.Base), strings.TrimSpace(s.Head)
 
-	status, err := run(ctx, root, "diff", "--name-status", "-z", "-M", "--no-ext-diff", s.Base)
+	status, err := run(ctx, root, nil, "diff", "--name-status", "-z", "-M", "--no-ext-diff", s.Base)
 	if err != nil {
 		return Snapshot{}, err
 	}
@@ -86,13 +86,13 @@ func Capture(ctx context.Context, dir, base string, exclude []string) (Snapshot,
 	for _, p := range exclude {
 		args = append(args, ":(exclude,glob)**/"+p)
 	}
-	diff, err := run(ctx, root, args...)
+	diff, err := run(ctx, root, nil, args...)
 	if err != nil {
 		return Snapshot{}, err
 	}
 	s.DiffHash = hash([]byte(diff))
 
-	others, err := run(ctx, root, "ls-files", "--others", "--exclude-standard", "-z")
+	others, err := run(ctx, root, nil, "ls-files", "--others", "--exclude-standard", "-z")
 	if err != nil {
 		return Snapshot{}, err
 	}
@@ -144,10 +144,10 @@ func hash(data []byte) string {
 	return "sha256:" + hex.EncodeToString(sum[:])
 }
 
-func run(ctx context.Context, dir string, args ...string) (string, error) {
+func run(ctx context.Context, dir string, env []string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0")
+	cmd.Env = append(append(os.Environ(), "GIT_OPTIONAL_LOCKS=0"), env...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {

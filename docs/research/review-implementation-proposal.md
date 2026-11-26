@@ -52,7 +52,7 @@ A snapshot never changes the user's worktree.
 - Record base commit, head commit, a hash of `git diff <base>` for tracked files, and a hash per included untracked file.
 - Record renames, deletions, excluded paths and the `.verify.yaml` hash.
 - Exclude paths that match the secret patterns. List each exclusion in the review status, so coverage gaps stay visible.
-- Materialize the snapshot for reviewers in a detached `git worktree` under the user cache dir, then apply the diff and copy the untracked files.
+- Copy the snapshot for reviewers under the user cache dir: check out `HEAD` with a temporary index (`read-tree`, `checkout-index --prefix`), then copy the changed tracked files and the untracked files. No `git worktree` entry, no `.git` folder in the copy, and no secret files.
 - Reviewer agents get `--add-dir` on that copy only, with tools `Read,Glob,Grep`, as verify does today.
 - Any change to the head commit, the tracked diff hash or the policy hash makes the review `stale`.
 
