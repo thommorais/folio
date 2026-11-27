@@ -1,11 +1,11 @@
 import { useNavigate } from '@tanstack/react-router'
 import { cn } from '@thom/libs/cn'
-import { useState } from 'react'
+import { useCallback, useState, type RefCallback } from 'react'
 import { layout, subtreeOf } from '@thom/folio-domain/core/domain/graph'
 import { connectedTo } from '@thom/folio-domain/core/domain/graph-path'
 import { LINK_KIND, type Issue, type IssueId } from '@thom/folio-domain/core/domain/issue'
 import { useScope } from '@thom/folio-ui/routing/use-scope'
-import { NODE, place, type Line } from './graph-geometry'
+import { columnsFor, place, type Line } from './graph-geometry'
 import { GraphNode } from './graph-node'
 import { openBlockers } from '@thom/folio-domain/core/domain/blocked'
 
@@ -15,26 +15,38 @@ type Props = {
 	readonly issues: readonly Issue[]
 }
 
-// An edge bends once, halfway down the gap between the ranks, so a run of them
-// reads as a set of tracks rather than a fan of diagonals.
 const pathOf = (line: Line): string => {
 	if (line.kind === LINK_KIND.RELATES) {
 		const lift = Math.max(24, Math.abs(line.to.x - line.from.x) / 3)
 		return `M ${line.from.x} ${line.from.y} C ${line.from.x + lift} ${line.from.y}, ${line.to.x - lift} ${line.to.y}, ${line.to.x} ${line.to.y}`
 	}
 
-	// Turn in the gap directly below the source, then travel sideways there
-	// before dropping. An edge spanning more than one rank would otherwise
-	// descend through whatever sits between the two.
-	const turn = line.from.y + NODE.gapY / 2
+	return line.points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ')
+}
 
-	return `M ${line.from.x} ${line.from.y} V ${turn} H ${line.to.x} V ${line.to.y}`
+const useColumns = (): [RefCallback<HTMLDivElement>, number | undefined] => {
+	const [columns, setColumns] = useState<number | undefined>(undefined)
+
+	const ref = useCallback((el: HTMLDivElement | null) => {
+		if (el === null || typeof ResizeObserver === 'undefined') return
+
+		const observer = new ResizeObserver(([entry]) => {
+			if (entry !== undefined) setColumns(columnsFor(entry.contentRect.width))
+		})
+
+		observer.observe(el)
+
+		return () => observer.disconnect()
+	}, [])
+
+	return [ref, columns]
 }
 
 const WayfinderGraph = ({ project, mapId, issues }: Props) => {
 	const navigate = useNavigate()
 	const { client, domain } = useScope()
 	const [focus, setFocus] = useState<IssueId | undefined>(undefined)
+	const [measure, columns] = useColumns()
 
 	const full = layout(subtreeOf(issues, mapId))
 
@@ -48,7 +60,7 @@ const WayfinderGraph = ({ project, mapId, issues }: Props) => {
 		edges: full.edges.filter(edge => edge.kind !== LINK_KIND.PARENT || !blocked.has(edge.to)),
 	}
 
-	const { boxes, lines, width, height } = place(graph)
+	const { boxes, lines, width, height } = place(graph, columns)
 
 	if (boxes.length === 0) return null
 
@@ -56,7 +68,7 @@ const WayfinderGraph = ({ project, mapId, issues }: Props) => {
 	const dims = (id: IssueId) => lit !== undefined && !lit.has(id)
 
 	return (
-		<div className='-mx-1 overflow-x-auto px-1 pb-2'>
+		<div ref={measure} className='pb-2'>
 			<svg
 				viewBox={`0 0 ${width} ${height}`}
 				width={width}
