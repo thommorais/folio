@@ -1,0 +1,65 @@
+import { createFileRoute, Link, redirect } from '@tanstack/react-router'
+import { Card } from '@journ/bloom/card'
+import { useClients } from '@thom/folio-ui/app/use-clients'
+import { useDomains } from '@thom/folio-ui/app/use-domains'
+import { buildInsights } from '@thom/folio-ui/pages/clients/insights'
+import { SummaryTicker } from '@thom/folio-ui/pages/clients/summary-ticker'
+import { WelcomeGreeting } from '@thom/folio-ui/pages/clients/welcome'
+import { Status } from '@thom/folio-domain/lib/async-status'
+import { LoadError } from '@thom/folio-ui/components/load-error'
+
+const Clients = () => {
+	const state = useClients()
+	const domainState = useDomains()
+
+	const domains = domainState.status === Status.Ready ? domainState.domains : []
+
+	return (
+		<div className='mx-auto w-full max-w-5xl space-y-8'>
+			<div className='flex w-full flex-col items-center pt-6 pb-4 text-center'>
+				<WelcomeGreeting />
+				{state.status === Status.Ready && <SummaryTicker insights={buildInsights(state.clients, domains)} />}
+			</div>
+
+			{state.status === Status.Failed && <LoadError message={state.message} />}
+
+			{state.status === Status.Ready && state.clients.length === 0 && (
+				<p className='text-dim text-sm'>No clients yet.</p>
+			)}
+
+			{state.status === Status.Ready && state.clients.length > 0 && (
+				<div className='grid gap-4 sm:grid-cols-2'>
+					{state.clients.map(client => {
+						const count = domains.filter(domain => domain.clientId === client.id).length
+
+						return (
+							<Link key={client.id} to='/$client' params={{ client: client.slug }} className='block'>
+								<Card.Root className='hover:bg-accent/40 gap-1.5 transition-colors'>
+									<Card.Title className='mb-2 leading-none'>{client.name}</Card.Title>
+
+									<Card.Description>{client.descr || 'No description.'}</Card.Description>
+
+									<div className='text-dimmer flex items-center gap-2 pt-2 text-xs'>
+										<span>{client.slug}</span>
+										<span>&middot;</span>
+										<span>
+											{count} {count === 1 ? 'domain' : 'domains'}
+										</span>
+									</div>
+								</Card.Root>
+							</Link>
+						)
+					})}
+				</div>
+			)}
+		</div>
+	)
+}
+
+export const Route = createFileRoute('/_authenticated/')({
+	beforeLoad: ({ context }) => {
+		const last = context.container.lastProject.resume()
+		if (last) throw redirect({ to: '/$client/$domain/$slug', params: last })
+	},
+	component: Clients,
+})

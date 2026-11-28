@@ -3,8 +3,8 @@ package pb
 import (
 	"context"
 
-	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/dbx"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 
 	"folio/folio-core/domain"
 	"folio/folio-core/ports"
@@ -24,7 +24,7 @@ func toPlan(rec *core.Record) domain.Plan {
 	return domain.Plan{
 		ID:        domain.PlanID(rec.Id),
 		ProjectID: domain.ProjectID(rec.GetString("project")),
-		IssueID:  domain.IssueID(rec.GetString("issue")),
+		IssueID:   domain.IssueID(rec.GetString("issue")),
 		Title:     rec.GetString("title"),
 		Goal:      rec.GetString("goal"),
 		Status:    domain.PlanStatus(rec.GetString("status")),

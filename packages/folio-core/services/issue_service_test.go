@@ -39,9 +39,9 @@ func newIssueFixture(t *testing.T) *issueFixture {
 	clock := &fakeClock{now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
 
 	return &issueFixture{
-		issues: issues,
-		plans:  plans,
-		svc: services.NewIssueService(issues, plans, newFakeEntries(), guard, clock, &seqIDs{}, nopLogger{}),
+		issues:  issues,
+		plans:   plans,
+		svc:     services.NewIssueService(issues, plans, newFakeEntries(), guard, clock, &seqIDs{}, nopLogger{}),
 		owner:   ports.Actor{UserID: "u-owner"},
 		viewer:  ports.Actor{UserID: "u-viewer"},
 		outside: ports.Actor{UserID: "u-nobody"},

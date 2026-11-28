@@ -3,7 +3,7 @@ package httpapi
 import (
 	"net/http"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 
 	"folio/folio-core/domain"
 )
@@ -32,11 +32,11 @@ func toShareView(s domain.Share) shareView {
 }
 
 type sharedView struct {
-	Kind  string          `json:"kind"`
-	Label string          `json:"label"`
-	Brief *issueBriefView `json:"brief,omitempty"`
-	Plan  *planView       `json:"plan,omitempty"`
-	Tickets []issueView   `json:"tickets,omitempty"`
+	Kind    string          `json:"kind"`
+	Label   string          `json:"label"`
+	Brief   *issueBriefView `json:"brief,omitempty"`
+	Plan    *planView       `json:"plan,omitempty"`
+	Tickets []issueView     `json:"tickets,omitempty"`
 }
 
 func toSharedView(item domain.SharedItem) sharedView {

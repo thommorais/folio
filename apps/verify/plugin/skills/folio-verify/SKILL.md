@@ -1,0 +1,86 @@
+---
+name: folio-verify
+description: Verify a change with folio-verify. Use it before you say that work is done, and when you must test, lint or type-check a change.
+---
+
+# folio-verify
+
+## Rules
+
+1. Do not run lint, type, test or security commands yourself. Run `folio-verify`. The guard rejects recognized direct check commands.
+2. Run `folio-verify` before you tell the user that a change is complete.
+3. Report the results that `folio-verify` gives. Do not change them.
+4. A check in `not_configured` did not run. Do not say that it passed.
+5. If `FOLIO_VERIFY_INNER` is `1`, `folio-verify` started you. Do not run `folio-verify`.
+6. If the command is not found, tell the user that `folio-verify` is not installed. Do not run the checks in its place.
+
+## Run it
+
+The command guard recognizes common check tools, package scripts, Node test mode, and Nx check targets.
+Nx targets include `test`, `test:*`, `lint`, `lint:*`, `typecheck`, `type-check`, `types`, `check-types`, `tsc`, `vet`, and `check`.
+It handles direct targets, `run`, `run-many`, and `affected` through supported package managers.
+Custom target aliases and arbitrary shell programs can escape recognition. The guard is not a sandbox.
+
+Run it from the root of the repo. It also checks each workspace package that holds a changed file, and each package that depends on one.
+
+Checks run without model calls by default. A goal describes the run and does not enable model interpretation.
+Use model interpretation only when deterministic diagnostics are insufficient or the user requests it.
+
+```sh
+folio-verify --goal "<one line: what you changed>" --format json
+```
+
+For each red and green step of TDD, run one test file:
+
+```sh
+folio-verify --test <file> --format json
+```
+
+| Flag | Use |
+| --- | --- |
+| `--ticket <id>` | Write the run log on this folio ticket. Use it when you work on a ticket. |
+| `--plan <id>` | Write the run log on this folio plan. |
+| `--scope types,lint` | Run only these checks: `types`, `lint`, `test`, `ui`, `security`. |
+| `--skip test` | Do not run these checks. |
+| `--changed-only` | Give only the changed files to the tools that take file paths. |
+| `--timeout 20m` | Set the time limit for each check. The default is 10 minutes. |
+| `--full` | Give every field of every check. Use it only when the compact report is not sufficient. |
+| `--interpret` | Ask the model to explain failed checks. |
+| `--judge-ui` | Ask the model to judge the UI screenshot against `--goal`. |
+| `--no-model` | Reject options that request model calls. |
+| `--propose` | Get proposed commands for the checks in `not_configured`. |
+| `--write-proposals` | Write the proposals to `.verify.yaml`. Use it only when the user tells you to. |
+
+Do not use `--test` with `--scope`, `--skip` or `--changed-only`.
+Do not combine `--no-model` with `--interpret`, `--judge-ui`, `--propose`, or `--write-proposals`.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | No check failed. |
+| `1` | One or more checks failed. |
+| `2` | `folio-verify` could not run. Read the error and tell the user. |
+
+## Read the report
+
+- `failed`: `true` when a check failed.
+- `passed` and `not_configured`: check names. In a workspace, a name is `package:check`.
+- `skipped`: each skipped check, with `reason`.
+- `failures`: each failed check, with `command`, `source`, `exit_code` and `output`.
+- `judgment`: text from a model. A judgment is not a fact.
+  - `kind: failure` tells where the problem is. Read `output` to confirm.
+  - `kind: ui` compares the screenshot with `--goal`. Open the screenshot at `evidence` to confirm.
+  - `kind: proposal` gives a `.verify.yaml` snippet in `lines`. A proposed command did not run.
+- `notes`: problems that occurred during the run.
+
+## After a failure
+
+1. Read `output` of each item in `failures`.
+2. Repair the cause in the code.
+3. Run `folio-verify` again with the same flags.
+4. If you cannot repair it, tell the user which check failed and give the important lines of `output`.
+
+## Configuration
+
+Change `.verify.yaml` only when the user tells you to. For checks in `not_configured`, run `folio-verify --propose` and show the proposals to the user. Write them only when the user tells you to.

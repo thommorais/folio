@@ -43,8 +43,10 @@ func interviewServer(t *testing.T, pending string) (*[]rawRequest, string) {
 			_, _ = w.Write([]byte(`{"domains":[{"id":"do0","client_slug":"other","slug":"x","members":[]},{"id":"do1","client_id":"cl1","client_slug":"journ","slug":"shed","members":[]}]}`))
 		case strings.HasSuffix(r.URL.Path, "/interview/pending"):
 			_, _ = w.Write([]byte(pending))
+		case r.URL.Path == "/api/folio/projects/pr1/decisions":
+			_, _ = w.Write([]byte(`{"decisions":[{"id":"d1","number":7,"ref":"ADR-0007","status":"proposed","content":{"title":"Tree or graph"}}]}`))
 		case strings.HasSuffix(r.URL.Path, "/interview/finish"):
-			_, _ = w.Write([]byte(`{"id":"iv1","issue_id":"tk1","topic":"Tree or graph","finished_at":"2026-09-26T11:00:00Z","state":{"terms":[],"questions":[]}}`))
+			_, _ = w.Write([]byte(`{"id":"iv1","project_id":"pr1","issue_id":"tk1","topic":"Tree or graph","finished_at":"2026-09-26T11:00:00Z","state":{"terms":[],"questions":[]}}`))
 		case strings.HasSuffix(r.URL.Path, "/interviews"):
 			_, _ = w.Write([]byte(`{"interviews":[` + interviewJSON + `]}`))
 		case r.Method == http.MethodPatch:
@@ -268,11 +270,15 @@ func TestInterviewListReadsEveryInterview(t *testing.T) {
 
 func TestInterviewFinishSendsTheAnswerAndTheDoc(t *testing.T) {
 	got, _ := interviewServer(t, "")
-	if _, err := runInterview(t, "# Tree or graph\n\nA graph.\n", "finish", "tk1", "A graph.", "--doc", "-"); err != nil {
+	out, err := runInterview(t, "# Tree or graph\n\nA graph.\n", "finish", "tk1", "A graph.", "--doc", "-")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if len(*got) != 1 {
+	if len(*got) != 2 || (*got)[1].method != http.MethodGet || (*got)[1].path != "/api/folio/projects/pr1/decisions" {
 		t.Fatalf("requests = %v", paths(*got))
+	}
+	if !strings.Contains(out, "proposed ADR-0007: Tree or graph") {
+		t.Errorf("printed %q", out)
 	}
 	req := (*got)[0]
 	var body map[string]string

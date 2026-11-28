@@ -18,7 +18,8 @@
 		"noFallthroughCasesInSwitch": true,
 		"esModuleInterop": true,
 		"paths": {
-			"_/*": ["./src/*"],
+			"@thom/folio-domain/*": ["../../packages/folio-domain/src/*"],
+			"@thom/folio-ui/*": ["../../packages/folio-ui/src/*"],
 			"next/image": ["./src/libs/next-image-shim.tsx"],
 			"next/link": ["./src/libs/next-link-shim.tsx"],
 			"next/navigation": ["./src/libs/next-navigation-shim.ts"]

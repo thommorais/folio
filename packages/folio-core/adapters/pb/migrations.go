@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 
 	"folio/folio-core/domain/rules"
 )
@@ -116,6 +116,12 @@ func Register(app core.App) error {
 	}
 	if err := ensureDefaultProjects(app); err != nil {
 		return fmt.Errorf("default projects: %w", err)
+	}
+	if err := ensureFeedback(app); err != nil {
+		return fmt.Errorf("feedback: %w", err)
+	}
+	if err := ensureDecisions(app); err != nil {
+		return fmt.Errorf("decisions: %w", err)
 	}
 	if err := applyRules(app); err != nil {
 		return fmt.Errorf("rules: %w", err)

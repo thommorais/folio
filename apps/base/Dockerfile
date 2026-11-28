@@ -13,7 +13,7 @@ ENV CI=true
 RUN corepack enable
 WORKDIR /repo
 COPY . .
-RUN corepack install && pnpm install --frozen-lockfile --filter @thom/web... --filter @thom/ui...
+RUN corepack install && pnpm install --frozen-lockfile --filter @thom/web...
 
 # The SPA and the API are served from the same origin, so the client needs no
 # absolute base URL. Overridable for a split deployment.

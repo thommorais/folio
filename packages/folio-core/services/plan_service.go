@@ -10,16 +10,16 @@ import (
 )
 
 type PlanService struct {
-	repo    ports.PlanRepository
-	issueRepo   ports.IssueRepository
-	issues ports.IssueRepository
+	repo      ports.PlanRepository
+	issueRepo ports.IssueRepository
+	issues    ports.IssueRepository
 	// issueUC creates the tickets nested in a CreatePlan call, so their defaults
 	// and validation stay in one place.
 	issueUC ports.IssueUseCase
-	guard  ports.Guard
-	clock  ports.Clock
-	ids    ports.IDGenerator
-	log    ports.Logger
+	guard   ports.Guard
+	clock   ports.Clock
+	ids     ports.IDGenerator
+	log     ports.Logger
 }
 
 func NewPlanService(repo ports.PlanRepository, issues ports.IssueRepository, issueUC ports.IssueUseCase, guard ports.Guard, clock ports.Clock, ids ports.IDGenerator, log ports.Logger) *PlanService {
@@ -83,7 +83,7 @@ func (s *PlanService) CreatePlan(ctx context.Context, actor ports.Actor, in port
 	plan := domain.Plan{
 		ID:        domain.PlanID(s.ids.NewID()),
 		ProjectID: in.ProjectID,
-		IssueID:  in.IssueID,
+		IssueID:   in.IssueID,
 		Title:     strings.TrimSpace(in.Title),
 		Goal:      in.Goal,
 		Status:    defaultPlanStatus(in.Status),

@@ -3,7 +3,7 @@ package pb
 import (
 	"fmt"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 func ensureClientMembers(app core.App) error {

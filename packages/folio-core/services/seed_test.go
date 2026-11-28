@@ -226,3 +226,16 @@ func seededProject(t *testing.T, uc services.SeedUseCases, actor ports.Actor, sl
 	t.Fatalf("no seeded project %q", slug)
 	return domain.Project{}
 }
+
+func TestSeedReportsTheScenariosProject(t *testing.T) {
+	uc := newSeedUseCases()
+	actor := ports.Actor{UserID: "u-owner"}
+
+	report, err := services.Seed(t.Context(), uc, actor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := seededProject(t, uc, actor, services.ScenariosSlug).ID; report.ScenariosProject != want {
+		t.Fatalf("scenarios project = %q, want %q", report.ScenariosProject, want)
+	}
+}

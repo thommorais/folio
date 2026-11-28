@@ -27,6 +27,7 @@ func projectCommand() *cobra.Command {
 		projectUpdateCommand(),
 		projectDeleteCommand(),
 		projectMemberCommand(),
+		projectSiteCommand(),
 	)
 
 	return cmd

@@ -5,8 +5,8 @@ import "time"
 type EntryKind string
 
 const (
-	EntryJournal EntryKind = "journal"
-	EntryDoc     EntryKind = "doc"
+	EntryJournal    EntryKind = "journal"
+	EntryDoc        EntryKind = "doc"
 	EntryLog        EntryKind = "log"
 	EntryResolution EntryKind = "resolution"
 	EntryHandoff    EntryKind = "handoff"
@@ -17,14 +17,14 @@ func (k EntryKind) Addressable() bool {
 }
 
 type Entry struct {
-	ID        EntryID
-	Kind      EntryKind
-	ProjectID ProjectID
-	IssueID   IssueID
-	PlanID    PlanID
-	Slug      string
-	Title     string
-	Body      string
+	ID          EntryID
+	Kind        EntryKind
+	ProjectID   ProjectID
+	IssueID     IssueID
+	PlanID      PlanID
+	Slug        string
+	Title       string
+	Body        string
 	Branch      string
 	PR          string
 	ExternalRef string

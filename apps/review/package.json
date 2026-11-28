@@ -1,0 +1,13 @@
+{
+	"name": "@thom/review",
+	"version": "0.0.0",
+	"private": true,
+	"scripts": {
+		"install:review": "./scripts/install.sh",
+		"build": "make build",
+		"test": "make test",
+		"lint": "make check",
+		"format": "make format",
+		"clean": "make clean"
+	}
+}

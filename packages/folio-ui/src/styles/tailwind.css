@@ -1,0 +1,262 @@
+@import 'tailwindcss';
+@import '@journ/bloom/tokens.css';
+
+@source '..';
+@source '../../node_modules/@journ/bloom/dist';
+
+@font-face {
+	font-family: 'Hedvig Letters Sans';
+	font-style: normal;
+	font-weight: 400;
+	font-display: swap;
+	src: url('./fonts/hedvig-letters-sans-latin-ext.woff2') format('woff2');
+	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+	font-family: 'Hedvig Letters Sans';
+	font-style: normal;
+	font-weight: 400;
+	font-display: swap;
+	src: url('./fonts/hedvig-letters-sans-latin.woff2') format('woff2');
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: 'Hedvig Letters Serif';
+	font-style: normal;
+	font-weight: 400;
+	font-display: swap;
+	src: url('./fonts/hedvig-letters-serif-latin-ext.woff2') format('woff2');
+	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+	font-family: 'Hedvig Letters Serif';
+	font-style: normal;
+	font-weight: 400;
+	font-display: swap;
+	src: url('./fonts/hedvig-letters-serif-latin.woff2') format('woff2');
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* v4 and bloom both bind dark: to prefers-color-scheme, which ignores the toggle. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Bloom's roles take the midday values below, so its components match the rest of the app. */
+@theme {
+	--color-bloom-canvas: hsl(0 0% 100%);
+	--color-bloom-canvas-dark: hsl(0 0% 5%);
+	--color-bloom-surface: hsl(0 0% 100%);
+	--color-bloom-surface-dark: hsl(0 0% 5%);
+	--color-bloom-foreground: hsl(0 0% 7%);
+	--color-bloom-foreground-dark: hsl(0 0% 98%);
+	--color-bloom-line: hsl(45 5% 85%);
+	--color-bloom-line-dark: hsl(0 0% 11%);
+	--color-bloom-coral: hsl(0 84.2% 60.2%);
+
+	--font-bloom-display: var(--font-sans);
+}
+
+/* Ported from midday, which declares these as HSL triples in a v3 JS config. */
+@theme {
+	--color-background: hsl(0 0% 100%);
+	--color-foreground: hsl(0 0% 7%);
+
+	--color-card: hsl(45 18% 96%);
+	--color-card-foreground: hsl(240 10% 3.9%);
+
+	--color-popover: hsl(45 18% 96%);
+	--color-popover-foreground: hsl(240 10% 3.9%);
+
+	--color-primary: hsl(240 5.9% 10%);
+	--color-primary-foreground: hsl(0 0% 98%);
+
+	--color-secondary: hsl(40 11% 89%);
+	--color-secondary-foreground: hsl(240 5.9% 10%);
+
+	--color-muted: hsl(40 11% 89%);
+	--color-muted-foreground: hsl(0 0% 38%);
+
+	--color-accent: hsl(40 10% 94%);
+	--color-accent-foreground: hsl(240 5.9% 10%);
+
+	--color-destructive: hsl(0 75% 45%);
+	--color-destructive-foreground: hsl(0 0% 98%);
+
+	--color-border: hsl(45 5% 85%);
+	--color-input: hsl(240 5.9% 90%);
+	--color-ring: hsl(240 5.9% 10%);
+
+	--color-dim: #666666;
+	--color-dimmer: #606060;
+
+	--font-sans: 'Hedvig Letters Sans', ui-sans-serif, system-ui, sans-serif;
+	--font-serif: 'Hedvig Letters Serif', ui-serif, Georgia, serif;
+
+	--radius: 0.5rem;
+
+
+	--ease-fluid: cubic-bezier(0.3, 0, 0, 1);
+	--ease-snappy: cubic-bezier(0.2, 0, 0, 1);
+	--ease-enter: cubic-bezier(0, 0.5, 0.5, 1);
+	--ease-move: cubic-bezier(0, 0.5, 0.5, 1);
+	--ease-exit: cubic-bezier(0.5, 0, 0, 1);
+	--ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+	--ease-in-out: cubic-bezier(0.84, 0, 0.16, 1);
+}
+
+@layer theme {
+	.dark {
+		--color-background: hsl(0 0% 5%);
+		--color-foreground: hsl(0 0% 98%);
+
+		--color-card: hsl(0 0% 7%);
+		--color-card-foreground: hsl(0 0% 98%);
+
+		--color-popover: hsl(0 0% 7%);
+		--color-popover-foreground: hsl(0 0% 98%);
+
+		--color-primary: hsl(0 0% 98%);
+		--color-primary-foreground: hsl(240 5.9% 10%);
+
+		--color-secondary: hsl(0 0% 7%);
+		--color-secondary-foreground: hsl(0 0% 98%);
+
+		--color-muted: hsl(0 0% 11%);
+		--color-muted-foreground: hsl(0 0% 52%);
+
+		--color-accent: hsl(0 0% 11%);
+		--color-accent-foreground: hsl(0 0% 98%);
+
+		--color-destructive: hsl(359 100% 61%);
+		--color-destructive-foreground: hsl(0 0% 100%);
+
+		--color-border: hsl(0 0% 11%);
+		--color-input: hsl(0 0% 11%);
+		--color-ring: hsl(240 4.9% 83.9%);
+
+		--color-dim: #878787;
+		--color-dimmer: #848484;
+	}
+
+	@media (prefers-contrast: more) {
+		:root {
+			--color-dim: #4d4d4d;
+			--color-dimmer: #4d4d4d;
+			--color-muted-foreground: #4d4d4d;
+		}
+
+		.dark {
+			--color-dim: #b3b3b3;
+			--color-dimmer: #b3b3b3;
+			--color-muted-foreground: #b3b3b3;
+		}
+	}
+}
+
+@layer base {
+	* {
+		border-color: var(--color-border);
+	}
+
+	html,
+	body {
+		height: 100%;
+	}
+
+	html {
+		scroll-padding-top: 70px;
+	}
+
+	body {
+		background-color: var(--color-background);
+		color: var(--color-foreground);
+		font-family: var(--font-sans);
+		text-wrap-style: pretty;
+		text-rendering: optimizeLegibility;
+		-webkit-font-smoothing: antialiased;
+		-webkit-tap-highlight-color: transparent;
+	}
+
+	*:focus {
+		outline: none;
+	}
+
+	*:focus-visible {
+		outline: 2px solid var(--color-ring);
+		outline-offset: 2px;
+	}
+}
+
+@utility scrollbar-hide {
+	-ms-overflow-style: none;
+	scrollbar-width: none;
+
+	&::-webkit-scrollbar {
+		display: none;
+	}
+}
+
+/* Indeterminate progress bar under the search input while a query is in flight. */
+@keyframes slide-effect {
+	0% {
+		transform: translateX(0);
+	}
+	50% {
+		transform: translateX(calc(100% - 80px));
+	}
+	100% {
+		transform: translateX(0);
+	}
+}
+
+@keyframes delayed-show {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@theme {
+	--animate-slide-effect: slide-effect 1.3s ease-in-out infinite;
+	--animate-delayed-show: delayed-show 0s linear 1s both;
+}
+
+.global-search-list {
+	height: min(450px, var(--search-list-height));
+	overscroll-behavior: contain;
+	transition: 100ms ease;
+	transition-property: height;
+}
+
+/* Shiki emits both themes as custom properties on every token. The dark
+   variant is bound to the same .dark class the rest of the theme uses, so a
+   code block follows the toggle rather than the OS setting. */
+.shiki-host .shiki,
+.shiki-host .shiki span {
+	color: var(--shiki-light);
+	background-color: transparent;
+}
+
+.dark .shiki-host .shiki,
+.dark .shiki-host .shiki span {
+	color: var(--shiki-dark);
+}
+
+.shiki-host pre.shiki {
+	margin: 0;
+	padding: calc(var(--spacing) * 4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+	}
+}

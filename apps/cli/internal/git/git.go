@@ -86,3 +86,7 @@ func run(ctx context.Context, dir, name string, args ...string) string {
 	}
 	return strings.TrimSpace(string(out))
 }
+
+func Root(dir string) string {
+	return run(context.Background(), dir, "git", "rev-parse", "--show-toplevel")
+}

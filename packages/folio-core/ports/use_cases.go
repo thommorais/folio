@@ -281,10 +281,47 @@ type InterviewUseCase interface {
 	FinishInterview(ctx context.Context, actor Actor, ticket domain.IssueID, answer, doc string) (domain.Interview, error)
 }
 
+type DecisionUseCase interface {
+	ListDecisions(ctx context.Context, actor Actor, project domain.ProjectID, f domain.DecisionFilter) ([]domain.Decision, error)
+	GetDecision(ctx context.Context, actor Actor, project domain.ProjectID, number int) (domain.Decision, error)
+	DecisionHistory(ctx context.Context, actor Actor, project domain.ProjectID, number int) ([]domain.DecisionVersion, error)
+	ReviseDecision(ctx context.Context, actor Actor, project domain.ProjectID, number int, content domain.DecisionContent) (domain.Decision, error)
+	DecideDecision(ctx context.Context, actor Actor, project domain.ProjectID, number int, to domain.DecisionStatus) (domain.Decision, error)
+	SupersedeDecision(ctx context.Context, actor Actor, project domain.ProjectID, number int) (domain.Decision, error)
+}
+
 type InterviewPatchSummary struct {
 	Interview domain.Interview
 	Round     int
 	Added     int
 	Answered  int
 	Handled   int
+}
+
+type FeedbackUseCase interface {
+	LoadFeedback(ctx context.Context, actor Actor, host, page string) (domain.FeedbackPage, error)
+	ListFeedbackMembers(ctx context.Context, actor Actor, host string) ([]domain.Member, error)
+	CreateFeedbackThread(ctx context.Context, actor Actor, t domain.FeedbackThread) (domain.FeedbackThread, error)
+	SetFeedbackThreadResolved(ctx context.Context, actor Actor, widgetID string, resolved bool) (domain.FeedbackThread, error)
+	MoveFeedbackThread(ctx context.Context, actor Actor, widgetID string, anchor domain.FeedbackAnchor) (domain.FeedbackThread, error)
+	DeleteFeedbackThread(ctx context.Context, actor Actor, widgetID string) error
+	AddFeedbackMessage(ctx context.Context, actor Actor, threadWidgetID string, m domain.FeedbackMessage) (domain.FeedbackMessage, error)
+	DeleteFeedbackMessage(ctx context.Context, actor Actor, threadWidgetID, messageWidgetID string) error
+
+	CreateFeedbackDoc(ctx context.Context, actor Actor, d domain.FeedbackDoc) (domain.FeedbackDoc, error)
+	MoveFeedbackDoc(ctx context.Context, actor Actor, widgetID string, anchor domain.FeedbackAnchor) (domain.FeedbackDoc, error)
+	DeleteFeedbackDoc(ctx context.Context, actor Actor, widgetID string) error
+	AddFeedbackCorrection(ctx context.Context, actor Actor, docWidgetID string, c domain.FeedbackCorrection) (domain.FeedbackCorrection, error)
+	SetFeedbackCorrectionStatus(ctx context.Context, actor Actor, docWidgetID, correctionWidgetID string, status domain.CorrectionStatus) (domain.FeedbackCorrection, error)
+	DeleteFeedbackCorrection(ctx context.Context, actor Actor, docWidgetID, correctionWidgetID string) error
+
+	ListProjectSites(ctx context.Context, actor Actor, project domain.ProjectID) ([]domain.ProjectSite, error)
+	AddProjectSite(ctx context.Context, actor Actor, project domain.ProjectID, host string) (domain.ProjectSite, error)
+	RemoveProjectSite(ctx context.Context, actor Actor, project domain.ProjectID, host string) error
+
+	ListProjectFeedback(ctx context.Context, actor Actor, project domain.ProjectID, includeDismissed bool) (domain.FeedbackPage, error)
+	DismissFeedbackThread(ctx context.Context, actor Actor, widgetID string) (domain.FeedbackThread, error)
+	DismissFeedbackDoc(ctx context.Context, actor Actor, widgetID string) (domain.FeedbackDoc, error)
+	CreateTicketFromThread(ctx context.Context, actor Actor, widgetID string) (domain.Issue, error)
+	CreateTicketFromDoc(ctx context.Context, actor Actor, widgetID string) (domain.Issue, error)
 }

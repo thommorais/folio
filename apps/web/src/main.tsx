@@ -1,29 +1,14 @@
-import './styles/globals.css'
-import './styles/tailwind.css'
+import '@thom/folio-ui/styles/globals.css'
+import '@thom/folio-ui/styles/tailwind.css'
 
-import { createRouter, RouterProvider } from '@tanstack/react-router'
+import { RouterProvider } from '@tanstack/react-router'
+import { createContainer } from '@thom/folio-ui/app/container'
+import { createFolioRouter } from '@thom/folio-ui/router'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { routeTree } from './routeTree.gen'
-import { createContainer } from './app/container'
-import { isRememberedList, rememberFilters } from './routing/list-filters'
-import { stringifySearch } from './routing/stringify-search'
+import { ReloadPrompt } from './reload-prompt'
 
-const container = createContainer()
-
-const router = createRouter({ routeTree, context: { container }, stringifySearch })
-
-router.subscribe('onResolved', () => {
-	const leaf = router.state.matches.at(-1)
-	if (leaf && isRememberedList(leaf.routeId))
-		rememberFilters(container.listMemory, leaf.routeId, leaf.search as Record<string, unknown>)
-})
-
-declare module '@tanstack/react-router' {
-	interface Register {
-		router: typeof router
-	}
-}
+const router = createFolioRouter(createContainer())
 
 const rootElement = document.getElementById('root')
 if (!rootElement) {
@@ -33,5 +18,6 @@ if (!rootElement) {
 createRoot(rootElement).render(
 	<StrictMode>
 		<RouterProvider router={router} />
+		<ReloadPrompt />
 	</StrictMode>,
 )

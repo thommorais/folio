@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/pocketbase/dbx"
+	"ganigeorgiev.com/pocketbase/dbx"
 
 	"folio/folio-core/adapters/pb"
 	"folio/folio-core/domain"

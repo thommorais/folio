@@ -22,7 +22,7 @@ Every project read carries its `ref`.
 | 401 | no or invalid token |
 | 403 | a member without the required role |
 | 404 | absent, or a project the caller is not a member of |
-| 409 | slug already taken |
+| 409 | slug already taken, or an ADR that changed or can no longer change |
 | 207 | batch write partly succeeded; body lists `created` and `errors` |
 
 ## Clients and domains
@@ -212,6 +212,33 @@ Editing an entry moves `updated_at` and leaves `created_at` alone.
 Filters: `ticket_id`, `tags`, `q`, `limit`, `offset`. The slug is derived from
 the title when omitted, and is unique per project.
 
+## Decisions
+
+| Method | Path | Role |
+| --- | --- | --- |
+| GET | `/projects/{project}/decisions` | member |
+| GET | `/projects/{project}/decisions/{number}` | member |
+| GET | `/projects/{project}/decisions/{number}/versions` | member |
+| PATCH | `/projects/{project}/decisions/{number}` | editor |
+| POST | `/projects/{project}/decisions/{number}/status` | editor, and the ADR's creator |
+| POST | `/projects/{project}/decisions/{number}/supersede` | editor |
+
+A decision is an architecture decision record (ADR) in the MADR format. The
+number is unique per project, and `ref` gives it as `ADR-0007`. Finishing an
+interview creates a `proposed` ADR for each answered question marked durable.
+
+Filters: `status`, `interview`, `q` (matches the title), `limit`, `offset`.
+
+- PATCH takes `{"content": {...}}`, the whole content. Only a `proposed` ADR
+  changes. Any other status gets a 409.
+- POST `/status` takes `{"status": "accepted"}`, `rejected` or `deprecated`.
+  Only the ADR's creator sends it. Accepting a replacement also marks the ADR
+  it supersedes as `superseded`, in one transaction.
+- POST `/supersede` creates a `proposed` copy of an accepted ADR, with the
+  caller as its creator and `supersedes` set.
+- Every change adds a version. `/versions` lists them oldest first, each with
+  its status, full content, author and time.
+
 ## Knowledge
 
 | Method | Path | Role |
@@ -249,9 +276,14 @@ per-domain tag vocabulary the other resources use.
 `GET /projects/{project}/search?q=FTS5&kind=doc,log&tags=&limit=&offset=`
 `GET /search?q=FTS5&kind=&tags=&limit=&offset=`
 
-Spans `log`, `doc`, `plan`, `ticket`, `resolution` and `knowledge`;
+Spans `log`, `doc`, `plan`, `ticket`, `resolution`, `adr` and `knowledge`;
 omit `kind` for all of them. Hits match on title and body, so a decision
 recorded weeks ago is findable by a phrase from it.
+
+An `adr` hit matches on the title, the `ADR-0007` reference and every text in
+the decision: context, outcome, reason, drivers, consequences and options.
+Its `slug` is the decision number, which is what
+`/projects/{project}/decisions/{number}` takes.
 
 Results are ranked by relevance, with a title match weighted well above a body
 match, each hit carrying a `snippet`, a `project_slug` and a `slug` where it

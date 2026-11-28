@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/pocketbase/pocketbase/apis"
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/apis"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 
 	"folio/folio-core/domain"
 	"folio/folio-core/ports"
@@ -25,6 +25,8 @@ type Handler struct {
 	knowledge  ports.KnowledgeUseCase
 	shares     ports.ShareUseCase
 	interviews ports.InterviewUseCase
+	decisions  ports.DecisionUseCase
+	feedback   ports.FeedbackUseCase
 	webURL     func() string
 }
 
@@ -39,6 +41,8 @@ type Deps struct {
 	Search     ports.SearchUseCase
 	Shares     ports.ShareUseCase
 	Interviews ports.InterviewUseCase
+	Decisions  ports.DecisionUseCase
+	Feedback   ports.FeedbackUseCase
 	// WebURL returns the origin of the web app, for links an API response
 	// hands out, read per request so a changed setting applies at once. Nil or
 	// empty means the request's own origin.
@@ -48,7 +52,7 @@ type Deps struct {
 func New(d Deps) *Handler {
 	return &Handler{
 		projects: d.Projects, clients: d.Clients, domains: d.Domains, plans: d.Plans, issues: d.Issues, entries: d.Entries, search: d.Search,
-		knowledge: d.Knowledge, shares: d.Shares, interviews: d.Interviews, webURL: d.WebURL,
+		knowledge: d.Knowledge, shares: d.Shares, interviews: d.Interviews, decisions: d.Decisions, feedback: d.Feedback, webURL: d.WebURL,
 	}
 }
 
@@ -83,6 +87,11 @@ func (h *Handler) Mount(e *core.ServeEvent) {
 	g.PATCH("/projects/{project}/members/{user}", h.setMemberRole)
 	g.DELETE("/projects/{project}/members/{user}", h.removeMember)
 
+	g.GET("/projects/{project}/feedback", h.listProjectFeedback)
+	g.GET("/projects/{project}/sites", h.listProjectSites)
+	g.POST("/projects/{project}/sites", h.addProjectSite)
+	g.DELETE("/projects/{project}/sites/{host}", h.removeProjectSite)
+
 	g.GET("/projects/{project}/plans", h.listPlans)
 	g.POST("/projects/{project}/plans", h.createPlan)
 	g.GET("/plans/{plan}", h.getPlan)
@@ -98,6 +107,13 @@ func (h *Handler) Mount(e *core.ServeEvent) {
 	g.GET("/issues/{issue}/interview/pending", h.pendingSends)
 	g.POST("/issues/{issue}/interview/sends", h.sendToInterview)
 	g.POST("/issues/{issue}/interview/finish", h.finishInterview)
+
+	g.GET("/projects/{project}/decisions", h.listDecisions)
+	g.GET("/projects/{project}/decisions/{number}", h.getDecision)
+	g.PATCH("/projects/{project}/decisions/{number}", h.reviseDecision)
+	g.GET("/projects/{project}/decisions/{number}/versions", h.decisionVersions)
+	g.POST("/projects/{project}/decisions/{number}/status", h.decideDecision)
+	g.POST("/projects/{project}/decisions/{number}/supersede", h.supersedeDecision)
 
 	g.GET("/projects/{project}/issues", h.listIssues)
 	g.POST("/projects/{project}/issues", h.createIssues)
@@ -135,6 +151,24 @@ func (h *Handler) Mount(e *core.ServeEvent) {
 	g.POST("/issues/{issue}/shares", h.shareIssue)
 	g.POST("/plans/{plan}/shares", h.sharePlan)
 	g.DELETE("/shares/{share}", h.revokeShare)
+
+	g.GET("/feedback", h.loadFeedback)
+	g.GET("/feedback/members", h.listFeedbackMembers)
+	g.POST("/feedback/threads", h.createFeedbackThread)
+	g.PATCH("/feedback/threads/{thread}", h.updateFeedbackThread)
+	g.DELETE("/feedback/threads/{thread}", h.deleteFeedbackThread)
+	g.POST("/feedback/threads/{thread}/dismiss", h.dismissFeedbackThread)
+	g.POST("/feedback/threads/{thread}/ticket", h.ticketFromFeedbackThread)
+	g.POST("/feedback/threads/{thread}/messages", h.addFeedbackMessage)
+	g.DELETE("/feedback/threads/{thread}/messages/{message}", h.deleteFeedbackMessage)
+	g.POST("/feedback/docs", h.createFeedbackDoc)
+	g.PATCH("/feedback/docs/{doc}", h.updateFeedbackDoc)
+	g.DELETE("/feedback/docs/{doc}", h.deleteFeedbackDoc)
+	g.POST("/feedback/docs/{doc}/dismiss", h.dismissFeedbackDoc)
+	g.POST("/feedback/docs/{doc}/ticket", h.ticketFromFeedbackDoc)
+	g.POST("/feedback/docs/{doc}/corrections", h.addFeedbackCorrection)
+	g.PATCH("/feedback/docs/{doc}/corrections/{correction}", h.setFeedbackCorrectionStatus)
+	g.DELETE("/feedback/docs/{doc}/corrections/{correction}", h.deleteFeedbackCorrection)
 }
 
 // actorOf builds the domain actor from the record PocketBase authenticated.

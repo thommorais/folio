@@ -1,14 +1,14 @@
-import babel from '@rolldown/plugin-babel';
-import tailwindcss from '@tailwindcss/vite';
-import tanstackRouter from '@tanstack/router-plugin/vite';
-import react, { reactCompilerPreset } from '@vitejs/plugin-react';
-import { execSync } from 'node:child_process';
-import { resolve } from 'node:path';
-import type { Plugin } from 'vite';
-import { intlayer } from 'vite-intlayer';
-import { comlink } from 'vite-plugin-comlink';
-import { VitePWA } from 'vite-plugin-pwa';
-import { defineConfig } from 'vitest/config';
+import babel from '@rolldown/plugin-babel'
+import tailwindcss from '@tailwindcss/vite'
+import tanstackRouter from '@tanstack/router-plugin/vite'
+import react, { reactCompilerPreset } from '@vitejs/plugin-react'
+import { execSync } from 'node:child_process'
+import { resolve } from 'node:path'
+import type { Plugin } from 'vite'
+import { intlayer } from 'vite-intlayer'
+import { comlink } from 'vite-plugin-comlink'
+import { VitePWA } from 'vite-plugin-pwa'
+import { defineConfig } from 'vitest/config'
 
 // Railway passes RAILWAY_GIT_COMMIT_SHA only on GitHub-triggered deploys, so
 // local and `railway up` builds fall back to git, and omit the attribute when
@@ -16,7 +16,9 @@ import { defineConfig } from 'vitest/config';
 const commitSha = (): string | undefined => {
 	if (process.env.COMMIT_SHA) return process.env.COMMIT_SHA
 	try {
-		return execSync('git rev-parse HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+		return execSync('git rev-parse HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+			.toString()
+			.trim()
 	} catch {
 		return undefined
 	}
@@ -61,29 +63,34 @@ export default defineConfig({
 	},
 	plugins: [
 		tanstackRouter({
-			routesDirectory: './src/routes',
-			generatedRouteTree: './src/routeTree.gen.ts',
+			routesDirectory: '../../packages/folio-ui/src/routes',
+			generatedRouteTree: '../../packages/folio-ui/src/routeTree.gen.ts',
 			autoCodeSplitting: true,
 			target: 'react',
 		}),
 		react(),
-		babel({ presets: [reactCompilerPreset({
-  logger: {
-    logEvent(filename, event) {
-      switch (event.kind) {
-        case 'CompileSuccess': {
-          console.log(`✅ Compiled: ${filename}`);
-          break;
-        }
-        case 'CompileError': {
-          console.log(`❌ Skipped: ${filename}`);
-          break;
-        }
-        default: {}
-      }
-    }
-  }
-})] }),
+		babel({
+			presets: [
+				reactCompilerPreset({
+					logger: {
+						logEvent(filename, event) {
+							switch (event.kind) {
+								case 'CompileSuccess': {
+									console.log(`✅ Compiled: ${filename}`)
+									break
+								}
+								case 'CompileError': {
+									console.log(`❌ Skipped: ${filename}`)
+									break
+								}
+								default: {
+								}
+							}
+						},
+					},
+				}),
+			],
+		}),
 		tailwindcss(),
 		commitAttribute(),
 		intlayer(),
@@ -135,29 +142,10 @@ export default defineConfig({
 			},
 			workbox: {
 				globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
-				// A 2.24 MB rapier chunk arrives transitively through @thom/ui and no
-				// source file imports it. Precaching it would cost every install that
-				// much for code the app never runs, so it is left to the network.
-				// Raising maximumFileSizeToCacheInBytes instead would ship it to
-				// everyone; dropping the dependency is a separate change.
-				globIgnores: ['**/rapier-*.js'],
 				// The SPA falls back to index.html, which would swallow a missing
 				// API route and answer it with the app shell instead of a 404.
 				navigateFallbackDenylist: [/^\/api/, /^\/_/],
 				cleanupOutdatedCaches: true,
-				runtimeCaching: [
-					{
-						// Google Fonts ships immutable, hashed files, so they are worth
-						// keeping across deploys rather than refetching on every visit.
-						urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\//,
-						handler: 'CacheFirst',
-						options: {
-							cacheName: 'google-fonts',
-							expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 },
-							cacheableResponse: { statuses: [0, 200] },
-						},
-					},
-				],
 			},
 			devOptions: { enabled: false },
 		}),
@@ -165,13 +153,15 @@ export default defineConfig({
 	test: {
 		environment: 'happy-dom',
 		setupFiles: ['./src/test/setup-env.ts'],
+		passWithNoTests: true,
 	},
 	worker: {
 		plugins: () => [comlink()],
 	},
 	resolve: {
 		alias: {
-			_: resolve(import.meta.dirname, './src'),
+			'@thom/folio-domain': resolve(import.meta.dirname, '../../packages/folio-domain/src'),
+			'@thom/folio-ui': resolve(import.meta.dirname, '../../packages/folio-ui/src'),
 			'next/image': resolve(import.meta.dirname, './src/libs/next-image-shim.tsx'),
 			'next/link': resolve(import.meta.dirname, './src/libs/next-link-shim.tsx'),
 			'next/navigation': resolve(import.meta.dirname, './src/libs/next-navigation-shim.ts'),

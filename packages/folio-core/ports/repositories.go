@@ -107,7 +107,17 @@ type InterviewRepository interface {
 	Update(ctx context.Context, i domain.Interview) (domain.Interview, error)
 	AppendEvent(ctx context.Context, i domain.Interview, actions []domain.SendAction, at time.Time) (domain.InterviewEvent, error)
 	EventsAfter(ctx context.Context, id domain.InterviewID, seq int) ([]domain.InterviewEvent, error)
-	Finish(ctx context.Context, i domain.Interview, ticket domain.Issue, resolution domain.Entry) error
+	Finish(ctx context.Context, i domain.Interview, ticket domain.Issue, resolution domain.Entry, decisions []domain.Decision) error
+}
+
+type DecisionRepository interface {
+	Create(ctx context.Context, d domain.Decision) (domain.Decision, error)
+	GetByID(ctx context.Context, id domain.DecisionID) (domain.Decision, error)
+	GetByNumber(ctx context.Context, project domain.ProjectID, number int) (domain.Decision, error)
+	List(ctx context.Context, project domain.ProjectID, f domain.DecisionFilter) ([]domain.Decision, error)
+	Update(ctx context.Context, d domain.Decision, v domain.DecisionVersion) (domain.Decision, error)
+	Supersede(ctx context.Context, replacement domain.Decision, rv domain.DecisionVersion, old domain.Decision, ov domain.DecisionVersion) error
+	Versions(ctx context.Context, id domain.DecisionID) ([]domain.DecisionVersion, error)
 }
 
 type SearchRepository interface {
@@ -136,4 +146,33 @@ type KnowledgeRepository interface {
 	Create(ctx context.Context, k domain.Knowledge) (domain.Knowledge, error)
 	Update(ctx context.Context, k domain.Knowledge) (domain.Knowledge, error)
 	Delete(ctx context.Context, id domain.KnowledgeID) error
+}
+
+type ProjectSiteRepository interface {
+	ByHost(ctx context.Context, host string) (domain.ProjectSite, error)
+	ListByProject(ctx context.Context, project domain.ProjectID) ([]domain.ProjectSite, error)
+	Create(ctx context.Context, s domain.ProjectSite) (domain.ProjectSite, error)
+	Delete(ctx context.Context, id domain.ProjectSiteID) error
+}
+
+type FeedbackRepository interface {
+	ListThreads(ctx context.Context, project domain.ProjectID, host, page string) ([]domain.FeedbackThread, error)
+	ThreadByWidgetID(ctx context.Context, widgetID string) (domain.FeedbackThread, error)
+	CreateThread(ctx context.Context, t domain.FeedbackThread) (domain.FeedbackThread, error)
+	UpdateThread(ctx context.Context, t domain.FeedbackThread) (domain.FeedbackThread, error)
+	DeleteThread(ctx context.Context, id domain.FeedbackThreadID) error
+	AddMessage(ctx context.Context, m domain.FeedbackMessage) (domain.FeedbackMessage, error)
+	DeleteMessage(ctx context.Context, id domain.FeedbackMessageID) error
+
+	ListDocs(ctx context.Context, project domain.ProjectID, host, page string) ([]domain.FeedbackDoc, error)
+	DocByWidgetID(ctx context.Context, widgetID string) (domain.FeedbackDoc, error)
+	CreateDoc(ctx context.Context, d domain.FeedbackDoc) (domain.FeedbackDoc, error)
+	UpdateDoc(ctx context.Context, d domain.FeedbackDoc) (domain.FeedbackDoc, error)
+	DeleteDoc(ctx context.Context, id domain.FeedbackDocID) error
+	AddCorrection(ctx context.Context, c domain.FeedbackCorrection) (domain.FeedbackCorrection, error)
+	UpdateCorrection(ctx context.Context, c domain.FeedbackCorrection) (domain.FeedbackCorrection, error)
+	DeleteCorrection(ctx context.Context, id domain.FeedbackCorrectionID) error
+
+	ListProjectThreads(ctx context.Context, project domain.ProjectID, includeDismissed bool) ([]domain.FeedbackThread, error)
+	ListProjectDocs(ctx context.Context, project domain.ProjectID, includeDismissed bool) ([]domain.FeedbackDoc, error)
 }

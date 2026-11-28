@@ -153,7 +153,7 @@ func TestFinishWritesAllThreeOrNone(t *testing.T) {
 
 	gone := ticket
 	gone.ID = "doesnotexist001"
-	if err := repo.Finish(t.Context(), interview, gone, resolution); err == nil {
+	if err := repo.Finish(t.Context(), interview, gone, resolution, nil); err == nil {
 		t.Fatal("finishing against a missing ticket must fail")
 	}
 	if _, err := pb.NewEntryRepository(s.app).GetByID(t.Context(), resolution.ID); err == nil {
@@ -165,7 +165,7 @@ func TestFinishWritesAllThreeOrNone(t *testing.T) {
 	closed.Resolution = "A graph."
 	closed.ResolutionEntry = resolution.ID
 	interview.FinishedAt = &now
-	if err := repo.Finish(t.Context(), interview, closed, resolution); err != nil {
+	if err := repo.Finish(t.Context(), interview, closed, resolution, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -178,5 +178,61 @@ func TestFinishWritesAllThreeOrNone(t *testing.T) {
 	}
 	if finished, err := repo.GetByID(t.Context(), interview.ID); err != nil || !finished.IsFinished() {
 		t.Fatalf("interview = %+v, %v", finished, err)
+	}
+}
+
+func TestFinishSavesDecisionsWithTheTicket(t *testing.T) {
+	s := setup(t)
+	repo := pb.NewInterviewRepository(s.app)
+	ticket := newIssue(t, s, domain.IssueTicket, "tree-or-graph")
+	interview, err := repo.Create(t.Context(), anInterview(s, ticket.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
+	interview.FinishedAt = &done
+	ticket.Status = domain.IssueDone
+	ticket.Resolution = "A graph."
+	resolution := domain.Entry{Kind: domain.EntryResolution, ProjectID: ticket.ProjectID, IssueID: ticket.ID, Body: "# Doc"}
+	decision := aStoredDecision(s, "tree-or-graph")
+	decision.IssueID, decision.InterviewID, decision.QuestionID = ticket.ID, interview.ID, "q1"
+
+	if err := repo.Finish(t.Context(), interview, ticket, resolution, []domain.Decision{decision}); err != nil {
+		t.Fatal(err)
+	}
+
+	list, err := pb.NewDecisionRepository(s.app).List(t.Context(), ticket.ProjectID, domain.DecisionFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 1 || list[0].Number != 1 || list[0].InterviewID != interview.ID || list[0].QuestionID != "q1" {
+		t.Fatalf("decisions = %+v", list)
+	}
+	createDecision(t, pb.NewDecisionRepository(s.app), aStoredDecision(s, "unrelated"))
+	mine, err := pb.NewDecisionRepository(s.app).List(t.Context(), ticket.ProjectID, domain.DecisionFilter{InterviewID: interview.ID})
+	if err != nil || len(mine) != 1 || mine[0].QuestionID != "q1" {
+		t.Fatalf("by interview = %+v, %v", mine, err)
+	}
+}
+
+func TestFinishKeepsNothingWhenADecisionFails(t *testing.T) {
+	s := setup(t)
+	repo := pb.NewInterviewRepository(s.app)
+	ticket := newIssue(t, s, domain.IssueTicket, "tree-or-graph")
+	interview, err := repo.Create(t.Context(), anInterview(s, ticket.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
+	interview.FinishedAt = &done
+	resolution := domain.Entry{Kind: domain.EntryResolution, ProjectID: ticket.ProjectID, IssueID: ticket.ID, Body: "# Doc"}
+	same := aStoredDecision(s, "tree-or-graph")
+
+	if err := repo.Finish(t.Context(), interview, ticket, resolution, []domain.Decision{same, same}); err == nil {
+		t.Fatal("two decisions with one slug were saved")
+	}
+	got, err := repo.GetByID(t.Context(), interview.ID)
+	if err != nil || got.IsFinished() {
+		t.Fatalf("the interview finished although a decision failed: %+v, %v", got, err)
 	}
 }
