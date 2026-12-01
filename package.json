@@ -17,7 +17,7 @@
 		"review:install": "pnpm --filter @thom/review install:review",
 		"clis:build": "nx run-many -t build -p @thom/cli @thom/verify @thom/review",
 		"clis:install": "pnpm cli:install && pnpm verify:install && pnpm review:install",
-		"plugins:install": "folio-verify plugin install && folio-review plugin install",
+		"plugins:install": "folio plugin install && folio-verify plugin install && folio-review plugin install",
 		"local:install": "pnpm clis:install && pnpm plugins:install && pnpm desktop:bundle",
 		"desktop:build": "pnpm --filter @thom/desktop build",
 		"desktop:dev": "nx run-many -t dev -p dashboard @thom/desktop",

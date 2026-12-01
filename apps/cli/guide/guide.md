@@ -1,12 +1,7 @@
----
-name: folio-cli
-description: How to drive the folio CLI, the `folio` command for projects, tickets, plans, work logs, journal, docs and architecture decision records (ADRs). Use when reading or writing anything in a folio workspace, when a task mentions folio tickets/plans/worklogs/journal/docs/ADRs, when proposing, revising, accepting, superseding or exporting an ADR, when resuming or ending a session on a ticket, when running wayfinder against folio, or when `folio` appears in a command.
----
-
 # folio CLI
 
 `folio` is a Go/cobra CLI over the folio HTTP API. `folio <command> --help`
-gives the current flags; this skill covers what help does not say.
+gives the current flags; this guide covers what help does not say.
 
 Record kinds under a project:
 
@@ -17,12 +12,12 @@ Record kinds under a project:
 - **ADRs**: one decision each, numbered `ADR-0007`.
 - **work logs**: hang off one ticket or plan and carry what a later session needs to resume it.
 
-Branches with their own file:
+Topics with their own reference:
 
-- Running a grilling ticket as an interview: read [INTERVIEWS.md](INTERVIEWS.md).
-- Running wayfinder against folio: read [WAYFINDING.md](WAYFINDING.md).
-- Reading, revising, accepting, superseding or exporting an ADR: read [ADRS.md](ADRS.md).
-- Debugging an error, or saving a fix, snippet or tool quirk with `folio kb`: read [KNOWLEDGE.md](KNOWLEDGE.md).
+- Running a grilling ticket as an interview: run `folio skills get --reference interviews`.
+- Running wayfinder against folio: run `folio skills get --reference wayfinding`.
+- Reading, revising, accepting, superseding or exporting an ADR: run `folio skills get --reference adrs`.
+- Debugging an error, or saving a fix, snippet or tool quirk with `folio kb`: run `folio skills get --reference knowledge`.
 
 ## Select a project first
 

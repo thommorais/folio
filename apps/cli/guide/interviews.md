@@ -68,7 +68,7 @@ Set `"durable": true` on a question only when all three are true:
 2. A future reader would find it surprising without context.
 3. It came from a real trade-off between genuine options.
 
-`finish` turns each answered durable question into a `proposed` ADR (see [ADRS.md](ADRS.md)). The user who runs `finish` becomes its creator, so only that user can accept it.
+`finish` turns each answered durable question into a `proposed` ADR (see `folio skills get --reference adrs`). The user who runs `finish` becomes its creator, so only that user can accept it.
 
 ## Finishing
 

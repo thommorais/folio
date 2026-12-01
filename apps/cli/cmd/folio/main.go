@@ -31,7 +31,7 @@ func api() (*client.Client, error) {
 	return client.New(cfg.URL, cfg.Token), nil
 }
 
-func main() {
+func rootCommand() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "folio",
 		Short: "Write to the folio project workspace",
@@ -78,17 +78,22 @@ Exit codes: 0 ok, 1 other failure, 2 not signed in or not allowed, 3 not found,
 		loginCommand(),
 		logoutCommand(),
 		planCommand(),
+		pluginCommand(),
 		projectCommand(),
 		resumeCommand(),
 		searchCommand(),
+		skillsCommand(),
 		stopCommand(),
 		tagsCommand(),
 		ticketCommand(),
 		useCommand(),
 		workLogCommand(),
 	)
+	return root
+}
 
-	if err := root.Execute(); err != nil {
+func main() {
+	if err := rootCommand().Execute(); err != nil {
 		if flagJSON {
 			fmt.Fprintln(os.Stderr, errorJSON(err))
 		} else {

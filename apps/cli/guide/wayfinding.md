@@ -14,7 +14,7 @@ The wayfinder skill asks the tracker for these operations. In folio:
 | Resolve | `folio ticket resolve <id> "<one-line answer>" --detail -` with the reasoning on stdin |
 | Rule out of scope | `folio ticket resolve <id> "<why>" --cancel` |
 | Link an asset or research branch | `folio worklog write "<pointer>" --ticket <id>` |
-| Resolve a grilling ticket | `folio interview finish <id> "<one-line answer>" --doc -`, after the interview in INTERVIEWS.md |
+| Resolve a grilling ticket | `folio interview finish <id> "<one-line answer>" --doc -`, after the interview in `folio skills get --reference interviews` |
 
 A decision closes only with an answer, so `ticket resolve` is its close,
 cancelled included. The answer is the gist the map lists. `--detail` becomes a
