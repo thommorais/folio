@@ -91,6 +91,8 @@ type Issue struct {
 	DueDate         *time.Time
 	Wayfinder       WayfinderType
 	ExternalRef     string
+	Note            string
+	NoteAt          *time.Time
 	Resolution      string
 	ResolutionEntry EntryID
 	CreatedBy       UserID

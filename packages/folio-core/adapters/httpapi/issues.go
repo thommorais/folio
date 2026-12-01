@@ -136,6 +136,7 @@ type issueBody struct {
 	DependsOn       *[]string `json:"depends_on"`
 	Wayfinder       *string   `json:"wayfinder"`
 	ExternalRef     *string   `json:"external_ref"`
+	Note            *string   `json:"note"`
 	Resolution      *string   `json:"resolution"`
 	ResolutionEntry *string   `json:"resolution_entry_id"`
 	Archived        *bool     `json:"archived"`
@@ -184,6 +185,9 @@ func (b issueBody) toCreate(project domain.ProjectID) ports.CreateIssueInput {
 	}
 	if b.ExternalRef != nil {
 		in.ExternalRef = *b.ExternalRef
+	}
+	if b.Note != nil {
+		in.Note = *b.Note
 	}
 	if b.Resolution != nil {
 		in.Resolution = *b.Resolution
@@ -246,7 +250,7 @@ func (h *Handler) updateIssue(e *core.RequestEvent) error {
 	in := ports.UpdateIssueInput{
 		Slug: body.Slug, Title: body.Title, Body: body.Body,
 		Tags: body.Tags, Position: body.Position, DueDate: body.DueDate,
-		ExternalRef: body.ExternalRef, Resolution: body.Resolution, Archived: body.Archived,
+		ExternalRef: body.ExternalRef, Note: body.Note, Resolution: body.Resolution, Archived: body.Archived,
 	}
 	if body.Kind != nil {
 		kind := domain.IssueKind(*body.Kind)

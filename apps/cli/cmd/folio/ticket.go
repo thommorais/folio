@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -193,7 +194,7 @@ func section(title string, rows []string) {
 }
 
 func ticketCreateCommand() *cobra.Command {
-	var slug, body, status, priority, assignee, externalRef, tags string
+	var slug, body, status, priority, assignee, externalRef, note, tags string
 	var size string
 	var parent, wayfinder, dependsOn, plan, due string
 
@@ -224,6 +225,7 @@ func ticketCreateCommand() *cobra.Command {
 			}
 			setIf(&in.Assignee, assignee)
 			setIf(&in.ExternalRef, externalRef)
+			setIf(&in.Note, note)
 			setIf(&in.ParentID, parent)
 			setIf(&in.PlanID, plan)
 			setIf(&in.DueDate, due)
@@ -256,6 +258,7 @@ func ticketCreateCommand() *cobra.Command {
 	cmd.Flags().StringVar(&size, "size", "", "effort: 1, 2, 3, 5 or 8")
 	cmd.Flags().StringVar(&assignee, "assignee", "", assigneeHelp)
 	cmd.Flags().StringVar(&externalRef, "external-ref", "", "key in another tracker, e.g. JIRA-123")
+	cmd.Flags().StringVar(&note, "note", "", noteHelp)
 	cmd.Flags().StringVar(&tags, "tags", "", tagHelp())
 	cmd.Flags().StringVar(&parent, "parent", "", "id of the ticket this one sits under")
 	cmd.Flags().StringVar(&plan, "plan", "", "id of the plan this ticket is a step of")
@@ -268,7 +271,7 @@ func ticketCreateCommand() *cobra.Command {
 }
 
 func ticketUpdateCommand() *cobra.Command {
-	var slug, title, body, status, priority, assignee, externalRef, tags string
+	var slug, title, body, status, priority, assignee, externalRef, note, tags string
 	var size string
 	var parent, wayfinder, dependsOn, plan, due string
 	var archive, unarchive bool
@@ -299,6 +302,7 @@ func ticketUpdateCommand() *cobra.Command {
 			}
 			setFlag(cmd, "assignee", &in.Assignee, assignee)
 			setFlag(cmd, "external-ref", &in.ExternalRef, externalRef)
+			setFlag(cmd, "note", &in.Note, note)
 			setFlag(cmd, "parent", &in.ParentID, parent)
 			setFlag(cmd, "plan", &in.PlanID, plan)
 			setFlag(cmd, "due", &in.DueDate, due)
@@ -338,6 +342,7 @@ func ticketUpdateCommand() *cobra.Command {
 	cmd.Flags().StringVar(&size, "size", "", "effort: 1, 2, 3, 5 or 8")
 	cmd.Flags().StringVar(&assignee, "assignee", "", assigneeHelp)
 	cmd.Flags().StringVar(&externalRef, "external-ref", "", "key in another tracker")
+	cmd.Flags().StringVar(&note, "note", "", noteHelp+"; empty clears it")
 	cmd.Flags().StringVar(&tags, "tags", "", "replace the tags; "+tagHelp())
 	cmd.Flags().StringVar(&parent, "parent", "", "id of the ticket this one sits under")
 	cmd.Flags().StringVar(&plan, "plan", "", "id of the plan this ticket is a step of")
@@ -503,6 +508,16 @@ func renderTickets(tickets []client.Ticket) error {
 	return out.Flush()
 }
 
+const noteHelp = "one line on where the work stands now, at most 200 characters"
+
+func noteTime(at string) string {
+	t, err := time.Parse(time.RFC3339, at)
+	if err != nil {
+		return ""
+	}
+	return " (set " + t.UTC().Format("2006-01-02 15:04") + " UTC)"
+}
+
 func renderTicketDetail(ticket client.Ticket) error {
 	fmt.Println(ticket.Title)
 	fmt.Printf("%s  %s  %s  %d/%d done\n",
@@ -525,6 +540,9 @@ func renderTicketDetail(ticket client.Ticket) error {
 	}
 	if len(ticket.Tags) > 0 {
 		fmt.Println("tags: " + strings.Join(ticket.Tags, ", "))
+	}
+	if ticket.Note != "" {
+		fmt.Println("note: " + ticket.Note + noteTime(ticket.NoteAt))
 	}
 	if ticket.Resolution != "" {
 		fmt.Println("resolution: " + ticket.Resolution)

@@ -195,6 +195,8 @@ type issueView struct {
 	Position        int          `json:"position,omitempty"`
 	DueDate         string       `json:"due_date,omitempty"`
 	ExternalRef     string       `json:"external_ref,omitempty"`
+	Note            string       `json:"note,omitempty"`
+	NoteAt          string       `json:"note_at,omitempty"`
 	DependsOn       []string     `json:"depends_on"`
 	RelatedTo       []string     `json:"related_to"`
 	Wayfinder       string       `json:"wayfinder,omitempty"`
@@ -213,6 +215,10 @@ func toIssueView(i domain.Issue) issueView {
 	if i.DueDate != nil {
 		due = rfc3339(*i.DueDate)
 	}
+	noteAt := ""
+	if i.NoteAt != nil {
+		noteAt = rfc3339(*i.NoteAt)
+	}
 	return issueView{
 		ID: string(i.ID), Kind: string(i.Kind), ProjectID: string(i.ProjectID),
 		ParentID: string(i.ParentID), PlanID: string(i.PlanID), Slug: i.Slug,
@@ -220,6 +226,7 @@ func toIssueView(i domain.Issue) issueView {
 		Priority: string(i.Priority), Size: int(i.Size), Score: i.Score(),
 		Assignee: string(i.Assignee), Tags: orEmpty(i.Tags),
 		Position: i.Position, DueDate: due, ExternalRef: i.ExternalRef,
+		Note: i.Note, NoteAt: noteAt,
 		DependsOn: fromIssueIDs(i.DependsOn), RelatedTo: fromIssueIDs(i.RelatedTo),
 		Wayfinder: string(i.Wayfinder), Blocked: i.Blocked, Archived: i.Archived,
 		Resolution: i.Resolution, ResolutionEntry: string(i.ResolutionEntry),

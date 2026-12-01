@@ -90,6 +90,10 @@ A ticket is the one unit of work, however small.
 - `--parent <id>` puts a ticket under another. `--plan <id>` makes it a step of
   a plan. `ticket list --parent` and `--plan` list them. `--due` takes an RFC
   3339 date.
+- `--note "<one line>"` records where the work stands now: one line, at most
+  200 characters. The server stamps the time. Read the note before you work on
+  a ticket, and set it when the state changes. `--note ""` clears it. Closing a
+  ticket keeps the note.
 - `--size` takes 1, 2, 3, 5 or 8. With priority it ranks value per unit of
   effort, so a small high-priority ticket comes first. A ticket without a size
   scores zero and sorts last.

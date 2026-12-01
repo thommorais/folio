@@ -90,6 +90,8 @@ type Issue = {
 	readonly dueDate: Date | undefined
 	readonly wayfinder: WayfinderType | undefined
 	readonly externalRef: string
+	readonly note: string
+	readonly noteAt: Date | undefined
 	readonly resolution: string
 	readonly resolutionEntry: EntryId | undefined
 	readonly createdBy: UserId | undefined

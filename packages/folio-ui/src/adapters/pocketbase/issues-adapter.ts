@@ -61,6 +61,8 @@ const toIssue = (record: IssueRecord): Issue => ({
 	dueDate: record.due_date ? new Date(record.due_date) : undefined,
 	wayfinder: record.wayfinder ? (record.wayfinder as WayfinderType) : undefined,
 	externalRef: record.external_ref ?? '',
+	note: record.note ?? '',
+	noteAt: record.note_at ? new Date(record.note_at) : undefined,
 	resolution: record.resolution ?? '',
 	resolutionEntry: record.resolution_entry ? toEntryId(record.resolution_entry) : undefined,
 	createdBy: record.created_by ? toUserId(record.created_by) : undefined,

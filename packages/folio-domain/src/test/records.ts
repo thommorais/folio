@@ -22,6 +22,8 @@ const anIssue = (id: string, over: Partial<Issue> = {}): Issue => ({
 	dueDate: undefined,
 	wayfinder: undefined,
 	externalRef: '',
+	note: '',
+	noteAt: undefined,
 	resolution: '',
 	resolutionEntry: undefined,
 	createdBy: undefined,

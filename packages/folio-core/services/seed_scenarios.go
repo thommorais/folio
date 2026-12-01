@@ -163,7 +163,8 @@ func (s *scenarioSeed) plainTickets() {
 		Slug: "ticket-with-every-field-set", Title: "Ticket with every field set",
 		Status: domain.IssueInProgress, Priority: domain.PriorityHigh, Size: domain.SizeL,
 		Assignee: s.actor.UserID, DueDate: new(overdue), ExternalRef: "SCN-1", Tags: []string{"design", "web"},
-		Body: "Situation: priority, size, assignee, an overdue due date, an external reference and tags all at once.",
+		Note: "Waiting on the design review before the API work starts",
+		Body: "Situation: priority, size, assignee, an overdue due date, an external reference, a note and tags all at once.",
 	})
 	s.ticket(ports.CreateIssueInput{
 		Slug: "ticket-with-the-blocked-status", Title: "Ticket with the blocked status and no blocker",
