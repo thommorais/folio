@@ -106,3 +106,18 @@ func TestConfigDirDefaultsToTheUserConfigDir(t *testing.T) {
 		t.Fatalf("dir %q, %v", got, err)
 	}
 }
+
+func TestAReviewEventRoundTrips(t *testing.T) {
+	at := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	sent := Event{Type: ReviewChanged, At: at, Review: &Review{
+		ID: "rv_1a2b", Repo: "git@github.com:thom/folio.git", Dir: "/src/folio", Goal: "gate the release", Status: "awaiting_human",
+	}}
+	var wire bytes.Buffer
+	if err := NewEncoder(&wire).Encode(sent); err != nil {
+		t.Fatal(err)
+	}
+	got, err := NewDecoder(&wire).Decode()
+	if err != nil || got.Type != ReviewChanged || got.Review == nil || *got.Review != *sent.Review {
+		t.Fatalf("decode: %+v, %v", got, err)
+	}
+}

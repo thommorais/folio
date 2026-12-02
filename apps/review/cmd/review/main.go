@@ -261,6 +261,7 @@ func startCommand(repo *string) *cobra.Command {
 					return err
 				}
 			}
+			announce(ctx, *repo, id)
 			status, _ := r.Status(snap)
 			fmt.Fprintf(cmd.OutOrStdout(), "%s\nsnapshot: %s\nstatus: %s\n", id, snap, status)
 			return nil
@@ -323,6 +324,7 @@ func submitCommand(repo *string) *cobra.Command {
 				if e, err = record(st, r, key, actor, in.Action, in.Payload); err != nil {
 					return err
 				}
+				announce(cmd.Context(), *repo, args[0])
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "%d\nrevision: %d\n", e.Seq, e.Seq)
 			return nil

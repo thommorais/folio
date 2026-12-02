@@ -69,6 +69,7 @@ you to type the outcome to confirm.`,
 			if _, err := record(st, r, "decide:"+r.Snapshot+":"+outcome, review.Human, review.Decided, payload); err != nil {
 				return err
 			}
+			announce(ctx, *repo, args[0])
 			_, _, r, err = load(ctx, *repo, args[0])
 			if err != nil {
 				return err

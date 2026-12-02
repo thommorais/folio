@@ -28,6 +28,30 @@ func shortDir(t *testing.T) string {
 type collected struct {
 	mu      sync.Mutex
 	updates []domain.RunUpdate
+	reviews []domain.Review
+}
+
+func (c *collected) review(r domain.Review) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.reviews = append(c.reviews, r)
+}
+
+func (c *collected) waitForReview(t *testing.T) domain.Review {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		c.mu.Lock()
+		if len(c.reviews) > 0 {
+			r := c.reviews[0]
+			c.mu.Unlock()
+			return r
+		}
+		c.mu.Unlock()
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("no review arrived")
+	return domain.Review{}
 }
 
 func (c *collected) apply(u domain.RunUpdate) {
@@ -68,7 +92,7 @@ func start(t *testing.T, path string) (*collected, context.CancelFunc, <-chan er
 	c := &collected{}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- New(path).Listen(ctx, c.apply) }()
+	go func() { done <- New(path).WithReviews(c.review).Listen(ctx, c.apply) }()
 	deadline := time.Now().Add(2 * time.Second)
 	for {
 		if conn, err := net.Dial("unix", path); err == nil {
@@ -125,6 +149,26 @@ func TestListenMapsEventsToRunUpdates(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	if kinds := c.kinds(); len(kinds) != 3 {
 		t.Fatalf("a finished run was also marked lost: %v", kinds)
+	}
+}
+
+func TestListenHandsAReviewToTheReviewsAndNotToTheRuns(t *testing.T) {
+	path := filepath.Join(shortDir(t), "verify.sock")
+	c, _, _ := start(t, path)
+	at := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
+	conn := send(t, path, events.Event{Type: events.ReviewChanged, At: at, Review: &events.Review{
+		ID: "rv_a", Repo: "git@github.com:thom/folio.git", Dir: "/src/folio", Goal: "gate", Status: "awaiting_human",
+	}})
+	conn.Close()
+
+	got := c.waitForReview(t)
+	want := domain.Review{ID: "rv_a", Repo: "git@github.com:thom/folio.git", Dir: "/src/folio", Goal: "gate", Status: "awaiting_human", At: at}
+	if got != want {
+		t.Fatalf("review %+v", got)
+	}
+	time.Sleep(50 * time.Millisecond)
+	if kinds := c.kinds(); len(kinds) != 0 {
+		t.Fatalf("run updates %v", kinds)
 	}
 }
 

@@ -33,9 +33,10 @@ func stateStore() *kvstore.KVStoreService {
 
 func main() {
 	var runs ports.RunsUseCase
+	reviews := app.NewReviewsService()
 	path, unavailable := events.SocketPath()
 	if unavailable == nil {
-		runs = app.NewRunsService(socket.New(path))
+		runs = app.NewRunsService(socket.New(path).WithReviews(reviews.Apply))
 	}
 
 	frontend := desktop.Frontend()
@@ -45,12 +46,14 @@ func main() {
 	}
 	var folio *application.App
 	checks := bridge.NewRuns(runs, unavailable, func(run bridge.Run) { folio.Event.Emit(bridge.RunChanged, run) })
+	decisions := bridge.NewReviews(reviews, func(review bridge.Review) { folio.Event.Emit(bridge.ReviewChanged, review) })
 
 	folio = application.New(application.Options{
 		Name: "folio",
 		Icon: desktop.Icon,
 		Services: []application.Service{
 			application.NewService(checks),
+			application.NewService(decisions),
 			application.NewService(stateStore()),
 			application.NewService(dock.New()),
 		},

@@ -1,9 +1,10 @@
 import { useLiveCollection } from '@thom/pb/realtime'
 import { useMemo } from 'react'
-import { needsYou, type NeedsYouItem, type NeedsYouSources } from '@thom/folio-domain/core/domain/needs-you'
+import { needsYou, type NeedsYouItem, type NeedsYouSources, type ReviewRequest } from '@thom/folio-domain/core/domain/needs-you'
 import type { VerifyRun } from '@thom/folio-domain/core/domain/verify-run'
 import { Status } from '@thom/folio-domain/lib/async-status'
 import { useContainer } from './container'
+import { useReviews } from './use-reviews'
 import { useRuns } from './use-runs'
 import { useSignaled } from './realtime/use-signaled-list'
 
@@ -13,6 +14,7 @@ type NeedsYouState =
 	| { readonly status: typeof Status.Failed; readonly message: string }
 
 const NO_RUNS: readonly VerifyRun[] = []
+const NO_REVIEWS: readonly ReviewRequest[] = []
 
 const useNeedsYou = (): NeedsYouState => {
 	const { needsYou: port, live } = useContainer()
@@ -30,16 +32,20 @@ const useNeedsYou = (): NeedsYouState => {
 		signals: [interviews, handoffs, issues, threads, docs],
 	})
 	const runs = useRuns()
+	const reviews = useReviews()
 
 	const sources = state.status === Status.Ready ? state.data : undefined
 	const runList = runs.status === Status.Idle ? NO_RUNS : runs.status === Status.Ready ? runs.runs : undefined
+	const reviewList =
+		reviews.status === Status.Idle ? NO_REVIEWS : reviews.status === Status.Ready ? reviews.reviews : undefined
 	const items = useMemo(
-		() => (sources && runList ? needsYou(sources, runList) : undefined),
-		[sources, runList],
+		() => (sources && runList && reviewList ? needsYou(sources, runList, reviewList) : undefined),
+		[sources, runList, reviewList],
 	)
 
 	if (state.status === Status.Failed) return state
 	if (runs.status === Status.Failed) return runs
+	if (reviews.status === Status.Failed) return reviews
 	return items ? { status: Status.Ready, items } : { status: Status.Loading }
 }
 

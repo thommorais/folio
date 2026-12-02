@@ -103,9 +103,13 @@ func TestDiscoverStoresTheFindingsOfBAndTheRun(t *testing.T) {
 	f := setup(t, report, 1, nil)
 	f.agentB()
 	id := f.start()
+	f.sent = nil
 
 	f.run("discover", id, "--as", "b")
 
+	if got := f.lastReview(); got.ID != id || got.Status != "incomplete" {
+		t.Fatalf("sent %+v", got)
+	}
 	code, out, _ := f.run("findings", id, "--format", "json")
 	var rows []findingRow
 	json.Unmarshal([]byte(out), &rows)
@@ -180,11 +184,15 @@ func TestValidateRecordsTheStanceOfBOnEachFindingOfA(t *testing.T) {
 	id := f.start()
 	f.submitA(id)
 	f.run("discover", id, "--as", "b")
+	f.sent = nil
 
 	code, out, errOut := f.run("validate", id, "--as", "b")
 
 	if code != 0 || len(b.validate) != 1 {
 		t.Fatalf("exit %d out %q err %q", code, out, errOut)
+	}
+	if got := f.lastReview(); got.ID != id || got.Status != "incomplete" {
+		t.Fatalf("sent %+v", got)
 	}
 	req := b.validate[0]
 	if len(req.Findings) != 1 || req.Findings[0].Claim != "ZEBRA-CLAIM" || len(req.Own) != 1 || req.Own[0].Claim != "A has no test" {

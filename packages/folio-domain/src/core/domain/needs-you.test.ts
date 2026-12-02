@@ -12,6 +12,7 @@ import {
 	type NeedsYouItem,
 	type NeedsYouSources,
 	type ProjectScope,
+	type ReviewRequest,
 } from './needs-you'
 
 const project: ProjectScope = { client: 'acme', domain: 'web', slug: 'folio', name: 'Folio' }
@@ -290,7 +291,52 @@ describe('needsYou', () => {
 	})
 })
 
-const item = (key: string, at: string): NeedsYouItem => ({
+const request = (id: string, over: Partial<ReviewRequest> = {}): ReviewRequest => ({
+	id,
+	repo: 'git@github.com:thom/folio.git',
+	dir: '/src/folio',
+	goal: `Review goal ${id}`,
+	status: 'awaiting_human',
+	at: new Date('2026-12-01T10:00:00Z'),
+	...over,
+})
+
+describe('review requests', () => {
+	it('lists a review that waits on the human with the command to decide it', () => {
+		expect(needsYou(empty, [], [request('rv_a')])).toEqual([
+			{
+				kind: 'review',
+				key: 'review:rv_a',
+				review: 'rv_a',
+				where: 'thom/folio',
+				title: 'Review goal rv_a',
+				preview: 'Both agents signed off',
+				command: "cd '/src/folio' && folio-review decide rv_a --outcome accept",
+				at: new Date('2026-12-01T10:00:00Z'),
+			},
+		])
+	})
+
+	it('says when the review ran out of budget', () => {
+		const [found] = needsYou(empty, [], [request('rv_a', { status: 'needs_human' })])
+
+		expect(found?.preview).toBe('The review ran out of budget with gaps left')
+	})
+
+	it('names a review without a goal by its id', () => {
+		const [found] = needsYou(empty, [], [request('rv_a', { goal: '' })])
+
+		expect(found?.title).toBe('Review rv_a')
+	})
+
+	it('quotes a directory that holds a quote', () => {
+		const [found] = needsYou(empty, [], [request('rv_a', { dir: "/src/thom's" })])
+
+		expect(found?.kind === 'review' && found.command).toBe("cd '/src/thom'\\''s' && folio-review decide rv_a --outcome accept")
+	})
+})
+
+const item =(key: string, at: string): NeedsYouItem => ({
 	kind: 'run',
 	key,
 	run: key,

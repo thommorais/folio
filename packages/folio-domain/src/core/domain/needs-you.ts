@@ -2,7 +2,7 @@ import type { Entry } from './entry'
 import { FEEDBACK_STATUS, feedbackUrl, type FeedbackItem } from './feedback'
 import { firstOpenQuestion, openCount, type Interview } from './interview'
 import { isTerminal, type IssueStatus } from './issue'
-import { runTitle, runWhere, type VerifyRun } from './verify-run'
+import { repoName, runTitle, runWhere, type VerifyRun } from './verify-run'
 
 type ProjectScope = {
 	readonly client: string
@@ -50,6 +50,16 @@ type NeedsYouItem =
 	| (InProject & { readonly kind: 'handoff'; readonly ticket: string })
 	| (InProject & { readonly kind: 'feedback'; readonly url: string })
 	| (Common & { readonly kind: 'run'; readonly run: string; readonly where: string })
+	| (Common & { readonly kind: 'review'; readonly review: string; readonly where: string; readonly command: string })
+
+type ReviewRequest = {
+	readonly id: string
+	readonly repo: string
+	readonly dir: string
+	readonly goal: string
+	readonly status: string
+	readonly at: Date
+}
 
 const firstLine = (text: string): string => text.split('\n', 1)[0]?.trim() ?? ''
 
@@ -135,12 +145,36 @@ const runItems = (runs: readonly VerifyRun[]): NeedsYouItem[] => {
 		}))
 }
 
-const needsYou = (sources: NeedsYouSources, runs: readonly VerifyRun[] = []): readonly NeedsYouItem[] =>
+const REVIEW_PREVIEW: Record<string, string> = {
+	awaiting_human: 'Both agents signed off',
+	needs_human: 'The review ran out of budget with gaps left',
+}
+
+const shellQuote = (text: string): string => `'${text.replaceAll("'", "'\\''")}'`
+
+const reviewItems = (reviews: readonly ReviewRequest[]): NeedsYouItem[] =>
+	reviews.map(review => ({
+		kind: 'review' as const,
+		key: `review:${review.id}`,
+		review: review.id,
+		where: repoName(review.repo),
+		title: review.goal || `Review ${review.id}`,
+		preview: REVIEW_PREVIEW[review.status] ?? review.status,
+		command: `cd ${shellQuote(review.dir)} && folio-review decide ${review.id} --outcome accept`,
+		at: review.at,
+	}))
+
+const needsYou = (
+	sources: NeedsYouSources,
+	runs: readonly VerifyRun[] = [],
+	reviews: readonly ReviewRequest[] = [],
+): readonly NeedsYouItem[] =>
 	[
 		...interviewItems(sources.interviews),
 		...handoffItems(sources.handoffs),
 		...feedbackItems(sources.feedback),
 		...runItems(runs),
+		...reviewItems(reviews),
 	].sort((a, b) => b.at.getTime() - a.at.getTime())
 
 type ReadMarks = Readonly<Record<string, string>>
@@ -162,4 +196,4 @@ const markRead = (marks: ReadMarks, item: NeedsYouItem, items: readonly NeedsYou
 }
 
 export { isUnread, markRead, needsYou, unreadCount }
-export type { FeedTicket, NeedsYouItem, NeedsYouSources, ProjectScope, ReadMarks }
+export type { FeedTicket, NeedsYouItem, NeedsYouSources, ProjectScope, ReadMarks, ReviewRequest }

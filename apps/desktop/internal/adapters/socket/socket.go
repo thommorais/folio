@@ -15,11 +15,19 @@ import (
 	"folio/desktop/internal/ports"
 )
 
-type Feed struct{ path string }
+type Feed struct {
+	path   string
+	review func(domain.Review)
+}
 
 var _ ports.RunFeed = (*Feed)(nil)
 
-func New(path string) *Feed { return &Feed{path: path} }
+func New(path string) *Feed { return &Feed{path: path, review: func(domain.Review) {}} }
+
+func (f *Feed) WithReviews(review func(domain.Review)) *Feed {
+	f.review = review
+	return f
+}
 
 func (f *Feed) Listen(ctx context.Context, apply func(domain.RunUpdate)) error {
 	if err := os.MkdirAll(filepath.Dir(f.path), 0o700); err != nil {
@@ -53,11 +61,11 @@ func (f *Feed) Listen(ctx context.Context, apply func(domain.RunUpdate)) error {
 			}
 			return err
 		}
-		go serve(ctx, conn, apply)
+		go serve(ctx, conn, apply, f.review)
 	}
 }
 
-func serve(ctx context.Context, conn net.Conn, apply func(domain.RunUpdate)) {
+func serve(ctx context.Context, conn net.Conn, apply func(domain.RunUpdate), review func(domain.Review)) {
 	done := make(chan struct{})
 	defer close(done)
 	go func() {
@@ -77,6 +85,12 @@ func serve(ctx context.Context, conn net.Conn, apply func(domain.RunUpdate)) {
 				apply(domain.RunUpdate{Kind: domain.RunLost, RunID: id, At: time.Now().UTC()})
 			}
 			return
+		}
+		if e.Type == events.ReviewChanged {
+			if e.Review != nil {
+				review(domain.Review{ID: e.Review.ID, Repo: e.Review.Repo, Dir: e.Review.Dir, Goal: e.Review.Goal, Status: e.Review.Status, At: e.At})
+			}
+			continue
 		}
 		switch e.Type {
 		case events.RunStarted:

@@ -19,9 +19,10 @@ const (
 	CheckFinished Type = "check_finished"
 	Judged        Type = "judgment"
 	RunFinished   Type = "run_finished"
+	ReviewChanged Type = "review_changed"
 )
 
-var types = []Type{RunStarted, CheckStarted, CheckFinished, Judged, RunFinished}
+var types = []Type{RunStarted, CheckStarted, CheckFinished, Judged, RunFinished, ReviewChanged}
 
 type Status string
 
@@ -56,6 +57,14 @@ type Judgment struct {
 	Evidence string   `json:"evidence,omitempty"`
 }
 
+type Review struct {
+	ID     string `json:"id"`
+	Repo   string `json:"repo"`
+	Dir    string `json:"dir"`
+	Goal   string `json:"goal,omitempty"`
+	Status string `json:"status"`
+}
+
 type Event struct {
 	Type     Type      `json:"type"`
 	RunID    string    `json:"run_id"`
@@ -67,6 +76,7 @@ type Event struct {
 	Check    *Check    `json:"check,omitempty"`
 	Judgment *Judgment `json:"judgment,omitempty"`
 	Failed   bool      `json:"failed,omitempty"`
+	Review   *Review   `json:"review,omitempty"`
 }
 
 type Encoder struct{ enc *json.Encoder }

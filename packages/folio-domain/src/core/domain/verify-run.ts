@@ -50,13 +50,18 @@ const runTitle = (run: VerifyRun): string => run.goal || 'Verify run'
 
 const lastSeparator = (text: string): number => Math.max(text.lastIndexOf(':'), text.lastIndexOf('/'))
 
-const runWhere = (run: VerifyRun): string => {
-	let repo = run.repo.replace(/\.git$/, '')
+const repoName = (url: string): string => {
+	let repo = url.replace(/\.git$/, '')
 	const name = lastSeparator(repo)
 	if (name >= 0) {
 		const owner = lastSeparator(repo.slice(0, name))
 		if (owner >= 0) repo = repo.slice(owner + 1)
 	}
+	return repo
+}
+
+const runWhere = (run: VerifyRun): string => {
+	const repo = repoName(run.repo)
 	return run.path ? `${repo} · ${run.path}` : repo
 }
 
@@ -87,5 +92,5 @@ const runNotice = (run: VerifyRun): string => {
 	return `${outcome === 'running' ? 'Verify running' : NOTICE[outcome]}: ${runTitle(run)}`
 }
 
-export { CHECK_STATES, checkCounts, checkFacts, runDuration, runNotice, runOutcome, runTitle, runWhere, stateLabel }
+export { CHECK_STATES, checkCounts, checkFacts, repoName, runDuration, runNotice, runOutcome, runTitle, runWhere, stateLabel }
 export type { CheckState, RunJudgment, RunOutcome, VerifyCheck, VerifyRun }

@@ -51,6 +51,7 @@ import type { ChangeSignal, Live, Signal } from '@thom/folio-domain/core/ports/l
 import type { PageVisibilityPort } from '@thom/folio-domain/core/ports/page-visibility'
 import type { PlanQuery, PlansPort } from '@thom/folio-domain/core/ports/plans'
 import type { ProjectFilter, ProjectsPort } from '@thom/folio-domain/core/ports/projects'
+import type { ReviewsPort } from '@thom/folio-domain/core/ports/reviews'
 import type { RunsPort } from '@thom/folio-domain/core/ports/runs'
 import type { BadgePort, NeedsYouPort, ReadMarksPort } from '@thom/folio-domain/core/ports/needs-you'
 import { createNeedsYouAdapter } from '@thom/folio-ui/adapters/pocketbase/needs-you-adapter'
@@ -94,6 +95,7 @@ type Container = {
 	readonly plans: PlansPort
 	readonly projects: ProjectsPort
 	readonly readMarks?: ReadMarksPort
+	readonly reviews?: ReviewsPort
 	readonly runs?: RunsPort
 	readonly search: SearchPort
 	readonly shareLinks: ShareLinksPort

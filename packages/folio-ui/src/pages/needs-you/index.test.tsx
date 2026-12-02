@@ -61,6 +61,17 @@ const run: NeedsYouItem = {
 	at,
 }
 
+const review: NeedsYouItem = {
+	kind: 'review',
+	key: 'review:rv_a',
+	review: 'rv_a',
+	where: 'thom/folio',
+	title: 'Gate the release',
+	preview: 'Both agents signed off',
+	command: "cd '/src/folio' && folio-review decide rv_a --outcome accept",
+	at,
+}
+
 const rowOf = (title: string) => screen.getByText(title).closest('a')
 
 describe('NeedsYou', () => {
@@ -146,5 +157,28 @@ describe('NeedsYou', () => {
 		fireEvent.click(await screen.findByText('Move the tokens'))
 
 		expect(readMarks.save).toHaveBeenCalledWith({ [handoff.key]: handoff.at.toISOString() })
+	})
+
+	it('shows a review with the command that decides it', async () => {
+		show({ status: Status.Ready, items: [review] })
+
+		await screen.findByText('Gate the release')
+
+		expect(screen.getByText('Review')).toBeTruthy()
+		expect(screen.getByText('Both agents signed off')).toBeTruthy()
+		expect(screen.getByText(review.kind === 'review' ? review.command : '')).toBeTruthy()
+		expect(screen.getByText('thom/folio')).toBeTruthy()
+	})
+
+	it('copies the command of a review and saves it as read when it is opened', async () => {
+		const writeText = vi.fn(async (_text: string) => {})
+		Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+		const readMarks = show({ status: Status.Ready, items: [review] })
+
+		fireEvent.click(await screen.findByRole('button', { name: /Gate the release/ }))
+
+		expect(writeText).toHaveBeenCalledWith(review.kind === 'review' ? review.command : '')
+		expect(readMarks.save).toHaveBeenCalledWith({ [review.key]: review.at.toISOString() })
+		expect(await screen.findByText('Copied the command')).toBeTruthy()
 	})
 })

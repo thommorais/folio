@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import type { NeedsYouItem } from '@thom/folio-domain/core/domain/needs-you'
 import { timeAgo } from '@thom/folio-domain/core/domain/time-ago'
 import { Status } from '@thom/folio-domain/lib/async-status'
+import { useCopy } from '@thom/folio-ui/app/use-copy'
 import { NeedsYouProvider, useNeedsYouFeed, type NeedsYouFeed } from '@thom/folio-ui/app/needs-you-feed'
 import { EmptyState } from '@thom/folio-ui/components/empty-state'
 import { LoadError } from '@thom/folio-ui/components/load-error'
@@ -13,6 +14,7 @@ const KIND_LABEL: Record<NeedsYouItem['kind'], string> = {
 	handoff: 'Handoff',
 	feedback: 'Feedback',
 	run: 'Verify',
+	review: 'Review',
 }
 
 const ROW = 'hover:bg-accent/40 active:bg-accent/60 flex flex-col gap-1 px-4 py-3 transition-colors'
@@ -32,8 +34,9 @@ const Detail = ({ item, now, unread }: Omit<RowProps, 'onOpen'>) => (
 			)}
 		</span>
 		<span className='text-dim truncate text-xs'>{item.preview}</span>
+		{item.kind === 'review' && <code className='text-dim truncate font-mono text-xs'>{item.command}</code>}
 		<span className='text-dimmer flex gap-3 text-xs'>
-			<span>{item.kind === 'run' ? item.where : item.project.name}</span>
+			<span>{item.kind === 'run' || item.kind === 'review' ? item.where : item.project.name}</span>
 			<time dateTime={item.at.toISOString()} title={item.at.toLocaleString()} className='tabular-nums'>
 				{timeAgo(item.at, now)}
 			</time>
@@ -41,7 +44,32 @@ const Detail = ({ item, now, unread }: Omit<RowProps, 'onOpen'>) => (
 	</>
 )
 
+const ReviewRow = ({ item, now, unread, onOpen, command }: RowProps & { readonly command: string }) => {
+	const { copied, copy } = useCopy()
+
+	return (
+		<button
+			type='button'
+			onClick={() => {
+				void copy(command)
+				onOpen()
+			}}
+			data-row
+			className={`${ROW} w-full text-left`}
+		>
+			<Detail item={item} now={now} unread={unread} />
+			<span className='text-dimmer text-xs' aria-live='polite'>
+				{copied ? 'Copied the command' : 'Click to copy the command'}
+			</span>
+		</button>
+	)
+}
+
 const Row = ({ item, now, unread, onOpen }: RowProps) => {
+	if (item.kind === 'review') {
+		return <ReviewRow item={item} now={now} unread={unread} onOpen={onOpen} command={item.command} />
+	}
+
 	if (item.kind === 'run') {
 		return (
 			<Link to='/checks/$run' params={{ run: item.run }} onClick={onOpen} data-row className={ROW}>
