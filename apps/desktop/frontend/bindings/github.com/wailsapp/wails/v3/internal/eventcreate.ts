@@ -12,11 +12,13 @@ import * as bridge$0 from "../../../../../folio/desktop/internal/adapters/bridge
 
 function configure() {
     Object.freeze(Object.assign($Create.Events, {
-        "runs:changed": $$createType0,
+        "reviews:changed": $$createType0,
+        "runs:changed": $$createType1,
     }));
 }
 
 // Private type creation functions
-const $$createType0 = bridge$0.Run.createFrom;
+const $$createType0 = bridge$0.Review.createFrom;
+const $$createType1 = bridge$0.Run.createFrom;
 
 configure();

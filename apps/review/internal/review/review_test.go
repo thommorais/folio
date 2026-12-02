@@ -264,6 +264,37 @@ func TestARejectionOrCancelEndsTheReview(t *testing.T) {
 	}
 }
 
+func TestARejectionCarriesLineCommentsInPlaceOfAReason(t *testing.T) {
+	comments := []Comment{{File: "a.go", Line: 3, Side: "new", Code: "func A() {}", Text: "Add a test."}}
+	l := started(t).add(Human, Decided, DecisionPayload{Snapshot: "snap_1", Outcome: Reject, Comments: comments})
+
+	status, reasons := l.status()
+	if status != Rejected || len(reasons) != 1 || reasons[0] != "1 line comment from the human" {
+		t.Fatalf("status %s reasons %q", status, reasons)
+	}
+	if got := l.fold().Decision.Comments; len(got) != 1 || got[0] != comments[0] {
+		t.Fatalf("comments %+v", got)
+	}
+}
+
+func TestARejectionNeedsAReasonOrAComment(t *testing.T) {
+	l := started(t)
+	l.refused(Human, Decided, DecisionPayload{Snapshot: "snap_1", Outcome: Reject})
+	l.refused(Human, Decided, DecisionPayload{Snapshot: "snap_1", Outcome: Cancel, Comments: []Comment{{File: "a.go", Line: 1, Side: "new", Text: "x"}}})
+	l.refused(Human, Decided, DecisionPayload{Snapshot: "snap_1", Outcome: Reject, Comments: []Comment{{File: "a.go", Line: 0, Side: "new", Text: "x"}}})
+	l.refused(Human, Decided, DecisionPayload{Snapshot: "snap_1", Outcome: Reject, Comments: []Comment{{File: "a.go", Line: 1, Side: "new", Text: " "}}})
+}
+
+func TestARejectionWithAReasonAndCommentsListsBoth(t *testing.T) {
+	comments := []Comment{{File: "a.go", Line: 3, Side: "new", Text: "x"}, {File: "b.go", Line: 1, Side: "old", Text: "y"}}
+	l := started(t).add(Human, Decided, DecisionPayload{Snapshot: "snap_1", Outcome: Reject, Reason: "wrong approach", Comments: comments})
+
+	_, reasons := l.status()
+	if len(reasons) != 2 || reasons[0] != "wrong approach" || reasons[1] != "2 line comments from the human" {
+		t.Fatalf("reasons %q", reasons)
+	}
+}
+
 func TestFoldRefusesAStoredEventThatBreaksTheRules(t *testing.T) {
 	l := started(t)
 	l.events = append(l.events, l.event(AgentA, Decided, DecisionPayload{Snapshot: "snap_1", Outcome: Accept}))

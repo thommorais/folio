@@ -13,6 +13,15 @@ const firstRound = `{"questions":[
 	{"id":"q2","round":1,"title":"What do we call it","rec":{"text":"interview","why":"Plain word."}}
 ]}`
 
+func (f *ticketFixture) sendAnswers(t *testing.T, ticket domain.Issue, actions ...domain.SendAction) {
+	t.Helper()
+	if _, err := f.interviewSvc.SendToInterview(t.Context(), f.owner, ticket.ID, actions); err != nil {
+		t.Fatal(err)
+	}
+}
+
+var acceptGraph = domain.SendAction{Type: domain.SendAnswer, Q: "q1", Kind: domain.AnswerAccept, Option: "b"}
+
 func (f *ticketFixture) grilling(t *testing.T, title string) domain.Issue {
 	t.Helper()
 	return f.decision(t, domain.WayfinderGrilling, title)
@@ -130,6 +139,7 @@ func TestFinishResolvesTheTicket(t *testing.T) {
 		t.Fatalf("open questions: want validation error, got %v", err)
 	}
 
+	f.sendAnswers(t, ticket, acceptGraph)
 	settle := `{"questions":[{"id":"q1","status":"answered","answer":{"kind":"accept","option":"b"}},{"id":"q2","status":"deferred"}]}`
 	if _, err := f.interviewSvc.PatchInterview(ctx, f.owner, ticket.ID, []byte(settle)); err != nil {
 		t.Fatal(err)
@@ -172,6 +182,7 @@ func TestFinishMarksTheFinishSendHandled(t *testing.T) {
 	if _, err := f.interviewSvc.PatchInterview(ctx, f.owner, ticket.ID, []byte(firstRound)); err != nil {
 		t.Fatal(err)
 	}
+	f.sendAnswers(t, ticket, acceptGraph)
 	settle := `{"questions":[{"id":"q1","status":"answered","answer":{"kind":"accept","option":"b"}},{"id":"q2","status":"deferred"}]}`
 	if _, err := f.interviewSvc.PatchInterview(ctx, f.owner, ticket.ID, []byte(settle)); err != nil {
 		t.Fatal(err)
@@ -184,8 +195,8 @@ func TestFinishMarksTheFinishSendHandled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if finished.Handled != 1 {
-		t.Fatalf("handled = %d, want 1: the finish Send is consumed by finishing", finished.Handled)
+	if finished.Handled != 2 {
+		t.Fatalf("handled = %d, want 2: the finish Send is consumed by finishing", finished.Handled)
 	}
 }
 
@@ -232,6 +243,7 @@ func TestFinishProposesADecisionForEachDurableAnswer(t *testing.T) {
 	if _, err := f.interviewSvc.PatchInterview(ctx, f.owner, ticket.ID, []byte(firstRound)); err != nil {
 		t.Fatal(err)
 	}
+	f.sendAnswers(t, ticket, acceptGraph, domain.SendAction{Type: domain.SendAnswer, Q: "q2", Kind: domain.AnswerText, Text: "interview"})
 	settle := `{"questions":[{"id":"q1","durable":true,"status":"answered","answer":{"kind":"accept","option":"b"}},{"id":"q2","status":"answered","answer":{"kind":"text","text":"interview"}}]}`
 	if _, err := f.interviewSvc.PatchInterview(ctx, f.owner, ticket.ID, []byte(settle)); err != nil {
 		t.Fatal(err)
@@ -262,8 +274,13 @@ func TestFinishGivesADecisionAFreeSlug(t *testing.T) {
 	if _, _, err := f.interviewSvc.StartInterview(ctx, f.owner, ticket.ID); err != nil {
 		t.Fatal(err)
 	}
-	round := `{"questions":[{"id":"q1","round":1,"title":"Tree or graph","durable":true,"options":[{"k":"a","text":"Tree"},{"k":"b","text":"Graph"}],"rec":{"option":"b","why":"Edges."},"status":"answered","answer":{"kind":"option","option":"a"}}]}`
+	round := `{"questions":[{"id":"q1","round":1,"title":"Tree or graph","durable":true,"options":[{"k":"a","text":"Tree"},{"k":"b","text":"Graph"}],"rec":{"option":"b","why":"Edges."}}]}`
 	if _, err := f.interviewSvc.PatchInterview(ctx, f.owner, ticket.ID, []byte(round)); err != nil {
+		t.Fatal(err)
+	}
+	f.sendAnswers(t, ticket, domain.SendAction{Type: domain.SendAnswer, Q: "q1", Kind: domain.AnswerOption, Option: "a"})
+	answered := `{"questions":[{"id":"q1","status":"answered","answer":{"kind":"option","option":"a"}}]}`
+	if _, err := f.interviewSvc.PatchInterview(ctx, f.owner, ticket.ID, []byte(answered)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.interviewSvc.FinishInterview(ctx, f.owner, ticket.ID, "A tree.", "# Doc"); err != nil {
@@ -272,5 +289,42 @@ func TestFinishGivesADecisionAFreeSlug(t *testing.T) {
 	d, err := f.decisions.GetByNumber(ctx, f.project, 2)
 	if err != nil || d.Slug != "tree-or-graph-2" {
 		t.Fatalf("decision = %+v, %v", d, err)
+	}
+}
+
+func TestAPatchRecordsOnlyTheAnswerTheUserSent(t *testing.T) {
+	f := newTicketFixture(t)
+	ctx := t.Context()
+	ticket := f.grilling(t, "Tree or graph")
+	if _, _, err := f.interviewSvc.StartInterview(ctx, f.owner, ticket.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.interviewSvc.PatchInterview(ctx, f.owner, ticket.ID, []byte(firstRound)); err != nil {
+		t.Fatal(err)
+	}
+
+	invented := `{"questions":[{"id":"q1","status":"answered","answer":{"kind":"option","option":"a"}}]}`
+	if _, err := f.interviewSvc.PatchInterview(ctx, f.owner, ticket.ID, []byte(invented)); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("an answer nobody sent: want a conflict, got %v", err)
+	}
+
+	f.sendAnswers(t, ticket, acceptGraph)
+	recorded := `{"questions":[{"id":"q1","status":"answered","answer":{"kind":"accept","option":"b"}}]}`
+	if _, err := f.interviewSvc.PatchInterview(ctx, f.owner, ticket.ID, []byte(recorded)); err != nil {
+		t.Fatalf("the sent answer: %v", err)
+	}
+	if _, err := f.interviewSvc.PatchInterview(ctx, f.owner, ticket.ID, []byte(recorded)); err != nil {
+		t.Fatalf("the same answer again: %v", err)
+	}
+	if _, err := f.interviewSvc.PatchInterview(ctx, f.owner, ticket.ID, []byte(invented)); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("a changed answer: want a conflict, got %v", err)
+	}
+
+	current, err := f.interviewSvc.CurrentInterview(ctx, f.owner, ticket.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a := current.State.Questions[0].Answer; a == nil || a.Option != "b" {
+		t.Fatalf("answer %+v, want the sent one kept", a)
 	}
 }

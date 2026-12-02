@@ -1,5 +1,6 @@
 import { Check, Copy } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
+import { Badge } from '@thom/folio-ui/components/ui/badge'
 import { Button } from '@thom/folio-ui/components/ui/button'
 import { Toast } from '@journ/bloom/toast'
 import { useCopy } from '@thom/folio-ui/app/use-copy'
@@ -49,6 +50,7 @@ const Handoff = ({
 }) => (
 	<li className='flex items-start gap-4 px-4 py-3'>
 		<div className='min-w-0 flex-1 space-y-1'>
+			{entry.outcome === 'failed' && <Badge color='destructive'>Failed</Badge>}
 			<MarkdownPreview className='line-clamp-3 text-sm'>{entry.body}</MarkdownPreview>
 			<p className='text-dimmer flex flex-wrap gap-x-2 text-xs'>
 				<span>{entry.createdAt.toLocaleString()}</span>

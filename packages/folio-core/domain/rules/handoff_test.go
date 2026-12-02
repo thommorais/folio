@@ -33,3 +33,24 @@ func TestValidateHandoffEntry(t *testing.T) {
 		t.Fatal("a handoff without a body leaves nothing to resume from")
 	}
 }
+
+func TestValidateHandoffOutcome(t *testing.T) {
+	entry := domain.Entry{ProjectID: "p1", Kind: domain.EntryHandoff, IssueID: "tk1", Body: "Next: wire it."}
+
+	for _, outcome := range []string{"succeeded", "failed"} {
+		with := entry
+		with.Meta = map[string]any{"outcome": outcome}
+		if err := rules.ValidateEntry(with); err != nil {
+			t.Fatalf("%s: want nil, got %v", outcome, err)
+		}
+	}
+
+	for _, outcome := range []any{"done", "", 1} {
+		with := entry
+		with.Meta = map[string]any{"outcome": outcome}
+		err := rules.ValidateEntry(with)
+		if !errors.Is(err, domain.ErrValidation) {
+			t.Fatalf("%v: want a validation error, got %v", outcome, err)
+		}
+	}
+}

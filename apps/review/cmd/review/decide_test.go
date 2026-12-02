@@ -43,6 +43,9 @@ func TestDecideRecordsAnOverrideWithTheUserAfterConfirmation(t *testing.T) {
 	if !strings.Contains(f.events(id), `"by":"`) {
 		t.Fatal("the decision does not name the user")
 	}
+	if got := f.lastReview(); got.ID != id || got.Status != "accepted_override" {
+		t.Fatalf("sent %+v", got)
+	}
 }
 
 func TestDecideWithoutATerminalExitsTwoAndRecordsNothing(t *testing.T) {

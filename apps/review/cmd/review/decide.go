@@ -21,13 +21,19 @@ var stdin io.Reader = os.Stdin
 
 func decideCommand(repo *string, tty bool) *cobra.Command {
 	var outcome, reason string
+	var comment bool
 	cmd := &cobra.Command{
 		Use:   "decide <review>",
 		Short: "Record the human decision on a review. Needs a terminal",
 		Long: `Record the human decision on the current snapshot of a review.
 decide refuses to run without a terminal on stdin and stdout, and when
 FOLIO_REVIEW_INNER is 1. It shows what the review still needs, then asks
-you to type the outcome to confirm.`,
+you to type the outcome to confirm.
+
+With --comment and --outcome reject, it opens the diff in $VISUAL or
+$EDITOR first. Write a comment under a line, starting with "> ". Every
+comment is sent with the reject at once, and the agent reads them all with
+folio-review comments.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if os.Getenv("FOLIO_REVIEW_INNER") == "1" {
@@ -35,6 +41,9 @@ you to type the outcome to confirm.`,
 			}
 			if !tty {
 				return errors.New("decide needs a terminal on stdin and stdout. Run it yourself, not through an agent")
+			}
+			if comment && outcome != string(review.Reject) {
+				return errors.New("--comment records a reject. Pass --outcome reject")
 			}
 			ctx := cmd.Context()
 			st, _, r, err := load(ctx, *repo, args[0])
@@ -53,12 +62,23 @@ you to type the outcome to confirm.`,
 				by = u.Username
 			}
 			payload := review.DecisionPayload{Snapshot: r.Snapshot, Outcome: review.Outcome(outcome), Reason: reason, By: by}
+			if comment {
+				if payload.Comments, err = writeComments(ctx, *repo, r, live); err != nil {
+					return err
+				}
+				if len(payload.Comments) == 0 && reason == "" {
+					return errors.New("no line comment was written, so nothing was recorded")
+				}
+			}
 
 			out := cmd.OutOrStdout()
 			status, reasons := r.Status(live.ID())
 			fmt.Fprintf(out, "%s  %s  revision %d\nsnapshot: %s\n", args[0], status, r.Revision, r.Snapshot)
 			for _, line := range reasons {
 				fmt.Fprintln(out, "- "+line)
+			}
+			if comment {
+				fmt.Fprintf(out, "%s to send\n", countComments(len(payload.Comments)))
 			}
 			fmt.Fprintf(out, "Type %s to record this decision: ", outcome)
 			answer, _ := bufio.NewReader(cmd.InOrStdin()).ReadString('\n')
@@ -69,6 +89,7 @@ you to type the outcome to confirm.`,
 			if _, err := record(st, r, "decide:"+r.Snapshot+":"+outcome, review.Human, review.Decided, payload); err != nil {
 				return err
 			}
+			announce(ctx, *repo, args[0])
 			_, _, r, err = load(ctx, *repo, args[0])
 			if err != nil {
 				return err
@@ -82,7 +103,8 @@ you to type the outcome to confirm.`,
 		},
 	}
 	cmd.Flags().StringVar(&outcome, "outcome", "", "accept, reject or cancel")
-	cmd.Flags().StringVar(&reason, "reason", "", "why; needed for an override, a rejection and a cancel")
+	cmd.Flags().StringVar(&reason, "reason", "", "why; needed for an override, a cancel, and a rejection without line comments")
+	cmd.Flags().BoolVar(&comment, "comment", false, "open the diff in $EDITOR to comment on lines; every comment is sent with the reject")
 	cmd.MarkFlagRequired("outcome")
 	return cmd
 }

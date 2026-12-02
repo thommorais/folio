@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -83,5 +84,40 @@ func TestSocketPathFollowsTheDesktopConfigDir(t *testing.T) {
 	got, err := SocketPath()
 	if err != nil || got != filepath.Join("/tmp/folio-desk", "verify.sock") {
 		t.Fatalf("path %q, %v", got, err)
+	}
+}
+
+func TestConfigDirFollowsTheDesktopConfigDir(t *testing.T) {
+	t.Setenv("FOLIO_DESKTOP_CONFIG_DIR", "/tmp/folio-desk")
+	got, err := ConfigDir()
+	if err != nil || got != "/tmp/folio-desk" {
+		t.Fatalf("dir %q, %v", got, err)
+	}
+}
+
+func TestConfigDirDefaultsToTheUserConfigDir(t *testing.T) {
+	t.Setenv("FOLIO_DESKTOP_CONFIG_DIR", "")
+	base, err := os.UserConfigDir()
+	if err != nil {
+		t.Skip(err)
+	}
+	got, err := ConfigDir()
+	if err != nil || got != filepath.Join(base, "folio-desktop") {
+		t.Fatalf("dir %q, %v", got, err)
+	}
+}
+
+func TestAReviewEventRoundTrips(t *testing.T) {
+	at := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	sent := Event{Type: ReviewChanged, At: at, Review: &Review{
+		ID: "rv_1a2b", Repo: "git@github.com:thom/folio.git", Dir: "/src/folio", Goal: "gate the release", Status: "awaiting_human",
+	}}
+	var wire bytes.Buffer
+	if err := NewEncoder(&wire).Encode(sent); err != nil {
+		t.Fatal(err)
+	}
+	got, err := NewDecoder(&wire).Decode()
+	if err != nil || got.Type != ReviewChanged || got.Review == nil || *got.Review != *sent.Review {
+		t.Fatalf("decode: %+v, %v", got, err)
 	}
 }

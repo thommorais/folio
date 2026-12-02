@@ -12,6 +12,7 @@ import type * as bridge$0 from "../../../../../folio/desktop/internal/adapters/b
 declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
+            "reviews:changed": bridge$0.Review;
             "runs:changed": bridge$0.Run;
         }
     }

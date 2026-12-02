@@ -593,6 +593,26 @@ func moveParentLinks(app core.App) error {
 	return nil
 }
 
+func ensureIssueNote(app core.App) error {
+	c, err := app.FindCollectionByNameOrId(ColIssues)
+	if err != nil {
+		return err
+	}
+	missingNote := c.Fields.GetByName("note") == nil
+	missingAt := c.Fields.GetByName("note_at") == nil
+	if !missingNote && !missingAt {
+		return nil
+	}
+	if missingNote {
+		c.Fields.Add(&core.TextField{Name: "note", Max: rules.TitleMaxLen})
+	}
+	if missingAt {
+		c.Fields.Add(&core.DateField{Name: "note_at"})
+	}
+
+	return app.Save(c)
+}
+
 func ensureIssueArchived(app core.App) error {
 	c, err := app.FindCollectionByNameOrId(ColIssues)
 	if err != nil {

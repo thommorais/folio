@@ -1,9 +1,11 @@
 package rules
 
 import (
+	"fmt"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"folio/folio-core/domain"
 )
@@ -160,7 +162,22 @@ func ValidateIssue(i domain.Issue) error {
 	if i.Size != 0 && !i.Size.Valid() {
 		return domain.Invalid("size", "must be one of 1, 2, 3, 5, 8")
 	}
+	if err := optional("note", i.Note, TitleMaxLen); err != nil {
+		return err
+	}
+	if strings.ContainsAny(i.Note, "\r\n") {
+		return domain.Invalid("note", "must be one line")
+	}
 	return optional("resolution", i.Resolution, TitleMaxLen)
+}
+
+func ApplyNote(i domain.Issue, note string, now time.Time) domain.Issue {
+	i.Note = strings.TrimSpace(note)
+	i.NoteAt = nil
+	if i.Note != "" {
+		i.NoteAt = &now
+	}
+	return i
 }
 
 func ApplyIssueStatus(i domain.Issue, to domain.IssueStatus) domain.Issue {
@@ -170,6 +187,19 @@ func ApplyIssueStatus(i domain.Issue, to domain.IssueStatus) domain.Issue {
 	}
 	i.Status = to
 	return i
+}
+
+func KeepsResolution(current domain.Issue, resolution *string, to *domain.IssueStatus) (bool, error) {
+	if resolution == nil || !current.Status.IsTerminal() || current.Resolution == "" {
+		return false, nil
+	}
+	if to != nil && !to.IsTerminal() {
+		return false, nil
+	}
+	if strings.TrimSpace(*resolution) == current.Resolution {
+		return true, nil
+	}
+	return false, fmt.Errorf("%w: the ticket is resolved as %q; reopen it to change the answer", domain.ErrConflict, current.Resolution)
 }
 
 func CheckResolvedIssue(i domain.Issue, to domain.IssueStatus) error {

@@ -172,6 +172,9 @@ func (s *IssueService) create(ctx context.Context, actor ports.Actor, in ports.C
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	}
+	if in.Note != "" {
+		issue = rules.ApplyNote(issue, in.Note, now)
+	}
 	if err := rules.ValidateIssue(issue); err != nil {
 		return domain.Issue{}, err
 	}
@@ -300,10 +303,14 @@ func (s *IssueService) UpdateIssue(ctx context.Context, actor ports.Actor, id do
 		return domain.Issue{}, err
 	}
 
-	if in.Resolution != nil {
+	kept, err := rules.KeepsResolution(issue, in.Resolution, in.Status)
+	if err != nil {
+		return domain.Issue{}, err
+	}
+	if in.Resolution != nil && !kept {
 		issue.Resolution = strings.TrimSpace(*in.Resolution)
 	}
-	if in.ResolutionEntry != nil {
+	if in.ResolutionEntry != nil && !kept {
 		issue.ResolutionEntry = *in.ResolutionEntry
 	}
 
@@ -360,6 +367,9 @@ func (s *IssueService) UpdateIssue(ctx context.Context, actor ports.Actor, id do
 	}
 	if in.ExternalRef != nil {
 		issue.ExternalRef = *in.ExternalRef
+	}
+	if in.Note != nil {
+		issue = rules.ApplyNote(issue, *in.Note, s.clock.Now())
 	}
 	if in.Archived != nil {
 		issue.Archived = *in.Archived

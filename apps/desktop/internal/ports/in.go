@@ -11,3 +11,9 @@ type RunsUseCase interface {
 	Runs() []domain.VerifyRun
 	Run(id string) (domain.VerifyRun, bool)
 }
+
+type ReviewsUseCase interface {
+	Apply(review domain.Review)
+	Watch(changed func(domain.Review))
+	Reviews() []domain.Review
+}

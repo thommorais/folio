@@ -164,6 +164,7 @@ func discoverCommand(repo *string) *cobra.Command {
 			if err := commit(st, "discovered:"+r.Snapshot, review.AgentB, review.Discovered, payload); err != nil {
 				return err
 			}
+			announce(ctx, *repo, args[0])
 			out := cmd.OutOrStdout()
 			fmt.Fprintf(out, "%s found %d findings on %s\n", review.AgentB, len(ids), r.Snapshot)
 			for _, id := range ids {
@@ -229,6 +230,9 @@ func validateCommand(repo *string) *cobra.Command {
 				}
 				given[v.Finding] = true
 				fmt.Fprintf(out, "- %s  %s  %s\n", v.Finding, v.Stance, v.Rationale)
+			}
+			if len(verdicts) > 0 {
+				announce(ctx, *repo, args[0])
 			}
 			for _, c := range pending {
 				if !given[c.ID] {

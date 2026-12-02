@@ -125,6 +125,7 @@ type CreateIssueInput struct {
 	DependsOn   []domain.IssueID
 	Wayfinder   domain.WayfinderType
 	ExternalRef string
+	Note        string
 	Resolution  string
 }
 
@@ -147,6 +148,7 @@ type UpdateIssueInput struct {
 	Resolution      *string
 	ResolutionEntry *domain.EntryID
 	ExternalRef     *string
+	Note            *string
 	Archived        *bool
 }
 

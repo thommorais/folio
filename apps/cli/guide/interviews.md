@@ -32,6 +32,7 @@ To resume, run `show`, then `pending`, and apply all pending Sends in one patch 
 A Send is `{seq, at, actions[]}`. Apply each question's actions in this order:
 
 - `answer`: set `status: "answered"` and copy `answer` from the action (`kind` accept, option or text, with `option` or `text`).
+  `patch` refuses (exit 4) an answer that is not the one the user last sent for that question.
 - `defer`: `status: "deferred"`. `reopen`: `status: "reopened"` and `answer: null`.
 - `explore`: set `explore.rows`, one row per option as `{"option":"a","pros":[...],"cons":[...]}`, 2 to 4 pros and 2 to 4 cons each, every item at most 200 characters.
 - `thread`: append `{"who":"user","text":...,"at":<the Send's at>}`, then your reply `{"who":"agent","text":...}`. A thread message is a reply, not an answer.
@@ -68,7 +69,7 @@ Set `"durable": true` on a question only when all three are true:
 2. A future reader would find it surprising without context.
 3. It came from a real trade-off between genuine options.
 
-`finish` turns each answered durable question into a `proposed` ADR (see [ADRS.md](ADRS.md)). The user who runs `finish` becomes its creator, so only that user can accept it.
+`finish` turns each answered durable question into a `proposed` ADR (see `folio skills get --reference adrs`). The user who runs `finish` becomes its creator, so only that user can accept it.
 
 ## Finishing
 

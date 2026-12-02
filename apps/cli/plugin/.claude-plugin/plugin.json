@@ -1,0 +1,6 @@
+{
+	"name": "folio",
+	"version": "0.1.0",
+	"author": { "name": "Thom Morais" },
+	"description": "Tells agents to read the folio CLI guide that ships with the installed binary."
+}

@@ -25,6 +25,8 @@ type Ticket struct {
 	Assignee        string   `json:"assignee,omitempty"`
 	Tags            []string `json:"tags"`
 	ExternalRef     string   `json:"external_ref,omitempty"`
+	Note            string   `json:"note,omitempty"`
+	NoteAt          string   `json:"note_at,omitempty"`
 	DependsOn       []string `json:"depends_on"`
 	Wayfinder       string   `json:"wayfinder,omitempty"`
 	Resolution      string   `json:"resolution,omitempty"`
@@ -52,6 +54,7 @@ type TicketInput struct {
 	Assignee        *string   `json:"assignee,omitempty"`
 	Tags            *[]string `json:"tags,omitempty"`
 	ExternalRef     *string   `json:"external_ref,omitempty"`
+	Note            *string   `json:"note,omitempty"`
 	Resolution      *string   `json:"resolution,omitempty"`
 	ResolutionEntry *string   `json:"resolution_entry_id,omitempty"`
 	Archived        *bool     `json:"archived,omitempty"`

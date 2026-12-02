@@ -107,6 +107,47 @@ export class Judgment {
     }
 }
 
+export class Review {
+    "id": string;
+    "repo": string;
+    "dir": string;
+    "goal": string;
+    "status": string;
+    "at": string;
+
+    /** Creates a new Review instance. */
+    constructor($$source: Partial<Review> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("repo" in $$source)) {
+            this["repo"] = "";
+        }
+        if (!("dir" in $$source)) {
+            this["dir"] = "";
+        }
+        if (!("goal" in $$source)) {
+            this["goal"] = "";
+        }
+        if (!("status" in $$source)) {
+            this["status"] = "";
+        }
+        if (!("at" in $$source)) {
+            this["at"] = "0001-01-01T00:00:00.000Z";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Review instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Review {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new Review($$parsedSource as Partial<Review>);
+    }
+}
+
 export class Run {
     "id": string;
     "repo": string;

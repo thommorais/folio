@@ -163,6 +163,14 @@ func Path() (string, error) {
 	return filepath.Join(dir, "credentials.json"), nil
 }
 
+func PluginDir() (string, error) {
+	dir, err := configDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "plugin"), nil
+}
+
 func configDir() (string, error) {
 	// os.UserConfigDir ignores XDG_CONFIG_HOME on darwin, so tests need an
 	// override that works on every platform.

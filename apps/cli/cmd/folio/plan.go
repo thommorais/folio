@@ -112,7 +112,7 @@ func planCreateCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return written(plan, plan.ID)
+			return written(plan, plan.ID, nextAfterPlan(plan))
 		},
 	}
 

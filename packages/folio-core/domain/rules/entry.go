@@ -44,6 +44,9 @@ func ValidateEntry(e domain.Entry) error {
 		if e.PlanID != "" {
 			return domain.Invalid("plan", "a handoff resumes an issue, not a plan")
 		}
+		if outcome, set := e.Meta["outcome"]; set && outcome != domain.OutcomeSucceeded && outcome != domain.OutcomeFailed {
+			return domain.Invalid("meta.outcome", "must be succeeded or failed")
+		}
 		return required("body", e.Body, BodyMaxLen)
 	}
 	return optional("body", e.Body, BodyMaxLen)

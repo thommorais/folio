@@ -7,6 +7,7 @@ import { useIssues } from '@thom/folio-ui/app/use-issues'
 import type { IssueFilter } from '@thom/folio-domain/core/ports/issues'
 import { MarkdownPreview } from '@thom/folio-ui/components/markdown/preview'
 import { ISSUE_LINE_INSET, IssueLine } from '@thom/folio-ui/components/issue/issue-line'
+import { TicketNote } from '@thom/folio-ui/components/issue/ticket-note'
 import { Flash } from '@thom/folio-ui/components/motion/flash'
 import { isTerminal, ISSUE_KIND, type Issue, type IssueStatus } from '@thom/folio-domain/core/domain/issue'
 import { buildIssueTree, type IssueRow } from '@thom/folio-domain/core/domain/issue-tree'
@@ -121,6 +122,10 @@ const Row = ({
 							)
 						}
 					/>
+
+					{!row.isContext && issue.note && (
+						<TicketNote note={issue.note} at={issue.noteAt} className={cn('mt-1', ISSUE_LINE_INSET)} />
+					)}
 
 					{!row.isContext && issue.body && (
 						<MarkdownPreview className={cn('mt-1 line-clamp-1 text-xs', ISSUE_LINE_INSET)}>

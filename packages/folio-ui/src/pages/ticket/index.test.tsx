@@ -21,6 +21,14 @@ describe('TicketBody', () => {
 		expect(within(section).queryByText('Unrelated')).toBeNull()
 	})
 
+	it('shows the note of the ticket', async () => {
+		const noted = anIssue('noted', { title: 'Gate', note: 'Waiting on review', noteAt: new Date() })
+
+		renderPage(<TicketBody project='folio' ticket={noted} />, { issues: [noted] })
+
+		expect(await screen.findByText('Waiting on review')).toBeDefined()
+	})
+
 	it('shows no Tickets section for a ticket without children', async () => {
 		renderPage(<TicketBody project='folio' ticket={parent} />, { issues: [parent] })
 

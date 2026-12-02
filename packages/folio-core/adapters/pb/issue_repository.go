@@ -40,6 +40,8 @@ func toIssue(rec *core.Record) domain.Issue {
 		DueDate:         timePtr(rec.GetDateTime("due_date")),
 		Wayfinder:       domain.WayfinderType(rec.GetString("wayfinder")),
 		ExternalRef:     rec.GetString("external_ref"),
+		Note:            rec.GetString("note"),
+		NoteAt:          timePtr(rec.GetDateTime("note_at")),
 		Resolution:      rec.GetString("resolution"),
 		ResolutionEntry: domain.EntryID(rec.GetString("resolution_entry")),
 		Archived:        rec.GetBool("archived"),
@@ -65,6 +67,8 @@ func applyIssue(rec *core.Record, i domain.Issue) {
 	setDate(rec, "due_date", i.DueDate)
 	rec.Set("wayfinder", string(i.Wayfinder))
 	rec.Set("external_ref", i.ExternalRef)
+	rec.Set("note", i.Note)
+	setDate(rec, "note_at", i.NoteAt)
 	rec.Set("resolution", i.Resolution)
 	rec.Set("resolution_entry", string(i.ResolutionEntry))
 	rec.Set("archived", i.Archived)

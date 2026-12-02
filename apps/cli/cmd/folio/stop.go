@@ -12,10 +12,14 @@ import (
 	"folio/cli/internal/git"
 )
 
-var errUncommitted = errors.New("uncommitted changes")
+var (
+	errUncommitted = errors.New("uncommitted changes")
+	errOutcome     = errors.New("--outcome must be succeeded or failed")
+)
 
 func stopCommand() *cobra.Command {
 	var allowDirty bool
+	var outcome string
 
 	cmd := &cobra.Command{
 		Use:   "stop <ticket> <note|->",
@@ -27,14 +31,20 @@ Refuses while the tree has uncommitted changes; commit first, or pass
 Only for a ticket that stays open with work left. A finished ticket gets
 --status done, not a handoff.
 
+--outcome is required. failed means the session could not finish its step.
+Finished work with bad results is succeeded.
+
 Write the note for the next session: state, next step, traps. Terse.`,
-		Example: `  folio stop $ID - <<'EOF'
+		Example: `  folio stop $ID --outcome succeeded - <<'EOF'
   State: coverage widget renders, no entitlement lock yet.
   Next: hasFeature gate on product rows.
   Trap: subscribedCountries is empty in dev seed.
   EOF`,
 		Args: cobra.ExactArgs(2),
 		RunE: func(_ *cobra.Command, args []string) error {
+			if outcome != "succeeded" && outcome != "failed" {
+				return errOutcome
+			}
 			note, err := bodyFrom(args[1])
 			if err != nil {
 				return err
@@ -47,7 +57,7 @@ Write the note for the next session: state, next step, traps. Terse.`,
 			if err != nil {
 				return err
 			}
-			meta := map[string]any{}
+			meta := map[string]any{"outcome": outcome}
 			if commit := git.Commit(wd); commit != "" {
 				meta["commit"] = commit
 			}
@@ -79,12 +89,13 @@ Write the note for the next session: state, next step, traps. Terse.`,
 			if flagJSON {
 				return encode(entry)
 			}
-			fmt.Printf("%s\nresume: folio resume %s\n", entry.ID, ticket.ID)
+			fmt.Printf("%s\nnext: folio resume %s\n", entry.ID, ticket.ID)
 			return nil
 		},
 	}
 
 	cmd.Flags().BoolVar(&allowDirty, "allow-dirty", false, "hand off with uncommitted changes, recording their paths")
+	cmd.Flags().StringVar(&outcome, "outcome", "", "succeeded or failed; failed means the session could not finish its step")
 
 	return cmd
 }

@@ -121,6 +121,13 @@ func (s *InterviewService) PatchInterview(ctx context.Context, actor ports.Actor
 	if err != nil {
 		return ports.InterviewPatchSummary{}, err
 	}
+	sends, err := s.repo.EventsAfter(ctx, interview.ID, 0)
+	if err != nil {
+		return ports.InterviewPatchSummary{}, err
+	}
+	if err := rules.CheckAnswersSent(interview.State, next, sends); err != nil {
+		return ports.InterviewPatchSummary{}, err
+	}
 	if handled != nil {
 		sent, err := s.repo.EventsAfter(ctx, interview.ID, interview.Handled)
 		if err != nil {

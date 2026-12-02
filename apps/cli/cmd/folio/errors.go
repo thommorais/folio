@@ -20,7 +20,7 @@ func exitCode(err error) int {
 	if errors.Is(err, config.ErrNoToken) || errors.Is(err, client.ErrNoToken) {
 		return exitAuth
 	}
-	if errors.Is(err, errUncommitted) {
+	if errors.Is(err, errUncommitted) || errors.Is(err, errOutcome) {
 		return exitValidation
 	}
 
@@ -29,7 +29,7 @@ func exitCode(err error) int {
 		return exitAuth
 	case http.StatusNotFound:
 		return exitNotFound
-	case http.StatusBadRequest:
+	case http.StatusBadRequest, http.StatusConflict:
 		return exitValidation
 	}
 	return exitFailure

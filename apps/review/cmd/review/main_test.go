@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	events "folio/verify-events"
 )
 
 const report = `{"failed":true,"passed":["apps/web:lint"],"failures":[{"name":"test","package":"apps/web","status":"fail"}],"not_configured":["security"],"skipped":[{"name":"ui","reason":"no page"}]}`
@@ -40,6 +42,7 @@ type fixture struct {
 	t    *testing.T
 	dir  string
 	runs int
+	sent []events.Event
 }
 
 func setup(t *testing.T, verifyOut string, verifyCode int, during func(dir string)) *fixture {
@@ -52,7 +55,8 @@ func setup(t *testing.T, verifyOut string, verifyCode int, during func(dir strin
 	write(t, f.dir, "a.go", "package a\n\nfunc A() {}\n")
 
 	ids := 0
-	oldVerify, oldID := runVerify, newID
+	oldVerify, oldID, oldNotify := runVerify, newID, notify
+	notify = func(e events.Event) { f.sent = append(f.sent, e) }
 	runVerify = func(_ context.Context, dir string, goal string) ([]byte, int, error) {
 		f.runs++
 		if during != nil {
@@ -61,7 +65,7 @@ func setup(t *testing.T, verifyOut string, verifyCode int, during func(dir strin
 		return []byte(verifyOut), verifyCode, nil
 	}
 	newID = func() string { ids++; return "rv_test" + strings.Repeat("x", ids) }
-	t.Cleanup(func() { runVerify, newID = oldVerify, oldID })
+	t.Cleanup(func() { runVerify, newID, notify = oldVerify, oldID, oldNotify })
 	return f
 }
 
@@ -259,5 +263,63 @@ func TestAnUnknownOrInvalidReviewIDExitsTwo(t *testing.T) {
 		if code, _, _ := f.run("status", id); code != 2 {
 			t.Fatalf("%s: exit %d", id, code)
 		}
+	}
+}
+
+func (f *fixture) lastReview() events.Review {
+	f.t.Helper()
+	if len(f.sent) == 0 {
+		f.t.Fatal("nothing was sent to the desktop")
+	}
+	e := f.sent[len(f.sent)-1]
+	if e.Type != events.ReviewChanged || e.Review == nil {
+		f.t.Fatalf("last event %+v", e)
+	}
+	return *e.Review
+}
+
+func TestStartTellsTheDesktopAboutTheReview(t *testing.T) {
+	f := setup(t, report, 1, nil)
+
+	code, out, errOut := f.run("start", "--base", "main", "--goal", "gate the release")
+	if code != 0 {
+		t.Fatalf("exit %d: %s%s", code, out, errOut)
+	}
+	id, _, _ := strings.Cut(out, "\n")
+
+	top := git(t, f.dir, "rev-parse", "--show-toplevel")
+	want := events.Review{ID: id, Repo: top, Dir: top, Goal: "gate the release", Status: "incomplete"}
+	if got := f.lastReview(); got != want {
+		t.Fatalf("sent %+v, want %+v", got, want)
+	}
+	if len(f.sent) != 1 {
+		t.Fatalf("sent %d events", len(f.sent))
+	}
+}
+
+func TestSubmitTellsTheDesktopAndNamesTheRemote(t *testing.T) {
+	f := setup(t, report, 1, nil)
+	git(t, f.dir, "remote", "add", "origin", "git@github.com:thom/folio.git")
+	id := f.start()
+	_, s := f.status(id)
+	f.sent = nil
+
+	f.run("submit", id, "--as", "a", "--file", f.file("f.json", strings.Replace(finding, "%s", s.Snapshot, 1)), "--expected-revision", "3")
+
+	if got := f.lastReview(); got.ID != id || got.Repo != "git@github.com:thom/folio.git" || got.Status != "incomplete" {
+		t.Fatalf("sent %+v", got)
+	}
+}
+
+func TestARefusedSubmitSendsNothing(t *testing.T) {
+	f := setup(t, report, 1, nil)
+	id := f.start()
+	_, s := f.status(id)
+	f.sent = nil
+
+	f.run("submit", id, "--as", "a", "--file", f.file("f.json", strings.Replace(finding, "%s", s.Snapshot, 1)), "--expected-revision", "2")
+
+	if len(f.sent) != 0 {
+		t.Fatalf("sent %+v", f.sent)
 	}
 }

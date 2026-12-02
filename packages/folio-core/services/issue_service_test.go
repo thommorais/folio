@@ -11,6 +11,7 @@ import (
 )
 
 type issueFixture struct {
+	clock   *fakeClock
 	issues  *fakeIssues
 	plans   *fakePlans
 	svc     *services.IssueService
@@ -39,6 +40,7 @@ func newIssueFixture(t *testing.T) *issueFixture {
 	clock := &fakeClock{now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
 
 	return &issueFixture{
+		clock:   clock,
 		issues:  issues,
 		plans:   plans,
 		svc:     services.NewIssueService(issues, plans, newFakeEntries(), guard, clock, &seqIDs{}, nopLogger{}),

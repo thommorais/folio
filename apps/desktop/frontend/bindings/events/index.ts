@@ -9,6 +9,11 @@ import type {} from "../github.com/wailsapp/wails/v3/internal/eventdata.js";
 import "../github.com/wailsapp/wails/v3/internal/eventcreate.js";
 
 /**
+ * Name of the custom event "reviews:changed".
+ */
+export const ReviewsChanged = "reviews:changed";
+
+/**
  * Name of the custom event "runs:changed".
  */
 export const RunsChanged = "runs:changed";

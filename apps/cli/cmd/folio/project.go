@@ -273,7 +273,7 @@ func projectMemberCommand() *cobra.Command {
 
 // eval only lives as long as one shell, so the directory binding comes first.
 func selectHint(ref string) string {
-	return fmt.Sprintf("select it with: folio use %s --here, or in this shell: eval \"$(folio use %s)\"", ref, ref)
+	return fmt.Sprintf("next: folio use %s --here, or in this shell: eval \"$(folio use %s)\"", ref, ref)
 }
 
 // projectRef takes a positional argument when given, else the selection.

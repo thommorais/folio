@@ -70,6 +70,9 @@ func renderResume(r client.TicketResume, here checkout) error {
 	} else {
 		logsTitle = "logs since handoff"
 		fmt.Printf("\nhandoff %s  %s\n", r.Handoff.CreatedAt, at(r.Handoff.Branch, handoffCommit(*r.Handoff)))
+		if outcome, _ := r.Handoff.Meta["outcome"].(string); outcome != "" {
+			fmt.Println("outcome: " + outcome)
+		}
 		for _, line := range strings.Split(strings.TrimRight(r.Handoff.Body, "\n"), "\n") {
 			fmt.Println("  " + line)
 		}
@@ -121,7 +124,7 @@ func renderResume(r client.TicketResume, here checkout) error {
 		fmt.Println(strings.TrimRight(body, "\n"))
 	}
 	if r.Ticket.Status != "done" && r.Ticket.Status != "cancelled" {
-		fmt.Printf("\nstop: folio stop %s - (only if work remains; terse: state, next, traps)\n", r.Ticket.ID)
+		fmt.Printf("\nnext: folio stop %s --outcome succeeded|failed - (only if work remains; terse: state, next, traps)\n", r.Ticket.ID)
 	}
 	return nil
 }

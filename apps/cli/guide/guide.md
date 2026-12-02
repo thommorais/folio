@@ -1,12 +1,7 @@
----
-name: folio-cli
-description: How to drive the folio CLI, the `folio` command for projects, tickets, plans, work logs, journal, docs and architecture decision records (ADRs). Use when reading or writing anything in a folio workspace, when a task mentions folio tickets/plans/worklogs/journal/docs/ADRs, when proposing, revising, accepting, superseding or exporting an ADR, when resuming or ending a session on a ticket, when running wayfinder against folio, or when `folio` appears in a command.
----
-
 # folio CLI
 
 `folio` is a Go/cobra CLI over the folio HTTP API. `folio <command> --help`
-gives the current flags; this skill covers what help does not say.
+gives the current flags; this guide covers what help does not say.
 
 Record kinds under a project:
 
@@ -17,12 +12,12 @@ Record kinds under a project:
 - **ADRs**: one decision each, numbered `ADR-0007`.
 - **work logs**: hang off one ticket or plan and carry what a later session needs to resume it.
 
-Branches with their own file:
+Topics with their own reference:
 
-- Running a grilling ticket as an interview: read [INTERVIEWS.md](INTERVIEWS.md).
-- Running wayfinder against folio: read [WAYFINDING.md](WAYFINDING.md).
-- Reading, revising, accepting, superseding or exporting an ADR: read [ADRS.md](ADRS.md).
-- Debugging an error, or saving a fix, snippet or tool quirk with `folio kb`: read [KNOWLEDGE.md](KNOWLEDGE.md).
+- Running a grilling ticket as an interview: run `folio skills get --reference interviews`.
+- Running wayfinder against folio: run `folio skills get --reference wayfinding`.
+- Reading, revising, accepting, superseding or exporting an ADR: run `folio skills get --reference adrs`.
+- Debugging an error, or saving a fix, snippet or tool quirk with `folio kb`: run `folio skills get --reference knowledge`.
 
 ## Select a project first
 
@@ -72,6 +67,10 @@ token only when it names the cached host. Default URL: `https://folio.journ.app`
 - A write prints the record's id on its first line, then only what the server
   decided: `slug:` from a create, `blocked` when a dependency is open, `status:`
   from `ticket resolve`. Take the first line to chain the id.
+- When one step clearly follows, the last line is `next: <command>`: the
+  frontier of a new map, the interview of a new grilling ticket, the parent to
+  close once its last child closes, a step for a new plan, a handoff after
+  `resume` and `resume` after a handoff. `--json` prints the record alone.
 - List commands take `--limit` and filters (`<cmd> list --help`). `--status`
   and `--tags` are comma separated. Journal, work log, doc and kb lists are
   newest first, so `--limit N` gives the newest N.
@@ -95,6 +94,10 @@ A ticket is the one unit of work, however small.
 - `--parent <id>` puts a ticket under another. `--plan <id>` makes it a step of
   a plan. `ticket list --parent` and `--plan` list them. `--due` takes an RFC
   3339 date.
+- `--note "<one line>"` records where the work stands now: one line, at most
+  200 characters. The server stamps the time. Read the note before you work on
+  a ticket, and set it when the state changes. `--note ""` clears it. Closing a
+  ticket keeps the note.
 - `--size` takes 1, 2, 3, 5 or 8. With priority it ranks value per unit of
   effort, so a small high-priority ticket comes first. A ticket without a size
   scores zero and sorts last.
@@ -104,6 +107,8 @@ A ticket is the one unit of work, however small.
 - `--wayfinder` is `map`, `research`, `prototype`, `grilling` or `task`, a field
   and not a tag. No wayfinder means **work**, `map` is a map, the other four are
   **decisions**. A decision closes only with an answer, through `ticket resolve`.
+  The first answer is kept: resolving again with the same answer changes
+  nothing, and a different one exits 4 until the ticket is reopened.
 - Closing a ticket (done or cancelled) is refused while a live direct child is
   open. Archived children do not count. The refusal says how many are left.
 - `--archive` and `--unarchive` exclude each other. An archived ticket keeps its
@@ -134,11 +139,15 @@ plans, doc pointers, then the body. A `drift:` line means the checkout differs
 from the handoff: check out the handed-off branch, or tell the user why not,
 before you work.
 
-End a session with `folio stop <ticket> -` only when the ticket stays open with
-work for another session. A finished ticket gets `--status done` and no handoff,
-and closing several tickets in a row needs no handoffs. Setting done or
-cancelled retires the handoff (`resume` and `folio handoffs` skip it, `--all`
-lists it), and reopening brings it back.
+End a session with `folio stop <ticket> --outcome <outcome> -` only when the
+ticket stays open with work for another session. A finished ticket gets
+`--status done` and no handoff, and closing several tickets in a row needs no
+handoffs. Setting done or cancelled retires the handoff (`resume` and
+`folio handoffs` skip it, `--all` lists it), and reopening brings it back.
+
+`--outcome` is required. `failed` means the session could not finish its step,
+and `resume` shows it to the next session. Finished work with bad results is
+`succeeded`.
 
 `stop` exits 4 on uncommitted changes and lists them. It never commits: get the
 commit approved as the user's rules require, commit, rerun. `--allow-dirty`
@@ -146,7 +155,7 @@ records the paths when the user chose to leave work uncommitted. The handoff is
 the next session's whole briefing, so stop before context runs out:
 
 ```bash
-folio stop <ticket> - <<'EOF'
+folio stop <ticket> --outcome succeeded - <<'EOF'
 State: coverage widget renders; no entitlement lock.
 Next: hasFeature gate on product rows (c1).
 Trap: subscribedCountries empty in dev seed.

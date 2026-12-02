@@ -8,6 +8,7 @@ import { useIssues } from '@thom/folio-ui/app/use-issues'
 import { usePlans } from '@thom/folio-ui/app/use-plans'
 import { CopyId } from '@thom/folio-ui/components/issue/copy-id'
 import { ExternalRef } from '@thom/folio-ui/components/issue/external-ref'
+import { TicketNote } from '@thom/folio-ui/components/issue/ticket-note'
 import { IssueLine } from '@thom/folio-ui/components/issue/issue-line'
 import { IssueMenu } from '@thom/folio-ui/components/issue/issue-menu'
 import { PriorityIcon } from '@thom/folio-ui/components/issue/priority-icon'
@@ -215,6 +216,8 @@ const TicketHeader = memo(function TicketHeader({
 					<Tag key={tag} tag={tag} />
 				))}
 			</div>
+
+			{ticket.note && <TicketNote note={ticket.note} at={ticket.noteAt} className='text-sm' />}
 
 			{ticket.body && <Markdown>{ticket.body}</Markdown>}
 

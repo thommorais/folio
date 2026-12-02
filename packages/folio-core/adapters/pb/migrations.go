@@ -67,6 +67,9 @@ func Register(app core.App) error {
 	if err := ensureIssueArchived(app); err != nil {
 		return fmt.Errorf("issue archived: %w", err)
 	}
+	if err := ensureIssueNote(app); err != nil {
+		return fmt.Errorf("issue note: %w", err)
+	}
 	if err := ensureIssueParent(app); err != nil {
 		return fmt.Errorf("issue parent: %w", err)
 	}

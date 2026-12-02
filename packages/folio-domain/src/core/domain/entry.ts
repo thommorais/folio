@@ -25,6 +25,16 @@ const ENTRY_KINDS = [
 
 type EntryKind = (typeof ENTRY_KINDS)[number]
 
+const HANDOFF_OUTCOMES = ['succeeded', 'failed'] as const
+
+type HandoffOutcome = (typeof HANDOFF_OUTCOMES)[number]
+
+const handoffOutcome = (meta: unknown): HandoffOutcome | undefined => {
+	if (typeof meta !== 'object' || meta === null || !('outcome' in meta)) return undefined
+	const { outcome } = meta
+	return HANDOFF_OUTCOMES.find(known => known === outcome)
+}
+
 type Entry = {
 	readonly id: EntryId
 	readonly kind: EntryKind
@@ -38,6 +48,7 @@ type Entry = {
 	readonly pr: string
 	readonly externalRef: string
 	readonly tags: readonly string[]
+	readonly outcome: HandoffOutcome | undefined
 	readonly createdBy: UserId | undefined
 	readonly createdAt: Date
 	readonly updatedAt: Date
@@ -51,5 +62,5 @@ type AddressableKind = (typeof ADDRESSABLE_KINDS)[number]
 
 const isAddressable = (kind: EntryKind): boolean => kind === ENTRY_KIND.JOURNAL || kind === ENTRY_KIND.DOC
 
-export { ADDRESSABLE_KINDS, ENTRY_KIND, ENTRY_KINDS, entryId, isAddressable }
-export type { AddressableKind, Entry, EntryId, EntryKind }
+export { ADDRESSABLE_KINDS, ENTRY_KIND, ENTRY_KINDS, entryId, handoffOutcome, isAddressable }
+export type { AddressableKind, Entry, EntryId, EntryKind, HandoffOutcome }
