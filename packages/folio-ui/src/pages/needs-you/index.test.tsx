@@ -38,6 +38,7 @@ const handoff: NeedsYouItem = {
 	ticket: 'tokens',
 	title: 'Move the tokens',
 	preview: 'State: half the tokens moved',
+	failed: false,
 	at,
 }
 
@@ -180,5 +181,14 @@ describe('NeedsYou', () => {
 		expect(writeText).toHaveBeenCalledWith(review.kind === 'review' ? review.command : '')
 		expect(readMarks.save).toHaveBeenCalledWith({ [review.key]: review.at.toISOString() })
 		expect(await screen.findByText('Copied the command')).toBeTruthy()
+	})
+
+	it('marks a handoff whose session could not finish', async () => {
+		show({ status: Status.Ready, items: [{ ...handoff, failed: true }, interview] })
+
+		await screen.findByText('Move the tokens')
+
+		expect(screen.getAllByText('Failed')).toHaveLength(1)
+		expect(rowOf('Move the tokens')?.textContent).toContain('Failed')
 	})
 })

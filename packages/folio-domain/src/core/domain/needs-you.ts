@@ -47,7 +47,7 @@ type InProject = Common & { readonly project: ProjectScope }
 
 type NeedsYouItem =
 	| (InProject & { readonly kind: 'interview'; readonly ticket: string; readonly count: number })
-	| (InProject & { readonly kind: 'handoff'; readonly ticket: string })
+	| (InProject & { readonly kind: 'handoff'; readonly ticket: string; readonly failed: boolean })
 	| (InProject & { readonly kind: 'feedback'; readonly url: string })
 	| (Common & { readonly kind: 'run'; readonly run: string; readonly where: string })
 	| (Common & { readonly kind: 'review'; readonly review: string; readonly where: string; readonly command: string })
@@ -97,6 +97,7 @@ const handoffItems = (sources: NeedsYouSources['handoffs']): NeedsYouItem[] => {
 		ticket: ticket.slug,
 		title: ticket.title,
 		preview: firstLine(entry.body),
+		failed: entry.outcome === 'failed',
 		at: entry.createdAt,
 	}))
 }

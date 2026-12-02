@@ -3,7 +3,7 @@ import { projectId as toProjectId, userId as toUserId } from '@thom/folio-domain
 import { planId as toPlanId } from '@thom/folio-domain/core/domain/plan'
 import { issueId as toIssueId } from '@thom/folio-domain/core/domain/issue'
 import type { Entry, EntryKind } from '@thom/folio-domain/core/domain/entry'
-import { entryId as toEntryId } from '@thom/folio-domain/core/domain/entry'
+import { handoffOutcome, entryId as toEntryId } from '@thom/folio-domain/core/domain/entry'
 import type { EntriesPort, EntryFilter } from '@thom/folio-domain/core/ports/entries'
 import { err, ok, type Result } from '@thom/folio-domain/lib/result'
 import { tryCatch } from '@thom/folio-domain/lib/try-catch'
@@ -48,6 +48,7 @@ const toEntry = (record: EntryRecord): Entry => ({
 	pr: record.pr ?? '',
 	externalRef: record.external_ref ?? '',
 	tags: [],
+	outcome: handoffOutcome(record.meta),
 	createdBy: record.created_by ? toUserId(record.created_by) : undefined,
 	createdAt: new Date(record.created),
 	updatedAt: new Date(record.updated),

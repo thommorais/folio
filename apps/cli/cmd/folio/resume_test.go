@@ -35,7 +35,7 @@ func TestResumeRendersWhatTheNextSessionNeeds(t *testing.T) {
 			Ticket: client.Ticket{ID: "tk1", Title: "Landing page", Status: "in_progress", Priority: "medium", Body: "The spec."},
 			Handoff: &client.JournalEntry{
 				CreatedAt: "2026-10-01T20:00:00Z", Branch: "feat/landing", Body: "Next: coverage widget.\nTrap: empty seed.",
-				Meta: map[string]any{"commit": "7601dc0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "uncommitted": []any{"wip.go"}},
+				Meta: map[string]any{"commit": "7601dc0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "uncommitted": []any{"wip.go"}, "outcome": "failed"},
 			},
 			Logs:   []client.WorkLog{{ID: "e9", CreatedAt: "2026-10-01T21:00:00Z", Body: "Coverage renders."}},
 			Open:   []client.Ticket{{ID: "c1", Kind: "ticket", Status: "open", Priority: "medium", Title: "Coverage", Blocked: true}},
@@ -45,7 +45,7 @@ func TestResumeRendersWhatTheNextSessionNeeds(t *testing.T) {
 	})
 
 	for _, want := range []string{
-		"handoff 2026-10-01T20:00:00Z  feat/landing @ 7601dc0\n  Next: coverage widget.\n  Trap: empty seed.\n",
+		"handoff 2026-10-01T20:00:00Z  feat/landing @ 7601dc0\noutcome: failed\n  Next: coverage widget.\n  Trap: empty seed.\n",
 		"uncommitted at handoff: wip.go\n",
 		"logs since handoff\n  e9  2026-10-01T21:00:00Z  Coverage renders.\n",
 		"open\n  c1  ticket open         medium Coverage (blocked)\n",
@@ -60,7 +60,7 @@ func TestResumeRendersWhatTheNextSessionNeeds(t *testing.T) {
 	if strings.Contains(out, "drift") {
 		t.Errorf("no drift on the same checkout:\n%s", out)
 	}
-	if !strings.HasSuffix(out, "stop: folio stop tk1 - (only if work remains; terse: state, next, traps)\n") {
+	if !strings.HasSuffix(out, "stop: folio stop tk1 --outcome succeeded|failed - (only if work remains; terse: state, next, traps)\n") {
 		t.Errorf("want the stop command last:\n%s", out)
 	}
 	if strings.Index(out, "The spec.") < strings.Index(out, "docs") {

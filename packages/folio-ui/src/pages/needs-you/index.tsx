@@ -25,6 +25,7 @@ const Detail = ({ item, now, unread }: Omit<RowProps, 'onOpen'>) => (
 	<>
 		<span className='flex items-center gap-3'>
 			<Badge color='muted'>{KIND_LABEL[item.kind]}</Badge>
+			{item.kind === 'handoff' && item.failed && <Badge color='destructive'>Failed</Badge>}
 			{unread && <span role='img' aria-label='Unread' className='bg-foreground size-1.5 shrink-0 rounded-full' />}
 			<span className={`min-w-0 flex-1 truncate text-sm ${unread ? 'font-medium' : 'text-dim'}`}>{item.title}</span>
 			{item.kind === 'interview' && (

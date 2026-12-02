@@ -65,6 +65,7 @@ const anEntry = (id: string, over: Partial<Entry> = {}): Entry => ({
 	pr: '',
 	externalRef: '',
 	tags: [],
+	outcome: undefined,
 	createdBy: undefined,
 	createdAt: at,
 	updatedAt: at,

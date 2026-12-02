@@ -169,9 +169,19 @@ describe('needsYou', () => {
 				ticket: 'gate',
 				title: 'Ticket gate',
 				preview: 'State: gate missing.',
+				failed: false,
 				at: new Date('2026-12-01T09:00:00Z'),
 			},
 		])
+	})
+
+	it('marks a handoff whose session could not finish', () => {
+		const items = needsYou({
+			...empty,
+			handoffs: [{ project, ticket: ticket('gate'), entry: anEntry('h1', { kind: 'handoff', body: 'x', outcome: 'failed' }) }],
+		})
+
+		expect(items[0]?.kind === 'handoff' && items[0].failed).toBe(true)
 	})
 
 	it('leaves out handoffs of closed or archived tickets', () => {

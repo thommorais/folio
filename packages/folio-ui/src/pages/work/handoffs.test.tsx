@@ -32,6 +32,21 @@ describe('Handoffs', () => {
 		expect(screen.queryByText('A work log.')).toBeNull()
 	})
 
+	it('marks a handoff whose session could not finish', async () => {
+		renderPage(<Handoffs scope={scope} />, {
+			entries: [
+				anEntry('h1', { kind: 'handoff', issueId: 'i1' as IssueId, body: 'State: broke.', outcome: 'failed' }),
+				anEntry('h2', { kind: 'handoff', issueId: 'i2' as IssueId, body: 'State: fine.', outcome: 'succeeded' }),
+			],
+			issues: [anIssue('i1'), anIssue('i2')],
+		})
+
+		await screen.findByText('State: fine.')
+
+		expect(screen.getAllByText('Failed')).toHaveLength(1)
+		expect(screen.getByText('State: broke.').closest('li')?.textContent).toContain('Failed')
+	})
+
 	it('copies the resume command for the ticket', async () => {
 		renderPage(<Handoffs scope={scope} />, { entries, issues: [anIssue('i1')] })
 

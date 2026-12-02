@@ -218,6 +218,7 @@ func (s *scenarioSeed) logs() {
 		if _, err := s.uc.Entries.WriteEntry(s.ctx, s.actor, ports.WriteEntryInput{
 			ProjectID: s.project, Kind: domain.EntryHandoff, IssueID: resume.ID,
 			Title: "Handoff", Body: "Next: fix the pagination test, then open the PR.",
+			Meta: map[string]any{"outcome": domain.OutcomeFailed},
 		}); err != nil {
 			s.fail("handoff", err)
 		}

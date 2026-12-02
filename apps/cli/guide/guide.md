@@ -133,11 +133,15 @@ plans, doc pointers, then the body. A `drift:` line means the checkout differs
 from the handoff: check out the handed-off branch, or tell the user why not,
 before you work.
 
-End a session with `folio stop <ticket> -` only when the ticket stays open with
-work for another session. A finished ticket gets `--status done` and no handoff,
-and closing several tickets in a row needs no handoffs. Setting done or
-cancelled retires the handoff (`resume` and `folio handoffs` skip it, `--all`
-lists it), and reopening brings it back.
+End a session with `folio stop <ticket> --outcome <outcome> -` only when the
+ticket stays open with work for another session. A finished ticket gets
+`--status done` and no handoff, and closing several tickets in a row needs no
+handoffs. Setting done or cancelled retires the handoff (`resume` and
+`folio handoffs` skip it, `--all` lists it), and reopening brings it back.
+
+`--outcome` is required. `failed` means the session could not finish its step,
+and `resume` shows it to the next session. Finished work with bad results is
+`succeeded`.
 
 `stop` exits 4 on uncommitted changes and lists them. It never commits: get the
 commit approved as the user's rules require, commit, rerun. `--allow-dirty`
@@ -145,7 +149,7 @@ records the paths when the user chose to leave work uncommitted. The handoff is
 the next session's whole briefing, so stop before context runs out:
 
 ```bash
-folio stop <ticket> - <<'EOF'
+folio stop <ticket> --outcome succeeded - <<'EOF'
 State: coverage widget renders; no entitlement lock.
 Next: hasFeature gate on product rows (c1).
 Trap: subscribedCountries empty in dev seed.

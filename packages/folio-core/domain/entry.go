@@ -12,6 +12,11 @@ const (
 	EntryHandoff    EntryKind = "handoff"
 )
 
+const (
+	OutcomeSucceeded = "succeeded"
+	OutcomeFailed    = "failed"
+)
+
 func (k EntryKind) Addressable() bool {
 	return k == EntryJournal || k == EntryDoc
 }

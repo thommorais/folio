@@ -79,7 +79,7 @@ func TestStopWritesAHandoffWithTheCommit(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := runStop(t, "tk1", "Next: wire the coverage widget."); err != nil {
+	if err := runStop(t, "tk1", "Next: wire the coverage widget.", "--outcome", "succeeded"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -101,6 +101,9 @@ func TestStopWritesAHandoffWithTheCommit(t *testing.T) {
 	if meta["commit"] != string(head[:40]) {
 		t.Errorf("meta = %v, want the HEAD sha", meta)
 	}
+	if meta["outcome"] != "succeeded" {
+		t.Errorf("meta = %v, want the outcome", meta)
+	}
 }
 
 func TestStopRefusesUncommittedWork(t *testing.T) {
@@ -110,7 +113,7 @@ func TestStopRefusesUncommittedWork(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := runStop(t, "tk1", "Next: finish it.")
+	err := runStop(t, "tk1", "Next: finish it.", "--outcome", "succeeded")
 	if err == nil {
 		t.Fatal("want a refusal on a dirty tree")
 	}
@@ -131,7 +134,7 @@ func TestStopAllowsUncommittedWorkWhenAsked(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := runStop(t, "tk1", "Next: finish it.", "--allow-dirty"); err != nil {
+	if err := runStop(t, "tk1", "Next: finish it.", "--allow-dirty", "--outcome", "failed"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -146,7 +149,28 @@ func TestStopNeedsANote(t *testing.T) {
 	stopServer(t)
 	stopRepo(t)
 
-	if err := runStop(t, "tk1"); err == nil {
+	if err := runStop(t, "tk1", "--outcome", "succeeded"); err == nil {
 		t.Fatal("want a refusal without a note")
+	}
+}
+
+func TestStopNeedsAnOutcome(t *testing.T) {
+	got := stopServer(t)
+	stopRepo(t)
+
+	for _, args := range [][]string{
+		{"tk1", "Next: finish it."},
+		{"tk1", "Next: finish it.", "--outcome", "done"},
+	} {
+		err := runStop(t, args...)
+		if err == nil {
+			t.Fatalf("%v: want a refusal", args)
+		}
+		if code := exitCode(err); code != exitValidation {
+			t.Errorf("%v: exit = %d, want %d", args, code, exitValidation)
+		}
+	}
+	if len(*got) != 0 {
+		t.Fatalf("requests = %+v, want none", *got)
 	}
 }
