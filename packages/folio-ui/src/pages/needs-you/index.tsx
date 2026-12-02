@@ -12,6 +12,7 @@ const KIND_LABEL: Record<NeedsYouItem['kind'], string> = {
 	interview: 'Interview',
 	handoff: 'Handoff',
 	feedback: 'Feedback',
+	run: 'Verify',
 }
 
 const ROW = 'hover:bg-accent/40 active:bg-accent/60 flex flex-col gap-1 px-4 py-3 transition-colors'
@@ -29,7 +30,7 @@ const Detail = ({ item, now }: { readonly item: NeedsYouItem; readonly now: Date
 		</span>
 		<span className='text-dim truncate text-xs'>{item.preview}</span>
 		<span className='text-dimmer flex gap-3 text-xs'>
-			<span>{item.project.name}</span>
+			<span>{item.kind === 'run' ? item.where : item.project.name}</span>
 			<time dateTime={item.at.toISOString()} title={item.at.toLocaleString()} className='tabular-nums'>
 				{timeAgo(item.at, now)}
 			</time>
@@ -38,6 +39,14 @@ const Detail = ({ item, now }: { readonly item: NeedsYouItem; readonly now: Date
 )
 
 const Row = ({ item, now }: { readonly item: NeedsYouItem; readonly now: Date }) => {
+	if (item.kind === 'run') {
+		return (
+			<Link to='/checks/$run' params={{ run: item.run }} data-row className={ROW}>
+				<Detail item={item} now={now} />
+			</Link>
+		)
+	}
+
 	const { client, domain, slug } = item.project
 
 	if (item.kind === 'interview') {

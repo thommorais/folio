@@ -1,14 +1,18 @@
 import { useLiveCollection } from '@thom/pb/realtime'
-import { needsYou, type NeedsYouItem } from '@thom/folio-domain/core/domain/needs-you'
+import { useMemo } from 'react'
+import { needsYou, type NeedsYouItem, type NeedsYouSources } from '@thom/folio-domain/core/domain/needs-you'
+import type { VerifyRun } from '@thom/folio-domain/core/domain/verify-run'
 import { Status } from '@thom/folio-domain/lib/async-status'
-import { ok } from '@thom/folio-domain/lib/result'
 import { useContainer } from './container'
+import { useRuns } from './use-runs'
 import { useSignaled } from './realtime/use-signaled-list'
 
 type NeedsYouState =
 	| { readonly status: typeof Status.Loading }
 	| { readonly status: typeof Status.Ready; readonly items: readonly NeedsYouItem[] }
 	| { readonly status: typeof Status.Failed; readonly message: string }
+
+const NO_RUNS: readonly VerifyRun[] = []
 
 const useNeedsYou = (): NeedsYouState => {
 	const { needsYou: port, live } = useContainer()
@@ -20,16 +24,23 @@ const useNeedsYou = (): NeedsYouState => {
 	const threads = useLiveCollection(signals.threads.source, signals.threads.options()).state
 	const docs = useLiveCollection(signals.docs.source, signals.docs.options()).state
 
-	const state = useSignaled<readonly NeedsYouItem[]>({
-		load: async () => {
-			const sources = await port.list()
-			return sources.success ? ok(needsYou(sources.value)) : sources
-		},
+	const state = useSignaled<NeedsYouSources>({
+		load: () => port.list(),
 		deps: [port],
 		signals: [interviews, handoffs, issues, threads, docs],
 	})
+	const runs = useRuns()
 
-	return state.status === Status.Ready ? { status: Status.Ready, items: state.data } : state
+	const sources = state.status === Status.Ready ? state.data : undefined
+	const runList = runs.status === Status.Idle ? NO_RUNS : runs.status === Status.Ready ? runs.runs : undefined
+	const items = useMemo(
+		() => (sources && runList ? needsYou(sources, runList) : undefined),
+		[sources, runList],
+	)
+
+	if (state.status === Status.Failed) return state
+	if (runs.status === Status.Failed) return runs
+	return items ? { status: Status.Ready, items } : { status: Status.Loading }
 }
 
 export { useNeedsYou }

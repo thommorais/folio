@@ -48,6 +48,16 @@ const feedback: NeedsYouItem = {
 	at,
 }
 
+const run: NeedsYouItem = {
+	kind: 'run',
+	key: 'run:r1',
+	run: 'r1',
+	where: 'thom/folio · apps/web',
+	title: 'Add login',
+	preview: 'packages/ui:test · types',
+	at,
+}
+
 const rowOf = (title: string) => screen.getByText(title).closest('a')
 
 describe('NeedsYou', () => {
@@ -77,6 +87,17 @@ describe('NeedsYou', () => {
 
 		expect(rowOf('The button is cut')?.getAttribute('href')).toBe('/acme/web/folio/feedback')
 		expect(screen.getByText('Feedback')).toBeTruthy()
+	})
+
+	it('links a failed run to its run on the Checks page and names its repo', async () => {
+		show({ status: Status.Ready, items: [run] })
+
+		await screen.findByText('Add login')
+
+		expect(rowOf('Add login')?.getAttribute('href')).toBe('/checks/r1')
+		expect(screen.getByText('Verify')).toBeTruthy()
+		expect(screen.getByText('packages/ui:test · types')).toBeTruthy()
+		expect(screen.getByText('thom/folio · apps/web')).toBeTruthy()
 	})
 
 	it('says one open question in the singular', async () => {

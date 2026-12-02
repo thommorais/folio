@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { anEntry } from '../../test/records'
 import type { FeedbackItem } from './feedback'
 import type { Interview, Question } from './interview'
+import type { VerifyCheck, VerifyRun } from './verify-run'
 import { needsYou, type FeedTicket, type NeedsYouSources, type ProjectScope } from './needs-you'
 
 const project: ProjectScope = { client: 'acme', domain: 'web', slug: 'folio', name: 'Folio' }
@@ -54,6 +55,34 @@ const feedback = (id: string, over: Partial<FeedbackItem> = {}): FeedbackItem =>
 	summary: `Feedback ${id}`,
 	messages: [],
 	corrections: [],
+	...over,
+})
+
+const check = (name: string, state: VerifyCheck['state'], pkg = ''): VerifyCheck => ({
+	name,
+	package: pkg,
+	state,
+	command: '',
+	source: '',
+	exitCode: undefined,
+	durationMs: 0,
+	output: '',
+	scope: '',
+	reason: '',
+})
+
+const run = (id: string, over: Partial<VerifyRun> = {}): VerifyRun => ({
+	id,
+	repo: 'git@github.com:thom/folio.git',
+	path: '',
+	goal: `Run ${id}`,
+	startedAt: new Date('2026-12-01T10:00:00Z'),
+	finishedAt: new Date('2026-12-01T10:05:00Z'),
+	checks: [],
+	judgments: [],
+	finished: true,
+	failed: false,
+	lost: false,
 	...over,
 })
 
@@ -201,5 +230,53 @@ describe('needsYou', () => {
 		})
 
 		expect(items.map(item => item.key)).toEqual(['handoff:h1', 'feedback:thread:f1', 'interview:iv1'])
+	})
+
+	it('lists a failed run with its failed checks as preview', () => {
+		const failed = run('r1', {
+			failed: true,
+			checks: [check('lint', 'pass'), check('test', 'fail', 'packages/ui'), check('types', 'fail')],
+		})
+
+		expect(needsYou(empty, [failed])).toEqual([
+			{
+				kind: 'run',
+				key: 'run:r1',
+				run: 'r1',
+				where: 'thom/folio',
+				title: 'Run r1',
+				preview: 'packages/ui:test · types',
+				at: new Date('2026-12-01T10:05:00Z'),
+			},
+		])
+	})
+
+	it('drops a failed run when a later run on the same repo and path passed', () => {
+		const items = needsYou(empty, [
+			run('r1', { failed: true, startedAt: new Date('2026-12-01T10:00:00Z') }),
+			run('r2', { startedAt: new Date('2026-12-01T11:00:00Z') }),
+			run('r3', { failed: true, path: 'apps/web', startedAt: new Date('2026-12-01T09:00:00Z') }),
+		])
+
+		expect(items.map(item => item.key)).toEqual(['run:r3'])
+	})
+
+	it('keeps a failed run when the later run is still running or ended early', () => {
+		const items = needsYou(empty, [
+			run('r1', { failed: true, startedAt: new Date('2026-12-01T10:00:00Z') }),
+			run('r2', { finished: false, finishedAt: undefined, startedAt: new Date('2026-12-01T11:00:00Z') }),
+			run('r3', { lost: true, startedAt: new Date('2026-12-01T12:00:00Z') }),
+		])
+
+		expect(items.map(item => item.key)).toEqual(['run:r1'])
+	})
+
+	it('orders runs with the other items newest first', () => {
+		const items = needsYou(
+			{ ...empty, feedback: [{ project, item: feedback('f1', { createdAt: new Date('2026-12-01T10:02:00Z') }) }] },
+			[run('r1', { failed: true })],
+		)
+
+		expect(items.map(item => item.key)).toEqual(['run:r1', 'feedback:thread:f1'])
 	})
 })

@@ -2,6 +2,7 @@ import type { Entry } from './entry'
 import { FEEDBACK_STATUS, feedbackUrl, type FeedbackItem } from './feedback'
 import { firstOpenQuestion, openCount, type Interview } from './interview'
 import { isTerminal, type IssueStatus } from './issue'
+import { runTitle, runWhere, type VerifyRun } from './verify-run'
 
 type ProjectScope = {
 	readonly client: string
@@ -37,16 +38,18 @@ type NeedsYouSources = {
 
 type Common = {
 	readonly key: string
-	readonly project: ProjectScope
 	readonly title: string
 	readonly preview: string
 	readonly at: Date
 }
 
+type InProject = Common & { readonly project: ProjectScope }
+
 type NeedsYouItem =
-	| (Common & { readonly kind: 'interview'; readonly ticket: string; readonly count: number })
-	| (Common & { readonly kind: 'handoff'; readonly ticket: string })
-	| (Common & { readonly kind: 'feedback'; readonly url: string })
+	| (InProject & { readonly kind: 'interview'; readonly ticket: string; readonly count: number })
+	| (InProject & { readonly kind: 'handoff'; readonly ticket: string })
+	| (InProject & { readonly kind: 'feedback'; readonly url: string })
+	| (Common & { readonly kind: 'run'; readonly run: string; readonly where: string })
 
 const firstLine = (text: string): string => text.split('\n', 1)[0]?.trim() ?? ''
 
@@ -104,10 +107,41 @@ const feedbackItems = (sources: NeedsYouSources['feedback']): NeedsYouItem[] =>
 			at: lastActivity(item),
 		}))
 
-const needsYou = (sources: NeedsYouSources): readonly NeedsYouItem[] =>
-	[...interviewItems(sources.interviews), ...handoffItems(sources.handoffs), ...feedbackItems(sources.feedback)].sort(
-		(a, b) => b.at.getTime() - a.at.getTime(),
-	)
+const checkName = (check: VerifyRun['checks'][number]): string =>
+	check.package ? `${check.package}:${check.name}` : check.name
+
+const runItems = (runs: readonly VerifyRun[]): NeedsYouItem[] => {
+	const newest = new Map<string, VerifyRun>()
+	for (const run of runs) {
+		if (!run.finished || run.lost) continue
+		const place = `${run.repo}\n${run.path}`
+		const kept = newest.get(place)
+		if (kept === undefined || run.startedAt > kept.startedAt) newest.set(place, run)
+	}
+
+	return [...newest.values()]
+		.filter(run => run.failed)
+		.map(run => ({
+			kind: 'run' as const,
+			key: `run:${run.id}`,
+			run: run.id,
+			where: runWhere(run),
+			title: runTitle(run),
+			preview: run.checks
+				.filter(check => check.state === 'fail')
+				.map(checkName)
+				.join(' · '),
+			at: run.finishedAt ?? run.startedAt,
+		}))
+}
+
+const needsYou = (sources: NeedsYouSources, runs: readonly VerifyRun[] = []): readonly NeedsYouItem[] =>
+	[
+		...interviewItems(sources.interviews),
+		...handoffItems(sources.handoffs),
+		...feedbackItems(sources.feedback),
+		...runItems(runs),
+	].sort((a, b) => b.at.getTime() - a.at.getTime())
 
 export { needsYou }
 export type { FeedTicket, NeedsYouItem, NeedsYouSources, ProjectScope }
