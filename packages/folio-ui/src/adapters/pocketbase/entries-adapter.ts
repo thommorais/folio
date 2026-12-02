@@ -163,4 +163,5 @@ const createEntriesAdapter = (): EntriesPort => {
 	}
 }
 
-export { columns, createEntriesAdapter }
+export { columns, createEntriesAdapter, toEntry }
+export type { EntryRecord }

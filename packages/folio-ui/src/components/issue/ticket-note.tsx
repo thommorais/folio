@@ -1,4 +1,4 @@
-import { noteAge } from '@thom/folio-domain/core/domain/note-age'
+import { timeAgo } from '@thom/folio-domain/core/domain/time-ago'
 import { cn } from '@thom/libs/cn'
 import { StickyNote } from 'lucide-react'
 
@@ -20,7 +20,7 @@ const TicketNote = ({ note, at, now = new Date(), className }: Props) => (
 				title={at.toLocaleString()}
 				className='text-dimmer shrink-0 tabular-nums'
 			>
-				· {noteAge(at, now)}
+				· {timeAgo(at, now)}
 			</time>
 		)}
 	</p>

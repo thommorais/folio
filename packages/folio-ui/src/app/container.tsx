@@ -52,6 +52,9 @@ import type { PageVisibilityPort } from '@thom/folio-domain/core/ports/page-visi
 import type { PlanQuery, PlansPort } from '@thom/folio-domain/core/ports/plans'
 import type { ProjectFilter, ProjectsPort } from '@thom/folio-domain/core/ports/projects'
 import type { RunsPort } from '@thom/folio-domain/core/ports/runs'
+import type { NeedsYouPort } from '@thom/folio-domain/core/ports/needs-you'
+import { createNeedsYouAdapter } from '@thom/folio-ui/adapters/pocketbase/needs-you-adapter'
+import { createNeedsYouSignals, type NeedsYouSignals } from '@thom/folio-ui/adapters/pocketbase/needs-you-live'
 import type { SearchPort } from '@thom/folio-domain/core/ports/search'
 import type { ShareLinksPort } from '@thom/folio-domain/core/ports/share-links'
 import type { SharesPort } from '@thom/folio-domain/core/ports/shares'
@@ -82,8 +85,10 @@ type Container = {
 		readonly issues: IssueSignals
 		readonly interviews: Signal<string>
 		readonly knowledge: KnowledgeLives
+		readonly needsYou: NeedsYouSignals
 		readonly projects: Live<Project, ProjectFilter>
 	}
+	readonly needsYou: NeedsYouPort
 	readonly pageVisibility: PageVisibilityPort
 	readonly plans: PlansPort
 	readonly projects: ProjectsPort
@@ -97,6 +102,7 @@ type Container = {
 const createContainer = (): Container => {
 	const connection = createConnectionAdapter()
 	const realtime = { client: getPocketBaseClient(), connection }
+	const feedback = createFeedbackAdapter()
 
 	return {
 		auth: createAuthAdapter(),
@@ -105,7 +111,7 @@ const createContainer = (): Container => {
 		decisions: createDecisionsAdapter(),
 		domains: createDomainsAdapter(),
 		entries: createEntriesAdapter(),
-		feedback: createFeedbackAdapter(),
+		feedback,
 		interviewSession: createInterviewSessionAdapter(),
 		interviews: createInterviewsAdapter(),
 		issues: createIssuesAdapter(),
@@ -121,9 +127,11 @@ const createContainer = (): Container => {
 			issues: createIssueSignals(realtime),
 			interviews: createInterviewSignal(realtime),
 			knowledge: createKnowledgeLives(realtime),
+			needsYou: createNeedsYouSignals(realtime),
 			plans: createPlansLive(realtime),
 			projects: createProjectsLive(realtime),
 		},
+		needsYou: createNeedsYouAdapter(feedback),
 		pageVisibility: createPageVisibilityAdapter(),
 		plans: createPlansAdapter(),
 		projects: createProjectsAdapter(),

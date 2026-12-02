@@ -20,6 +20,7 @@ import { Route as AuthenticatedChecksIndexRouteImport } from './routes/_authenti
 import { Route as AuthenticatedChecksRunRouteImport } from './routes/_authenticated/checks/$run'
 import { Route as AuthenticatedKnowledgeIndexRouteImport } from './routes/_authenticated/knowledge/index'
 import { Route as AuthenticatedKnowledgeNoteRouteImport } from './routes/_authenticated/knowledge/$note'
+import { Route as AuthenticatedNeedsYouIndexRouteImport } from './routes/_authenticated/needs-you/index'
 import { Route as AuthenticatedClientDomainIndexRouteImport } from './routes/_authenticated/$client/$domain/index'
 import { Route as AuthenticatedClientDomainSlugRouteImport } from './routes/_authenticated/$client/$domain/$slug'
 import { Route as AuthenticatedClientDomainSlugIndexRouteImport } from './routes/_authenticated/$client/$domain/$slug/index'
@@ -94,6 +95,12 @@ const AuthenticatedKnowledgeNoteRoute =
   AuthenticatedKnowledgeNoteRouteImport.update({
     id: '/knowledge/$note',
     path: '/knowledge/$note',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedNeedsYouIndexRoute =
+  AuthenticatedNeedsYouIndexRouteImport.update({
+    id: '/needs-you/',
+    path: '/needs-you/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedClientDomainIndexRoute =
@@ -204,6 +211,7 @@ export interface FileRoutesByFullPath {
   '/$client/': typeof AuthenticatedClientIndexRoute
   '/checks/': typeof AuthenticatedChecksIndexRoute
   '/knowledge/': typeof AuthenticatedKnowledgeIndexRoute
+  '/needs-you/': typeof AuthenticatedNeedsYouIndexRoute
   '/$client/$domain/$slug': typeof AuthenticatedClientDomainSlugRouteWithChildren
   '/$client/$domain/': typeof AuthenticatedClientDomainIndexRoute
   '/$client/$domain/$slug/work': typeof AuthenticatedClientDomainSlugWorkRoute
@@ -230,6 +238,7 @@ export interface FileRoutesByTo {
   '/$client': typeof AuthenticatedClientIndexRoute
   '/checks': typeof AuthenticatedChecksIndexRoute
   '/knowledge': typeof AuthenticatedKnowledgeIndexRoute
+  '/needs-you': typeof AuthenticatedNeedsYouIndexRoute
   '/$client/$domain': typeof AuthenticatedClientDomainIndexRoute
   '/$client/$domain/$slug/work': typeof AuthenticatedClientDomainSlugWorkRoute
   '/$client/$domain/$slug': typeof AuthenticatedClientDomainSlugIndexRoute
@@ -259,6 +268,7 @@ export interface FileRoutesById {
   '/_authenticated/$client/': typeof AuthenticatedClientIndexRoute
   '/_authenticated/checks/': typeof AuthenticatedChecksIndexRoute
   '/_authenticated/knowledge/': typeof AuthenticatedKnowledgeIndexRoute
+  '/_authenticated/needs-you/': typeof AuthenticatedNeedsYouIndexRoute
   '/_authenticated/$client/$domain/$slug': typeof AuthenticatedClientDomainSlugRouteWithChildren
   '/_authenticated/$client/$domain/': typeof AuthenticatedClientDomainIndexRoute
   '/_authenticated/$client/$domain/$slug/work': typeof AuthenticatedClientDomainSlugWorkRoute
@@ -289,6 +299,7 @@ export interface FileRouteTypes {
     | '/$client/'
     | '/checks/'
     | '/knowledge/'
+    | '/needs-you/'
     | '/$client/$domain/$slug'
     | '/$client/$domain/'
     | '/$client/$domain/$slug/work'
@@ -315,6 +326,7 @@ export interface FileRouteTypes {
     | '/$client'
     | '/checks'
     | '/knowledge'
+    | '/needs-you'
     | '/$client/$domain'
     | '/$client/$domain/$slug/work'
     | '/$client/$domain/$slug'
@@ -343,6 +355,7 @@ export interface FileRouteTypes {
     | '/_authenticated/$client/'
     | '/_authenticated/checks/'
     | '/_authenticated/knowledge/'
+    | '/_authenticated/needs-you/'
     | '/_authenticated/$client/$domain/$slug'
     | '/_authenticated/$client/$domain/'
     | '/_authenticated/$client/$domain/$slug/work'
@@ -444,6 +457,13 @@ declare module '@tanstack/react-router' {
       path: '/knowledge/$note'
       fullPath: '/knowledge/$note'
       preLoaderRoute: typeof AuthenticatedKnowledgeNoteRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/needs-you/': {
+      id: '/_authenticated/needs-you/'
+      path: '/needs-you'
+      fullPath: '/needs-you/'
+      preLoaderRoute: typeof AuthenticatedNeedsYouIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/$client/$domain/': {
@@ -652,6 +672,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedKnowledgeNoteRoute: typeof AuthenticatedKnowledgeNoteRoute
   AuthenticatedChecksIndexRoute: typeof AuthenticatedChecksIndexRoute
   AuthenticatedKnowledgeIndexRoute: typeof AuthenticatedKnowledgeIndexRoute
+  AuthenticatedNeedsYouIndexRoute: typeof AuthenticatedNeedsYouIndexRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
@@ -661,6 +682,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedKnowledgeNoteRoute: AuthenticatedKnowledgeNoteRoute,
   AuthenticatedChecksIndexRoute: AuthenticatedChecksIndexRoute,
   AuthenticatedKnowledgeIndexRoute: AuthenticatedKnowledgeIndexRoute,
+  AuthenticatedNeedsYouIndexRoute: AuthenticatedNeedsYouIndexRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

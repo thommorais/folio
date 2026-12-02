@@ -32,6 +32,15 @@ const Header = () => {
 				<ConnectionStatus />
 				{runs && (
 					<Link
+						to='/needs-you'
+						className='text-dim hover:text-foreground text-sm transition-colors'
+						activeProps={{ className: 'text-foreground' }}
+					>
+						Needs you
+					</Link>
+				)}
+				{runs && (
+					<Link
 						to='/checks'
 						className='text-dim hover:text-foreground text-sm transition-colors'
 						activeProps={{ className: 'text-foreground' }}

@@ -169,4 +169,5 @@ const createInterviewsAdapter = (): InterviewsPort => {
 	}
 }
 
-export { COLLECTION, createInterviewsAdapter }
+export { COLLECTION, createInterviewsAdapter, toInterview }
+export type { InterviewRecord }

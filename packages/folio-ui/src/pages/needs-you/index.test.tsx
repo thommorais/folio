@@ -1,0 +1,108 @@
+import { screen } from '@testing-library/react'
+import type { NeedsYouItem } from '@thom/folio-domain/core/domain/needs-you'
+import { Status } from '@thom/folio-domain/lib/async-status'
+import type { NeedsYouState } from '@thom/folio-ui/app/use-needs-you'
+import { renderPage } from '@thom/folio-ui/test/render-page'
+import { describe, expect, it, vi } from 'vitest'
+import { NeedsYou } from './index'
+
+const state = vi.hoisted(() => ({ current: { status: 'loading' } as unknown }))
+vi.mock('@thom/folio-ui/app/use-needs-you', () => ({ useNeedsYou: () => state.current }))
+
+const show = (next: NeedsYouState) => {
+	state.current = next
+	renderPage(<NeedsYou />)
+}
+
+const project = { client: 'acme', domain: 'web', slug: 'folio', name: 'Folio' }
+const at = new Date()
+
+const interview: NeedsYouItem = {
+	kind: 'interview',
+	key: 'interview:iv1',
+	project,
+	ticket: 'gate',
+	title: 'Gate the release',
+	preview: 'Which branch ships?',
+	count: 2,
+	at,
+}
+
+const handoff: NeedsYouItem = {
+	kind: 'handoff',
+	key: 'handoff:h1',
+	project: { ...project, slug: 'bloom', name: 'Bloom' },
+	ticket: 'tokens',
+	title: 'Move the tokens',
+	preview: 'State: half the tokens moved',
+	at,
+}
+
+const feedback: NeedsYouItem = {
+	kind: 'feedback',
+	key: 'feedback:thread:f1',
+	project,
+	title: 'The button is cut',
+	preview: 'app.acme.test/settings',
+	url: 'https://app.acme.test/settings',
+	at,
+}
+
+const rowOf = (title: string) => screen.getByText(title).closest('a')
+
+describe('NeedsYou', () => {
+	it('links an interview to its interview page and shows the open count', async () => {
+		show({ status: Status.Ready, items: [interview] })
+
+		await screen.findByText('Gate the release')
+
+		expect(rowOf('Gate the release')?.getAttribute('href')).toBe('/acme/web/folio/interview/gate')
+		expect(screen.getByText('2 open questions')).toBeTruthy()
+		expect(screen.getByText('Which branch ships?')).toBeTruthy()
+	})
+
+	it('links a handoff to its ticket in its own project', async () => {
+		show({ status: Status.Ready, items: [handoff] })
+
+		await screen.findByText('Move the tokens')
+
+		expect(rowOf('Move the tokens')?.getAttribute('href')).toBe('/acme/web/bloom/tickets/tokens')
+		expect(screen.getByText('Bloom')).toBeTruthy()
+	})
+
+	it('links feedback to the feedback page of its project', async () => {
+		show({ status: Status.Ready, items: [feedback] })
+
+		await screen.findByText('The button is cut')
+
+		expect(rowOf('The button is cut')?.getAttribute('href')).toBe('/acme/web/folio/feedback')
+		expect(screen.getByText('Feedback')).toBeTruthy()
+	})
+
+	it('says one open question in the singular', async () => {
+		show({ status: Status.Ready, items: [{ ...interview, count: 1 }] })
+
+		expect(await screen.findByText('1 open question')).toBeTruthy()
+	})
+
+	it('keeps the order it receives', async () => {
+		show({ status: Status.Ready, items: [handoff, interview, feedback] })
+
+		await screen.findByText('Move the tokens')
+
+		const titles = screen.getAllByRole('link').map(link => link.querySelector('.truncate')?.textContent)
+		expect(titles).toEqual(['Move the tokens', 'Gate the release', 'The button is cut'])
+	})
+
+	it('says nothing waits when the feed is empty', async () => {
+		show({ status: Status.Ready, items: [] })
+
+		expect(await screen.findByText('Nothing waits on you.')).toBeTruthy()
+	})
+
+	it('shows the load error', async () => {
+		show({ status: Status.Failed, message: 'Failed to load the interviews: Network down.' })
+
+		expect(await screen.findByText('Failed to load the interviews: Network down.')).toBeTruthy()
+	})
+})
