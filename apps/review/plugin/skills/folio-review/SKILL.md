@@ -57,6 +57,14 @@ You are Agent A, the agent that wrote the change. Agent B is a separate `claude 
    folio-review decide <review> --outcome accept|reject|cancel --reason "<why>"
    ```
 
+   To comment on diff lines, the human adds `--comment` to a reject. It opens the diff in `$EDITOR`, and every comment is sent with the reject at once.
+
+7. After a reject, read the reason and every line comment before you change the code. Address all of them in one pass, then start a new review.
+
+   ```sh
+   folio-review comments <review>
+   ```
+
 ## Submissions
 
 `submit` takes `{"action": ..., "payload": ...}`. Each payload names the current snapshot.

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"folio/review/internal/store"
 )
@@ -166,11 +167,20 @@ type ReplacedPayload struct {
 	Snapshot string `json:"snapshot"`
 }
 
+type Comment struct {
+	File string `json:"file"`
+	Line int    `json:"line"`
+	Side string `json:"side"`
+	Code string `json:"code,omitempty"`
+	Text string `json:"text"`
+}
+
 type DecisionPayload struct {
-	Snapshot string  `json:"snapshot"`
-	Outcome  Outcome `json:"outcome"`
-	Reason   string  `json:"reason,omitempty"`
-	By       string  `json:"by,omitempty"`
+	Snapshot string    `json:"snapshot"`
+	Outcome  Outcome   `json:"outcome"`
+	Reason   string    `json:"reason,omitempty"`
+	Comments []Comment `json:"comments,omitempty"`
+	By       string    `json:"by,omitempty"`
 }
 
 type Review struct {
@@ -366,12 +376,24 @@ func (r Review) Check(e store.Event) error {
 			if gaps := r.gaps(); len(gaps) > 0 && p.Reason == "" {
 				return fmt.Errorf("an acceptance over open gaps needs a reason: %v", gaps)
 			}
-		case Reject, Cancel:
+		case Reject:
+			if p.Reason == "" && len(p.Comments) == 0 {
+				return errors.New("a reject needs a reason or a line comment")
+			}
+		case Cancel:
 			if p.Reason == "" {
 				return fmt.Errorf("a %s needs a reason", p.Outcome)
 			}
 		default:
 			return fmt.Errorf("outcome %q is not known", p.Outcome)
+		}
+		if len(p.Comments) > 0 && p.Outcome != Reject {
+			return errors.New("only a reject carries line comments")
+		}
+		for _, c := range p.Comments {
+			if c.File == "" || c.Line < 1 || strings.TrimSpace(c.Text) == "" {
+				return errors.New("a line comment needs a file, a line and a text")
+			}
 		}
 		return nil
 	}
@@ -429,7 +451,7 @@ func (r *Review) apply(e store.Event) {
 func (r Review) Status(live string) (Status, []string) {
 	gaps := r.gaps()
 	if r.Decision != nil && r.Decision.Outcome != Accept {
-		return r.terminal(), []string{r.Decision.Reason}
+		return r.terminal(), r.Decision.reasons()
 	}
 	if live != r.Snapshot {
 		return Stale, []string{fmt.Sprintf("the code is now %s, the review is on %s", live, r.Snapshot)}
@@ -452,6 +474,20 @@ func (r Review) Status(live string) (Status, []string) {
 		return AwaitingHuman, nil
 	}
 	return InReview, gaps
+}
+
+func (d DecisionPayload) reasons() []string {
+	var out []string
+	if d.Reason != "" {
+		out = append(out, d.Reason)
+	}
+	switch n := len(d.Comments); {
+	case n == 1:
+		out = append(out, "1 line comment from the human")
+	case n > 1:
+		out = append(out, fmt.Sprintf("%d line comments from the human", n))
+	}
+	return out
 }
 
 func (r Review) terminal() Status {
