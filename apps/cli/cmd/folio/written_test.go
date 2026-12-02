@@ -40,7 +40,7 @@ func TestWritesPrintOnlyWhatTheServerDecided(t *testing.T) {
 		{"ticket update", ticketCommand, []string{"update", "x1", "--priority", "high"}, open, "x1\n"},
 		{"ticket update blocked", ticketCommand, []string{"update", "x1", "--depends-on", "x2"}, blocked, "x1\nblocked\n"},
 		{"ticket resolve", ticketCommand, []string{"resolve", "x1", "A graph."}, resolved, "x1\nstatus: done\n"},
-		{"plan create", planCommand, []string{"create", "The title"}, `{"id":"x1","title":"The title","status":"draft","tags":[]}`, "x1\n"},
+		{"plan create", planCommand, []string{"create", "The title"}, `{"id":"x1","title":"The title","status":"draft","tags":[]}`, "x1\nnext: folio ticket create \"<title>\" --plan x1\n"},
 		{"journal write", journalCommand, []string{"write", "The title", "--branch", "", "--pr", ""}, `{"id":"x1","slug":"s1","title":"The title","tags":[]}`, "x1\nslug: s1\n"},
 		{"journal update", journalCommand, []string{"update", "x1", "--title", "New"}, `{"id":"x1","slug":"s1","title":"New","tags":[]}`, "x1\n"},
 		{"doc create", docCommand, []string{"create", "The title"}, `{"id":"x1","slug":"s1","title":"The title","tags":[]}`, "x1\nslug: s1\n"},

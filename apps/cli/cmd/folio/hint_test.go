@@ -26,6 +26,9 @@ func TestProjectRequiredNamesTheChoicesThatSurviveASeparateShell(t *testing.T) {
 
 func TestSelectHintNamesTheChoicesThatSurviveASeparateShell(t *testing.T) {
 	hint := selectHint("geral")
+	if !strings.HasPrefix(hint, "next: ") {
+		t.Errorf("hint %q does not start with next:", hint)
+	}
 	for _, want := range []string{"folio use geral --here", `eval "$(folio use geral)"`} {
 		if !strings.Contains(hint, want) {
 			t.Errorf("hint %q lacks %q", hint, want)

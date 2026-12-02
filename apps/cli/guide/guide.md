@@ -67,6 +67,10 @@ token only when it names the cached host. Default URL: `https://folio.journ.app`
 - A write prints the record's id on its first line, then only what the server
   decided: `slug:` from a create, `blocked` when a dependency is open, `status:`
   from `ticket resolve`. Take the first line to chain the id.
+- When one step clearly follows, the last line is `next: <command>`: the
+  frontier of a new map, the interview of a new grilling ticket, the parent to
+  close once its last child closes, a step for a new plan, a handoff after
+  `resume` and `resume` after a handoff. `--json` prints the record alone.
 - List commands take `--limit` and filters (`<cmd> list --help`). `--status`
   and `--tags` are comma separated. Journal, work log, doc and kb lists are
   newest first, so `--limit N` gives the newest N.

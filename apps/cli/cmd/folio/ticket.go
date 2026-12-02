@@ -247,7 +247,7 @@ func ticketCreateCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return written(ticket, ticket.ID, slugLine(ticket.Slug), blockedLine(ticket.Blocked))
+			return written(ticket, ticket.ID, slugLine(ticket.Slug), blockedLine(ticket.Blocked), nextAfterCreate(ticket))
 		},
 	}
 
@@ -330,7 +330,11 @@ func ticketUpdateCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return written(ticket, ticket.ID, blockedLine(ticket.Blocked))
+			next := ""
+			if closedStatus(status) {
+				next = nextAfterClosing(folio, ticket)
+			}
+			return written(ticket, ticket.ID, blockedLine(ticket.Blocked), next)
 		},
 	}
 
@@ -401,7 +405,7 @@ out of scope instead of marking it done.
 			if err != nil {
 				return err
 			}
-			return written(resolved, resolved.ID, "status: "+resolved.Status)
+			return written(resolved, resolved.ID, "status: "+resolved.Status, nextAfterClosing(folio, resolved))
 		},
 	}
 

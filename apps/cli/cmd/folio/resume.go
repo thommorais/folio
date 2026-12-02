@@ -124,7 +124,7 @@ func renderResume(r client.TicketResume, here checkout) error {
 		fmt.Println(strings.TrimRight(body, "\n"))
 	}
 	if r.Ticket.Status != "done" && r.Ticket.Status != "cancelled" {
-		fmt.Printf("\nstop: folio stop %s --outcome succeeded|failed - (only if work remains; terse: state, next, traps)\n", r.Ticket.ID)
+		fmt.Printf("\nnext: folio stop %s --outcome succeeded|failed - (only if work remains; terse: state, next, traps)\n", r.Ticket.ID)
 	}
 	return nil
 }

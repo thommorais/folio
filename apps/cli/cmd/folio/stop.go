@@ -89,7 +89,7 @@ Write the note for the next session: state, next step, traps. Terse.`,
 			if flagJSON {
 				return encode(entry)
 			}
-			fmt.Printf("%s\nresume: folio resume %s\n", entry.ID, ticket.ID)
+			fmt.Printf("%s\nnext: folio resume %s\n", entry.ID, ticket.ID)
 			return nil
 		},
 	}
