@@ -27,6 +27,8 @@ func resolveServer(t *testing.T) *[]request {
 		case http.MethodPost:
 			w.WriteHeader(http.StatusCreated)
 			_, _ = w.Write([]byte(`{"id":"e1","kind":"resolution","issue_id":"tk1","body":"why"}`))
+		case http.MethodGet:
+			_, _ = w.Write([]byte(`{"id":"tk1","project_id":"pr1","kind":"ticket","title":"Tree or graph","status":"open","wayfinder":"grilling","tags":[],"depends_on":[]}`))
 		default:
 			_, _ = w.Write([]byte(`{"id":"tk1","project_id":"pr1","kind":"ticket","title":"Tree or graph","status":"done","wayfinder":"grilling","resolution":"A graph.","tags":[],"depends_on":[]}`))
 		}
@@ -310,5 +312,27 @@ func TestTicketUpdateWithoutAProjectSendsTheIDStraightThrough(t *testing.T) {
 	}
 	if len(*got) != 1 || (*got)[0].path != "/api/folio/issues/tk1" {
 		t.Errorf("requests = %+v, want one PATCH with no lookup", *got)
+	}
+}
+
+func TestTicketResolveWithTheRecordedAnswerWritesNothing(t *testing.T) {
+	var methods []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		methods = append(methods, r.Method)
+		_, _ = w.Write([]byte(`{"id":"tk1","project_id":"pr1","kind":"ticket","status":"done","wayfinder":"grilling","resolution":"A graph.","tags":[],"depends_on":[]}`))
+	}))
+	t.Cleanup(server.Close)
+	t.Setenv("FOLIO_URL", server.URL)
+	t.Setenv("FOLIO_TOKEN", "tok")
+	t.Setenv("FOLIO_PROJECT", "")
+
+	got := captureStdout(t, func() error {
+		cmd := ticketCommand()
+		cmd.SetArgs([]string{"resolve", "tk1", " A graph. ", "--detail", "The tree hides blockers."})
+		return cmd.Execute()
+	})
+
+	if got != "tk1\nstatus: done\n" || len(methods) != 1 || methods[0] != http.MethodGet {
+		t.Fatalf("printed %q after %v", got, methods)
 	}
 }

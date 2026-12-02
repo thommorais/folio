@@ -107,6 +107,8 @@ A ticket is the one unit of work, however small.
 - `--wayfinder` is `map`, `research`, `prototype`, `grilling` or `task`, a field
   and not a tag. No wayfinder means **work**, `map` is a map, the other four are
   **decisions**. A decision closes only with an answer, through `ticket resolve`.
+  The first answer is kept: resolving again with the same answer changes
+  nothing, and a different one exits 4 until the ticket is reopened.
 - Closing a ticket (done or cancelled) is refused while a live direct child is
   open. Archived children do not count. The refusal says how many are left.
 - `--archive` and `--unarchive` exclude each other. An archived ticket keeps its

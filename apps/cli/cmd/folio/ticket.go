@@ -374,6 +374,9 @@ The answer is the one line a map lists; --detail holds the reasoning and is
 kept as a resolution entry linked from the ticket. --cancel rules the ticket
 out of scope instead of marking it done.
 
+A recorded answer is kept. Resolving again with the same answer changes
+nothing; a different answer is refused until the ticket is reopened.
+
   folio ticket resolve tree-or-graph "A graph." --detail - <<'EOF'
   The tree hides blockers, the board hides depth.
   EOF
@@ -398,6 +401,9 @@ out of scope instead of marking it done.
 			status := "done"
 			if cancel {
 				status = "cancelled"
+			}
+			if closedStatus(ticket.Status) && ticket.Resolution != "" && ticket.Resolution == strings.TrimSpace(args[1]) {
+				return written(ticket, ticket.ID, "status: "+ticket.Status)
 			}
 			resolved, err := folio.ResolveTicket(ticket.ProjectID, ticket.ID, client.Resolution{
 				Answer: args[1], Detail: text, Status: status,

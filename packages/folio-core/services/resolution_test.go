@@ -122,3 +122,76 @@ func TestDecisionTicketCannotBeCreatedClosedWithoutAResolution(t *testing.T) {
 		t.Fatalf("got %q", created.Resolution)
 	}
 }
+
+func (f *ticketFixture) resolved(t *testing.T, answer string) (domain.Issue, domain.EntryID) {
+	t.Helper()
+	ticket := f.decision(t, domain.WayfinderGrilling, "Tree or graph")
+	detail, err := f.entrySvc.WriteEntry(t.Context(), f.owner, ports.WriteEntryInput{
+		ProjectID: f.project, Kind: domain.EntryResolution, IssueID: ticket.ID, Body: "Why.",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	closed, err := f.issueSvc.UpdateIssue(t.Context(), f.owner, ticket.ID, ports.UpdateIssueInput{
+		Status: ptr(domain.IssueDone), Resolution: ptr(answer), ResolutionEntry: ptr(detail.ID),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return closed, detail.ID
+}
+
+func TestResolvingAgainWithTheSameAnswerKeepsTheFirst(t *testing.T) {
+	f := newTicketFixture(t)
+	ticket, first := f.resolved(t, "A graph.")
+
+	again, err := f.issueSvc.UpdateIssue(t.Context(), f.owner, ticket.ID, ports.UpdateIssueInput{
+		Status: ptr(domain.IssueDone), Resolution: ptr(" A graph. "), ResolutionEntry: ptr(domain.EntryID("e_later")),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Resolution != "A graph." || again.ResolutionEntry != first {
+		t.Fatalf("got %q with entry %q, want the first answer and entry %q", again.Resolution, again.ResolutionEntry, first)
+	}
+}
+
+func TestADifferentAnswerOnAResolvedTicketConflicts(t *testing.T) {
+	f := newTicketFixture(t)
+	ticket, _ := f.resolved(t, "A graph.")
+
+	for _, in := range []ports.UpdateIssueInput{
+		{Status: ptr(domain.IssueDone), Resolution: ptr("A tree.")},
+		{Resolution: ptr("A tree.")},
+		{Status: ptr(domain.IssueCancelled), Resolution: ptr("")},
+	} {
+		_, err := f.issueSvc.UpdateIssue(t.Context(), f.owner, ticket.ID, in)
+		if !errors.Is(err, domain.ErrConflict) {
+			t.Fatalf("%+v: want a conflict, got %v", in, err)
+		}
+	}
+
+	got, err := f.issueSvc.GetIssue(t.Context(), f.owner, ticket.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Resolution != "A graph." || got.Status != domain.IssueDone {
+		t.Fatalf("got %s %q, want the first answer kept", got.Status, got.Resolution)
+	}
+}
+
+func TestReopeningStillChangesTheAnswer(t *testing.T) {
+	f := newTicketFixture(t)
+	ticket, _ := f.resolved(t, "A graph.")
+
+	reopened, err := f.issueSvc.UpdateIssue(t.Context(), f.owner, ticket.ID, ports.UpdateIssueInput{Status: ptr(domain.IssueOpen)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	closed, err := f.issueSvc.UpdateIssue(t.Context(), f.owner, reopened.ID, ports.UpdateIssueInput{
+		Status: ptr(domain.IssueDone), Resolution: ptr("A tree."),
+	})
+	if err != nil || closed.Resolution != "A tree." {
+		t.Fatalf("got %q, %v", closed.Resolution, err)
+	}
+}

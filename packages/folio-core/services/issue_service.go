@@ -303,10 +303,14 @@ func (s *IssueService) UpdateIssue(ctx context.Context, actor ports.Actor, id do
 		return domain.Issue{}, err
 	}
 
-	if in.Resolution != nil {
+	kept, err := rules.KeepsResolution(issue, in.Resolution, in.Status)
+	if err != nil {
+		return domain.Issue{}, err
+	}
+	if in.Resolution != nil && !kept {
 		issue.Resolution = strings.TrimSpace(*in.Resolution)
 	}
-	if in.ResolutionEntry != nil {
+	if in.ResolutionEntry != nil && !kept {
 		issue.ResolutionEntry = *in.ResolutionEntry
 	}
 

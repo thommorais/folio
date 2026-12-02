@@ -3,7 +3,9 @@ package rules
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"folio/folio-core/domain"
@@ -605,4 +607,36 @@ func SummarisePatch(before, after domain.InterviewState) PatchSummary {
 		}
 	}
 	return out
+}
+
+func sameAnswer(a, b domain.Answer) bool {
+	return a.Kind == b.Kind && a.Option == b.Option && strings.TrimSpace(a.Text) == strings.TrimSpace(b.Text)
+}
+
+func CheckAnswersSent(before, after domain.InterviewState, events []domain.InterviewEvent) error {
+	latest := map[string]domain.Answer{}
+	for _, e := range events {
+		for _, a := range e.Actions {
+			if a.Type == domain.SendAnswer {
+				latest[a.Q] = domain.Answer{Kind: a.Kind, Option: a.Option, Text: a.Text}
+			}
+		}
+	}
+	recorded := map[string]*domain.Answer{}
+	for _, q := range before.Questions {
+		recorded[q.ID] = q.Answer
+	}
+	for _, q := range after.Questions {
+		if q.Answer == nil {
+			continue
+		}
+		if was := recorded[q.ID]; was != nil && sameAnswer(*was, *q.Answer) {
+			continue
+		}
+		if want, ok := latest[q.ID]; ok && sameAnswer(want, *q.Answer) {
+			continue
+		}
+		return fmt.Errorf("%w: %s: record only the answer the user last sent for it; the user reopens or answers again to change it", domain.ErrConflict, q.ID)
+	}
+	return nil
 }

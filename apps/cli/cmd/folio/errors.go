@@ -29,7 +29,7 @@ func exitCode(err error) int {
 		return exitAuth
 	case http.StatusNotFound:
 		return exitNotFound
-	case http.StatusBadRequest:
+	case http.StatusBadRequest, http.StatusConflict:
 		return exitValidation
 	}
 	return exitFailure

@@ -40,6 +40,7 @@ func TestExitCodeSaysWhatKindOfFailure(t *testing.T) {
 		{"no client token", client.ErrNoToken, exitAuth},
 		{"not found", apiFailure(t, 404, `{"message":"Not found."}`), exitNotFound},
 		{"validation", apiFailure(t, 400, `{"message":"Failed."}`), exitValidation},
+		{"conflict", apiFailure(t, 409, `{"message":"the ticket is resolved as \"A graph.\""}`), exitValidation},
 		{"server error", apiFailure(t, 500, `{"message":"boom"}`), exitFailure},
 		{"not an api error", errors.New("nothing to update"), exitFailure},
 	}

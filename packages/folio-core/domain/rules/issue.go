@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"fmt"
 	"sort"
 	"strconv"
 	"strings"
@@ -186,6 +187,19 @@ func ApplyIssueStatus(i domain.Issue, to domain.IssueStatus) domain.Issue {
 	}
 	i.Status = to
 	return i
+}
+
+func KeepsResolution(current domain.Issue, resolution *string, to *domain.IssueStatus) (bool, error) {
+	if resolution == nil || !current.Status.IsTerminal() || current.Resolution == "" {
+		return false, nil
+	}
+	if to != nil && !to.IsTerminal() {
+		return false, nil
+	}
+	if strings.TrimSpace(*resolution) == current.Resolution {
+		return true, nil
+	}
+	return false, fmt.Errorf("%w: the ticket is resolved as %q; reopen it to change the answer", domain.ErrConflict, current.Resolution)
 }
 
 func CheckResolvedIssue(i domain.Issue, to domain.IssueStatus) error {
