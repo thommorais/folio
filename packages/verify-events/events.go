@@ -96,13 +96,21 @@ func (d *Decoder) Decode() (Event, error) {
 
 const SocketName = "verify.sock"
 
-func SocketPath() (string, error) {
+func ConfigDir() (string, error) {
 	if dir := os.Getenv("FOLIO_DESKTOP_CONFIG_DIR"); dir != "" {
-		return filepath.Join(dir, SocketName), nil
+		return dir, nil
 	}
 	base, err := os.UserConfigDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(base, "folio-desktop", SocketName), nil
+	return filepath.Join(base, "folio-desktop"), nil
+}
+
+func SocketPath() (string, error) {
+	dir, err := ConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, SocketName), nil
 }

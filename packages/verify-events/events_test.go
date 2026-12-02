@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -83,5 +84,25 @@ func TestSocketPathFollowsTheDesktopConfigDir(t *testing.T) {
 	got, err := SocketPath()
 	if err != nil || got != filepath.Join("/tmp/folio-desk", "verify.sock") {
 		t.Fatalf("path %q, %v", got, err)
+	}
+}
+
+func TestConfigDirFollowsTheDesktopConfigDir(t *testing.T) {
+	t.Setenv("FOLIO_DESKTOP_CONFIG_DIR", "/tmp/folio-desk")
+	got, err := ConfigDir()
+	if err != nil || got != "/tmp/folio-desk" {
+		t.Fatalf("dir %q, %v", got, err)
+	}
+}
+
+func TestConfigDirDefaultsToTheUserConfigDir(t *testing.T) {
+	t.Setenv("FOLIO_DESKTOP_CONFIG_DIR", "")
+	base, err := os.UserConfigDir()
+	if err != nil {
+		t.Skip(err)
+	}
+	got, err := ConfigDir()
+	if err != nil || got != filepath.Join(base, "folio-desktop") {
+		t.Fatalf("dir %q, %v", got, err)
 	}
 }

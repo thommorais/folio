@@ -9,6 +9,10 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RunsChanged } from '../bindings/events'
 import { Runs } from '../bindings/folio/desktop/internal/adapters/bridge'
+import { DockService } from '../bindings/github.com/wailsapp/wails/v3/pkg/services/dock'
+import { KVStoreService } from '../bindings/github.com/wailsapp/wails/v3/pkg/services/kvstore'
+import { createBadgeAdapter } from './badge-adapter'
+import { createReadMarksAdapter } from './read-marks-adapter'
 import { createRunsAdapter } from './runs-adapter'
 
 const runs = createRunsAdapter({
@@ -16,7 +20,17 @@ const runs = createRunsAdapter({
 	on: listener => Events.On(RunsChanged, event => listener(event.data)),
 })
 
-const router = createFolioRouter({ ...createContainer(), runs, historyControls: true })
+const readMarks = createReadMarksAdapter({
+	get: key => KVStoreService.Get(key),
+	set: (key, value) => KVStoreService.Set(key, value),
+})
+
+const badge = createBadgeAdapter({
+	set: label => DockService.SetBadge(label),
+	remove: () => DockService.RemoveBadge(),
+})
+
+const router = createFolioRouter({ ...createContainer(), runs, readMarks, badge, historyControls: true })
 
 const rootElement = document.getElementById('root')
 if (!rootElement) {

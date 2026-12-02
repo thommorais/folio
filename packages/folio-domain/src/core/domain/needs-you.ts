@@ -143,5 +143,23 @@ const needsYou = (sources: NeedsYouSources, runs: readonly VerifyRun[] = []): re
 		...runItems(runs),
 	].sort((a, b) => b.at.getTime() - a.at.getTime())
 
-export { needsYou }
-export type { FeedTicket, NeedsYouItem, NeedsYouSources, ProjectScope }
+type ReadMarks = Readonly<Record<string, string>>
+
+const isUnread = (item: NeedsYouItem, marks: ReadMarks): boolean => {
+	const mark = marks[item.key]
+	return mark === undefined || item.at.getTime() > Date.parse(mark)
+}
+
+const unreadCount = (items: readonly NeedsYouItem[], marks: ReadMarks): number =>
+	items.filter(item => isUnread(item, marks)).length
+
+const markRead = (marks: ReadMarks, item: NeedsYouItem, items: readonly NeedsYouItem[]): ReadMarks => {
+	const kept = items.flatMap(feed => {
+		const mark = marks[feed.key]
+		return mark === undefined ? [] : [[feed.key, mark] as const]
+	})
+	return { ...Object.fromEntries(kept), [item.key]: item.at.toISOString() }
+}
+
+export { isUnread, markRead, needsYou, unreadCount }
+export type { FeedTicket, NeedsYouItem, NeedsYouSources, ProjectScope, ReadMarks }

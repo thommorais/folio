@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router'
 import type { NeedsYouItem } from '@thom/folio-domain/core/domain/needs-you'
 import { timeAgo } from '@thom/folio-domain/core/domain/time-ago'
 import { Status } from '@thom/folio-domain/lib/async-status'
-import { useNeedsYou } from '@thom/folio-ui/app/use-needs-you'
+import { NeedsYouProvider, useNeedsYouFeed, type NeedsYouFeed } from '@thom/folio-ui/app/needs-you-feed'
 import { EmptyState } from '@thom/folio-ui/components/empty-state'
 import { LoadError } from '@thom/folio-ui/components/load-error'
 import { Badge } from '@thom/folio-ui/components/ui/badge'
@@ -17,11 +17,14 @@ const KIND_LABEL: Record<NeedsYouItem['kind'], string> = {
 
 const ROW = 'hover:bg-accent/40 active:bg-accent/60 flex flex-col gap-1 px-4 py-3 transition-colors'
 
-const Detail = ({ item, now }: { readonly item: NeedsYouItem; readonly now: Date }) => (
+type RowProps = { readonly item: NeedsYouItem; readonly now: Date; readonly unread: boolean; readonly onOpen: () => void }
+
+const Detail = ({ item, now, unread }: Omit<RowProps, 'onOpen'>) => (
 	<>
 		<span className='flex items-center gap-3'>
 			<Badge color='muted'>{KIND_LABEL[item.kind]}</Badge>
-			<span className='min-w-0 flex-1 truncate text-sm'>{item.title}</span>
+			{unread && <span role='img' aria-label='Unread' className='bg-foreground size-1.5 shrink-0 rounded-full' />}
+			<span className={`min-w-0 flex-1 truncate text-sm ${unread ? 'font-medium' : 'text-dim'}`}>{item.title}</span>
 			{item.kind === 'interview' && (
 				<span className='text-dim shrink-0 text-xs tabular-nums'>
 					{item.count} open {item.count === 1 ? 'question' : 'questions'}
@@ -38,11 +41,11 @@ const Detail = ({ item, now }: { readonly item: NeedsYouItem; readonly now: Date
 	</>
 )
 
-const Row = ({ item, now }: { readonly item: NeedsYouItem; readonly now: Date }) => {
+const Row = ({ item, now, unread, onOpen }: RowProps) => {
 	if (item.kind === 'run') {
 		return (
-			<Link to='/checks/$run' params={{ run: item.run }} data-row className={ROW}>
-				<Detail item={item} now={now} />
+			<Link to='/checks/$run' params={{ run: item.run }} onClick={onOpen} data-row className={ROW}>
+				<Detail item={item} now={now} unread={unread} />
 			</Link>
 		)
 	}
@@ -54,10 +57,11 @@ const Row = ({ item, now }: { readonly item: NeedsYouItem; readonly now: Date })
 			<Link
 				to='/$client/$domain/$slug/interview/$ticket'
 				params={{ client, domain, slug, ticket: item.ticket }}
+				onClick={onOpen}
 				data-row
 				className={ROW}
 			>
-				<Detail item={item} now={now} />
+				<Detail item={item} now={now} unread={unread} />
 			</Link>
 		)
 	}
@@ -67,23 +71,24 @@ const Row = ({ item, now }: { readonly item: NeedsYouItem; readonly now: Date })
 			<Link
 				to='/$client/$domain/$slug/tickets/$ticket'
 				params={{ client, domain, slug, ticket: item.ticket }}
+				onClick={onOpen}
 				data-row
 				className={ROW}
 			>
-				<Detail item={item} now={now} />
+				<Detail item={item} now={now} unread={unread} />
 			</Link>
 		)
 	}
 
 	return (
-		<Link to='/$client/$domain/$slug/feedback' params={{ client, domain, slug }} data-row className={ROW}>
-			<Detail item={item} now={now} />
+		<Link to='/$client/$domain/$slug/feedback' params={{ client, domain, slug }} onClick={onOpen} data-row className={ROW}>
+			<Detail item={item} now={now} unread={unread} />
 		</Link>
 	)
 }
 
-const NeedsYou = () => {
-	const state = useNeedsYou()
+const Feed = ({ feed }: { readonly feed: NeedsYouFeed }) => {
+	const { state } = feed
 	const now = new Date()
 
 	return (
@@ -98,12 +103,28 @@ const NeedsYou = () => {
 				<ul className='border-border divide-border divide-y border'>
 					{state.items.map(item => (
 						<li key={item.key}>
-							<Row item={item} now={now} />
+							<Row item={item} now={now} unread={feed.isUnread(item)} onOpen={() => feed.open(item)} />
 						</li>
 					))}
 				</ul>
 			)}
 		</div>
+	)
+}
+
+const Connected = () => {
+	const feed = useNeedsYouFeed()
+	return feed ? <Feed feed={feed} /> : null
+}
+
+const NeedsYou = () => {
+	const feed = useNeedsYouFeed()
+	if (feed) return <Feed feed={feed} />
+
+	return (
+		<NeedsYouProvider>
+			<Connected />
+		</NeedsYouProvider>
 	)
 }
 

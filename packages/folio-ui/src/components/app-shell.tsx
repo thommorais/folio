@@ -7,6 +7,7 @@ import { SearchModal } from './search/search-modal'
 import { UserMenu } from './user-menu'
 import { useRowNavigation } from '@thom/folio-ui/components/list/row-navigation'
 import { useContainer } from '@thom/folio-ui/app/container'
+import { NeedsYouProvider } from '@thom/folio-ui/app/needs-you-feed'
 import { useRunNotices } from '@thom/folio-ui/app/use-runs'
 
 // Knowledge sits in the header rather than under a project, because it belongs
@@ -62,10 +63,11 @@ const Header = () => {
 }
 
 const AppShell = ({ children }: { children: React.ReactNode }) => {
+	const { badge } = useContainer()
 	useRowNavigation()
 	useRunNotices()
 
-	return (
+	const shell = (
 		<div className='bg-background relative flex min-h-dvh w-full flex-col'>
 			<Header />
 			<main className='min-w-0 flex-1 px-4 py-8 md:px-6'>{children}</main>
@@ -73,6 +75,8 @@ const AppShell = ({ children }: { children: React.ReactNode }) => {
 			<SearchModal />
 		</div>
 	)
+
+	return badge ? <NeedsYouProvider>{shell}</NeedsYouProvider> : shell
 }
 
 export { AppShell }

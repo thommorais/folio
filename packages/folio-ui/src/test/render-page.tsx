@@ -61,7 +61,7 @@ const containerOf = ({ issues = [], entries = [] }: Records): Container =>
 		},
 	}) as unknown as Container
 
-const renderPage = (ui: React.ReactNode, records: Records = {}) => {
+const renderPage = (ui: React.ReactNode, records: Records = {}, ports: Partial<Container> = {}) => {
 	const root = createRootRoute({ component: Outlet })
 	const page = createRoute({ getParentRoute: () => root, path: '/$client/$domain/$slug', component: () => ui })
 	const router = createRouter({
@@ -70,7 +70,7 @@ const renderPage = (ui: React.ReactNode, records: Records = {}) => {
 	})
 
 	return render(
-		<ContainerProvider container={containerOf(records)}>
+		<ContainerProvider container={{ ...containerOf(records), ...ports }}>
 			<RouterProvider router={router} />
 		</ContainerProvider>,
 	)

@@ -1,6 +1,7 @@
-import { screen } from '@testing-library/react'
-import type { NeedsYouItem } from '@thom/folio-domain/core/domain/needs-you'
+import { fireEvent, screen } from '@testing-library/react'
+import type { NeedsYouItem, ReadMarks } from '@thom/folio-domain/core/domain/needs-you'
 import { Status } from '@thom/folio-domain/lib/async-status'
+import { ok } from '@thom/folio-domain/lib/result'
 import type { NeedsYouState } from '@thom/folio-ui/app/use-needs-you'
 import { renderPage } from '@thom/folio-ui/test/render-page'
 import { describe, expect, it, vi } from 'vitest'
@@ -9,9 +10,11 @@ import { NeedsYou } from './index'
 const state = vi.hoisted(() => ({ current: { status: 'loading' } as unknown }))
 vi.mock('@thom/folio-ui/app/use-needs-you', () => ({ useNeedsYou: () => state.current }))
 
-const show = (next: NeedsYouState) => {
+const show = (next: NeedsYouState, marks: ReadMarks = {}) => {
 	state.current = next
-	renderPage(<NeedsYou />)
+	const readMarks = { load: vi.fn(async () => ok(marks)), save: vi.fn(async (_marks: ReadMarks) => ok(undefined)) }
+	renderPage(<NeedsYou />, {}, { readMarks })
+	return readMarks
 }
 
 const project = { client: 'acme', domain: 'web', slug: 'folio', name: 'Folio' }
@@ -125,5 +128,23 @@ describe('NeedsYou', () => {
 		show({ status: Status.Failed, message: 'Failed to load the interviews: Network down.' })
 
 		expect(await screen.findByText('Failed to load the interviews: Network down.')).toBeTruthy()
+	})
+
+	it('marks the unread rows with a dot', async () => {
+		show({ status: Status.Ready, items: [interview, handoff] }, { [interview.key]: interview.at.toISOString() })
+
+		await screen.findByText('Move the tokens')
+
+		expect(screen.getAllByRole('img', { name: 'Unread' })).toHaveLength(1)
+		expect(rowOf('Move the tokens')?.querySelector('[aria-label="Unread"]')).not.toBeNull()
+		expect(rowOf('Gate the release')?.querySelector('[aria-label="Unread"]')).toBeNull()
+	})
+
+	it('saves a row as read when it is opened', async () => {
+		const readMarks = show({ status: Status.Ready, items: [interview, handoff] })
+
+		fireEvent.click(await screen.findByText('Move the tokens'))
+
+		expect(readMarks.save).toHaveBeenCalledWith({ [handoff.key]: handoff.at.toISOString() })
 	})
 })

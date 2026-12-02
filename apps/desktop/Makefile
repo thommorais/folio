@@ -45,6 +45,7 @@ format:
 
 test: dist
 	$(GO) test ./...
+	pnpm exec vitest run
 
 clean:
 	rm -rf $(BIN_DIR) frontend/dist

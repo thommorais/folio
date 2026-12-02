@@ -3,7 +3,16 @@ import { anEntry } from '../../test/records'
 import type { FeedbackItem } from './feedback'
 import type { Interview, Question } from './interview'
 import type { VerifyCheck, VerifyRun } from './verify-run'
-import { needsYou, type FeedTicket, type NeedsYouSources, type ProjectScope } from './needs-you'
+import {
+	isUnread,
+	markRead,
+	needsYou,
+	unreadCount,
+	type FeedTicket,
+	type NeedsYouItem,
+	type NeedsYouSources,
+	type ProjectScope,
+} from './needs-you'
 
 const project: ProjectScope = { client: 'acme', domain: 'web', slug: 'folio', name: 'Folio' }
 
@@ -278,5 +287,48 @@ describe('needsYou', () => {
 		)
 
 		expect(items.map(item => item.key)).toEqual(['run:r1', 'feedback:thread:f1'])
+	})
+})
+
+const item = (key: string, at: string): NeedsYouItem => ({
+	kind: 'run',
+	key,
+	run: key,
+	where: 'thom/folio',
+	title: key,
+	preview: '',
+	at: new Date(at),
+})
+
+describe('read marks', () => {
+	const first = item('run:r1', '2026-12-01T10:00:00Z')
+	const second = item('run:r2', '2026-12-01T11:00:00Z')
+
+	it('counts an item without a mark as unread', () => {
+		expect(isUnread(first, {})).toBe(true)
+		expect(unreadCount([first, second], {})).toBe(2)
+	})
+
+	it('reads an item once it is marked', () => {
+		const marks = markRead({}, first, [first, second])
+
+		expect(marks).toEqual({ 'run:r1': '2026-12-01T10:00:00.000Z' })
+		expect(isUnread(first, marks)).toBe(false)
+		expect(unreadCount([first, second], marks)).toBe(1)
+	})
+
+	it('counts an item as unread again when it has newer activity', () => {
+		const marks = markRead({}, first, [first])
+
+		expect(isUnread({ ...first, at: new Date('2026-12-01T12:00:00Z') }, marks)).toBe(true)
+	})
+
+	it('forgets the marks of items that left the feed', () => {
+		const marks = markRead({ 'run:gone': '2026-11-01T10:00:00.000Z', 'run:r2': '2026-12-01T11:00:00.000Z' }, first, [
+			first,
+			second,
+		])
+
+		expect(marks).toEqual({ 'run:r1': '2026-12-01T10:00:00.000Z', 'run:r2': '2026-12-01T11:00:00.000Z' })
 	})
 })
