@@ -12,6 +12,7 @@ path = "src/main.rs"
 anyhow = "1"
 chrono.workspace = true
 clap.workspace = true
+folio-adapter-git = { path = "../folio-adapter-git" }
 folio-adapter-markdown = { path = "../folio-adapter-markdown" }
 folio-application = { path = "../folio-application" }
 folio-domain = { path = "../folio-domain" }

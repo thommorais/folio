@@ -108,3 +108,36 @@ fn drives_a_workspace_from_the_cli() {
     assert!(resolved.contains("done"));
     assert!(resolved.contains("State per attempt"));
 }
+
+#[test]
+fn initializes_and_commits_a_git_workspace() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+
+    let report = run(root, &["sync", "init"]);
+    assert!(report.contains("initialized"));
+
+    for (key, value) in [
+        ("user.name", "Folio Test"),
+        ("user.email", "folio@example.com"),
+    ] {
+        let output = Command::new("git")
+            .arg("-C")
+            .arg(root)
+            .args(["config", key, value])
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+    }
+
+    let report = run(root, &["sync", "commit", "-m", "initial"]);
+    assert!(report.contains("committed"));
+    let status = run(root, &["sync", "status"]);
+    assert!(status.contains("dirty: false"));
+}

@@ -11,8 +11,9 @@ The code is split into four crates with dependencies pointing inward.
 | --- | --- | --- |
 | `folio-domain` | Entities, value objects, validation and domain errors | `chrono`, `slug`, `thiserror` |
 | `folio-application` | Ports and use cases | `folio-domain` |
-| `folio-adapter-markdown` | Markdown and filesystem implementation of the ports | `folio-domain`, `folio-application` |
-| `folio-cli` | Composition root and terminal interface | all three |
+| `folio-adapter-markdown` | Markdown, filesystem and workspace lock implementation of the ports | `folio-domain`, `folio-application` |
+| `folio-adapter-git` | Git status, pull, commit and push implementation of the sync port | `folio-domain`, `folio-application` |
+| `folio-cli` | Composition root and terminal interface | all four |
 
 The domain has no filesystem, serialization, CLI or adapter dependency. The
 application has no filesystem dependency and talks only to port traits. The
@@ -59,7 +60,7 @@ folio ticket show PROJECT TICKET
 folio ticket update PROJECT TICKET [--title TEXT] [--body TEXT] [--status STATUS]
                      [--priority PRIORITY] [--size N] [--note TEXT] [--tags a,b]
                      [--parent TICKET|--clear-parent] [--plan PLAN|--clear-plan]
-                     [--archive|--unarchive]
+                     [--expect-updated-at RFC3339] [--archive|--unarchive]
 folio ticket resolve PROJECT TICKET ANSWER [--detail TEXT|-]
 folio ticket children PROJECT TICKET [--all]
 
@@ -92,6 +93,12 @@ folio search QUERY [--project PROJECT]
 folio knowledge create TITLE [--body TEXT|-] [--tags a,b]
 folio knowledge list
 folio knowledge show NOTE
+
+folio sync status
+folio sync init
+folio sync pull
+folio sync commit -m MESSAGE
+folio sync push
 ```
 
 `--root` selects the workspace and defaults to walking up from the current
@@ -105,5 +112,9 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets
 ```
 
-The workspace assumes a single writer for now. File writes are atomic, but
-multi-process locking and sync conflict handling are not implemented yet.
+Mutating commands take an exclusive lock at `.folio/lock`, so two local CLI
+processes cannot write at once. The lock directory ignores itself in Git.
+Ticket updates can require a matching `--expect-updated-at` value to reject a
+stale write. Sync is Git-only for now: `sync init` creates the repository,
+`sync pull` rebases, `sync commit` stages everything, and `sync push` publishes.
+iCloud remains an external transport over the same files, with no conflict UI.

@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use chrono::{DateTime, Utc};
 use folio_domain::{EntryKind, HandoffOutcome, PlanStatus, Priority, SearchKind, Size};
 
 #[derive(Clone, Debug)]
@@ -16,6 +17,7 @@ pub struct NewTicket {
 
 #[derive(Clone, Debug, Default)]
 pub struct TicketUpdate {
+    pub expected_updated_at: Option<DateTime<Utc>>,
     pub title: Option<String>,
     pub body: Option<String>,
     pub priority: Option<Priority>,

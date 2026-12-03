@@ -2,11 +2,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
-use folio_adapter_markdown::MarkdownStore;
+use folio_adapter_markdown::{FileLock, MarkdownStore};
 use folio_application::Folio;
 use folio_application::ports::{
-    Clock, EntryStore, IdSource, KnowledgeStore, PlanStore, ProjectStore, TicketStore,
-    WorkspaceStore,
+    Clock, EntryStore, IdSource, KnowledgeStore, LockGuard, PlanStore, ProjectStore, TicketStore,
+    WorkspaceLock, WorkspaceStore,
 };
 use folio_domain::Id;
 
@@ -24,6 +24,10 @@ impl IdSource for UlidSource {
     fn next(&self) -> Id {
         Id::new(ulid::Ulid::new().to_string())
     }
+}
+
+pub fn lock(root: PathBuf) -> folio_domain::DomainResult<Box<dyn LockGuard>> {
+    FileLock::new(root).acquire()
 }
 
 pub fn build(root: PathBuf) -> Folio {

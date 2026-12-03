@@ -4,8 +4,9 @@ use std::io::Read;
 use std::path::PathBuf;
 
 use anyhow::{Context, bail};
+use folio_adapter_git::GitSync;
 use folio_adapter_markdown::MarkdownStore;
-use folio_application::ports::WorkspaceStore;
+use folio_application::ports::{SyncPort, WorkspaceStore};
 use folio_application::{NewEntry, NewKnowledge, NewPlan, NewTicket, SearchQuery, TicketUpdate};
 use folio_domain::{
     EntryFilter, EntryKind, HandoffOutcome, PlanStatus, Priority, Size, Status, TicketFilter,
@@ -13,7 +14,7 @@ use folio_domain::{
 
 use crate::cli::{
     Cli, Command, EntryCommand, HandoffCommand, KnowledgeCommand, LogCommand, PlanCommand,
-    ProjectCommand, TicketCommand,
+    ProjectCommand, SyncCommand, TicketCommand,
 };
 use crate::output;
 use crate::runtime;
@@ -32,6 +33,7 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
         Command::Resume { project, ticket } => resume(cli.root, project, ticket),
         Command::Search { query, project } => search(cli.root, query, project),
         Command::Knowledge { command } => knowledge(cli.root, command),
+        Command::Sync { command } => sync(cli.root, command),
     }
 }
 
@@ -76,6 +78,7 @@ fn status(root: Option<PathBuf>) -> anyhow::Result<()> {
 
 fn project(root: Option<PathBuf>, command: ProjectCommand) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
+    let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root);
     match command {
         ProjectCommand::Create { name, description } => {
@@ -97,6 +100,7 @@ fn project(root: Option<PathBuf>, command: ProjectCommand) -> anyhow::Result<()>
 
 fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
+    let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root);
     match command {
         TicketCommand::Create {
@@ -166,6 +170,7 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
             priority,
             size,
             note,
+            expect_updated_at,
             tags,
             parent,
             plan,
@@ -196,6 +201,14 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
                 },
                 size: parse_size(size)?,
                 note,
+                expected_updated_at: match expect_updated_at {
+                    Some(value) => Some(
+                        chrono::DateTime::parse_from_rfc3339(&value)
+                            .context("--expect-updated-at must be RFC 3339")?
+                            .with_timezone(&chrono::Utc),
+                    ),
+                    None => None,
+                },
                 tags,
                 parent,
                 plan,
@@ -239,6 +252,7 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
 
 fn plan(root: Option<PathBuf>, command: PlanCommand) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
+    let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root);
     match command {
         PlanCommand::Create {
@@ -270,6 +284,7 @@ fn plan(root: Option<PathBuf>, command: PlanCommand) -> anyhow::Result<()> {
 
 fn entries(root: Option<PathBuf>, kind: EntryKind, command: EntryCommand) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
+    let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root);
     match command {
         EntryCommand::Create {
@@ -329,6 +344,7 @@ fn entries(root: Option<PathBuf>, kind: EntryKind, command: EntryCommand) -> any
 
 fn logs(root: Option<PathBuf>, command: LogCommand) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
+    let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root);
     match command {
         LogCommand::Write {
@@ -385,6 +401,7 @@ fn logs(root: Option<PathBuf>, command: LogCommand) -> anyhow::Result<()> {
 
 fn handoffs(root: Option<PathBuf>, command: HandoffCommand) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
+    let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root);
     match command {
         HandoffCommand::Write {
@@ -501,6 +518,7 @@ fn search(root: Option<PathBuf>, query: String, project: Option<String>) -> anyh
 
 fn knowledge(root: Option<PathBuf>, command: KnowledgeCommand) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
+    let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root);
     match command {
         KnowledgeCommand::Create { title, body, tags } => {
@@ -517,6 +535,32 @@ fn knowledge(root: Option<PathBuf>, command: KnowledgeCommand) -> anyhow::Result
         }
         KnowledgeCommand::Show { note } => {
             output::knowledge(&folio.get_knowledge(&note)?);
+        }
+    }
+    Ok(())
+}
+
+fn sync(root: Option<PathBuf>, command: SyncCommand) -> anyhow::Result<()> {
+    let root = workspace_root(root)?;
+    let git = GitSync::new(root.clone());
+    match command {
+        SyncCommand::Status => {
+            output::sync_status(&git.status()?);
+        }
+        SyncCommand::Init => {
+            output::sync_report(&git.init()?);
+        }
+        SyncCommand::Pull => {
+            let _lock = runtime::lock(root)?;
+            output::sync_report(&git.pull()?);
+        }
+        SyncCommand::Commit { message } => {
+            let _lock = runtime::lock(root)?;
+            output::sync_report(&git.commit(&message)?);
+        }
+        SyncCommand::Push => {
+            let _lock = runtime::lock(root)?;
+            output::sync_report(&git.push()?);
         }
     }
     Ok(())

@@ -18,4 +18,6 @@ pub enum DomainError {
     InvalidTransition { from: String, to: String },
     #[error("storage error: {0}")]
     Storage(String),
+    #[error("sync error: {0}")]
+    Sync(String),
 }

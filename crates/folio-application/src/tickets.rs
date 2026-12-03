@@ -66,6 +66,14 @@ impl Folio {
     ) -> DomainResult<Ticket> {
         let project = self.project(project_ref)?;
         let mut ticket = self.ticket(&project, reference)?;
+        if let Some(expected) = update.expected_updated_at
+            && ticket.updated_at != expected
+        {
+            return Err(DomainError::Conflict(format!(
+                "ticket changed at {}",
+                ticket.updated_at.to_rfc3339()
+            )));
+        }
         let now = self.clock.now();
         if let Some(title) = update.title {
             ticket.set_title(title, now)?;

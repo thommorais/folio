@@ -8,6 +8,7 @@ license.workspace = true
 chrono.workspace = true
 folio-application = { path = "../folio-application" }
 folio-domain = { path = "../folio-domain" }
+fs2 = "0.4"
 serde.workspace = true
 serde_yaml_ng.workspace = true
 toml.workspace = true

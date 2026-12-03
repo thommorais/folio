@@ -61,6 +61,10 @@ pub enum Command {
         #[command(subcommand)]
         command: KnowledgeCommand,
     },
+    Sync {
+        #[command(subcommand)]
+        command: SyncCommand,
+    },
 }
 
 #[derive(Subcommand)]
@@ -136,6 +140,8 @@ pub enum TicketCommand {
         size: Option<u8>,
         #[arg(long)]
         note: Option<String>,
+        #[arg(long)]
+        expect_updated_at: Option<String>,
         #[arg(long, value_delimiter = ',')]
         tags: Option<Vec<String>>,
         #[arg(long)]
@@ -284,4 +290,16 @@ pub enum KnowledgeCommand {
     Show {
         note: String,
     },
+}
+
+#[derive(Subcommand)]
+pub enum SyncCommand {
+    Status,
+    Init,
+    Pull,
+    Commit {
+        #[arg(short, long)]
+        message: String,
+    },
+    Push,
 }

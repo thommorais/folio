@@ -1,3 +1,4 @@
+use folio_application::ports::{SyncReport, SyncStatus};
 use folio_domain::{Entry, Knowledge, Plan, Project, SearchHit, Ticket};
 
 pub fn project(project: &Project) {
@@ -169,6 +170,32 @@ pub fn search_hits(hits: &[SearchHit]) {
         );
         if !hit.snippet.is_empty() {
             println!("  {}", hit.snippet);
+        }
+    }
+}
+
+pub fn sync_status(status: &SyncStatus) {
+    if !status.is_repo {
+        println!("not a git repository");
+        return;
+    }
+    println!("branch: {}", status.branch.as_deref().unwrap_or("unborn"));
+    println!("dirty: {}", status.dirty);
+    println!("ahead: {}  behind: {}", status.ahead, status.behind);
+    if !status.conflicts.is_empty() {
+        println!("conflicts:");
+        for conflict in &status.conflicts {
+            println!("  {conflict}");
+        }
+    }
+}
+
+pub fn sync_report(report: &SyncReport) {
+    println!("{}", report.message);
+    if !report.conflicts.is_empty() {
+        println!("conflicts:");
+        for conflict in &report.conflicts {
+            println!("  {conflict}");
         }
     }
 }

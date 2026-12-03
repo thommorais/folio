@@ -477,3 +477,35 @@ fn searches_across_records() {
     assert_eq!(hits.len(), 1);
     assert_eq!(hits[0].kind, folio_domain::SearchKind::Doc);
 }
+
+#[test]
+fn rejects_stale_ticket_update() {
+    let folio = folio();
+    let project = project(&folio);
+    let entry = ticket(&folio, &project, "Work");
+    let stale = entry.updated_at - chrono::Duration::seconds(1);
+    let error = folio
+        .update_ticket(
+            project.slug.as_str(),
+            entry.slug.as_str(),
+            TicketUpdate {
+                expected_updated_at: Some(stale),
+                note: Some("stale".to_string()),
+                ..TicketUpdate::default()
+            },
+        )
+        .unwrap_err();
+    assert!(matches!(error, DomainError::Conflict(_)));
+    let updated = folio
+        .update_ticket(
+            project.slug.as_str(),
+            entry.slug.as_str(),
+            TicketUpdate {
+                expected_updated_at: Some(entry.updated_at),
+                note: Some("fresh".to_string()),
+                ..TicketUpdate::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(updated.note, "fresh");
+}

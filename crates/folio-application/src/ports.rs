@@ -59,3 +59,35 @@ pub trait KnowledgeStore: Send + Sync {
     fn by_slug(&self, slug: &Slug) -> DomainResult<Option<Knowledge>>;
     fn list(&self) -> DomainResult<Vec<Knowledge>>;
 }
+
+pub trait LockGuard: Send {
+    fn release(&self);
+}
+
+pub trait WorkspaceLock: Send + Sync {
+    fn acquire(&self) -> DomainResult<Box<dyn LockGuard>>;
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SyncStatus {
+    pub is_repo: bool,
+    pub branch: Option<String>,
+    pub dirty: bool,
+    pub ahead: usize,
+    pub behind: usize,
+    pub conflicts: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SyncReport {
+    pub message: String,
+    pub conflicts: Vec<String>,
+}
+
+pub trait SyncPort: Send + Sync {
+    fn status(&self) -> DomainResult<SyncStatus>;
+    fn init(&self) -> DomainResult<SyncReport>;
+    fn pull(&self) -> DomainResult<SyncReport>;
+    fn commit(&self, message: &str) -> DomainResult<SyncReport>;
+    fn push(&self) -> DomainResult<SyncReport>;
+}

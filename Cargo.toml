@@ -3,6 +3,7 @@ resolver = "2"
 members = [
   "crates/folio-domain",
   "crates/folio-application",
+  "crates/folio-adapter-git",
   "crates/folio-adapter-markdown",
   "crates/folio-cli",
 ]
