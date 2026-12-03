@@ -372,7 +372,7 @@ fn read_snapshot(connection: &Connection) -> DomainResult<MigrationSnapshot> {
     let knowledge = read_knowledge(connection, &users, &mut skipped)?;
 
     for (name, table) in [
-        ("shares", "journ_shares"),
+        ("shares_out_of_scope", "journ_shares"),
         ("decision_versions", "journ_decision_versions"),
         ("interview_events", "journ_interview_events"),
     ] {

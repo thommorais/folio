@@ -176,10 +176,11 @@ authored-by emails and knowledge writeups.
 - `--dry-run` reads and reports without writing.
 - Handoffs with no `outcome` in their legacy metadata are recorded as
   `succeeded` and counted in the report.
-- Old interview events and share links are counted as skipped. Feedback page
-  anchors, widget IDs, messages and corrections are preserved. Old decision
-  versions are folded into the current decision; version history remains in
-  Git.
+- Share links are deliberately out of scope and counted as
+  `shares_out_of_scope`; there is no local equivalent for published read-only
+  pages. Old interview events are counted as skipped. Feedback page anchors,
+  widget IDs, messages and corrections are preserved. Old decision versions
+  are folded into the current decision; version history remains in Git.
 
 Decisions keep their old IDs and numbers, so `supersedes` and `superseded_by`
 survive without remapping. Projects keep their old IDs, so parent, plan,
