@@ -1,7 +1,36 @@
-use folio_application::ports::{SyncReport, SyncStatus};
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use folio_application::Resume;
+use folio_application::ports::{SyncReport, SyncStatus, WorkspaceInfo};
 use folio_domain::{Entry, Knowledge, Plan, Project, SearchHit, Ticket};
+use serde::Serialize;
+
+use crate::present::{
+    EntryView, KnowledgeView, PlanView, ProjectSummaryView, ProjectView, ResumeView, SearchHitView,
+    SyncReportView, SyncStatusView, TicketView, WorkspaceStatusView, WorkspaceView,
+};
+
+static JSON: AtomicBool = AtomicBool::new(false);
+
+pub fn set_json(enabled: bool) {
+    JSON.store(enabled, Ordering::Relaxed);
+}
+
+pub fn is_json() -> bool {
+    JSON.load(Ordering::Relaxed)
+}
+
+fn emit<T: Serialize>(value: &T) {
+    let text = serde_json::to_string_pretty(value).expect("serialize output");
+    println!("{text}");
+}
 
 pub fn project(project: &Project) {
+    if is_json() {
+        emit(&ProjectView::from(project));
+        return;
+    }
     println!("{}  {}", project.slug, project.name);
     if !project.description.is_empty() {
         println!("  {}", project.description);
@@ -10,6 +39,11 @@ pub fn project(project: &Project) {
 }
 
 pub fn project_list(projects: &[Project]) {
+    if is_json() {
+        let views: Vec<ProjectView> = projects.iter().map(ProjectView::from).collect();
+        emit(&views);
+        return;
+    }
     if projects.is_empty() {
         println!("no projects");
         return;
@@ -20,6 +54,10 @@ pub fn project_list(projects: &[Project]) {
 }
 
 pub fn ticket(ticket: &Ticket) {
+    if is_json() {
+        emit(&TicketView::from(ticket));
+        return;
+    }
     println!("{}  {}", ticket.slug, ticket.title);
     print!("  {}  {}", ticket.status.as_str(), ticket.priority.as_str());
     if let Some(size) = ticket.size {
@@ -43,6 +81,11 @@ pub fn ticket(ticket: &Ticket) {
 }
 
 pub fn ticket_list(tickets: &[Ticket]) {
+    if is_json() {
+        let views: Vec<TicketView> = tickets.iter().map(TicketView::from).collect();
+        emit(&views);
+        return;
+    }
     if tickets.is_empty() {
         println!("no tickets");
         return;
@@ -59,6 +102,10 @@ pub fn ticket_list(tickets: &[Ticket]) {
 }
 
 pub fn plan(plan: &Plan) {
+    if is_json() {
+        emit(&PlanView::from(plan));
+        return;
+    }
     println!("{}  {}", plan.slug, plan.title);
     println!("  {}  id: {}", plan.status.as_str(), plan.id);
     if !plan.goal.is_empty() {
@@ -68,6 +115,11 @@ pub fn plan(plan: &Plan) {
 }
 
 pub fn plan_list(plans: &[Plan]) {
+    if is_json() {
+        let views: Vec<PlanView> = plans.iter().map(PlanView::from).collect();
+        emit(&views);
+        return;
+    }
     if plans.is_empty() {
         println!("no plans");
         return;
@@ -83,6 +135,10 @@ pub fn plan_list(plans: &[Plan]) {
 }
 
 pub fn entry(entry: &Entry) {
+    if is_json() {
+        emit(&EntryView::from(entry));
+        return;
+    }
     let label = entry
         .slug
         .as_ref()
@@ -105,6 +161,11 @@ pub fn entry(entry: &Entry) {
 }
 
 pub fn entry_list(entries: &[Entry]) {
+    if is_json() {
+        let views: Vec<EntryView> = entries.iter().map(EntryView::from).collect();
+        emit(&views);
+        return;
+    }
     if entries.is_empty() {
         println!("no entries");
         return;
@@ -131,6 +192,10 @@ pub fn entry_list(entries: &[Entry]) {
 }
 
 pub fn knowledge(note: &Knowledge) {
+    if is_json() {
+        emit(&KnowledgeView::from(note));
+        return;
+    }
     println!("{}  {}", note.slug, note.title);
     println!("  id: {}", note.id);
     if !note.body.is_empty() {
@@ -140,6 +205,11 @@ pub fn knowledge(note: &Knowledge) {
 }
 
 pub fn knowledge_list(notes: &[Knowledge]) {
+    if is_json() {
+        let views: Vec<KnowledgeView> = notes.iter().map(KnowledgeView::from).collect();
+        emit(&views);
+        return;
+    }
     if notes.is_empty() {
         println!("no knowledge");
         return;
@@ -150,6 +220,11 @@ pub fn knowledge_list(notes: &[Knowledge]) {
 }
 
 pub fn search_hits(hits: &[SearchHit]) {
+    if is_json() {
+        let views: Vec<SearchHitView> = hits.iter().map(SearchHitView::from).collect();
+        emit(&views);
+        return;
+    }
     if hits.is_empty() {
         println!("no matches");
         return;
@@ -174,7 +249,117 @@ pub fn search_hits(hits: &[SearchHit]) {
     }
 }
 
+pub fn resume(resume: &Resume) {
+    if is_json() {
+        emit(&ResumeView::from(resume));
+        return;
+    }
+    ticket(&resume.ticket);
+    println!();
+    match &resume.handoff {
+        Some(handoff) => {
+            let outcome = handoff
+                .outcome()
+                .map(folio_domain::HandoffOutcome::as_str)
+                .unwrap_or("unknown");
+            println!(
+                "handoff ({outcome}) {}",
+                handoff.created_at.format("%Y-%m-%d %H:%M")
+            );
+            println!("{}", handoff.body);
+        }
+        None => println!("handoff: none"),
+    }
+    if !resume.open_children.is_empty() {
+        println!();
+        println!("open children:");
+        for child in &resume.open_children {
+            println!(
+                "  {:<12} {}  {}",
+                child.status.as_str(),
+                child.slug,
+                child.title
+            );
+        }
+    }
+    if !resume.plans.is_empty() {
+        println!();
+        println!("plans:");
+        for plan in &resume.plans {
+            println!(
+                "  {:<10} {}  {}",
+                plan.status.as_str(),
+                plan.slug,
+                plan.title
+            );
+        }
+    }
+    if !resume.docs.is_empty() {
+        println!();
+        println!("docs:");
+        for doc in &resume.docs {
+            println!(
+                "  {}  {}",
+                doc.slug
+                    .as_ref()
+                    .map(ToString::to_string)
+                    .unwrap_or_default(),
+                doc.title
+            );
+        }
+    }
+    if !resume.logs.is_empty() {
+        println!();
+        println!("logs:");
+        for log in &resume.logs {
+            println!(
+                "  {}  {}",
+                log.created_at.format("%Y-%m-%d %H:%M"),
+                log.body.lines().next().unwrap_or_default()
+            );
+        }
+    }
+}
+
+pub fn workspace_info(info: &WorkspaceInfo) {
+    if is_json() {
+        emit(&WorkspaceView::from(info));
+        return;
+    }
+    println!("workspace {}", info.name);
+    println!("schema {}", info.schema);
+}
+
+pub fn workspace_status(status: &WorkspaceStatusView) {
+    if is_json() {
+        emit(status);
+        return;
+    }
+    println!("workspace {} at {}", status.workspace.name, status.root);
+    println!("projects: {}", status.projects.len());
+    for project in &status.projects {
+        println!(
+            "  {:<28} {} tickets  {} plans",
+            project.slug, project.tickets, project.plans
+        );
+    }
+    println!("knowledge: {}", status.knowledge);
+}
+
+pub fn project_summary(slug: &str, name: &str, tickets: usize, plans: usize) -> ProjectSummaryView {
+    ProjectSummaryView {
+        slug: slug.to_string(),
+        name: name.to_string(),
+        tickets,
+        plans,
+    }
+}
+
 pub fn sync_status(status: &SyncStatus) {
+    if is_json() {
+        emit(&SyncStatusView::from(status));
+        return;
+    }
     if !status.is_repo {
         println!("not a git repository");
         return;
@@ -191,11 +376,29 @@ pub fn sync_status(status: &SyncStatus) {
 }
 
 pub fn sync_report(report: &SyncReport) {
+    if is_json() {
+        emit(&SyncReportView::from(report));
+        return;
+    }
     println!("{}", report.message);
     if !report.conflicts.is_empty() {
         println!("conflicts:");
         for conflict in &report.conflicts {
             println!("  {conflict}");
         }
+    }
+}
+
+pub fn workspace_status_view(
+    info: &WorkspaceInfo,
+    root: &Path,
+    projects: Vec<ProjectSummaryView>,
+    knowledge: usize,
+) -> WorkspaceStatusView {
+    WorkspaceStatusView {
+        workspace: WorkspaceView::from(info),
+        root: root.display().to_string(),
+        projects,
+        knowledge,
     }
 }

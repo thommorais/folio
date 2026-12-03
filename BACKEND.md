@@ -2,6 +2,8 @@
 
 A local-first folio backend that stores projects, tickets, plans, entries and
 knowledge as Markdown files. The CLI is the only interface in this crate set.
+Every command accepts `--json` for agents and scripts, and `folio skills` prints
+the agent guide.
 
 ## Architecture
 
@@ -99,10 +101,28 @@ folio sync init
 folio sync pull
 folio sync commit -m MESSAGE
 folio sync push
+
+folio skills
 ```
 
 `--root` selects the workspace and defaults to walking up from the current
 directory to the nearest `folio.toml`. `-` reads a body from stdin.
+
+## JSON output
+
+Add `--json` to any command. Lists return arrays; single records return objects;
+errors go to stderr as `{"error": "..."}`. Examples:
+
+```
+folio ticket show acme-web oauth-callback --json
+folio ticket list --project acme-web --json
+folio resume acme-web oauth-callback --json
+folio search replay --project acme-web --json
+folio sync status --json
+```
+
+The agent guide is in `crates/folio-cli/AGENT.md` and is printed by
+`folio skills` (`folio guide` is an alias).
 
 ## Development
 

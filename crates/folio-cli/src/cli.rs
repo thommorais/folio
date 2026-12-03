@@ -7,6 +7,8 @@ use clap::{Parser, Subcommand};
 pub struct Cli {
     #[arg(long, global = true, env = "FOLIO_ROOT")]
     pub root: Option<PathBuf>,
+    #[arg(long, global = true)]
+    pub json: bool,
     #[command(subcommand)]
     pub command: Command,
 }
@@ -65,6 +67,8 @@ pub enum Command {
         #[command(subcommand)]
         command: SyncCommand,
     },
+    #[command(alias = "guide")]
+    Skills,
 }
 
 #[derive(Subcommand)]

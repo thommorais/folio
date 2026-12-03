@@ -34,7 +34,13 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
         Command::Search { query, project } => search(cli.root, query, project),
         Command::Knowledge { command } => knowledge(cli.root, command),
         Command::Sync { command } => sync(cli.root, command),
+        Command::Skills => skills(),
     }
+}
+
+fn skills() -> anyhow::Result<()> {
+    print!("{}", include_str!("../AGENT.md"));
+    Ok(())
 }
 
 fn init(root: Option<PathBuf>, name: Option<String>, path: Option<PathBuf>) -> anyhow::Result<()> {
@@ -46,7 +52,11 @@ fn init(root: Option<PathBuf>, name: Option<String>, path: Option<PathBuf>) -> a
     std::fs::create_dir_all(&root).context("cannot create workspace directory")?;
     let store = MarkdownStore::new(root.clone());
     let info = store.init(name.as_deref().unwrap_or("folio"))?;
-    println!("workspace {} at {}", info.name, root.display());
+    if output::is_json() {
+        output::workspace_info(&info);
+    } else {
+        println!("workspace {} at {}", info.name, root.display());
+    }
     Ok(())
 }
 
@@ -54,9 +64,8 @@ fn status(root: Option<PathBuf>) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
     let folio = runtime::build(root.clone());
     let info = folio.workspace_info()?;
-    println!("workspace {} at {}", info.name, root.display());
     let projects = folio.list_projects()?;
-    println!("projects: {}", projects.len());
+    let mut summaries = Vec::new();
     for project in &projects {
         let filter = TicketFilter {
             include_archived: true,
@@ -64,15 +73,16 @@ fn status(root: Option<PathBuf>) -> anyhow::Result<()> {
         };
         let tickets = folio.list_tickets(project.slug.as_str(), &filter)?;
         let plans = folio.list_plans(project.slug.as_str())?;
-        println!(
-            "  {:<28} {} tickets  {} plans",
+        summaries.push(output::project_summary(
             project.slug.as_str(),
+            &project.name,
             tickets.len(),
-            plans.len()
-        );
+            plans.len(),
+        ));
     }
     let notes = folio.list_knowledge()?;
-    println!("knowledge: {}", notes.len());
+    let view = output::workspace_status_view(&info, &root, summaries, notes.len());
+    output::workspace_status(&view);
     Ok(())
 }
 
@@ -436,71 +446,7 @@ fn resume(root: Option<PathBuf>, project: String, ticket: String) -> anyhow::Res
     let root = workspace_root(root)?;
     let folio = runtime::build(root);
     let resume = folio.resume(&project, &ticket)?;
-    output::ticket(&resume.ticket);
-    println!();
-    match &resume.handoff {
-        Some(handoff) => {
-            let outcome = handoff
-                .outcome()
-                .map(HandoffOutcome::as_str)
-                .unwrap_or("unknown");
-            println!(
-                "handoff ({outcome}) {}",
-                handoff.created_at.format("%Y-%m-%d %H:%M")
-            );
-            println!("{}", handoff.body);
-        }
-        None => println!("handoff: none"),
-    }
-    if !resume.open_children.is_empty() {
-        println!();
-        println!("open children:");
-        for child in &resume.open_children {
-            println!(
-                "  {:<12} {}  {}",
-                child.status.as_str(),
-                child.slug,
-                child.title
-            );
-        }
-    }
-    if !resume.plans.is_empty() {
-        println!();
-        println!("plans:");
-        for plan in &resume.plans {
-            println!(
-                "  {:<10} {}  {}",
-                plan.status.as_str(),
-                plan.slug,
-                plan.title
-            );
-        }
-    }
-    if !resume.docs.is_empty() {
-        println!();
-        println!("docs:");
-        for doc in &resume.docs {
-            println!(
-                "  {}  {}",
-                doc.slug
-                    .as_ref()
-                    .map(ToString::to_string)
-                    .unwrap_or_default(),
-                doc.title
-            );
-        }
-    }
-    if !resume.logs.is_empty() {
-        println!();
-        println!("logs:");
-        for log in &resume.logs {
-            println!(
-                "  {}  {}",
-                log.created_at.format("%Y-%m-%d %H:%M"),
-                log.body.lines().next().unwrap_or_default()
-            );
-        }
-    }
+    output::resume(&resume);
     Ok(())
 }
 

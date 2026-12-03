@@ -1,0 +1,287 @@
+use std::collections::BTreeMap;
+
+use chrono::{DateTime, Utc};
+use folio_application::Resume;
+use folio_application::ports::{SyncReport, SyncStatus, WorkspaceInfo};
+use folio_domain::{Entry, Knowledge, Plan, Project, SearchHit, Ticket};
+use serde::Serialize;
+
+#[derive(Serialize)]
+pub struct ProjectView {
+    pub id: String,
+    pub slug: String,
+    pub name: String,
+    pub description: String,
+    pub archived: bool,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+impl From<&Project> for ProjectView {
+    fn from(project: &Project) -> Self {
+        Self {
+            id: project.id.to_string(),
+            slug: project.slug.to_string(),
+            name: project.name.clone(),
+            description: project.description.clone(),
+            archived: project.archived,
+            created_at: project.created_at,
+            updated_at: project.updated_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct TicketView {
+    pub id: String,
+    pub project_id: String,
+    pub slug: String,
+    pub title: String,
+    pub body: String,
+    pub status: String,
+    pub priority: String,
+    pub size: Option<u8>,
+    pub parent_id: Option<String>,
+    pub plan_id: Option<String>,
+    pub depends_on: Vec<String>,
+    pub tags: Vec<String>,
+    pub note: String,
+    pub resolution: String,
+    pub archived: bool,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+impl From<&Ticket> for TicketView {
+    fn from(ticket: &Ticket) -> Self {
+        Self {
+            id: ticket.id.to_string(),
+            project_id: ticket.project_id.to_string(),
+            slug: ticket.slug.to_string(),
+            title: ticket.title.clone(),
+            body: ticket.body.clone(),
+            status: ticket.status.as_str().to_string(),
+            priority: ticket.priority.as_str().to_string(),
+            size: ticket.size.map(folio_domain::Size::points),
+            parent_id: ticket.parent_id.as_ref().map(ToString::to_string),
+            plan_id: ticket.plan_id.as_ref().map(ToString::to_string),
+            depends_on: ticket.depends_on.iter().map(ToString::to_string).collect(),
+            tags: ticket.tags.clone(),
+            note: ticket.note.clone(),
+            resolution: ticket.resolution.clone(),
+            archived: ticket.archived,
+            created_at: ticket.created_at,
+            updated_at: ticket.updated_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct PlanView {
+    pub id: String,
+    pub project_id: String,
+    pub ticket_id: Option<String>,
+    pub slug: String,
+    pub title: String,
+    pub goal: String,
+    pub status: String,
+    pub tags: Vec<String>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+impl From<&Plan> for PlanView {
+    fn from(plan: &Plan) -> Self {
+        Self {
+            id: plan.id.to_string(),
+            project_id: plan.project_id.to_string(),
+            ticket_id: plan.ticket_id.as_ref().map(ToString::to_string),
+            slug: plan.slug.to_string(),
+            title: plan.title.clone(),
+            goal: plan.goal.clone(),
+            status: plan.status.as_str().to_string(),
+            tags: plan.tags.clone(),
+            created_at: plan.created_at,
+            updated_at: plan.updated_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct EntryView {
+    pub id: String,
+    pub project_id: String,
+    pub ticket_id: Option<String>,
+    pub plan_id: Option<String>,
+    pub kind: String,
+    pub slug: Option<String>,
+    pub title: String,
+    pub body: String,
+    pub tags: Vec<String>,
+    pub outcome: Option<String>,
+    pub meta: BTreeMap<String, String>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+impl From<&Entry> for EntryView {
+    fn from(entry: &Entry) -> Self {
+        Self {
+            id: entry.id.to_string(),
+            project_id: entry.project_id.to_string(),
+            ticket_id: entry.ticket_id.as_ref().map(ToString::to_string),
+            plan_id: entry.plan_id.as_ref().map(ToString::to_string),
+            kind: entry.kind.as_str().to_string(),
+            slug: entry.slug.as_ref().map(ToString::to_string),
+            title: entry.title.clone(),
+            body: entry.body.clone(),
+            tags: entry.tags.clone(),
+            outcome: entry.outcome().map(|outcome| outcome.as_str().to_string()),
+            meta: entry.meta.clone(),
+            created_at: entry.created_at,
+            updated_at: entry.updated_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct KnowledgeView {
+    pub id: String,
+    pub slug: String,
+    pub title: String,
+    pub body: String,
+    pub tags: Vec<String>,
+    pub meta: BTreeMap<String, String>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+impl From<&Knowledge> for KnowledgeView {
+    fn from(note: &Knowledge) -> Self {
+        Self {
+            id: note.id.to_string(),
+            slug: note.slug.to_string(),
+            title: note.title.clone(),
+            body: note.body.clone(),
+            tags: note.tags.clone(),
+            meta: note.meta.clone(),
+            created_at: note.created_at,
+            updated_at: note.updated_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct SearchHitView {
+    pub kind: String,
+    pub id: String,
+    pub project_slug: Option<String>,
+    pub slug: Option<String>,
+    pub title: String,
+    pub snippet: String,
+}
+
+impl From<&SearchHit> for SearchHitView {
+    fn from(hit: &SearchHit) -> Self {
+        Self {
+            kind: hit.kind.as_str().to_string(),
+            id: hit.id.to_string(),
+            project_slug: hit.project_slug.clone(),
+            slug: hit.slug.clone(),
+            title: hit.title.clone(),
+            snippet: hit.snippet.clone(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct ResumeView {
+    pub ticket: TicketView,
+    pub handoff: Option<EntryView>,
+    pub logs: Vec<EntryView>,
+    pub open_children: Vec<TicketView>,
+    pub plans: Vec<PlanView>,
+    pub docs: Vec<EntryView>,
+}
+
+impl From<&Resume> for ResumeView {
+    fn from(resume: &Resume) -> Self {
+        Self {
+            ticket: TicketView::from(&resume.ticket),
+            handoff: resume.handoff.as_ref().map(EntryView::from),
+            logs: resume.logs.iter().map(EntryView::from).collect(),
+            open_children: resume.open_children.iter().map(TicketView::from).collect(),
+            plans: resume.plans.iter().map(PlanView::from).collect(),
+            docs: resume.docs.iter().map(EntryView::from).collect(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct WorkspaceView {
+    pub name: String,
+    pub schema: u32,
+}
+
+impl From<&WorkspaceInfo> for WorkspaceView {
+    fn from(info: &WorkspaceInfo) -> Self {
+        Self {
+            name: info.name.clone(),
+            schema: info.schema,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct ProjectSummaryView {
+    pub slug: String,
+    pub name: String,
+    pub tickets: usize,
+    pub plans: usize,
+}
+
+#[derive(Serialize)]
+pub struct WorkspaceStatusView {
+    pub workspace: WorkspaceView,
+    pub root: String,
+    pub projects: Vec<ProjectSummaryView>,
+    pub knowledge: usize,
+}
+
+#[derive(Serialize)]
+pub struct SyncStatusView {
+    pub is_repo: bool,
+    pub branch: Option<String>,
+    pub dirty: bool,
+    pub ahead: usize,
+    pub behind: usize,
+    pub conflicts: Vec<String>,
+}
+
+impl From<&SyncStatus> for SyncStatusView {
+    fn from(status: &SyncStatus) -> Self {
+        Self {
+            is_repo: status.is_repo,
+            branch: status.branch.clone(),
+            dirty: status.dirty,
+            ahead: status.ahead,
+            behind: status.behind,
+            conflicts: status.conflicts.clone(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct SyncReportView {
+    pub message: String,
+    pub conflicts: Vec<String>,
+}
+
+impl From<&SyncReport> for SyncReportView {
+    fn from(report: &SyncReport) -> Self {
+        Self {
+            message: report.message.clone(),
+            conflicts: report.conflicts.clone(),
+        }
+    }
+}

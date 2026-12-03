@@ -141,3 +141,44 @@ fn initializes_and_commits_a_git_workspace() {
     let status = run(root, &["sync", "status"]);
     assert!(status.contains("dirty: false"));
 }
+
+#[test]
+fn emits_json_and_agent_guide() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    run(root, &["project", "create", "Acme Web"]);
+    run(
+        root,
+        &[
+            "ticket",
+            "create",
+            "OAuth callback",
+            "--project",
+            "acme-web",
+        ],
+    );
+
+    let ticket = run(
+        root,
+        &["ticket", "show", "acme-web", "oauth-callback", "--json"],
+    );
+    let value: serde_json::Value = serde_json::from_str(&ticket).unwrap();
+    assert_eq!(value["slug"], "oauth-callback");
+
+    let list = run(root, &["ticket", "list", "--project", "acme-web", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&list).unwrap();
+    assert_eq!(value.as_array().unwrap().len(), 1);
+
+    let status = run(root, &["status", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&status).unwrap();
+    assert_eq!(value["projects"].as_array().unwrap().len(), 1);
+
+    let guide = run(root, &["skills"]);
+    assert!(guide.contains("folio CLI"));
+}
