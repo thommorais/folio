@@ -5,7 +5,8 @@ Deliverable 1. The canvas frames named here live in `folio-redesign.pen`, page `
 ## Shell
 
 ```
-┌ Sidebar (248, rail 56 with cmd+\) ┬ Content ─────────────────────────────┬ Context rail (240, toggle) ┐
+┌ Sidebar (248, rail 76 with cmd+\) ┬ Content ─────────────────────────────┬ Context rail (240, toggle) ┐
+│ ● ● ●       ▣  ←  →   (titlebar)  │ pane headers are drag regions        │                            │
 │ ‹client› / ‹domain›  switcher     │ list, record or page                 │ siblings, relations,       │
 │ Search or jump  ⌘K                │                                      │ outline, copy actions      │
 │ Inbox · My work · Recent          │                                      │                            │
@@ -22,7 +23,13 @@ Deliverable 1. The canvas frames named here live in `folio-redesign.pen`, page `
 
 Settings opens from the project name's menu in the sidebar, not as a daily section.
 
-Breakpoints: 4 zones at 1440 and up. From 1024 to 1439 the rail becomes an overlay. From 768 to 1023 the sidebar is a rail and list and detail are separate pages. Below 768 there is a bottom tab bar (Inbox, Tickets, Docs, Search, More) and one column.
+Platform: the desktop app (Wails, macOS). No browser chrome: the window has a custom titlebar inside the sidebar, with the traffic lights, a sidebar toggle and native back/forward (`cmd+[`, `cmd+]`). The top row of every pane is a drag region. Screens without a sidebar (Login, Interview) carry the traffic lights in their own header.
+
+Window widths: 4 zones (sidebar, list, detail, context rail) at 1440 and up. From the 1000px minimum to 1439 the context rail becomes an overlay and tree rows drop progress and tags (`Tickets Workspace 1024 (narrow window)`). `cmd+\` collapses the sidebar to the 76px rail at any width.
+
+Desktop-only details: the Inbox unread count drives the dock badge; read marks persist in the native KV store; external links open in the system browser; the macOS app menu (File, Edit, View, Go) repeats the main shortcuts. Checks are live from `folio-verify` over the local socket.
+
+Phone and the public share page are parked on page `Parked: web and phone`.
 
 ## Routes, old to new
 
@@ -60,8 +67,7 @@ Breakpoints: 4 zones at 1440 and up. From 1024 to 1439 the rail becomes an overl
 | Plans | `Plans 1440` |
 | Decisions | `Decisions 1440` |
 | Knowledge | `Knowledge 1440` |
-| Empty, loading, error, gone, web checks | `States 1440` |
-| Phone | `Mobile Inbox 390`, `Mobile Tickets 390`, `Mobile Ticket 390` |
+| Loading, error, gone (generic) | `States 1440` |
 | Workspace home | `Home 1440` |
 | My work | `My Work 1440` |
 | Project settings | `Settings 1440` |
@@ -70,15 +76,13 @@ Breakpoints: 4 zones at 1440 and up. From 1024 to 1439 the rail becomes an overl
 | Command palette | `Command Palette 1440` |
 | Shortcut sheet | `Shortcut Sheet 1440` |
 
-| Laptop | `Tickets Workspace 1024` |
-| Phone, read and answer | `Mobile Doc 390`, `Mobile Interview 390` |
+| Narrow window | `Tickets Workspace 1024 (narrow window)` |
 | Journal list, entry | `Journal 1440`, `Journal Entry 1440` |
 | Log permalink | `Log Permalink 1440` |
 | Checks list and run (desktop) | `Checks Run 1440 (desktop)` |
 | Search | `Search 1440` |
 | Create composer | `Composer Sheet 1440` |
 | Login | `Login 1440` |
-| Public share | `Share Page 1440` |
 | Ticket Children tab | `Ticket Children Tab 1440` |
 | Doc read view | `Doc Page Reading 1440` |
 | Full-page ticket, viewer role | `Ticket Full Page · Viewer 1440` |

@@ -10733,6 +10733,7 @@
                           "ref": "o3Pg2j",
                           "width": "fill_container",
                           "name": "Tile Blocked",
+                          "height": "fill_container",
                           "descendants": {
                             "VCcpr": {
                               "variant": {
@@ -10779,6 +10780,7 @@
                           "ref": "o3Pg2j",
                           "width": "fill_container",
                           "name": "Tile Last agent activity",
+                          "height": "fill_container",
                           "descendants": {
                             "VCcpr": {
                               "variant": {
@@ -11787,6 +11789,141 @@
                     },
                     {
                       "type": "frame",
+                      "id": "SQ1tk",
+                      "name": "Project Docs Group",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "padding": [
+                        16,
+                        0,
+                        0,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "O9KZx",
+                          "name": "Group Heading",
+                          "gap": 8,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "JqI5p",
+                              "name": "Group Name",
+                              "fill": "$fg",
+                              "content": "Project docs",
+                              "fontFamily": "$sans",
+                              "fontSize": 13,
+                              "fontWeight": "500"
+                            },
+                            {
+                              "type": "text",
+                              "id": "faagR",
+                              "name": "Group Count",
+                              "fill": "$muted",
+                              "content": "2",
+                              "fontFamily": "$mono",
+                              "fontSize": 11,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "VpRCw",
+                          "type": "ref",
+                          "ref": "Imivo",
+                          "width": "fill_container",
+                          "name": "Doc Architecture",
+                          "descendants": {
+                            "Z4dTM8": {
+                              "content": "Architecture"
+                            },
+                            "X2593": {
+                              "content": "Hexagonal. The domain has no dependencies, ports declare the contracts, and adapters implement them."
+                            },
+                            "KA4PW/t0Jtj": {
+                              "content": "architecture"
+                            },
+                            "t9RBZA": {
+                              "content": "updated ‹date› · Demo User"
+                            }
+                          }
+                        },
+                        {
+                          "id": "NXpKi",
+                          "type": "ref",
+                          "ref": "Imivo",
+                          "width": "fill_container",
+                          "name": "Doc Permissions",
+                          "descendants": {
+                            "Z4dTM8": {
+                              "content": "Permissions"
+                            },
+                            "X2593": {
+                              "content": "Every project has members with one of three roles."
+                            },
+                            "KA4PW/t0Jtj": {
+                              "content": "architecture"
+                            },
+                            "t9RBZA": {
+                              "content": "updated ‹date› · Demo User"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "xqxlW",
+                      "name": "Ticket Docs Group",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 6,
+                      "padding": [
+                        24,
+                        0,
+                        0,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "st4RV",
+                          "name": "Ticket Docs Heading",
+                          "fill": "$fg",
+                          "content": "Under tickets",
+                          "fontFamily": "$sans",
+                          "fontSize": 13,
+                          "fontWeight": "500"
+                        },
+                        {
+                          "type": "text",
+                          "id": "DPpcF",
+                          "name": "Ticket Docs Empty",
+                          "fill": "$muted",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container",
+                          "content": "No ticket has a doc yet. Open a ticket and use New doc, or attach one from the CLI.",
+                          "fontFamily": "$sans",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "id": "EFdDG",
+                          "type": "ref",
+                          "ref": "khdj4",
+                          "name": "Ticket Docs CLI",
+                          "descendants": {
+                            "v19rpo": {
+                              "content": "folio doc create \"<title>\" --ticket <id> --body -"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
                       "id": "fARBl",
                       "layoutPosition": "absolute",
                       "x": 540,
@@ -11990,141 +12127,6 @@
                               "fontWeight": "normal"
                             }
                           ]
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "SQ1tk",
-                      "name": "Project Docs Group",
-                      "width": "fill_container",
-                      "layout": "vertical",
-                      "padding": [
-                        16,
-                        0,
-                        0,
-                        0
-                      ],
-                      "children": [
-                        {
-                          "type": "frame",
-                          "id": "O9KZx",
-                          "name": "Group Heading",
-                          "gap": 8,
-                          "alignItems": "center",
-                          "children": [
-                            {
-                              "type": "text",
-                              "id": "JqI5p",
-                              "name": "Group Name",
-                              "fill": "$fg",
-                              "content": "Project docs",
-                              "fontFamily": "$sans",
-                              "fontSize": 13,
-                              "fontWeight": "500"
-                            },
-                            {
-                              "type": "text",
-                              "id": "faagR",
-                              "name": "Group Count",
-                              "fill": "$muted",
-                              "content": "2",
-                              "fontFamily": "$mono",
-                              "fontSize": 11,
-                              "fontWeight": "normal"
-                            }
-                          ]
-                        },
-                        {
-                          "id": "VpRCw",
-                          "type": "ref",
-                          "ref": "Imivo",
-                          "width": "fill_container",
-                          "name": "Doc Architecture",
-                          "descendants": {
-                            "Z4dTM8": {
-                              "content": "Architecture"
-                            },
-                            "X2593": {
-                              "content": "Hexagonal. The domain has no dependencies, ports declare the contracts, and adapters implement them."
-                            },
-                            "KA4PW/t0Jtj": {
-                              "content": "architecture"
-                            },
-                            "t9RBZA": {
-                              "content": "updated ‹date› · Demo User"
-                            }
-                          }
-                        },
-                        {
-                          "id": "NXpKi",
-                          "type": "ref",
-                          "ref": "Imivo",
-                          "width": "fill_container",
-                          "name": "Doc Permissions",
-                          "descendants": {
-                            "Z4dTM8": {
-                              "content": "Permissions"
-                            },
-                            "X2593": {
-                              "content": "Every project has members with one of three roles."
-                            },
-                            "KA4PW/t0Jtj": {
-                              "content": "architecture"
-                            },
-                            "t9RBZA": {
-                              "content": "updated ‹date› · Demo User"
-                            }
-                          }
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "xqxlW",
-                      "name": "Ticket Docs Group",
-                      "width": "fill_container",
-                      "layout": "vertical",
-                      "gap": 6,
-                      "padding": [
-                        24,
-                        0,
-                        0,
-                        0
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "st4RV",
-                          "name": "Ticket Docs Heading",
-                          "fill": "$fg",
-                          "content": "Under tickets",
-                          "fontFamily": "$sans",
-                          "fontSize": 13,
-                          "fontWeight": "500"
-                        },
-                        {
-                          "type": "text",
-                          "id": "DPpcF",
-                          "name": "Ticket Docs Empty",
-                          "fill": "$muted",
-                          "textGrowth": "fixed-width",
-                          "width": "fill_container",
-                          "content": "No ticket has a doc yet. Open a ticket and use New doc, or attach one from the CLI.",
-                          "fontFamily": "$sans",
-                          "fontSize": 12,
-                          "fontWeight": "normal"
-                        },
-                        {
-                          "id": "EFdDG",
-                          "type": "ref",
-                          "ref": "khdj4",
-                          "name": "Ticket Docs CLI",
-                          "descendants": {
-                            "v19rpo": {
-                              "content": "folio doc create \"<title>\" --ticket <id> --body -"
-                            }
-                          }
                         }
                       ]
                     }
