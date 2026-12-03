@@ -523,6 +523,9 @@ pub fn decision(decision: &Decision) {
     if let Some(by) = &decision.superseded_by {
         println!("superseded by: {by}");
     }
+    if let Some(interview) = &decision.interview_id {
+        println!("from interview: {} / {}", interview, decision.question_id);
+    }
 }
 
 pub fn decision_list(decisions: &[Decision]) {

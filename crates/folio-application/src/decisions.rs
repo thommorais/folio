@@ -1,4 +1,6 @@
-use folio_domain::{Decision, DecisionContent, DecisionStatus, DomainError, DomainResult, Slug};
+use folio_domain::{
+    Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError, DomainResult, Slug,
+};
 
 use crate::{DecisionFilter, Folio, NewDecision};
 
@@ -41,6 +43,86 @@ impl Folio {
         )?;
         self.decisions.put(&decision)?;
         Ok(decision)
+    }
+
+    pub fn create_decision_from_interview(
+        &self,
+        project_ref: &str,
+        interview_ref: &str,
+        question_id: &str,
+        created_by: impl Into<String>,
+    ) -> DomainResult<Decision> {
+        let project = self.project(project_ref)?;
+        let slug = Slug::parse(interview_ref)?;
+        let interview = self
+            .interviews
+            .by_slug(&project.id, &slug)?
+            .ok_or_else(|| DomainError::NotFound(format!("interview {interview_ref}")))?;
+        let question = interview
+            .questions
+            .iter()
+            .find(|question| question.id == question_id)
+            .ok_or_else(|| DomainError::NotFound(format!("question {question_id}")))?;
+        if question.status != folio_domain::QuestionStatus::Answered {
+            return Err(DomainError::Conflict(format!(
+                "question {question_id} is {}",
+                question.status.as_str()
+            )));
+        }
+        if self.decisions.list(&project.id)?.iter().any(|decision| {
+            decision.interview_id.as_deref() == Some(interview.id.as_str())
+                && decision.question_id == question_id
+        }) {
+            return Err(DomainError::Conflict(format!(
+                "question {question_id} already has a decision"
+            )));
+        }
+        let answer = question.answer.as_ref().ok_or_else(|| {
+            DomainError::Conflict(format!("question {question_id} has no answer"))
+        })?;
+        let chosen = answer.option.clone().unwrap_or_default();
+        let outcome = answer.text.clone().unwrap_or_default();
+        let why = if chosen.is_empty() {
+            String::new()
+        } else {
+            question
+                .recommendation
+                .as_ref()
+                .filter(|recommendation| recommendation.option == chosen)
+                .map(|recommendation| recommendation.why.clone())
+                .unwrap_or_default()
+        };
+        let options = question
+            .options
+            .iter()
+            .map(|option| {
+                DecisionOption::create(option.key.clone(), option.text.clone(), vec![], vec![])
+            })
+            .collect::<DomainResult<Vec<_>>>()?;
+        let content = DecisionContent::create(
+            question.title.clone(),
+            question.body.clone(),
+            Vec::new(),
+            options,
+            chosen,
+            outcome,
+            why,
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+        )?;
+        self.create_decision(
+            project_ref,
+            NewDecision {
+                content,
+                issue: interview.issue_id.as_ref().map(ToString::to_string),
+                interview_id: Some(interview.id.to_string()),
+                question_id: question_id.to_string(),
+                supersedes: None,
+                created_by: created_by.into(),
+                slug: None,
+            },
+        )
     }
 
     pub fn list_decisions(

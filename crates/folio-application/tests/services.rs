@@ -742,6 +742,28 @@ fn runs_an_interview() {
         )
         .unwrap();
     assert_eq!(interview.questions[0].status, QuestionStatus::Answered);
+    let decision = folio
+        .create_decision_from_interview(
+            project.slug.as_str(),
+            interview.slug.as_str(),
+            "q1",
+            "tester",
+        )
+        .unwrap();
+    assert_eq!(decision.content.title, "Where does state live?");
+    assert_eq!(decision.content.chosen, "md");
+    assert_eq!(
+        decision.interview_id.as_deref(),
+        Some(interview.id.as_str())
+    );
+    assert_eq!(decision.question_id, "q1");
+    let duplicate = folio.create_decision_from_interview(
+        project.slug.as_str(),
+        interview.slug.as_str(),
+        "q1",
+        "tester",
+    );
+    assert!(matches!(duplicate, Err(DomainError::Conflict(_))));
     let interview = folio
         .complete_interview(project.slug.as_str(), interview.slug.as_str())
         .unwrap();

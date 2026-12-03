@@ -361,11 +361,20 @@ pub enum DecisionCommand {
         #[arg(long)]
         issue: Option<String>,
         #[arg(long)]
+        interview: Option<String>,
+        #[arg(long)]
         question: Option<String>,
         #[arg(long)]
         created_by: Option<String>,
         #[arg(long)]
         slug: Option<String>,
+    },
+    FromInterview {
+        project: String,
+        interview: String,
+        question: String,
+        #[arg(long)]
+        created_by: Option<String>,
     },
     List {
         #[arg(long)]

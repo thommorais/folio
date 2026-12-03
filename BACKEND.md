@@ -102,8 +102,9 @@ folio knowledge show NOTE
 folio decision propose TITLE --project PROJECT [--context TEXT]
                       [--driver TEXT] [--option KEY=TEXT] [--chosen KEY]
                       [--why TEXT] [--positive TEXT] [--negative TEXT]
-                      [--link URL] [--issue TICKET] [--question ID]
-                      [--created-by WHO] [--slug SLUG]
+                      [--link URL] [--issue TICKET] [--interview INTERVIEW]
+                      [--question ID] [--created-by WHO] [--slug SLUG]
+folio decision from-interview PROJECT INTERVIEW QUESTION [--created-by WHO]
 folio decision list --project PROJECT [--status proposed|accepted|rejected|deprecated|superseded]
 folio decision show PROJECT NUMBER
 folio decision accept PROJECT NUMBER

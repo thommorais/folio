@@ -164,6 +164,7 @@ fn decision(root: Option<PathBuf>, command: DecisionCommand) -> anyhow::Result<(
             negative,
             links,
             issue,
+            interview,
             question,
             created_by,
             slug,
@@ -192,13 +193,26 @@ fn decision(root: Option<PathBuf>, command: DecisionCommand) -> anyhow::Result<(
                 NewDecision {
                     content,
                     issue,
-                    interview_id: None,
+                    interview_id: interview,
                     question_id: question.unwrap_or_default(),
                     supersedes: None,
                     created_by,
                     slug,
                 },
             )?;
+            output::decision(&decision);
+        }
+        DecisionCommand::FromInterview {
+            project,
+            interview,
+            question,
+            created_by,
+        } => {
+            let created_by = created_by
+                .or_else(|| env::var("USER").ok())
+                .unwrap_or_else(|| "local".to_string());
+            let decision = folio
+                .create_decision_from_interview(&project, &interview, &question, created_by)?;
             output::decision(&decision);
         }
         DecisionCommand::List { project, status } => {

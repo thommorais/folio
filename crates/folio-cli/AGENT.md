@@ -52,7 +52,11 @@ folio decision propose "Use Markdown" --project PROJECT --context "Why now" \
 folio decision list --project PROJECT
 folio decision accept PROJECT NUMBER
 folio decision supersede PROJECT NUMBER --by NUMBER
+folio decision from-interview PROJECT INTERVIEW QUESTION
 ```
+
+`decision from-interview` turns an answered interview question into a proposed
+decision and records the interview/question link.
 
 A decision starts as `proposed`. Accept, reject, deprecate or supersede it
 explicitly. Read accepted decisions before changing direction.
