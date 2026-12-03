@@ -77,6 +77,10 @@ pub enum Command {
         #[command(subcommand)]
         command: DecisionCommand,
     },
+    Interview {
+        #[command(subcommand)]
+        command: InterviewCommand,
+    },
 }
 
 #[derive(Subcommand)]
@@ -390,5 +394,60 @@ pub enum DecisionCommand {
         number: u32,
         #[arg(long)]
         by: u32,
+    },
+}
+
+#[allow(clippy::large_enum_variant)]
+#[derive(Subcommand)]
+pub enum InterviewCommand {
+    Create {
+        topic: String,
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        issue: Option<String>,
+        #[arg(long)]
+        created_by: Option<String>,
+    },
+    List {
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        status: Option<String>,
+    },
+    Show {
+        project: String,
+        interview: String,
+    },
+    AddQuestion {
+        project: String,
+        interview: String,
+        title: String,
+        #[arg(long, default_value = "")]
+        body: String,
+        #[arg(long = "option")]
+        options: Vec<String>,
+        #[arg(long = "dep")]
+        deps: Vec<String>,
+        #[arg(long)]
+        round: Option<u32>,
+    },
+    Answer {
+        project: String,
+        interview: String,
+        question: String,
+        #[arg(long)]
+        option: Option<String>,
+        #[arg(long)]
+        text: Option<String>,
+    },
+    Skip {
+        project: String,
+        interview: String,
+        question: String,
+    },
+    Complete {
+        project: String,
+        interview: String,
     },
 }

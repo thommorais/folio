@@ -2,6 +2,7 @@ pub mod decision;
 pub mod entry;
 pub mod error;
 pub mod id;
+pub mod interview;
 pub mod knowledge;
 pub mod plan;
 pub mod project;
@@ -13,6 +14,10 @@ pub use decision::{Decision, DecisionContent, DecisionOption, DecisionStatus};
 pub use entry::{Entry, EntryFilter, EntryKind, HandoffOutcome};
 pub use error::{DomainError, DomainResult};
 pub use id::Id;
+pub use interview::{
+    AnswerKind, Interview, InterviewAnswer, InterviewMessage, InterviewOption, InterviewQuestion,
+    InterviewRecommendation, InterviewStatus, InterviewTerm, QuestionStatus,
+};
 pub use knowledge::Knowledge;
 pub use plan::{Plan, PlanStatus};
 pub use project::Project;

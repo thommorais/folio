@@ -3,13 +3,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use folio_application::Resume;
 use folio_application::ports::{SyncReport, SyncStatus, WorkspaceInfo};
-use folio_domain::{Decision, Entry, Knowledge, Plan, Project, SearchHit, Ticket};
+use folio_domain::{Decision, Entry, Interview, Knowledge, Plan, Project, SearchHit, Ticket};
 use serde::Serialize;
 
 use crate::present::{
-    DecisionView, EntryView, KnowledgeView, MigrationView, PlanView, ProjectSummaryView,
-    ProjectView, ResumeView, SearchHitView, SyncReportView, SyncStatusView, TicketView,
-    WorkspaceStatusView, WorkspaceView,
+    DecisionView, EntryView, InterviewView, KnowledgeView, MigrationView, PlanView,
+    ProjectSummaryView, ProjectView, ResumeView, SearchHitView, SyncReportView, SyncStatusView,
+    TicketView, WorkspaceStatusView, WorkspaceView,
 };
 
 static JSON: AtomicBool = AtomicBool::new(false);
@@ -283,6 +283,18 @@ pub fn resume(resume: &Resume) {
             );
         }
     }
+    if !resume.interviews.is_empty() {
+        println!();
+        println!("interviews:");
+        for interview in &resume.interviews {
+            println!(
+                "  {:<34} {} open  {}",
+                interview.slug.as_str(),
+                interview.open_questions(),
+                interview.topic
+            );
+        }
+    }
     if !resume.open_children.is_empty() {
         println!();
         println!("open children:");
@@ -422,8 +434,14 @@ pub fn migration(view: &MigrationView) {
         return;
     }
     println!(
-        "migrated {} projects, {} tickets, {} plans, {} entries, {} decisions, {} knowledge",
-        view.projects, view.tickets, view.plans, view.entries, view.decisions, view.knowledge
+        "migrated {} projects, {} tickets, {} plans, {} entries, {} decisions, {} interviews, {} knowledge",
+        view.projects,
+        view.tickets,
+        view.plans,
+        view.entries,
+        view.decisions,
+        view.interviews,
+        view.knowledge
     );
     if !view.skipped.is_empty() {
         println!("skipped:");
@@ -440,6 +458,7 @@ pub fn migration_view(snapshot: &folio_adapter_pocketbase::MigrationSnapshot) ->
         plans: snapshot.plans.len(),
         entries: snapshot.entries.len(),
         decisions: snapshot.decisions.len(),
+        interviews: snapshot.interviews.len(),
         knowledge: snapshot.knowledge.len(),
         skipped: snapshot.skipped.clone(),
     }
@@ -523,6 +542,89 @@ pub fn decision_list(decisions: &[Decision]) {
             decision.status.as_str(),
             decision.slug.as_str(),
             decision.content.title
+        );
+    }
+}
+
+pub fn interview(interview: &Interview) {
+    if is_json() {
+        emit(&InterviewView::from(interview));
+        return;
+    }
+    println!(
+        "{}  {}  [{}]",
+        interview.slug,
+        interview.topic,
+        interview.status.as_str()
+    );
+    println!(
+        "  id: {}  open questions: {}",
+        interview.id,
+        interview.open_questions()
+    );
+    if !interview.terms.is_empty() {
+        println!();
+        println!("terms:");
+        for term in &interview.terms {
+            println!("  {}  {}", term.term, term.definition);
+        }
+    }
+    if interview.questions.is_empty() {
+        println!();
+        println!("no questions");
+        return;
+    }
+    println!();
+    for question in &interview.questions {
+        println!(
+            "{} [{}] {}",
+            question.id,
+            question.status.as_str(),
+            question.title
+        );
+        if !question.body.is_empty() {
+            println!("  {}", question.body);
+        }
+        for option in &question.options {
+            let marker = if question
+                .answer
+                .as_ref()
+                .and_then(|answer| answer.option.as_deref())
+                == Some(option.key.as_str())
+            {
+                "*"
+            } else {
+                " "
+            };
+            println!("  {marker} {}  {}", option.key, option.text);
+        }
+        if let Some(answer) = &question.answer {
+            if let Some(text) = &answer.text {
+                println!("  answer: {text}");
+            } else if let Some(option) = &answer.option {
+                println!("  answer: {option}");
+            }
+        }
+    }
+}
+
+pub fn interview_list(interviews: &[Interview]) {
+    if is_json() {
+        let views: Vec<InterviewView> = interviews.iter().map(InterviewView::from).collect();
+        emit(&views);
+        return;
+    }
+    if interviews.is_empty() {
+        println!("no interviews");
+        return;
+    }
+    for interview in interviews {
+        println!(
+            "{:<10} {:<32} {:<3} open  {}",
+            interview.status.as_str(),
+            interview.slug.as_str(),
+            interview.open_questions(),
+            interview.topic
         );
     }
 }

@@ -32,6 +32,7 @@ projects/<project>/project.md
 projects/<project>/tickets/<slug>.md
 projects/<project>/plans/<slug>.md
 projects/<project>/decisions/ADR-0007.md
+projects/<project>/interviews/<slug>.md
 projects/<project>/entries/docs/<slug>.md
 projects/<project>/entries/journal/<slug>.md
 projects/<project>/entries/logs/<id>.md
@@ -110,6 +111,15 @@ folio decision reject PROJECT NUMBER
 folio decision deprecate PROJECT NUMBER
 folio decision supersede PROJECT NUMBER --by NUMBER
 
+folio interview create TOPIC --project PROJECT [--issue TICKET] [--created-by WHO]
+folio interview list --project PROJECT [--status active|completed|abandoned]
+folio interview show PROJECT INTERVIEW
+folio interview add-question PROJECT INTERVIEW TITLE [--body TEXT]
+                         [--option KEY=TEXT] [--dep QUESTION] [--round N]
+folio interview answer PROJECT INTERVIEW QUESTION (--option KEY|--text TEXT)
+folio interview skip PROJECT INTERVIEW QUESTION
+folio interview complete PROJECT INTERVIEW
+
 folio sync status
 folio sync init
 folio sync pull
@@ -144,17 +154,18 @@ The agent guide is in `crates/folio-cli/AGENT.md` and is printed by
 
 `folio migrate pocketbase --db PATH` imports the old PocketBase database into
 the Markdown workspace. It preserves projects, tickets, plans, entries,
-decisions, links, tags, client/domain grouping, authored-by emails and
-knowledge writeups.
+decisions, interviews, links, tags, client/domain grouping, authored-by
+emails and knowledge writeups.
 
 - The target workspace must exist (`folio init`).
 - A non-empty workspace requires `--force`.
 - `--dry-run` reads and reports without writing.
 - Handoffs with no `outcome` in their legacy metadata are recorded as
   `succeeded` and counted in the report.
-- Interviews, feedback and share links have no equivalent yet; they are
-  counted as skipped. Old decision versions are folded into the current
-  decision; version history remains in Git.
+- Old interview events are not replayed; the current interview questions,
+  answers, recommendations and glossary survive. Feedback and share links have
+  no equivalent yet and are counted as skipped. Old decision versions are
+  folded into the current decision; version history remains in Git.
 
 Decisions keep their old IDs and numbers, so `supersedes` and `superseded_by`
 survive without remapping. Projects keep their old IDs, so parent, plan,

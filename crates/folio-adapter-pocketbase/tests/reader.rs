@@ -1,6 +1,7 @@
 use folio_adapter_pocketbase::PocketBaseReader;
 use folio_domain::{
-    DecisionStatus, EntryKind, HandoffOutcome, PlanStatus, Priority, Status, Wayfinder,
+    DecisionStatus, EntryKind, HandoffOutcome, InterviewStatus, PlanStatus, Priority,
+    QuestionStatus, Status, Wayfinder,
 };
 use rusqlite::{Connection, params};
 
@@ -25,7 +26,8 @@ fn fixture() -> tempfile::TempDir {
             create table journ_issue_links (\"from\" text, \"to\" text, kind text);
             create table journ_decisions (id text, project text, number integer, slug text, title text, content text, status text, version integer, issue text, interview text, question text, supersedes text, superseded_by text, decided_at text, created_by text, created text, updated text);
             create table journ_decision_versions (id text);
-            create table journ_interviews (id text);
+            create table journ_interviews (id text, project text, issue text, topic text, state text, finished_at text, created_by text, created text, updated text);
+            create table journ_interview_events (id text);
             create table journ_feedback_threads (id text);
             create table journ_feedback_docs (id text);
             create table journ_shares (id text);
@@ -234,6 +236,22 @@ fn fixture() -> tempfile::TempDir {
         .unwrap();
     connection
         .execute(
+            "insert into journ_interviews values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![
+                "iv1",
+                "p1",
+                "t1",
+                "Storage approach",
+                "{\"terms\":[{\"term\":\"ADR\",\"def\":\"A decision record\",\"avoid\":[]}],\"questions\":[{\"id\":\"q1\",\"round\":1,\"deps\":[],\"title\":\"Where does state live?\",\"body\":\"Pick one\",\"options\":[{\"k\":\"md\",\"text\":\"Markdown\"},{\"k\":\"db\",\"text\":\"Database\"}],\"rec\":{\"option\":\"md\",\"why\":\"Portable\"},\"status\":\"answered\",\"answer\":{\"kind\":\"option\",\"option\":\"md\"},\"thread\":[]}]}",
+                "2026-01-13T00:00:00Z",
+                "u1",
+                "2026-01-13T00:00:00Z",
+                "2026-01-13T01:00:00Z"
+            ],
+        )
+        .unwrap();
+    connection
+        .execute(
             "insert into journ_knowledge values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
             params![
                 "k1",
@@ -268,6 +286,7 @@ fn maps_legacy_records_to_domain() {
     assert_eq!(snapshot.plans.len(), 1);
     assert_eq!(snapshot.entries.len(), 2);
     assert_eq!(snapshot.decisions.len(), 1);
+    assert_eq!(snapshot.interviews.len(), 1);
     assert_eq!(snapshot.knowledge.len(), 1);
     assert_eq!(snapshot.skipped.get("handoff_outcome_defaulted"), Some(&1));
 
@@ -318,6 +337,21 @@ fn maps_legacy_records_to_domain() {
     assert_eq!(decision.content.options[0].key, "md");
     assert_eq!(decision.content.chosen, "md");
     assert_eq!(decision.created_by, "thom@example.com");
+
+    let interview = &snapshot.interviews[0];
+    assert_eq!(interview.status, InterviewStatus::Completed);
+    assert_eq!(interview.topic, "Storage approach");
+    assert_eq!(interview.terms[0].term, "ADR");
+    assert_eq!(interview.questions[0].status, QuestionStatus::Answered);
+    assert_eq!(
+        interview.questions[0]
+            .answer
+            .as_ref()
+            .unwrap()
+            .option
+            .as_deref(),
+        Some("md")
+    );
 
     let knowledge = &snapshot.knowledge[0];
     assert_eq!(knowledge.symptom, "Symptom");

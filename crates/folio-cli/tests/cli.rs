@@ -255,3 +255,86 @@ fn records_decisions() {
     assert_eq!(value["status"], "superseded");
     assert!(!value["superseded_by"].as_str().unwrap().is_empty());
 }
+
+#[test]
+fn runs_an_interview() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    run(root, &["project", "create", "Acme Web"]);
+    run(
+        root,
+        &[
+            "interview",
+            "create",
+            "Storage approach",
+            "--project",
+            "acme-web",
+        ],
+    );
+    run(
+        root,
+        &[
+            "interview",
+            "add-question",
+            "acme-web",
+            "storage-approach",
+            "Where does state live?",
+            "--body",
+            "Pick a source of truth.",
+            "--option",
+            "md=Markdown",
+            "--option",
+            "db=Database",
+        ],
+    );
+    run(
+        root,
+        &[
+            "interview",
+            "answer",
+            "acme-web",
+            "storage-approach",
+            "q1",
+            "--option",
+            "md",
+        ],
+    );
+    let show = run(
+        root,
+        &[
+            "interview",
+            "show",
+            "acme-web",
+            "storage-approach",
+            "--json",
+        ],
+    );
+    let value: serde_json::Value = serde_json::from_str(&show).unwrap();
+    assert_eq!(value["questions"][0]["status"], "answered");
+    assert_eq!(value["questions"][0]["answer"]["option"], "md");
+
+    run(
+        root,
+        &["interview", "complete", "acme-web", "storage-approach"],
+    );
+    let list = run(
+        root,
+        &[
+            "interview",
+            "list",
+            "--project",
+            "acme-web",
+            "--status",
+            "completed",
+            "--json",
+        ],
+    );
+    let value: serde_json::Value = serde_json::from_str(&list).unwrap();
+    assert_eq!(value.as_array().unwrap().len(), 1);
+}

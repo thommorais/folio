@@ -3,11 +3,13 @@ use std::collections::BTreeMap;
 use chrono::{DateTime, TimeZone, Utc};
 use folio_adapter_markdown::MarkdownStore;
 use folio_application::ports::{
-    DecisionStore, EntryStore, KnowledgeStore, ProjectStore, TicketStore, WorkspaceStore,
+    DecisionStore, EntryStore, InterviewStore, KnowledgeStore, ProjectStore, TicketStore,
+    WorkspaceStore,
 };
 use folio_domain::{
     Decision, DecisionContent, DecisionOption, DecisionStatus, Entry, EntryKind, HandoffOutcome,
-    Id, Knowledge, Project, Slug, Ticket, Wayfinder,
+    Id, Interview, InterviewAnswer, InterviewOption, InterviewStatus, Knowledge, Project,
+    QuestionStatus, Slug, Ticket, Wayfinder,
 };
 
 fn now() -> DateTime<Utc> {
@@ -217,4 +219,71 @@ fn roundtrips_decisions_to_markdown() {
     let accepted = DecisionStore::get(&store, &decision.id).unwrap();
     assert_eq!(accepted.status, DecisionStatus::Accepted);
     assert_eq!(DecisionStore::list(&store, &project.id).unwrap().len(), 1);
+}
+
+#[test]
+fn roundtrips_interviews_to_markdown() {
+    let directory = tempfile::tempdir().unwrap();
+    let store = MarkdownStore::new(directory.path());
+    store.init("test").unwrap();
+    let project = Project::create(
+        Id::new("p1"),
+        Slug::parse("acme-web").unwrap(),
+        "Acme Web",
+        "Client",
+        now(),
+    )
+    .unwrap();
+    ProjectStore::put(&store, &project).unwrap();
+    let mut interview = Interview::create(
+        Id::new("i1"),
+        project.id.clone(),
+        Slug::from_title("Storage approach").unwrap(),
+        "Storage approach",
+        None,
+        "thom@example.com",
+        now(),
+    )
+    .unwrap();
+    interview
+        .add_question(
+            "Where does state live?",
+            "Pick a source of truth.",
+            vec![
+                InterviewOption::create("md", "Markdown").unwrap(),
+                InterviewOption::create("db", "Database").unwrap(),
+            ],
+            Vec::new(),
+            None,
+            now(),
+        )
+        .unwrap();
+    interview
+        .answer("q1", InterviewAnswer::option("md"), now())
+        .unwrap();
+    InterviewStore::put(&store, &interview).unwrap();
+    let loaded = InterviewStore::by_slug(&store, &project.id, &interview.slug)
+        .unwrap()
+        .unwrap();
+    assert_eq!(loaded.topic, "Storage approach");
+    assert_eq!(loaded.questions.len(), 1);
+    assert_eq!(loaded.questions[0].status, QuestionStatus::Answered);
+    assert_eq!(
+        loaded.questions[0]
+            .answer
+            .as_ref()
+            .unwrap()
+            .option
+            .as_deref(),
+        Some("md")
+    );
+
+    let mut loaded = loaded;
+    loaded.complete(now()).unwrap();
+    InterviewStore::put(&store, &loaded).unwrap();
+    assert_eq!(
+        InterviewStore::get(&store, &loaded.id).unwrap().status,
+        InterviewStatus::Completed
+    );
+    assert_eq!(InterviewStore::list(&store, &project.id).unwrap().len(), 1);
 }

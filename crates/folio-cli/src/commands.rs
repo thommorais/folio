@@ -11,17 +11,18 @@ use folio_application::ports::{
     EntryStore, KnowledgeStore, PlanStore, ProjectStore, SyncPort, TicketStore, WorkspaceStore,
 };
 use folio_application::{
-    DecisionFilter, NewDecision, NewEntry, NewKnowledge, NewPlan, NewTicket, SearchQuery,
-    TicketUpdate,
+    DecisionFilter, InterviewFilter, NewAnswer, NewDecision, NewEntry, NewInterview, NewKnowledge,
+    NewPlan, NewQuestion, NewTicket, SearchQuery, TicketUpdate,
 };
 use folio_domain::{
     DecisionContent, DecisionOption, DecisionStatus, EntryFilter, EntryKind, HandoffOutcome,
-    PlanStatus, Priority, Size, Status, TicketFilter,
+    InterviewOption, InterviewStatus, PlanStatus, Priority, Size, Status, TicketFilter,
 };
 
 use crate::cli::{
-    Cli, Command, DecisionCommand, EntryCommand, HandoffCommand, KnowledgeCommand, LogCommand,
-    MigrateCommand, PlanCommand, ProjectCommand, SyncCommand, TicketCommand,
+    Cli, Command, DecisionCommand, EntryCommand, HandoffCommand, InterviewCommand,
+    KnowledgeCommand, LogCommand, MigrateCommand, PlanCommand, ProjectCommand, SyncCommand,
+    TicketCommand,
 };
 use crate::output;
 use crate::runtime;
@@ -44,7 +45,105 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
         Command::Skills => skills(),
         Command::Migrate { command } => migrate(cli.root, command),
         Command::Decision { command } => decision(cli.root, command),
+        Command::Interview { command } => interview(cli.root, command),
     }
+}
+
+fn interview(root: Option<PathBuf>, command: InterviewCommand) -> anyhow::Result<()> {
+    let root = workspace_root(root)?;
+    let _lock = runtime::lock(root.clone())?;
+    let folio = runtime::build(root);
+    match command {
+        InterviewCommand::Create {
+            topic,
+            project,
+            issue,
+            created_by,
+        } => {
+            let created_by = created_by
+                .or_else(|| env::var("USER").ok())
+                .unwrap_or_else(|| "local".to_string());
+            let interview = folio.create_interview(
+                &project,
+                NewInterview {
+                    topic,
+                    issue,
+                    terms: Vec::new(),
+                    created_by,
+                },
+            )?;
+            output::interview(&interview);
+        }
+        InterviewCommand::List { project, status } => {
+            let status = status
+                .map(|value| InterviewStatus::parse(&value))
+                .transpose()?;
+            let interviews = folio.list_interviews(&project, &InterviewFilter { status })?;
+            output::interview_list(&interviews);
+        }
+        InterviewCommand::Show { project, interview } => {
+            output::interview(&folio.get_interview(&project, &interview)?);
+        }
+        InterviewCommand::AddQuestion {
+            project,
+            interview,
+            title,
+            body,
+            options,
+            deps,
+            round,
+        } => {
+            let options = options
+                .iter()
+                .map(|value| parse_interview_option(value))
+                .collect::<anyhow::Result<Vec<_>>>()?;
+            let interview = folio.add_question(
+                &project,
+                &interview,
+                NewQuestion {
+                    title,
+                    body,
+                    options,
+                    deps,
+                    round,
+                },
+            )?;
+            output::interview(&interview);
+        }
+        InterviewCommand::Answer {
+            project,
+            interview,
+            question,
+            option,
+            text,
+        } => {
+            let interview = folio.answer_question(
+                &project,
+                &interview,
+                &question,
+                NewAnswer { option, text },
+            )?;
+            output::interview(&interview);
+        }
+        InterviewCommand::Skip {
+            project,
+            interview,
+            question,
+        } => {
+            let interview = folio.skip_question(&project, &interview, &question)?;
+            output::interview(&interview);
+        }
+        InterviewCommand::Complete { project, interview } => {
+            let interview = folio.complete_interview(&project, &interview)?;
+            output::interview(&interview);
+        }
+    }
+    Ok(())
+}
+
+fn parse_interview_option(value: &str) -> anyhow::Result<InterviewOption> {
+    let (key, text) = value.split_once('=').context("--option must be key=text")?;
+    Ok(InterviewOption::create(key.trim(), text.trim())?)
 }
 
 fn decision(root: Option<PathBuf>, command: DecisionCommand) -> anyhow::Result<()> {
@@ -171,6 +270,9 @@ fn migrate(root: Option<PathBuf>, command: MigrateCommand) -> anyhow::Result<()>
     }
     for decision in &snapshot.decisions {
         folio_application::ports::DecisionStore::put(&store, decision)?;
+    }
+    for interview in &snapshot.interviews {
+        folio_application::ports::InterviewStore::put(&store, interview)?;
     }
     for note in &snapshot.knowledge {
         KnowledgeStore::put(&store, note)?;

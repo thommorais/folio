@@ -57,6 +57,19 @@ folio decision supersede PROJECT NUMBER --by NUMBER
 A decision starts as `proposed`. Accept, reject, deprecate or supersede it
 explicitly. Read accepted decisions before changing direction.
 
+## Run an interview
+
+```
+folio interview create "Storage approach" --project PROJECT --issue TICKET
+folio interview add-question PROJECT storage-approach "Where does state live?" \
+  --body "Pick a source of truth." --option md=Markdown --option db=Database
+folio interview answer PROJECT storage-approach q1 --option md
+folio interview complete PROJECT storage-approach
+```
+
+An interview starts `active`. Add questions, answer or skip each one, then
+complete it. `resume` lists active interviews and their open questions.
+
 ## Search and navigate
 
 ```

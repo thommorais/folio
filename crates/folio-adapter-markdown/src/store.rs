@@ -2,12 +2,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use folio_application::ports::{
-    DecisionStore, EntryStore, KnowledgeStore, PlanStore, ProjectStore, TicketStore, WorkspaceInfo,
-    WorkspaceStore,
+    DecisionStore, EntryStore, InterviewStore, KnowledgeStore, PlanStore, ProjectStore,
+    TicketStore, WorkspaceInfo, WorkspaceStore,
 };
 use folio_domain::{
-    Decision, DomainError, DomainResult, Entry, EntryKind, Id, Knowledge, Plan, Project, Slug,
-    Ticket,
+    Decision, DomainError, DomainResult, Entry, EntryKind, Id, Interview, Knowledge, Plan, Project,
+    Slug, Ticket,
 };
 use serde::{Deserialize, Serialize};
 use walkdir::WalkDir;
@@ -69,6 +69,10 @@ impl MarkdownStore {
 
     fn entries_dir(&self, project: &Path) -> PathBuf {
         project.join("entries")
+    }
+
+    fn interviews_dir(&self, project: &Path) -> PathBuf {
+        project.join("interviews")
     }
 
     fn decisions_dir(&self, project: &Path) -> PathBuf {
@@ -484,5 +488,51 @@ impl DecisionStore for MarkdownStore {
             .collect::<DomainResult<Vec<_>>>()?;
         decisions.sort_by_key(|decision| decision.number);
         Ok(decisions)
+    }
+}
+
+impl InterviewStore for MarkdownStore {
+    fn put(&self, interview: &Interview) -> DomainResult<()> {
+        let project = self.project_dir_by_id(&interview.project_id)?;
+        let path = self
+            .interviews_dir(&project)
+            .join(format!("{}.md", interview.slug));
+        self.write_frontmatter(&path, &Frontmatter::interview(interview), "")
+    }
+
+    fn get(&self, id: &Id) -> DomainResult<Interview> {
+        let records = self.list_records(&self.projects_root())?;
+        for (_, frontmatter, _) in records {
+            if frontmatter.kind == "interview" && frontmatter.id == id.as_str() {
+                return frontmatter.into_interview();
+            }
+        }
+        Err(DomainError::NotFound(format!("interview {id}")))
+    }
+
+    fn by_slug(&self, project: &Id, slug: &Slug) -> DomainResult<Option<Interview>> {
+        let project = self.project_dir_by_id(project)?;
+        let path = self.interviews_dir(&project).join(format!("{slug}.md"));
+        if !path.exists() {
+            return Ok(None);
+        }
+        let (frontmatter, _) = read_record(&path)?;
+        if frontmatter.kind != "interview" {
+            return Err(DomainError::Storage(format!(
+                "expected interview record, found {}",
+                frontmatter.kind
+            )));
+        }
+        Ok(Some(frontmatter.into_interview()?))
+    }
+
+    fn list(&self, project: &Id) -> DomainResult<Vec<Interview>> {
+        let project = self.project_dir_by_id(project)?;
+        let records = self.list_records(&self.interviews_dir(&project))?;
+        records
+            .into_iter()
+            .filter(|(_, frontmatter, _)| frontmatter.kind == "interview")
+            .map(|(_, frontmatter, _)| frontmatter.into_interview())
+            .collect()
     }
 }

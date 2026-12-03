@@ -3,16 +3,17 @@ use std::sync::{Arc, Mutex};
 
 use chrono::{DateTime, TimeZone, Utc};
 use folio_application::ports::{
-    Clock, DecisionStore, EntryStore, IdSource, KnowledgeStore, PlanStore, ProjectStore,
-    TicketStore, WorkspaceInfo, WorkspaceStore,
+    Clock, DecisionStore, EntryStore, IdSource, InterviewStore, KnowledgeStore, PlanStore,
+    ProjectStore, TicketStore, WorkspaceInfo, WorkspaceStore,
 };
 use folio_application::{
-    DecisionFilter, Folio, NewDecision, NewEntry, NewPlan, NewTicket, SearchQuery, TicketUpdate,
+    DecisionFilter, Folio, InterviewFilter, NewAnswer, NewDecision, NewEntry, NewInterview,
+    NewPlan, NewQuestion, NewTicket, SearchQuery, TicketUpdate,
 };
 use folio_domain::{
     Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError, DomainResult, Entry,
-    EntryKind, HandoffOutcome, Id, Knowledge, Plan, PlanStatus, Priority, Project, Size, Slug,
-    Status, Ticket, TicketFilter,
+    EntryKind, HandoffOutcome, Id, Interview, InterviewOption, InterviewStatus, Knowledge, Plan,
+    PlanStatus, Priority, Project, QuestionStatus, Size, Slug, Status, Ticket, TicketFilter,
 };
 
 #[derive(Default)]
@@ -22,6 +23,7 @@ struct Memory {
     plans: Mutex<Vec<Plan>>,
     entries: Mutex<Vec<Entry>>,
     decisions: Mutex<Vec<Decision>>,
+    interviews: Mutex<Vec<Interview>>,
     knowledge: Mutex<Vec<Knowledge>>,
     workspace: Mutex<WorkspaceInfo>,
 }
@@ -258,6 +260,49 @@ impl DecisionStore for Memory {
     }
 }
 
+impl InterviewStore for Memory {
+    fn put(&self, interview: &Interview) -> DomainResult<()> {
+        let mut interviews = self.interviews.lock().unwrap();
+        if let Some(existing) = interviews.iter_mut().find(|item| item.id == interview.id) {
+            *existing = interview.clone();
+        } else {
+            interviews.push(interview.clone());
+        }
+        Ok(())
+    }
+
+    fn get(&self, id: &Id) -> DomainResult<Interview> {
+        self.interviews
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|interview| &interview.id == id)
+            .cloned()
+            .ok_or_else(|| DomainError::NotFound(format!("interview {id}")))
+    }
+
+    fn by_slug(&self, project: &Id, slug: &Slug) -> DomainResult<Option<Interview>> {
+        Ok(self
+            .interviews
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|interview| &interview.project_id == project && &interview.slug == slug)
+            .cloned())
+    }
+
+    fn list(&self, project: &Id) -> DomainResult<Vec<Interview>> {
+        Ok(self
+            .interviews
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|interview| &interview.project_id == project)
+            .cloned()
+            .collect())
+    }
+}
+
 impl KnowledgeStore for Memory {
     fn put(&self, knowledge: &Knowledge) -> DomainResult<()> {
         let mut notes = self.knowledge.lock().unwrap();
@@ -320,6 +365,7 @@ fn folio() -> Folio {
     let plans: Arc<dyn PlanStore> = memory.clone();
     let entries: Arc<dyn EntryStore> = memory.clone();
     let decisions: Arc<dyn DecisionStore> = memory.clone();
+    let interviews: Arc<dyn InterviewStore> = memory.clone();
     let knowledge: Arc<dyn KnowledgeStore> = memory.clone();
     let workspace: Arc<dyn WorkspaceStore> = memory;
     Folio::new(
@@ -328,6 +374,7 @@ fn folio() -> Folio {
         plans,
         entries,
         decisions,
+        interviews,
         knowledge,
         workspace,
         Arc::new(FixedClock(now())),
@@ -647,4 +694,65 @@ fn records_and_supersedes_decisions() {
         superseded.superseded_by.as_ref().unwrap().as_str(),
         second.id.as_str()
     );
+}
+
+#[test]
+fn runs_an_interview() {
+    let folio = folio();
+    let project = project(&folio);
+    let interview = folio
+        .create_interview(
+            project.slug.as_str(),
+            NewInterview {
+                topic: "Storage approach".to_string(),
+                issue: None,
+                terms: Vec::new(),
+                created_by: "tester".to_string(),
+            },
+        )
+        .unwrap();
+    assert_eq!(interview.status, InterviewStatus::Active);
+    let interview = folio
+        .add_question(
+            project.slug.as_str(),
+            interview.slug.as_str(),
+            NewQuestion {
+                title: "Where does state live?".to_string(),
+                body: "Pick a source of truth.".to_string(),
+                options: vec![
+                    InterviewOption::create("md", "Markdown").unwrap(),
+                    InterviewOption::create("db", "Database").unwrap(),
+                ],
+                deps: Vec::new(),
+                round: None,
+            },
+        )
+        .unwrap();
+    assert_eq!(interview.questions[0].id, "q1");
+    assert_eq!(interview.questions[0].status, QuestionStatus::Open);
+    let interview = folio
+        .answer_question(
+            project.slug.as_str(),
+            interview.slug.as_str(),
+            "q1",
+            NewAnswer {
+                option: Some("md".to_string()),
+                text: None,
+            },
+        )
+        .unwrap();
+    assert_eq!(interview.questions[0].status, QuestionStatus::Answered);
+    let interview = folio
+        .complete_interview(project.slug.as_str(), interview.slug.as_str())
+        .unwrap();
+    assert_eq!(interview.status, InterviewStatus::Completed);
+    let listed = folio
+        .list_interviews(
+            project.slug.as_str(),
+            &InterviewFilter {
+                status: Some(InterviewStatus::Completed),
+            },
+        )
+        .unwrap();
+    assert_eq!(listed.len(), 1);
 }

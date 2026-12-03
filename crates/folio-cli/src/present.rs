@@ -3,7 +3,11 @@ use std::collections::BTreeMap;
 use chrono::{DateTime, Utc};
 use folio_application::Resume;
 use folio_application::ports::{SyncReport, SyncStatus, WorkspaceInfo};
-use folio_domain::{Decision, DecisionOption, Entry, Knowledge, Plan, Project, SearchHit, Ticket};
+use folio_domain::{
+    Decision, DecisionOption, Entry, Interview, InterviewAnswer, InterviewMessage, InterviewOption,
+    InterviewQuestion, InterviewRecommendation, InterviewTerm, Knowledge, Plan, Project, SearchHit,
+    Ticket,
+};
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -242,6 +246,7 @@ impl From<&SearchHit> for SearchHitView {
 pub struct ResumeView {
     pub ticket: TicketView,
     pub decisions: Vec<DecisionView>,
+    pub interviews: Vec<InterviewView>,
     pub handoff: Option<EntryView>,
     pub logs: Vec<EntryView>,
     pub open_children: Vec<TicketView>,
@@ -254,6 +259,7 @@ impl From<&Resume> for ResumeView {
         Self {
             ticket: TicketView::from(&resume.ticket),
             decisions: resume.decisions.iter().map(DecisionView::from).collect(),
+            interviews: resume.interviews.iter().map(InterviewView::from).collect(),
             handoff: resume.handoff.as_ref().map(EntryView::from),
             logs: resume.logs.iter().map(EntryView::from).collect(),
             open_children: resume.open_children.iter().map(TicketView::from).collect(),
@@ -339,6 +345,7 @@ pub struct MigrationView {
     pub plans: usize,
     pub entries: usize,
     pub decisions: usize,
+    pub interviews: usize,
     pub knowledge: usize,
     pub skipped: BTreeMap<String, usize>,
 }
@@ -426,6 +433,172 @@ impl From<&Decision> for DecisionView {
             created_by: decision.created_by.clone(),
             created_at: decision.created_at,
             updated_at: decision.updated_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct InterviewTermView {
+    pub term: String,
+    pub definition: String,
+    pub avoid: Vec<String>,
+}
+
+impl From<&InterviewTerm> for InterviewTermView {
+    fn from(term: &InterviewTerm) -> Self {
+        Self {
+            term: term.term.clone(),
+            definition: term.definition.clone(),
+            avoid: term.avoid.clone(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct InterviewOptionView {
+    pub key: String,
+    pub text: String,
+}
+
+impl From<&InterviewOption> for InterviewOptionView {
+    fn from(option: &InterviewOption) -> Self {
+        Self {
+            key: option.key.clone(),
+            text: option.text.clone(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct InterviewRecommendationView {
+    pub option: String,
+    pub why: String,
+}
+
+impl From<&InterviewRecommendation> for InterviewRecommendationView {
+    fn from(recommendation: &InterviewRecommendation) -> Self {
+        Self {
+            option: recommendation.option.clone(),
+            why: recommendation.why.clone(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct InterviewAnswerView {
+    pub kind: String,
+    pub option: Option<String>,
+    pub text: Option<String>,
+}
+
+impl From<&InterviewAnswer> for InterviewAnswerView {
+    fn from(answer: &InterviewAnswer) -> Self {
+        Self {
+            kind: answer.kind.as_str().to_string(),
+            option: answer.option.clone(),
+            text: answer.text.clone(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct InterviewMessageView {
+    pub role: String,
+    pub body: String,
+    pub at: DateTime<Utc>,
+}
+
+impl From<&InterviewMessage> for InterviewMessageView {
+    fn from(message: &InterviewMessage) -> Self {
+        Self {
+            role: message.role.clone(),
+            body: message.body.clone(),
+            at: message.at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct InterviewQuestionView {
+    pub id: String,
+    pub round: u32,
+    pub deps: Vec<String>,
+    pub title: String,
+    pub body: String,
+    pub options: Vec<InterviewOptionView>,
+    pub recommendation: Option<InterviewRecommendationView>,
+    pub status: String,
+    pub answer: Option<InterviewAnswerView>,
+    pub thread: Vec<InterviewMessageView>,
+}
+
+impl From<&InterviewQuestion> for InterviewQuestionView {
+    fn from(question: &InterviewQuestion) -> Self {
+        Self {
+            id: question.id.clone(),
+            round: question.round,
+            deps: question.deps.clone(),
+            title: question.title.clone(),
+            body: question.body.clone(),
+            options: question
+                .options
+                .iter()
+                .map(InterviewOptionView::from)
+                .collect(),
+            recommendation: question
+                .recommendation
+                .as_ref()
+                .map(InterviewRecommendationView::from),
+            status: question.status.as_str().to_string(),
+            answer: question.answer.as_ref().map(InterviewAnswerView::from),
+            thread: question
+                .thread
+                .iter()
+                .map(InterviewMessageView::from)
+                .collect(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct InterviewView {
+    pub id: String,
+    pub project_id: String,
+    pub slug: String,
+    pub topic: String,
+    pub status: String,
+    pub issue_id: Option<String>,
+    pub terms: Vec<InterviewTermView>,
+    pub questions: Vec<InterviewQuestionView>,
+    pub created_by: String,
+    pub finished_at: Option<DateTime<Utc>>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+impl From<&Interview> for InterviewView {
+    fn from(interview: &Interview) -> Self {
+        Self {
+            id: interview.id.to_string(),
+            project_id: interview.project_id.to_string(),
+            slug: interview.slug.to_string(),
+            topic: interview.topic.clone(),
+            status: interview.status.as_str().to_string(),
+            issue_id: interview.issue_id.as_ref().map(ToString::to_string),
+            terms: interview
+                .terms
+                .iter()
+                .map(InterviewTermView::from)
+                .collect(),
+            questions: interview
+                .questions
+                .iter()
+                .map(InterviewQuestionView::from)
+                .collect(),
+            created_by: interview.created_by.clone(),
+            finished_at: interview.finished_at,
+            created_at: interview.created_at,
+            updated_at: interview.updated_at,
         }
     }
 }

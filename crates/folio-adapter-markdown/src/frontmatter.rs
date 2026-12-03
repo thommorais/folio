@@ -2,8 +2,10 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
 use folio_domain::{
-    Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError, DomainResult, Entry,
-    EntryKind, Id, Knowledge, Plan, PlanStatus, Priority, Project, Size, Slug, Status, Ticket,
+    AnswerKind, Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError,
+    DomainResult, Entry, EntryKind, Id, Interview, InterviewAnswer, InterviewMessage,
+    InterviewOption, InterviewQuestion, InterviewRecommendation, InterviewStatus, InterviewTerm,
+    Knowledge, Plan, PlanStatus, Priority, Project, QuestionStatus, Size, Slug, Status, Ticket,
     Wayfinder,
 };
 use serde::{Deserialize, Serialize};
@@ -64,6 +66,12 @@ pub struct Frontmatter {
     pub superseded_by: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decided_at: Option<DateTime<Utc>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub terms: Vec<InterviewTermFile>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub questions: Vec<InterviewQuestionFile>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finished_at: Option<DateTime<Utc>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -136,6 +144,73 @@ fn is_zero(value: &u32) -> bool {
     *value == 0
 }
 
+fn one() -> u32 {
+    1
+}
+
+fn open_question() -> String {
+    "open".to_string()
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct InterviewTermFile {
+    pub term: String,
+    pub definition: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub avoid: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct InterviewOptionFile {
+    pub key: String,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct InterviewRecommendationFile {
+    pub option: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub why: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct InterviewAnswerFile {
+    pub kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub option: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct InterviewMessageFile {
+    pub role: String,
+    pub body: String,
+    pub at: DateTime<Utc>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct InterviewQuestionFile {
+    pub id: String,
+    #[serde(default = "one")]
+    pub round: u32,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub deps: Vec<String>,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub body: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<InterviewOptionFile>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recommendation: Option<InterviewRecommendationFile>,
+    #[serde(default = "open_question")]
+    pub status: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer: Option<InterviewAnswerFile>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub thread: Vec<InterviewMessageFile>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct DecisionOptionFile {
     pub key: String,
@@ -176,6 +251,9 @@ impl Frontmatter {
             supersedes: None,
             superseded_by: None,
             decided_at: None,
+            terms: Vec::new(),
+            questions: Vec::new(),
+            finished_at: None,
             parent: None,
             plan: None,
             ticket: None,
@@ -424,6 +502,73 @@ impl Frontmatter {
             updated_at: decision.updated_at,
             ..Self::blank()
         }
+    }
+
+    pub fn interview(interview: &Interview) -> Self {
+        Self {
+            schema: SCHEMA_VERSION,
+            id: interview.id.to_string(),
+            kind: "interview".to_string(),
+            project: Some(interview.project_id.to_string()),
+            slug: Some(interview.slug.to_string()),
+            title: interview.topic.clone(),
+            status: Some(interview.status.as_str().to_string()),
+            issue: interview.issue_id.as_ref().map(ToString::to_string),
+            terms: interview
+                .terms
+                .iter()
+                .map(InterviewTermFile::from)
+                .collect(),
+            questions: interview
+                .questions
+                .iter()
+                .map(InterviewQuestionFile::from)
+                .collect(),
+            created_by: interview.created_by.clone(),
+            finished_at: interview.finished_at,
+            created_at: interview.created_at,
+            updated_at: interview.updated_at,
+            ..Self::blank()
+        }
+    }
+
+    pub fn into_interview(self) -> DomainResult<Interview> {
+        let id = Id::parse(&self.id)?;
+        let project_id = required_id(self.project.as_deref(), "project")?;
+        let slug = self.slug_slug()?;
+        let status = match self.status.as_deref() {
+            Some(value) => InterviewStatus::parse(value)?,
+            None => InterviewStatus::Active,
+        };
+        let issue_id = match self.issue.as_deref() {
+            Some(value) => Some(Id::parse(value)?),
+            None => None,
+        };
+        let terms = self
+            .terms
+            .into_iter()
+            .map(|term| InterviewTerm::create(term.term, term.definition, term.avoid))
+            .collect::<DomainResult<Vec<_>>>()?;
+        let questions = self
+            .questions
+            .into_iter()
+            .map(interview_question_from_file)
+            .collect::<DomainResult<Vec<_>>>()?;
+        let mut interview = Interview::create(
+            id,
+            project_id,
+            slug,
+            self.title,
+            issue_id,
+            self.created_by,
+            self.created_at,
+        )?;
+        interview.status = status;
+        interview.terms = terms;
+        interview.questions = questions;
+        interview.finished_at = self.finished_at;
+        interview.updated_at = self.updated_at;
+        Ok(interview)
     }
 
     pub fn into_project(self) -> DomainResult<Project> {
@@ -704,4 +849,117 @@ impl From<&DecisionOption> for DecisionOptionFile {
             cons: option.cons.clone(),
         }
     }
+}
+
+impl From<&InterviewTerm> for InterviewTermFile {
+    fn from(term: &InterviewTerm) -> Self {
+        Self {
+            term: term.term.clone(),
+            definition: term.definition.clone(),
+            avoid: term.avoid.clone(),
+        }
+    }
+}
+
+impl From<&InterviewOption> for InterviewOptionFile {
+    fn from(option: &InterviewOption) -> Self {
+        Self {
+            key: option.key.clone(),
+            text: option.text.clone(),
+        }
+    }
+}
+
+impl From<&InterviewRecommendation> for InterviewRecommendationFile {
+    fn from(recommendation: &InterviewRecommendation) -> Self {
+        Self {
+            option: recommendation.option.clone(),
+            why: recommendation.why.clone(),
+        }
+    }
+}
+
+impl From<&InterviewAnswer> for InterviewAnswerFile {
+    fn from(answer: &InterviewAnswer) -> Self {
+        Self {
+            kind: answer.kind.as_str().to_string(),
+            option: answer.option.clone(),
+            text: answer.text.clone(),
+        }
+    }
+}
+
+impl From<&InterviewMessage> for InterviewMessageFile {
+    fn from(message: &InterviewMessage) -> Self {
+        Self {
+            role: message.role.clone(),
+            body: message.body.clone(),
+            at: message.at,
+        }
+    }
+}
+
+impl From<&InterviewQuestion> for InterviewQuestionFile {
+    fn from(question: &InterviewQuestion) -> Self {
+        Self {
+            id: question.id.clone(),
+            round: question.round,
+            deps: question.deps.clone(),
+            title: question.title.clone(),
+            body: question.body.clone(),
+            options: question
+                .options
+                .iter()
+                .map(InterviewOptionFile::from)
+                .collect(),
+            recommendation: question
+                .recommendation
+                .as_ref()
+                .map(InterviewRecommendationFile::from),
+            status: question.status.as_str().to_string(),
+            answer: question.answer.as_ref().map(InterviewAnswerFile::from),
+            thread: question
+                .thread
+                .iter()
+                .map(InterviewMessageFile::from)
+                .collect(),
+        }
+    }
+}
+
+fn interview_question_from_file(file: InterviewQuestionFile) -> DomainResult<InterviewQuestion> {
+    let options = file
+        .options
+        .into_iter()
+        .map(|option| InterviewOption::create(option.key, option.text))
+        .collect::<DomainResult<Vec<_>>>()?;
+    let mut question = InterviewQuestion::create(
+        file.id, file.round, file.deps, file.title, file.body, options,
+    )?;
+    question.recommendation = file
+        .recommendation
+        .map(|recommendation| InterviewRecommendation {
+            option: recommendation.option,
+            why: recommendation.why,
+        });
+    question.status = QuestionStatus::parse(&file.status)?;
+    question.answer = match file.answer {
+        Some(answer) => Some(InterviewAnswer {
+            kind: AnswerKind::parse(&answer.kind)?,
+            option: answer.option,
+            text: answer.text,
+        }),
+        None => None,
+    };
+    question.thread = file
+        .thread
+        .into_iter()
+        .map(|message| InterviewMessage {
+            role: message.role,
+            body: message.body,
+            at: message.at,
+        })
+        .collect();
+    question.validate()?;
+    Ok(question)
 }

@@ -3,8 +3,10 @@ use std::path::PathBuf;
 
 use chrono::{DateTime, Utc};
 use folio_domain::{
-    Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError, DomainResult, Entry,
-    EntryKind, Id, Knowledge, Plan, PlanStatus, Priority, Project, Size, Slug, Status, Ticket,
+    AnswerKind, Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError,
+    DomainResult, Entry, EntryKind, Id, Interview, InterviewAnswer, InterviewMessage,
+    InterviewOption, InterviewQuestion, InterviewRecommendation, InterviewStatus, InterviewTerm,
+    Knowledge, Plan, PlanStatus, Priority, Project, QuestionStatus, Size, Slug, Status, Ticket,
     Wayfinder,
 };
 use rusqlite::{Connection, OpenFlags};
@@ -168,6 +170,96 @@ struct LegacyDecisionOption {
     cons: Vec<String>,
 }
 
+struct RawInterview {
+    id: String,
+    project: String,
+    issue: Option<String>,
+    topic: String,
+    state: Option<String>,
+    finished_at: Option<String>,
+    created_by: Option<String>,
+    created: Option<String>,
+    updated: Option<String>,
+}
+
+#[derive(Default, Deserialize)]
+struct LegacyInterviewState {
+    #[serde(default)]
+    terms: Vec<LegacyInterviewTerm>,
+    #[serde(default)]
+    questions: Vec<LegacyInterviewQuestion>,
+}
+
+#[derive(Deserialize)]
+struct LegacyInterviewTerm {
+    #[serde(default)]
+    term: String,
+    #[serde(default)]
+    def: String,
+    #[serde(default)]
+    avoid: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct LegacyInterviewQuestion {
+    #[serde(default)]
+    id: String,
+    #[serde(default = "one")]
+    round: u32,
+    #[serde(default)]
+    deps: Vec<String>,
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    body: String,
+    #[serde(default)]
+    options: Vec<LegacyInterviewOption>,
+    #[serde(default)]
+    rec: Option<LegacyInterviewRecommendation>,
+    #[serde(default)]
+    status: String,
+    #[serde(default)]
+    answer: Option<LegacyInterviewAnswer>,
+    #[serde(default)]
+    thread: Vec<LegacyInterviewMessage>,
+}
+
+#[derive(Deserialize)]
+struct LegacyInterviewOption {
+    #[serde(default)]
+    k: String,
+    #[serde(default)]
+    text: String,
+}
+
+#[derive(Deserialize)]
+struct LegacyInterviewRecommendation {
+    #[serde(default)]
+    option: String,
+    #[serde(default)]
+    why: String,
+}
+
+#[derive(Deserialize)]
+struct LegacyInterviewAnswer {
+    #[serde(default)]
+    kind: String,
+    #[serde(default)]
+    option: Option<String>,
+    #[serde(default)]
+    text: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct LegacyInterviewMessage {
+    #[serde(default)]
+    role: String,
+    #[serde(default)]
+    body: String,
+    #[serde(default)]
+    at: Option<String>,
+}
+
 struct RawKnowledge {
     id: String,
     project: Option<String>,
@@ -211,14 +303,15 @@ fn read_snapshot(connection: &Connection) -> DomainResult<MigrationSnapshot> {
     let plans = read_plans(connection, &users, &project_ids, &mut skipped)?;
     let entries = read_entries(connection, &users, &entry_tags, &project_ids, &mut skipped)?;
     let decisions = read_decisions(connection, &users, &project_ids, &mut skipped)?;
+    let interviews = read_interviews(connection, &users, &project_ids, &mut skipped)?;
     let knowledge = read_knowledge(connection, &users, &mut skipped)?;
 
     for (name, table) in [
-        ("interviews", "journ_interviews"),
         ("feedback_threads", "journ_feedback_threads"),
         ("feedback_docs", "journ_feedback_docs"),
         ("shares", "journ_shares"),
         ("decision_versions", "journ_decision_versions"),
+        ("interview_events", "journ_interview_events"),
     ] {
         let count = count_rows(connection, table)?;
         if count > 0 {
@@ -232,6 +325,7 @@ fn read_snapshot(connection: &Connection) -> DomainResult<MigrationSnapshot> {
         plans,
         entries,
         decisions,
+        interviews,
         knowledge,
         skipped: skipped.counts,
     })
@@ -770,6 +864,168 @@ fn legacy_content(content: LegacyDecisionContent) -> DomainResult<DecisionConten
         content.negative,
         content.links,
     )
+}
+
+fn read_interviews(
+    connection: &Connection,
+    users: &HashMap<String, String>,
+    project_ids: &HashSet<String>,
+    skipped: &mut Skipped,
+) -> DomainResult<Vec<Interview>> {
+    let mut statement = connection
+        .prepare(
+            "select id, project, issue, topic, state, finished_at, created_by, created, updated
+             from journ_interviews order by created",
+        )
+        .map_err(db_error)?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok(RawInterview {
+                id: row.get("id")?,
+                project: row.get("project")?,
+                issue: row.get("issue")?,
+                topic: row.get("topic")?,
+                state: row.get("state")?,
+                finished_at: row.get("finished_at")?,
+                created_by: row.get("created_by")?,
+                created: row.get("created")?,
+                updated: row.get("updated")?,
+            })
+        })
+        .map_err(db_error)?;
+    let raw = rows.collect::<Result<Vec<_>, _>>().map_err(db_error)?;
+    let mut used: HashMap<String, HashSet<String>> = HashMap::new();
+    let mut interviews = Vec::new();
+    for interview in raw {
+        if !project_ids.contains(&interview.project) {
+            skipped.inc("orphan_interview");
+            continue;
+        }
+        let state = interview
+            .state
+            .as_deref()
+            .and_then(|value| serde_json::from_str::<LegacyInterviewState>(value).ok())
+            .unwrap_or_default();
+        let base = match Slug::from_title(&interview.topic) {
+            Ok(slug) => slug,
+            Err(_) => {
+                skipped.inc("invalid_interview_slug");
+                continue;
+            }
+        };
+        let used_slugs = used.entry(interview.project.clone()).or_default();
+        let Some(slug) = unique_slug(base.as_str(), used_slugs) else {
+            skipped.inc("invalid_interview_slug");
+            continue;
+        };
+        let terms = state
+            .terms
+            .into_iter()
+            .filter_map(|term| {
+                InterviewTerm::create(term.term, term.def, term.avoid)
+                    .map_err(|_| skipped.inc("invalid_interview_term"))
+                    .ok()
+            })
+            .collect::<Vec<_>>();
+        let questions = state
+            .questions
+            .into_iter()
+            .filter_map(|question| match legacy_question(question) {
+                Ok(question) => Some(question),
+                Err(_) => {
+                    skipped.inc("invalid_interview_question");
+                    None
+                }
+            })
+            .collect::<Vec<_>>();
+        let finished_at = optional_time(interview.finished_at);
+        let mut record = Interview::create(
+            Id::new(interview.id),
+            Id::new(interview.project),
+            slug,
+            interview.topic,
+            non_empty_id(interview.issue.as_deref())?,
+            users
+                .get(interview.created_by.as_deref().unwrap_or_default())
+                .cloned()
+                .or(interview.created_by)
+                .unwrap_or_default(),
+            time_or_now(interview.created),
+        )
+        .map_err(|_| {
+            skipped.inc("invalid_interview");
+            DomainError::Storage("invalid interview".to_string())
+        })?;
+        record.terms = terms;
+        record.questions = questions;
+        record.status = if finished_at.is_some() {
+            InterviewStatus::Completed
+        } else {
+            InterviewStatus::Active
+        };
+        record.finished_at = finished_at;
+        record.updated_at = time_or_now(interview.updated);
+        interviews.push(record);
+    }
+    Ok(interviews)
+}
+
+fn legacy_question(question: LegacyInterviewQuestion) -> DomainResult<InterviewQuestion> {
+    let options = question
+        .options
+        .into_iter()
+        .map(|option| InterviewOption::create(option.k, option.text))
+        .collect::<DomainResult<Vec<_>>>()?;
+    let mut record = InterviewQuestion::create(
+        question.id,
+        question.round,
+        question.deps,
+        question.title,
+        question.body,
+        options,
+    )?;
+    record.recommendation = question.rec.map(|recommendation| InterviewRecommendation {
+        option: recommendation.option,
+        why: recommendation.why,
+    });
+    record.status = match QuestionStatus::parse(&question.status) {
+        Ok(status) => status,
+        Err(_) => {
+            if question.answer.is_some() {
+                QuestionStatus::Answered
+            } else {
+                QuestionStatus::Open
+            }
+        }
+    };
+    record.answer = match question.answer {
+        Some(answer) => Some(InterviewAnswer {
+            kind: AnswerKind::parse(&answer.kind).unwrap_or(AnswerKind::Option),
+            option: answer.option,
+            text: answer.text,
+        }),
+        None => None,
+    };
+    record.thread = question
+        .thread
+        .into_iter()
+        .filter_map(|message| {
+            message.at.and_then(|at| {
+                DateTime::parse_from_rfc3339(&at)
+                    .ok()
+                    .map(|at| InterviewMessage {
+                        role: message.role,
+                        body: message.body,
+                        at: at.with_timezone(&Utc),
+                    })
+            })
+        })
+        .collect();
+    Ok(record)
+}
+
+fn one() -> u32 {
+    1
 }
 
 fn read_knowledge(

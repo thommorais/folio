@@ -1,4 +1,6 @@
-use folio_domain::{Decision, DomainResult, Entry, EntryKind, Plan, Ticket};
+use folio_domain::{
+    Decision, DomainResult, Entry, EntryKind, Interview, InterviewStatus, Plan, Ticket,
+};
 
 use crate::Folio;
 
@@ -11,6 +13,7 @@ pub struct Resume {
     pub plans: Vec<Plan>,
     pub docs: Vec<Entry>,
     pub decisions: Vec<Decision>,
+    pub interviews: Vec<Interview>,
 }
 
 impl Folio {
@@ -58,6 +61,16 @@ impl Folio {
                         || decision.issue_id.as_ref() == Some(&ticket.id))
             })
             .collect();
+        let interviews = self
+            .interviews
+            .list(&project.id)?
+            .into_iter()
+            .filter(|interview| {
+                interview.status == InterviewStatus::Active
+                    && (interview.issue_id.is_none()
+                        || interview.issue_id.as_ref() == Some(&ticket.id))
+            })
+            .collect();
         let open_children = self
             .tickets
             .list(&project.id)?
@@ -74,6 +87,7 @@ impl Folio {
             plans,
             docs,
             decisions,
+            interviews,
         })
     }
 }
