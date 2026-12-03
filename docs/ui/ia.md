@@ -70,4 +70,21 @@ Breakpoints: 4 zones at 1440 and up. From 1024 to 1439 the rail becomes an overl
 | Command palette | `Command Palette 1440` |
 | Shortcut sheet | `Shortcut Sheet 1440` |
 
-Feedback and Interview show layout with field labels only: the seed has no feedback items and no interview records. The `n` key for editing the status note is a proposal; the brief's keymap does not list it.
+| Laptop | `Tickets Workspace 1024` |
+| Phone, read and answer | `Mobile Doc 390`, `Mobile Interview 390` |
+| Journal list, entry | `Journal 1440`, `Journal Entry 1440` |
+| Log permalink | `Log Permalink 1440` |
+| Checks list and run (desktop) | `Checks Run 1440 (desktop)` |
+| Search | `Search 1440` |
+| Create composer | `Composer Sheet 1440` |
+| Login | `Login 1440` |
+| Public share | `Share Page 1440` |
+| Ticket Children tab | `Ticket Children Tab 1440` |
+| Doc read view | `Doc Page Reading 1440` |
+| Full-page ticket, viewer role | `Ticket Full Page · Viewer 1440` |
+
+Page `Page States`, frame `States Matrix`: every page × Empty, Loading, Error and one page-specific variant. The rows are Home, Inbox, My work, Overview, Tickets, Plans, Docs, Activity, Journal, Decisions, Feedback, Knowledge, Checks, Search and Settings, followed by two rows for missing records and a row for live updates and write feedback. Each cell is an instance of the `Page Cell` component.
+
+Not drawn: client and domain index pages (rarely seen; the domain switcher replaces them), Recent as its own page (it lives in the palette's empty state), and the inline property popovers.
+
+Feedback, Interview and Checks show layout with field labels only: the seed has no feedback items, no interview records, and verify runs never come from the seed. The `n` key for editing the status note is a proposal; the brief's keymap does not list it.
