@@ -778,3 +778,76 @@ fn runs_an_interview() {
         .unwrap();
     assert_eq!(listed.len(), 1);
 }
+
+#[test]
+fn searches_decisions_and_interviews() {
+    let folio = folio();
+    let project = project(&folio);
+    let content = DecisionContent::create(
+        "Portable storage",
+        "The portable choice",
+        vec![],
+        vec![],
+        "",
+        "",
+        "",
+        vec![],
+        vec![],
+        vec![],
+    )
+    .unwrap();
+    folio
+        .create_decision(
+            project.slug.as_str(),
+            NewDecision {
+                content,
+                issue: None,
+                interview_id: None,
+                question_id: String::new(),
+                supersedes: None,
+                created_by: "tester".to_string(),
+                slug: None,
+            },
+        )
+        .unwrap();
+    let interview = folio
+        .create_interview(
+            project.slug.as_str(),
+            NewInterview {
+                topic: "Portable interview".to_string(),
+                issue: None,
+                terms: Vec::new(),
+                created_by: "tester".to_string(),
+            },
+        )
+        .unwrap();
+    folio
+        .add_question(
+            project.slug.as_str(),
+            interview.slug.as_str(),
+            NewQuestion {
+                title: "Portable question".to_string(),
+                body: "Keep the files portable.".to_string(),
+                options: Vec::new(),
+                deps: Vec::new(),
+                round: None,
+            },
+        )
+        .unwrap();
+    let hits = folio
+        .search(&SearchQuery {
+            text: "portable".to_string(),
+            project: Some(project.slug.to_string()),
+            kind: None,
+        })
+        .unwrap();
+    assert_eq!(hits.len(), 2);
+    assert!(
+        hits.iter()
+            .any(|hit| hit.kind == folio_domain::SearchKind::Decision)
+    );
+    assert!(
+        hits.iter()
+            .any(|hit| hit.kind == folio_domain::SearchKind::Interview)
+    );
+}

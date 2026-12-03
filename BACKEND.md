@@ -133,7 +133,8 @@ folio migrate pocketbase --db PATH [--dry-run] [--force]
 ```
 
 `--root` selects the workspace and defaults to walking up from the current
-directory to the nearest `folio.toml`. `-` reads a body from stdin.
+directory to the nearest `folio.toml`. `-` reads a body from stdin. Search
+covers tickets, plans, entries, decisions, interviews and knowledge.
 
 ## JSON output
 

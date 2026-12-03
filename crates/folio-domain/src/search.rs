@@ -4,6 +4,8 @@ use crate::{EntryKind, Id};
 pub enum SearchKind {
     Ticket,
     Plan,
+    Decision,
+    Interview,
     Journal,
     Doc,
     Log,
@@ -17,6 +19,8 @@ impl SearchKind {
         match self {
             SearchKind::Ticket => "ticket",
             SearchKind::Plan => "plan",
+            SearchKind::Decision => "decision",
+            SearchKind::Interview => "interview",
             SearchKind::Journal => "journal",
             SearchKind::Doc => "doc",
             SearchKind::Log => "log",

@@ -1,4 +1,4 @@
-use folio_domain::{DomainResult, SearchHit, SearchKind};
+use folio_domain::{Decision, DomainResult, Interview, SearchHit, SearchKind};
 
 use crate::{Folio, SearchQuery};
 
@@ -46,6 +46,38 @@ impl Folio {
                     });
                 }
             }
+            for decision in self.decisions.list(&project.id)? {
+                if !matches!(query.kind, Some(SearchKind::Decision) | None) {
+                    continue;
+                }
+                let text = decision_text(&decision);
+                if contains(&text, &needle) {
+                    hits.push(SearchHit {
+                        kind: SearchKind::Decision,
+                        id: decision.id.clone(),
+                        project_slug: Some(project.slug.to_string()),
+                        slug: Some(decision.slug.to_string()),
+                        title: decision.content.title.clone(),
+                        snippet: snippet(&text, &needle),
+                    });
+                }
+            }
+            for interview in self.interviews.list(&project.id)? {
+                if !matches!(query.kind, Some(SearchKind::Interview) | None) {
+                    continue;
+                }
+                let text = interview_text(&interview);
+                if contains(&text, &needle) {
+                    hits.push(SearchHit {
+                        kind: SearchKind::Interview,
+                        id: interview.id.clone(),
+                        project_slug: Some(project.slug.to_string()),
+                        slug: Some(interview.slug.to_string()),
+                        title: interview.topic.clone(),
+                        snippet: snippet(&text, &needle),
+                    });
+                }
+            }
             for entry in self.entries.list(&project.id)? {
                 let kind = SearchKind::from_entry(entry.kind);
                 if matches!(query.kind, Some(selected) if selected != kind) {
@@ -89,6 +121,60 @@ impl Folio {
         });
         Ok(hits)
     }
+}
+
+fn decision_text(decision: &Decision) -> String {
+    let content = &decision.content;
+    let mut parts = vec![
+        content.title.clone(),
+        content.context.clone(),
+        content.chosen.clone(),
+        content.outcome.clone(),
+        content.why.clone(),
+    ];
+    parts.extend(content.drivers.iter().cloned());
+    parts.extend(content.positive.iter().cloned());
+    parts.extend(content.negative.iter().cloned());
+    parts.extend(content.links.iter().cloned());
+    for option in &content.options {
+        parts.push(option.key.clone());
+        parts.push(option.text.clone());
+        parts.extend(option.pros.iter().cloned());
+        parts.extend(option.cons.iter().cloned());
+    }
+    parts.join(" ")
+}
+
+fn interview_text(interview: &Interview) -> String {
+    let mut parts = vec![interview.topic.clone()];
+    for term in &interview.terms {
+        parts.push(term.term.clone());
+        parts.push(term.definition.clone());
+        parts.extend(term.avoid.iter().cloned());
+    }
+    for question in &interview.questions {
+        parts.push(question.title.clone());
+        parts.push(question.body.clone());
+        for option in &question.options {
+            parts.push(option.key.clone());
+            parts.push(option.text.clone());
+        }
+        if let Some(recommendation) = &question.recommendation {
+            parts.push(recommendation.why.clone());
+        }
+        if let Some(answer) = &question.answer {
+            if let Some(option) = &answer.option {
+                parts.push(option.clone());
+            }
+            if let Some(text) = &answer.text {
+                parts.push(text.clone());
+            }
+        }
+        for message in &question.thread {
+            parts.push(message.body.clone());
+        }
+    }
+    parts.join(" ")
 }
 
 fn contains(haystack: &str, needle: &str) -> bool {

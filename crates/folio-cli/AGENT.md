@@ -82,6 +82,8 @@ folio project list
 folio ticket list --project PROJECT --status open,in_progress
 ```
 
+Search covers tickets, plans, entries, decisions, interviews and knowledge.
+
 ## Sync
 
 The workspace is plain Markdown, so Git is optional transport.
