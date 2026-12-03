@@ -2034,6 +2034,180 @@
             },
             {
               "type": "frame",
+              "id": "cq8MX",
+              "name": "Brand Section",
+              "layout": "vertical",
+              "gap": 16,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "WnAB6",
+                  "name": "Brand Title",
+                  "fill": "$fg",
+                  "content": "Brand",
+                  "fontFamily": "$sans",
+                  "fontSize": 18,
+                  "fontWeight": "500"
+                },
+                {
+                  "type": "text",
+                  "id": "TlaFu",
+                  "name": "Brand Note",
+                  "fill": "$muted",
+                  "content": "Logo from icon.svg. Filled with $fg so it inverts in dark; the source colour #060E0B sits within a hair of $fg in light.",
+                  "fontFamily": "$sans",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "frame",
+                  "id": "x6kIg0",
+                  "name": "Brand Row",
+                  "gap": 40,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "J9RUdE",
+                      "name": "Logo",
+                      "reusable": true,
+                      "width": 24,
+                      "height": 24,
+                      "children": [
+                        {
+                          "type": "path",
+                          "id": "S3ybPk",
+                          "name": "Logo Mark",
+                          "geometry": "M26.875 76.094c18.125 13.594 27.656 30.469 30 43.906h6.563c1.093-6.719 4.062-14.062 9.062-22.031 10-15.781 30.156-31.25 47.5-34.844v-6.562c-8.594-1.876-17.031-5.783-25.156-11.563-16.564-11.719-28.75-29.219-31.406-45h-6.563c-1.562 8.281-5.156 16.25-10.781 24.375-11.094 16.094-28.438 27.969-46.094 32.188v6.562c8.906 1.875 17.969 6.25 26.875 12.969",
+                          "fillRule": "evenodd",
+                          "viewBox": [
+                            0,
+                            0,
+                            120,
+                            120
+                          ],
+                          "fill": "$fg",
+                          "width": "fill_container",
+                          "height": "fill_container"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "oxYFC",
+                      "name": "Logo Lockup",
+                      "reusable": true,
+                      "gap": 8,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "g1w7wb",
+                          "type": "ref",
+                          "ref": "J9RUdE",
+                          "name": "Lockup Mark",
+                          "width": 20,
+                          "height": 20
+                        },
+                        {
+                          "type": "text",
+                          "id": "x8ijTg",
+                          "name": "Lockup Word",
+                          "fill": "$fg",
+                          "content": "folio",
+                          "fontFamily": "$sans",
+                          "fontSize": 18,
+                          "fontWeight": "500"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "B6ZLuR",
+                      "type": "ref",
+                      "ref": "J9RUdE",
+                      "name": "Logo 64",
+                      "width": 64,
+                      "height": 64
+                    },
+                    {
+                      "type": "frame",
+                      "id": "c0K3nw",
+                      "name": "Lockup Dark",
+                      "theme": {
+                        "mode": "dark"
+                      },
+                      "fill": "$canvas",
+                      "padding": 16,
+                      "children": [
+                        {
+                          "id": "LtZ3n",
+                          "type": "ref",
+                          "ref": "oxYFC",
+                          "name": "Lockup On Dark"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "C83dQ6",
+                      "name": "App Icon",
+                      "reusable": true,
+                      "width": 128,
+                      "height": 128,
+                      "fill": "#FFFFFF",
+                      "cornerRadius": 28,
+                      "stroke": "#0000001A",
+                      "strokeWidth": 1,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "CPL90",
+                          "name": "Icon Mark Wrap",
+                          "width": 64,
+                          "height": 64,
+                          "layout": "none",
+                          "children": [
+                            {
+                              "type": "path",
+                              "id": "UqTM5",
+                              "x": 0,
+                              "y": 0,
+                              "name": "Icon Mark",
+                              "geometry": "M26.875 76.094c18.125 13.594 27.656 30.469 30 43.906h6.563c1.093-6.719 4.062-14.062 9.062-22.031 10-15.781 30.156-31.25 47.5-34.844v-6.562c-8.594-1.876-17.031-5.783-25.156-11.563-16.564-11.719-28.75-29.219-31.406-45h-6.563c-1.562 8.281-5.156 16.25-10.781 24.375-11.094 16.094-28.438 27.969-46.094 32.188v6.562c8.906 1.875 17.969 6.25 26.875 12.969",
+                              "fillRule": "evenodd",
+                              "viewBox": [
+                                0,
+                                0,
+                                120,
+                                120
+                              ],
+                              "fill": "#060E0B",
+                              "width": 64,
+                              "height": 64
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "yoDZi",
+                      "name": "Icon Note",
+                      "fill": "$faint",
+                      "textGrowth": "fixed-width",
+                      "width": 160,
+                      "content": "App Icon: dock and Finder. macOS rounds it; the UI stays square.",
+                      "fontFamily": "$sans",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
               "id": "Mk81M",
               "name": "Shell Section",
               "layout": "vertical",
@@ -2080,10 +2254,138 @@
                       "layout": "vertical",
                       "gap": 2,
                       "padding": [
+                        6,
+                        8,
                         12,
                         8
                       ],
                       "children": [
+                        {
+                          "type": "frame",
+                          "id": "GmFnH",
+                          "name": "Titlebar",
+                          "width": "fill_container",
+                          "height": 36,
+                          "gap": 2,
+                          "padding": [
+                            0,
+                            4,
+                            0,
+                            6
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "m0Swe",
+                              "name": "Traffic Lights",
+                              "gap": 8,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "ellipse",
+                                  "id": "ceDx9",
+                                  "name": "Close Light",
+                                  "fill": "#FF5F57",
+                                  "width": 12,
+                                  "height": 12,
+                                  "stroke": "#0000001F",
+                                  "strokeWidth": 0.5
+                                },
+                                {
+                                  "type": "ellipse",
+                                  "id": "HCau5",
+                                  "name": "Minimize Light",
+                                  "fill": "#FEBC2E",
+                                  "width": 12,
+                                  "height": 12,
+                                  "stroke": "#0000001F",
+                                  "strokeWidth": 0.5
+                                },
+                                {
+                                  "type": "ellipse",
+                                  "id": "KuieV",
+                                  "name": "Zoom Light",
+                                  "fill": "#28C840",
+                                  "width": 12,
+                                  "height": 12,
+                                  "stroke": "#0000001F",
+                                  "strokeWidth": 0.5
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "TpSdV",
+                              "name": "Drag Region",
+                              "width": "fill_container",
+                              "height": "fill_container"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "UIfkV",
+                              "name": "Toggle Sidebar",
+                              "width": 26,
+                              "height": 26,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "vLoYb",
+                                  "name": "Toggle Sidebar Icon",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "panel-left",
+                                  "library": "lucide",
+                                  "fill": "$muted"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "myhFl",
+                              "name": "Back",
+                              "width": 26,
+                              "height": 26,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "luCOa",
+                                  "name": "Back Icon",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "arrow-left",
+                                  "library": "lucide",
+                                  "fill": "$muted"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "mQKNI",
+                              "name": "Forward",
+                              "width": 26,
+                              "height": 26,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "o5nryg",
+                                  "name": "Forward Icon",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "arrow-right",
+                                  "library": "lucide",
+                                  "fill": "$muted"
+                                }
+                              ]
+                            }
+                          ]
+                        },
                         {
                           "type": "frame",
                           "id": "mjMDn",
@@ -3199,7 +3501,7 @@
                       "id": "Af2Pd",
                       "name": "Sidebar Rail",
                       "reusable": true,
-                      "width": 56,
+                      "width": 76,
                       "height": 900,
                       "fill": "$canvas",
                       "stroke": "$line",
@@ -3209,6 +3511,8 @@
                       "layout": "vertical",
                       "gap": 4,
                       "padding": [
+                        10,
+                        0,
                         12,
                         0
                       ],
@@ -3216,11 +3520,92 @@
                       "children": [
                         {
                           "type": "frame",
-                          "id": "Vv1yD",
-                          "name": "Rail Mark",
-                          "width": 24,
-                          "height": 24,
-                          "fill": "$fg"
+                          "id": "Pr6vE",
+                          "name": "Rail Traffic Lights",
+                          "gap": 8,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "ellipse",
+                              "id": "Y7xF2y",
+                              "name": "Close Light",
+                              "fill": "#FF5F57",
+                              "width": 12,
+                              "height": 12,
+                              "stroke": "#0000001F",
+                              "strokeWidth": 0.5
+                            },
+                            {
+                              "type": "ellipse",
+                              "id": "PBUpL",
+                              "name": "Minimize Light",
+                              "fill": "#FEBC2E",
+                              "width": 12,
+                              "height": 12,
+                              "stroke": "#0000001F",
+                              "strokeWidth": 0.5
+                            },
+                            {
+                              "type": "ellipse",
+                              "id": "ti0ZU",
+                              "name": "Zoom Light",
+                              "fill": "#28C840",
+                              "width": 12,
+                              "height": 12,
+                              "stroke": "#0000001F",
+                              "strokeWidth": 0.5
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "n4nBHW",
+                          "name": "Rail Nav",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "FcMIn",
+                              "name": "Rail Back",
+                              "width": 26,
+                              "height": 26,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "C4MyQS",
+                                  "name": "Rail Back Icon",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "arrow-left",
+                                  "library": "lucide",
+                                  "fill": "$muted"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "H7tKHL",
+                              "name": "Rail Forward",
+                              "width": 26,
+                              "height": 26,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "P9MnZU",
+                                  "name": "Rail Forward Icon",
+                                  "width": 15,
+                                  "height": 15,
+                                  "icon": "arrow-right",
+                                  "library": "lucide",
+                                  "fill": "$muted"
+                                }
+                              ]
+                            }
+                          ]
                         },
                         {
                           "type": "frame",
@@ -8190,7 +8575,7 @@
           "type": "frame",
           "id": "yz9L5",
           "x": 0,
-          "y": 0,
+          "y": 2420,
           "name": "Tickets Workspace 1440",
           "clip": true,
           "width": 1440,
@@ -10141,7 +10526,7 @@
         {
           "type": "frame",
           "id": "YiRHD",
-          "x": 1540,
+          "x": 3080,
           "y": 0,
           "name": "Inbox 1440",
           "clip": true,
@@ -10602,8 +10987,8 @@
         {
           "type": "frame",
           "id": "AwPJS",
-          "x": 3080,
-          "y": 0,
+          "x": 0,
+          "y": 1100,
           "name": "Project Overview 1440 (scroll)",
           "clip": true,
           "width": 1440,
@@ -11656,7 +12041,7 @@
           "type": "frame",
           "id": "ltp7m",
           "x": 0,
-          "y": 1100,
+          "y": 4620,
           "name": "Docs Index 1440",
           "clip": true,
           "width": 1440,
@@ -12139,8 +12524,8 @@
         {
           "type": "frame",
           "id": "j8n1Pi",
-          "x": 1540,
-          "y": 1100,
+          "x": 3080,
+          "y": 4620,
           "name": "Doc Page Editing 1440",
           "clip": true,
           "width": 1440,
@@ -12833,8 +13218,8 @@
         {
           "type": "frame",
           "id": "CvtlS",
-          "x": 3080,
-          "y": 1220,
+          "x": 1540,
+          "y": 1100,
           "name": "Activity Feed 1440",
           "clip": true,
           "width": 1440,
@@ -13478,8 +13863,8 @@
         {
           "type": "frame",
           "id": "hEgYK",
-          "x": 0,
-          "y": 2100,
+          "x": 3080,
+          "y": 2420,
           "name": "Tickets Board 1440",
           "clip": true,
           "width": 1440,
@@ -14669,8 +15054,8 @@
         {
           "type": "frame",
           "id": "rEUCG",
-          "x": 1540,
-          "y": 2100,
+          "x": 4620,
+          "y": 2420,
           "name": "Tickets Map 1440",
           "clip": true,
           "width": 1440,
@@ -15500,8 +15885,8 @@
         {
           "type": "frame",
           "id": "qrb8J",
-          "x": 3080,
-          "y": 2220,
+          "x": 4620,
+          "y": 4620,
           "name": "Plans 1440",
           "clip": true,
           "width": 1440,
@@ -16242,7 +16627,7 @@
           "type": "frame",
           "id": "pAjJP",
           "x": 0,
-          "y": 3120,
+          "y": 5720,
           "name": "Decisions 1440",
           "clip": true,
           "width": 1440,
@@ -16935,7 +17320,7 @@
           "type": "frame",
           "id": "bVS2t",
           "x": 1540,
-          "y": 3220,
+          "y": 5720,
           "name": "Knowledge 1440",
           "clip": true,
           "width": 1440,
@@ -17467,1385 +17852,9 @@
         },
         {
           "type": "frame",
-          "id": "jt4wc",
-          "x": 0,
-          "y": 4320,
-          "name": "Mobile Inbox 390",
-          "clip": true,
-          "width": 390,
-          "height": 844,
-          "fill": "$canvas",
-          "layout": "vertical",
-          "children": [
-            {
-              "type": "frame",
-              "id": "u6W4qB",
-              "name": "Top Bar",
-              "width": "fill_container",
-              "height": 52,
-              "stroke": "$line",
-              "strokeWidth": {
-                "bottom": 1
-              },
-              "gap": 4,
-              "padding": [
-                0,
-                8
-              ],
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "text",
-                  "id": "MoZyB",
-                  "name": "Top Title",
-                  "fill": "$fg",
-                  "content": "Inbox",
-                  "fontFamily": "$sans",
-                  "fontSize": 17,
-                  "fontWeight": "500"
-                },
-                {
-                  "type": "frame",
-                  "id": "E4rGd",
-                  "name": "Top Grow",
-                  "width": "fill_container",
-                  "height": 1
-                },
-                {
-                  "id": "hlq8e",
-                  "type": "ref",
-                  "ref": "DYMbs",
-                  "name": "Top Action",
-                  "width": 44,
-                  "height": 44
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "id": "amwDs",
-              "name": "Body",
-              "clip": true,
-              "width": "fill_container",
-              "height": "fill_container",
-              "layout": "vertical",
-              "gap": 8,
-              "children": [
-                {
-                  "type": "frame",
-                  "id": "exJKw",
-                  "name": "Group Label",
-                  "width": "fill_container",
-                  "padding": [
-                    14,
-                    16,
-                    6,
-                    16
-                  ],
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "wUpwO",
-                      "name": "Group Text",
-                      "fill": "$muted",
-                      "content": "Scenarios",
-                      "fontFamily": "$sans",
-                      "fontSize": 12,
-                      "fontWeight": "normal"
-                    }
-                  ]
-                },
-                {
-                  "id": "G1SGF2",
-                  "type": "ref",
-                  "ref": "C5OeAY",
-                  "width": "fill_container",
-                  "height": 64,
-                  "name": "Handoff Item",
-                  "descendants": {
-                    "Z9DQjW": {
-                      "enabled": false
-                    },
-                    "mUl75": {
-                      "content": "Ticket with a handoff note"
-                    },
-                    "pJB06": {
-                      "content": "Next: fix the pagination test, then open the PR."
-                    },
-                    "H2kCS": {
-                      "content": "‹age›"
-                    }
-                  }
-                },
-                {
-                  "type": "frame",
-                  "id": "igC4L",
-                  "name": "Hint Wrap",
-                  "width": "fill_container",
-                  "padding": [
-                    4,
-                    16
-                  ],
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "MoUnT",
-                      "name": "Gesture Hint",
-                      "fill": "$faint",
-                      "textGrowth": "fixed-width",
-                      "width": "fill_container",
-                      "content": "Swipe left to mark read. Long-press for open ticket, mark read.",
-                      "fontFamily": "$sans",
-                      "fontSize": 11,
-                      "fontWeight": "normal"
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "id": "u3r5m",
-              "type": "ref",
-              "ref": "GiVNI",
-              "name": "Tab Bar",
-              "width": "fill_container",
-              "descendants": {
-                "MW6xz": {
-                  "fill": "$fg"
-                },
-                "AumGf": {
-                  "fill": "$fg"
-                }
-              }
-            }
-          ]
-        },
-        {
-          "type": "frame",
-          "id": "Xgle8",
-          "x": 470,
-          "y": 4320,
-          "name": "Mobile Tickets 390",
-          "clip": true,
-          "width": 390,
-          "height": 844,
-          "fill": "$canvas",
-          "layout": "vertical",
-          "children": [
-            {
-              "type": "frame",
-              "id": "mE1mZ",
-              "name": "Top Bar",
-              "width": "fill_container",
-              "height": 52,
-              "stroke": "$line",
-              "strokeWidth": {
-                "bottom": 1
-              },
-              "gap": 4,
-              "padding": [
-                0,
-                8
-              ],
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "text",
-                  "id": "lx8U7",
-                  "name": "Top Title",
-                  "fill": "$fg",
-                  "content": "Tickets",
-                  "fontFamily": "$sans",
-                  "fontSize": 17,
-                  "fontWeight": "500"
-                },
-                {
-                  "type": "frame",
-                  "id": "fLyjz",
-                  "name": "Top Grow",
-                  "width": "fill_container",
-                  "height": 1
-                },
-                {
-                  "id": "K70WXY",
-                  "type": "ref",
-                  "ref": "DYMbs",
-                  "name": "Top Action",
-                  "width": 44,
-                  "height": 44
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "id": "myYAM",
-              "name": "Body",
-              "clip": true,
-              "width": "fill_container",
-              "height": "fill_container",
-              "layout": "vertical",
-              "children": [
-                {
-                  "type": "frame",
-                  "id": "C3Z57",
-                  "name": "M Row Make the work legible",
-                  "width": "fill_container",
-                  "height": 48,
-                  "stroke": "$line",
-                  "strokeWidth": {
-                    "bottom": 1
-                  },
-                  "gap": 10,
-                  "padding": [
-                    0,
-                    12
-                  ],
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "frame",
-                      "id": "iw2TQ",
-                      "name": "Depth Chip",
-                      "width": 22,
-                      "height": 18,
-                      "justifyContent": "center",
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "YSKv8",
-                          "name": "Depth Text",
-                          "fill": "$muted",
-                          "fontFamily": "$mono",
-                          "fontSize": 10,
-                          "fontWeight": "normal"
-                        }
-                      ]
-                    },
-                    {
-                      "id": "pQTZ1",
-                      "type": "ref",
-                      "ref": "W8FosS",
-                      "variant": {
-                        "status": "in_progress"
-                      },
-                      "name": "M Status"
-                    },
-                    {
-                      "type": "text",
-                      "id": "Gz4D1",
-                      "name": "M Title",
-                      "fill": "$fg",
-                      "textGrowth": "fixed-width",
-                      "width": "fill_container",
-                      "content": "Make the work legible",
-                      "fontFamily": "$sans",
-                      "fontSize": 14,
-                      "fontWeight": "normal"
-                    },
-                    {
-                      "type": "text",
-                      "id": "kK28i",
-                      "name": "M Progress",
-                      "fill": "$muted",
-                      "content": "2/9",
-                      "fontFamily": "$mono",
-                      "fontSize": 11,
-                      "fontWeight": "normal"
-                    },
-                    {
-                      "type": "icon",
-                      "id": "CprQU",
-                      "name": "M Disclosure",
-                      "width": 16,
-                      "height": 16,
-                      "icon": "chevron-down",
-                      "library": "lucide",
-                      "fill": "$muted"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "Zs40C",
-                  "name": "M Row Plan the graph view",
-                  "width": "fill_container",
-                  "height": 48,
-                  "stroke": "$line",
-                  "strokeWidth": {
-                    "bottom": 1
-                  },
-                  "gap": 10,
-                  "padding": [
-                    0,
-                    12
-                  ],
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "frame",
-                      "id": "U5MF6",
-                      "name": "Depth Chip",
-                      "width": 22,
-                      "height": 18,
-                      "fill": "$dim",
-                      "justifyContent": "center",
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "ueDcj",
-                          "name": "Depth Text",
-                          "fill": "$muted",
-                          "content": "L1",
-                          "fontFamily": "$mono",
-                          "fontSize": 10,
-                          "fontWeight": "normal"
-                        }
-                      ]
-                    },
-                    {
-                      "id": "irRiV",
-                      "type": "ref",
-                      "ref": "W8FosS",
-                      "variant": {
-                        "status": "in_progress"
-                      },
-                      "name": "M Status"
-                    },
-                    {
-                      "type": "text",
-                      "id": "AKXYE",
-                      "name": "M Title",
-                      "fill": "$fg",
-                      "textGrowth": "fixed-width",
-                      "width": "fill_container",
-                      "content": "Plan the graph view",
-                      "fontFamily": "$sans",
-                      "fontSize": 14,
-                      "fontWeight": "normal"
-                    },
-                    {
-                      "type": "text",
-                      "id": "XAW28",
-                      "name": "M Progress",
-                      "fill": "$muted",
-                      "content": "1/3",
-                      "fontFamily": "$mono",
-                      "fontSize": 11,
-                      "fontWeight": "normal"
-                    },
-                    {
-                      "type": "icon",
-                      "id": "iC99h",
-                      "name": "M Disclosure",
-                      "width": 16,
-                      "height": 16,
-                      "icon": "chevron-down",
-                      "library": "lucide",
-                      "fill": "$muted"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "ARuDe",
-                  "name": "M Row Decide what the view shows",
-                  "width": "fill_container",
-                  "height": 48,
-                  "stroke": "$line",
-                  "strokeWidth": {
-                    "bottom": 1
-                  },
-                  "gap": 10,
-                  "padding": [
-                    0,
-                    12
-                  ],
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "frame",
-                      "id": "T1Bg67",
-                      "name": "Depth Chip",
-                      "width": 22,
-                      "height": 18,
-                      "fill": "$dim",
-                      "justifyContent": "center",
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "K1nWR7",
-                          "name": "Depth Text",
-                          "fill": "$muted",
-                          "content": "L2",
-                          "fontFamily": "$mono",
-                          "fontSize": 10,
-                          "fontWeight": "normal"
-                        }
-                      ]
-                    },
-                    {
-                      "id": "lgDzw",
-                      "type": "ref",
-                      "ref": "W8FosS",
-                      "variant": {
-                        "status": "done"
-                      },
-                      "name": "M Status"
-                    },
-                    {
-                      "type": "text",
-                      "id": "TH4Fu",
-                      "name": "M Title",
-                      "fill": "$fg",
-                      "textGrowth": "fixed-width",
-                      "width": "fill_container",
-                      "content": "Decide what the view shows",
-                      "fontFamily": "$sans",
-                      "fontSize": 14,
-                      "fontWeight": "normal"
-                    },
-                    {
-                      "type": "icon",
-                      "id": "iQlum",
-                      "name": "M Disclosure",
-                      "width": 16,
-                      "height": 16,
-                      "icon": "chevron-right",
-                      "library": "lucide",
-                      "fill": "$faint"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "Cvsp6",
-                  "name": "M Row How dense does the graph get",
-                  "width": "fill_container",
-                  "height": 48,
-                  "stroke": "$line",
-                  "strokeWidth": {
-                    "bottom": 1
-                  },
-                  "gap": 10,
-                  "padding": [
-                    0,
-                    12
-                  ],
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "frame",
-                      "id": "fK9WR",
-                      "name": "Depth Chip",
-                      "width": 22,
-                      "height": 18,
-                      "fill": "$dim",
-                      "justifyContent": "center",
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "bul9Q",
-                          "name": "Depth Text",
-                          "fill": "$muted",
-                          "content": "L2",
-                          "fontFamily": "$mono",
-                          "fontSize": 10,
-                          "fontWeight": "normal"
-                        }
-                      ]
-                    },
-                    {
-                      "id": "z8UWbZ",
-                      "type": "ref",
-                      "ref": "W8FosS",
-                      "variant": {
-                        "status": "in_progress"
-                      },
-                      "name": "M Status"
-                    },
-                    {
-                      "type": "text",
-                      "id": "V45GUh",
-                      "name": "M Title",
-                      "fill": "$fg",
-                      "textGrowth": "fixed-width",
-                      "width": "fill_container",
-                      "content": "How dense does the graph get",
-                      "fontFamily": "$sans",
-                      "fontSize": 14,
-                      "fontWeight": "normal"
-                    },
-                    {
-                      "type": "icon",
-                      "id": "gJHjC",
-                      "name": "M Disclosure",
-                      "width": 16,
-                      "height": 16,
-                      "icon": "chevron-right",
-                      "library": "lucide",
-                      "fill": "$faint"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "sWItn",
-                  "name": "M Row Prototype the rail",
-                  "width": "fill_container",
-                  "height": 48,
-                  "stroke": "$line",
-                  "strokeWidth": {
-                    "bottom": 1
-                  },
-                  "gap": 10,
-                  "padding": [
-                    0,
-                    12
-                  ],
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "frame",
-                      "id": "w1Sfto",
-                      "name": "Depth Chip",
-                      "width": 22,
-                      "height": 18,
-                      "fill": "$dim",
-                      "justifyContent": "center",
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "yaHGD",
-                          "name": "Depth Text",
-                          "fill": "$muted",
-                          "content": "L2",
-                          "fontFamily": "$mono",
-                          "fontSize": 10,
-                          "fontWeight": "normal"
-                        }
-                      ]
-                    },
-                    {
-                      "id": "b73ldT",
-                      "type": "ref",
-                      "ref": "W8FosS",
-                      "variant": {
-                        "status": "open"
-                      },
-                      "name": "M Status"
-                    },
-                    {
-                      "type": "text",
-                      "id": "VJ0Qz",
-                      "name": "M Title",
-                      "fill": "$fg",
-                      "textGrowth": "fixed-width",
-                      "width": "fill_container",
-                      "content": "Prototype the rail",
-                      "fontFamily": "$sans",
-                      "fontSize": 14,
-                      "fontWeight": "normal"
-                    },
-                    {
-                      "type": "icon",
-                      "id": "GBL3d",
-                      "name": "M Disclosure",
-                      "width": 16,
-                      "height": 16,
-                      "icon": "chevron-right",
-                      "library": "lucide",
-                      "fill": "$faint"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "wt2fb",
-                  "name": "M Row Embed a graph library",
-                  "width": "fill_container",
-                  "height": 48,
-                  "stroke": "$line",
-                  "strokeWidth": {
-                    "bottom": 1
-                  },
-                  "gap": 10,
-                  "padding": [
-                    0,
-                    12
-                  ],
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "frame",
-                      "id": "tC5Yj",
-                      "name": "Depth Chip",
-                      "width": 22,
-                      "height": 18,
-                      "fill": "$dim",
-                      "justifyContent": "center",
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "HZM2q",
-                          "name": "Depth Text",
-                          "fill": "$muted",
-                          "content": "L2",
-                          "fontFamily": "$mono",
-                          "fontSize": 10,
-                          "fontWeight": "normal"
-                        }
-                      ]
-                    },
-                    {
-                      "id": "td9Cz",
-                      "type": "ref",
-                      "ref": "W8FosS",
-                      "variant": {
-                        "status": "cancelled"
-                      },
-                      "name": "M Status"
-                    },
-                    {
-                      "type": "text",
-                      "id": "YG9d4",
-                      "name": "M Title",
-                      "fill": "$muted",
-                      "textGrowth": "fixed-width",
-                      "width": "fill_container",
-                      "content": "Embed a graph library",
-                      "fontFamily": "$sans",
-                      "fontSize": 14,
-                      "fontWeight": "normal"
-                    },
-                    {
-                      "type": "icon",
-                      "id": "aM5qe",
-                      "name": "M Disclosure",
-                      "width": 16,
-                      "height": 16,
-                      "icon": "chevron-right",
-                      "library": "lucide",
-                      "fill": "$faint"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "OVXPq",
-                  "name": "M Row Rank the graph by longest path",
-                  "width": "fill_container",
-                  "height": 48,
-                  "stroke": "$line",
-                  "strokeWidth": {
-                    "bottom": 1
-                  },
-                  "gap": 10,
-                  "padding": [
-                    0,
-                    12
-                  ],
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "frame",
-                      "id": "CNuiV",
-                      "name": "Depth Chip",
-                      "width": 22,
-                      "height": 18,
-                      "fill": "$dim",
-                      "justifyContent": "center",
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "Nv23o",
-                          "name": "Depth Text",
-                          "fill": "$muted",
-                          "content": "L1",
-                          "fontFamily": "$mono",
-                          "fontSize": 10,
-                          "fontWeight": "normal"
-                        }
-                      ]
-                    },
-                    {
-                      "id": "vvcVl",
-                      "type": "ref",
-                      "ref": "W8FosS",
-                      "variant": {
-                        "status": "done"
-                      },
-                      "name": "M Status"
-                    },
-                    {
-                      "type": "text",
-                      "id": "adqe5",
-                      "name": "M Title",
-                      "fill": "$fg",
-                      "textGrowth": "fixed-width",
-                      "width": "fill_container",
-                      "content": "Rank the graph by longest path",
-                      "fontFamily": "$sans",
-                      "fontSize": 14,
-                      "fontWeight": "normal"
-                    },
-                    {
-                      "type": "icon",
-                      "id": "E6RCR",
-                      "name": "M Disclosure",
-                      "width": 16,
-                      "height": 16,
-                      "icon": "chevron-right",
-                      "library": "lucide",
-                      "fill": "$faint"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "xY0Zj",
-                  "name": "M Row Give each wayfinder type its own node shape",
-                  "width": "fill_container",
-                  "height": 48,
-                  "stroke": "$line",
-                  "strokeWidth": {
-                    "bottom": 1
-                  },
-                  "gap": 10,
-                  "padding": [
-                    0,
-                    12
-                  ],
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "frame",
-                      "id": "z3UAe",
-                      "name": "Depth Chip",
-                      "width": 22,
-                      "height": 18,
-                      "fill": "$dim",
-                      "justifyContent": "center",
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "SBGlk",
-                          "name": "Depth Text",
-                          "fill": "$muted",
-                          "content": "L1",
-                          "fontFamily": "$mono",
-                          "fontSize": 10,
-                          "fontWeight": "normal"
-                        }
-                      ]
-                    },
-                    {
-                      "id": "ZAFEV",
-                      "type": "ref",
-                      "ref": "W8FosS",
-                      "variant": {
-                        "status": "in_progress"
-                      },
-                      "name": "M Status"
-                    },
-                    {
-                      "type": "text",
-                      "id": "q58x2Q",
-                      "name": "M Title",
-                      "fill": "$fg",
-                      "textGrowth": "fixed-width",
-                      "width": "fill_container",
-                      "content": "Give each wayfinder type its own node shape",
-                      "fontFamily": "$sans",
-                      "fontSize": 14,
-                      "fontWeight": "normal"
-                    },
-                    {
-                      "type": "icon",
-                      "id": "e5gdhe",
-                      "name": "M Disclosure",
-                      "width": 16,
-                      "height": 16,
-                      "icon": "chevron-right",
-                      "library": "lucide",
-                      "fill": "$faint"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "s0Kz0",
-                  "name": "M Row Make the graph keyboard navigable",
-                  "width": "fill_container",
-                  "height": 48,
-                  "stroke": "$line",
-                  "strokeWidth": {
-                    "bottom": 1
-                  },
-                  "gap": 10,
-                  "padding": [
-                    0,
-                    12
-                  ],
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "frame",
-                      "id": "a5ejeC",
-                      "name": "Depth Chip",
-                      "width": 22,
-                      "height": 18,
-                      "fill": "$dim",
-                      "justifyContent": "center",
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "vovB8",
-                          "name": "Depth Text",
-                          "fill": "$muted",
-                          "content": "L1",
-                          "fontFamily": "$mono",
-                          "fontSize": 10,
-                          "fontWeight": "normal"
-                        }
-                      ]
-                    },
-                    {
-                      "id": "q9rqi",
-                      "type": "ref",
-                      "ref": "W8FosS",
-                      "variant": {
-                        "status": "blocked"
-                      },
-                      "name": "M Status"
-                    },
-                    {
-                      "type": "text",
-                      "id": "fRPDo",
-                      "name": "M Title",
-                      "fill": "$fg",
-                      "textGrowth": "fixed-width",
-                      "width": "fill_container",
-                      "content": "Make the graph keyboard navigable",
-                      "fontFamily": "$sans",
-                      "fontSize": 14,
-                      "fontWeight": "normal"
-                    },
-                    {
-                      "type": "icon",
-                      "id": "lzM0k",
-                      "name": "M Disclosure",
-                      "width": 16,
-                      "height": 16,
-                      "icon": "chevron-right",
-                      "library": "lucide",
-                      "fill": "$faint"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "xS3nf",
-                  "name": "M Row Search ranking ignores recency",
-                  "width": "fill_container",
-                  "height": 48,
-                  "stroke": "$line",
-                  "strokeWidth": {
-                    "bottom": 1
-                  },
-                  "gap": 10,
-                  "padding": [
-                    0,
-                    12
-                  ],
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "frame",
-                      "id": "WDie9",
-                      "name": "Depth Chip",
-                      "width": 22,
-                      "height": 18,
-                      "justifyContent": "center",
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "CB43b",
-                          "name": "Depth Text",
-                          "fill": "$muted",
-                          "fontFamily": "$mono",
-                          "fontSize": 10,
-                          "fontWeight": "normal"
-                        }
-                      ]
-                    },
-                    {
-                      "id": "vGQwD",
-                      "type": "ref",
-                      "ref": "W8FosS",
-                      "variant": {
-                        "status": "in_progress"
-                      },
-                      "name": "M Status"
-                    },
-                    {
-                      "type": "text",
-                      "id": "HKo6W",
-                      "name": "M Title",
-                      "fill": "$fg",
-                      "textGrowth": "fixed-width",
-                      "width": "fill_container",
-                      "content": "Search ranking ignores recency",
-                      "fontFamily": "$sans",
-                      "fontSize": 14,
-                      "fontWeight": "normal"
-                    },
-                    {
-                      "type": "icon",
-                      "id": "M0Qmc",
-                      "name": "M Disclosure",
-                      "width": 16,
-                      "height": 16,
-                      "icon": "chevron-right",
-                      "library": "lucide",
-                      "fill": "$faint"
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "id": "PXTbT",
-              "type": "ref",
-              "ref": "GiVNI",
-              "name": "Tab Bar",
-              "width": "fill_container",
-              "descendants": {
-                "R9iF53": {
-                  "fill": "$fg"
-                },
-                "TMklN": {
-                  "fill": "$fg"
-                }
-              }
-            }
-          ]
-        },
-        {
-          "type": "frame",
-          "id": "Vf9IC",
-          "x": 940,
-          "y": 4320,
-          "name": "Mobile Ticket 390",
-          "clip": true,
-          "width": 390,
-          "height": 844,
-          "fill": "$canvas",
-          "layout": "vertical",
-          "children": [
-            {
-              "type": "frame",
-              "id": "qZ6iA",
-              "name": "Top Bar",
-              "width": "fill_container",
-              "height": 52,
-              "stroke": "$line",
-              "strokeWidth": {
-                "bottom": 1
-              },
-              "gap": 4,
-              "padding": [
-                0,
-                8
-              ],
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "frame",
-                  "id": "yYx3F",
-                  "name": "Back",
-                  "height": 44,
-                  "gap": 2,
-                  "padding": [
-                    0,
-                    4
-                  ],
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "icon",
-                      "id": "V7g5As",
-                      "name": "Back Icon",
-                      "width": 20,
-                      "height": 20,
-                      "icon": "chevron-left",
-                      "library": "lucide",
-                      "fill": "$fg"
-                    },
-                    {
-                      "type": "text",
-                      "id": "cjlqz",
-                      "name": "Back Label",
-                      "fill": "$muted",
-                      "content": "Plan the graph view",
-                      "fontFamily": "$sans",
-                      "fontSize": 13,
-                      "fontWeight": "normal"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "f9M9Jr",
-                  "name": "Top Grow",
-                  "width": "fill_container",
-                  "height": 1
-                },
-                {
-                  "id": "J0Krp",
-                  "type": "ref",
-                  "ref": "DYMbs",
-                  "name": "Top Action",
-                  "width": 44,
-                  "height": 44
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "id": "h3Yobs",
-              "name": "Body",
-              "clip": true,
-              "width": "fill_container",
-              "height": "fill_container",
-              "layout": "vertical",
-              "gap": 14,
-              "padding": 16,
-              "children": [
-                {
-                  "type": "text",
-                  "id": "h4Dn5",
-                  "name": "M Ancestry",
-                  "fill": "$muted",
-                  "content": "Make the work legible › Plan the graph view · depth 3",
-                  "fontFamily": "$mono",
-                  "fontSize": 11,
-                  "fontWeight": "normal"
-                },
-                {
-                  "type": "text",
-                  "id": "bmq7k",
-                  "name": "M Ticket Title",
-                  "fill": "$fg",
-                  "textGrowth": "fixed-width",
-                  "width": "fill_container",
-                  "content": "How dense does the graph get",
-                  "fontFamily": "$sans",
-                  "fontSize": 22,
-                  "fontWeight": "500"
-                },
-                {
-                  "type": "frame",
-                  "id": "wboIw",
-                  "name": "M Controls",
-                  "width": "fill_container",
-                  "gap": 8,
-                  "children": [
-                    {
-                      "type": "frame",
-                      "id": "SohAQ",
-                      "name": "M Status Control",
-                      "width": "fill_container",
-                      "height": 44,
-                      "fill": "$wash-progress",
-                      "gap": 8,
-                      "padding": [
-                        0,
-                        12
-                      ],
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "id": "WseS0",
-                          "type": "ref",
-                          "ref": "W8FosS",
-                          "variant": {
-                            "status": "in_progress"
-                          },
-                          "name": "MS Icon"
-                        },
-                        {
-                          "type": "text",
-                          "id": "RdQug",
-                          "name": "MS Label",
-                          "fill": "$fg",
-                          "content": "In progress",
-                          "fontFamily": "$sans",
-                          "fontSize": 14,
-                          "fontWeight": "normal"
-                        },
-                        {
-                          "type": "frame",
-                          "id": "zJunG",
-                          "name": "MS Grow",
-                          "width": "fill_container",
-                          "height": 1
-                        },
-                        {
-                          "type": "icon",
-                          "id": "VU3Vr",
-                          "name": "MS Chevron",
-                          "width": 16,
-                          "height": 16,
-                          "icon": "chevron-down",
-                          "library": "lucide",
-                          "fill": "$muted"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "NUNWE",
-                      "name": "M Answer",
-                      "height": 44,
-                      "stroke": "$line",
-                      "strokeWidth": 1,
-                      "gap": 6,
-                      "padding": [
-                        0,
-                        12
-                      ],
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "icon",
-                          "id": "ZInb6",
-                          "name": "MA Icon",
-                          "width": 16,
-                          "height": 16,
-                          "icon": "check-check",
-                          "library": "lucide",
-                          "fill": "$fg"
-                        },
-                        {
-                          "type": "text",
-                          "id": "j5HCLy",
-                          "name": "MA Label",
-                          "fill": "$fg",
-                          "content": "Answer",
-                          "fontFamily": "$sans",
-                          "fontSize": 14,
-                          "fontWeight": "normal"
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "Ojd3p",
-                  "name": "M Props",
-                  "gap": 6,
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "id": "dJfW7",
-                      "type": "ref",
-                      "ref": "g9MEWH",
-                      "variant": {
-                        "kind": "research"
-                      },
-                      "name": "M Wayfinder"
-                    },
-                    {
-                      "id": "o8cnA",
-                      "type": "ref",
-                      "ref": "okKFY",
-                      "name": "M Tag",
-                      "descendants": {
-                        "t0Jtj": {
-                          "content": "design"
-                        }
-                      }
-                    },
-                    {
-                      "id": "AXNku",
-                      "type": "ref",
-                      "ref": "okKFY",
-                      "name": "M Tag 2",
-                      "descendants": {
-                        "t0Jtj": {
-                          "content": "spike"
-                        }
-                      }
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "Cf9XY",
-                  "name": "M Note",
-                  "width": "fill_container",
-                  "stroke": "$line",
-                  "strokeWidth": 1,
-                  "strokeDash": [
-                    4,
-                    3
-                  ],
-                  "padding": 12,
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "A3cuy",
-                      "name": "M Note Text",
-                      "fill": "$muted",
-                      "textGrowth": "fixed-width",
-                      "width": "fill_container",
-                      "content": "No status note. Tap to add one.",
-                      "fontFamily": "$sans",
-                      "fontSize": 14,
-                      "fontWeight": "normal"
-                    }
-                  ]
-                },
-                {
-                  "type": "text",
-                  "id": "SpmNZ",
-                  "name": "M Body",
-                  "fill": "$fg",
-                  "textGrowth": "fixed-width",
-                  "width": "fill_container",
-                  "content": "A hand-rolled layout is fine for a map with a dozen children and useless at two hundred. Find where it stops being readable before committing to no layout library.",
-                  "lineHeight": 1.6,
-                  "fontFamily": "$sans",
-                  "fontSize": 15,
-                  "fontWeight": "normal"
-                },
-                {
-                  "type": "text",
-                  "id": "zH536",
-                  "name": "M Activity Label",
-                  "fill": "$fg",
-                  "content": "Activity",
-                  "fontFamily": "$sans",
-                  "fontSize": 13,
-                  "fontWeight": "500"
-                },
-                {
-                  "type": "frame",
-                  "id": "NJRat",
-                  "name": "M Log",
-                  "width": "fill_container",
-                  "stroke": "$line",
-                  "strokeWidth": {
-                    "bottom": 1
-                  },
-                  "layout": "vertical",
-                  "gap": 4,
-                  "padding": [
-                    0,
-                    0,
-                    10,
-                    0
-                  ],
-                  "children": [
-                    {
-                      "id": "o8aDIO",
-                      "type": "ref",
-                      "ref": "ulpxf",
-                      "variant": {
-                        "kind": "log"
-                      },
-                      "name": "M Log Kind"
-                    },
-                    {
-                      "type": "text",
-                      "id": "NzmsJ",
-                      "name": "M Log Text",
-                      "fill": "$fg",
-                      "textGrowth": "fixed-width",
-                      "width": "fill_container",
-                      "content": "Real maps in this workspace top out around 12 children, so ~40 is headroom enough.",
-                      "fontFamily": "$sans",
-                      "fontSize": 14,
-                      "fontWeight": "normal"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "lgAHg",
-                  "name": "M Log",
-                  "width": "fill_container",
-                  "stroke": "$line",
-                  "strokeWidth": {
-                    "bottom": 1
-                  },
-                  "layout": "vertical",
-                  "gap": 4,
-                  "padding": [
-                    0,
-                    0,
-                    10,
-                    0
-                  ],
-                  "children": [
-                    {
-                      "id": "SfRaV",
-                      "type": "ref",
-                      "ref": "ulpxf",
-                      "variant": {
-                        "kind": "log"
-                      },
-                      "name": "M Log Kind"
-                    },
-                    {
-                      "type": "text",
-                      "id": "DypWS",
-                      "name": "M Log Text",
-                      "fill": "$fg",
-                      "textGrowth": "fixed-width",
-                      "width": "fill_container",
-                      "content": "Generated maps at 10, 50 and 200 children. Up to ~40 the barycentre pass keeps edges nearly vertical.",
-                      "fontFamily": "$sans",
-                      "fontSize": 14,
-                      "fontWeight": "normal"
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "id": "JILQl",
-              "type": "ref",
-              "ref": "GiVNI",
-              "name": "Tab Bar",
-              "width": "fill_container",
-              "descendants": {
-                "R9iF53": {
-                  "fill": "$fg"
-                },
-                "TMklN": {
-                  "fill": "$fg"
-                }
-              }
-            }
-          ]
-        },
-        {
-          "type": "frame",
           "id": "Iw6IP",
-          "x": 1440,
-          "y": 4320,
+          "x": 1540,
+          "y": 7920,
           "name": "States 1440",
           "clip": true,
           "width": 1440,
@@ -19156,50 +18165,6 @@
                   ]
                 }
               ]
-            },
-            {
-              "type": "frame",
-              "id": "qGv1H",
-              "name": "Checks on web Panel",
-              "width": "fill_container",
-              "height": "fill_container",
-              "stroke": "$line",
-              "layout": "vertical",
-              "gap": 12,
-              "padding": 24,
-              "children": [
-                {
-                  "type": "text",
-                  "id": "QADWz",
-                  "name": "Checks on web Label",
-                  "fill": "$fg",
-                  "content": "Checks on web",
-                  "fontFamily": "$mono",
-                  "fontSize": 12,
-                  "fontWeight": "normal"
-                },
-                {
-                  "id": "cKL0b",
-                  "type": "ref",
-                  "ref": "zcv8Y",
-                  "width": "fill_container",
-                  "name": "Checks Empty",
-                  "descendants": {
-                    "AhGCg": {
-                      "icon": "shield-check"
-                    },
-                    "EqLjT": {
-                      "content": "Checks run in the desktop app"
-                    },
-                    "d5znfM": {
-                      "content": "folio-verify reports to the desktop app over a local socket. The web app has no runs to show, so there is no list here."
-                    },
-                    "sxwP5/v19rpo": {
-                      "content": "folio-verify"
-                    }
-                  }
-                }
-              ]
             }
           ]
         },
@@ -19207,17 +18172,17 @@
           "type": "note",
           "id": "GqtfP",
           "x": 0,
-          "y": -260,
+          "y": -300,
           "name": "Data Note",
           "width": 520,
           "height": 180,
-          "content": "Wireframes, low fidelity. Titles, bodies, statuses, wayfinder kinds, resolutions, plan goals and parent links come from `go run . seed` (folio and Scenarios projects). Counts, times and dates the seed does not fix are shown as ‹n›, ‹day›, --:--. The seed has no ADRs, knowledge notes, assignees or status notes, so those screens show the layout with field labels or the empty state."
+          "content": "Desktop app (Wails, macOS window chrome). Wireframes, low fidelity. Titles, bodies, statuses, wayfinder kinds, resolutions, plan goals, members and parent links come from `go run . seed`. Counts, times and dates the seed does not fix are shown as ‹n›, ‹day›, --:--. Phone and public share screens are parked on their own page."
         },
         {
           "type": "frame",
           "id": "KiqoA",
-          "x": 0,
-          "y": 5300,
+          "x": 1540,
+          "y": 0,
           "name": "Home 1440",
           "clip": true,
           "width": 1440,
@@ -19868,8 +18833,8 @@
         {
           "type": "frame",
           "id": "f077w3",
-          "x": 1540,
-          "y": 5300,
+          "x": 4620,
+          "y": 0,
           "name": "My Work 1440",
           "clip": true,
           "width": 1440,
@@ -20188,8 +19153,8 @@
         {
           "type": "frame",
           "id": "fTxmT",
-          "x": 3080,
-          "y": 5300,
+          "x": 4620,
+          "y": 6820,
           "name": "Settings 1440",
           "clip": true,
           "width": 1440,
@@ -20975,8 +19940,8 @@
         {
           "type": "frame",
           "id": "dqaVt",
-          "x": 0,
-          "y": 6300,
+          "x": 4620,
+          "y": 5720,
           "name": "Feedback 1440",
           "clip": true,
           "width": 1440,
@@ -21421,7 +20386,9 @@
                           "content": "No feedback captured"
                         },
                         "d5znfM": {
-                          "content": "Feedback is captured from the pages of a registered site. Register one to start collecting comments and corrections per page."
+                          "content": "Feedback is captured from the pages of a registered site. Register one to start collecting comments and corrections per page.",
+                          "width": 560,
+                          "height": 0
                         },
                         "sxwP5": {
                           "enabled": false
@@ -21440,8 +20407,8 @@
         {
           "type": "frame",
           "id": "IjTOi",
-          "x": 1540,
-          "y": 6300,
+          "x": 3080,
+          "y": 5720,
           "name": "Interview 1440",
           "clip": true,
           "width": 1440,
@@ -21466,6 +20433,52 @@
               ],
               "alignItems": "center",
               "children": [
+                {
+                  "type": "frame",
+                  "id": "J1ZF1b",
+                  "name": "Traffic Lights",
+                  "gap": 8,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "ellipse",
+                      "id": "xXetR",
+                      "name": "Close Light",
+                      "fill": "#FF5F57",
+                      "width": 12,
+                      "height": 12,
+                      "stroke": "#0000001F",
+                      "strokeWidth": 0.5
+                    },
+                    {
+                      "type": "ellipse",
+                      "id": "PmtIP",
+                      "name": "Minimize Light",
+                      "fill": "#FEBC2E",
+                      "width": 12,
+                      "height": 12,
+                      "stroke": "#0000001F",
+                      "strokeWidth": 0.5
+                    },
+                    {
+                      "type": "ellipse",
+                      "id": "L5heBV",
+                      "name": "Zoom Light",
+                      "fill": "#28C840",
+                      "width": 12,
+                      "height": 12,
+                      "stroke": "#0000001F",
+                      "strokeWidth": 0.5
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "S11izJ",
+                  "name": "Lights Gap",
+                  "width": 8,
+                  "height": 1
+                },
                 {
                   "id": "MEo8l",
                   "type": "ref",
@@ -22508,8 +21521,8 @@
         {
           "type": "frame",
           "id": "vzuAF",
-          "x": 3080,
-          "y": 6300,
+          "x": 4620,
+          "y": 3520,
           "name": "Command Palette 1440",
           "clip": true,
           "width": 1440,
@@ -25062,8 +24075,8 @@
         {
           "type": "frame",
           "id": "A7ESh",
-          "x": 4620,
-          "y": 6300,
+          "x": 0,
+          "y": 7920,
           "name": "Shortcut Sheet 1440",
           "clip": true,
           "width": 1440,
@@ -26426,9 +25439,9 @@
         {
           "type": "frame",
           "id": "LtLn3",
-          "x": 3080,
-          "y": 4320,
-          "name": "Tickets Workspace 1024",
+          "x": 1540,
+          "y": 2420,
+          "name": "Tickets Workspace 1024 (narrow window)",
           "clip": true,
           "width": 1024,
           "height": 900,
@@ -27986,763 +26999,25 @@
                   ]
                 }
               ]
+            },
+            {
+              "type": "note",
+              "id": "V9qeT",
+              "layoutPosition": "absolute",
+              "x": 780,
+              "y": 820,
+              "name": "Laptop Note",
+              "width": 230,
+              "height": 70,
+              "content": "1024: rail becomes an overlay (panel-right). Tree rows drop progress and tags; titles truncate with an ellipsis in code."
             }
           ]
-        },
-        {
-          "type": "frame",
-          "id": "DnffY",
-          "x": 0,
-          "y": 7300,
-          "name": "Mobile Doc 390",
-          "clip": true,
-          "width": 390,
-          "height": 844,
-          "fill": "$canvas",
-          "layout": "vertical",
-          "children": [
-            {
-              "type": "frame",
-              "id": "yTN6Q",
-              "name": "Top Bar",
-              "width": "fill_container",
-              "height": 52,
-              "stroke": "$line",
-              "strokeWidth": {
-                "bottom": 1
-              },
-              "gap": 4,
-              "padding": [
-                0,
-                8
-              ],
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "frame",
-                  "id": "WhEAv",
-                  "name": "Back",
-                  "height": 44,
-                  "gap": 2,
-                  "padding": [
-                    0,
-                    4
-                  ],
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "icon",
-                      "id": "ucRUH",
-                      "name": "Back Icon",
-                      "width": 20,
-                      "height": 20,
-                      "icon": "chevron-left",
-                      "library": "lucide",
-                      "fill": "$fg"
-                    },
-                    {
-                      "type": "text",
-                      "id": "oh0qd",
-                      "name": "Back Label",
-                      "fill": "$muted",
-                      "content": "Docs",
-                      "fontFamily": "$sans",
-                      "fontSize": 13,
-                      "fontWeight": "normal"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "MoHXu",
-                  "name": "Top Grow",
-                  "width": "fill_container",
-                  "height": 1
-                },
-                {
-                  "id": "SZ0B9",
-                  "type": "ref",
-                  "ref": "DYMbs",
-                  "name": "Top Action",
-                  "width": 44,
-                  "height": 44
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "id": "mMCeA",
-              "name": "Body",
-              "clip": true,
-              "width": "fill_container",
-              "height": "fill_container",
-              "layout": "vertical",
-              "gap": 14,
-              "padding": 20,
-              "children": [
-                {
-                  "type": "text",
-                  "id": "C3wCR4",
-                  "name": "Doc Title",
-                  "fill": "$fg",
-                  "textGrowth": "fixed-width",
-                  "width": "fill_container",
-                  "content": "Architecture",
-                  "fontFamily": "$sans",
-                  "fontSize": 26,
-                  "fontWeight": "500"
-                },
-                {
-                  "type": "frame",
-                  "id": "Ss0nH",
-                  "name": "Doc Meta",
-                  "gap": 8,
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "id": "oemQ1",
-                      "type": "ref",
-                      "ref": "okKFY",
-                      "name": "Doc Tag",
-                      "descendants": {
-                        "t0Jtj": {
-                          "content": "architecture"
-                        }
-                      }
-                    },
-                    {
-                      "type": "text",
-                      "id": "IQ4xw",
-                      "name": "Doc Meta Text",
-                      "fill": "$muted",
-                      "content": "project doc · updated ‹date›",
-                      "fontFamily": "$mono",
-                      "fontSize": 11,
-                      "fontWeight": "normal"
-                    }
-                  ]
-                },
-                {
-                  "type": "text",
-                  "id": "z34tT",
-                  "name": "Doc P1",
-                  "fill": "$fg",
-                  "textGrowth": "fixed-width",
-                  "width": "fill_container",
-                  "content": "Hexagonal. The domain has no dependencies, ports declare the contracts, and adapters implement them.",
-                  "lineHeight": 1.6,
-                  "fontFamily": "$sans",
-                  "fontSize": 16,
-                  "fontWeight": "normal"
-                },
-                {
-                  "type": "frame",
-                  "id": "z5IaRF",
-                  "name": "Doc Code",
-                  "clip": true,
-                  "width": "fill_container",
-                  "fill": "$dim",
-                  "layout": "vertical",
-                  "gap": 2,
-                  "padding": 12,
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "NETTU",
-                      "name": "Code Line",
-                      "fill": "$fg",
-                      "content": "domain/     models, rules, errors",
-                      "fontFamily": "$mono",
-                      "fontSize": 11,
-                      "fontWeight": "normal"
-                    },
-                    {
-                      "type": "text",
-                      "id": "tHyTi",
-                      "name": "Code Line",
-                      "fill": "$fg",
-                      "content": "ports/      repositories + use cases",
-                      "fontFamily": "$mono",
-                      "fontSize": 11,
-                      "fontWeight": "normal"
-                    },
-                    {
-                      "type": "text",
-                      "id": "fWi1y",
-                      "name": "Code Line",
-                      "fill": "$fg",
-                      "content": "services/   use case implementations",
-                      "fontFamily": "$mono",
-                      "fontSize": 11,
-                      "fontWeight": "normal"
-                    },
-                    {
-                      "type": "text",
-                      "id": "tuHYW",
-                      "name": "Code Line",
-                      "fill": "$fg",
-                      "content": "adapters/   pb, httpapi, system",
-                      "fontFamily": "$mono",
-                      "fontSize": 11,
-                      "fontWeight": "normal"
-                    }
-                  ]
-                },
-                {
-                  "type": "text",
-                  "id": "q7gUJ",
-                  "name": "Doc P2",
-                  "fill": "$fg",
-                  "textGrowth": "fixed-width",
-                  "width": "fill_container",
-                  "content": "Two rules keep it honest:",
-                  "lineHeight": 1.6,
-                  "fontFamily": "$sans",
-                  "fontSize": 16,
-                  "fontWeight": "normal"
-                },
-                {
-                  "type": "text",
-                  "id": "j1gKK",
-                  "name": "Doc P3",
-                  "fill": "$fg",
-                  "textGrowth": "fixed-width",
-                  "width": "fill_container",
-                  "content": "1. Adapters map infrastructure types to domain models at the boundary. Nothing above adapters/pb ever sees a *core.Record.",
-                  "lineHeight": 1.6,
-                  "fontFamily": "$sans",
-                  "fontSize": 16,
-                  "fontWeight": "normal"
-                },
-                {
-                  "type": "text",
-                  "id": "L4fCK",
-                  "name": "Doc Rule",
-                  "fill": "$faint",
-                  "textGrowth": "fixed-width",
-                  "width": "fill_container",
-                  "content": "Read-first on the phone: editing stays on desktop. Code blocks scroll sideways.",
-                  "fontFamily": "$sans",
-                  "fontSize": 11,
-                  "fontWeight": "normal"
-                }
-              ]
-            },
-            {
-              "id": "FMlAs",
-              "type": "ref",
-              "ref": "GiVNI",
-              "name": "Tab Bar",
-              "width": "fill_container",
-              "descendants": {
-                "OzqLy": {
-                  "fill": "$fg"
-                },
-                "ocfwC": {
-                  "fill": "$fg"
-                }
-              }
-            }
-          ]
-        },
-        {
-          "type": "frame",
-          "id": "PRfaT",
-          "x": 470,
-          "y": 7300,
-          "name": "Mobile Interview 390",
-          "clip": true,
-          "width": 390,
-          "height": 844,
-          "fill": "$canvas",
-          "layout": "vertical",
-          "children": [
-            {
-              "type": "frame",
-              "id": "QcqCr",
-              "name": "Top Bar",
-              "width": "fill_container",
-              "height": 52,
-              "stroke": "$line",
-              "strokeWidth": {
-                "bottom": 1
-              },
-              "gap": 4,
-              "padding": [
-                0,
-                8
-              ],
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "frame",
-                  "id": "R8dcpH",
-                  "name": "Back",
-                  "height": 44,
-                  "gap": 2,
-                  "padding": [
-                    0,
-                    4
-                  ],
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "icon",
-                      "id": "yIcK6",
-                      "name": "Back Icon",
-                      "width": 20,
-                      "height": 20,
-                      "icon": "chevron-left",
-                      "library": "lucide",
-                      "fill": "$fg"
-                    },
-                    {
-                      "type": "text",
-                      "id": "aeyMj",
-                      "name": "Back Label",
-                      "fill": "$muted",
-                      "content": "‹ticket›",
-                      "fontFamily": "$sans",
-                      "fontSize": 13,
-                      "fontWeight": "normal"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "JAFnd",
-                  "name": "Top Grow",
-                  "width": "fill_container",
-                  "height": 1
-                },
-                {
-                  "type": "text",
-                  "id": "aRcVx",
-                  "name": "Top Meta",
-                  "fill": "$muted",
-                  "content": "‹n› of ‹m› settled",
-                  "fontFamily": "$sans",
-                  "fontSize": 12,
-                  "fontWeight": "normal"
-                },
-                {
-                  "id": "w9C5h",
-                  "type": "ref",
-                  "ref": "DYMbs",
-                  "name": "Top Action",
-                  "width": 44,
-                  "height": 44
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "id": "QPnOQ",
-              "name": "Body",
-              "clip": true,
-              "width": "fill_container",
-              "height": "fill_container",
-              "layout": "vertical",
-              "gap": 14,
-              "padding": 20,
-              "children": [
-                {
-                  "type": "frame",
-                  "id": "ooO07",
-                  "name": "Agent State",
-                  "fill": "$wash-progress",
-                  "gap": 6,
-                  "padding": [
-                    6,
-                    10
-                  ],
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "ellipse",
-                      "id": "VY1d8",
-                      "name": "Agent Dot",
-                      "fill": "$amber",
-                      "width": 6,
-                      "height": 6
-                    },
-                    {
-                      "type": "text",
-                      "id": "iXmqW",
-                      "name": "Agent Text",
-                      "fill": "$fg",
-                      "content": "Waiting for you since ‹time›",
-                      "fontFamily": "$sans",
-                      "fontSize": 12,
-                      "fontWeight": "normal"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "y85y80",
-                  "name": "Question Stepper",
-                  "width": "fill_container",
-                  "gap": 6,
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "ib3nF",
-                      "name": "Stepper Text",
-                      "fill": "$muted",
-                      "content": "Round 2 · question ‹n›",
-                      "fontFamily": "$mono",
-                      "fontSize": 11,
-                      "fontWeight": "normal"
-                    },
-                    {
-                      "type": "frame",
-                      "id": "btqol",
-                      "name": "Stepper Grow",
-                      "width": "fill_container",
-                      "height": 1
-                    },
-                    {
-                      "id": "NTXCk",
-                      "type": "ref",
-                      "ref": "DYMbs",
-                      "name": "Prev Q",
-                      "width": 44,
-                      "height": 44,
-                      "descendants": {
-                        "nZR4c": {
-                          "icon": "chevron-left"
-                        }
-                      }
-                    },
-                    {
-                      "id": "JipVe",
-                      "type": "ref",
-                      "ref": "DYMbs",
-                      "name": "Next Q",
-                      "width": 44,
-                      "height": 44,
-                      "descendants": {
-                        "nZR4c": {
-                          "icon": "chevron-right"
-                        }
-                      }
-                    }
-                  ]
-                },
-                {
-                  "type": "text",
-                  "id": "vZzpi",
-                  "name": "Q Title",
-                  "fill": "$fg",
-                  "textGrowth": "fixed-width",
-                  "width": "fill_container",
-                  "content": "‹question title›",
-                  "fontFamily": "$sans",
-                  "fontSize": 20,
-                  "fontWeight": "500"
-                },
-                {
-                  "type": "text",
-                  "id": "ft5T4",
-                  "name": "Q Body",
-                  "fill": "$faint",
-                  "textGrowth": "fixed-width",
-                  "width": "fill_container",
-                  "content": "‹question body›",
-                  "lineHeight": 1.6,
-                  "fontFamily": "$sans",
-                  "fontSize": 15,
-                  "fontWeight": "normal"
-                },
-                {
-                  "type": "frame",
-                  "id": "JC3mW",
-                  "name": "Option A",
-                  "width": "fill_container",
-                  "height": 52,
-                  "stroke": "$fg",
-                  "strokeWidth": 1,
-                  "gap": 10,
-                  "padding": [
-                    0,
-                    14
-                  ],
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "ellipse",
-                      "id": "T3pB1",
-                      "name": "Option Radio",
-                      "width": 16,
-                      "height": 16,
-                      "stroke": "$fg",
-                      "strokeWidth": 5
-                    },
-                    {
-                      "type": "text",
-                      "id": "JshCz",
-                      "name": "Option Text",
-                      "fill": "$faint",
-                      "textGrowth": "fixed-width",
-                      "width": "fill_container",
-                      "content": "‹option›",
-                      "fontFamily": "$sans",
-                      "fontSize": 14,
-                      "fontWeight": "normal"
-                    },
-                    {
-                      "type": "text",
-                      "id": "XLYx1",
-                      "name": "Rec",
-                      "fill": "$muted",
-                      "content": "recommended",
-                      "fontFamily": "$mono",
-                      "fontSize": 11,
-                      "fontWeight": "normal"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "keXPt",
-                  "name": "Option B",
-                  "width": "fill_container",
-                  "height": 52,
-                  "stroke": "$line",
-                  "strokeWidth": 1,
-                  "gap": 10,
-                  "padding": [
-                    0,
-                    14
-                  ],
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "ellipse",
-                      "id": "RavVx",
-                      "name": "Option Radio",
-                      "width": 16,
-                      "height": 16,
-                      "stroke": "$fg",
-                      "strokeWidth": 1
-                    },
-                    {
-                      "type": "text",
-                      "id": "lMXlL",
-                      "name": "Option Text",
-                      "fill": "$faint",
-                      "textGrowth": "fixed-width",
-                      "width": "fill_container",
-                      "content": "‹option›",
-                      "fontFamily": "$sans",
-                      "fontSize": 14,
-                      "fontWeight": "normal"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "kbu5Q",
-                  "name": "Option C",
-                  "width": "fill_container",
-                  "height": 52,
-                  "stroke": "$line",
-                  "strokeWidth": 1,
-                  "gap": 10,
-                  "padding": [
-                    0,
-                    14
-                  ],
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "ellipse",
-                      "id": "R3YD9p",
-                      "name": "Option Radio",
-                      "width": 16,
-                      "height": 16,
-                      "stroke": "$fg",
-                      "strokeWidth": 1
-                    },
-                    {
-                      "type": "text",
-                      "id": "EKLYg",
-                      "name": "Option Text",
-                      "fill": "$faint",
-                      "textGrowth": "fixed-width",
-                      "width": "fill_container",
-                      "content": "‹option›",
-                      "fontFamily": "$sans",
-                      "fontSize": 14,
-                      "fontWeight": "normal"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "KN7iU",
-                  "name": "Answer Field",
-                  "width": "fill_container",
-                  "height": 64,
-                  "stroke": "$line",
-                  "strokeWidth": 1,
-                  "padding": 12,
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "FJzWj",
-                      "name": "Answer Placeholder",
-                      "fill": "$muted",
-                      "textGrowth": "fixed-width",
-                      "width": "fill_container",
-                      "content": "Or answer in your words…",
-                      "fontFamily": "$sans",
-                      "fontSize": 14,
-                      "fontWeight": "normal"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "j7jSDR",
-                  "name": "Thread Link",
-                  "width": "fill_container",
-                  "height": 44,
-                  "gap": 8,
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "icon",
-                      "id": "KIljx",
-                      "name": "Thread Icon",
-                      "width": 16,
-                      "height": 16,
-                      "icon": "messages-square",
-                      "library": "lucide",
-                      "fill": "$muted"
-                    },
-                    {
-                      "type": "text",
-                      "id": "iHCSy",
-                      "name": "Thread Text",
-                      "fill": "$muted",
-                      "content": "Discussion · ‹n›",
-                      "fontFamily": "$sans",
-                      "fontSize": 13,
-                      "fontWeight": "normal"
-                    },
-                    {
-                      "type": "frame",
-                      "id": "H0L4L",
-                      "name": "Thread Grow",
-                      "width": "fill_container",
-                      "height": 1
-                    },
-                    {
-                      "type": "icon",
-                      "id": "t8Uq0",
-                      "name": "Thread Chevron",
-                      "width": 16,
-                      "height": 16,
-                      "icon": "chevron-up",
-                      "library": "lucide",
-                      "fill": "$muted"
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "id": "jciz6",
-              "name": "Staged Tray",
-              "width": "fill_container",
-              "height": 60,
-              "stroke": "$line",
-              "strokeWidth": {
-                "top": 1
-              },
-              "gap": 10,
-              "padding": [
-                0,
-                16
-              ],
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "text",
-                  "id": "qdRfG",
-                  "name": "Tray Text",
-                  "fill": "$fg",
-                  "content": "‹n› staged",
-                  "fontFamily": "$mono",
-                  "fontSize": 11,
-                  "fontWeight": "normal"
-                },
-                {
-                  "type": "frame",
-                  "id": "De5G8",
-                  "name": "Tray Grow",
-                  "width": "fill_container",
-                  "height": 1
-                },
-                {
-                  "type": "frame",
-                  "id": "TLgxp",
-                  "name": "Send Button",
-                  "height": 44,
-                  "fill": "$fg",
-                  "gap": 6,
-                  "padding": [
-                    0,
-                    16
-                  ],
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "icon",
-                      "id": "rG2eE",
-                      "name": "Send Icon",
-                      "width": 15,
-                      "height": 15,
-                      "icon": "send",
-                      "library": "lucide",
-                      "fill": "$canvas"
-                    },
-                    {
-                      "type": "text",
-                      "id": "OU5N4",
-                      "name": "Send Label",
-                      "fill": "$canvas",
-                      "content": "Send",
-                      "fontFamily": "$sans",
-                      "fontSize": 14,
-                      "fontWeight": "normal"
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "type": "note",
-          "id": "V9qeT",
-          "layoutPosition": "absolute",
-          "x": 4115,
-          "y": 5001,
-          "name": "Laptop Note",
-          "width": 230,
-          "height": 70,
-          "content": "1024: rail becomes an overlay (panel-right). Tree rows drop progress and tags; titles truncate with an ellipsis in code."
         },
         {
           "type": "frame",
           "id": "MJBOd",
-          "x": 0,
-          "y": 8300,
+          "x": 3080,
+          "y": 1100,
           "name": "Journal 1440",
           "clip": true,
           "width": 1440,
@@ -29287,8 +27562,8 @@
         {
           "type": "frame",
           "id": "fwThO",
-          "x": 1540,
-          "y": 8300,
+          "x": 4620,
+          "y": 1100,
           "name": "Journal Entry 1440",
           "clip": true,
           "width": 1440,
@@ -29766,8 +28041,8 @@
         {
           "type": "frame",
           "id": "Zwk7Z",
-          "x": 3080,
-          "y": 8300,
+          "x": 0,
+          "y": 6820,
           "name": "Log Permalink 1440",
           "clip": true,
           "width": 1440,
@@ -30152,8 +28427,8 @@
         {
           "type": "frame",
           "id": "xZABF",
-          "x": 0,
-          "y": 9300,
+          "x": 1540,
+          "y": 6820,
           "name": "Checks Run 1440 (desktop)",
           "clip": true,
           "width": 1440,
@@ -30941,8 +29216,8 @@
         {
           "type": "frame",
           "id": "h4KzsT",
-          "x": 1540,
-          "y": 9300,
+          "x": 3080,
+          "y": 6820,
           "name": "Search 1440",
           "clip": true,
           "width": 1440,
@@ -31359,7 +29634,7 @@
           "type": "frame",
           "id": "Jrxb9",
           "x": 3080,
-          "y": 9300,
+          "y": 3520,
           "name": "Composer Sheet 1440",
           "clip": true,
           "width": 1440,
@@ -33772,7 +32047,7 @@
           "type": "frame",
           "id": "m8heKz",
           "x": 0,
-          "y": 10300,
+          "y": 0,
           "name": "Login 1440",
           "clip": true,
           "width": 1440,
@@ -33802,14 +32077,10 @@
                   "fontWeight": "normal"
                 },
                 {
-                  "type": "text",
-                  "id": "j9vtKE",
-                  "name": "Art Wordmark",
-                  "fill": "$fg",
-                  "content": "folio",
-                  "fontFamily": "$sans",
-                  "fontSize": 28,
-                  "fontWeight": "500"
+                  "id": "UxFdG",
+                  "type": "ref",
+                  "ref": "oxYFC",
+                  "name": "Login Lockup"
                 }
               ]
             },
@@ -33830,6 +32101,14 @@
                   "layout": "vertical",
                   "gap": 12,
                   "children": [
+                    {
+                      "id": "YoTmZ",
+                      "type": "ref",
+                      "ref": "J9RUdE",
+                      "name": "Form Logo",
+                      "width": 28,
+                      "height": 28
+                    },
                     {
                       "type": "text",
                       "id": "SOZVT",
@@ -33989,239 +32268,46 @@
                   ]
                 }
               ]
-            }
-          ]
-        },
-        {
-          "type": "frame",
-          "id": "v2W6BV",
-          "x": 1540,
-          "y": 10300,
-          "name": "Share Page 1440",
-          "clip": true,
-          "width": 1440,
-          "height": 900,
-          "fill": "$canvas",
-          "layout": "vertical",
-          "alignItems": "center",
-          "children": [
+            },
             {
               "type": "frame",
-              "id": "VxQgT",
-              "name": "Share Bar",
-              "width": "fill_container",
-              "height": 48,
-              "stroke": "$line",
-              "strokeWidth": {
-                "bottom": 1
-              },
+              "id": "jWreW",
+              "layoutPosition": "absolute",
+              "x": 14,
+              "y": 14,
+              "name": "Traffic Lights",
               "gap": 8,
-              "padding": [
-                0,
-                24
-              ],
               "alignItems": "center",
               "children": [
                 {
-                  "type": "frame",
-                  "id": "MBo1v",
-                  "name": "Mark",
-                  "width": 16,
-                  "height": 16,
-                  "fill": "$fg"
+                  "type": "ellipse",
+                  "id": "CvzI4",
+                  "name": "Close Light",
+                  "fill": "#FF5F57",
+                  "width": 12,
+                  "height": 12,
+                  "stroke": "#0000001F",
+                  "strokeWidth": 0.5
                 },
                 {
-                  "type": "text",
-                  "id": "w6rb1",
-                  "name": "Wordmark",
-                  "fill": "$fg",
-                  "content": "folio",
-                  "fontFamily": "$sans",
-                  "fontSize": 13,
-                  "fontWeight": "500"
+                  "type": "ellipse",
+                  "id": "LFWiL",
+                  "name": "Minimize Light",
+                  "fill": "#FEBC2E",
+                  "width": 12,
+                  "height": 12,
+                  "stroke": "#0000001F",
+                  "strokeWidth": 0.5
                 },
                 {
-                  "type": "frame",
-                  "id": "skqLn",
-                  "name": "Grow",
-                  "width": "fill_container",
-                  "height": 1
-                },
-                {
-                  "type": "text",
-                  "id": "Yw6Yj",
-                  "name": "Shared Label",
-                  "fill": "$muted",
-                  "content": "Shared with you by Demo User · read-only",
-                  "fontFamily": "$mono",
-                  "fontSize": 11,
-                  "fontWeight": "normal"
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "id": "bk2aF",
-              "name": "Share Column",
-              "width": 720,
-              "layout": "vertical",
-              "gap": 14,
-              "padding": [
-                32,
-                0
-              ],
-              "children": [
-                {
-                  "type": "text",
-                  "id": "XnVmP",
-                  "name": "Share Project",
-                  "fill": "$muted",
-                  "content": "Scenarios",
-                  "fontFamily": "$mono",
-                  "fontSize": 11,
-                  "fontWeight": "normal"
-                },
-                {
-                  "type": "text",
-                  "id": "g4F6gs",
-                  "name": "Share Title",
-                  "fill": "$fg",
-                  "textGrowth": "fixed-width",
-                  "width": "fill_container",
-                  "content": "Ticket with every field set",
-                  "fontFamily": "$sans",
-                  "fontSize": 26,
-                  "fontWeight": "500"
-                },
-                {
-                  "type": "frame",
-                  "id": "v3n0iW",
-                  "name": "Share Props",
-                  "gap": 8,
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "id": "Rftve",
-                      "type": "ref",
-                      "ref": "aBahD",
-                      "variant": {
-                        "status": "in_progress"
-                      },
-                      "name": "SP Status"
-                    },
-                    {
-                      "id": "t9n27N",
-                      "type": "ref",
-                      "ref": "okKFY",
-                      "name": "SP T1",
-                      "descendants": {
-                        "t0Jtj": {
-                          "content": "design"
-                        }
-                      }
-                    },
-                    {
-                      "id": "Fq6Jc",
-                      "type": "ref",
-                      "ref": "okKFY",
-                      "name": "SP T2",
-                      "descendants": {
-                        "t0Jtj": {
-                          "content": "web"
-                        }
-                      }
-                    },
-                    {
-                      "type": "text",
-                      "id": "ddM8D",
-                      "name": "SP Meta",
-                      "fill": "$muted",
-                      "content": "high · size 5 · due 1 Sep 2026 · SCN-1",
-                      "fontFamily": "$mono",
-                      "fontSize": 11,
-                      "fontWeight": "normal"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "OQm6g",
-                  "name": "Share Note",
-                  "width": "fill_container",
-                  "stroke": "$line",
-                  "strokeWidth": 1,
-                  "gap": 10,
-                  "padding": [
-                    10,
-                    12
-                  ],
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "icon",
-                      "id": "vwsg0",
-                      "name": "SN Icon",
-                      "width": 14,
-                      "height": 14,
-                      "icon": "map-pin",
-                      "library": "lucide",
-                      "fill": "$muted"
-                    },
-                    {
-                      "type": "text",
-                      "id": "Ek17j",
-                      "name": "SN Text",
-                      "fill": "$fg",
-                      "textGrowth": "fixed-width",
-                      "width": "fill_container",
-                      "content": "Waiting on the design review before the API work starts",
-                      "fontFamily": "$sans",
-                      "fontSize": 13,
-                      "fontWeight": "normal"
-                    }
-                  ]
-                },
-                {
-                  "type": "text",
-                  "id": "F5plHE",
-                  "name": "Share Body",
-                  "fill": "$fg",
-                  "textGrowth": "fixed-width",
-                  "width": "fill_container",
-                  "content": "Situation: priority, size, assignee, an overdue due date, an external reference, a note and tags all at once.",
-                  "lineHeight": 1.6,
-                  "fontFamily": "$sans",
-                  "fontSize": 15,
-                  "fontWeight": "normal"
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "id": "tCSVa",
-              "name": "Share Grow",
-              "width": 1,
-              "height": "fill_container"
-            },
-            {
-              "type": "frame",
-              "id": "E8NqSV",
-              "name": "Share Footer",
-              "width": "fill_container",
-              "height": 120,
-              "fill": "$dim",
-              "justifyContent": "center",
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "text",
-                  "id": "KSCUS",
-                  "name": "Footer Label",
-                  "fill": "$muted",
-                  "content": "brand art band: existing generator",
-                  "fontFamily": "$mono",
-                  "fontSize": 11,
-                  "fontWeight": "normal"
+                  "type": "ellipse",
+                  "id": "TuoZl",
+                  "name": "Zoom Light",
+                  "fill": "#28C840",
+                  "width": 12,
+                  "height": 12,
+                  "stroke": "#0000001F",
+                  "strokeWidth": 0.5
                 }
               ]
             }
@@ -34230,8 +32316,8 @@
         {
           "type": "frame",
           "id": "hVqkv",
-          "x": 3080,
-          "y": 10300,
+          "x": 0,
+          "y": 3520,
           "name": "Ticket Children Tab 1440",
           "clip": true,
           "width": 1440,
@@ -36650,8 +34736,8 @@
         {
           "type": "frame",
           "id": "fC6qN",
-          "x": 0,
-          "y": 11300,
+          "x": 1540,
+          "y": 4620,
           "name": "Doc Page Reading 1440",
           "clip": true,
           "width": 1440,
@@ -37027,7 +35113,7 @@
           "type": "frame",
           "id": "QEKWb",
           "x": 1540,
-          "y": 11300,
+          "y": 3520,
           "name": "Ticket Full Page · Viewer 1440",
           "clip": true,
           "width": 1440,
@@ -38056,9 +36142,17 @@
                             4,
                             3
                           ],
+                          "layout": "vertical",
+                          "gap": 10,
                           "justifyContent": "center",
                           "alignItems": "center",
                           "children": [
+                            {
+                              "id": "KowxJ",
+                              "type": "ref",
+                              "ref": "oxYFC",
+                              "name": "First Run Lockup"
+                            },
                             {
                               "type": "text",
                               "id": "Mjbm5",
@@ -44031,6 +42125,2360 @@
               ]
             }
           ]
+        }
+      ]
+    },
+    {
+      "type": "page",
+      "id": "ziigJ",
+      "name": "Parked: web and phone",
+      "children": [
+        {
+          "type": "frame",
+          "id": "jt4wc",
+          "x": 0,
+          "y": 0,
+          "name": "Mobile Inbox 390",
+          "clip": true,
+          "width": 390,
+          "height": 844,
+          "fill": "$canvas",
+          "layout": "vertical",
+          "children": [
+            {
+              "type": "frame",
+              "id": "u6W4qB",
+              "name": "Top Bar",
+              "width": "fill_container",
+              "height": 52,
+              "stroke": "$line",
+              "strokeWidth": {
+                "bottom": 1
+              },
+              "gap": 4,
+              "padding": [
+                0,
+                8
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "MoZyB",
+                  "name": "Top Title",
+                  "fill": "$fg",
+                  "content": "Inbox",
+                  "fontFamily": "$sans",
+                  "fontSize": 17,
+                  "fontWeight": "500"
+                },
+                {
+                  "type": "frame",
+                  "id": "E4rGd",
+                  "name": "Top Grow",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "id": "hlq8e",
+                  "type": "ref",
+                  "ref": "DYMbs",
+                  "name": "Top Action",
+                  "width": 44,
+                  "height": 44
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "amwDs",
+              "name": "Body",
+              "clip": true,
+              "width": "fill_container",
+              "height": "fill_container",
+              "layout": "vertical",
+              "gap": 8,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "exJKw",
+                  "name": "Group Label",
+                  "width": "fill_container",
+                  "padding": [
+                    14,
+                    16,
+                    6,
+                    16
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "wUpwO",
+                      "name": "Group Text",
+                      "fill": "$muted",
+                      "content": "Scenarios",
+                      "fontFamily": "$sans",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "id": "G1SGF2",
+                  "type": "ref",
+                  "ref": "C5OeAY",
+                  "width": "fill_container",
+                  "height": 64,
+                  "name": "Handoff Item",
+                  "descendants": {
+                    "Z9DQjW": {
+                      "enabled": false
+                    },
+                    "mUl75": {
+                      "content": "Ticket with a handoff note"
+                    },
+                    "pJB06": {
+                      "content": "Next: fix the pagination test, then open the PR."
+                    },
+                    "H2kCS": {
+                      "content": "‹age›"
+                    }
+                  }
+                },
+                {
+                  "type": "frame",
+                  "id": "igC4L",
+                  "name": "Hint Wrap",
+                  "width": "fill_container",
+                  "padding": [
+                    4,
+                    16
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "MoUnT",
+                      "name": "Gesture Hint",
+                      "fill": "$faint",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Swipe left to mark read. Long-press for open ticket, mark read.",
+                      "fontFamily": "$sans",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "u3r5m",
+              "type": "ref",
+              "ref": "GiVNI",
+              "name": "Tab Bar",
+              "width": "fill_container",
+              "descendants": {
+                "MW6xz": {
+                  "fill": "$fg"
+                },
+                "AumGf": {
+                  "fill": "$fg"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "Xgle8",
+          "x": 470,
+          "y": 0,
+          "name": "Mobile Tickets 390",
+          "clip": true,
+          "width": 390,
+          "height": 844,
+          "fill": "$canvas",
+          "layout": "vertical",
+          "children": [
+            {
+              "type": "frame",
+              "id": "mE1mZ",
+              "name": "Top Bar",
+              "width": "fill_container",
+              "height": 52,
+              "stroke": "$line",
+              "strokeWidth": {
+                "bottom": 1
+              },
+              "gap": 4,
+              "padding": [
+                0,
+                8
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "lx8U7",
+                  "name": "Top Title",
+                  "fill": "$fg",
+                  "content": "Tickets",
+                  "fontFamily": "$sans",
+                  "fontSize": 17,
+                  "fontWeight": "500"
+                },
+                {
+                  "type": "frame",
+                  "id": "fLyjz",
+                  "name": "Top Grow",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "id": "K70WXY",
+                  "type": "ref",
+                  "ref": "DYMbs",
+                  "name": "Top Action",
+                  "width": 44,
+                  "height": 44
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "myYAM",
+              "name": "Body",
+              "clip": true,
+              "width": "fill_container",
+              "height": "fill_container",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "C3Z57",
+                  "name": "M Row Make the work legible",
+                  "width": "fill_container",
+                  "height": 48,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "gap": 10,
+                  "padding": [
+                    0,
+                    12
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "iw2TQ",
+                      "name": "Depth Chip",
+                      "width": 22,
+                      "height": 18,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "YSKv8",
+                          "name": "Depth Text",
+                          "fill": "$muted",
+                          "fontFamily": "$mono",
+                          "fontSize": 10,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "pQTZ1",
+                      "type": "ref",
+                      "ref": "W8FosS",
+                      "variant": {
+                        "status": "in_progress"
+                      },
+                      "name": "M Status"
+                    },
+                    {
+                      "type": "text",
+                      "id": "Gz4D1",
+                      "name": "M Title",
+                      "fill": "$fg",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Make the work legible",
+                      "fontFamily": "$sans",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "kK28i",
+                      "name": "M Progress",
+                      "fill": "$muted",
+                      "content": "2/9",
+                      "fontFamily": "$mono",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "CprQU",
+                      "name": "M Disclosure",
+                      "width": 16,
+                      "height": 16,
+                      "icon": "chevron-down",
+                      "library": "lucide",
+                      "fill": "$muted"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "Zs40C",
+                  "name": "M Row Plan the graph view",
+                  "width": "fill_container",
+                  "height": 48,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "gap": 10,
+                  "padding": [
+                    0,
+                    12
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "U5MF6",
+                      "name": "Depth Chip",
+                      "width": 22,
+                      "height": 18,
+                      "fill": "$dim",
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ueDcj",
+                          "name": "Depth Text",
+                          "fill": "$muted",
+                          "content": "L1",
+                          "fontFamily": "$mono",
+                          "fontSize": 10,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "irRiV",
+                      "type": "ref",
+                      "ref": "W8FosS",
+                      "variant": {
+                        "status": "in_progress"
+                      },
+                      "name": "M Status"
+                    },
+                    {
+                      "type": "text",
+                      "id": "AKXYE",
+                      "name": "M Title",
+                      "fill": "$fg",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Plan the graph view",
+                      "fontFamily": "$sans",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "XAW28",
+                      "name": "M Progress",
+                      "fill": "$muted",
+                      "content": "1/3",
+                      "fontFamily": "$mono",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "iC99h",
+                      "name": "M Disclosure",
+                      "width": 16,
+                      "height": 16,
+                      "icon": "chevron-down",
+                      "library": "lucide",
+                      "fill": "$muted"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "ARuDe",
+                  "name": "M Row Decide what the view shows",
+                  "width": "fill_container",
+                  "height": 48,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "gap": 10,
+                  "padding": [
+                    0,
+                    12
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "T1Bg67",
+                      "name": "Depth Chip",
+                      "width": 22,
+                      "height": 18,
+                      "fill": "$dim",
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "K1nWR7",
+                          "name": "Depth Text",
+                          "fill": "$muted",
+                          "content": "L2",
+                          "fontFamily": "$mono",
+                          "fontSize": 10,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "lgDzw",
+                      "type": "ref",
+                      "ref": "W8FosS",
+                      "variant": {
+                        "status": "done"
+                      },
+                      "name": "M Status"
+                    },
+                    {
+                      "type": "text",
+                      "id": "TH4Fu",
+                      "name": "M Title",
+                      "fill": "$fg",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Decide what the view shows",
+                      "fontFamily": "$sans",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "iQlum",
+                      "name": "M Disclosure",
+                      "width": 16,
+                      "height": 16,
+                      "icon": "chevron-right",
+                      "library": "lucide",
+                      "fill": "$faint"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "Cvsp6",
+                  "name": "M Row How dense does the graph get",
+                  "width": "fill_container",
+                  "height": 48,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "gap": 10,
+                  "padding": [
+                    0,
+                    12
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "fK9WR",
+                      "name": "Depth Chip",
+                      "width": 22,
+                      "height": 18,
+                      "fill": "$dim",
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "bul9Q",
+                          "name": "Depth Text",
+                          "fill": "$muted",
+                          "content": "L2",
+                          "fontFamily": "$mono",
+                          "fontSize": 10,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "z8UWbZ",
+                      "type": "ref",
+                      "ref": "W8FosS",
+                      "variant": {
+                        "status": "in_progress"
+                      },
+                      "name": "M Status"
+                    },
+                    {
+                      "type": "text",
+                      "id": "V45GUh",
+                      "name": "M Title",
+                      "fill": "$fg",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "How dense does the graph get",
+                      "fontFamily": "$sans",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "gJHjC",
+                      "name": "M Disclosure",
+                      "width": 16,
+                      "height": 16,
+                      "icon": "chevron-right",
+                      "library": "lucide",
+                      "fill": "$faint"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "sWItn",
+                  "name": "M Row Prototype the rail",
+                  "width": "fill_container",
+                  "height": 48,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "gap": 10,
+                  "padding": [
+                    0,
+                    12
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "w1Sfto",
+                      "name": "Depth Chip",
+                      "width": 22,
+                      "height": 18,
+                      "fill": "$dim",
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "yaHGD",
+                          "name": "Depth Text",
+                          "fill": "$muted",
+                          "content": "L2",
+                          "fontFamily": "$mono",
+                          "fontSize": 10,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "b73ldT",
+                      "type": "ref",
+                      "ref": "W8FosS",
+                      "variant": {
+                        "status": "open"
+                      },
+                      "name": "M Status"
+                    },
+                    {
+                      "type": "text",
+                      "id": "VJ0Qz",
+                      "name": "M Title",
+                      "fill": "$fg",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Prototype the rail",
+                      "fontFamily": "$sans",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "GBL3d",
+                      "name": "M Disclosure",
+                      "width": 16,
+                      "height": 16,
+                      "icon": "chevron-right",
+                      "library": "lucide",
+                      "fill": "$faint"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "wt2fb",
+                  "name": "M Row Embed a graph library",
+                  "width": "fill_container",
+                  "height": 48,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "gap": 10,
+                  "padding": [
+                    0,
+                    12
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "tC5Yj",
+                      "name": "Depth Chip",
+                      "width": 22,
+                      "height": 18,
+                      "fill": "$dim",
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "HZM2q",
+                          "name": "Depth Text",
+                          "fill": "$muted",
+                          "content": "L2",
+                          "fontFamily": "$mono",
+                          "fontSize": 10,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "td9Cz",
+                      "type": "ref",
+                      "ref": "W8FosS",
+                      "variant": {
+                        "status": "cancelled"
+                      },
+                      "name": "M Status"
+                    },
+                    {
+                      "type": "text",
+                      "id": "YG9d4",
+                      "name": "M Title",
+                      "fill": "$muted",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Embed a graph library",
+                      "fontFamily": "$sans",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "aM5qe",
+                      "name": "M Disclosure",
+                      "width": 16,
+                      "height": 16,
+                      "icon": "chevron-right",
+                      "library": "lucide",
+                      "fill": "$faint"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "OVXPq",
+                  "name": "M Row Rank the graph by longest path",
+                  "width": "fill_container",
+                  "height": 48,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "gap": 10,
+                  "padding": [
+                    0,
+                    12
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "CNuiV",
+                      "name": "Depth Chip",
+                      "width": 22,
+                      "height": 18,
+                      "fill": "$dim",
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "Nv23o",
+                          "name": "Depth Text",
+                          "fill": "$muted",
+                          "content": "L1",
+                          "fontFamily": "$mono",
+                          "fontSize": 10,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "vvcVl",
+                      "type": "ref",
+                      "ref": "W8FosS",
+                      "variant": {
+                        "status": "done"
+                      },
+                      "name": "M Status"
+                    },
+                    {
+                      "type": "text",
+                      "id": "adqe5",
+                      "name": "M Title",
+                      "fill": "$fg",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Rank the graph by longest path",
+                      "fontFamily": "$sans",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "E6RCR",
+                      "name": "M Disclosure",
+                      "width": 16,
+                      "height": 16,
+                      "icon": "chevron-right",
+                      "library": "lucide",
+                      "fill": "$faint"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "xY0Zj",
+                  "name": "M Row Give each wayfinder type its own node shape",
+                  "width": "fill_container",
+                  "height": 48,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "gap": 10,
+                  "padding": [
+                    0,
+                    12
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "z3UAe",
+                      "name": "Depth Chip",
+                      "width": 22,
+                      "height": 18,
+                      "fill": "$dim",
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "SBGlk",
+                          "name": "Depth Text",
+                          "fill": "$muted",
+                          "content": "L1",
+                          "fontFamily": "$mono",
+                          "fontSize": 10,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "ZAFEV",
+                      "type": "ref",
+                      "ref": "W8FosS",
+                      "variant": {
+                        "status": "in_progress"
+                      },
+                      "name": "M Status"
+                    },
+                    {
+                      "type": "text",
+                      "id": "q58x2Q",
+                      "name": "M Title",
+                      "fill": "$fg",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Give each wayfinder type its own node shape",
+                      "fontFamily": "$sans",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "e5gdhe",
+                      "name": "M Disclosure",
+                      "width": 16,
+                      "height": 16,
+                      "icon": "chevron-right",
+                      "library": "lucide",
+                      "fill": "$faint"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "s0Kz0",
+                  "name": "M Row Make the graph keyboard navigable",
+                  "width": "fill_container",
+                  "height": 48,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "gap": 10,
+                  "padding": [
+                    0,
+                    12
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "a5ejeC",
+                      "name": "Depth Chip",
+                      "width": 22,
+                      "height": 18,
+                      "fill": "$dim",
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "vovB8",
+                          "name": "Depth Text",
+                          "fill": "$muted",
+                          "content": "L1",
+                          "fontFamily": "$mono",
+                          "fontSize": 10,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "q9rqi",
+                      "type": "ref",
+                      "ref": "W8FosS",
+                      "variant": {
+                        "status": "blocked"
+                      },
+                      "name": "M Status"
+                    },
+                    {
+                      "type": "text",
+                      "id": "fRPDo",
+                      "name": "M Title",
+                      "fill": "$fg",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Make the graph keyboard navigable",
+                      "fontFamily": "$sans",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "lzM0k",
+                      "name": "M Disclosure",
+                      "width": 16,
+                      "height": 16,
+                      "icon": "chevron-right",
+                      "library": "lucide",
+                      "fill": "$faint"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "xS3nf",
+                  "name": "M Row Search ranking ignores recency",
+                  "width": "fill_container",
+                  "height": 48,
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "gap": 10,
+                  "padding": [
+                    0,
+                    12
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "WDie9",
+                      "name": "Depth Chip",
+                      "width": 22,
+                      "height": 18,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "CB43b",
+                          "name": "Depth Text",
+                          "fill": "$muted",
+                          "fontFamily": "$mono",
+                          "fontSize": 10,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "vGQwD",
+                      "type": "ref",
+                      "ref": "W8FosS",
+                      "variant": {
+                        "status": "in_progress"
+                      },
+                      "name": "M Status"
+                    },
+                    {
+                      "type": "text",
+                      "id": "HKo6W",
+                      "name": "M Title",
+                      "fill": "$fg",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Search ranking ignores recency",
+                      "fontFamily": "$sans",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "icon",
+                      "id": "M0Qmc",
+                      "name": "M Disclosure",
+                      "width": 16,
+                      "height": 16,
+                      "icon": "chevron-right",
+                      "library": "lucide",
+                      "fill": "$faint"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "PXTbT",
+              "type": "ref",
+              "ref": "GiVNI",
+              "name": "Tab Bar",
+              "width": "fill_container",
+              "descendants": {
+                "R9iF53": {
+                  "fill": "$fg"
+                },
+                "TMklN": {
+                  "fill": "$fg"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "Vf9IC",
+          "x": 940,
+          "y": 0,
+          "name": "Mobile Ticket 390",
+          "clip": true,
+          "width": 390,
+          "height": 844,
+          "fill": "$canvas",
+          "layout": "vertical",
+          "children": [
+            {
+              "type": "frame",
+              "id": "qZ6iA",
+              "name": "Top Bar",
+              "width": "fill_container",
+              "height": 52,
+              "stroke": "$line",
+              "strokeWidth": {
+                "bottom": 1
+              },
+              "gap": 4,
+              "padding": [
+                0,
+                8
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "yYx3F",
+                  "name": "Back",
+                  "height": 44,
+                  "gap": 2,
+                  "padding": [
+                    0,
+                    4
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "V7g5As",
+                      "name": "Back Icon",
+                      "width": 20,
+                      "height": 20,
+                      "icon": "chevron-left",
+                      "library": "lucide",
+                      "fill": "$fg"
+                    },
+                    {
+                      "type": "text",
+                      "id": "cjlqz",
+                      "name": "Back Label",
+                      "fill": "$muted",
+                      "content": "Plan the graph view",
+                      "fontFamily": "$sans",
+                      "fontSize": 13,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "f9M9Jr",
+                  "name": "Top Grow",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "id": "J0Krp",
+                  "type": "ref",
+                  "ref": "DYMbs",
+                  "name": "Top Action",
+                  "width": 44,
+                  "height": 44
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "h3Yobs",
+              "name": "Body",
+              "clip": true,
+              "width": "fill_container",
+              "height": "fill_container",
+              "layout": "vertical",
+              "gap": 14,
+              "padding": 16,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "h4Dn5",
+                  "name": "M Ancestry",
+                  "fill": "$muted",
+                  "content": "Make the work legible › Plan the graph view · depth 3",
+                  "fontFamily": "$mono",
+                  "fontSize": 11,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "bmq7k",
+                  "name": "M Ticket Title",
+                  "fill": "$fg",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "How dense does the graph get",
+                  "fontFamily": "$sans",
+                  "fontSize": 22,
+                  "fontWeight": "500"
+                },
+                {
+                  "type": "frame",
+                  "id": "wboIw",
+                  "name": "M Controls",
+                  "width": "fill_container",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "SohAQ",
+                      "name": "M Status Control",
+                      "width": "fill_container",
+                      "height": 44,
+                      "fill": "$wash-progress",
+                      "gap": 8,
+                      "padding": [
+                        0,
+                        12
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "id": "WseS0",
+                          "type": "ref",
+                          "ref": "W8FosS",
+                          "variant": {
+                            "status": "in_progress"
+                          },
+                          "name": "MS Icon"
+                        },
+                        {
+                          "type": "text",
+                          "id": "RdQug",
+                          "name": "MS Label",
+                          "fill": "$fg",
+                          "content": "In progress",
+                          "fontFamily": "$sans",
+                          "fontSize": 14,
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "zJunG",
+                          "name": "MS Grow",
+                          "width": "fill_container",
+                          "height": 1
+                        },
+                        {
+                          "type": "icon",
+                          "id": "VU3Vr",
+                          "name": "MS Chevron",
+                          "width": 16,
+                          "height": 16,
+                          "icon": "chevron-down",
+                          "library": "lucide",
+                          "fill": "$muted"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "NUNWE",
+                      "name": "M Answer",
+                      "height": 44,
+                      "stroke": "$line",
+                      "strokeWidth": 1,
+                      "gap": 6,
+                      "padding": [
+                        0,
+                        12
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "ZInb6",
+                          "name": "MA Icon",
+                          "width": 16,
+                          "height": 16,
+                          "icon": "check-check",
+                          "library": "lucide",
+                          "fill": "$fg"
+                        },
+                        {
+                          "type": "text",
+                          "id": "j5HCLy",
+                          "name": "MA Label",
+                          "fill": "$fg",
+                          "content": "Answer",
+                          "fontFamily": "$sans",
+                          "fontSize": 14,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "Ojd3p",
+                  "name": "M Props",
+                  "gap": 6,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "id": "dJfW7",
+                      "type": "ref",
+                      "ref": "g9MEWH",
+                      "variant": {
+                        "kind": "research"
+                      },
+                      "name": "M Wayfinder"
+                    },
+                    {
+                      "id": "o8cnA",
+                      "type": "ref",
+                      "ref": "okKFY",
+                      "name": "M Tag",
+                      "descendants": {
+                        "t0Jtj": {
+                          "content": "design"
+                        }
+                      }
+                    },
+                    {
+                      "id": "AXNku",
+                      "type": "ref",
+                      "ref": "okKFY",
+                      "name": "M Tag 2",
+                      "descendants": {
+                        "t0Jtj": {
+                          "content": "spike"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "Cf9XY",
+                  "name": "M Note",
+                  "width": "fill_container",
+                  "stroke": "$line",
+                  "strokeWidth": 1,
+                  "strokeDash": [
+                    4,
+                    3
+                  ],
+                  "padding": 12,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "A3cuy",
+                      "name": "M Note Text",
+                      "fill": "$muted",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "No status note. Tap to add one.",
+                      "fontFamily": "$sans",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "SpmNZ",
+                  "name": "M Body",
+                  "fill": "$fg",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "A hand-rolled layout is fine for a map with a dozen children and useless at two hundred. Find where it stops being readable before committing to no layout library.",
+                  "lineHeight": 1.6,
+                  "fontFamily": "$sans",
+                  "fontSize": 15,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "zH536",
+                  "name": "M Activity Label",
+                  "fill": "$fg",
+                  "content": "Activity",
+                  "fontFamily": "$sans",
+                  "fontSize": 13,
+                  "fontWeight": "500"
+                },
+                {
+                  "type": "frame",
+                  "id": "NJRat",
+                  "name": "M Log",
+                  "width": "fill_container",
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "layout": "vertical",
+                  "gap": 4,
+                  "padding": [
+                    0,
+                    0,
+                    10,
+                    0
+                  ],
+                  "children": [
+                    {
+                      "id": "o8aDIO",
+                      "type": "ref",
+                      "ref": "ulpxf",
+                      "variant": {
+                        "kind": "log"
+                      },
+                      "name": "M Log Kind"
+                    },
+                    {
+                      "type": "text",
+                      "id": "NzmsJ",
+                      "name": "M Log Text",
+                      "fill": "$fg",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Real maps in this workspace top out around 12 children, so ~40 is headroom enough.",
+                      "fontFamily": "$sans",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "lgAHg",
+                  "name": "M Log",
+                  "width": "fill_container",
+                  "stroke": "$line",
+                  "strokeWidth": {
+                    "bottom": 1
+                  },
+                  "layout": "vertical",
+                  "gap": 4,
+                  "padding": [
+                    0,
+                    0,
+                    10,
+                    0
+                  ],
+                  "children": [
+                    {
+                      "id": "SfRaV",
+                      "type": "ref",
+                      "ref": "ulpxf",
+                      "variant": {
+                        "kind": "log"
+                      },
+                      "name": "M Log Kind"
+                    },
+                    {
+                      "type": "text",
+                      "id": "DypWS",
+                      "name": "M Log Text",
+                      "fill": "$fg",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Generated maps at 10, 50 and 200 children. Up to ~40 the barycentre pass keeps edges nearly vertical.",
+                      "fontFamily": "$sans",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "JILQl",
+              "type": "ref",
+              "ref": "GiVNI",
+              "name": "Tab Bar",
+              "width": "fill_container",
+              "descendants": {
+                "R9iF53": {
+                  "fill": "$fg"
+                },
+                "TMklN": {
+                  "fill": "$fg"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "DnffY",
+          "x": 1410,
+          "y": 0,
+          "name": "Mobile Doc 390",
+          "clip": true,
+          "width": 390,
+          "height": 844,
+          "fill": "$canvas",
+          "layout": "vertical",
+          "children": [
+            {
+              "type": "frame",
+              "id": "yTN6Q",
+              "name": "Top Bar",
+              "width": "fill_container",
+              "height": 52,
+              "stroke": "$line",
+              "strokeWidth": {
+                "bottom": 1
+              },
+              "gap": 4,
+              "padding": [
+                0,
+                8
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "WhEAv",
+                  "name": "Back",
+                  "height": 44,
+                  "gap": 2,
+                  "padding": [
+                    0,
+                    4
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "ucRUH",
+                      "name": "Back Icon",
+                      "width": 20,
+                      "height": 20,
+                      "icon": "chevron-left",
+                      "library": "lucide",
+                      "fill": "$fg"
+                    },
+                    {
+                      "type": "text",
+                      "id": "oh0qd",
+                      "name": "Back Label",
+                      "fill": "$muted",
+                      "content": "Docs",
+                      "fontFamily": "$sans",
+                      "fontSize": 13,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "MoHXu",
+                  "name": "Top Grow",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "id": "SZ0B9",
+                  "type": "ref",
+                  "ref": "DYMbs",
+                  "name": "Top Action",
+                  "width": 44,
+                  "height": 44
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "mMCeA",
+              "name": "Body",
+              "clip": true,
+              "width": "fill_container",
+              "height": "fill_container",
+              "layout": "vertical",
+              "gap": 14,
+              "padding": 20,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "C3wCR4",
+                  "name": "Doc Title",
+                  "fill": "$fg",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Architecture",
+                  "fontFamily": "$sans",
+                  "fontSize": 26,
+                  "fontWeight": "500"
+                },
+                {
+                  "type": "frame",
+                  "id": "Ss0nH",
+                  "name": "Doc Meta",
+                  "gap": 8,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "id": "oemQ1",
+                      "type": "ref",
+                      "ref": "okKFY",
+                      "name": "Doc Tag",
+                      "descendants": {
+                        "t0Jtj": {
+                          "content": "architecture"
+                        }
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "id": "IQ4xw",
+                      "name": "Doc Meta Text",
+                      "fill": "$muted",
+                      "content": "project doc · updated ‹date›",
+                      "fontFamily": "$mono",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "z34tT",
+                  "name": "Doc P1",
+                  "fill": "$fg",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Hexagonal. The domain has no dependencies, ports declare the contracts, and adapters implement them.",
+                  "lineHeight": 1.6,
+                  "fontFamily": "$sans",
+                  "fontSize": 16,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "frame",
+                  "id": "z5IaRF",
+                  "name": "Doc Code",
+                  "clip": true,
+                  "width": "fill_container",
+                  "fill": "$dim",
+                  "layout": "vertical",
+                  "gap": 2,
+                  "padding": 12,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "NETTU",
+                      "name": "Code Line",
+                      "fill": "$fg",
+                      "content": "domain/     models, rules, errors",
+                      "fontFamily": "$mono",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "tHyTi",
+                      "name": "Code Line",
+                      "fill": "$fg",
+                      "content": "ports/      repositories + use cases",
+                      "fontFamily": "$mono",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "fWi1y",
+                      "name": "Code Line",
+                      "fill": "$fg",
+                      "content": "services/   use case implementations",
+                      "fontFamily": "$mono",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "tuHYW",
+                      "name": "Code Line",
+                      "fill": "$fg",
+                      "content": "adapters/   pb, httpapi, system",
+                      "fontFamily": "$mono",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "q7gUJ",
+                  "name": "Doc P2",
+                  "fill": "$fg",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Two rules keep it honest:",
+                  "lineHeight": 1.6,
+                  "fontFamily": "$sans",
+                  "fontSize": 16,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "j1gKK",
+                  "name": "Doc P3",
+                  "fill": "$fg",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "1. Adapters map infrastructure types to domain models at the boundary. Nothing above adapters/pb ever sees a *core.Record.",
+                  "lineHeight": 1.6,
+                  "fontFamily": "$sans",
+                  "fontSize": 16,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "L4fCK",
+                  "name": "Doc Rule",
+                  "fill": "$faint",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Read-first on the phone: editing stays on desktop. Code blocks scroll sideways.",
+                  "fontFamily": "$sans",
+                  "fontSize": 11,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "id": "FMlAs",
+              "type": "ref",
+              "ref": "GiVNI",
+              "name": "Tab Bar",
+              "width": "fill_container",
+              "descendants": {
+                "OzqLy": {
+                  "fill": "$fg"
+                },
+                "ocfwC": {
+                  "fill": "$fg"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "PRfaT",
+          "x": 1880,
+          "y": 0,
+          "name": "Mobile Interview 390",
+          "clip": true,
+          "width": 390,
+          "height": 844,
+          "fill": "$canvas",
+          "layout": "vertical",
+          "children": [
+            {
+              "type": "frame",
+              "id": "QcqCr",
+              "name": "Top Bar",
+              "width": "fill_container",
+              "height": 52,
+              "stroke": "$line",
+              "strokeWidth": {
+                "bottom": 1
+              },
+              "gap": 4,
+              "padding": [
+                0,
+                8
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "R8dcpH",
+                  "name": "Back",
+                  "height": 44,
+                  "gap": 2,
+                  "padding": [
+                    0,
+                    4
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "yIcK6",
+                      "name": "Back Icon",
+                      "width": 20,
+                      "height": 20,
+                      "icon": "chevron-left",
+                      "library": "lucide",
+                      "fill": "$fg"
+                    },
+                    {
+                      "type": "text",
+                      "id": "aeyMj",
+                      "name": "Back Label",
+                      "fill": "$muted",
+                      "content": "‹ticket›",
+                      "fontFamily": "$sans",
+                      "fontSize": 13,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "JAFnd",
+                  "name": "Top Grow",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "text",
+                  "id": "aRcVx",
+                  "name": "Top Meta",
+                  "fill": "$muted",
+                  "content": "‹n› of ‹m› settled",
+                  "fontFamily": "$sans",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                },
+                {
+                  "id": "w9C5h",
+                  "type": "ref",
+                  "ref": "DYMbs",
+                  "name": "Top Action",
+                  "width": 44,
+                  "height": 44
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "QPnOQ",
+              "name": "Body",
+              "clip": true,
+              "width": "fill_container",
+              "height": "fill_container",
+              "layout": "vertical",
+              "gap": 14,
+              "padding": 20,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "ooO07",
+                  "name": "Agent State",
+                  "fill": "$wash-progress",
+                  "gap": 6,
+                  "padding": [
+                    6,
+                    10
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "ellipse",
+                      "id": "VY1d8",
+                      "name": "Agent Dot",
+                      "fill": "$amber",
+                      "width": 6,
+                      "height": 6
+                    },
+                    {
+                      "type": "text",
+                      "id": "iXmqW",
+                      "name": "Agent Text",
+                      "fill": "$fg",
+                      "content": "Waiting for you since ‹time›",
+                      "fontFamily": "$sans",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "y85y80",
+                  "name": "Question Stepper",
+                  "width": "fill_container",
+                  "gap": 6,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "ib3nF",
+                      "name": "Stepper Text",
+                      "fill": "$muted",
+                      "content": "Round 2 · question ‹n›",
+                      "fontFamily": "$mono",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "btqol",
+                      "name": "Stepper Grow",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "id": "NTXCk",
+                      "type": "ref",
+                      "ref": "DYMbs",
+                      "name": "Prev Q",
+                      "width": 44,
+                      "height": 44,
+                      "descendants": {
+                        "nZR4c": {
+                          "icon": "chevron-left"
+                        }
+                      }
+                    },
+                    {
+                      "id": "JipVe",
+                      "type": "ref",
+                      "ref": "DYMbs",
+                      "name": "Next Q",
+                      "width": 44,
+                      "height": 44,
+                      "descendants": {
+                        "nZR4c": {
+                          "icon": "chevron-right"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "vZzpi",
+                  "name": "Q Title",
+                  "fill": "$fg",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "‹question title›",
+                  "fontFamily": "$sans",
+                  "fontSize": 20,
+                  "fontWeight": "500"
+                },
+                {
+                  "type": "text",
+                  "id": "ft5T4",
+                  "name": "Q Body",
+                  "fill": "$faint",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "‹question body›",
+                  "lineHeight": 1.6,
+                  "fontFamily": "$sans",
+                  "fontSize": 15,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "frame",
+                  "id": "JC3mW",
+                  "name": "Option A",
+                  "width": "fill_container",
+                  "height": 52,
+                  "stroke": "$fg",
+                  "strokeWidth": 1,
+                  "gap": 10,
+                  "padding": [
+                    0,
+                    14
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "ellipse",
+                      "id": "T3pB1",
+                      "name": "Option Radio",
+                      "width": 16,
+                      "height": 16,
+                      "stroke": "$fg",
+                      "strokeWidth": 5
+                    },
+                    {
+                      "type": "text",
+                      "id": "JshCz",
+                      "name": "Option Text",
+                      "fill": "$faint",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "‹option›",
+                      "fontFamily": "$sans",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "XLYx1",
+                      "name": "Rec",
+                      "fill": "$muted",
+                      "content": "recommended",
+                      "fontFamily": "$mono",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "keXPt",
+                  "name": "Option B",
+                  "width": "fill_container",
+                  "height": 52,
+                  "stroke": "$line",
+                  "strokeWidth": 1,
+                  "gap": 10,
+                  "padding": [
+                    0,
+                    14
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "ellipse",
+                      "id": "RavVx",
+                      "name": "Option Radio",
+                      "width": 16,
+                      "height": 16,
+                      "stroke": "$fg",
+                      "strokeWidth": 1
+                    },
+                    {
+                      "type": "text",
+                      "id": "lMXlL",
+                      "name": "Option Text",
+                      "fill": "$faint",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "‹option›",
+                      "fontFamily": "$sans",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "kbu5Q",
+                  "name": "Option C",
+                  "width": "fill_container",
+                  "height": 52,
+                  "stroke": "$line",
+                  "strokeWidth": 1,
+                  "gap": 10,
+                  "padding": [
+                    0,
+                    14
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "ellipse",
+                      "id": "R3YD9p",
+                      "name": "Option Radio",
+                      "width": 16,
+                      "height": 16,
+                      "stroke": "$fg",
+                      "strokeWidth": 1
+                    },
+                    {
+                      "type": "text",
+                      "id": "EKLYg",
+                      "name": "Option Text",
+                      "fill": "$faint",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "‹option›",
+                      "fontFamily": "$sans",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "KN7iU",
+                  "name": "Answer Field",
+                  "width": "fill_container",
+                  "height": 64,
+                  "stroke": "$line",
+                  "strokeWidth": 1,
+                  "padding": 12,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "FJzWj",
+                      "name": "Answer Placeholder",
+                      "fill": "$muted",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Or answer in your words…",
+                      "fontFamily": "$sans",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "j7jSDR",
+                  "name": "Thread Link",
+                  "width": "fill_container",
+                  "height": 44,
+                  "gap": 8,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "KIljx",
+                      "name": "Thread Icon",
+                      "width": 16,
+                      "height": 16,
+                      "icon": "messages-square",
+                      "library": "lucide",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "iHCSy",
+                      "name": "Thread Text",
+                      "fill": "$muted",
+                      "content": "Discussion · ‹n›",
+                      "fontFamily": "$sans",
+                      "fontSize": 13,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "H0L4L",
+                      "name": "Thread Grow",
+                      "width": "fill_container",
+                      "height": 1
+                    },
+                    {
+                      "type": "icon",
+                      "id": "t8Uq0",
+                      "name": "Thread Chevron",
+                      "width": 16,
+                      "height": 16,
+                      "icon": "chevron-up",
+                      "library": "lucide",
+                      "fill": "$muted"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "jciz6",
+              "name": "Staged Tray",
+              "width": "fill_container",
+              "height": 60,
+              "stroke": "$line",
+              "strokeWidth": {
+                "top": 1
+              },
+              "gap": 10,
+              "padding": [
+                0,
+                16
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "qdRfG",
+                  "name": "Tray Text",
+                  "fill": "$fg",
+                  "content": "‹n› staged",
+                  "fontFamily": "$mono",
+                  "fontSize": 11,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "frame",
+                  "id": "De5G8",
+                  "name": "Tray Grow",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "frame",
+                  "id": "TLgxp",
+                  "name": "Send Button",
+                  "height": 44,
+                  "fill": "$fg",
+                  "gap": 6,
+                  "padding": [
+                    0,
+                    16
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "rG2eE",
+                      "name": "Send Icon",
+                      "width": 15,
+                      "height": 15,
+                      "icon": "send",
+                      "library": "lucide",
+                      "fill": "$canvas"
+                    },
+                    {
+                      "type": "text",
+                      "id": "OU5N4",
+                      "name": "Send Label",
+                      "fill": "$canvas",
+                      "content": "Send",
+                      "fontFamily": "$sans",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "v2W6BV",
+          "x": 2350,
+          "y": 0,
+          "name": "Share Page 1440",
+          "clip": true,
+          "width": 1440,
+          "height": 900,
+          "fill": "$canvas",
+          "layout": "vertical",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "frame",
+              "id": "VxQgT",
+              "name": "Share Bar",
+              "width": "fill_container",
+              "height": 48,
+              "stroke": "$line",
+              "strokeWidth": {
+                "bottom": 1
+              },
+              "gap": 8,
+              "padding": [
+                0,
+                24
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "id": "oH963",
+                  "type": "ref",
+                  "ref": "oxYFC",
+                  "name": "Share Lockup"
+                },
+                {
+                  "type": "frame",
+                  "id": "skqLn",
+                  "name": "Grow",
+                  "width": "fill_container",
+                  "height": 1
+                },
+                {
+                  "type": "text",
+                  "id": "Yw6Yj",
+                  "name": "Shared Label",
+                  "fill": "$muted",
+                  "content": "Shared with you by Demo User · read-only",
+                  "fontFamily": "$mono",
+                  "fontSize": 11,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "bk2aF",
+              "name": "Share Column",
+              "width": 720,
+              "layout": "vertical",
+              "gap": 14,
+              "padding": [
+                32,
+                0
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "XnVmP",
+                  "name": "Share Project",
+                  "fill": "$muted",
+                  "content": "Scenarios",
+                  "fontFamily": "$mono",
+                  "fontSize": 11,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "g4F6gs",
+                  "name": "Share Title",
+                  "fill": "$fg",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Ticket with every field set",
+                  "fontFamily": "$sans",
+                  "fontSize": 26,
+                  "fontWeight": "500"
+                },
+                {
+                  "type": "frame",
+                  "id": "v3n0iW",
+                  "name": "Share Props",
+                  "gap": 8,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "id": "Rftve",
+                      "type": "ref",
+                      "ref": "aBahD",
+                      "variant": {
+                        "status": "in_progress"
+                      },
+                      "name": "SP Status"
+                    },
+                    {
+                      "id": "t9n27N",
+                      "type": "ref",
+                      "ref": "okKFY",
+                      "name": "SP T1",
+                      "descendants": {
+                        "t0Jtj": {
+                          "content": "design"
+                        }
+                      }
+                    },
+                    {
+                      "id": "Fq6Jc",
+                      "type": "ref",
+                      "ref": "okKFY",
+                      "name": "SP T2",
+                      "descendants": {
+                        "t0Jtj": {
+                          "content": "web"
+                        }
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "id": "ddM8D",
+                      "name": "SP Meta",
+                      "fill": "$muted",
+                      "content": "high · size 5 · due 1 Sep 2026 · SCN-1",
+                      "fontFamily": "$mono",
+                      "fontSize": 11,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "OQm6g",
+                  "name": "Share Note",
+                  "width": "fill_container",
+                  "stroke": "$line",
+                  "strokeWidth": 1,
+                  "gap": 10,
+                  "padding": [
+                    10,
+                    12
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "vwsg0",
+                      "name": "SN Icon",
+                      "width": 14,
+                      "height": 14,
+                      "icon": "map-pin",
+                      "library": "lucide",
+                      "fill": "$muted"
+                    },
+                    {
+                      "type": "text",
+                      "id": "Ek17j",
+                      "name": "SN Text",
+                      "fill": "$fg",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Waiting on the design review before the API work starts",
+                      "fontFamily": "$sans",
+                      "fontSize": 13,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "F5plHE",
+                  "name": "Share Body",
+                  "fill": "$fg",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "content": "Situation: priority, size, assignee, an overdue due date, an external reference, a note and tags all at once.",
+                  "lineHeight": 1.6,
+                  "fontFamily": "$sans",
+                  "fontSize": 15,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "tCSVa",
+              "name": "Share Grow",
+              "width": 1,
+              "height": "fill_container"
+            },
+            {
+              "type": "frame",
+              "id": "E8NqSV",
+              "name": "Share Footer",
+              "width": "fill_container",
+              "height": 120,
+              "fill": "$dim",
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "KSCUS",
+                  "name": "Footer Label",
+                  "fill": "$muted",
+                  "content": "brand art band: existing generator",
+                  "fontFamily": "$mono",
+                  "fontSize": 11,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "note",
+          "id": "idDDr",
+          "x": 0,
+          "y": -160,
+          "name": "Parked Note",
+          "width": 560,
+          "height": 120,
+          "content": "Parked on 3 Dec 2026: folio's UI is a desktop app. These phone screens and the public share page (opened in a browser, outside the app) are kept for reference, not part of the current design."
         }
       ]
     }
