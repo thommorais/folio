@@ -1,5 +1,6 @@
 use folio_domain::{
-    Decision, DomainResult, EntryKind, Id, Interview, Knowledge, Plan, Project, Slug, Ticket,
+    Decision, DomainResult, EntryKind, Feedback, Id, Interview, Knowledge, Plan, Project, Slug,
+    Ticket,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -60,6 +61,12 @@ pub trait DecisionStore: Send + Sync {
     fn get(&self, id: &Id) -> DomainResult<Decision>;
     fn by_number(&self, project: &Id, number: u32) -> DomainResult<Option<Decision>>;
     fn list(&self, project: &Id) -> DomainResult<Vec<Decision>>;
+}
+
+pub trait FeedbackStore: Send + Sync {
+    fn put(&self, feedback: &Feedback) -> DomainResult<()>;
+    fn get(&self, id: &Id) -> DomainResult<Feedback>;
+    fn list(&self, project: &Id) -> DomainResult<Vec<Feedback>>;
 }
 
 pub trait InterviewStore: Send + Sync {

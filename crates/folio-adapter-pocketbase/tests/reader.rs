@@ -1,6 +1,6 @@
 use folio_adapter_pocketbase::PocketBaseReader;
 use folio_domain::{
-    DecisionStatus, EntryKind, HandoffOutcome, InterviewStatus, PlanStatus, Priority,
+    DecisionStatus, EntryKind, FeedbackKind, HandoffOutcome, InterviewStatus, PlanStatus, Priority,
     QuestionStatus, Status, Wayfinder,
 };
 use rusqlite::{Connection, params};
@@ -28,8 +28,10 @@ fn fixture() -> tempfile::TempDir {
             create table journ_decision_versions (id text);
             create table journ_interviews (id text, project text, issue text, topic text, state text, finished_at text, created_by text, created text, updated text);
             create table journ_interview_events (id text);
-            create table journ_feedback_threads (id text);
-            create table journ_feedback_docs (id text);
+            create table journ_feedback_docs (id text, project text, issue text, page text, host text, anchor text, author text, content text, status text, widget_id text, created text, updated text);
+            create table journ_feedback_threads (id text, project text, issue text, page text, host text, anchor text, author text, status text, widget_id text, created text, updated text);
+            create table journ_feedback_messages (id text, project text, thread text, author text, content text, created text);
+            create table journ_feedback_corrections (id text, project text, doc text, author text, content text, status text, created text);
             create table journ_shares (id text);
             ",
         )
@@ -252,6 +254,70 @@ fn fixture() -> tempfile::TempDir {
         .unwrap();
     connection
         .execute(
+            "insert into journ_feedback_docs values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+            params![
+                "f1",
+                "p1",
+                "t1",
+                "/",
+                "localhost",
+                "{\"xpath\":\"/html/body/main/p[1]\",\"offsetRatio\":{\"x\":0.1,\"y\":0.1}}",
+                "u1",
+                "Shorten this paragraph.",
+                "open",
+                "seed-d1",
+                "2026-01-14T00:00:00Z",
+                "2026-01-14T01:00:00Z"
+            ],
+        )
+        .unwrap();
+    connection
+        .execute(
+            "insert into journ_feedback_threads values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            params![
+                "f2",
+                "p1",
+                "",
+                "/pricing",
+                "localhost",
+                "{\"xpath\":\"/html/body/main/section[2]/a\",\"offsetRatio\":{\"x\":0.5,\"y\":0.5}}",
+                "u1",
+                "open",
+                "seed-t1",
+                "2026-01-14T00:00:00Z",
+                "2026-01-14T01:00:00Z"
+            ],
+        )
+        .unwrap();
+    connection
+        .execute(
+            "insert into journ_feedback_messages values (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                "m1",
+                "p1",
+                "f2",
+                "u1",
+                "This link goes to a 404.",
+                "2026-01-14T00:30:00Z"
+            ],
+        )
+        .unwrap();
+    connection
+        .execute(
+            "insert into journ_feedback_corrections values (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                "c1",
+                "p1",
+                "f1",
+                "u1",
+                "Shorter intro.",
+                "open",
+                "2026-01-14T00:40:00Z"
+            ],
+        )
+        .unwrap();
+    connection
+        .execute(
             "insert into journ_knowledge values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
             params![
                 "k1",
@@ -287,6 +353,7 @@ fn maps_legacy_records_to_domain() {
     assert_eq!(snapshot.entries.len(), 2);
     assert_eq!(snapshot.decisions.len(), 1);
     assert_eq!(snapshot.interviews.len(), 1);
+    assert_eq!(snapshot.feedback.len(), 2);
     assert_eq!(snapshot.knowledge.len(), 1);
     assert_eq!(snapshot.skipped.get("handoff_outcome_defaulted"), Some(&1));
 
@@ -352,6 +419,25 @@ fn maps_legacy_records_to_domain() {
             .as_deref(),
         Some("md")
     );
+
+    let doc = snapshot
+        .feedback
+        .iter()
+        .find(|item| item.kind == FeedbackKind::Doc)
+        .unwrap();
+    assert_eq!(doc.content, "Shorten this paragraph.");
+    assert_eq!(doc.anchor.xpath, "/html/body/main/p[1]");
+    assert_eq!(doc.anchor.x, 0.1);
+    assert_eq!(doc.corrections[0].content, "Shorter intro.");
+
+    let thread = snapshot
+        .feedback
+        .iter()
+        .find(|item| item.kind == FeedbackKind::Thread)
+        .unwrap();
+    assert_eq!(thread.page, "/pricing");
+    assert_eq!(thread.messages[0].content, "This link goes to a 404.");
+    assert_eq!(thread.messages[0].author, "thom@example.com");
 
     let knowledge = &snapshot.knowledge[0];
     assert_eq!(knowledge.symptom, "Symptom");

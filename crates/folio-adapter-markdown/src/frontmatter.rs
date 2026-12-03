@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 use chrono::{DateTime, Utc};
 use folio_domain::{
     AnswerKind, Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError,
-    DomainResult, Entry, EntryKind, Id, Interview, InterviewAnswer, InterviewMessage,
+    DomainResult, Entry, EntryKind, Feedback, FeedbackAnchor, FeedbackCorrection, FeedbackKind,
+    FeedbackMessage, FeedbackStatus, Id, Interview, InterviewAnswer, InterviewMessage,
     InterviewOption, InterviewQuestion, InterviewRecommendation, InterviewStatus, InterviewTerm,
     Knowledge, Plan, PlanStatus, Priority, Project, QuestionStatus, Size, Slug, Status, Ticket,
     Wayfinder,
@@ -72,6 +73,22 @@ pub struct Frontmatter {
     pub questions: Vec<InterviewQuestionFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub finished_at: Option<DateTime<Utc>>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub feedback_kind: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub page: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub host: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub widget_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anchor: Option<FeedbackAnchorFile>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub content: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub messages: Vec<FeedbackMessageFile>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub corrections: Vec<FeedbackCorrectionFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -150,6 +167,34 @@ fn one() -> u32 {
 
 fn open_question() -> String {
     "open".to_string()
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct FeedbackAnchorFile {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub xpath: String,
+    #[serde(default)]
+    pub x: f64,
+    #[serde(default)]
+    pub y: f64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct FeedbackMessageFile {
+    pub id: String,
+    pub author: String,
+    pub content: String,
+    pub at: DateTime<Utc>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct FeedbackCorrectionFile {
+    pub id: String,
+    pub author: String,
+    pub content: String,
+    #[serde(default)]
+    pub resolved: bool,
+    pub at: DateTime<Utc>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -254,6 +299,14 @@ impl Frontmatter {
             terms: Vec::new(),
             questions: Vec::new(),
             finished_at: None,
+            feedback_kind: String::new(),
+            page: String::new(),
+            host: String::new(),
+            widget_id: String::new(),
+            anchor: None,
+            content: String::new(),
+            messages: Vec::new(),
+            corrections: Vec::new(),
             parent: None,
             plan: None,
             ticket: None,
@@ -569,6 +622,78 @@ impl Frontmatter {
         interview.finished_at = self.finished_at;
         interview.updated_at = self.updated_at;
         Ok(interview)
+    }
+
+    pub fn feedback(feedback: &Feedback) -> Self {
+        Self {
+            schema: SCHEMA_VERSION,
+            id: feedback.id.to_string(),
+            kind: "feedback".to_string(),
+            project: Some(feedback.project_id.to_string()),
+            issue: feedback.issue_id.as_ref().map(ToString::to_string),
+            status: Some(feedback.status.as_str().to_string()),
+            feedback_kind: feedback.kind.as_str().to_string(),
+            page: feedback.page.clone(),
+            host: feedback.host.clone(),
+            widget_id: feedback.widget_id.clone(),
+            anchor: Some(FeedbackAnchorFile::from(&feedback.anchor)),
+            content: feedback.content.clone(),
+            messages: feedback
+                .messages
+                .iter()
+                .map(FeedbackMessageFile::from)
+                .collect(),
+            corrections: feedback
+                .corrections
+                .iter()
+                .map(FeedbackCorrectionFile::from)
+                .collect(),
+            created_by: feedback.author.clone(),
+            created_at: feedback.created_at,
+            updated_at: feedback.updated_at,
+            ..Self::blank()
+        }
+    }
+
+    pub fn into_feedback(self) -> DomainResult<Feedback> {
+        let id = Id::parse(&self.id)?;
+        let project_id = required_id(self.project.as_deref(), "project")?;
+        let issue_id = match self.issue.as_deref() {
+            Some(value) => Some(Id::parse(value)?),
+            None => None,
+        };
+        let kind = FeedbackKind::parse(&self.feedback_kind)?;
+        let status = match self.status.as_deref() {
+            Some(value) => FeedbackStatus::parse(value)?,
+            None => FeedbackStatus::Open,
+        };
+        let anchor = self.anchor.map(FeedbackAnchor::from).unwrap_or_default();
+        let mut feedback = Feedback::create(
+            id,
+            project_id,
+            issue_id,
+            kind,
+            self.page,
+            self.host,
+            self.widget_id,
+            anchor,
+            self.created_by,
+            self.content,
+            self.created_at,
+        )?;
+        feedback.status = status;
+        feedback.messages = self
+            .messages
+            .into_iter()
+            .map(FeedbackMessage::from)
+            .collect();
+        feedback.corrections = self
+            .corrections
+            .into_iter()
+            .map(FeedbackCorrection::from)
+            .collect();
+        feedback.updated_at = self.updated_at;
+        Ok(feedback)
     }
 
     pub fn into_project(self) -> DomainResult<Project> {
@@ -962,4 +1087,70 @@ fn interview_question_from_file(file: InterviewQuestionFile) -> DomainResult<Int
         .collect();
     question.validate()?;
     Ok(question)
+}
+
+impl From<&FeedbackAnchor> for FeedbackAnchorFile {
+    fn from(anchor: &FeedbackAnchor) -> Self {
+        Self {
+            xpath: anchor.xpath.clone(),
+            x: anchor.x,
+            y: anchor.y,
+        }
+    }
+}
+
+impl From<FeedbackAnchorFile> for FeedbackAnchor {
+    fn from(anchor: FeedbackAnchorFile) -> Self {
+        Self {
+            xpath: anchor.xpath,
+            x: anchor.x,
+            y: anchor.y,
+        }
+    }
+}
+
+impl From<&FeedbackMessage> for FeedbackMessageFile {
+    fn from(message: &FeedbackMessage) -> Self {
+        Self {
+            id: message.id.clone(),
+            author: message.author.clone(),
+            content: message.content.clone(),
+            at: message.created_at,
+        }
+    }
+}
+
+impl From<FeedbackMessageFile> for FeedbackMessage {
+    fn from(message: FeedbackMessageFile) -> Self {
+        Self {
+            id: message.id,
+            author: message.author,
+            content: message.content,
+            created_at: message.at,
+        }
+    }
+}
+
+impl From<&FeedbackCorrection> for FeedbackCorrectionFile {
+    fn from(correction: &FeedbackCorrection) -> Self {
+        Self {
+            id: correction.id.clone(),
+            author: correction.author.clone(),
+            content: correction.content.clone(),
+            resolved: correction.resolved,
+            at: correction.created_at,
+        }
+    }
+}
+
+impl From<FeedbackCorrectionFile> for FeedbackCorrection {
+    fn from(correction: FeedbackCorrectionFile) -> Self {
+        Self {
+            id: correction.id,
+            author: correction.author,
+            content: correction.content,
+            resolved: correction.resolved,
+            created_at: correction.at,
+        }
+    }
 }

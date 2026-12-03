@@ -4,10 +4,10 @@ use std::path::PathBuf;
 use chrono::{DateTime, Utc};
 use folio_domain::{
     AnswerKind, Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError,
-    DomainResult, Entry, EntryKind, Id, Interview, InterviewAnswer, InterviewMessage,
-    InterviewOption, InterviewQuestion, InterviewRecommendation, InterviewStatus, InterviewTerm,
-    Knowledge, Plan, PlanStatus, Priority, Project, QuestionStatus, Size, Slug, Status, Ticket,
-    Wayfinder,
+    DomainResult, Entry, EntryKind, Feedback, FeedbackAnchor, FeedbackKind, FeedbackStatus, Id,
+    Interview, InterviewAnswer, InterviewMessage, InterviewOption, InterviewQuestion,
+    InterviewRecommendation, InterviewStatus, InterviewTerm, Knowledge, Plan, PlanStatus, Priority,
+    Project, QuestionStatus, Size, Slug, Status, Ticket, Wayfinder,
 };
 use rusqlite::{Connection, OpenFlags};
 use serde::Deserialize;
@@ -260,6 +260,70 @@ struct LegacyInterviewMessage {
     at: Option<String>,
 }
 
+struct RawFeedbackDoc {
+    id: String,
+    project: String,
+    issue: Option<String>,
+    page: Option<String>,
+    host: Option<String>,
+    anchor: Option<String>,
+    author: Option<String>,
+    content: Option<String>,
+    status: String,
+    widget_id: Option<String>,
+    created: Option<String>,
+    updated: Option<String>,
+}
+
+struct RawFeedbackThread {
+    id: String,
+    project: String,
+    issue: Option<String>,
+    page: Option<String>,
+    host: Option<String>,
+    anchor: Option<String>,
+    author: Option<String>,
+    status: String,
+    widget_id: Option<String>,
+    created: Option<String>,
+    updated: Option<String>,
+}
+
+struct RawFeedbackMessage {
+    id: String,
+    project: String,
+    thread: String,
+    author: Option<String>,
+    content: Option<String>,
+    created: Option<String>,
+}
+
+struct RawFeedbackCorrection {
+    id: String,
+    project: String,
+    doc: String,
+    author: Option<String>,
+    content: Option<String>,
+    status: String,
+    created: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct LegacyFeedbackAnchor {
+    #[serde(default)]
+    xpath: String,
+    #[serde(default, rename = "offsetRatio")]
+    offset_ratio: Option<LegacyFeedbackOffset>,
+}
+
+#[derive(Deserialize)]
+struct LegacyFeedbackOffset {
+    #[serde(default)]
+    x: f64,
+    #[serde(default)]
+    y: f64,
+}
+
 struct RawKnowledge {
     id: String,
     project: Option<String>,
@@ -304,11 +368,10 @@ fn read_snapshot(connection: &Connection) -> DomainResult<MigrationSnapshot> {
     let entries = read_entries(connection, &users, &entry_tags, &project_ids, &mut skipped)?;
     let decisions = read_decisions(connection, &users, &project_ids, &mut skipped)?;
     let interviews = read_interviews(connection, &users, &project_ids, &mut skipped)?;
+    let feedback = read_feedback(connection, &users, &project_ids, &mut skipped)?;
     let knowledge = read_knowledge(connection, &users, &mut skipped)?;
 
     for (name, table) in [
-        ("feedback_threads", "journ_feedback_threads"),
-        ("feedback_docs", "journ_feedback_docs"),
         ("shares", "journ_shares"),
         ("decision_versions", "journ_decision_versions"),
         ("interview_events", "journ_interview_events"),
@@ -326,6 +389,7 @@ fn read_snapshot(connection: &Connection) -> DomainResult<MigrationSnapshot> {
         entries,
         decisions,
         interviews,
+        feedback,
         knowledge,
         skipped: skipped.counts,
     })
@@ -1026,6 +1090,252 @@ fn legacy_question(question: LegacyInterviewQuestion) -> DomainResult<InterviewQ
 
 fn one() -> u32 {
     1
+}
+
+fn read_feedback(
+    connection: &Connection,
+    users: &HashMap<String, String>,
+    project_ids: &HashSet<String>,
+    skipped: &mut Skipped,
+) -> DomainResult<Vec<Feedback>> {
+    let messages = read_feedback_messages(connection, users)?;
+    let corrections = read_feedback_corrections(connection, users)?;
+    let mut docs = Vec::new();
+    let mut statement = connection
+        .prepare(
+            "select id, project, issue, page, host, anchor, author, content, status, widget_id,
+                    created, updated
+             from journ_feedback_docs order by created",
+        )
+        .map_err(db_error)?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok(RawFeedbackDoc {
+                id: row.get("id")?,
+                project: row.get("project")?,
+                issue: row.get("issue")?,
+                page: row.get("page")?,
+                host: row.get("host")?,
+                anchor: row.get("anchor")?,
+                author: row.get("author")?,
+                content: row.get("content")?,
+                status: row.get("status")?,
+                widget_id: row.get("widget_id")?,
+                created: row.get("created")?,
+                updated: row.get("updated")?,
+            })
+        })
+        .map_err(db_error)?;
+    for doc in rows.collect::<Result<Vec<_>, _>>().map_err(db_error)? {
+        if !project_ids.contains(&doc.project) {
+            skipped.inc("orphan_feedback");
+            continue;
+        }
+        let mut value = Feedback::create(
+            Id::new(doc.id.clone()),
+            Id::new(doc.project),
+            non_empty_id(doc.issue.as_deref())?,
+            FeedbackKind::Doc,
+            doc.page.unwrap_or_default(),
+            doc.host.unwrap_or_default(),
+            doc.widget_id.unwrap_or_default(),
+            legacy_anchor(doc.anchor.as_deref()),
+            author(users, doc.author),
+            doc.content.unwrap_or_default(),
+            time_or_now(doc.created),
+        )
+        .map_err(|_| {
+            skipped.inc("invalid_feedback");
+            DomainError::Storage("invalid feedback".to_string())
+        })?;
+        value.status = FeedbackStatus::parse(&doc.status).unwrap_or(FeedbackStatus::Open);
+        value.updated_at = time_or_now(doc.updated);
+        if let Some(items) = corrections.get(&doc.id) {
+            for correction in items {
+                value.add_correction(
+                    correction.0.clone(),
+                    correction.1.clone(),
+                    correction.2.clone(),
+                    correction.3,
+                )?;
+            }
+        }
+        docs.push(value);
+    }
+
+    let mut statement = connection
+        .prepare(
+            "select id, project, issue, page, host, anchor, author, status, widget_id,
+                    created, updated
+             from journ_feedback_threads order by created",
+        )
+        .map_err(db_error)?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok(RawFeedbackThread {
+                id: row.get("id")?,
+                project: row.get("project")?,
+                issue: row.get("issue")?,
+                page: row.get("page")?,
+                host: row.get("host")?,
+                anchor: row.get("anchor")?,
+                author: row.get("author")?,
+                status: row.get("status")?,
+                widget_id: row.get("widget_id")?,
+                created: row.get("created")?,
+                updated: row.get("updated")?,
+            })
+        })
+        .map_err(db_error)?;
+    for thread in rows.collect::<Result<Vec<_>, _>>().map_err(db_error)? {
+        if !project_ids.contains(&thread.project) {
+            skipped.inc("orphan_feedback");
+            continue;
+        }
+        let mut value = Feedback::create(
+            Id::new(thread.id.clone()),
+            Id::new(thread.project),
+            non_empty_id(thread.issue.as_deref())?,
+            FeedbackKind::Thread,
+            thread.page.unwrap_or_default(),
+            thread.host.unwrap_or_default(),
+            thread.widget_id.unwrap_or_default(),
+            legacy_anchor(thread.anchor.as_deref()),
+            author(users, thread.author),
+            String::new(),
+            time_or_now(thread.created),
+        )
+        .map_err(|_| {
+            skipped.inc("invalid_feedback");
+            DomainError::Storage("invalid feedback".to_string())
+        })?;
+        value.status = FeedbackStatus::parse(&thread.status).unwrap_or(FeedbackStatus::Open);
+        value.updated_at = time_or_now(thread.updated);
+        if let Some(items) = messages.get(&thread.id) {
+            for message in items {
+                value.add_message(
+                    message.0.clone(),
+                    message.1.clone(),
+                    message.2.clone(),
+                    message.3,
+                )?;
+            }
+        }
+        docs.push(value);
+    }
+    Ok(docs)
+}
+
+type FeedbackItems = HashMap<String, Vec<(String, String, String, DateTime<Utc>)>>;
+
+fn read_feedback_messages(
+    connection: &Connection,
+    users: &HashMap<String, String>,
+) -> DomainResult<FeedbackItems> {
+    let mut statement = connection
+        .prepare(
+            "select id, project, thread, author, content, created
+             from journ_feedback_messages order by created",
+        )
+        .map_err(db_error)?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok(RawFeedbackMessage {
+                id: row.get("id")?,
+                project: row.get("project")?,
+                thread: row.get("thread")?,
+                author: row.get("author")?,
+                content: row.get("content")?,
+                created: row.get("created")?,
+            })
+        })
+        .map_err(db_error)?;
+    let mut map: FeedbackItems = HashMap::new();
+    for message in rows.collect::<Result<Vec<_>, _>>().map_err(db_error)? {
+        if let Some(content) = message.content
+            && !content.trim().is_empty()
+        {
+            map.entry(message.thread).or_default().push((
+                message.id,
+                author(users, message.author),
+                content,
+                time_or_now(message.created),
+            ));
+        }
+        let _ = message.project;
+    }
+    Ok(map)
+}
+
+fn read_feedback_corrections(
+    connection: &Connection,
+    users: &HashMap<String, String>,
+) -> DomainResult<FeedbackItems> {
+    let mut statement = connection
+        .prepare(
+            "select id, project, doc, author, content, status, created
+             from journ_feedback_corrections order by created",
+        )
+        .map_err(db_error)?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok(RawFeedbackCorrection {
+                id: row.get("id")?,
+                project: row.get("project")?,
+                doc: row.get("doc")?,
+                author: row.get("author")?,
+                content: row.get("content")?,
+                status: row.get("status")?,
+                created: row.get("created")?,
+            })
+        })
+        .map_err(db_error)?;
+    let mut map: FeedbackItems = HashMap::new();
+    for correction in rows.collect::<Result<Vec<_>, _>>().map_err(db_error)? {
+        if let Some(content) = correction.content
+            && !content.trim().is_empty()
+        {
+            map.entry(correction.doc).or_default().push((
+                correction.id,
+                author(users, correction.author),
+                content,
+                time_or_now(correction.created),
+            ));
+        }
+        let _ = correction.project;
+        let _ = correction.status;
+    }
+    Ok(map)
+}
+
+fn legacy_anchor(value: Option<&str>) -> FeedbackAnchor {
+    let Some(value) = value else {
+        return FeedbackAnchor::default();
+    };
+    let Ok(anchor) = serde_json::from_str::<LegacyFeedbackAnchor>(value) else {
+        return FeedbackAnchor::default();
+    };
+    FeedbackAnchor {
+        xpath: anchor.xpath,
+        x: anchor
+            .offset_ratio
+            .as_ref()
+            .map(|offset| offset.x)
+            .unwrap_or(0.0),
+        y: anchor
+            .offset_ratio
+            .as_ref()
+            .map(|offset| offset.y)
+            .unwrap_or(0.0),
+    }
+}
+
+fn author(users: &HashMap<String, String>, value: Option<String>) -> String {
+    value
+        .as_deref()
+        .and_then(|id| users.get(id).cloned())
+        .or(value)
+        .unwrap_or_default()
 }
 
 fn read_knowledge(

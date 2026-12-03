@@ -1,4 +1,4 @@
-use folio_domain::{Decision, DomainResult, Interview, SearchHit, SearchKind};
+use folio_domain::{Decision, DomainResult, Feedback, Interview, SearchHit, SearchKind};
 
 use crate::{Folio, SearchQuery};
 
@@ -78,6 +78,26 @@ impl Folio {
                     });
                 }
             }
+            for item in self.feedback.list(&project.id)? {
+                if !matches!(query.kind, Some(SearchKind::Feedback) | None) {
+                    continue;
+                }
+                let text = feedback_text(&item);
+                if contains(&text, &needle) {
+                    hits.push(SearchHit {
+                        kind: SearchKind::Feedback,
+                        id: item.id.clone(),
+                        project_slug: Some(project.slug.to_string()),
+                        slug: None,
+                        title: if item.content.trim().is_empty() {
+                            item.page.clone()
+                        } else {
+                            first_line(&item.content)
+                        },
+                        snippet: snippet(&text, &needle),
+                    });
+                }
+            }
             for entry in self.entries.list(&project.id)? {
                 let kind = SearchKind::from_entry(entry.kind);
                 if matches!(query.kind, Some(selected) if selected != kind) {
@@ -121,6 +141,23 @@ impl Folio {
         });
         Ok(hits)
     }
+}
+
+fn feedback_text(feedback: &Feedback) -> String {
+    let mut parts = vec![
+        feedback.page.clone(),
+        feedback.author.clone(),
+        feedback.content.clone(),
+    ];
+    for message in &feedback.messages {
+        parts.push(message.author.clone());
+        parts.push(message.content.clone());
+    }
+    for correction in &feedback.corrections {
+        parts.push(correction.author.clone());
+        parts.push(correction.content.clone());
+    }
+    parts.join(" ")
 }
 
 fn decision_text(decision: &Decision) -> String {
@@ -193,13 +230,14 @@ fn kind_order(kind: SearchKind) -> u8 {
         SearchKind::Ticket => 0,
         SearchKind::Decision => 1,
         SearchKind::Interview => 2,
-        SearchKind::Plan => 3,
-        SearchKind::Doc => 4,
-        SearchKind::Journal => 5,
-        SearchKind::Handoff => 6,
-        SearchKind::Log => 7,
-        SearchKind::Resolution => 8,
-        SearchKind::Knowledge => 9,
+        SearchKind::Feedback => 3,
+        SearchKind::Plan => 4,
+        SearchKind::Doc => 5,
+        SearchKind::Journal => 6,
+        SearchKind::Handoff => 7,
+        SearchKind::Log => 8,
+        SearchKind::Resolution => 9,
+        SearchKind::Knowledge => 10,
     }
 }
 

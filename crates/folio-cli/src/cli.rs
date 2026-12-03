@@ -83,6 +83,10 @@ pub enum Command {
         #[command(subcommand)]
         command: InterviewCommand,
     },
+    Feedback {
+        #[command(subcommand)]
+        command: FeedbackCommand,
+    },
 }
 
 #[derive(Subcommand)]
@@ -460,5 +464,64 @@ pub enum InterviewCommand {
     Complete {
         project: String,
         interview: String,
+    },
+}
+
+#[allow(clippy::large_enum_variant)]
+#[derive(Subcommand)]
+pub enum FeedbackCommand {
+    Create {
+        project: String,
+        content: Option<String>,
+        #[arg(long, default_value = "doc")]
+        kind: String,
+        #[arg(long, default_value = "/")]
+        page: String,
+        #[arg(long, default_value = "")]
+        host: String,
+        #[arg(long, default_value = "")]
+        widget_id: String,
+        #[arg(long, default_value = "")]
+        xpath: String,
+        #[arg(long, default_value_t = 0.0)]
+        x: f64,
+        #[arg(long, default_value_t = 0.0)]
+        y: f64,
+        #[arg(long)]
+        issue: Option<String>,
+        #[arg(long)]
+        author: Option<String>,
+    },
+    List {
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        status: Option<String>,
+    },
+    Show {
+        project: String,
+        feedback: String,
+    },
+    Message {
+        project: String,
+        feedback: String,
+        content: String,
+        #[arg(long)]
+        author: Option<String>,
+    },
+    Correction {
+        project: String,
+        feedback: String,
+        content: String,
+        #[arg(long)]
+        author: Option<String>,
+    },
+    Resolve {
+        project: String,
+        feedback: String,
+    },
+    Dismiss {
+        project: String,
+        feedback: String,
     },
 }

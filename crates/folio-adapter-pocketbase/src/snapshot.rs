@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use folio_domain::{Decision, Entry, Interview, Knowledge, Plan, Project, Ticket};
+use folio_domain::{Decision, Entry, Feedback, Interview, Knowledge, Plan, Project, Ticket};
 
 #[derive(Clone, Debug, Default)]
 pub struct MigrationSnapshot {
@@ -10,6 +10,7 @@ pub struct MigrationSnapshot {
     pub entries: Vec<Entry>,
     pub decisions: Vec<Decision>,
     pub interviews: Vec<Interview>,
+    pub feedback: Vec<Feedback>,
     pub knowledge: Vec<Knowledge>,
     pub skipped: BTreeMap<String, usize>,
 }

@@ -3,11 +3,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use folio_application::Resume;
 use folio_application::ports::{SyncReport, SyncStatus, WorkspaceInfo};
-use folio_domain::{Decision, Entry, Interview, Knowledge, Plan, Project, SearchHit, Ticket};
+use folio_domain::{
+    Decision, Entry, Feedback, Interview, Knowledge, Plan, Project, SearchHit, Ticket,
+};
 use serde::Serialize;
 
 use crate::present::{
-    DecisionView, EntryView, InterviewView, KnowledgeView, MigrationView, PlanView,
+    DecisionView, EntryView, FeedbackView, InterviewView, KnowledgeView, MigrationView, PlanView,
     ProjectSummaryView, ProjectView, ResumeView, SearchHitView, SyncReportView, SyncStatusView,
     TicketView, WorkspaceStatusView, WorkspaceView,
 };
@@ -295,6 +297,18 @@ pub fn resume(resume: &Resume) {
             );
         }
     }
+    if !resume.feedback.is_empty() {
+        println!();
+        println!("feedback:");
+        for item in &resume.feedback {
+            println!(
+                "  {:<9} {:<20} {}",
+                item.status.as_str(),
+                item.page,
+                first_line_text(&item.content)
+            );
+        }
+    }
     if !resume.open_children.is_empty() {
         println!();
         println!("open children:");
@@ -434,13 +448,14 @@ pub fn migration(view: &MigrationView) {
         return;
     }
     println!(
-        "migrated {} projects, {} tickets, {} plans, {} entries, {} decisions, {} interviews, {} knowledge",
+        "migrated {} projects, {} tickets, {} plans, {} entries, {} decisions, {} interviews, {} feedback, {} knowledge",
         view.projects,
         view.tickets,
         view.plans,
         view.entries,
         view.decisions,
         view.interviews,
+        view.feedback,
         view.knowledge
     );
     if !view.skipped.is_empty() {
@@ -459,6 +474,7 @@ pub fn migration_view(snapshot: &folio_adapter_pocketbase::MigrationSnapshot) ->
         entries: snapshot.entries.len(),
         decisions: snapshot.decisions.len(),
         interviews: snapshot.interviews.len(),
+        feedback: snapshot.feedback.len(),
         knowledge: snapshot.knowledge.len(),
         skipped: snapshot.skipped.clone(),
     }
@@ -630,4 +646,69 @@ pub fn interview_list(interviews: &[Interview]) {
             interview.topic
         );
     }
+}
+
+pub fn feedback(feedback: &Feedback) {
+    if is_json() {
+        emit(&FeedbackView::from(feedback));
+        return;
+    }
+    println!(
+        "[{}] {}  {}  {}",
+        feedback.status.as_str(),
+        feedback.kind.as_str(),
+        feedback.page,
+        feedback.id
+    );
+    if !feedback.host.is_empty() {
+        println!("  host: {}", feedback.host);
+    }
+    if !feedback.anchor.xpath.is_empty() {
+        println!("  anchor: {}", feedback.anchor.xpath);
+    }
+    println!();
+    println!("{}: {}", feedback.author, feedback.content);
+    for message in &feedback.messages {
+        println!();
+        println!("{}: {}", message.author, message.content);
+    }
+    for correction in &feedback.corrections {
+        println!();
+        println!(
+            "correction{} {}: {}",
+            if correction.resolved {
+                " (resolved)"
+            } else {
+                ""
+            },
+            correction.author,
+            correction.content
+        );
+    }
+}
+
+pub fn feedback_list(feedback: &[Feedback]) {
+    if is_json() {
+        let views: Vec<FeedbackView> = feedback.iter().map(FeedbackView::from).collect();
+        emit(&views);
+        return;
+    }
+    if feedback.is_empty() {
+        println!("no feedback");
+        return;
+    }
+    for item in feedback {
+        println!(
+            "{:<9} {:<7} {:<20} {:<8} {}",
+            item.status.as_str(),
+            item.kind.as_str(),
+            item.page,
+            item.messages.len(),
+            item.id
+        );
+    }
+}
+
+fn first_line_text(text: &str) -> String {
+    text.lines().next().unwrap_or_default().trim().to_string()
 }

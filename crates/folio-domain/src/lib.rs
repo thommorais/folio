@@ -1,6 +1,7 @@
 pub mod decision;
 pub mod entry;
 pub mod error;
+pub mod feedback;
 pub mod id;
 pub mod interview;
 pub mod knowledge;
@@ -13,6 +14,9 @@ pub mod ticket;
 pub use decision::{Decision, DecisionContent, DecisionOption, DecisionStatus};
 pub use entry::{Entry, EntryFilter, EntryKind, HandoffOutcome};
 pub use error::{DomainError, DomainResult};
+pub use feedback::{
+    Feedback, FeedbackAnchor, FeedbackCorrection, FeedbackKind, FeedbackMessage, FeedbackStatus,
+};
 pub use id::Id;
 pub use interview::{
     AnswerKind, Interview, InterviewAnswer, InterviewMessage, InterviewOption, InterviewQuestion,

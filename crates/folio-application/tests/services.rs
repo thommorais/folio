@@ -3,17 +3,19 @@ use std::sync::{Arc, Mutex};
 
 use chrono::{DateTime, TimeZone, Utc};
 use folio_application::ports::{
-    Clock, DecisionStore, EntryStore, IdSource, InterviewStore, KnowledgeStore, PlanStore,
-    ProjectStore, TicketStore, WorkspaceInfo, WorkspaceStore,
+    Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewStore, KnowledgeStore,
+    PlanStore, ProjectStore, TicketStore, WorkspaceInfo, WorkspaceStore,
 };
 use folio_application::{
-    DecisionFilter, Folio, InterviewFilter, NewAnswer, NewDecision, NewEntry, NewInterview,
-    NewPlan, NewQuestion, NewTicket, SearchQuery, TicketUpdate,
+    DecisionFilter, FeedbackFilter, Folio, InterviewFilter, NewAnswer, NewDecision, NewEntry,
+    NewFeedback, NewFeedbackCorrection, NewFeedbackMessage, NewInterview, NewPlan, NewQuestion,
+    NewTicket, SearchQuery, TicketUpdate,
 };
 use folio_domain::{
     Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError, DomainResult, Entry,
-    EntryKind, HandoffOutcome, Id, Interview, InterviewOption, InterviewStatus, Knowledge, Plan,
-    PlanStatus, Priority, Project, QuestionStatus, Size, Slug, Status, Ticket, TicketFilter,
+    EntryKind, Feedback, FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id,
+    Interview, InterviewOption, InterviewStatus, Knowledge, Plan, PlanStatus, Priority, Project,
+    QuestionStatus, Size, Slug, Status, Ticket, TicketFilter,
 };
 
 #[derive(Default)]
@@ -24,6 +26,7 @@ struct Memory {
     entries: Mutex<Vec<Entry>>,
     decisions: Mutex<Vec<Decision>>,
     interviews: Mutex<Vec<Interview>>,
+    feedback: Mutex<Vec<Feedback>>,
     knowledge: Mutex<Vec<Knowledge>>,
     workspace: Mutex<WorkspaceInfo>,
 }
@@ -260,6 +263,42 @@ impl DecisionStore for Memory {
     }
 }
 
+impl FeedbackStore for Memory {
+    fn put(&self, feedback: &Feedback) -> DomainResult<()> {
+        let mut feedback_items = self.feedback.lock().unwrap();
+        if let Some(existing) = feedback_items
+            .iter_mut()
+            .find(|item| item.id == feedback.id)
+        {
+            *existing = feedback.clone();
+        } else {
+            feedback_items.push(feedback.clone());
+        }
+        Ok(())
+    }
+
+    fn get(&self, id: &Id) -> DomainResult<Feedback> {
+        self.feedback
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|item| &item.id == id)
+            .cloned()
+            .ok_or_else(|| DomainError::NotFound(format!("feedback {id}")))
+    }
+
+    fn list(&self, project: &Id) -> DomainResult<Vec<Feedback>> {
+        Ok(self
+            .feedback
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|item| &item.project_id == project)
+            .cloned()
+            .collect())
+    }
+}
+
 impl InterviewStore for Memory {
     fn put(&self, interview: &Interview) -> DomainResult<()> {
         let mut interviews = self.interviews.lock().unwrap();
@@ -366,6 +405,7 @@ fn folio() -> Folio {
     let entries: Arc<dyn EntryStore> = memory.clone();
     let decisions: Arc<dyn DecisionStore> = memory.clone();
     let interviews: Arc<dyn InterviewStore> = memory.clone();
+    let feedback: Arc<dyn FeedbackStore> = memory.clone();
     let knowledge: Arc<dyn KnowledgeStore> = memory.clone();
     let workspace: Arc<dyn WorkspaceStore> = memory;
     Folio::new(
@@ -375,6 +415,7 @@ fn folio() -> Folio {
         entries,
         decisions,
         interviews,
+        feedback,
         knowledge,
         workspace,
         Arc::new(FixedClock(now())),
@@ -850,4 +891,96 @@ fn searches_decisions_and_interviews() {
         hits.iter()
             .any(|hit| hit.kind == folio_domain::SearchKind::Interview)
     );
+}
+
+#[test]
+fn records_feedback_and_threads() {
+    let folio = folio();
+    let project = project(&folio);
+    let ticket = ticket(&folio, &project, "OAuth callback");
+    let feedback = folio
+        .create_feedback(
+            project.slug.as_str(),
+            NewFeedback {
+                issue: Some(ticket.slug.to_string()),
+                kind: FeedbackKind::Doc,
+                page: "/".to_string(),
+                host: "localhost".to_string(),
+                widget_id: "seed-d1".to_string(),
+                anchor: FeedbackAnchor {
+                    xpath: "/html/body/main/p[1]".to_string(),
+                    x: 0.1,
+                    y: 0.1,
+                },
+                content: "Shorten this paragraph.".to_string(),
+                author: "tester".to_string(),
+            },
+        )
+        .unwrap();
+    assert_eq!(feedback.status, FeedbackStatus::Open);
+    let feedback = folio
+        .add_feedback_message(
+            project.slug.as_str(),
+            feedback.id.as_str(),
+            NewFeedbackMessage {
+                author: "reviewer".to_string(),
+                content: "Agreed.".to_string(),
+            },
+        )
+        .unwrap();
+    assert_eq!(feedback.messages.len(), 1);
+    let feedback = folio
+        .add_feedback_correction(
+            project.slug.as_str(),
+            feedback.id.as_str(),
+            NewFeedbackCorrection {
+                author: "reviewer".to_string(),
+                content: "Shorter intro.".to_string(),
+            },
+        )
+        .unwrap();
+    assert_eq!(feedback.corrections.len(), 1);
+    let open = folio
+        .list_feedback(
+            project.slug.as_str(),
+            &FeedbackFilter {
+                status: Some(FeedbackStatus::Open),
+            },
+        )
+        .unwrap();
+    assert_eq!(open.len(), 1);
+    let resolved = folio
+        .resolve_feedback(project.slug.as_str(), feedback.id.as_str())
+        .unwrap();
+    assert_eq!(resolved.status, FeedbackStatus::Resolved);
+}
+
+#[test]
+fn searches_feedback() {
+    let folio = folio();
+    let project = project(&folio);
+    folio
+        .create_feedback(
+            project.slug.as_str(),
+            NewFeedback {
+                issue: None,
+                kind: FeedbackKind::Doc,
+                page: "/".to_string(),
+                host: "localhost".to_string(),
+                widget_id: String::new(),
+                anchor: FeedbackAnchor::default(),
+                content: "Shorten this paragraph.".to_string(),
+                author: "tester".to_string(),
+            },
+        )
+        .unwrap();
+    let hits = folio
+        .search(&SearchQuery {
+            text: "paragraph".to_string(),
+            project: Some(project.slug.to_string()),
+            kind: Some(folio_domain::SearchKind::Feedback),
+        })
+        .unwrap();
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].kind, folio_domain::SearchKind::Feedback);
 }

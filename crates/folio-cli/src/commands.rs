@@ -11,16 +11,18 @@ use folio_application::ports::{
     EntryStore, KnowledgeStore, PlanStore, ProjectStore, SyncPort, TicketStore, WorkspaceStore,
 };
 use folio_application::{
-    DecisionFilter, InterviewFilter, NewAnswer, NewDecision, NewEntry, NewInterview, NewKnowledge,
-    NewPlan, NewQuestion, NewTicket, SearchQuery, TicketUpdate,
+    DecisionFilter, FeedbackFilter, InterviewFilter, NewAnswer, NewDecision, NewEntry, NewFeedback,
+    NewFeedbackCorrection, NewFeedbackMessage, NewInterview, NewKnowledge, NewPlan, NewQuestion,
+    NewTicket, SearchQuery, TicketUpdate,
 };
 use folio_domain::{
-    DecisionContent, DecisionOption, DecisionStatus, EntryFilter, EntryKind, HandoffOutcome,
-    InterviewOption, InterviewStatus, PlanStatus, Priority, Size, Status, TicketFilter,
+    DecisionContent, DecisionOption, DecisionStatus, EntryFilter, EntryKind, FeedbackAnchor,
+    FeedbackKind, FeedbackStatus, HandoffOutcome, InterviewOption, InterviewStatus, PlanStatus,
+    Priority, Size, Status, TicketFilter,
 };
 
 use crate::cli::{
-    Cli, Command, DecisionCommand, EntryCommand, HandoffCommand, InterviewCommand,
+    Cli, Command, DecisionCommand, EntryCommand, FeedbackCommand, HandoffCommand, InterviewCommand,
     KnowledgeCommand, LogCommand, MigrateCommand, PlanCommand, ProjectCommand, SyncCommand,
     TicketCommand,
 };
@@ -50,7 +52,97 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
         Command::Migrate { command } => migrate(cli.root, command),
         Command::Decision { command } => decision(cli.root, command),
         Command::Interview { command } => interview(cli.root, command),
+        Command::Feedback { command } => feedback(cli.root, command),
     }
+}
+
+fn feedback(root: Option<PathBuf>, command: FeedbackCommand) -> anyhow::Result<()> {
+    let root = workspace_root(root)?;
+    let _lock = runtime::lock(root.clone())?;
+    let folio = runtime::build(root);
+    match command {
+        FeedbackCommand::Create {
+            project,
+            content,
+            kind,
+            page,
+            host,
+            widget_id,
+            xpath,
+            x,
+            y,
+            issue,
+            author,
+        } => {
+            let kind = FeedbackKind::parse(&kind)?;
+            let author = author
+                .or_else(|| env::var("USER").ok())
+                .unwrap_or_else(|| "local".to_string());
+            let feedback = folio.create_feedback(
+                &project,
+                NewFeedback {
+                    issue,
+                    kind,
+                    page,
+                    host,
+                    widget_id,
+                    anchor: FeedbackAnchor { xpath, x, y },
+                    content: content.unwrap_or_default(),
+                    author,
+                },
+            )?;
+            output::feedback(&feedback);
+        }
+        FeedbackCommand::List { project, status } => {
+            let status = status
+                .map(|value| FeedbackStatus::parse(&value))
+                .transpose()?;
+            let feedback = folio.list_feedback(&project, &FeedbackFilter { status })?;
+            output::feedback_list(&feedback);
+        }
+        FeedbackCommand::Show { project, feedback } => {
+            output::feedback(&folio.get_feedback(&project, &feedback)?);
+        }
+        FeedbackCommand::Message {
+            project,
+            feedback,
+            content,
+            author,
+        } => {
+            let author = author
+                .or_else(|| env::var("USER").ok())
+                .unwrap_or_else(|| "local".to_string());
+            let feedback = folio.add_feedback_message(
+                &project,
+                &feedback,
+                NewFeedbackMessage { author, content },
+            )?;
+            output::feedback(&feedback);
+        }
+        FeedbackCommand::Correction {
+            project,
+            feedback,
+            content,
+            author,
+        } => {
+            let author = author
+                .or_else(|| env::var("USER").ok())
+                .unwrap_or_else(|| "local".to_string());
+            let feedback = folio.add_feedback_correction(
+                &project,
+                &feedback,
+                NewFeedbackCorrection { author, content },
+            )?;
+            output::feedback(&feedback);
+        }
+        FeedbackCommand::Resolve { project, feedback } => {
+            output::feedback(&folio.resolve_feedback(&project, &feedback)?);
+        }
+        FeedbackCommand::Dismiss { project, feedback } => {
+            output::feedback(&folio.dismiss_feedback(&project, &feedback)?);
+        }
+    }
+    Ok(())
 }
 
 fn interview(root: Option<PathBuf>, command: InterviewCommand) -> anyhow::Result<()> {
@@ -291,6 +383,9 @@ fn migrate(root: Option<PathBuf>, command: MigrateCommand) -> anyhow::Result<()>
     }
     for interview in &snapshot.interviews {
         folio_application::ports::InterviewStore::put(&store, interview)?;
+    }
+    for item in &snapshot.feedback {
+        folio_application::ports::FeedbackStore::put(&store, item)?;
     }
     for note in &snapshot.knowledge {
         KnowledgeStore::put(&store, note)?;

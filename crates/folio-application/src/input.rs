@@ -2,8 +2,9 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
 use folio_domain::{
-    DecisionContent, DecisionStatus, EntryKind, HandoffOutcome, InterviewOption, InterviewStatus,
-    InterviewTerm, PlanStatus, Priority, SearchKind, Size,
+    DecisionContent, DecisionStatus, EntryKind, FeedbackAnchor, FeedbackKind, FeedbackStatus,
+    HandoffOutcome, InterviewOption, InterviewStatus, InterviewTerm, PlanStatus, Priority,
+    SearchKind, Size,
 };
 
 #[derive(Clone, Debug)]
@@ -112,4 +113,33 @@ pub struct InterviewFilter {
 pub struct NewAnswer {
     pub option: Option<String>,
     pub text: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+pub struct NewFeedback {
+    pub issue: Option<String>,
+    pub kind: FeedbackKind,
+    pub page: String,
+    pub host: String,
+    pub widget_id: String,
+    pub anchor: FeedbackAnchor,
+    pub content: String,
+    pub author: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct NewFeedbackMessage {
+    pub author: String,
+    pub content: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct NewFeedbackCorrection {
+    pub author: String,
+    pub content: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct FeedbackFilter {
+    pub status: Option<FeedbackStatus>,
 }

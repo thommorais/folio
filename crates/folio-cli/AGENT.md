@@ -43,6 +43,17 @@ folio ticket children PROJECT TICKET
 `--expect-updated-at` rejects the write if the ticket changed since that
 timestamp. Read the current value from `folio ticket show --json` first.
 
+## Record feedback
+
+```
+folio feedback create PROJECT "Shorten this paragraph." --page / --issue TICKET
+folio feedback message PROJECT FEEDBACK "Agreed."
+folio feedback resolve PROJECT FEEDBACK
+```
+
+Feedback carries a page path, optional host/widget/anchor and a status. Use it
+for page-anchored review notes. `resume` lists open feedback for the ticket.
+
 ## Record decisions
 
 ```
@@ -83,7 +94,7 @@ folio ticket list --project PROJECT --status open,in_progress
 ```
 
 Search covers tickets, plans, entries, decisions, interviews and knowledge.
-Use `--kind decision` (or `interview`, `ticket`, `doc`, etc.) to narrow results.
+Use `--kind decision` (or `interview`, `feedback`, `ticket`, `doc`, etc.) to narrow results.
 
 ## Sync
 

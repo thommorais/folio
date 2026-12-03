@@ -4,9 +4,9 @@ use chrono::{DateTime, Utc};
 use folio_application::Resume;
 use folio_application::ports::{SyncReport, SyncStatus, WorkspaceInfo};
 use folio_domain::{
-    Decision, DecisionOption, Entry, Interview, InterviewAnswer, InterviewMessage, InterviewOption,
-    InterviewQuestion, InterviewRecommendation, InterviewTerm, Knowledge, Plan, Project, SearchHit,
-    Ticket,
+    Decision, DecisionOption, Entry, Feedback, FeedbackAnchor, FeedbackCorrection, FeedbackMessage,
+    Interview, InterviewAnswer, InterviewMessage, InterviewOption, InterviewQuestion,
+    InterviewRecommendation, InterviewTerm, Knowledge, Plan, Project, SearchHit, Ticket,
 };
 use serde::Serialize;
 
@@ -247,6 +247,7 @@ pub struct ResumeView {
     pub ticket: TicketView,
     pub decisions: Vec<DecisionView>,
     pub interviews: Vec<InterviewView>,
+    pub feedback: Vec<FeedbackView>,
     pub handoff: Option<EntryView>,
     pub logs: Vec<EntryView>,
     pub open_children: Vec<TicketView>,
@@ -260,6 +261,7 @@ impl From<&Resume> for ResumeView {
             ticket: TicketView::from(&resume.ticket),
             decisions: resume.decisions.iter().map(DecisionView::from).collect(),
             interviews: resume.interviews.iter().map(InterviewView::from).collect(),
+            feedback: resume.feedback.iter().map(FeedbackView::from).collect(),
             handoff: resume.handoff.as_ref().map(EntryView::from),
             logs: resume.logs.iter().map(EntryView::from).collect(),
             open_children: resume.open_children.iter().map(TicketView::from).collect(),
@@ -346,6 +348,7 @@ pub struct MigrationView {
     pub entries: usize,
     pub decisions: usize,
     pub interviews: usize,
+    pub feedback: usize,
     pub knowledge: usize,
     pub skipped: BTreeMap<String, usize>,
 }
@@ -599,6 +602,112 @@ impl From<&Interview> for InterviewView {
             finished_at: interview.finished_at,
             created_at: interview.created_at,
             updated_at: interview.updated_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct FeedbackAnchorView {
+    pub xpath: String,
+    pub x: f64,
+    pub y: f64,
+}
+
+impl From<&FeedbackAnchor> for FeedbackAnchorView {
+    fn from(anchor: &FeedbackAnchor) -> Self {
+        Self {
+            xpath: anchor.xpath.clone(),
+            x: anchor.x,
+            y: anchor.y,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct FeedbackMessageView {
+    pub id: String,
+    pub author: String,
+    pub content: String,
+    pub created_at: DateTime<Utc>,
+}
+
+impl From<&FeedbackMessage> for FeedbackMessageView {
+    fn from(message: &FeedbackMessage) -> Self {
+        Self {
+            id: message.id.clone(),
+            author: message.author.clone(),
+            content: message.content.clone(),
+            created_at: message.created_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct FeedbackCorrectionView {
+    pub id: String,
+    pub author: String,
+    pub content: String,
+    pub resolved: bool,
+    pub created_at: DateTime<Utc>,
+}
+
+impl From<&FeedbackCorrection> for FeedbackCorrectionView {
+    fn from(correction: &FeedbackCorrection) -> Self {
+        Self {
+            id: correction.id.clone(),
+            author: correction.author.clone(),
+            content: correction.content.clone(),
+            resolved: correction.resolved,
+            created_at: correction.created_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct FeedbackView {
+    pub id: String,
+    pub project_id: String,
+    pub issue_id: Option<String>,
+    pub kind: String,
+    pub page: String,
+    pub host: String,
+    pub widget_id: String,
+    pub anchor: FeedbackAnchorView,
+    pub author: String,
+    pub content: String,
+    pub status: String,
+    pub messages: Vec<FeedbackMessageView>,
+    pub corrections: Vec<FeedbackCorrectionView>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+impl From<&Feedback> for FeedbackView {
+    fn from(feedback: &Feedback) -> Self {
+        Self {
+            id: feedback.id.to_string(),
+            project_id: feedback.project_id.to_string(),
+            issue_id: feedback.issue_id.as_ref().map(ToString::to_string),
+            kind: feedback.kind.as_str().to_string(),
+            page: feedback.page.clone(),
+            host: feedback.host.clone(),
+            widget_id: feedback.widget_id.clone(),
+            anchor: FeedbackAnchorView::from(&feedback.anchor),
+            author: feedback.author.clone(),
+            content: feedback.content.clone(),
+            status: feedback.status.as_str().to_string(),
+            messages: feedback
+                .messages
+                .iter()
+                .map(FeedbackMessageView::from)
+                .collect(),
+            corrections: feedback
+                .corrections
+                .iter()
+                .map(FeedbackCorrectionView::from)
+                .collect(),
+            created_at: feedback.created_at,
+            updated_at: feedback.updated_at,
         }
     }
 }

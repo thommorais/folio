@@ -338,3 +338,66 @@ fn runs_an_interview() {
     let value: serde_json::Value = serde_json::from_str(&list).unwrap();
     assert_eq!(value.as_array().unwrap().len(), 1);
 }
+
+#[test]
+fn records_feedback() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    run(root, &["project", "create", "Acme Web"]);
+    run(
+        root,
+        &[
+            "feedback",
+            "create",
+            "acme-web",
+            "Shorten this paragraph.",
+            "--page",
+            "/",
+            "--host",
+            "localhost",
+            "--xpath",
+            "/html/body/main/p[1]",
+            "--author",
+            "tester",
+        ],
+    );
+    let list = run(
+        root,
+        &["feedback", "list", "--project", "acme-web", "--json"],
+    );
+    let value: serde_json::Value = serde_json::from_str(&list).unwrap();
+    assert_eq!(value.as_array().unwrap().len(), 1);
+    let id = value[0]["id"].as_str().unwrap().to_string();
+    assert_eq!(value[0]["status"], "open");
+
+    run(
+        root,
+        &[
+            "feedback", "message", "acme-web", &id, "Agreed.", "--author", "reviewer",
+        ],
+    );
+    run(
+        root,
+        &[
+            "feedback",
+            "correction",
+            "acme-web",
+            &id,
+            "Shorter intro.",
+            "--author",
+            "reviewer",
+        ],
+    );
+    run(root, &["feedback", "resolve", "acme-web", &id]);
+    let show = run(root, &["feedback", "show", "acme-web", &id, "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&show).unwrap();
+    assert_eq!(value["status"], "resolved");
+    assert_eq!(value["messages"][0]["content"], "Agreed.");
+    assert_eq!(value["corrections"][0]["content"], "Shorter intro.");
+}

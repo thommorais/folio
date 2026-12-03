@@ -3,13 +3,13 @@ use std::collections::BTreeMap;
 use chrono::{DateTime, TimeZone, Utc};
 use folio_adapter_markdown::MarkdownStore;
 use folio_application::ports::{
-    DecisionStore, EntryStore, InterviewStore, KnowledgeStore, ProjectStore, TicketStore,
-    WorkspaceStore,
+    DecisionStore, EntryStore, FeedbackStore, InterviewStore, KnowledgeStore, ProjectStore,
+    TicketStore, WorkspaceStore,
 };
 use folio_domain::{
-    Decision, DecisionContent, DecisionOption, DecisionStatus, Entry, EntryKind, HandoffOutcome,
-    Id, Interview, InterviewAnswer, InterviewOption, InterviewStatus, Knowledge, Project,
-    QuestionStatus, Slug, Ticket, Wayfinder,
+    Decision, DecisionContent, DecisionOption, DecisionStatus, Entry, EntryKind, Feedback,
+    FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id, Interview, InterviewAnswer,
+    InterviewOption, InterviewStatus, Knowledge, Project, QuestionStatus, Slug, Ticket, Wayfinder,
 };
 
 fn now() -> DateTime<Utc> {
@@ -286,4 +286,60 @@ fn roundtrips_interviews_to_markdown() {
         InterviewStatus::Completed
     );
     assert_eq!(InterviewStore::list(&store, &project.id).unwrap().len(), 1);
+}
+
+#[test]
+fn roundtrips_feedback_to_markdown() {
+    let directory = tempfile::tempdir().unwrap();
+    let store = MarkdownStore::new(directory.path());
+    store.init("test").unwrap();
+    let project = Project::create(
+        Id::new("p1"),
+        Slug::parse("acme-web").unwrap(),
+        "Acme Web",
+        "Client",
+        now(),
+    )
+    .unwrap();
+    ProjectStore::put(&store, &project).unwrap();
+    let mut feedback = Feedback::create(
+        Id::new("f1"),
+        project.id.clone(),
+        None,
+        FeedbackKind::Doc,
+        "/",
+        "localhost",
+        "seed-d1",
+        FeedbackAnchor {
+            xpath: "/html/body/main/p[1]".to_string(),
+            x: 0.1,
+            y: 0.1,
+        },
+        "thom@example.com",
+        "Shorten this paragraph.",
+        now(),
+    )
+    .unwrap();
+    feedback
+        .add_message("m1", "reviewer@example.com", "Agreed.", now())
+        .unwrap();
+    feedback
+        .add_correction("c1", "reviewer@example.com", "Shorter intro.", now())
+        .unwrap();
+    FeedbackStore::put(&store, &feedback).unwrap();
+    let loaded = FeedbackStore::get(&store, &feedback.id).unwrap();
+    assert_eq!(loaded.kind, FeedbackKind::Doc);
+    assert_eq!(loaded.anchor.xpath, "/html/body/main/p[1]");
+    assert_eq!(loaded.messages[0].content, "Agreed.");
+    assert_eq!(loaded.corrections[0].content, "Shorter intro.");
+    assert_eq!(loaded.status, FeedbackStatus::Open);
+
+    let mut loaded = loaded;
+    loaded.resolve(now()).unwrap();
+    FeedbackStore::put(&store, &loaded).unwrap();
+    assert_eq!(
+        FeedbackStore::get(&store, &loaded.id).unwrap().status,
+        FeedbackStatus::Resolved
+    );
+    assert_eq!(FeedbackStore::list(&store, &project.id).unwrap().len(), 1);
 }
