@@ -58,6 +58,8 @@ pub enum Command {
         query: String,
         #[arg(long)]
         project: Option<String>,
+        #[arg(long)]
+        kind: Option<String>,
     },
     Knowledge {
         #[command(subcommand)]

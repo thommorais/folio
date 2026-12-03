@@ -83,6 +83,7 @@ folio ticket list --project PROJECT --status open,in_progress
 ```
 
 Search covers tickets, plans, entries, decisions, interviews and knowledge.
+Use `--kind decision` (or `interview`, `ticket`, `doc`, etc.) to narrow results.
 
 ## Sync
 

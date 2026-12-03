@@ -114,9 +114,9 @@ impl Folio {
             }
         }
         hits.sort_by(|left, right| {
-            left.kind
-                .as_str()
-                .cmp(right.kind.as_str())
+            title_rank(left, &needle)
+                .cmp(&title_rank(right, &needle))
+                .then(kind_order(left.kind).cmp(&kind_order(right.kind)))
                 .then(left.title.to_lowercase().cmp(&right.title.to_lowercase()))
         });
         Ok(hits)
@@ -175,6 +175,32 @@ fn interview_text(interview: &Interview) -> String {
         }
     }
     parts.join(" ")
+}
+
+fn title_rank(hit: &SearchHit, needle: &str) -> u8 {
+    let title = hit.title.to_lowercase();
+    if title == needle {
+        0
+    } else if title.contains(needle) {
+        1
+    } else {
+        2
+    }
+}
+
+fn kind_order(kind: SearchKind) -> u8 {
+    match kind {
+        SearchKind::Ticket => 0,
+        SearchKind::Decision => 1,
+        SearchKind::Interview => 2,
+        SearchKind::Plan => 3,
+        SearchKind::Doc => 4,
+        SearchKind::Journal => 5,
+        SearchKind::Handoff => 6,
+        SearchKind::Log => 7,
+        SearchKind::Resolution => 8,
+        SearchKind::Knowledge => 9,
+    }
 }
 
 fn contains(haystack: &str, needle: &str) -> bool {

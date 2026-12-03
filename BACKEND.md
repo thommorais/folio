@@ -146,6 +146,7 @@ folio ticket show acme-web oauth-callback --json
 folio ticket list --project acme-web --json
 folio resume acme-web oauth-callback --json
 folio search replay --project acme-web --json
+folio search replay --project acme-web --kind decision --json
 folio sync status --json
 ```
 

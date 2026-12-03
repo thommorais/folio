@@ -39,7 +39,11 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
         Command::Log { command } => logs(cli.root, command),
         Command::Handoff { command } => handoffs(cli.root, command),
         Command::Resume { project, ticket } => resume(cli.root, project, ticket),
-        Command::Search { query, project } => search(cli.root, query, project),
+        Command::Search {
+            query,
+            project,
+            kind,
+        } => search(cli.root, query, project, kind),
         Command::Knowledge { command } => knowledge(cli.root, command),
         Command::Sync { command } => sync(cli.root, command),
         Command::Skills => skills(),
@@ -707,13 +711,21 @@ fn resume(root: Option<PathBuf>, project: String, ticket: String) -> anyhow::Res
     Ok(())
 }
 
-fn search(root: Option<PathBuf>, query: String, project: Option<String>) -> anyhow::Result<()> {
+fn search(
+    root: Option<PathBuf>,
+    query: String,
+    project: Option<String>,
+    kind: Option<String>,
+) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
     let folio = runtime::build(root);
+    let kind = kind
+        .map(|value| folio_domain::SearchKind::parse(&value))
+        .transpose()?;
     let hits = folio.search(&SearchQuery {
         text: query,
         project,
-        kind: None,
+        kind,
     })?;
     output::search_hits(&hits);
     Ok(())

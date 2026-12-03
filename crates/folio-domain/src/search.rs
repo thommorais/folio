@@ -1,4 +1,4 @@
-use crate::{EntryKind, Id};
+use crate::{DomainError, DomainResult, EntryKind, Id};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SearchKind {
@@ -27,6 +27,25 @@ impl SearchKind {
             SearchKind::Handoff => "handoff",
             SearchKind::Resolution => "resolution",
             SearchKind::Knowledge => "knowledge",
+        }
+    }
+
+    pub fn parse(value: &str) -> DomainResult<Self> {
+        match value.trim() {
+            "ticket" => Ok(SearchKind::Ticket),
+            "plan" => Ok(SearchKind::Plan),
+            "decision" => Ok(SearchKind::Decision),
+            "interview" => Ok(SearchKind::Interview),
+            "journal" => Ok(SearchKind::Journal),
+            "doc" => Ok(SearchKind::Doc),
+            "log" => Ok(SearchKind::Log),
+            "handoff" => Ok(SearchKind::Handoff),
+            "resolution" => Ok(SearchKind::Resolution),
+            "knowledge" => Ok(SearchKind::Knowledge),
+            other => Err(DomainError::Invalid {
+                field: "search_kind",
+                reason: format!("unknown search kind {other}"),
+            }),
         }
     }
 
