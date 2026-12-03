@@ -91,7 +91,7 @@ a place where the intended value leaks.
 | # | Issue | Symptom | Evidence in the repo | Cost |
 | --- | --- | --- | --- | --- |
 | 1 | **Pull, not push** | Nothing reaches the agent unless it remembers to ask | The Claude Code plugin ships only a skill (`apps/cli/plugin`); the verify plugin already ships `SessionStart` and `PreToolUse` hooks — the pattern is proven but unused for folio | The dataset goes stale silently |
-| 2 | **Session-end friction** | Handoffs get skipped exactly when context is thinnest | `folio stop` requires a prose note and refuses on a dirty tree | The highest-value record is the one least likely to exist |
+| 2 | **Session-end friction** | Handoffs get skipped exactly when context is thinnest | `folio stop` requires a prose note and an outcome (`succeeded` or `failed`), and refuses on a dirty tree | The highest-value record is the one least likely to exist |
 | 3 | **Setup cost and reach** | Few finish installing; Codex users are unsupported | Go binary + account/token + plugin; self-hosting is an extra step; no `folio init`; no MCP; no `AGENTS.md` path | Adoption ceiling before value is reached |
 | 4 | **Concept sprawl** | Agents pick the wrong record kind | Many record types; five entry kinds (`journal`, `doc`, `log`, `handoff`, `resolution`) for one `POST /entries` | Noisy data and a confusing UI |
 | 5 | **No provenance** | "What did the agent do?" cannot be answered | Every write is attributed to the human token; no agent/model/session source; no status events | The audit trail is weaker than it looks; the UI cannot show a true timeline |
@@ -143,8 +143,8 @@ folio session start|end     # manual equivalents
 3. `folio hook pre-compact` appends a checkpoint log (the last verified change,
    open questions, files touched) so a compaction cannot erase the session's
    work from the record.
-4. `folio hook stop` writes a **draft** handoff (section 4.2) and exits 0. It
-   never blocks the turn.
+4. `folio hook stop` writes a **draft** handoff with an outcome (section 4.2)
+   and exits 0. It never blocks the turn.
 5. Hooks are defensive: `FOLIO_HOOKS=0` disables everything; a hard 2-second
    timeout; a fast-fail path (≤500 ms) when the API is unreachable; silent
    failure (debug text only with `FOLIO_DEBUG=1`).
@@ -190,19 +190,26 @@ on them for the *only* path (git fallback must always work).
 
 ### 4.2 Draft-first capture (`stop`)
 
-**The issue.** `folio stop` asks for a three-part prose briefing at the end of a
-session, and refuses on a dirty tree. That is the worst possible moment to ask
-for writing.
+**The issue.** `folio stop` asks for a three-part prose briefing and an outcome
+at the end of a session, and refuses on a dirty tree. That is the worst possible
+moment to ask for writing.
 
 **Proposal.** Make the handoff **draft-first**: the tool builds a draft from
 evidence it already has, and the agent or human edits it. Never require a blank
 page.
 
 ```
-folio stop <ticket> [--draft|--auto] [--from <transcript>] [--summarize] [--yes]
-folio stop <ticket> - <<'EOF'   # today's path stays
+folio stop <ticket> --outcome <succeeded|failed> [--draft|--auto] \
+           [--from <transcript>] [--summarize] [--yes]
+folio stop <ticket> --outcome succeeded - <<'EOF'   # today's path stays
 EOF
 ```
+
+**Outcome.** `--outcome` is required. `failed` means the session could not
+finish its step; finished work with bad results is still `succeeded`. The value
+goes in the handoff `meta`, and `resume` prints it. A host hook that writes the
+draft supplies `succeeded` for a normal turn end and `failed` only when the
+turn errored.
 
 **Mechanics.**
 
@@ -233,7 +240,7 @@ on top of an existing LLM package).
 **Acceptance.**
 
 - A session can be closed with zero typing and produce a handoff that names the
-  branch, the changed files and the open children.
+  outcome, the branch, the changed files and the open children.
 - The next `resume` shows it, labelled draft, and a human can edit it in the UI
   or with `folio journal update <id>` (which already updates any entry,
   despite its name).
@@ -516,6 +523,9 @@ findings become work.
    last handoff. `--force` records why.
 4. **Resume includes evidence.** The handoff draft lists the latest run and any
    open review findings under `## Evidence`.
+5. **Reviews in the feed.** A review that waits on a human already reaches the
+   desktop needs-you feed (`awaiting_human`, `needs_human`) and carries the
+   command that records the decision. Keep that link and show it on the ticket.
 
 This is the most defensible loop in the product: a ticket is done when it is
 verified, reviewed and decided — not when the agent says so.
