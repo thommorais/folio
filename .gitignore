@@ -71,3 +71,6 @@ apps/desktop/.tanstack/
 # desktop build output
 apps/desktop/bin/
 apps/desktop/tmp/
+
+# git worktrees
+.worktrees/
