@@ -1,7 +1,7 @@
 # folio CLI
 
 folio stores a project workspace as Markdown in a directory. The CLI is the
-only interface. Every command accepts `--json` for machine-readable output.
+only interface. Every data command accepts `--json` for machine-readable output.
 
 ## Find the workspace
 

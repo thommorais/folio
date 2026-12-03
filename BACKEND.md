@@ -2,7 +2,7 @@
 
 A local-first folio backend that stores projects, tickets, plans, entries and
 knowledge as Markdown files. The CLI is the only interface in this crate set.
-Every command accepts `--json` for agents and scripts, and `folio skills` prints
+Every data command accepts `--json` for agents and scripts, and `folio skills` prints
 the agent guide.
 
 ## Architecture
