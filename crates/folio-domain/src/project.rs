@@ -1,0 +1,110 @@
+use chrono::{DateTime, Utc};
+
+use crate::{DomainError, DomainResult, Id, Slug};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Project {
+    pub id: Id,
+    pub slug: Slug,
+    pub name: String,
+    pub description: String,
+    pub archived: bool,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+impl Project {
+    pub fn create(
+        id: Id,
+        slug: Slug,
+        name: impl Into<String>,
+        description: impl Into<String>,
+        now: DateTime<Utc>,
+    ) -> DomainResult<Self> {
+        let name = normalize_text(name.into(), "name", 120)?;
+        let description = normalize_optional(description.into(), "description", 4000)?;
+        Ok(Self {
+            id,
+            slug,
+            name,
+            description,
+            archived: false,
+            created_at: now,
+            updated_at: now,
+        })
+    }
+
+    pub fn rename(&mut self, name: impl Into<String>, now: DateTime<Utc>) -> DomainResult<()> {
+        self.name = normalize_text(name.into(), "name", 120)?;
+        self.updated_at = now;
+        Ok(())
+    }
+
+    pub fn set_description(
+        &mut self,
+        description: impl Into<String>,
+        now: DateTime<Utc>,
+    ) -> DomainResult<()> {
+        self.description = normalize_optional(description.into(), "description", 4000)?;
+        self.updated_at = now;
+        Ok(())
+    }
+
+    pub fn set_archived(&mut self, archived: bool, now: DateTime<Utc>) {
+        self.archived = archived;
+        self.updated_at = now;
+    }
+}
+
+pub(crate) fn normalize_text(
+    value: String,
+    field: &'static str,
+    max: usize,
+) -> DomainResult<String> {
+    let value = value.trim().to_string();
+    if value.is_empty() {
+        return Err(DomainError::Required { field });
+    }
+    if value.chars().count() > max {
+        return Err(DomainError::TooLong { field, max });
+    }
+    Ok(value)
+}
+
+pub(crate) fn normalize_optional(
+    value: String,
+    field: &'static str,
+    max: usize,
+) -> DomainResult<String> {
+    let value = value.trim().to_string();
+    if value.chars().count() > max {
+        return Err(DomainError::TooLong { field, max });
+    }
+    Ok(value)
+}
+
+pub(crate) fn normalize_tags(tags: Vec<String>) -> DomainResult<Vec<String>> {
+    let mut out = Vec::new();
+    for tag in tags {
+        let tag = tag.trim().to_lowercase();
+        if tag.is_empty() {
+            continue;
+        }
+        if tag.chars().count() > 40 {
+            return Err(DomainError::TooLong {
+                field: "tag",
+                max: 40,
+            });
+        }
+        if !out.contains(&tag) {
+            out.push(tag);
+        }
+    }
+    if out.len() > 24 {
+        return Err(DomainError::TooLong {
+            field: "tags",
+            max: 24,
+        });
+    }
+    Ok(out)
+}

@@ -1,0 +1,47 @@
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use chrono::{DateTime, Utc};
+use folio_adapter_markdown::MarkdownStore;
+use folio_application::Folio;
+use folio_application::ports::{
+    Clock, EntryStore, IdSource, KnowledgeStore, PlanStore, ProjectStore, TicketStore,
+    WorkspaceStore,
+};
+use folio_domain::Id;
+
+pub struct SystemClock;
+
+impl Clock for SystemClock {
+    fn now(&self) -> DateTime<Utc> {
+        Utc::now()
+    }
+}
+
+pub struct UlidSource;
+
+impl IdSource for UlidSource {
+    fn next(&self) -> Id {
+        Id::new(ulid::Ulid::new().to_string())
+    }
+}
+
+pub fn build(root: PathBuf) -> Folio {
+    let store = Arc::new(MarkdownStore::new(root));
+    let projects: Arc<dyn ProjectStore> = store.clone();
+    let tickets: Arc<dyn TicketStore> = store.clone();
+    let plans: Arc<dyn PlanStore> = store.clone();
+    let entries: Arc<dyn EntryStore> = store.clone();
+    let knowledge: Arc<dyn KnowledgeStore> = store.clone();
+    let workspace: Arc<dyn WorkspaceStore> = store;
+    Folio::new(
+        projects,
+        tickets,
+        plans,
+        entries,
+        knowledge,
+        workspace,
+        Arc::new(SystemClock),
+        Arc::new(UlidSource),
+    )
+}

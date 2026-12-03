@@ -1,0 +1,109 @@
+# folio local backend
+
+A local-first folio backend that stores projects, tickets, plans, entries and
+knowledge as Markdown files. The CLI is the only interface in this crate set.
+
+## Architecture
+
+The code is split into four crates with dependencies pointing inward.
+
+| Crate | Responsibility | Depends on |
+| --- | --- | --- |
+| `folio-domain` | Entities, value objects, validation and domain errors | `chrono`, `slug`, `thiserror` |
+| `folio-application` | Ports and use cases | `folio-domain` |
+| `folio-adapter-markdown` | Markdown and filesystem implementation of the ports | `folio-domain`, `folio-application` |
+| `folio-cli` | Composition root and terminal interface | all three |
+
+The domain has no filesystem, serialization, CLI or adapter dependency. The
+application has no filesystem dependency and talks only to port traits. The
+Markdown adapter is the only crate that reads or writes files. A future BaaS,
+iCloud or database adapter implements the same ports without changing the
+domain or the use cases.
+
+## Workspace layout
+
+```
+folio.toml
+projects/<project>/project.md
+projects/<project>/tickets/<slug>.md
+projects/<project>/plans/<slug>.md
+projects/<project>/entries/docs/<slug>.md
+projects/<project>/entries/journal/<slug>.md
+projects/<project>/entries/logs/<id>.md
+projects/<project>/entries/handoffs/<id>.md
+projects/<project>/entries/resolutions/<id>.md
+knowledge/<slug>.md
+```
+
+Each file has YAML frontmatter and a Markdown body. The `schema` field is the
+file format version. IDs are ULIDs kept in frontmatter; slugs are derived from
+titles and made unique within their scope.
+
+## Commands
+
+```
+folio init [--name NAME] [--path PATH]
+folio status
+
+folio project create NAME [--description TEXT]
+folio project list
+folio project show PROJECT
+folio project rename PROJECT NAME
+
+folio ticket create TITLE --project PROJECT [--body TEXT] [--priority low|medium|high]
+                     [--size 1|2|3|5|8] [--parent TICKET] [--plan PLAN]
+                     [--tags a,b] [--note TEXT]
+folio ticket list --project PROJECT [--status open,in_progress] [--parent TICKET]
+                   [--plan PLAN] [--tags a,b] [--query TEXT] [--all]
+folio ticket show PROJECT TICKET
+folio ticket update PROJECT TICKET [--title TEXT] [--body TEXT] [--status STATUS]
+                     [--priority PRIORITY] [--size N] [--note TEXT] [--tags a,b]
+                     [--parent TICKET|--clear-parent] [--plan PLAN|--clear-plan]
+                     [--archive|--unarchive]
+folio ticket resolve PROJECT TICKET ANSWER [--detail TEXT|-]
+folio ticket children PROJECT TICKET [--all]
+
+folio plan create TITLE --project PROJECT [--goal TEXT] [--ticket TICKET]
+                   [--status draft|active|done|abandoned] [--tags a,b]
+folio plan list --project PROJECT
+folio plan show PROJECT PLAN
+
+folio doc create TITLE --project PROJECT [--body TEXT|-] [--ticket TICKET]
+                 [--slug SLUG] [--tags a,b]
+folio doc list --project PROJECT [--ticket TICKET] [--query TEXT]
+folio doc show PROJECT ENTRY
+folio doc append PROJECT ENTRY SECTION
+
+folio journal create TITLE --project PROJECT [--body TEXT|-] [--ticket TICKET]
+                      [--slug SLUG] [--tags a,b]
+folio journal list --project PROJECT [--ticket TICKET] [--query TEXT]
+folio journal show PROJECT ENTRY
+
+folio log write BODY|- --project PROJECT (--ticket TICKET|--plan PLAN) [--tags a,b]
+folio log list --project PROJECT [--ticket TICKET] [--plan PLAN] [--query TEXT]
+
+folio handoff write BODY|- --project PROJECT --ticket TICKET
+                  --outcome succeeded|failed [--tags a,b]
+folio handoff list --project PROJECT --ticket TICKET
+
+folio resume PROJECT TICKET
+folio search QUERY [--project PROJECT]
+
+folio knowledge create TITLE [--body TEXT|-] [--tags a,b]
+folio knowledge list
+folio knowledge show NOTE
+```
+
+`--root` selects the workspace and defaults to walking up from the current
+directory to the nearest `folio.toml`. `-` reads a body from stdin.
+
+## Development
+
+```
+cargo test --workspace
+cargo fmt --all --check
+cargo clippy --workspace --all-targets
+```
+
+The workspace assumes a single writer for now. File writes are atomic, but
+multi-process locking and sync conflict handling are not implemented yet.

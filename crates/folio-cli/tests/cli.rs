@@ -1,0 +1,110 @@
+use std::process::Command;
+
+fn run(root: &std::path::Path, args: &[&str]) -> String {
+    let output = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .arg("--root")
+        .arg(root)
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "command failed: {:?}\nstdout: {}\nstderr: {}",
+        args,
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8_lossy(&output.stdout).to_string()
+}
+
+#[test]
+fn drives_a_workspace_from_the_cli() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    assert!(root.join("folio.toml").exists());
+
+    let project = run(root, &["project", "create", "Acme Web"]);
+    assert!(project.contains("acme-web"));
+
+    let ticket = run(
+        root,
+        &[
+            "ticket",
+            "create",
+            "OAuth callback rejects state",
+            "--project",
+            "acme-web",
+            "--priority",
+            "high",
+            "--size",
+            "3",
+            "--tags",
+            "frontend,bug",
+        ],
+    );
+    assert!(ticket.contains("oauth-callback-rejects-state"));
+
+    let doc = run(
+        root,
+        &[
+            "doc",
+            "create",
+            "Provider quirks",
+            "--project",
+            "acme-web",
+            "--ticket",
+            "oauth-callback-rejects-state",
+            "--body",
+            "Providers replay",
+        ],
+    );
+    assert!(doc.contains("provider-quirks"));
+
+    let handoff = run(
+        root,
+        &[
+            "handoff",
+            "write",
+            "State per attempt",
+            "--project",
+            "acme-web",
+            "--ticket",
+            "oauth-callback-rejects-state",
+            "--outcome",
+            "succeeded",
+        ],
+    );
+    assert!(handoff.contains("handoff"));
+
+    let resume = run(
+        root,
+        &["resume", "acme-web", "oauth-callback-rejects-state"],
+    );
+    assert!(resume.contains("OAuth callback rejects state"));
+    assert!(resume.contains("handoff (succeeded)"));
+    assert!(resume.contains("Provider quirks"));
+
+    let search = run(root, &["search", "replay", "--project", "acme-web"]);
+    assert!(search.contains("provider-quirks"));
+
+    let resolved = run(
+        root,
+        &[
+            "ticket",
+            "resolve",
+            "acme-web",
+            "oauth-callback-rejects-state",
+            "State per attempt",
+            "--detail",
+            "Reasoning",
+        ],
+    );
+    assert!(resolved.contains("done"));
+    assert!(resolved.contains("State per attempt"));
+}

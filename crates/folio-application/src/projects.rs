@@ -1,0 +1,38 @@
+use folio_domain::{DomainResult, Project, Slug};
+
+use crate::Folio;
+
+impl Folio {
+    pub fn create_project(&self, name: &str, description: &str) -> DomainResult<Project> {
+        let base = Slug::from_title(name)?;
+        let slug = self.unique_project_slug(base)?;
+        let now = self.clock.now();
+        let project = Project::create(self.ids.next(), slug, name, description, now)?;
+        self.projects.put(&project)?;
+        Ok(project)
+    }
+
+    pub fn list_projects(&self) -> DomainResult<Vec<Project>> {
+        let mut projects = self.projects.list()?;
+        projects.sort_by_key(|left| left.name.to_lowercase());
+        Ok(projects)
+    }
+
+    pub fn get_project(&self, reference: &str) -> DomainResult<Project> {
+        self.project(reference)
+    }
+
+    pub fn rename_project(&self, reference: &str, name: &str) -> DomainResult<Project> {
+        let mut project = self.project(reference)?;
+        project.rename(name, self.clock.now())?;
+        self.projects.put(&project)?;
+        Ok(project)
+    }
+
+    pub fn set_project_archived(&self, reference: &str, archived: bool) -> DomainResult<Project> {
+        let mut project = self.project(reference)?;
+        project.set_archived(archived, self.clock.now());
+        self.projects.put(&project)?;
+        Ok(project)
+    }
+}

@@ -1,0 +1,431 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use folio_application::ports::{
+    EntryStore, KnowledgeStore, PlanStore, ProjectStore, TicketStore, WorkspaceInfo, WorkspaceStore,
+};
+use folio_domain::{
+    DomainError, DomainResult, Entry, EntryKind, Id, Knowledge, Plan, Project, Slug, Ticket,
+};
+use serde::{Deserialize, Serialize};
+use walkdir::WalkDir;
+
+use crate::frontmatter::{Frontmatter, SCHEMA_VERSION};
+
+#[derive(Clone, Debug)]
+pub struct MarkdownStore {
+    root: PathBuf,
+}
+
+#[derive(Serialize, Deserialize)]
+struct WorkspaceFile {
+    workspace: WorkspaceSection,
+}
+
+#[derive(Serialize, Deserialize)]
+struct WorkspaceSection {
+    schema: u32,
+    name: String,
+}
+
+impl MarkdownStore {
+    pub fn new(root: impl Into<PathBuf>) -> Self {
+        Self { root: root.into() }
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    fn projects_root(&self) -> PathBuf {
+        self.root.join("projects")
+    }
+
+    fn knowledge_root(&self) -> PathBuf {
+        self.root.join("knowledge")
+    }
+
+    fn workspace_path(&self) -> PathBuf {
+        self.root.join("folio.toml")
+    }
+
+    fn project_dir(&self, slug: &Slug) -> PathBuf {
+        self.projects_root().join(slug.as_str())
+    }
+
+    fn project_file(&self, slug: &Slug) -> PathBuf {
+        self.project_dir(slug).join("project.md")
+    }
+
+    fn tickets_dir(&self, project: &Path) -> PathBuf {
+        project.join("tickets")
+    }
+
+    fn plans_dir(&self, project: &Path) -> PathBuf {
+        project.join("plans")
+    }
+
+    fn entries_dir(&self, project: &Path) -> PathBuf {
+        project.join("entries")
+    }
+
+    fn entry_kind_dir(&self, project: &Path, kind: EntryKind) -> PathBuf {
+        self.entries_dir(project).join(kind.folder())
+    }
+
+    fn project_dir_by_id(&self, id: &Id) -> DomainResult<PathBuf> {
+        let projects = self.projects_root();
+        if !projects.exists() {
+            return Err(DomainError::NotFound(format!("project {id}")));
+        }
+        for entry in fs::read_dir(&projects).map_err(io_error)? {
+            let entry = entry.map_err(io_error)?;
+            if !entry.file_type().map_err(io_error)?.is_dir() {
+                continue;
+            }
+            let path = entry.path().join("project.md");
+            if !path.exists() {
+                continue;
+            }
+            let (frontmatter, _) = read_record(&path)?;
+            if frontmatter.id == id.as_str() {
+                return Ok(entry.path());
+            }
+        }
+        Err(DomainError::NotFound(format!("project {id}")))
+    }
+
+    fn entry_path(&self, project: &Path, entry: &Entry) -> PathBuf {
+        let name = match entry.kind {
+            EntryKind::Journal | EntryKind::Doc => entry
+                .slug
+                .as_ref()
+                .map(ToString::to_string)
+                .unwrap_or_else(|| entry.id.to_string()),
+            EntryKind::Log | EntryKind::Handoff | EntryKind::Resolution => entry.id.to_string(),
+        };
+        self.entry_kind_dir(project, entry.kind)
+            .join(format!("{name}.md"))
+    }
+
+    fn write_frontmatter(
+        &self,
+        path: &Path,
+        frontmatter: &Frontmatter,
+        body: &str,
+    ) -> DomainResult<()> {
+        let mut yaml = serde_yaml_ng::to_string(frontmatter).map_err(yaml_error)?;
+        if !yaml.ends_with('\n') {
+            yaml.push('\n');
+        }
+        let content = if body.trim().is_empty() {
+            format!("---\n{yaml}---\n")
+        } else {
+            format!("---\n{yaml}---\n\n{}\n", body.trim_end())
+        };
+        write_atomic(path, &content)
+    }
+
+    fn list_records(&self, root: &Path) -> DomainResult<Vec<(PathBuf, Frontmatter, String)>> {
+        if !root.exists() {
+            return Ok(Vec::new());
+        }
+        let mut records = Vec::new();
+        for entry in WalkDir::new(root).into_iter().filter_map(Result::ok) {
+            if !entry.file_type().is_file() {
+                continue;
+            }
+            if entry.path().extension().and_then(|value| value.to_str()) != Some("md") {
+                continue;
+            }
+            let text = fs::read_to_string(entry.path()).map_err(io_error)?;
+            if !text.starts_with("---") {
+                continue;
+            }
+            let (frontmatter, body) = parse_record(&text)?;
+            records.push((entry.path().to_path_buf(), frontmatter, body));
+        }
+        Ok(records)
+    }
+}
+
+impl WorkspaceStore for MarkdownStore {
+    fn init(&self, name: &str) -> DomainResult<WorkspaceInfo> {
+        let path = self.workspace_path();
+        if path.exists() {
+            return self.info();
+        }
+        let name = name.trim();
+        let name = if name.is_empty() { "folio" } else { name };
+        fs::create_dir_all(self.projects_root()).map_err(io_error)?;
+        fs::create_dir_all(self.knowledge_root()).map_err(io_error)?;
+        let file = WorkspaceFile {
+            workspace: WorkspaceSection {
+                schema: SCHEMA_VERSION,
+                name: name.to_string(),
+            },
+        };
+        let text = toml::to_string_pretty(&file)
+            .map_err(|error| DomainError::Storage(error.to_string()))?;
+        write_atomic(&path, &text)?;
+        Ok(WorkspaceInfo {
+            name: name.to_string(),
+            schema: SCHEMA_VERSION,
+        })
+    }
+
+    fn info(&self) -> DomainResult<WorkspaceInfo> {
+        let text = fs::read_to_string(self.workspace_path()).map_err(|error| {
+            if error.kind() == std::io::ErrorKind::NotFound {
+                DomainError::NotFound("folio.toml".to_string())
+            } else {
+                io_error(error)
+            }
+        })?;
+        let file: WorkspaceFile =
+            toml::from_str(&text).map_err(|error| DomainError::Storage(error.to_string()))?;
+        Ok(WorkspaceInfo {
+            name: file.workspace.name,
+            schema: file.workspace.schema,
+        })
+    }
+}
+
+impl ProjectStore for MarkdownStore {
+    fn put(&self, project: &Project) -> DomainResult<()> {
+        self.write_frontmatter(
+            &self.project_file(&project.slug),
+            &Frontmatter::project(project),
+            "",
+        )
+    }
+
+    fn get(&self, id: &Id) -> DomainResult<Project> {
+        let dir = self.project_dir_by_id(id)?;
+        let (frontmatter, _) = read_record(&dir.join("project.md"))?;
+        frontmatter.into_project()
+    }
+
+    fn by_slug(&self, slug: &Slug) -> DomainResult<Option<Project>> {
+        let path = self.project_file(slug);
+        if !path.exists() {
+            return Ok(None);
+        }
+        let (frontmatter, _) = read_record(&path)?;
+        Ok(Some(frontmatter.into_project()?))
+    }
+
+    fn list(&self) -> DomainResult<Vec<Project>> {
+        let records = self.list_records(&self.projects_root())?;
+        records
+            .into_iter()
+            .filter(|(_, frontmatter, _)| frontmatter.kind == "project")
+            .map(|(_, frontmatter, _)| frontmatter.into_project())
+            .collect()
+    }
+}
+
+impl TicketStore for MarkdownStore {
+    fn put(&self, ticket: &Ticket) -> DomainResult<()> {
+        let project = self.project_dir_by_id(&ticket.project_id)?;
+        let path = self
+            .tickets_dir(&project)
+            .join(format!("{}.md", ticket.slug));
+        self.write_frontmatter(&path, &Frontmatter::ticket(ticket), &ticket.body)
+    }
+
+    fn get(&self, id: &Id) -> DomainResult<Ticket> {
+        let records = self.list_records(&self.projects_root())?;
+        for (_, frontmatter, body) in records {
+            if frontmatter.kind == "ticket" && frontmatter.id == id.as_str() {
+                return frontmatter.into_ticket(body);
+            }
+        }
+        Err(DomainError::NotFound(format!("ticket {id}")))
+    }
+
+    fn by_slug(&self, project: &Id, slug: &Slug) -> DomainResult<Option<Ticket>> {
+        let dir = self.project_dir_by_id(project)?;
+        let path = self.tickets_dir(&dir).join(format!("{slug}.md"));
+        if !path.exists() {
+            return Ok(None);
+        }
+        let (frontmatter, body) = read_record(&path)?;
+        Ok(Some(frontmatter.into_ticket(body)?))
+    }
+
+    fn list(&self, project: &Id) -> DomainResult<Vec<Ticket>> {
+        let dir = self.project_dir_by_id(project)?;
+        let records = self.list_records(&self.tickets_dir(&dir))?;
+        records
+            .into_iter()
+            .filter(|(_, frontmatter, _)| frontmatter.kind == "ticket")
+            .map(|(_, frontmatter, body)| frontmatter.into_ticket(body))
+            .collect()
+    }
+}
+
+impl PlanStore for MarkdownStore {
+    fn put(&self, plan: &Plan) -> DomainResult<()> {
+        let project = self.project_dir_by_id(&plan.project_id)?;
+        let path = self.plans_dir(&project).join(format!("{}.md", plan.slug));
+        self.write_frontmatter(&path, &Frontmatter::plan(plan), "")
+    }
+
+    fn get(&self, id: &Id) -> DomainResult<Plan> {
+        let records = self.list_records(&self.projects_root())?;
+        for (_, frontmatter, _) in records {
+            if frontmatter.kind == "plan" && frontmatter.id == id.as_str() {
+                return frontmatter.into_plan();
+            }
+        }
+        Err(DomainError::NotFound(format!("plan {id}")))
+    }
+
+    fn by_slug(&self, project: &Id, slug: &Slug) -> DomainResult<Option<Plan>> {
+        let dir = self.project_dir_by_id(project)?;
+        let path = self.plans_dir(&dir).join(format!("{slug}.md"));
+        if !path.exists() {
+            return Ok(None);
+        }
+        let (frontmatter, _) = read_record(&path)?;
+        Ok(Some(frontmatter.into_plan()?))
+    }
+
+    fn list(&self, project: &Id) -> DomainResult<Vec<Plan>> {
+        let dir = self.project_dir_by_id(project)?;
+        let records = self.list_records(&self.plans_dir(&dir))?;
+        records
+            .into_iter()
+            .filter(|(_, frontmatter, _)| frontmatter.kind == "plan")
+            .map(|(_, frontmatter, _)| frontmatter.into_plan())
+            .collect()
+    }
+}
+
+impl EntryStore for MarkdownStore {
+    fn put(&self, entry: &Entry) -> DomainResult<()> {
+        let project = self.project_dir_by_id(&entry.project_id)?;
+        let path = self.entry_path(&project, entry);
+        self.write_frontmatter(&path, &Frontmatter::entry(entry), &entry.body)
+    }
+
+    fn get(&self, id: &Id) -> DomainResult<Entry> {
+        let records = self.list_records(&self.projects_root())?;
+        for (_, frontmatter, body) in records {
+            if frontmatter.id == id.as_str() && EntryKind::parse(&frontmatter.kind).is_ok() {
+                return frontmatter.into_entry(body);
+            }
+        }
+        Err(DomainError::NotFound(format!("entry {id}")))
+    }
+
+    fn by_slug(&self, project: &Id, kind: EntryKind, slug: &Slug) -> DomainResult<Option<Entry>> {
+        if !kind.is_addressable() {
+            return Ok(None);
+        }
+        let dir = self.project_dir_by_id(project)?;
+        let path = self.entry_kind_dir(&dir, kind).join(format!("{slug}.md"));
+        if !path.exists() {
+            return Ok(None);
+        }
+        let (frontmatter, body) = read_record(&path)?;
+        Ok(Some(frontmatter.into_entry(body)?))
+    }
+
+    fn list(&self, project: &Id) -> DomainResult<Vec<Entry>> {
+        let dir = self.project_dir_by_id(project)?;
+        let records = self.list_records(&self.entries_dir(&dir))?;
+        records
+            .into_iter()
+            .filter(|(_, frontmatter, _)| EntryKind::parse(&frontmatter.kind).is_ok())
+            .map(|(_, frontmatter, body)| frontmatter.into_entry(body))
+            .collect()
+    }
+
+    fn delete(&self, entry: &Entry) -> DomainResult<()> {
+        let project = self.project_dir_by_id(&entry.project_id)?;
+        let path = self.entry_path(&project, entry);
+        if path.exists() {
+            fs::remove_file(path).map_err(io_error)?;
+        }
+        Ok(())
+    }
+}
+
+impl KnowledgeStore for MarkdownStore {
+    fn put(&self, knowledge: &Knowledge) -> DomainResult<()> {
+        let path = self.knowledge_root().join(format!("{}.md", knowledge.slug));
+        self.write_frontmatter(&path, &Frontmatter::knowledge(knowledge), &knowledge.body)
+    }
+
+    fn get(&self, id: &Id) -> DomainResult<Knowledge> {
+        let records = self.list_records(&self.knowledge_root())?;
+        for (_, frontmatter, body) in records {
+            if frontmatter.kind == "knowledge" && frontmatter.id == id.as_str() {
+                return frontmatter.into_knowledge(body);
+            }
+        }
+        Err(DomainError::NotFound(format!("knowledge {id}")))
+    }
+
+    fn by_slug(&self, slug: &Slug) -> DomainResult<Option<Knowledge>> {
+        let path = self.knowledge_root().join(format!("{slug}.md"));
+        if !path.exists() {
+            return Ok(None);
+        }
+        let (frontmatter, body) = read_record(&path)?;
+        Ok(Some(frontmatter.into_knowledge(body)?))
+    }
+
+    fn list(&self) -> DomainResult<Vec<Knowledge>> {
+        let records = self.list_records(&self.knowledge_root())?;
+        records
+            .into_iter()
+            .filter(|(_, frontmatter, _)| frontmatter.kind == "knowledge")
+            .map(|(_, frontmatter, body)| frontmatter.into_knowledge(body))
+            .collect()
+    }
+}
+
+fn read_record(path: &Path) -> DomainResult<(Frontmatter, String)> {
+    let text = fs::read_to_string(path).map_err(io_error)?;
+    parse_record(&text)
+}
+
+fn parse_record(text: &str) -> DomainResult<(Frontmatter, String)> {
+    let normalized = text.replace("\r\n", "\n");
+    let stripped = normalized
+        .strip_prefix("---\n")
+        .ok_or_else(|| DomainError::Storage("record is missing opening frontmatter".to_string()))?;
+    let end = stripped
+        .find("\n---")
+        .ok_or_else(|| DomainError::Storage("record is missing closing frontmatter".to_string()))?;
+    let yaml = &stripped[..end];
+    let body = &stripped[end + 4..];
+    let body = body.strip_prefix('\n').unwrap_or(body);
+    let frontmatter: Frontmatter = serde_yaml_ng::from_str(yaml).map_err(yaml_error)?;
+    Ok((frontmatter, body.trim_end().to_string()))
+}
+
+fn write_atomic(path: &Path, content: &str) -> DomainResult<()> {
+    let parent = path
+        .parent()
+        .ok_or_else(|| DomainError::Storage("record path has no parent".to_string()))?;
+    fs::create_dir_all(parent).map_err(io_error)?;
+    let name = path
+        .file_name()
+        .and_then(|value| value.to_str())
+        .unwrap_or("record");
+    let temporary = parent.join(format!(".{name}.tmp-{}", std::process::id()));
+    fs::write(&temporary, content).map_err(io_error)?;
+    fs::rename(&temporary, path).map_err(io_error)
+}
+
+fn io_error(error: std::io::Error) -> DomainError {
+    DomainError::Storage(error.to_string())
+}
+
+fn yaml_error(error: serde_yaml_ng::Error) -> DomainError {
+    DomainError::Storage(error.to_string())
+}

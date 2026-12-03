@@ -1,0 +1,116 @@
+use folio_domain::{DomainResult, SearchHit, SearchKind};
+
+use crate::{Folio, SearchQuery};
+
+impl Folio {
+    pub fn search(&self, query: &SearchQuery) -> DomainResult<Vec<SearchHit>> {
+        let text = query.text.trim();
+        if text.is_empty() {
+            return Ok(Vec::new());
+        }
+        let needle = text.to_lowercase();
+        let projects = match query.project.as_deref() {
+            Some(reference) => vec![self.project(reference)?],
+            None => self.projects.list()?,
+        };
+        let mut hits = Vec::new();
+        for project in &projects {
+            for ticket in self.tickets.list(&project.id)? {
+                if matches!(query.kind, Some(SearchKind::Ticket) | None)
+                    && contains(
+                        &format!("{} {} {}", ticket.title, ticket.body, ticket.note),
+                        &needle,
+                    )
+                {
+                    hits.push(SearchHit {
+                        kind: SearchKind::Ticket,
+                        id: ticket.id.clone(),
+                        project_slug: Some(project.slug.to_string()),
+                        slug: Some(ticket.slug.to_string()),
+                        title: ticket.title.clone(),
+                        snippet: snippet(&format!("{} {}", ticket.title, ticket.body), &needle),
+                    });
+                }
+            }
+            for plan in self.plans.list(&project.id)? {
+                if matches!(query.kind, Some(SearchKind::Plan) | None)
+                    && contains(&format!("{} {}", plan.title, plan.goal), &needle)
+                {
+                    hits.push(SearchHit {
+                        kind: SearchKind::Plan,
+                        id: plan.id.clone(),
+                        project_slug: Some(project.slug.to_string()),
+                        slug: Some(plan.slug.to_string()),
+                        title: plan.title.clone(),
+                        snippet: snippet(&format!("{} {}", plan.title, plan.goal), &needle),
+                    });
+                }
+            }
+            for entry in self.entries.list(&project.id)? {
+                let kind = SearchKind::from_entry(entry.kind);
+                if matches!(query.kind, Some(selected) if selected != kind) {
+                    continue;
+                }
+                if contains(&format!("{} {}", entry.title, entry.body), &needle) {
+                    hits.push(SearchHit {
+                        kind,
+                        id: entry.id.clone(),
+                        project_slug: Some(project.slug.to_string()),
+                        slug: entry.slug.as_ref().map(ToString::to_string),
+                        title: if entry.title.is_empty() {
+                            first_line(&entry.body)
+                        } else {
+                            entry.title.clone()
+                        },
+                        snippet: snippet(&format!("{} {}", entry.title, entry.body), &needle),
+                    });
+                }
+            }
+        }
+        if matches!(query.kind, Some(SearchKind::Knowledge) | None) {
+            for note in self.knowledge.list()? {
+                if contains(&format!("{} {}", note.title, note.body), &needle) {
+                    hits.push(SearchHit {
+                        kind: SearchKind::Knowledge,
+                        id: note.id.clone(),
+                        project_slug: None,
+                        slug: Some(note.slug.to_string()),
+                        title: note.title.clone(),
+                        snippet: snippet(&format!("{} {}", note.title, note.body), &needle),
+                    });
+                }
+            }
+        }
+        hits.sort_by(|left, right| {
+            left.kind
+                .as_str()
+                .cmp(right.kind.as_str())
+                .then(left.title.to_lowercase().cmp(&right.title.to_lowercase()))
+        });
+        Ok(hits)
+    }
+}
+
+fn contains(haystack: &str, needle: &str) -> bool {
+    haystack.to_lowercase().contains(needle)
+}
+
+fn first_line(text: &str) -> String {
+    text.lines().next().unwrap_or_default().trim().to_string()
+}
+
+fn snippet(text: &str, needle: &str) -> String {
+    let lower = text.to_lowercase();
+    let Some(position) = lower.find(needle) else {
+        return text.chars().take(160).collect();
+    };
+    let before = lower[..position].chars().count();
+    let start = before.saturating_sub(60);
+    lower
+        .chars()
+        .skip(start)
+        .take(160)
+        .collect::<String>()
+        .trim()
+        .to_string()
+}

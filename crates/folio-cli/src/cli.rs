@@ -1,0 +1,287 @@
+use std::path::PathBuf;
+
+use clap::{Parser, Subcommand};
+
+#[derive(Parser)]
+#[command(name = "folio", version, about = "Local Markdown workspace")]
+pub struct Cli {
+    #[arg(long, global = true, env = "FOLIO_ROOT")]
+    pub root: Option<PathBuf>,
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+#[derive(Subcommand)]
+pub enum Command {
+    Init {
+        #[arg(long)]
+        name: Option<String>,
+        #[arg(long)]
+        path: Option<PathBuf>,
+    },
+    Status,
+    Project {
+        #[command(subcommand)]
+        command: ProjectCommand,
+    },
+    Ticket {
+        #[command(subcommand)]
+        command: TicketCommand,
+    },
+    Plan {
+        #[command(subcommand)]
+        command: PlanCommand,
+    },
+    Doc {
+        #[command(subcommand)]
+        command: EntryCommand,
+    },
+    Journal {
+        #[command(subcommand)]
+        command: EntryCommand,
+    },
+    Log {
+        #[command(subcommand)]
+        command: LogCommand,
+    },
+    Handoff {
+        #[command(subcommand)]
+        command: HandoffCommand,
+    },
+    Resume {
+        project: String,
+        ticket: String,
+    },
+    Search {
+        query: String,
+        #[arg(long)]
+        project: Option<String>,
+    },
+    Knowledge {
+        #[command(subcommand)]
+        command: KnowledgeCommand,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum ProjectCommand {
+    Create {
+        name: String,
+        #[arg(long, default_value = "")]
+        description: String,
+    },
+    List,
+    Show {
+        project: String,
+    },
+    Rename {
+        project: String,
+        name: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum TicketCommand {
+    Create {
+        title: String,
+        #[arg(long)]
+        project: String,
+        #[arg(long, default_value = "")]
+        body: String,
+        #[arg(long, default_value = "medium")]
+        priority: String,
+        #[arg(long)]
+        size: Option<u8>,
+        #[arg(long)]
+        parent: Option<String>,
+        #[arg(long)]
+        plan: Option<String>,
+        #[arg(long, value_delimiter = ',')]
+        tags: Vec<String>,
+        #[arg(long, default_value = "")]
+        note: String,
+    },
+    List {
+        #[arg(long)]
+        project: String,
+        #[arg(long, value_delimiter = ',')]
+        status: Vec<String>,
+        #[arg(long)]
+        parent: Option<String>,
+        #[arg(long)]
+        plan: Option<String>,
+        #[arg(long, value_delimiter = ',')]
+        tags: Vec<String>,
+        #[arg(long)]
+        query: Option<String>,
+        #[arg(long)]
+        all: bool,
+    },
+    Show {
+        project: String,
+        ticket: String,
+    },
+    Update {
+        project: String,
+        ticket: String,
+        #[arg(long)]
+        title: Option<String>,
+        #[arg(long)]
+        body: Option<String>,
+        #[arg(long)]
+        status: Option<String>,
+        #[arg(long)]
+        priority: Option<String>,
+        #[arg(long)]
+        size: Option<u8>,
+        #[arg(long)]
+        note: Option<String>,
+        #[arg(long, value_delimiter = ',')]
+        tags: Option<Vec<String>>,
+        #[arg(long)]
+        parent: Option<String>,
+        #[arg(long)]
+        plan: Option<String>,
+        #[arg(long)]
+        clear_parent: bool,
+        #[arg(long)]
+        clear_plan: bool,
+        #[arg(long)]
+        archive: bool,
+        #[arg(long)]
+        unarchive: bool,
+    },
+    Resolve {
+        project: String,
+        ticket: String,
+        answer: String,
+        #[arg(long)]
+        detail: Option<String>,
+    },
+    Children {
+        project: String,
+        ticket: String,
+        #[arg(long)]
+        all: bool,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum PlanCommand {
+    Create {
+        title: String,
+        #[arg(long)]
+        project: String,
+        #[arg(long, default_value = "")]
+        goal: String,
+        #[arg(long)]
+        ticket: Option<String>,
+        #[arg(long, default_value = "draft")]
+        status: String,
+        #[arg(long, value_delimiter = ',')]
+        tags: Vec<String>,
+    },
+    List {
+        #[arg(long)]
+        project: String,
+    },
+    Show {
+        project: String,
+        plan: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum EntryCommand {
+    Create {
+        title: String,
+        #[arg(long)]
+        project: String,
+        #[arg(long, default_value = "")]
+        body: String,
+        #[arg(long)]
+        ticket: Option<String>,
+        #[arg(long)]
+        slug: Option<String>,
+        #[arg(long, value_delimiter = ',')]
+        tags: Vec<String>,
+    },
+    List {
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        ticket: Option<String>,
+        #[arg(long)]
+        query: Option<String>,
+    },
+    Show {
+        project: String,
+        entry: String,
+    },
+    Append {
+        project: String,
+        entry: String,
+        section: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum LogCommand {
+    Write {
+        body: String,
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        ticket: Option<String>,
+        #[arg(long)]
+        plan: Option<String>,
+        #[arg(long, value_delimiter = ',')]
+        tags: Vec<String>,
+    },
+    List {
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        ticket: Option<String>,
+        #[arg(long)]
+        plan: Option<String>,
+        #[arg(long)]
+        query: Option<String>,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum HandoffCommand {
+    Write {
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        ticket: String,
+        body: String,
+        #[arg(long)]
+        outcome: String,
+        #[arg(long, value_delimiter = ',')]
+        tags: Vec<String>,
+    },
+    List {
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        ticket: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum KnowledgeCommand {
+    Create {
+        title: String,
+        #[arg(long, default_value = "")]
+        body: String,
+        #[arg(long, value_delimiter = ',')]
+        tags: Vec<String>,
+    },
+    List,
+    Show {
+        note: String,
+    },
+}

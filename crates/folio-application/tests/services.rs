@@ -1,0 +1,479 @@
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
+
+use chrono::{DateTime, TimeZone, Utc};
+use folio_application::ports::{
+    Clock, EntryStore, IdSource, KnowledgeStore, PlanStore, ProjectStore, TicketStore,
+    WorkspaceInfo, WorkspaceStore,
+};
+use folio_application::{Folio, NewEntry, NewPlan, NewTicket, SearchQuery, TicketUpdate};
+use folio_domain::{
+    DomainError, DomainResult, Entry, EntryKind, HandoffOutcome, Id, Knowledge, Plan, PlanStatus,
+    Priority, Project, Size, Slug, Status, Ticket, TicketFilter,
+};
+
+#[derive(Default)]
+struct Memory {
+    projects: Mutex<Vec<Project>>,
+    tickets: Mutex<Vec<Ticket>>,
+    plans: Mutex<Vec<Plan>>,
+    entries: Mutex<Vec<Entry>>,
+    knowledge: Mutex<Vec<Knowledge>>,
+    workspace: Mutex<WorkspaceInfo>,
+}
+
+impl Memory {
+    fn new() -> Self {
+        Self {
+            workspace: Mutex::new(WorkspaceInfo {
+                name: "test".to_string(),
+                schema: 1,
+            }),
+            ..Self::default()
+        }
+    }
+}
+
+impl WorkspaceStore for Memory {
+    fn init(&self, name: &str) -> DomainResult<WorkspaceInfo> {
+        let mut workspace = self.workspace.lock().unwrap();
+        workspace.name = name.to_string();
+        Ok(workspace.clone())
+    }
+
+    fn info(&self) -> DomainResult<WorkspaceInfo> {
+        Ok(self.workspace.lock().unwrap().clone())
+    }
+}
+
+impl ProjectStore for Memory {
+    fn put(&self, project: &Project) -> DomainResult<()> {
+        let mut projects = self.projects.lock().unwrap();
+        projects.retain(|current| current.id != project.id);
+        projects.push(project.clone());
+        Ok(())
+    }
+
+    fn get(&self, id: &Id) -> DomainResult<Project> {
+        self.projects
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|project| &project.id == id)
+            .cloned()
+            .ok_or_else(|| DomainError::NotFound(format!("project {id}")))
+    }
+
+    fn by_slug(&self, slug: &Slug) -> DomainResult<Option<Project>> {
+        Ok(self
+            .projects
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|project| &project.slug == slug)
+            .cloned())
+    }
+
+    fn list(&self) -> DomainResult<Vec<Project>> {
+        Ok(self.projects.lock().unwrap().clone())
+    }
+}
+
+impl TicketStore for Memory {
+    fn put(&self, ticket: &Ticket) -> DomainResult<()> {
+        let mut tickets = self.tickets.lock().unwrap();
+        tickets.retain(|current| current.id != ticket.id);
+        tickets.push(ticket.clone());
+        Ok(())
+    }
+
+    fn get(&self, id: &Id) -> DomainResult<Ticket> {
+        self.tickets
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|ticket| &ticket.id == id)
+            .cloned()
+            .ok_or_else(|| DomainError::NotFound(format!("ticket {id}")))
+    }
+
+    fn by_slug(&self, project: &Id, slug: &Slug) -> DomainResult<Option<Ticket>> {
+        Ok(self
+            .tickets
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|ticket| &ticket.project_id == project && &ticket.slug == slug)
+            .cloned())
+    }
+
+    fn list(&self, project: &Id) -> DomainResult<Vec<Ticket>> {
+        Ok(self
+            .tickets
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|ticket| &ticket.project_id == project)
+            .cloned()
+            .collect())
+    }
+}
+
+impl PlanStore for Memory {
+    fn put(&self, plan: &Plan) -> DomainResult<()> {
+        let mut plans = self.plans.lock().unwrap();
+        plans.retain(|current| current.id != plan.id);
+        plans.push(plan.clone());
+        Ok(())
+    }
+
+    fn get(&self, id: &Id) -> DomainResult<Plan> {
+        self.plans
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|plan| &plan.id == id)
+            .cloned()
+            .ok_or_else(|| DomainError::NotFound(format!("plan {id}")))
+    }
+
+    fn by_slug(&self, project: &Id, slug: &Slug) -> DomainResult<Option<Plan>> {
+        Ok(self
+            .plans
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|plan| &plan.project_id == project && &plan.slug == slug)
+            .cloned())
+    }
+
+    fn list(&self, project: &Id) -> DomainResult<Vec<Plan>> {
+        Ok(self
+            .plans
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|plan| &plan.project_id == project)
+            .cloned()
+            .collect())
+    }
+}
+
+impl EntryStore for Memory {
+    fn put(&self, entry: &Entry) -> DomainResult<()> {
+        let mut entries = self.entries.lock().unwrap();
+        entries.retain(|current| current.id != entry.id);
+        entries.push(entry.clone());
+        Ok(())
+    }
+
+    fn get(&self, id: &Id) -> DomainResult<Entry> {
+        self.entries
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|entry| &entry.id == id)
+            .cloned()
+            .ok_or_else(|| DomainError::NotFound(format!("entry {id}")))
+    }
+
+    fn by_slug(&self, project: &Id, kind: EntryKind, slug: &Slug) -> DomainResult<Option<Entry>> {
+        Ok(self
+            .entries
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|entry| {
+                &entry.project_id == project
+                    && entry.kind == kind
+                    && entry.slug.as_ref() == Some(slug)
+            })
+            .cloned())
+    }
+
+    fn list(&self, project: &Id) -> DomainResult<Vec<Entry>> {
+        Ok(self
+            .entries
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|entry| &entry.project_id == project)
+            .cloned()
+            .collect())
+    }
+
+    fn delete(&self, entry: &Entry) -> DomainResult<()> {
+        self.entries
+            .lock()
+            .unwrap()
+            .retain(|current| current.id != entry.id);
+        Ok(())
+    }
+}
+
+impl KnowledgeStore for Memory {
+    fn put(&self, knowledge: &Knowledge) -> DomainResult<()> {
+        let mut notes = self.knowledge.lock().unwrap();
+        notes.retain(|current| current.id != knowledge.id);
+        notes.push(knowledge.clone());
+        Ok(())
+    }
+
+    fn get(&self, id: &Id) -> DomainResult<Knowledge> {
+        self.knowledge
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|note| &note.id == id)
+            .cloned()
+            .ok_or_else(|| DomainError::NotFound(format!("knowledge {id}")))
+    }
+
+    fn by_slug(&self, slug: &Slug) -> DomainResult<Option<Knowledge>> {
+        Ok(self
+            .knowledge
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|note| &note.slug == slug)
+            .cloned())
+    }
+
+    fn list(&self) -> DomainResult<Vec<Knowledge>> {
+        Ok(self.knowledge.lock().unwrap().clone())
+    }
+}
+
+struct FixedClock(DateTime<Utc>);
+
+impl Clock for FixedClock {
+    fn now(&self) -> DateTime<Utc> {
+        self.0
+    }
+}
+
+struct Sequence(Mutex<u64>);
+
+impl IdSource for Sequence {
+    fn next(&self) -> Id {
+        let mut value = self.0.lock().unwrap();
+        *value += 1;
+        Id::new(format!("id-{value}"))
+    }
+}
+
+fn now() -> DateTime<Utc> {
+    Utc.with_ymd_and_hms(2026, 12, 3, 12, 0, 0).unwrap()
+}
+
+fn folio() -> Folio {
+    let memory = Arc::new(Memory::new());
+    let projects: Arc<dyn ProjectStore> = memory.clone();
+    let tickets: Arc<dyn TicketStore> = memory.clone();
+    let plans: Arc<dyn PlanStore> = memory.clone();
+    let entries: Arc<dyn EntryStore> = memory.clone();
+    let knowledge: Arc<dyn KnowledgeStore> = memory.clone();
+    let workspace: Arc<dyn WorkspaceStore> = memory;
+    Folio::new(
+        projects,
+        tickets,
+        plans,
+        entries,
+        knowledge,
+        workspace,
+        Arc::new(FixedClock(now())),
+        Arc::new(Sequence(Mutex::new(0))),
+    )
+}
+
+fn project(folio: &Folio) -> Project {
+    folio.create_project("Acme Web", "Client").unwrap()
+}
+
+fn ticket(folio: &Folio, project: &Project, title: &str) -> Ticket {
+    folio
+        .create_ticket(
+            project.slug.as_str(),
+            NewTicket {
+                title: title.to_string(),
+                body: "Body".to_string(),
+                priority: Priority::High,
+                size: Some(Size::Three),
+                parent: None,
+                plan: None,
+                tags: vec!["bug".to_string()],
+                note: "state".to_string(),
+            },
+        )
+        .unwrap()
+}
+
+#[test]
+fn creates_project_and_ticket() {
+    let folio = folio();
+    let project = project(&folio);
+    let ticket = ticket(&folio, &project, "OAuth callback rejects state");
+    assert_eq!(ticket.slug.as_str(), "oauth-callback-rejects-state");
+    let listed = folio
+        .list_tickets(project.slug.as_str(), &TicketFilter::default())
+        .unwrap();
+    assert_eq!(listed.len(), 1);
+}
+
+#[test]
+fn numbers_duplicate_slugs() {
+    let folio = folio();
+    let project = project(&folio);
+    let first = ticket(&folio, &project, "Same title");
+    let second = ticket(&folio, &project, "Same title");
+    assert_eq!(first.slug.as_str(), "same-title");
+    assert_eq!(second.slug.as_str(), "same-title-2");
+}
+
+#[test]
+fn updates_status_and_note() {
+    let folio = folio();
+    let project = project(&folio);
+    let entry = ticket(&folio, &project, "Work");
+    let updated = folio
+        .update_ticket(
+            project.slug.as_str(),
+            entry.slug.as_str(),
+            TicketUpdate {
+                note: Some("new state".to_string()),
+                ..TicketUpdate::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(updated.note, "new state");
+    let done = folio
+        .set_ticket_status(project.slug.as_str(), entry.slug.as_str(), Status::Done)
+        .unwrap();
+    assert_eq!(done.status, Status::Done);
+}
+
+#[test]
+fn resolves_with_detail() {
+    let folio = folio();
+    let project = project(&folio);
+    let entry = ticket(&folio, &project, "Decide");
+    let resolved = folio
+        .resolve_ticket(
+            project.slug.as_str(),
+            entry.slug.as_str(),
+            "Use state per attempt",
+            Some("Reasoning"),
+        )
+        .unwrap();
+    assert_eq!(resolved.status, Status::Done);
+    let resolutions = folio
+        .entries_for_ticket(
+            project.slug.as_str(),
+            entry.slug.as_str(),
+            EntryKind::Resolution,
+        )
+        .unwrap();
+    assert_eq!(resolutions.len(), 1);
+}
+
+#[test]
+fn writes_entries_and_resumes() {
+    let folio = folio();
+    let project = project(&folio);
+    let entry = ticket(&folio, &project, "OAuth callback");
+    let plan = folio
+        .create_plan(
+            project.slug.as_str(),
+            NewPlan {
+                title: "Harden OAuth".to_string(),
+                goal: "Survive retries".to_string(),
+                ticket: Some(entry.slug.to_string()),
+                status: PlanStatus::Active,
+                tags: Vec::new(),
+            },
+        )
+        .unwrap();
+    folio
+        .write_entry(NewEntry {
+            project: project.slug.to_string(),
+            kind: EntryKind::Doc,
+            ticket: Some(entry.slug.to_string()),
+            plan: None,
+            title: Some("Quirks".to_string()),
+            slug: None,
+            body: "Providers replay".to_string(),
+            tags: Vec::new(),
+            outcome: None,
+            meta: BTreeMap::new(),
+        })
+        .unwrap();
+    folio
+        .write_entry(NewEntry {
+            project: project.slug.to_string(),
+            kind: EntryKind::Log,
+            ticket: Some(entry.slug.to_string()),
+            plan: None,
+            title: None,
+            slug: None,
+            body: "Validated state".to_string(),
+            tags: Vec::new(),
+            outcome: None,
+            meta: BTreeMap::new(),
+        })
+        .unwrap();
+    folio
+        .write_entry(NewEntry {
+            project: project.slug.to_string(),
+            kind: EntryKind::Handoff,
+            ticket: Some(entry.slug.to_string()),
+            plan: None,
+            title: None,
+            slug: None,
+            body: "Next".to_string(),
+            tags: Vec::new(),
+            outcome: Some(HandoffOutcome::Succeeded),
+            meta: BTreeMap::new(),
+        })
+        .unwrap();
+    let resume = folio
+        .resume(project.slug.as_str(), entry.slug.as_str())
+        .unwrap();
+    assert_eq!(resume.plans.len(), 1);
+    assert_eq!(resume.docs.len(), 1);
+    assert_eq!(resume.logs.len(), 1);
+    assert_eq!(
+        resume.handoff.unwrap().outcome(),
+        Some(HandoffOutcome::Succeeded)
+    );
+    assert_eq!(plan.slug.as_str(), "harden-oauth");
+}
+
+#[test]
+fn searches_across_records() {
+    let folio = folio();
+    let project = project(&folio);
+    let entry = ticket(&folio, &project, "OAuth callback");
+    folio
+        .write_entry(NewEntry {
+            project: project.slug.to_string(),
+            kind: EntryKind::Doc,
+            ticket: Some(entry.slug.to_string()),
+            plan: None,
+            title: Some("Provider quirks".to_string()),
+            slug: None,
+            body: "The provider replays the callback".to_string(),
+            tags: Vec::new(),
+            outcome: None,
+            meta: BTreeMap::new(),
+        })
+        .unwrap();
+    let hits = folio
+        .search(&SearchQuery {
+            text: "replays".to_string(),
+            project: Some(project.slug.to_string()),
+            kind: None,
+        })
+        .unwrap();
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].kind, folio_domain::SearchKind::Doc);
+}

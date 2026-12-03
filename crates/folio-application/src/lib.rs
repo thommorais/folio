@@ -1,0 +1,89 @@
+mod entries;
+mod knowledge;
+mod plans;
+mod projects;
+mod resolve;
+mod resume;
+mod search;
+mod tickets;
+mod workspace;
+
+pub mod input;
+pub mod ports;
+
+use std::sync::Arc;
+
+use folio_domain::{Entry, Id, Knowledge, Plan, Project, Ticket};
+
+use crate::ports::{
+    Clock, EntryStore, IdSource, KnowledgeStore, PlanStore, ProjectStore, TicketStore,
+    WorkspaceStore,
+};
+
+pub use crate::input::{NewEntry, NewKnowledge, NewPlan, NewTicket, SearchQuery, TicketUpdate};
+pub use crate::ports::WorkspaceInfo;
+pub use crate::resume::Resume;
+
+pub struct Folio {
+    projects: Arc<dyn ProjectStore>,
+    tickets: Arc<dyn TicketStore>,
+    plans: Arc<dyn PlanStore>,
+    entries: Arc<dyn EntryStore>,
+    knowledge: Arc<dyn KnowledgeStore>,
+    workspace: Arc<dyn WorkspaceStore>,
+    clock: Arc<dyn Clock>,
+    ids: Arc<dyn IdSource>,
+}
+
+impl Folio {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        projects: Arc<dyn ProjectStore>,
+        tickets: Arc<dyn TicketStore>,
+        plans: Arc<dyn PlanStore>,
+        entries: Arc<dyn EntryStore>,
+        knowledge: Arc<dyn KnowledgeStore>,
+        workspace: Arc<dyn WorkspaceStore>,
+        clock: Arc<dyn Clock>,
+        ids: Arc<dyn IdSource>,
+    ) -> Self {
+        Self {
+            projects,
+            tickets,
+            plans,
+            entries,
+            knowledge,
+            workspace,
+            clock,
+            ids,
+        }
+    }
+
+    pub fn project_ref(&self, reference: &str) -> folio_domain::DomainResult<Project> {
+        self.project(reference)
+    }
+
+    pub fn ticket_ref(
+        &self,
+        project: &Project,
+        reference: &str,
+    ) -> folio_domain::DomainResult<Ticket> {
+        self.ticket(project, reference)
+    }
+
+    pub fn plan_ref(&self, project: &Project, reference: &str) -> folio_domain::DomainResult<Plan> {
+        self.plan(project, reference)
+    }
+
+    pub fn entry(&self, project: &Project, reference: &str) -> folio_domain::DomainResult<Entry> {
+        self.entry_by_ref(project, reference)
+    }
+
+    pub fn knowledge_ref(&self, reference: &str) -> folio_domain::DomainResult<Knowledge> {
+        self.knowledge_by_ref(reference)
+    }
+
+    pub fn id_is_valid(value: &str) -> bool {
+        Id::parse(value).is_ok()
+    }
+}

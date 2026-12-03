@@ -1,0 +1,61 @@
+use folio_domain::{DomainResult, EntryKind, Id, Knowledge, Plan, Project, Slug, Ticket};
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WorkspaceInfo {
+    pub name: String,
+    pub schema: u32,
+}
+
+pub trait Clock: Send + Sync {
+    fn now(&self) -> chrono::DateTime<chrono::Utc>;
+}
+
+pub trait IdSource: Send + Sync {
+    fn next(&self) -> Id;
+}
+
+pub trait WorkspaceStore: Send + Sync {
+    fn init(&self, name: &str) -> DomainResult<WorkspaceInfo>;
+    fn info(&self) -> DomainResult<WorkspaceInfo>;
+}
+
+pub trait ProjectStore: Send + Sync {
+    fn put(&self, project: &Project) -> DomainResult<()>;
+    fn get(&self, id: &Id) -> DomainResult<Project>;
+    fn by_slug(&self, slug: &Slug) -> DomainResult<Option<Project>>;
+    fn list(&self) -> DomainResult<Vec<Project>>;
+}
+
+pub trait TicketStore: Send + Sync {
+    fn put(&self, ticket: &Ticket) -> DomainResult<()>;
+    fn get(&self, id: &Id) -> DomainResult<Ticket>;
+    fn by_slug(&self, project: &Id, slug: &Slug) -> DomainResult<Option<Ticket>>;
+    fn list(&self, project: &Id) -> DomainResult<Vec<Ticket>>;
+}
+
+pub trait PlanStore: Send + Sync {
+    fn put(&self, plan: &Plan) -> DomainResult<()>;
+    fn get(&self, id: &Id) -> DomainResult<Plan>;
+    fn by_slug(&self, project: &Id, slug: &Slug) -> DomainResult<Option<Plan>>;
+    fn list(&self, project: &Id) -> DomainResult<Vec<Plan>>;
+}
+
+pub trait EntryStore: Send + Sync {
+    fn put(&self, entry: &folio_domain::Entry) -> DomainResult<()>;
+    fn get(&self, id: &Id) -> DomainResult<folio_domain::Entry>;
+    fn by_slug(
+        &self,
+        project: &Id,
+        kind: EntryKind,
+        slug: &Slug,
+    ) -> DomainResult<Option<folio_domain::Entry>>;
+    fn list(&self, project: &Id) -> DomainResult<Vec<folio_domain::Entry>>;
+    fn delete(&self, entry: &folio_domain::Entry) -> DomainResult<()>;
+}
+
+pub trait KnowledgeStore: Send + Sync {
+    fn put(&self, knowledge: &Knowledge) -> DomainResult<()>;
+    fn get(&self, id: &Id) -> DomainResult<Knowledge>;
+    fn by_slug(&self, slug: &Slug) -> DomainResult<Option<Knowledge>>;
+    fn list(&self) -> DomainResult<Vec<Knowledge>>;
+}
