@@ -15,6 +15,7 @@ The code is split into four crates with dependencies pointing inward.
 | `folio-application` | Ports and use cases | `folio-domain` |
 | `folio-adapter-markdown` | Markdown, filesystem and workspace lock implementation of the ports | `folio-domain`, `folio-application` |
 | `folio-adapter-git` | Git status, pull, commit and push implementation of the sync port | `folio-domain`, `folio-application` |
+| `folio-adapter-pocketbase` | Read-only importer for the old PocketBase SQLite database | `folio-domain` |
 | `folio-cli` | Composition root and terminal interface | all four |
 
 The domain has no filesystem, serialization, CLI or adapter dependency. The
@@ -103,6 +104,8 @@ folio sync commit -m MESSAGE
 folio sync push
 
 folio skills
+
+folio migrate pocketbase --db PATH [--dry-run] [--force]
 ```
 
 `--root` selects the workspace and defaults to walking up from the current
@@ -123,6 +126,24 @@ folio sync status --json
 
 The agent guide is in `crates/folio-cli/AGENT.md` and is printed by
 `folio skills` (`folio guide` is an alias).
+
+## Migration
+
+`folio migrate pocketbase --db PATH` imports the old PocketBase database into
+the Markdown workspace. It preserves projects, tickets, plans, entries, links,
+tags, client/domain grouping, authored-by emails and knowledge writeups.
+
+- The target workspace must exist (`folio init`).
+- A non-empty workspace requires `--force`.
+- `--dry-run` reads and reports without writing.
+- Handoffs with no `outcome` in their legacy metadata are recorded as
+  `succeeded` and counted in the report.
+- Decisions, interviews, feedback and share links have no equivalent yet; they
+  are counted as skipped.
+
+Projects keep their old IDs, so parent, plan, dependency and resolution links
+survive without remapping. Project slugs that collided across the old
+client/domain hierarchy are suffixed with the domain slug.
 
 ## Development
 

@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use chrono::{DateTime, Utc};
 use folio_domain::{
     DomainError, DomainResult, Entry, EntryKind, Id, Knowledge, Plan, PlanStatus, Priority,
-    Project, Size, Slug, Status, Ticket,
+    Project, Size, Slug, Status, Ticket, Wayfinder,
 };
 use serde::{Deserialize, Serialize};
 
@@ -26,6 +26,10 @@ pub struct Frontmatter {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub client: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub domain: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub goal: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<String>,
@@ -33,6 +37,16 @@ pub struct Frontmatter {
     pub priority: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<u8>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub assignee: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub due_date: Option<DateTime<Utc>>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub external_ref: String,
+    #[serde(default)]
+    pub position: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wayfinder: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -42,13 +56,35 @@ pub struct Frontmatter {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub depends_on: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub related_to: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolution: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolution_entry: Option<String>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub created_by: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub branch: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub pr: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub outcome: Option<String>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub symptom: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub errors: Vec<String>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub cause: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub fix: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub verification: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub source: String,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub meta: BTreeMap<String, String>,
     #[serde(default)]
@@ -62,6 +98,55 @@ fn schema_version() -> u32 {
 }
 
 impl Frontmatter {
+    fn blank() -> Self {
+        Self {
+            schema: SCHEMA_VERSION,
+            id: String::new(),
+            kind: String::new(),
+            project: None,
+            slug: None,
+            title: String::new(),
+            name: String::new(),
+            description: String::new(),
+            client: String::new(),
+            domain: String::new(),
+            goal: String::new(),
+            status: None,
+            priority: None,
+            size: None,
+            assignee: String::new(),
+            due_date: None,
+            external_ref: String::new(),
+            position: 0,
+            wayfinder: None,
+            parent: None,
+            plan: None,
+            ticket: None,
+            depends_on: Vec::new(),
+            related_to: Vec::new(),
+            tags: Vec::new(),
+            note: None,
+            resolution: None,
+            resolution_entry: None,
+            created_by: String::new(),
+            branch: String::new(),
+            pr: String::new(),
+            outcome: None,
+            symptom: String::new(),
+            errors: Vec::new(),
+            cause: String::new(),
+            fix: String::new(),
+            verification: String::new(),
+            source: String::new(),
+            meta: BTreeMap::new(),
+            archived: false,
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+        }
+    }
+}
+
+impl Frontmatter {
     pub fn project(project: &Project) -> Self {
         Self {
             schema: SCHEMA_VERSION,
@@ -72,6 +157,8 @@ impl Frontmatter {
             title: String::new(),
             name: project.name.clone(),
             description: project.description.clone(),
+            client: project.client.clone(),
+            domain: project.domain.clone(),
             goal: String::new(),
             status: None,
             priority: None,
@@ -88,6 +175,7 @@ impl Frontmatter {
             archived: project.archived,
             created_at: project.created_at,
             updated_at: project.updated_at,
+            ..Self::blank()
         }
     }
 
@@ -105,18 +193,29 @@ impl Frontmatter {
             status: Some(ticket.status.as_str().to_string()),
             priority: Some(ticket.priority.as_str().to_string()),
             size: ticket.size.map(Size::points),
+            assignee: ticket.assignee.clone(),
+            due_date: ticket.due_date,
+            external_ref: ticket.external_ref.clone(),
+            position: ticket.position,
+            wayfinder: ticket
+                .wayfinder
+                .map(|wayfinder| wayfinder.as_str().to_string()),
             parent: ticket.parent_id.as_ref().map(ToString::to_string),
             plan: ticket.plan_id.as_ref().map(ToString::to_string),
             ticket: None,
             depends_on: ticket.depends_on.iter().map(ToString::to_string).collect(),
+            related_to: ticket.related_to.iter().map(ToString::to_string).collect(),
             tags: ticket.tags.clone(),
             note: non_empty(&ticket.note),
             resolution: non_empty(&ticket.resolution),
+            resolution_entry: ticket.resolution_entry.as_ref().map(ToString::to_string),
+            created_by: ticket.created_by.clone(),
             outcome: None,
             meta: BTreeMap::new(),
             archived: ticket.archived,
             created_at: ticket.created_at,
             updated_at: ticket.updated_at,
+            ..Self::blank()
         }
     }
 
@@ -139,6 +238,7 @@ impl Frontmatter {
             ticket: plan.ticket_id.as_ref().map(ToString::to_string),
             depends_on: Vec::new(),
             tags: plan.tags.clone(),
+            created_by: plan.created_by.clone(),
             note: None,
             resolution: None,
             outcome: None,
@@ -146,6 +246,7 @@ impl Frontmatter {
             archived: false,
             created_at: plan.created_at,
             updated_at: plan.updated_at,
+            ..Self::blank()
         }
     }
 
@@ -167,7 +268,12 @@ impl Frontmatter {
             plan: entry.plan_id.as_ref().map(ToString::to_string),
             ticket: entry.ticket_id.as_ref().map(ToString::to_string),
             depends_on: Vec::new(),
+            related_to: Vec::new(),
             tags: entry.tags.clone(),
+            branch: entry.branch.clone(),
+            pr: entry.pr.clone(),
+            external_ref: entry.external_ref.clone(),
+            created_by: entry.created_by.clone(),
             note: None,
             resolution: None,
             outcome: entry.outcome().map(|outcome| outcome.as_str().to_string()),
@@ -175,6 +281,7 @@ impl Frontmatter {
             archived: false,
             created_at: entry.created_at,
             updated_at: entry.updated_at,
+            ..Self::blank()
         }
     }
 
@@ -196,7 +303,14 @@ impl Frontmatter {
             plan: None,
             ticket: None,
             depends_on: Vec::new(),
+            symptom: note.symptom.clone(),
+            errors: note.errors.clone(),
+            cause: note.cause.clone(),
+            fix: note.fix.clone(),
+            verification: note.verification.clone(),
+            source: note.source.clone(),
             tags: note.tags.clone(),
+            created_by: note.created_by.clone(),
             note: None,
             resolution: None,
             outcome: None,
@@ -204,6 +318,7 @@ impl Frontmatter {
             archived: false,
             created_at: note.created_at,
             updated_at: note.updated_at,
+            ..Self::blank()
         }
     }
 
@@ -219,6 +334,8 @@ impl Frontmatter {
             self.description,
             self.created_at,
         )?;
+        project.client = self.client;
+        project.domain = self.domain;
         project.archived = self.archived;
         project.updated_at = self.updated_at;
         Ok(project)
@@ -271,6 +388,24 @@ impl Frontmatter {
         };
         ticket.resolution = self.resolution.unwrap_or_default();
         ticket.depends_on = depends_on;
+        ticket.related_to = self
+            .related_to
+            .iter()
+            .map(|value| Id::parse(value))
+            .collect::<DomainResult<Vec<_>>>()?;
+        ticket.assignee = self.assignee;
+        ticket.due_date = self.due_date;
+        ticket.external_ref = self.external_ref;
+        ticket.position = self.position;
+        ticket.wayfinder = match self.wayfinder {
+            Some(value) if !value.trim().is_empty() => Some(Wayfinder::parse(&value)?),
+            _ => None,
+        };
+        ticket.created_by = self.created_by;
+        ticket.resolution_entry = match self.resolution_entry {
+            Some(value) => Some(Id::parse(&value)?),
+            None => None,
+        };
         ticket.archived = self.archived;
         ticket.updated_at = self.updated_at;
         Ok(ticket)
@@ -301,6 +436,7 @@ impl Frontmatter {
             self.tags,
             self.created_at,
         )?;
+        plan.created_by = self.created_by;
         plan.updated_at = self.updated_at;
         Ok(plan)
     }
@@ -337,6 +473,10 @@ impl Frontmatter {
             meta,
             self.created_at,
         )?;
+        entry.branch = self.branch;
+        entry.pr = self.pr;
+        entry.external_ref = self.external_ref;
+        entry.created_by = self.created_by;
         entry.updated_at = self.updated_at;
         Ok(entry)
     }
@@ -355,6 +495,13 @@ impl Frontmatter {
             self.meta,
             self.created_at,
         )?;
+        note.symptom = self.symptom;
+        note.errors = self.errors;
+        note.cause = self.cause;
+        note.fix = self.fix;
+        note.verification = self.verification;
+        note.source = self.source;
+        note.created_by = self.created_by;
         note.updated_at = self.updated_at;
         Ok(note)
     }

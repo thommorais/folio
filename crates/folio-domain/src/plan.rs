@@ -56,6 +56,7 @@ pub struct Plan {
     pub goal: String,
     pub status: PlanStatus,
     pub tags: Vec<String>,
+    pub created_by: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -85,6 +86,7 @@ impl Plan {
             goal,
             status,
             tags,
+            created_by: String::new(),
             created_at: now,
             updated_at: now,
         })

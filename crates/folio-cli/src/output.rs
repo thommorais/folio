@@ -7,8 +7,8 @@ use folio_domain::{Entry, Knowledge, Plan, Project, SearchHit, Ticket};
 use serde::Serialize;
 
 use crate::present::{
-    EntryView, KnowledgeView, PlanView, ProjectSummaryView, ProjectView, ResumeView, SearchHitView,
-    SyncReportView, SyncStatusView, TicketView, WorkspaceStatusView, WorkspaceView,
+    EntryView, KnowledgeView, MigrationView, PlanView, ProjectSummaryView, ProjectView, ResumeView,
+    SearchHitView, SyncReportView, SyncStatusView, TicketView, WorkspaceStatusView, WorkspaceView,
 };
 
 static JSON: AtomicBool = AtomicBool::new(false);
@@ -400,5 +400,33 @@ pub fn workspace_status_view(
         root: root.display().to_string(),
         projects,
         knowledge,
+    }
+}
+
+pub fn migration(view: &MigrationView) {
+    if is_json() {
+        emit(view);
+        return;
+    }
+    println!(
+        "migrated {} projects, {} tickets, {} plans, {} entries, {} knowledge",
+        view.projects, view.tickets, view.plans, view.entries, view.knowledge
+    );
+    if !view.skipped.is_empty() {
+        println!("skipped:");
+        for (reason, count) in &view.skipped {
+            println!("  {reason}: {count}");
+        }
+    }
+}
+
+pub fn migration_view(snapshot: &folio_adapter_pocketbase::MigrationSnapshot) -> MigrationView {
+    MigrationView {
+        projects: snapshot.projects.len(),
+        tickets: snapshot.tickets.len(),
+        plans: snapshot.plans.len(),
+        entries: snapshot.entries.len(),
+        knowledge: snapshot.knowledge.len(),
+        skipped: snapshot.skipped.clone(),
     }
 }

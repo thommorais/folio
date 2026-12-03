@@ -5,7 +5,9 @@ use folio_adapter_markdown::MarkdownStore;
 use folio_application::ports::{
     EntryStore, KnowledgeStore, ProjectStore, TicketStore, WorkspaceStore,
 };
-use folio_domain::{Entry, EntryKind, HandoffOutcome, Id, Knowledge, Project, Slug, Ticket};
+use folio_domain::{
+    Entry, EntryKind, HandoffOutcome, Id, Knowledge, Project, Slug, Ticket, Wayfinder,
+};
 
 fn now() -> DateTime<Utc> {
     Utc.with_ymd_and_hms(2026, 12, 3, 12, 0, 0).unwrap()
@@ -35,7 +37,7 @@ fn roundtrips_records_to_markdown() {
             .exists()
     );
 
-    let ticket = Ticket::create(
+    let mut ticket = Ticket::create(
         Id::new("t1"),
         project.id.clone(),
         Slug::parse("oauth-callback").unwrap(),
@@ -50,6 +52,13 @@ fn roundtrips_records_to_markdown() {
         now(),
     )
     .unwrap();
+    ticket.assignee = "ana@example.com".to_string();
+    ticket.external_ref = "X-1".to_string();
+    ticket.wayfinder = Some(Wayfinder::Map);
+    ticket.position = 4;
+    ticket.related_to = vec![Id::new("t2")];
+    ticket.created_by = "thom@example.com".to_string();
+    ticket.due_date = Some(now());
     TicketStore::put(&store, &ticket).unwrap();
     let loaded = TicketStore::by_slug(&store, &project.id, &ticket.slug)
         .unwrap()
@@ -57,8 +66,15 @@ fn roundtrips_records_to_markdown() {
     assert_eq!(loaded.title, "OAuth callback");
     assert_eq!(loaded.body, "Body");
     assert_eq!(loaded.note, "state");
+    assert_eq!(loaded.assignee, "ana@example.com");
+    assert_eq!(loaded.external_ref, "X-1");
+    assert_eq!(loaded.wayfinder, Some(Wayfinder::Map));
+    assert_eq!(loaded.position, 4);
+    assert_eq!(loaded.related_to[0].as_str(), "t2");
+    assert_eq!(loaded.created_by, "thom@example.com");
+    assert_eq!(loaded.due_date, Some(now()));
 
-    let doc = Entry::create(
+    let mut doc = Entry::create(
         Id::new("e1"),
         project.id.clone(),
         Some(ticket.id.clone()),
@@ -72,6 +88,10 @@ fn roundtrips_records_to_markdown() {
         now(),
     )
     .unwrap();
+    doc.branch = "feat/x".to_string();
+    doc.pr = "https://example.com/pr/1".to_string();
+    doc.external_ref = "X-1".to_string();
+    doc.created_by = "thom@example.com".to_string();
     EntryStore::put(&store, &doc).unwrap();
     let loaded_doc = EntryStore::by_slug(
         &store,
@@ -82,6 +102,9 @@ fn roundtrips_records_to_markdown() {
     .unwrap()
     .unwrap();
     assert_eq!(loaded_doc.body, "Providers replay");
+    assert_eq!(loaded_doc.branch, "feat/x");
+    assert_eq!(loaded_doc.pr, "https://example.com/pr/1");
+    assert_eq!(loaded_doc.created_by, "thom@example.com");
 
     let mut meta = BTreeMap::new();
     meta.insert(
@@ -106,7 +129,7 @@ fn roundtrips_records_to_markdown() {
     let loaded_handoff = EntryStore::get(&store, &handoff.id).unwrap();
     assert_eq!(loaded_handoff.outcome(), Some(HandoffOutcome::Succeeded));
 
-    let knowledge = Knowledge::create(
+    let mut knowledge = Knowledge::create(
         Id::new("k1"),
         Slug::parse("provider-quirks").unwrap(),
         "Provider quirks",
@@ -116,11 +139,19 @@ fn roundtrips_records_to_markdown() {
         now(),
     )
     .unwrap();
+    knowledge.symptom = "Replay".to_string();
+    knowledge.errors = vec!["error one".to_string()];
+    knowledge.fix = "Store state".to_string();
+    knowledge.created_by = "thom@example.com".to_string();
     KnowledgeStore::put(&store, &knowledge).unwrap();
     let loaded_knowledge = KnowledgeStore::by_slug(&store, &knowledge.slug)
         .unwrap()
         .unwrap();
     assert_eq!(loaded_knowledge.title, "Provider quirks");
+    assert_eq!(loaded_knowledge.symptom, "Replay");
+    assert_eq!(loaded_knowledge.errors, vec!["error one"]);
+    assert_eq!(loaded_knowledge.fix, "Store state");
+    assert_eq!(loaded_knowledge.created_by, "thom@example.com");
 
     let entries = EntryStore::list(&store, &project.id).unwrap();
     assert_eq!(entries.len(), 2);

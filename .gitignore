@@ -78,3 +78,4 @@ apps/desktop/tmp/
 /target
 /.toolchain
 /.tmp-smoke
+/.tmp-migrate

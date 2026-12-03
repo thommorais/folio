@@ -4,6 +4,7 @@ members = [
   "crates/folio-domain",
   "crates/folio-application",
   "crates/folio-adapter-git",
+  "crates/folio-adapter-pocketbase",
   "crates/folio-adapter-markdown",
   "crates/folio-cli",
 ]

@@ -1,0 +1,827 @@
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::PathBuf;
+
+use chrono::{DateTime, Utc};
+use folio_domain::{
+    DomainError, DomainResult, Entry, EntryKind, Id, Knowledge, Plan, PlanStatus, Priority,
+    Project, Size, Slug, Status, Ticket, Wayfinder,
+};
+use rusqlite::{Connection, OpenFlags};
+
+use crate::snapshot::MigrationSnapshot;
+
+#[derive(Clone, Debug)]
+pub struct PocketBaseReader {
+    path: PathBuf,
+}
+
+impl PocketBaseReader {
+    pub fn new(path: impl Into<PathBuf>) -> Self {
+        Self { path: path.into() }
+    }
+
+    pub fn snapshot(&self) -> DomainResult<MigrationSnapshot> {
+        let connection = Connection::open_with_flags(
+            &self.path,
+            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )
+        .map_err(db_error)?;
+        read_snapshot(&connection)
+    }
+}
+
+#[derive(Default)]
+struct Skipped {
+    counts: BTreeMap<String, usize>,
+}
+
+impl Skipped {
+    fn inc(&mut self, key: &str) {
+        *self.counts.entry(key.to_string()).or_insert(0) += 1;
+    }
+}
+
+struct RawProject {
+    id: String,
+    slug: String,
+    name: String,
+    descr: Option<String>,
+    archived: i64,
+    created: Option<String>,
+    updated: Option<String>,
+    domain_slug: String,
+    domain_name: String,
+    client_name: String,
+}
+
+struct RawIssue {
+    id: String,
+    project: String,
+    plan: Option<String>,
+    parent: Option<String>,
+    slug: String,
+    title: String,
+    body: Option<String>,
+    status: String,
+    priority: String,
+    size: Option<i64>,
+    assignee: Option<String>,
+    due_date: Option<String>,
+    wayfinder: Option<String>,
+    external_ref: Option<String>,
+    position: i64,
+    resolution: Option<String>,
+    resolution_entry: Option<String>,
+    archived: i64,
+    created: Option<String>,
+    updated: Option<String>,
+    created_by: Option<String>,
+}
+
+struct RawPlan {
+    id: String,
+    project: String,
+    issue: Option<String>,
+    title: String,
+    goal: Option<String>,
+    status: String,
+    tags: Option<String>,
+    created: Option<String>,
+    updated: Option<String>,
+    created_by: Option<String>,
+}
+
+struct RawEntry {
+    id: String,
+    project: String,
+    issue: Option<String>,
+    plan: Option<String>,
+    kind: String,
+    slug: Option<String>,
+    title: Option<String>,
+    body: Option<String>,
+    branch: Option<String>,
+    pr: Option<String>,
+    external_ref: Option<String>,
+    meta: Option<String>,
+    tags: Option<String>,
+    created: Option<String>,
+    updated: Option<String>,
+    created_by: Option<String>,
+}
+
+struct RawKnowledge {
+    id: String,
+    project: Option<String>,
+    slug: String,
+    title: String,
+    body: Option<String>,
+    tags: Option<String>,
+    created: Option<String>,
+    updated: Option<String>,
+    created_by: Option<String>,
+    symptom: Option<String>,
+    errors: Option<String>,
+    cause: Option<String>,
+    fix: Option<String>,
+    verification: Option<String>,
+    source: Option<String>,
+}
+
+fn read_snapshot(connection: &Connection) -> DomainResult<MigrationSnapshot> {
+    let mut skipped = Skipped::default();
+    let users = load_users(connection)?;
+    let tag_names = load_tag_names(connection)?;
+    let issue_tags = load_join(connection, "journ_issue_tags", "issue", &tag_names)?;
+    let entry_tags = load_join(connection, "journ_entry_tags", "entry", &tag_names)?;
+    let links = load_links(connection)?;
+
+    let projects = read_projects(connection, &mut skipped)?;
+    let project_ids: HashSet<String> = projects
+        .iter()
+        .map(|project| project.id.to_string())
+        .collect();
+
+    let tickets = read_tickets(
+        connection,
+        &users,
+        &issue_tags,
+        &links,
+        &project_ids,
+        &mut skipped,
+    )?;
+    let plans = read_plans(connection, &users, &project_ids, &mut skipped)?;
+    let entries = read_entries(connection, &users, &entry_tags, &project_ids, &mut skipped)?;
+    let knowledge = read_knowledge(connection, &users, &mut skipped)?;
+
+    for (name, table) in [
+        ("decisions", "journ_decisions"),
+        ("interviews", "journ_interviews"),
+        ("feedback_threads", "journ_feedback_threads"),
+        ("feedback_docs", "journ_feedback_docs"),
+        ("shares", "journ_shares"),
+    ] {
+        let count = count_rows(connection, table)?;
+        if count > 0 {
+            skipped.counts.insert(name.to_string(), count);
+        }
+    }
+
+    Ok(MigrationSnapshot {
+        projects,
+        tickets,
+        plans,
+        entries,
+        knowledge,
+        skipped: skipped.counts,
+    })
+}
+
+fn read_projects(connection: &Connection, skipped: &mut Skipped) -> DomainResult<Vec<Project>> {
+    let mut statement = connection
+        .prepare(
+            "select p.id, p.slug, p.name, p.descr, p.archived, p.created, p.updated,
+                    d.slug as domain_slug, d.name as domain_name, c.name as client_name
+             from journ_projects p
+             join journ_domains d on d.id = p.domain
+             join journ_clients c on c.id = d.client
+             order by p.created",
+        )
+        .map_err(db_error)?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok(RawProject {
+                id: row.get("id")?,
+                slug: row.get("slug")?,
+                name: row.get("name")?,
+                descr: row.get("descr")?,
+                archived: row.get("archived")?,
+                created: row.get("created")?,
+                updated: row.get("updated")?,
+                domain_slug: row.get("domain_slug")?,
+                domain_name: row.get("domain_name")?,
+                client_name: row.get("client_name")?,
+            })
+        })
+        .map_err(db_error)?;
+    let raw: Vec<RawProject> = rows.collect::<Result<Vec<_>, _>>().map_err(db_error)?;
+    let mut counts: HashMap<String, usize> = HashMap::new();
+    for project in &raw {
+        *counts.entry(project.slug.clone()).or_insert(0) += 1;
+    }
+    let mut used = HashSet::new();
+    let mut projects = Vec::new();
+    for project in raw {
+        let base = if counts.get(&project.slug).copied().unwrap_or(0) > 1 {
+            format!("{}-{}", project.slug, project.domain_slug)
+        } else {
+            project.slug.clone()
+        };
+        let Some(slug) = unique_slug(&base, &mut used) else {
+            skipped.inc("invalid_project_slug");
+            continue;
+        };
+        let mut record = Project::create(
+            Id::new(project.id),
+            slug,
+            project.name,
+            project.descr.unwrap_or_default(),
+            time_or_now(project.created),
+        )
+        .map_err(|_| DomainError::Storage("invalid project".to_string()))?;
+        record.client = project.client_name;
+        record.domain = project.domain_name;
+        record.archived = project.archived != 0;
+        record.updated_at = time_or_now(project.updated);
+        projects.push(record);
+    }
+    Ok(projects)
+}
+
+fn read_tickets(
+    connection: &Connection,
+    users: &HashMap<String, String>,
+    tags: &HashMap<String, Vec<String>>,
+    links: &HashMap<String, (Vec<Id>, Vec<Id>)>,
+    project_ids: &HashSet<String>,
+    skipped: &mut Skipped,
+) -> DomainResult<Vec<Ticket>> {
+    let mut statement = connection
+        .prepare(
+            "select id, project, plan, parent, slug, title, body, status, priority, size,
+                    assignee, due_date, wayfinder, external_ref, position, resolution,
+                    resolution_entry, archived, created, updated, created_by
+             from journ_issues order by created",
+        )
+        .map_err(db_error)?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok(RawIssue {
+                id: row.get("id")?,
+                project: row.get("project")?,
+                plan: row.get("plan")?,
+                parent: row.get("parent")?,
+                slug: row.get("slug")?,
+                title: row.get("title")?,
+                body: row.get("body")?,
+                status: row.get("status")?,
+                priority: row.get("priority")?,
+                size: row.get("size")?,
+                assignee: row.get("assignee")?,
+                due_date: row.get("due_date")?,
+                wayfinder: row.get("wayfinder")?,
+                external_ref: row.get("external_ref")?,
+                position: row.get("position")?,
+                resolution: row.get("resolution")?,
+                resolution_entry: row.get("resolution_entry")?,
+                archived: row.get("archived")?,
+                created: row.get("created")?,
+                updated: row.get("updated")?,
+                created_by: row.get("created_by")?,
+            })
+        })
+        .map_err(db_error)?;
+    let raw = rows.collect::<Result<Vec<_>, _>>().map_err(db_error)?;
+    let mut used: HashMap<String, HashSet<String>> = HashMap::new();
+    let mut tickets = Vec::new();
+    for ticket in raw {
+        if !project_ids.contains(&ticket.project) {
+            skipped.inc("orphan_ticket");
+            continue;
+        }
+        let used_slugs = used.entry(ticket.project.clone()).or_default();
+        let Some(slug) = unique_slug(&ticket.slug, used_slugs) else {
+            skipped.inc("invalid_ticket_slug");
+            continue;
+        };
+        let status = Status::parse(&ticket.status).unwrap_or_else(|_| {
+            skipped.inc("invalid_ticket_status");
+            Status::Open
+        });
+        let priority = Priority::parse(&ticket.priority).unwrap_or_else(|_| {
+            skipped.inc("invalid_ticket_priority");
+            Priority::Medium
+        });
+        let size = match ticket.size {
+            Some(value) if value > 0 => match Size::parse(value as u8) {
+                Ok(size) => Some(size),
+                Err(_) => {
+                    skipped.inc("invalid_ticket_size");
+                    None
+                }
+            },
+            _ => None,
+        };
+        let wayfinder = match ticket.wayfinder.as_deref() {
+            Some(value) if !value.trim().is_empty() => match Wayfinder::parse(value) {
+                Ok(value) => Some(value),
+                Err(_) => {
+                    skipped.inc("invalid_wayfinder");
+                    None
+                }
+            },
+            _ => None,
+        };
+        let parent = non_empty_id(ticket.parent.as_deref())?;
+        let plan = non_empty_id(ticket.plan.as_deref())?;
+        let resolution_entry = non_empty_id(ticket.resolution_entry.as_deref())?;
+        let created = time_or_now(ticket.created);
+        let mut record = Ticket::create(
+            Id::new(ticket.id.clone()),
+            Id::new(ticket.project.clone()),
+            slug,
+            ticket.title,
+            ticket.body.unwrap_or_default(),
+            priority,
+            size,
+            parent,
+            plan,
+            tags.get(&ticket.id).cloned().unwrap_or_default(),
+            String::new(),
+            created,
+        )
+        .map_err(|_| {
+            skipped.inc("invalid_ticket");
+            DomainError::Storage("invalid ticket".to_string())
+        })?;
+        record.status = status;
+        record.resolution = ticket.resolution.unwrap_or_default();
+        record.assignee = users
+            .get(ticket.assignee.as_deref().unwrap_or_default())
+            .cloned()
+            .or(ticket.assignee)
+            .unwrap_or_default();
+        record.due_date = optional_time(ticket.due_date);
+        record.external_ref = ticket.external_ref.unwrap_or_default();
+        record.position = ticket.position;
+        record.wayfinder = wayfinder;
+        record.created_by = users
+            .get(ticket.created_by.as_deref().unwrap_or_default())
+            .cloned()
+            .or(ticket.created_by)
+            .unwrap_or_default();
+        record.resolution_entry = resolution_entry;
+        record.archived = ticket.archived != 0;
+        record.updated_at = time_or_now(ticket.updated);
+        if let Some((blocks, relates)) = links.get(&ticket.id) {
+            record.depends_on = blocks.clone();
+            record.related_to = relates.clone();
+        }
+        tickets.push(record);
+    }
+    Ok(tickets)
+}
+
+fn read_plans(
+    connection: &Connection,
+    users: &HashMap<String, String>,
+    project_ids: &HashSet<String>,
+    skipped: &mut Skipped,
+) -> DomainResult<Vec<Plan>> {
+    let mut statement = connection
+        .prepare(
+            "select id, project, issue, title, goal, status, tags, created, updated, created_by
+             from journ_plans order by created",
+        )
+        .map_err(db_error)?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok(RawPlan {
+                id: row.get("id")?,
+                project: row.get("project")?,
+                issue: row.get("issue")?,
+                title: row.get("title")?,
+                goal: row.get("goal")?,
+                status: row.get("status")?,
+                tags: row.get("tags")?,
+                created: row.get("created")?,
+                updated: row.get("updated")?,
+                created_by: row.get("created_by")?,
+            })
+        })
+        .map_err(db_error)?;
+    let raw = rows.collect::<Result<Vec<_>, _>>().map_err(db_error)?;
+    let mut used: HashMap<String, HashSet<String>> = HashMap::new();
+    let mut plans = Vec::new();
+    for plan in raw {
+        if !project_ids.contains(&plan.project) {
+            skipped.inc("orphan_plan");
+            continue;
+        }
+        let base = match Slug::from_title(&plan.title) {
+            Ok(slug) => slug,
+            Err(_) => {
+                skipped.inc("invalid_plan_slug");
+                continue;
+            }
+        };
+        let used_slugs = used.entry(plan.project.clone()).or_default();
+        let Some(slug) = unique_slug(base.as_str(), used_slugs) else {
+            skipped.inc("invalid_plan_slug");
+            continue;
+        };
+        let status = PlanStatus::parse(&plan.status).unwrap_or_else(|_| {
+            skipped.inc("invalid_plan_status");
+            PlanStatus::Draft
+        });
+        let mut record = Plan::create(
+            Id::new(plan.id),
+            Id::new(plan.project.clone()),
+            non_empty_id(plan.issue.as_deref())?,
+            slug,
+            plan.title,
+            plan.goal.unwrap_or_default(),
+            status,
+            parse_tags_json(plan.tags.as_deref()),
+            time_or_now(plan.created),
+        )
+        .map_err(|_| {
+            skipped.inc("invalid_plan");
+            DomainError::Storage("invalid plan".to_string())
+        })?;
+        record.created_by = users
+            .get(plan.created_by.as_deref().unwrap_or_default())
+            .cloned()
+            .or(plan.created_by)
+            .unwrap_or_default();
+        record.updated_at = time_or_now(plan.updated);
+        plans.push(record);
+    }
+    Ok(plans)
+}
+
+fn read_entries(
+    connection: &Connection,
+    users: &HashMap<String, String>,
+    tags: &HashMap<String, Vec<String>>,
+    project_ids: &HashSet<String>,
+    skipped: &mut Skipped,
+) -> DomainResult<Vec<Entry>> {
+    let mut statement = connection
+        .prepare(
+            "select id, project, issue, plan, kind, slug, title, body, branch, pr, external_ref,
+                    meta, tags, created, updated, created_by
+             from journ_entries order by created",
+        )
+        .map_err(db_error)?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok(RawEntry {
+                id: row.get("id")?,
+                project: row.get("project")?,
+                issue: row.get("issue")?,
+                plan: row.get("plan")?,
+                kind: row.get("kind")?,
+                slug: row.get("slug")?,
+                title: row.get("title")?,
+                body: row.get("body")?,
+                branch: row.get("branch")?,
+                pr: row.get("pr")?,
+                external_ref: row.get("external_ref")?,
+                meta: row.get("meta")?,
+                tags: row.get("tags")?,
+                created: row.get("created")?,
+                updated: row.get("updated")?,
+                created_by: row.get("created_by")?,
+            })
+        })
+        .map_err(db_error)?;
+    let raw = rows.collect::<Result<Vec<_>, _>>().map_err(db_error)?;
+    let mut used: HashMap<String, HashSet<String>> = HashMap::new();
+    let mut entries = Vec::new();
+    for entry in raw {
+        if !project_ids.contains(&entry.project) {
+            skipped.inc("orphan_entry");
+            continue;
+        }
+        let kind = match EntryKind::parse(&entry.kind) {
+            Ok(kind) => kind,
+            Err(_) => {
+                skipped.inc("unknown_entry_kind");
+                continue;
+            }
+        };
+        let slug = if kind.is_addressable() {
+            let base = match entry.slug.as_deref() {
+                Some(value) if !value.trim().is_empty() => match Slug::parse(value) {
+                    Ok(slug) => slug,
+                    Err(_) => match Slug::from_title(entry.title.as_deref().unwrap_or_default()) {
+                        Ok(slug) => slug,
+                        Err(_) => {
+                            skipped.inc("invalid_entry_slug");
+                            continue;
+                        }
+                    },
+                },
+                _ => match Slug::from_title(entry.title.as_deref().unwrap_or_default()) {
+                    Ok(slug) => slug,
+                    Err(_) => {
+                        skipped.inc("invalid_entry_slug");
+                        continue;
+                    }
+                },
+            };
+            let key = format!("{}:{}", entry.project, kind.as_str());
+            let used_slugs = used.entry(key).or_default();
+            match unique_slug(base.as_str(), used_slugs) {
+                Some(slug) => Some(slug),
+                None => {
+                    skipped.inc("invalid_entry_slug");
+                    continue;
+                }
+            }
+        } else {
+            None
+        };
+        let mut meta = parse_meta(entry.meta.as_deref());
+        if kind == EntryKind::Handoff && !meta.contains_key("outcome") {
+            meta.insert("outcome".to_string(), "succeeded".to_string());
+            skipped.inc("handoff_outcome_defaulted");
+        }
+        let mut record = Entry::create(
+            Id::new(entry.id.clone()),
+            Id::new(entry.project.clone()),
+            non_empty_id(entry.issue.as_deref())?,
+            non_empty_id(entry.plan.as_deref())?,
+            kind,
+            slug,
+            entry.title.unwrap_or_default(),
+            entry.body.unwrap_or_default(),
+            tags.get(&entry.id)
+                .cloned()
+                .unwrap_or_else(|| parse_tags_json(entry.tags.as_deref())),
+            meta,
+            time_or_now(entry.created),
+        )
+        .map_err(|_| {
+            skipped.inc("invalid_entry");
+            DomainError::Storage("invalid entry".to_string())
+        })?;
+        record.branch = entry.branch.unwrap_or_default();
+        record.pr = entry.pr.unwrap_or_default();
+        record.external_ref = entry.external_ref.unwrap_or_default();
+        record.created_by = users
+            .get(entry.created_by.as_deref().unwrap_or_default())
+            .cloned()
+            .or(entry.created_by)
+            .unwrap_or_default();
+        record.updated_at = time_or_now(entry.updated);
+        entries.push(record);
+    }
+    Ok(entries)
+}
+
+fn read_knowledge(
+    connection: &Connection,
+    users: &HashMap<String, String>,
+    skipped: &mut Skipped,
+) -> DomainResult<Vec<Knowledge>> {
+    let mut statement = connection
+        .prepare(
+            "select id, project, slug, title, body, tags, created, updated, created_by,
+                    symptom, errors, cause, fix, verification, source
+             from journ_knowledge order by created",
+        )
+        .map_err(db_error)?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok(RawKnowledge {
+                id: row.get("id")?,
+                project: row.get("project")?,
+                slug: row.get("slug")?,
+                title: row.get("title")?,
+                body: row.get("body")?,
+                tags: row.get("tags")?,
+                created: row.get("created")?,
+                updated: row.get("updated")?,
+                created_by: row.get("created_by")?,
+                symptom: row.get("symptom")?,
+                errors: row.get("errors")?,
+                cause: row.get("cause")?,
+                fix: row.get("fix")?,
+                verification: row.get("verification")?,
+                source: row.get("source")?,
+            })
+        })
+        .map_err(db_error)?;
+    let raw = rows.collect::<Result<Vec<_>, _>>().map_err(db_error)?;
+    let mut used = HashSet::new();
+    let mut notes = Vec::new();
+    for note in raw {
+        let base = match Slug::parse(&note.slug) {
+            Ok(slug) => slug,
+            Err(_) => match Slug::from_title(&note.title) {
+                Ok(slug) => slug,
+                Err(_) => {
+                    skipped.inc("invalid_knowledge_slug");
+                    continue;
+                }
+            },
+        };
+        let Some(slug) = unique_slug(base.as_str(), &mut used) else {
+            skipped.inc("invalid_knowledge_slug");
+            continue;
+        };
+        let mut meta = BTreeMap::new();
+        if let Some(project) = note.project.filter(|value| !value.is_empty()) {
+            meta.insert("source_project".to_string(), project);
+        }
+        let mut record = Knowledge::create(
+            Id::new(note.id),
+            slug,
+            note.title,
+            note.body.unwrap_or_default(),
+            parse_tags_json(note.tags.as_deref()),
+            meta,
+            time_or_now(note.created),
+        )
+        .map_err(|_| {
+            skipped.inc("invalid_knowledge");
+            DomainError::Storage("invalid knowledge".to_string())
+        })?;
+        record.symptom = note.symptom.unwrap_or_default();
+        record.errors = parse_string_array(note.errors.as_deref());
+        record.cause = note.cause.unwrap_or_default();
+        record.fix = note.fix.unwrap_or_default();
+        record.verification = note.verification.unwrap_or_default();
+        record.source = note.source.unwrap_or_default();
+        record.created_by = users
+            .get(note.created_by.as_deref().unwrap_or_default())
+            .cloned()
+            .or(note.created_by)
+            .unwrap_or_default();
+        record.updated_at = time_or_now(note.updated);
+        notes.push(record);
+    }
+    Ok(notes)
+}
+
+fn load_users(connection: &Connection) -> DomainResult<HashMap<String, String>> {
+    let mut statement = connection
+        .prepare("select id, email, name from users")
+        .map_err(db_error)?;
+    let rows = statement
+        .query_map([], |row| {
+            let id: String = row.get("id")?;
+            let email: Option<String> = row.get("email")?;
+            let name: Option<String> = row.get("name")?;
+            Ok((
+                id,
+                email
+                    .filter(|value| !value.is_empty())
+                    .or(name)
+                    .unwrap_or_default(),
+            ))
+        })
+        .map_err(db_error)?;
+    rows.collect::<Result<HashMap<_, _>, _>>().map_err(db_error)
+}
+
+fn load_tag_names(connection: &Connection) -> DomainResult<HashMap<String, String>> {
+    let mut statement = connection
+        .prepare("select id, name from journ_tags")
+        .map_err(db_error)?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok((row.get::<_, String>("id")?, row.get::<_, String>("name")?))
+        })
+        .map_err(db_error)?;
+    rows.collect::<Result<HashMap<_, _>, _>>().map_err(db_error)
+}
+
+fn load_join(
+    connection: &Connection,
+    table: &str,
+    key: &str,
+    tag_names: &HashMap<String, String>,
+) -> DomainResult<HashMap<String, Vec<String>>> {
+    let sql = format!("select {key} as target, tag from {table}");
+    let mut statement = connection.prepare(&sql).map_err(db_error)?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>("target")?,
+                row.get::<_, String>("tag")?,
+            ))
+        })
+        .map_err(db_error)?;
+    let mut map: HashMap<String, Vec<String>> = HashMap::new();
+    for row in rows {
+        let (target, tag) = row.map_err(db_error)?;
+        if let Some(name) = tag_names.get(&tag) {
+            let values = map.entry(target).or_default();
+            if !values.contains(name) {
+                values.push(name.clone());
+            }
+        }
+    }
+    Ok(map)
+}
+
+type LinkMap = HashMap<String, (Vec<Id>, Vec<Id>)>;
+
+fn load_links(connection: &Connection) -> DomainResult<LinkMap> {
+    let mut statement = connection
+        .prepare("select \"from\" as source, \"to\" as target, kind from journ_issue_links")
+        .map_err(db_error)?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>("source")?,
+                row.get::<_, String>("target")?,
+                row.get::<_, String>("kind")?,
+            ))
+        })
+        .map_err(db_error)?;
+    let mut map: LinkMap = HashMap::new();
+    for row in rows {
+        let (source, target, kind) = row.map_err(db_error)?;
+        let entry = map.entry(source).or_default();
+        match kind.as_str() {
+            "blocks" => entry.0.push(Id::new(target)),
+            "relates" => entry.1.push(Id::new(target)),
+            _ => {}
+        }
+    }
+    Ok(map)
+}
+
+fn count_rows(connection: &Connection, table: &str) -> DomainResult<usize> {
+    let sql = format!("select count(*) from {table}");
+    let count: i64 = connection
+        .query_row(&sql, [], |row| row.get(0))
+        .map_err(db_error)?;
+    Ok(count as usize)
+}
+
+fn unique_slug(value: &str, used: &mut HashSet<String>) -> Option<Slug> {
+    let base = Slug::parse(value).ok()?;
+    if used.insert(base.to_string()) {
+        return Some(base);
+    }
+    for suffix in 2..1000 {
+        let candidate = Slug::parse(&format!("{}-{suffix}", base.as_str())).ok()?;
+        if used.insert(candidate.to_string()) {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+fn non_empty_id(value: Option<&str>) -> DomainResult<Option<Id>> {
+    match value {
+        Some(value) if !value.trim().is_empty() => Ok(Some(Id::parse(value)?)),
+        _ => Ok(None),
+    }
+}
+
+fn parse_tags_json(value: Option<&str>) -> Vec<String> {
+    value
+        .and_then(|value| serde_json::from_str::<Vec<String>>(value).ok())
+        .unwrap_or_default()
+}
+
+fn parse_string_array(value: Option<&str>) -> Vec<String> {
+    value
+        .and_then(|value| serde_json::from_str::<Vec<String>>(value).ok())
+        .unwrap_or_default()
+}
+
+fn parse_meta(value: Option<&str>) -> BTreeMap<String, String> {
+    let Some(value) = value else {
+        return BTreeMap::new();
+    };
+    let Ok(serde_json::Value::Object(map)) = serde_json::from_str::<serde_json::Value>(value)
+    else {
+        return BTreeMap::new();
+    };
+    map.into_iter()
+        .map(|(key, value)| {
+            let value = match value {
+                serde_json::Value::String(text) => text,
+                other => other.to_string(),
+            };
+            (key, value)
+        })
+        .collect()
+}
+
+fn optional_time(value: Option<String>) -> Option<DateTime<Utc>> {
+    value.and_then(|value| {
+        if value.trim().is_empty() {
+            None
+        } else {
+            DateTime::parse_from_rfc3339(&value)
+                .ok()
+                .map(|date| date.with_timezone(&Utc))
+        }
+    })
+}
+
+fn time_or_now(value: Option<String>) -> DateTime<Utc> {
+    optional_time(value).unwrap_or_else(Utc::now)
+}
+
+fn db_error(error: rusqlite::Error) -> DomainError {
+    DomainError::Storage(error.to_string())
+}

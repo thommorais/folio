@@ -6,15 +6,18 @@ use std::path::PathBuf;
 use anyhow::{Context, bail};
 use folio_adapter_git::GitSync;
 use folio_adapter_markdown::MarkdownStore;
-use folio_application::ports::{SyncPort, WorkspaceStore};
+use folio_adapter_pocketbase::PocketBaseReader;
+use folio_application::ports::{
+    EntryStore, KnowledgeStore, PlanStore, ProjectStore, SyncPort, TicketStore, WorkspaceStore,
+};
 use folio_application::{NewEntry, NewKnowledge, NewPlan, NewTicket, SearchQuery, TicketUpdate};
 use folio_domain::{
     EntryFilter, EntryKind, HandoffOutcome, PlanStatus, Priority, Size, Status, TicketFilter,
 };
 
 use crate::cli::{
-    Cli, Command, EntryCommand, HandoffCommand, KnowledgeCommand, LogCommand, PlanCommand,
-    ProjectCommand, SyncCommand, TicketCommand,
+    Cli, Command, EntryCommand, HandoffCommand, KnowledgeCommand, LogCommand, MigrateCommand,
+    PlanCommand, ProjectCommand, SyncCommand, TicketCommand,
 };
 use crate::output;
 use crate::runtime;
@@ -35,7 +38,42 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
         Command::Knowledge { command } => knowledge(cli.root, command),
         Command::Sync { command } => sync(cli.root, command),
         Command::Skills => skills(),
+        Command::Migrate { command } => migrate(cli.root, command),
     }
+}
+
+fn migrate(root: Option<PathBuf>, command: MigrateCommand) -> anyhow::Result<()> {
+    let MigrateCommand::PocketBase { db, dry_run, force } = command;
+    let root = workspace_root(root)?;
+    let store = MarkdownStore::new(root.clone());
+    WorkspaceStore::info(&store)?;
+    let snapshot = PocketBaseReader::new(db).snapshot()?;
+    let view = output::migration_view(&snapshot);
+    if dry_run {
+        output::migration(&view);
+        return Ok(());
+    }
+    let _lock = runtime::lock(root)?;
+    if !force && !ProjectStore::list(&store)?.is_empty() {
+        bail!("workspace already has projects; pass --force to merge");
+    }
+    for project in &snapshot.projects {
+        ProjectStore::put(&store, project)?;
+    }
+    for plan in &snapshot.plans {
+        PlanStore::put(&store, plan)?;
+    }
+    for ticket in &snapshot.tickets {
+        TicketStore::put(&store, ticket)?;
+    }
+    for entry in &snapshot.entries {
+        EntryStore::put(&store, entry)?;
+    }
+    for note in &snapshot.knowledge {
+        KnowledgeStore::put(&store, note)?;
+    }
+    output::migration(&view);
+    Ok(())
 }
 
 fn skills() -> anyhow::Result<()> {

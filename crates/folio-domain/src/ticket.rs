@@ -85,6 +85,45 @@ impl Priority {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Wayfinder {
+    Map,
+    Research,
+    Prototype,
+    Grilling,
+    Task,
+}
+
+impl Wayfinder {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Wayfinder::Map => "map",
+            Wayfinder::Research => "research",
+            Wayfinder::Prototype => "prototype",
+            Wayfinder::Grilling => "grilling",
+            Wayfinder::Task => "task",
+        }
+    }
+
+    pub fn parse(value: &str) -> DomainResult<Self> {
+        match value
+            .trim()
+            .strip_prefix("wayfinder:")
+            .unwrap_or(value.trim())
+        {
+            "map" => Ok(Wayfinder::Map),
+            "research" => Ok(Wayfinder::Research),
+            "prototype" => Ok(Wayfinder::Prototype),
+            "grilling" => Ok(Wayfinder::Grilling),
+            "task" => Ok(Wayfinder::Task),
+            other => Err(DomainError::Invalid {
+                field: "wayfinder",
+                reason: format!("unknown wayfinder type {other}"),
+            }),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Size {
     One,
     Two,
@@ -135,6 +174,14 @@ pub struct Ticket {
     pub tags: Vec<String>,
     pub note: String,
     pub resolution: String,
+    pub assignee: String,
+    pub due_date: Option<DateTime<Utc>>,
+    pub external_ref: String,
+    pub position: i64,
+    pub wayfinder: Option<Wayfinder>,
+    pub related_to: Vec<Id>,
+    pub created_by: String,
+    pub resolution_entry: Option<Id>,
     pub archived: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -181,6 +228,14 @@ impl Ticket {
             tags,
             note,
             resolution: String::new(),
+            assignee: String::new(),
+            due_date: None,
+            external_ref: String::new(),
+            position: 0,
+            wayfinder: None,
+            related_to: Vec::new(),
+            created_by: String::new(),
+            resolution_entry: None,
             archived: false,
             created_at: now,
             updated_at: now,

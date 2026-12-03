@@ -69,6 +69,23 @@ pub enum Command {
     },
     #[command(alias = "guide")]
     Skills,
+    Migrate {
+        #[command(subcommand)]
+        command: MigrateCommand,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum MigrateCommand {
+    #[command(name = "pocketbase")]
+    PocketBase {
+        #[arg(long)]
+        db: PathBuf,
+        #[arg(long)]
+        dry_run: bool,
+        #[arg(long)]
+        force: bool,
+    },
 }
 
 #[derive(Subcommand)]

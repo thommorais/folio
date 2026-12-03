@@ -16,4 +16,4 @@ pub use plan::{Plan, PlanStatus};
 pub use project::Project;
 pub use search::{SearchHit, SearchKind};
 pub use slug::Slug;
-pub use ticket::{Priority, Size, Status, Ticket, TicketFilter};
+pub use ticket::{Priority, Size, Status, Ticket, TicketFilter, Wayfinder};
