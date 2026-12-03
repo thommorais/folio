@@ -494,7 +494,8 @@ At session end (phase 2), derive one readable record:
 
 - `log` entry attached to the ticket, body = a short summary + link to the
   session, `meta = {source: "capture", session_id, agent}`;
-- or a `handoff` if `folio session summarize --handoff`.
+- or a `handoff` if `folio session summarize --handoff`, with `meta.outcome` set
+  to `succeeded` or `failed`.
 
 Raw events stay; the derived record is what the UI and the next agent read.
 
@@ -550,7 +551,10 @@ Rules:
   not do this in R1; keep capture and context injection separate features.
 - `post-tool` covers every tool, not only file edits: Bash and MCP calls are
   answers to "what did the agent do". Filter in the hook, not in the matcher.
-- `stop` triggers a snapshot and a sync. It must not block the turn.
+- `stop` triggers a snapshot and a sync, and records the handoff outcome:
+  `succeeded` when the turn ended normally, `failed` when it errored. `failed`
+  means only "could not finish"; bad results on finished work are still
+  `succeeded`. It must not block the turn.
 - Hooks must be safe when the transcript is also being watched: dedupe by
   `source_key`, then by `seq`.
 
