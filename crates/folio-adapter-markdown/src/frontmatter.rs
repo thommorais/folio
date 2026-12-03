@@ -2,8 +2,9 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
 use folio_domain::{
-    DomainError, DomainResult, Entry, EntryKind, Id, Knowledge, Plan, PlanStatus, Priority,
-    Project, Size, Slug, Status, Ticket, Wayfinder,
+    Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError, DomainResult, Entry,
+    EntryKind, Id, Knowledge, Plan, PlanStatus, Priority, Project, Size, Slug, Status, Ticket,
+    Wayfinder,
 };
 use serde::{Deserialize, Serialize};
 
@@ -48,6 +49,22 @@ pub struct Frontmatter {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wayfinder: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub number: Option<u32>,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub version: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub issue: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interview: Option<String>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub question: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub supersedes: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub superseded_by: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decided_at: Option<DateTime<Utc>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plan: Option<String>,
@@ -74,6 +91,24 @@ pub struct Frontmatter {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub outcome: Option<String>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub context: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub chosen: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub decision_outcome: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub why: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub drivers: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<DecisionOptionFile>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub positive: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub negative: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<String>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub symptom: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub errors: Vec<String>,
@@ -95,6 +130,20 @@ pub struct Frontmatter {
 
 fn schema_version() -> u32 {
     SCHEMA_VERSION
+}
+
+fn is_zero(value: &u32) -> bool {
+    *value == 0
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct DecisionOptionFile {
+    pub key: String,
+    pub text: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pros: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cons: Vec<String>,
 }
 
 impl Frontmatter {
@@ -119,6 +168,14 @@ impl Frontmatter {
             external_ref: String::new(),
             position: 0,
             wayfinder: None,
+            number: None,
+            version: 0,
+            issue: None,
+            interview: None,
+            question: String::new(),
+            supersedes: None,
+            superseded_by: None,
+            decided_at: None,
             parent: None,
             plan: None,
             ticket: None,
@@ -132,6 +189,15 @@ impl Frontmatter {
             branch: String::new(),
             pr: String::new(),
             outcome: None,
+            context: String::new(),
+            chosen: String::new(),
+            decision_outcome: String::new(),
+            why: String::new(),
+            drivers: Vec::new(),
+            options: Vec::new(),
+            positive: Vec::new(),
+            negative: Vec::new(),
+            links: Vec::new(),
             symptom: String::new(),
             errors: Vec::new(),
             cause: String::new(),
@@ -322,6 +388,44 @@ impl Frontmatter {
         }
     }
 
+    pub fn decision(decision: &Decision) -> Self {
+        let content = &decision.content;
+        Self {
+            schema: SCHEMA_VERSION,
+            id: decision.id.to_string(),
+            kind: "decision".to_string(),
+            project: Some(decision.project_id.to_string()),
+            number: Some(decision.number),
+            slug: Some(decision.slug.to_string()),
+            title: content.title.clone(),
+            status: Some(decision.status.as_str().to_string()),
+            version: decision.version,
+            issue: decision.issue_id.as_ref().map(ToString::to_string),
+            interview: decision.interview_id.clone(),
+            question: decision.question_id.clone(),
+            supersedes: decision.supersedes.as_ref().map(ToString::to_string),
+            superseded_by: decision.superseded_by.as_ref().map(ToString::to_string),
+            decided_at: decision.decided_at,
+            context: content.context.clone(),
+            chosen: content.chosen.clone(),
+            decision_outcome: content.outcome.clone(),
+            why: content.why.clone(),
+            drivers: content.drivers.clone(),
+            options: content
+                .options
+                .iter()
+                .map(DecisionOptionFile::from)
+                .collect(),
+            positive: content.positive.clone(),
+            negative: content.negative.clone(),
+            links: content.links.clone(),
+            created_by: decision.created_by.clone(),
+            created_at: decision.created_at,
+            updated_at: decision.updated_at,
+            ..Self::blank()
+        }
+    }
+
     pub fn into_project(self) -> DomainResult<Project> {
         if self.kind != "project" {
             return Err(invalid_kind("project", &self.kind));
@@ -506,6 +610,65 @@ impl Frontmatter {
         Ok(note)
     }
 
+    pub fn into_decision(self) -> DomainResult<Decision> {
+        let id = Id::parse(&self.id)?;
+        let project_id = required_id(self.project.as_deref(), "project")?;
+        let number = self
+            .number
+            .ok_or(DomainError::Required { field: "number" })?;
+        let slug = self.slug_slug()?;
+        let options = self
+            .options
+            .into_iter()
+            .map(|option| DecisionOption::create(option.key, option.text, option.pros, option.cons))
+            .collect::<DomainResult<Vec<_>>>()?;
+        let content = DecisionContent::create(
+            self.title,
+            self.context,
+            self.drivers,
+            options,
+            self.chosen,
+            self.decision_outcome,
+            self.why,
+            self.positive,
+            self.negative,
+            self.links,
+        )?;
+        let issue_id = match self.issue.as_deref() {
+            Some(value) => Some(Id::parse(value)?),
+            None => None,
+        };
+        let supersedes = match self.supersedes.as_deref() {
+            Some(value) => Some(Id::parse(value)?),
+            None => None,
+        };
+        let mut decision = Decision::create(
+            id,
+            project_id,
+            number,
+            slug,
+            content,
+            issue_id,
+            self.interview,
+            self.question,
+            supersedes,
+            self.created_by,
+            self.created_at,
+        )?;
+        decision.status = match self.status.as_deref() {
+            Some(value) => DecisionStatus::parse(value)?,
+            None => DecisionStatus::Proposed,
+        };
+        decision.version = if self.version == 0 { 1 } else { self.version };
+        decision.decided_at = self.decided_at;
+        decision.superseded_by = match self.superseded_by.as_deref() {
+            Some(value) => Some(Id::parse(value)?),
+            None => None,
+        };
+        decision.updated_at = self.updated_at;
+        Ok(decision)
+    }
+
     pub fn slug_slug(&self) -> DomainResult<Slug> {
         let value = self
             .slug
@@ -530,4 +693,15 @@ fn required_id(value: Option<&str>, field: &'static str) -> DomainResult<Id> {
 
 fn invalid_kind(expected: &str, actual: &str) -> DomainError {
     DomainError::Storage(format!("expected {expected} record, found {actual}"))
+}
+
+impl From<&DecisionOption> for DecisionOptionFile {
+    fn from(option: &DecisionOption) -> Self {
+        Self {
+            key: option.key.clone(),
+            text: option.text.clone(),
+            pros: option.pros.clone(),
+            cons: option.cons.clone(),
+        }
+    }
 }

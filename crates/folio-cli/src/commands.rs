@@ -10,14 +10,18 @@ use folio_adapter_pocketbase::PocketBaseReader;
 use folio_application::ports::{
     EntryStore, KnowledgeStore, PlanStore, ProjectStore, SyncPort, TicketStore, WorkspaceStore,
 };
-use folio_application::{NewEntry, NewKnowledge, NewPlan, NewTicket, SearchQuery, TicketUpdate};
+use folio_application::{
+    DecisionFilter, NewDecision, NewEntry, NewKnowledge, NewPlan, NewTicket, SearchQuery,
+    TicketUpdate,
+};
 use folio_domain::{
-    EntryFilter, EntryKind, HandoffOutcome, PlanStatus, Priority, Size, Status, TicketFilter,
+    DecisionContent, DecisionOption, DecisionStatus, EntryFilter, EntryKind, HandoffOutcome,
+    PlanStatus, Priority, Size, Status, TicketFilter,
 };
 
 use crate::cli::{
-    Cli, Command, EntryCommand, HandoffCommand, KnowledgeCommand, LogCommand, MigrateCommand,
-    PlanCommand, ProjectCommand, SyncCommand, TicketCommand,
+    Cli, Command, DecisionCommand, EntryCommand, HandoffCommand, KnowledgeCommand, LogCommand,
+    MigrateCommand, PlanCommand, ProjectCommand, SyncCommand, TicketCommand,
 };
 use crate::output;
 use crate::runtime;
@@ -39,7 +43,103 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
         Command::Sync { command } => sync(cli.root, command),
         Command::Skills => skills(),
         Command::Migrate { command } => migrate(cli.root, command),
+        Command::Decision { command } => decision(cli.root, command),
     }
+}
+
+fn decision(root: Option<PathBuf>, command: DecisionCommand) -> anyhow::Result<()> {
+    let root = workspace_root(root)?;
+    let _lock = runtime::lock(root.clone())?;
+    let folio = runtime::build(root);
+    match command {
+        DecisionCommand::Propose {
+            title,
+            project,
+            context,
+            drivers,
+            options,
+            chosen,
+            outcome,
+            why,
+            positive,
+            negative,
+            links,
+            issue,
+            question,
+            created_by,
+            slug,
+        } => {
+            let options = options
+                .iter()
+                .map(|value| parse_decision_option(value))
+                .collect::<anyhow::Result<Vec<_>>>()?;
+            let content = DecisionContent::create(
+                title,
+                context,
+                drivers,
+                options,
+                chosen.unwrap_or_default(),
+                outcome.unwrap_or_default(),
+                why.unwrap_or_default(),
+                positive,
+                negative,
+                links,
+            )?;
+            let created_by = created_by
+                .or_else(|| env::var("USER").ok())
+                .unwrap_or_else(|| "local".to_string());
+            let decision = folio.create_decision(
+                &project,
+                NewDecision {
+                    content,
+                    issue,
+                    interview_id: None,
+                    question_id: question.unwrap_or_default(),
+                    supersedes: None,
+                    created_by,
+                    slug,
+                },
+            )?;
+            output::decision(&decision);
+        }
+        DecisionCommand::List { project, status } => {
+            let status = status
+                .map(|value| DecisionStatus::parse(&value))
+                .transpose()?;
+            let decisions = folio.list_decisions(&project, &DecisionFilter { status })?;
+            output::decision_list(&decisions);
+        }
+        DecisionCommand::Show { project, number } => {
+            output::decision(&folio.get_decision(&project, number)?);
+        }
+        DecisionCommand::Accept { project, number } => {
+            output::decision(&folio.accept_decision(&project, number)?);
+        }
+        DecisionCommand::Reject { project, number } => {
+            output::decision(&folio.reject_decision(&project, number)?);
+        }
+        DecisionCommand::Deprecate { project, number } => {
+            output::decision(&folio.deprecate_decision(&project, number)?);
+        }
+        DecisionCommand::Supersede {
+            project,
+            number,
+            by,
+        } => {
+            output::decision(&folio.supersede_decision(&project, number, by)?);
+        }
+    }
+    Ok(())
+}
+
+fn parse_decision_option(value: &str) -> anyhow::Result<DecisionOption> {
+    let (key, text) = value.split_once('=').context("--option must be key=text")?;
+    Ok(DecisionOption::create(
+        key.trim(),
+        text.trim(),
+        Vec::new(),
+        Vec::new(),
+    )?)
 }
 
 fn migrate(root: Option<PathBuf>, command: MigrateCommand) -> anyhow::Result<()> {
@@ -68,6 +168,9 @@ fn migrate(root: Option<PathBuf>, command: MigrateCommand) -> anyhow::Result<()>
     }
     for entry in &snapshot.entries {
         EntryStore::put(&store, entry)?;
+    }
+    for decision in &snapshot.decisions {
+        folio_application::ports::DecisionStore::put(&store, decision)?;
     }
     for note in &snapshot.knowledge {
         KnowledgeStore::put(&store, note)?;

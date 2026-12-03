@@ -3,10 +3,11 @@ use std::collections::BTreeMap;
 use chrono::{DateTime, TimeZone, Utc};
 use folio_adapter_markdown::MarkdownStore;
 use folio_application::ports::{
-    EntryStore, KnowledgeStore, ProjectStore, TicketStore, WorkspaceStore,
+    DecisionStore, EntryStore, KnowledgeStore, ProjectStore, TicketStore, WorkspaceStore,
 };
 use folio_domain::{
-    Entry, EntryKind, HandoffOutcome, Id, Knowledge, Project, Slug, Ticket, Wayfinder,
+    Decision, DecisionContent, DecisionOption, DecisionStatus, Entry, EntryKind, HandoffOutcome,
+    Id, Knowledge, Project, Slug, Ticket, Wayfinder,
 };
 
 fn now() -> DateTime<Utc> {
@@ -155,4 +156,65 @@ fn roundtrips_records_to_markdown() {
 
     let entries = EntryStore::list(&store, &project.id).unwrap();
     assert_eq!(entries.len(), 2);
+}
+
+#[test]
+fn roundtrips_decisions_to_markdown() {
+    let directory = tempfile::tempdir().unwrap();
+    let store = MarkdownStore::new(directory.path());
+    store.init("test").unwrap();
+    let project = Project::create(
+        Id::new("p1"),
+        Slug::parse("acme-web").unwrap(),
+        "Acme Web",
+        "Client",
+        now(),
+    )
+    .unwrap();
+    ProjectStore::put(&store, &project).unwrap();
+    let content = DecisionContent::create(
+        "Use Markdown",
+        "State must survive a database",
+        vec!["Git".to_string()],
+        vec![
+            DecisionOption::create("md", "Markdown", vec!["diffable".to_string()], vec![]).unwrap(),
+            DecisionOption::create("db", "Database", vec![], vec!["opaque".to_string()]).unwrap(),
+        ],
+        "md",
+        "Files stay portable",
+        "A file is the smallest sync unit",
+        vec!["reviewable".to_string()],
+        vec!["no query engine".to_string()],
+        vec!["https://example.com/adr".to_string()],
+    )
+    .unwrap();
+    let mut decision = Decision::create(
+        Id::new("d1"),
+        project.id.clone(),
+        1,
+        Slug::from_title("Use Markdown").unwrap(),
+        content,
+        None,
+        None,
+        "storage",
+        None,
+        "thom@example.com",
+        now(),
+    )
+    .unwrap();
+    DecisionStore::put(&store, &decision).unwrap();
+    let loaded = DecisionStore::by_number(&store, &project.id, 1)
+        .unwrap()
+        .unwrap();
+    assert_eq!(loaded.reference(), "ADR-0001");
+    assert_eq!(loaded.content.title, "Use Markdown");
+    assert_eq!(loaded.content.options[0].key, "md");
+    assert_eq!(loaded.content.chosen, "md");
+    assert_eq!(loaded.content.links, vec!["https://example.com/adr"]);
+
+    decision.accept(now()).unwrap();
+    DecisionStore::put(&store, &decision).unwrap();
+    let accepted = DecisionStore::get(&store, &decision.id).unwrap();
+    assert_eq!(accepted.status, DecisionStatus::Accepted);
+    assert_eq!(DecisionStore::list(&store, &project.id).unwrap().len(), 1);
 }

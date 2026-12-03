@@ -3,10 +3,12 @@ use std::path::PathBuf;
 
 use chrono::{DateTime, Utc};
 use folio_domain::{
-    DomainError, DomainResult, Entry, EntryKind, Id, Knowledge, Plan, PlanStatus, Priority,
-    Project, Size, Slug, Status, Ticket, Wayfinder,
+    Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError, DomainResult, Entry,
+    EntryKind, Id, Knowledge, Plan, PlanStatus, Priority, Project, Size, Slug, Status, Ticket,
+    Wayfinder,
 };
 use rusqlite::{Connection, OpenFlags};
+use serde::Deserialize;
 
 use crate::snapshot::MigrationSnapshot;
 
@@ -110,6 +112,62 @@ struct RawEntry {
     created_by: Option<String>,
 }
 
+struct RawDecision {
+    id: String,
+    project: String,
+    number: i64,
+    slug: String,
+    title: String,
+    content: Option<String>,
+    status: String,
+    version: i64,
+    issue: Option<String>,
+    interview: Option<String>,
+    question: Option<String>,
+    supersedes: Option<String>,
+    superseded_by: Option<String>,
+    decided_at: Option<String>,
+    created_by: Option<String>,
+    created: Option<String>,
+    updated: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct LegacyDecisionContent {
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    context: String,
+    #[serde(default)]
+    drivers: Vec<String>,
+    #[serde(default)]
+    options: Vec<LegacyDecisionOption>,
+    #[serde(default)]
+    chosen: String,
+    #[serde(default)]
+    outcome: String,
+    #[serde(default)]
+    why: String,
+    #[serde(default)]
+    positive: Vec<String>,
+    #[serde(default)]
+    negative: Vec<String>,
+    #[serde(default)]
+    links: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct LegacyDecisionOption {
+    #[serde(default)]
+    k: String,
+    #[serde(default)]
+    text: String,
+    #[serde(default)]
+    pros: Vec<String>,
+    #[serde(default)]
+    cons: Vec<String>,
+}
+
 struct RawKnowledge {
     id: String,
     project: Option<String>,
@@ -152,14 +210,15 @@ fn read_snapshot(connection: &Connection) -> DomainResult<MigrationSnapshot> {
     )?;
     let plans = read_plans(connection, &users, &project_ids, &mut skipped)?;
     let entries = read_entries(connection, &users, &entry_tags, &project_ids, &mut skipped)?;
+    let decisions = read_decisions(connection, &users, &project_ids, &mut skipped)?;
     let knowledge = read_knowledge(connection, &users, &mut skipped)?;
 
     for (name, table) in [
-        ("decisions", "journ_decisions"),
         ("interviews", "journ_interviews"),
         ("feedback_threads", "journ_feedback_threads"),
         ("feedback_docs", "journ_feedback_docs"),
         ("shares", "journ_shares"),
+        ("decision_versions", "journ_decision_versions"),
     ] {
         let count = count_rows(connection, table)?;
         if count > 0 {
@@ -172,6 +231,7 @@ fn read_snapshot(connection: &Connection) -> DomainResult<MigrationSnapshot> {
         tickets,
         plans,
         entries,
+        decisions,
         knowledge,
         skipped: skipped.counts,
     })
@@ -569,6 +629,147 @@ fn read_entries(
         entries.push(record);
     }
     Ok(entries)
+}
+
+fn read_decisions(
+    connection: &Connection,
+    users: &HashMap<String, String>,
+    project_ids: &HashSet<String>,
+    skipped: &mut Skipped,
+) -> DomainResult<Vec<Decision>> {
+    let mut statement = connection
+        .prepare(
+            "select id, project, number, slug, title, content, status, version, issue, interview,
+                    question, supersedes, superseded_by, decided_at, created_by, created, updated
+             from journ_decisions order by number",
+        )
+        .map_err(db_error)?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok(RawDecision {
+                id: row.get("id")?,
+                project: row.get("project")?,
+                number: row.get("number")?,
+                slug: row.get("slug")?,
+                title: row.get("title")?,
+                content: row.get("content")?,
+                status: row.get("status")?,
+                version: row.get("version")?,
+                issue: row.get("issue")?,
+                interview: row.get("interview")?,
+                question: row.get("question")?,
+                supersedes: row.get("supersedes")?,
+                superseded_by: row.get("superseded_by")?,
+                decided_at: row.get("decided_at")?,
+                created_by: row.get("created_by")?,
+                created: row.get("created")?,
+                updated: row.get("updated")?,
+            })
+        })
+        .map_err(db_error)?;
+    let raw = rows.collect::<Result<Vec<_>, _>>().map_err(db_error)?;
+    let mut used: HashMap<String, HashSet<String>> = HashMap::new();
+    let mut decisions = Vec::new();
+    for decision in raw {
+        if !project_ids.contains(&decision.project) {
+            skipped.inc("orphan_decision");
+            continue;
+        }
+        if decision.number <= 0 {
+            skipped.inc("invalid_decision_number");
+            continue;
+        }
+        let base = match Slug::parse(&decision.slug) {
+            Ok(slug) => slug,
+            Err(_) => match Slug::from_title(&decision.title) {
+                Ok(slug) => slug,
+                Err(_) => {
+                    skipped.inc("invalid_decision_slug");
+                    continue;
+                }
+            },
+        };
+        let used_slugs = used.entry(decision.project.clone()).or_default();
+        let Some(slug) = unique_slug(base.as_str(), used_slugs) else {
+            skipped.inc("invalid_decision_slug");
+            continue;
+        };
+        let legacy = decision
+            .content
+            .as_deref()
+            .and_then(|value| serde_json::from_str::<LegacyDecisionContent>(value).ok());
+        let content = match legacy {
+            Some(content) => match legacy_content(content) {
+                Ok(content) => content,
+                Err(_) => {
+                    skipped.inc("invalid_decision");
+                    continue;
+                }
+            },
+            None => {
+                skipped.inc("invalid_decision");
+                continue;
+            }
+        };
+        let issue_id = non_empty_id(decision.issue.as_deref())?;
+        let supersedes = non_empty_id(decision.supersedes.as_deref())?;
+        let status = DecisionStatus::parse(&decision.status).unwrap_or_else(|_| {
+            skipped.inc("invalid_decision_status");
+            DecisionStatus::Proposed
+        });
+        let mut record = Decision::create(
+            Id::new(decision.id),
+            Id::new(decision.project),
+            decision.number as u32,
+            slug,
+            content,
+            issue_id,
+            decision.interview.filter(|value| !value.is_empty()),
+            decision.question.unwrap_or_default(),
+            supersedes,
+            users
+                .get(decision.created_by.as_deref().unwrap_or_default())
+                .cloned()
+                .or(decision.created_by)
+                .unwrap_or_default(),
+            time_or_now(decision.created),
+        )
+        .map_err(|_| {
+            skipped.inc("invalid_decision");
+            DomainError::Storage("invalid decision".to_string())
+        })?;
+        record.status = status;
+        record.version = if decision.version > 0 {
+            decision.version as u32
+        } else {
+            1
+        };
+        record.decided_at = optional_time(decision.decided_at);
+        record.superseded_by = non_empty_id(decision.superseded_by.as_deref())?;
+        record.updated_at = time_or_now(decision.updated);
+        decisions.push(record);
+    }
+    Ok(decisions)
+}
+
+fn legacy_content(content: LegacyDecisionContent) -> DomainResult<DecisionContent> {
+    let options = content
+        .options
+        .into_iter()
+        .map(|option| DecisionOption::create(option.k, option.text, option.pros, option.cons))
+        .collect::<DomainResult<Vec<_>>>()?;
+    DecisionContent::create(
+        content.title,
+        content.context,
+        content.drivers,
+        options,
+        content.chosen,
+        content.outcome,
+        content.why,
+        content.positive,
+        content.negative,
+        content.links,
+    )
 }
 
 fn read_knowledge(

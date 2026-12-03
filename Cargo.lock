@@ -250,6 +250,7 @@ dependencies = [
  "chrono",
  "folio-domain",
  "rusqlite",
+ "serde",
  "serde_json",
  "tempfile",
 ]

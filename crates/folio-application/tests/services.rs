@@ -3,13 +3,16 @@ use std::sync::{Arc, Mutex};
 
 use chrono::{DateTime, TimeZone, Utc};
 use folio_application::ports::{
-    Clock, EntryStore, IdSource, KnowledgeStore, PlanStore, ProjectStore, TicketStore,
-    WorkspaceInfo, WorkspaceStore,
+    Clock, DecisionStore, EntryStore, IdSource, KnowledgeStore, PlanStore, ProjectStore,
+    TicketStore, WorkspaceInfo, WorkspaceStore,
 };
-use folio_application::{Folio, NewEntry, NewPlan, NewTicket, SearchQuery, TicketUpdate};
+use folio_application::{
+    DecisionFilter, Folio, NewDecision, NewEntry, NewPlan, NewTicket, SearchQuery, TicketUpdate,
+};
 use folio_domain::{
-    DomainError, DomainResult, Entry, EntryKind, HandoffOutcome, Id, Knowledge, Plan, PlanStatus,
-    Priority, Project, Size, Slug, Status, Ticket, TicketFilter,
+    Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError, DomainResult, Entry,
+    EntryKind, HandoffOutcome, Id, Knowledge, Plan, PlanStatus, Priority, Project, Size, Slug,
+    Status, Ticket, TicketFilter,
 };
 
 #[derive(Default)]
@@ -18,6 +21,7 @@ struct Memory {
     tickets: Mutex<Vec<Ticket>>,
     plans: Mutex<Vec<Plan>>,
     entries: Mutex<Vec<Entry>>,
+    decisions: Mutex<Vec<Decision>>,
     knowledge: Mutex<Vec<Knowledge>>,
     workspace: Mutex<WorkspaceInfo>,
 }
@@ -211,6 +215,49 @@ impl EntryStore for Memory {
     }
 }
 
+impl DecisionStore for Memory {
+    fn put(&self, decision: &Decision) -> DomainResult<()> {
+        let mut decisions = self.decisions.lock().unwrap();
+        if let Some(existing) = decisions.iter_mut().find(|item| item.id == decision.id) {
+            *existing = decision.clone();
+        } else {
+            decisions.push(decision.clone());
+        }
+        Ok(())
+    }
+
+    fn get(&self, id: &Id) -> DomainResult<Decision> {
+        self.decisions
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|decision| &decision.id == id)
+            .cloned()
+            .ok_or_else(|| DomainError::NotFound(format!("decision {id}")))
+    }
+
+    fn by_number(&self, project: &Id, number: u32) -> DomainResult<Option<Decision>> {
+        Ok(self
+            .decisions
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|decision| &decision.project_id == project && decision.number == number)
+            .cloned())
+    }
+
+    fn list(&self, project: &Id) -> DomainResult<Vec<Decision>> {
+        Ok(self
+            .decisions
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|decision| &decision.project_id == project)
+            .cloned()
+            .collect())
+    }
+}
+
 impl KnowledgeStore for Memory {
     fn put(&self, knowledge: &Knowledge) -> DomainResult<()> {
         let mut notes = self.knowledge.lock().unwrap();
@@ -272,6 +319,7 @@ fn folio() -> Folio {
     let tickets: Arc<dyn TicketStore> = memory.clone();
     let plans: Arc<dyn PlanStore> = memory.clone();
     let entries: Arc<dyn EntryStore> = memory.clone();
+    let decisions: Arc<dyn DecisionStore> = memory.clone();
     let knowledge: Arc<dyn KnowledgeStore> = memory.clone();
     let workspace: Arc<dyn WorkspaceStore> = memory;
     Folio::new(
@@ -279,6 +327,7 @@ fn folio() -> Folio {
         tickets,
         plans,
         entries,
+        decisions,
         knowledge,
         workspace,
         Arc::new(FixedClock(now())),
@@ -508,4 +557,94 @@ fn rejects_stale_ticket_update() {
         )
         .unwrap();
     assert_eq!(updated.note, "fresh");
+}
+
+#[test]
+fn records_and_supersedes_decisions() {
+    let folio = folio();
+    let project = project(&folio);
+    let content = DecisionContent::create(
+        "Use Markdown",
+        "State must survive a database",
+        vec!["Git".to_string()],
+        vec![
+            DecisionOption::create("md", "Markdown", vec!["diffable".to_string()], vec![]).unwrap(),
+            DecisionOption::create("db", "Database", vec![], vec!["opaque".to_string()]).unwrap(),
+        ],
+        "md",
+        "Files stay portable",
+        "A file is the smallest sync unit",
+        vec!["reviewable".to_string()],
+        vec!["no query engine".to_string()],
+        vec![],
+    )
+    .unwrap();
+    let first = folio
+        .create_decision(
+            project.slug.as_str(),
+            NewDecision {
+                content,
+                issue: None,
+                interview_id: None,
+                question_id: "storage".to_string(),
+                supersedes: None,
+                created_by: "tester".to_string(),
+                slug: None,
+            },
+        )
+        .unwrap();
+    assert_eq!(first.number, 1);
+    assert_eq!(first.reference(), "ADR-0001");
+    let accepted = folio.accept_decision(project.slug.as_str(), 1).unwrap();
+    assert_eq!(accepted.status, DecisionStatus::Accepted);
+    let listed = folio
+        .list_decisions(
+            project.slug.as_str(),
+            &DecisionFilter {
+                status: Some(DecisionStatus::Accepted),
+            },
+        )
+        .unwrap();
+    assert_eq!(listed.len(), 1);
+
+    let content = DecisionContent::create(
+        "Use Markdown",
+        "Superseded",
+        vec![],
+        vec![],
+        "",
+        "",
+        "",
+        vec![],
+        vec![],
+        vec![],
+    )
+    .unwrap();
+    let second = folio
+        .create_decision(
+            project.slug.as_str(),
+            NewDecision {
+                content,
+                issue: None,
+                interview_id: None,
+                question_id: "storage".to_string(),
+                supersedes: Some(1),
+                created_by: "tester".to_string(),
+                slug: None,
+            },
+        )
+        .unwrap();
+    assert_eq!(second.number, 2);
+    assert_eq!(
+        second.supersedes.as_ref().unwrap().as_str(),
+        first.id.as_str()
+    );
+    let superseded = folio
+        .supersede_decision(project.slug.as_str(), 1, 2)
+        .unwrap();
+    assert_eq!(superseded.status, DecisionStatus::Superseded);
+    assert_eq!(
+        superseded.superseded_by.as_ref().unwrap().as_str(),
+        second.id.as_str()
+    );
 }

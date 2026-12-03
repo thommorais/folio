@@ -73,6 +73,10 @@ pub enum Command {
         #[command(subcommand)]
         command: MigrateCommand,
     },
+    Decision {
+        #[command(subcommand)]
+        command: DecisionCommand,
+    },
 }
 
 #[derive(Subcommand)]
@@ -323,4 +327,68 @@ pub enum SyncCommand {
         message: String,
     },
     Push,
+}
+
+#[allow(clippy::large_enum_variant)]
+#[derive(Subcommand)]
+pub enum DecisionCommand {
+    Propose {
+        title: String,
+        #[arg(long)]
+        project: String,
+        #[arg(long, default_value = "")]
+        context: String,
+        #[arg(long = "driver")]
+        drivers: Vec<String>,
+        #[arg(long = "option")]
+        options: Vec<String>,
+        #[arg(long)]
+        chosen: Option<String>,
+        #[arg(long)]
+        outcome: Option<String>,
+        #[arg(long)]
+        why: Option<String>,
+        #[arg(long = "positive")]
+        positive: Vec<String>,
+        #[arg(long = "negative")]
+        negative: Vec<String>,
+        #[arg(long = "link")]
+        links: Vec<String>,
+        #[arg(long)]
+        issue: Option<String>,
+        #[arg(long)]
+        question: Option<String>,
+        #[arg(long)]
+        created_by: Option<String>,
+        #[arg(long)]
+        slug: Option<String>,
+    },
+    List {
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        status: Option<String>,
+    },
+    Show {
+        project: String,
+        number: u32,
+    },
+    Accept {
+        project: String,
+        number: u32,
+    },
+    Reject {
+        project: String,
+        number: u32,
+    },
+    Deprecate {
+        project: String,
+        number: u32,
+    },
+    Supersede {
+        project: String,
+        number: u32,
+        #[arg(long)]
+        by: u32,
+    },
 }

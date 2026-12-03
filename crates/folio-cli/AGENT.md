@@ -14,8 +14,8 @@ walks up to the nearest `folio.toml`.
 folio resume PROJECT TICKET
 ```
 
-This prints the ticket, the latest handoff, open children, plans, docs, and
-recent logs. Read the handoff outcome first. It is `succeeded` when the previous
+This prints the ticket, the latest handoff, accepted decisions, open children,
+plans, docs, and recent logs. Read the handoff outcome first. It is `succeeded` when the previous
 session finished its step and `failed` when it could not.
 
 ## Write as you work
@@ -42,6 +42,20 @@ folio ticket children PROJECT TICKET
 
 `--expect-updated-at` rejects the write if the ticket changed since that
 timestamp. Read the current value from `folio ticket show --json` first.
+
+## Record decisions
+
+```
+folio decision propose "Use Markdown" --project PROJECT --context "Why now" \
+  --driver "Git" --option md=Markdown --option db=Database --chosen md \
+  --why "Files are the smallest sync unit"
+folio decision list --project PROJECT
+folio decision accept PROJECT NUMBER
+folio decision supersede PROJECT NUMBER --by NUMBER
+```
+
+A decision starts as `proposed`. Accept, reject, deprecate or supersede it
+explicitly. Read accepted decisions before changing direction.
 
 ## Search and navigate
 

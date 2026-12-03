@@ -2,10 +2,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use folio_application::ports::{
-    EntryStore, KnowledgeStore, PlanStore, ProjectStore, TicketStore, WorkspaceInfo, WorkspaceStore,
+    DecisionStore, EntryStore, KnowledgeStore, PlanStore, ProjectStore, TicketStore, WorkspaceInfo,
+    WorkspaceStore,
 };
 use folio_domain::{
-    DomainError, DomainResult, Entry, EntryKind, Id, Knowledge, Plan, Project, Slug, Ticket,
+    Decision, DomainError, DomainResult, Entry, EntryKind, Id, Knowledge, Plan, Project, Slug,
+    Ticket,
 };
 use serde::{Deserialize, Serialize};
 use walkdir::WalkDir;
@@ -67,6 +69,15 @@ impl MarkdownStore {
 
     fn entries_dir(&self, project: &Path) -> PathBuf {
         project.join("entries")
+    }
+
+    fn decisions_dir(&self, project: &Path) -> PathBuf {
+        project.join("decisions")
+    }
+
+    fn decision_path(&self, project: &Path, number: u32) -> PathBuf {
+        self.decisions_dir(project)
+            .join(format!("ADR-{number:04}.md"))
     }
 
     fn entry_kind_dir(&self, project: &Path, kind: EntryKind) -> PathBuf {
@@ -428,4 +439,50 @@ fn io_error(error: std::io::Error) -> DomainError {
 
 fn yaml_error(error: serde_yaml_ng::Error) -> DomainError {
     DomainError::Storage(error.to_string())
+}
+
+impl DecisionStore for MarkdownStore {
+    fn put(&self, decision: &Decision) -> DomainResult<()> {
+        let project = self.project_dir_by_id(&decision.project_id)?;
+        let path = self.decision_path(&project, decision.number);
+        self.write_frontmatter(&path, &Frontmatter::decision(decision), "")
+    }
+
+    fn get(&self, id: &Id) -> DomainResult<Decision> {
+        let records = self.list_records(&self.projects_root())?;
+        for (_, frontmatter, _) in records {
+            if frontmatter.kind == "decision" && frontmatter.id == id.as_str() {
+                return frontmatter.into_decision();
+            }
+        }
+        Err(DomainError::NotFound(format!("decision {id}")))
+    }
+
+    fn by_number(&self, project: &Id, number: u32) -> DomainResult<Option<Decision>> {
+        let project = self.project_dir_by_id(project)?;
+        let path = self.decision_path(&project, number);
+        if !path.exists() {
+            return Ok(None);
+        }
+        let (frontmatter, _) = read_record(&path)?;
+        if frontmatter.kind != "decision" {
+            return Err(DomainError::Storage(format!(
+                "expected decision record, found {}",
+                frontmatter.kind
+            )));
+        }
+        Ok(Some(frontmatter.into_decision()?))
+    }
+
+    fn list(&self, project: &Id) -> DomainResult<Vec<Decision>> {
+        let project = self.project_dir_by_id(project)?;
+        let records = self.list_records(&self.decisions_dir(&project))?;
+        let mut decisions = records
+            .into_iter()
+            .filter(|(_, frontmatter, _)| frontmatter.kind == "decision")
+            .map(|(_, frontmatter, _)| frontmatter.into_decision())
+            .collect::<DomainResult<Vec<_>>>()?;
+        decisions.sort_by_key(|decision| decision.number);
+        Ok(decisions)
+    }
 }

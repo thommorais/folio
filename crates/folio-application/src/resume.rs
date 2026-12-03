@@ -1,4 +1,4 @@
-use folio_domain::{DomainResult, Entry, EntryKind, Plan, Ticket};
+use folio_domain::{Decision, DomainResult, Entry, EntryKind, Plan, Ticket};
 
 use crate::Folio;
 
@@ -10,6 +10,7 @@ pub struct Resume {
     pub open_children: Vec<Ticket>,
     pub plans: Vec<Plan>,
     pub docs: Vec<Entry>,
+    pub decisions: Vec<Decision>,
 }
 
 impl Folio {
@@ -47,6 +48,16 @@ impl Folio {
             .into_iter()
             .filter(|plan| plan.ticket_id.as_ref() == Some(&ticket.id))
             .collect();
+        let decisions = self
+            .decisions
+            .list(&project.id)?
+            .into_iter()
+            .filter(|decision| {
+                decision.status.in_force()
+                    && (decision.issue_id.is_none()
+                        || decision.issue_id.as_ref() == Some(&ticket.id))
+            })
+            .collect();
         let open_children = self
             .tickets
             .list(&project.id)?
@@ -62,6 +73,7 @@ impl Folio {
             open_children,
             plans,
             docs,
+            decisions,
         })
     }
 }

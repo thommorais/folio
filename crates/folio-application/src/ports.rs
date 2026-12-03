@@ -1,4 +1,4 @@
-use folio_domain::{DomainResult, EntryKind, Id, Knowledge, Plan, Project, Slug, Ticket};
+use folio_domain::{Decision, DomainResult, EntryKind, Id, Knowledge, Plan, Project, Slug, Ticket};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct WorkspaceInfo {
@@ -51,6 +51,13 @@ pub trait EntryStore: Send + Sync {
     ) -> DomainResult<Option<folio_domain::Entry>>;
     fn list(&self, project: &Id) -> DomainResult<Vec<folio_domain::Entry>>;
     fn delete(&self, entry: &folio_domain::Entry) -> DomainResult<()>;
+}
+
+pub trait DecisionStore: Send + Sync {
+    fn put(&self, decision: &Decision) -> DomainResult<()>;
+    fn get(&self, id: &Id) -> DomainResult<Decision>;
+    fn by_number(&self, project: &Id, number: u32) -> DomainResult<Option<Decision>>;
+    fn list(&self, project: &Id) -> DomainResult<Vec<Decision>>;
 }
 
 pub trait KnowledgeStore: Send + Sync {

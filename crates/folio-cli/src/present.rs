@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use chrono::{DateTime, Utc};
 use folio_application::Resume;
 use folio_application::ports::{SyncReport, SyncStatus, WorkspaceInfo};
-use folio_domain::{Entry, Knowledge, Plan, Project, SearchHit, Ticket};
+use folio_domain::{Decision, DecisionOption, Entry, Knowledge, Plan, Project, SearchHit, Ticket};
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -241,6 +241,7 @@ impl From<&SearchHit> for SearchHitView {
 #[derive(Serialize)]
 pub struct ResumeView {
     pub ticket: TicketView,
+    pub decisions: Vec<DecisionView>,
     pub handoff: Option<EntryView>,
     pub logs: Vec<EntryView>,
     pub open_children: Vec<TicketView>,
@@ -252,6 +253,7 @@ impl From<&Resume> for ResumeView {
     fn from(resume: &Resume) -> Self {
         Self {
             ticket: TicketView::from(&resume.ticket),
+            decisions: resume.decisions.iter().map(DecisionView::from).collect(),
             handoff: resume.handoff.as_ref().map(EntryView::from),
             logs: resume.logs.iter().map(EntryView::from).collect(),
             open_children: resume.open_children.iter().map(TicketView::from).collect(),
@@ -336,6 +338,94 @@ pub struct MigrationView {
     pub tickets: usize,
     pub plans: usize,
     pub entries: usize,
+    pub decisions: usize,
     pub knowledge: usize,
     pub skipped: BTreeMap<String, usize>,
+}
+
+#[derive(Serialize)]
+pub struct DecisionOptionView {
+    pub key: String,
+    pub text: String,
+    pub pros: Vec<String>,
+    pub cons: Vec<String>,
+}
+
+impl From<&DecisionOption> for DecisionOptionView {
+    fn from(option: &DecisionOption) -> Self {
+        Self {
+            key: option.key.clone(),
+            text: option.text.clone(),
+            pros: option.pros.clone(),
+            cons: option.cons.clone(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct DecisionView {
+    pub id: String,
+    pub project_id: String,
+    pub number: u32,
+    pub reference: String,
+    pub slug: String,
+    pub title: String,
+    pub status: String,
+    pub version: u32,
+    pub context: String,
+    pub drivers: Vec<String>,
+    pub options: Vec<DecisionOptionView>,
+    pub chosen: String,
+    pub outcome: String,
+    pub why: String,
+    pub positive: Vec<String>,
+    pub negative: Vec<String>,
+    pub links: Vec<String>,
+    pub issue_id: Option<String>,
+    pub interview_id: Option<String>,
+    pub question_id: String,
+    pub supersedes: Option<String>,
+    pub superseded_by: Option<String>,
+    pub decided_at: Option<DateTime<Utc>>,
+    pub created_by: String,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+impl From<&Decision> for DecisionView {
+    fn from(decision: &Decision) -> Self {
+        Self {
+            id: decision.id.to_string(),
+            project_id: decision.project_id.to_string(),
+            number: decision.number,
+            reference: decision.reference(),
+            slug: decision.slug.to_string(),
+            title: decision.content.title.clone(),
+            status: decision.status.as_str().to_string(),
+            version: decision.version,
+            context: decision.content.context.clone(),
+            drivers: decision.content.drivers.clone(),
+            options: decision
+                .content
+                .options
+                .iter()
+                .map(DecisionOptionView::from)
+                .collect(),
+            chosen: decision.content.chosen.clone(),
+            outcome: decision.content.outcome.clone(),
+            why: decision.content.why.clone(),
+            positive: decision.content.positive.clone(),
+            negative: decision.content.negative.clone(),
+            links: decision.content.links.clone(),
+            issue_id: decision.issue_id.as_ref().map(ToString::to_string),
+            interview_id: decision.interview_id.clone(),
+            question_id: decision.question_id.clone(),
+            supersedes: decision.supersedes.as_ref().map(ToString::to_string),
+            superseded_by: decision.superseded_by.as_ref().map(ToString::to_string),
+            decided_at: decision.decided_at,
+            created_by: decision.created_by.clone(),
+            created_at: decision.created_at,
+            updated_at: decision.updated_at,
+        }
+    }
 }

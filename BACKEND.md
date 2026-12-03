@@ -31,6 +31,7 @@ folio.toml
 projects/<project>/project.md
 projects/<project>/tickets/<slug>.md
 projects/<project>/plans/<slug>.md
+projects/<project>/decisions/ADR-0007.md
 projects/<project>/entries/docs/<slug>.md
 projects/<project>/entries/journal/<slug>.md
 projects/<project>/entries/logs/<id>.md
@@ -97,6 +98,18 @@ folio knowledge create TITLE [--body TEXT|-] [--tags a,b]
 folio knowledge list
 folio knowledge show NOTE
 
+folio decision propose TITLE --project PROJECT [--context TEXT]
+                      [--driver TEXT] [--option KEY=TEXT] [--chosen KEY]
+                      [--why TEXT] [--positive TEXT] [--negative TEXT]
+                      [--link URL] [--issue TICKET] [--question ID]
+                      [--created-by WHO] [--slug SLUG]
+folio decision list --project PROJECT [--status proposed|accepted|rejected|deprecated|superseded]
+folio decision show PROJECT NUMBER
+folio decision accept PROJECT NUMBER
+folio decision reject PROJECT NUMBER
+folio decision deprecate PROJECT NUMBER
+folio decision supersede PROJECT NUMBER --by NUMBER
+
 folio sync status
 folio sync init
 folio sync pull
@@ -130,19 +143,22 @@ The agent guide is in `crates/folio-cli/AGENT.md` and is printed by
 ## Migration
 
 `folio migrate pocketbase --db PATH` imports the old PocketBase database into
-the Markdown workspace. It preserves projects, tickets, plans, entries, links,
-tags, client/domain grouping, authored-by emails and knowledge writeups.
+the Markdown workspace. It preserves projects, tickets, plans, entries,
+decisions, links, tags, client/domain grouping, authored-by emails and
+knowledge writeups.
 
 - The target workspace must exist (`folio init`).
 - A non-empty workspace requires `--force`.
 - `--dry-run` reads and reports without writing.
 - Handoffs with no `outcome` in their legacy metadata are recorded as
   `succeeded` and counted in the report.
-- Decisions, interviews, feedback and share links have no equivalent yet; they
-  are counted as skipped.
+- Interviews, feedback and share links have no equivalent yet; they are
+  counted as skipped. Old decision versions are folded into the current
+  decision; version history remains in Git.
 
-Projects keep their old IDs, so parent, plan, dependency and resolution links
-survive without remapping. Project slugs that collided across the old
+Decisions keep their old IDs and numbers, so `supersedes` and `superseded_by`
+survive without remapping. Projects keep their old IDs, so parent, plan,
+dependency and resolution links survive without remapping. Project slugs that collided across the old
 client/domain hierarchy are suffixed with the domain slug.
 
 ## Development

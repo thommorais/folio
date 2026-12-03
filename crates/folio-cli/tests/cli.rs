@@ -182,3 +182,76 @@ fn emits_json_and_agent_guide() {
     let guide = run(root, &["skills"]);
     assert!(guide.contains("folio CLI"));
 }
+
+#[test]
+fn records_decisions() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    run(root, &["project", "create", "Acme Web"]);
+    run(
+        root,
+        &[
+            "decision",
+            "propose",
+            "Use Markdown",
+            "--project",
+            "acme-web",
+            "--context",
+            "Portability",
+            "--driver",
+            "Git",
+            "--option",
+            "md=Markdown",
+            "--option",
+            "db=Database",
+            "--chosen",
+            "md",
+            "--why",
+            "A file is the smallest unit",
+            "--created-by",
+            "tester",
+        ],
+    );
+    let list = run(
+        root,
+        &["decision", "list", "--project", "acme-web", "--json"],
+    );
+    let value: serde_json::Value = serde_json::from_str(&list).unwrap();
+    assert_eq!(value[0]["reference"], "ADR-0001");
+    assert_eq!(value[0]["status"], "proposed");
+    assert_eq!(value[0]["options"][0]["key"], "md");
+
+    run(root, &["decision", "accept", "acme-web", "1"]);
+    let show = run(root, &["decision", "show", "acme-web", "1", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&show).unwrap();
+    assert_eq!(value["status"], "accepted");
+
+    run(
+        root,
+        &[
+            "decision",
+            "propose",
+            "Use Markdown again",
+            "--project",
+            "acme-web",
+            "--option",
+            "md=Markdown",
+            "--chosen",
+            "md",
+        ],
+    );
+    run(
+        root,
+        &["decision", "supersede", "acme-web", "1", "--by", "2"],
+    );
+    let show = run(root, &["decision", "show", "acme-web", "1", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&show).unwrap();
+    assert_eq!(value["status"], "superseded");
+    assert!(!value["superseded_by"].as_str().unwrap().is_empty());
+}

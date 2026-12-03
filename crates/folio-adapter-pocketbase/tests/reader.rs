@@ -1,5 +1,7 @@
 use folio_adapter_pocketbase::PocketBaseReader;
-use folio_domain::{EntryKind, HandoffOutcome, PlanStatus, Priority, Status, Wayfinder};
+use folio_domain::{
+    DecisionStatus, EntryKind, HandoffOutcome, PlanStatus, Priority, Status, Wayfinder,
+};
 use rusqlite::{Connection, params};
 
 fn fixture() -> tempfile::TempDir {
@@ -21,7 +23,8 @@ fn fixture() -> tempfile::TempDir {
             create table journ_issue_tags (issue text, tag text);
             create table journ_entry_tags (entry text, tag text);
             create table journ_issue_links (\"from\" text, \"to\" text, kind text);
-            create table journ_decisions (id text);
+            create table journ_decisions (id text, project text, number integer, slug text, title text, content text, status text, version integer, issue text, interview text, question text, supersedes text, superseded_by text, decided_at text, created_by text, created text, updated text);
+            create table journ_decision_versions (id text);
             create table journ_interviews (id text);
             create table journ_feedback_threads (id text);
             create table journ_feedback_docs (id text);
@@ -207,6 +210,30 @@ fn fixture() -> tempfile::TempDir {
         .unwrap();
     connection
         .execute(
+            "insert into journ_decisions values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
+            params![
+                "d1",
+                "p1",
+                1,
+                "use-markdown",
+                "Use Markdown",
+                "{\"title\":\"Use Markdown\",\"context\":\"Portability\",\"drivers\":[\"Git\"],\"options\":[{\"k\":\"md\",\"text\":\"Markdown\",\"pros\":[\"diffable\"],\"cons\":[]}],\"chosen\":\"md\",\"outcome\":\"Files\",\"why\":\"Small units\",\"positive\":[],\"negative\":[],\"links\":[]}",
+                "accepted",
+                1,
+                "",
+                "",
+                "storage",
+                "",
+                "",
+                "2026-01-12T00:00:00Z",
+                "u1",
+                "2026-01-12T00:00:00Z",
+                "2026-01-12T01:00:00Z"
+            ],
+        )
+        .unwrap();
+    connection
+        .execute(
             "insert into journ_knowledge values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
             params![
                 "k1",
@@ -240,6 +267,7 @@ fn maps_legacy_records_to_domain() {
     assert_eq!(snapshot.tickets.len(), 2);
     assert_eq!(snapshot.plans.len(), 1);
     assert_eq!(snapshot.entries.len(), 2);
+    assert_eq!(snapshot.decisions.len(), 1);
     assert_eq!(snapshot.knowledge.len(), 1);
     assert_eq!(snapshot.skipped.get("handoff_outcome_defaulted"), Some(&1));
 
@@ -283,6 +311,13 @@ fn maps_legacy_records_to_domain() {
         .unwrap();
     assert_eq!(handoff.outcome(), Some(HandoffOutcome::Succeeded));
     assert_eq!(handoff.meta.get("commit").map(String::as_str), Some("abc"));
+
+    let decision = &snapshot.decisions[0];
+    assert_eq!(decision.status, DecisionStatus::Accepted);
+    assert_eq!(decision.content.title, "Use Markdown");
+    assert_eq!(decision.content.options[0].key, "md");
+    assert_eq!(decision.content.chosen, "md");
+    assert_eq!(decision.created_by, "thom@example.com");
 
     let knowledge = &snapshot.knowledge[0];
     assert_eq!(knowledge.symptom, "Symptom");

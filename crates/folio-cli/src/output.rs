@@ -3,12 +3,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use folio_application::Resume;
 use folio_application::ports::{SyncReport, SyncStatus, WorkspaceInfo};
-use folio_domain::{Entry, Knowledge, Plan, Project, SearchHit, Ticket};
+use folio_domain::{Decision, Entry, Knowledge, Plan, Project, SearchHit, Ticket};
 use serde::Serialize;
 
 use crate::present::{
-    EntryView, KnowledgeView, MigrationView, PlanView, ProjectSummaryView, ProjectView, ResumeView,
-    SearchHitView, SyncReportView, SyncStatusView, TicketView, WorkspaceStatusView, WorkspaceView,
+    DecisionView, EntryView, KnowledgeView, MigrationView, PlanView, ProjectSummaryView,
+    ProjectView, ResumeView, SearchHitView, SyncReportView, SyncStatusView, TicketView,
+    WorkspaceStatusView, WorkspaceView,
 };
 
 static JSON: AtomicBool = AtomicBool::new(false);
@@ -270,6 +271,18 @@ pub fn resume(resume: &Resume) {
         }
         None => println!("handoff: none"),
     }
+    if !resume.decisions.is_empty() {
+        println!();
+        println!("decisions:");
+        for decision in &resume.decisions {
+            println!(
+                "  {}  {}  {}",
+                decision.reference(),
+                decision.status.as_str(),
+                decision.content.title
+            );
+        }
+    }
     if !resume.open_children.is_empty() {
         println!();
         println!("open children:");
@@ -409,8 +422,8 @@ pub fn migration(view: &MigrationView) {
         return;
     }
     println!(
-        "migrated {} projects, {} tickets, {} plans, {} entries, {} knowledge",
-        view.projects, view.tickets, view.plans, view.entries, view.knowledge
+        "migrated {} projects, {} tickets, {} plans, {} entries, {} decisions, {} knowledge",
+        view.projects, view.tickets, view.plans, view.entries, view.decisions, view.knowledge
     );
     if !view.skipped.is_empty() {
         println!("skipped:");
@@ -426,7 +439,90 @@ pub fn migration_view(snapshot: &folio_adapter_pocketbase::MigrationSnapshot) ->
         tickets: snapshot.tickets.len(),
         plans: snapshot.plans.len(),
         entries: snapshot.entries.len(),
+        decisions: snapshot.decisions.len(),
         knowledge: snapshot.knowledge.len(),
         skipped: snapshot.skipped.clone(),
+    }
+}
+
+pub fn decision(decision: &Decision) {
+    if is_json() {
+        emit(&DecisionView::from(decision));
+        return;
+    }
+    println!(
+        "{}  {}  [{}]",
+        decision.reference(),
+        decision.content.title,
+        decision.status.as_str()
+    );
+    println!(
+        "  slug: {}  version: {}  id: {}",
+        decision.slug, decision.version, decision.id
+    );
+    if !decision.content.context.is_empty() {
+        println!();
+        println!("{}", decision.content.context);
+    }
+    if !decision.content.drivers.is_empty() {
+        println!();
+        println!("drivers:");
+        for driver in &decision.content.drivers {
+            println!("  - {driver}");
+        }
+    }
+    if !decision.content.options.is_empty() {
+        println!();
+        println!("options:");
+        for option in &decision.content.options {
+            let marker = if option.key == decision.content.chosen {
+                "*"
+            } else {
+                " "
+            };
+            println!("  {marker} {}  {}", option.key, option.text);
+            for pro in &option.pros {
+                println!("      + {pro}");
+            }
+            for con in &option.cons {
+                println!("      - {con}");
+            }
+        }
+    }
+    if !decision.content.outcome.is_empty() {
+        println!();
+        println!("outcome: {}", decision.content.outcome);
+    }
+    if !decision.content.why.is_empty() {
+        println!();
+        println!("why: {}", decision.content.why);
+    }
+    if !decision.content.links.is_empty() {
+        println!();
+        println!("links: {}", decision.content.links.join(", "));
+    }
+    if let Some(by) = &decision.superseded_by {
+        println!("superseded by: {by}");
+    }
+}
+
+pub fn decision_list(decisions: &[Decision]) {
+    if is_json() {
+        let views: Vec<DecisionView> = decisions.iter().map(DecisionView::from).collect();
+        emit(&views);
+        return;
+    }
+    if decisions.is_empty() {
+        println!("no decisions");
+        return;
+    }
+    for decision in decisions {
+        println!(
+            "{:<9} {:<10} {:<30} {}",
+            decision.reference(),
+            decision.status.as_str(),
+            decision.slug.as_str(),
+            decision.content.title
+        );
     }
 }

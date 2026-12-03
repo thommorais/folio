@@ -1,3 +1,4 @@
+pub mod decision;
 pub mod entry;
 pub mod error;
 pub mod id;
@@ -8,6 +9,7 @@ pub mod search;
 pub mod slug;
 pub mod ticket;
 
+pub use decision::{Decision, DecisionContent, DecisionOption, DecisionStatus};
 pub use entry::{Entry, EntryFilter, EntryKind, HandoffOutcome};
 pub use error::{DomainError, DomainResult};
 pub use id::Id;
