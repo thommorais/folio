@@ -9,6 +9,7 @@ pub mod knowledge;
 pub mod plan;
 pub mod project;
 pub mod search;
+pub mod session;
 pub mod slug;
 pub mod ticket;
 
@@ -28,5 +29,6 @@ pub use knowledge::Knowledge;
 pub use plan::{Plan, PlanStatus};
 pub use project::Project;
 pub use search::{SearchHit, SearchKind};
+pub use session::{Session, SessionActor, SessionEvent, SessionEventKind, SessionStatus};
 pub use slug::Slug;
 pub use ticket::{Priority, Size, Status, Ticket, TicketFilter, Wayfinder};

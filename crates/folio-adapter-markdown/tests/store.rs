@@ -4,13 +4,14 @@ use chrono::{DateTime, TimeZone, Utc};
 use folio_adapter_markdown::MarkdownStore;
 use folio_application::ports::{
     DecisionStore, EntryStore, FeedbackStore, InterviewEventStore, InterviewStore, KnowledgeStore,
-    ProjectStore, TicketStore, WorkspaceStore,
+    ProjectStore, SessionEventStore, SessionStore, TicketStore, WorkspaceStore,
 };
 use folio_domain::{
     Decision, DecisionContent, DecisionOption, DecisionStatus, Entry, EntryKind, Feedback,
     FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id, Interview, InterviewAction,
     InterviewAnswer, InterviewEvent, InterviewOption, InterviewStatus, Knowledge, Project,
-    QuestionStatus, Slug, Ticket, Wayfinder,
+    QuestionStatus, Session, SessionActor, SessionEvent, SessionEventKind, SessionStatus, Slug,
+    Ticket, Wayfinder,
 };
 
 fn now() -> DateTime<Utc> {
@@ -379,4 +380,80 @@ fn roundtrips_interview_events_to_markdown() {
     assert_eq!(loaded[0].seq, 1);
     assert_eq!(loaded[0].actions[0].action, "answer");
     assert_eq!(loaded[0].actions[0].option.as_deref(), Some("md"));
+}
+
+#[test]
+fn roundtrips_sessions_and_events() {
+    let directory = tempfile::tempdir().unwrap();
+    let store = MarkdownStore::new(directory.path());
+    store.init("test").unwrap();
+    let project = Project::create(
+        Id::new("p1"),
+        Slug::parse("acme-web").unwrap(),
+        "Acme Web",
+        "Client",
+        now(),
+    )
+    .unwrap();
+    ProjectStore::put(&store, &project).unwrap();
+    let mut session = Session::create(
+        Id::new("s1"),
+        project.id.clone(),
+        "claude-code",
+        "abc-123",
+        "Callback work",
+        "/tmp/acme",
+        "feat/x",
+        "",
+        "claude-sonnet",
+        now(),
+        SessionStatus::Ended,
+        BTreeMap::new(),
+    )
+    .unwrap();
+    let events = vec![
+        SessionEvent::create(
+            1,
+            SessionEventKind::SessionStart,
+            SessionActor::System,
+            now(),
+            "{\"agent\":\"claude-code\"}",
+            "start",
+            0,
+            None,
+            false,
+            "derived",
+            "hash",
+        )
+        .unwrap(),
+        SessionEvent::create(
+            2,
+            SessionEventKind::Message,
+            SessionActor::User,
+            now(),
+            "{\"role\":\"user\",\"text\":\"hi\"}",
+            "u1#0",
+            0,
+            None,
+            false,
+            "user",
+            "hash",
+        )
+        .unwrap(),
+    ];
+    session.set_event_count(events.len(), now());
+    SessionStore::put(&store, &session).unwrap();
+    SessionEventStore::replace(&store, &session, &events).unwrap();
+    let loaded = SessionStore::by_source(&store, &project.id, "claude-code", "abc-123")
+        .unwrap()
+        .unwrap();
+    assert_eq!(loaded.title, "Callback work");
+    assert_eq!(loaded.event_count, 2);
+    let loaded_events = SessionEventStore::list(&store, &loaded).unwrap();
+    assert_eq!(loaded_events.len(), 2);
+    assert_eq!(loaded_events[1].kind, SessionEventKind::Message);
+
+    SessionEventStore::append(&store, &loaded, &events[..1]).unwrap();
+    assert_eq!(SessionEventStore::list(&store, &loaded).unwrap().len(), 3);
+    assert_eq!(SessionStore::list(&store, &project.id).unwrap().len(), 1);
 }

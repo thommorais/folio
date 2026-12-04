@@ -7,7 +7,7 @@ use folio_domain::{
     Decision, DecisionOption, Entry, Feedback, FeedbackAnchor, FeedbackCorrection, FeedbackMessage,
     Interview, InterviewAction, InterviewAnswer, InterviewEvent, InterviewMessage, InterviewOption,
     InterviewQuestion, InterviewRecommendation, InterviewTerm, Knowledge, Plan, Project, SearchHit,
-    Ticket,
+    Session, SessionEvent, Ticket,
 };
 use serde::Serialize;
 
@@ -766,4 +766,95 @@ impl From<&InterviewEvent> for InterviewEventView {
             updated_at: event.updated_at,
         }
     }
+}
+
+#[derive(Serialize)]
+pub struct SessionView {
+    pub id: String,
+    pub project_id: String,
+    pub ticket_id: Option<String>,
+    pub agent: String,
+    pub source_session_id: String,
+    pub title: String,
+    pub cwd: String,
+    pub git_branch: String,
+    pub git_base: String,
+    pub model: String,
+    pub started_at: DateTime<Utc>,
+    pub ended_at: Option<DateTime<Utc>>,
+    pub status: String,
+    pub event_count: u32,
+    pub meta: BTreeMap<String, String>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+impl From<&Session> for SessionView {
+    fn from(session: &Session) -> Self {
+        Self {
+            id: session.id.to_string(),
+            project_id: session.project_id.to_string(),
+            ticket_id: session.ticket_id.as_ref().map(ToString::to_string),
+            agent: session.agent.clone(),
+            source_session_id: session.source_session_id.clone(),
+            title: session.title.clone(),
+            cwd: session.cwd.clone(),
+            git_branch: session.git_branch.clone(),
+            git_base: session.git_base.clone(),
+            model: session.model.clone(),
+            started_at: session.started_at,
+            ended_at: session.ended_at,
+            status: session.status.as_str().to_string(),
+            event_count: session.event_count,
+            meta: session.meta.clone(),
+            created_at: session.created_at,
+            updated_at: session.updated_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct SessionEventView {
+    pub seq: u32,
+    pub kind: String,
+    pub actor: String,
+    pub at: DateTime<Utc>,
+    pub payload: serde_json::Value,
+    pub source_key: String,
+    pub block_index: u32,
+    pub parent_uuid: Option<String>,
+    pub sidechain: bool,
+    pub source_type: String,
+}
+
+impl From<&SessionEvent> for SessionEventView {
+    fn from(event: &SessionEvent) -> Self {
+        Self {
+            seq: event.seq,
+            kind: event.kind.as_str().to_string(),
+            actor: event.actor.as_str().to_string(),
+            at: event.at,
+            payload: serde_json::from_str(&event.payload)
+                .unwrap_or_else(|_| serde_json::Value::String(event.payload.clone())),
+            source_key: event.source_key.clone(),
+            block_index: event.block_index,
+            parent_uuid: event.parent_uuid.clone(),
+            sidechain: event.sidechain,
+            source_type: event.source_type.clone(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct SessionDetailView {
+    pub session: SessionView,
+    pub events: Vec<SessionEventView>,
+}
+
+#[derive(Serialize)]
+pub struct CaptureStatusView {
+    pub sessions: usize,
+    pub events: usize,
+    pub raw_files: usize,
+    pub raw_bytes: u64,
 }

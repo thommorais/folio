@@ -100,6 +100,20 @@ folio ticket list --project PROJECT --status open,in_progress
 Search covers tickets, plans, entries, decisions, interviews and knowledge.
 Use `--kind decision` (or `interview`, `feedback`, `ticket`, `doc`, etc.) to narrow results.
 
+## Capture sessions
+
+```
+folio capture import --project PROJECT
+folio capture watch --project PROJECT
+folio capture status
+folio session list --project PROJECT
+folio session show PROJECT SESSION
+folio session attach PROJECT SESSION TICKET
+```
+
+Capture reads Claude Code transcripts locally. It does not send them anywhere;
+`sync auto` commits the session files to Git. Raw transcripts stay in `.folio/`.
+
 ## Sync
 
 The workspace is plain Markdown, so Git is optional transport.

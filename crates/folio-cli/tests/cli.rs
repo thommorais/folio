@@ -513,3 +513,110 @@ fn records_feedback() {
     assert_eq!(value["messages"][0]["content"], "Agreed.");
     assert_eq!(value["corrections"][0]["content"], "Shorter intro.");
 }
+
+#[test]
+fn imports_a_claude_transcript() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    run(root, &["project", "create", "Acme Web"]);
+    run(
+        root,
+        &["ticket", "create", "Callback work", "--project", "acme-web"],
+    );
+
+    let transcript = directory.path().join("abc.jsonl");
+    let lines = [
+        serde_json::json!({
+            "type": "user",
+            "uuid": "u1",
+            "timestamp": "2026-11-30T16:00:00Z",
+            "cwd": "/tmp/acme",
+            "gitBranch": "feat/callback-work",
+            "version": "2.1.326",
+            "message": {"role": "user", "content": [{"type": "text", "text": "Build it"}]}
+        }),
+        serde_json::json!({
+            "type": "assistant",
+            "uuid": "a1",
+            "parentUuid": "u1",
+            "timestamp": "2026-11-30T16:00:01Z",
+            "cwd": "/tmp/acme",
+            "gitBranch": "feat/callback-work",
+            "version": "2.1.326",
+            "message": {"role": "assistant", "content": [{"type": "text", "text": "Done"}]}
+        }),
+        serde_json::json!({"type": "ai-title", "aiTitle": "Callback work"}),
+    ];
+    let text = lines
+        .iter()
+        .map(|line| line.to_string())
+        .collect::<Vec<_>>()
+        .join("\n");
+    std::fs::write(&transcript, format!("{text}\n")).unwrap();
+
+    let report = run(
+        root,
+        &[
+            "capture",
+            "import",
+            transcript.to_str().unwrap(),
+            "--project",
+            "acme-web",
+        ],
+    );
+    assert!(report.contains("imported 1 sessions"));
+    let list = run(
+        root,
+        &["session", "list", "--project", "acme-web", "--json"],
+    );
+    let value: serde_json::Value = serde_json::from_str(&list).unwrap();
+    assert_eq!(value.as_array().unwrap().len(), 1);
+    assert_eq!(value[0]["title"], "Callback work");
+    assert!(!value[0]["ticket_id"].as_str().unwrap().is_empty());
+
+    let show = run(root, &["session", "show", "acme-web", "abc", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&show).unwrap();
+    assert!(value["events"].as_array().unwrap().len() >= 3);
+    assert!(root.join(".folio/capture/raw/abc.jsonl.gz").exists());
+
+    run(
+        root,
+        &["session", "attach", "acme-web", "abc", "callback-work"],
+    );
+    let report = run(
+        root,
+        &[
+            "capture",
+            "import",
+            transcript.to_str().unwrap(),
+            "--project",
+            "acme-web",
+        ],
+    );
+    assert!(report.contains("imported 1 sessions"));
+    let list = run(
+        root,
+        &["session", "list", "--project", "acme-web", "--json"],
+    );
+    let value: serde_json::Value = serde_json::from_str(&list).unwrap();
+    assert_eq!(value.as_array().unwrap().len(), 1);
+
+    let watched = run(
+        root,
+        &[
+            "capture",
+            "watch",
+            transcript.to_str().unwrap(),
+            "--project",
+            "acme-web",
+            "--once",
+        ],
+    );
+    assert!(watched.contains("watched: imported 1 sessions"));
+}

@@ -1,13 +1,15 @@
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use folio_application::ports::{
     DecisionStore, EntryStore, FeedbackStore, InterviewEventStore, InterviewStore, KnowledgeStore,
-    PlanStore, ProjectStore, TicketStore, WorkspaceInfo, WorkspaceStore,
+    PlanStore, ProjectStore, SessionEventStore, SessionStore, TicketStore, WorkspaceInfo,
+    WorkspaceStore,
 };
 use folio_domain::{
     Decision, DomainError, DomainResult, Entry, EntryKind, Feedback, Id, Interview, InterviewEvent,
-    Knowledge, Plan, Project, Slug, Ticket,
+    Knowledge, Plan, Project, Session, SessionActor, SessionEvent, SessionEventKind, Slug, Ticket,
 };
 use serde::{Deserialize, Serialize};
 use walkdir::WalkDir;
@@ -77,6 +79,15 @@ impl MarkdownStore {
 
     fn feedback_dir(&self, project: &Path) -> PathBuf {
         project.join("feedback")
+    }
+
+    fn sessions_dir(&self, project: &Path) -> PathBuf {
+        project.join("sessions")
+    }
+
+    fn session_path(&self, project: &Path, session: &Session) -> PathBuf {
+        self.sessions_dir(project)
+            .join(format!("{}.md", session_key(session)))
     }
 
     fn decisions_dir(&self, project: &Path) -> PathBuf {
@@ -597,4 +608,195 @@ impl InterviewEventStore for MarkdownStore {
         events.sort_by_key(|event| event.seq);
         Ok(events)
     }
+}
+
+impl SessionStore for MarkdownStore {
+    fn put(&self, session: &Session) -> DomainResult<()> {
+        let project = self.project_dir_by_id(&session.project_id)?;
+        let path = self.session_path(&project, session);
+        self.write_frontmatter(&path, &Frontmatter::session(session), "")
+    }
+
+    fn get(&self, id: &Id) -> DomainResult<Session> {
+        let records = self.list_records(&self.projects_root())?;
+        for (_, frontmatter, _) in records {
+            if frontmatter.kind == "session" && frontmatter.id == id.as_str() {
+                return frontmatter.into_session();
+            }
+        }
+        Err(DomainError::NotFound(format!("session {id}")))
+    }
+
+    fn by_source(
+        &self,
+        project: &Id,
+        agent: &str,
+        source_session_id: &str,
+    ) -> DomainResult<Option<Session>> {
+        let project = self.project_dir_by_id(project)?;
+        let path = self
+            .sessions_dir(&project)
+            .join(format!("{}.md", sanitize_component(source_session_id)));
+        if !path.exists() {
+            return Ok(None);
+        }
+        let (frontmatter, _) = read_record(&path)?;
+        if frontmatter.kind != "session" {
+            return Ok(None);
+        }
+        let session = frontmatter.into_session()?;
+        if session.agent == agent && session.source_session_id == source_session_id {
+            Ok(Some(session))
+        } else {
+            Ok(None)
+        }
+    }
+
+    fn list(&self, project: &Id) -> DomainResult<Vec<Session>> {
+        let project = self.project_dir_by_id(project)?;
+        let records = self.list_records(&self.sessions_dir(&project))?;
+        let mut sessions = records
+            .into_iter()
+            .filter(|(_, frontmatter, _)| frontmatter.kind == "session")
+            .map(|(_, frontmatter, _)| frontmatter.into_session())
+            .collect::<DomainResult<Vec<_>>>()?;
+        sessions.sort_by_key(|session| std::cmp::Reverse(session.started_at));
+        Ok(sessions)
+    }
+}
+
+impl SessionEventStore for MarkdownStore {
+    fn replace(&self, session: &Session, events: &[SessionEvent]) -> DomainResult<()> {
+        let project = self.project_dir_by_id(&session.project_id)?;
+        let path = session_events_path(&project, session);
+        let text = events
+            .iter()
+            .map(SessionEventFile::from)
+            .map(|event| serde_json::to_string(&event).map_err(json_error))
+            .collect::<DomainResult<Vec<_>>>()?
+            .join("\n");
+        let text = if text.is_empty() {
+            text
+        } else {
+            format!("{text}\n")
+        };
+        write_atomic(&path, &text)
+    }
+
+    fn append(&self, session: &Session, events: &[SessionEvent]) -> DomainResult<()> {
+        let project = self.project_dir_by_id(&session.project_id)?;
+        let path = session_events_path(&project, session);
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).map_err(io_error)?;
+        }
+        let mut file = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)
+            .map_err(io_error)?;
+        for event in events {
+            let row = serde_json::to_string(&SessionEventFile::from(event)).map_err(json_error)?;
+            writeln!(file, "{row}").map_err(io_error)?;
+        }
+        Ok(())
+    }
+
+    fn list(&self, session: &Session) -> DomainResult<Vec<SessionEvent>> {
+        let project = self.project_dir_by_id(&session.project_id)?;
+        let path = session_events_path(&project, session);
+        if !path.exists() {
+            return Ok(Vec::new());
+        }
+        let text = fs::read_to_string(&path).map_err(io_error)?;
+        let mut events = Vec::new();
+        for line in text.lines().filter(|line| !line.trim().is_empty()) {
+            let row: SessionEventFile = serde_json::from_str(line).map_err(json_error)?;
+            events.push(row.into_event()?);
+        }
+        Ok(events)
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct SessionEventFile {
+    seq: u32,
+    kind: String,
+    actor: String,
+    at: chrono::DateTime<chrono::Utc>,
+    payload: String,
+    source_key: String,
+    block_index: u32,
+    parent_uuid: Option<String>,
+    sidechain: bool,
+    source_type: String,
+    raw_hash: String,
+}
+
+impl From<&SessionEvent> for SessionEventFile {
+    fn from(event: &SessionEvent) -> Self {
+        Self {
+            seq: event.seq,
+            kind: event.kind.as_str().to_string(),
+            actor: event.actor.as_str().to_string(),
+            at: event.at,
+            payload: event.payload.clone(),
+            source_key: event.source_key.clone(),
+            block_index: event.block_index,
+            parent_uuid: event.parent_uuid.clone(),
+            sidechain: event.sidechain,
+            source_type: event.source_type.clone(),
+            raw_hash: event.raw_hash.clone(),
+        }
+    }
+}
+
+impl SessionEventFile {
+    fn into_event(self) -> DomainResult<SessionEvent> {
+        SessionEvent::create(
+            self.seq,
+            SessionEventKind::parse(&self.kind)?,
+            SessionActor::parse(&self.actor)?,
+            self.at,
+            self.payload,
+            self.source_key,
+            self.block_index,
+            self.parent_uuid,
+            self.sidechain,
+            self.source_type,
+            self.raw_hash,
+        )
+    }
+}
+
+fn session_key(session: &Session) -> String {
+    sanitize_component(&session.source_session_id)
+}
+
+fn session_events_path(project: &Path, session: &Session) -> PathBuf {
+    project
+        .join("sessions")
+        .join(session_key(session))
+        .join("events.ndjson")
+}
+
+fn sanitize_component(value: &str) -> String {
+    let sanitized: String = value
+        .chars()
+        .map(|character| {
+            if character.is_ascii_alphanumeric() || character == '-' || character == '_' {
+                character
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if sanitized.is_empty() {
+        "session".to_string()
+    } else {
+        sanitized
+    }
+}
+
+fn json_error(error: serde_json::Error) -> DomainError {
+    DomainError::Storage(error.to_string())
 }

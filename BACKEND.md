@@ -7,7 +7,7 @@ the agent guide.
 
 ## Architecture
 
-The code is split into four crates with dependencies pointing inward.
+The code is split into seven crates with dependencies pointing inward.
 
 | Crate | Responsibility | Depends on |
 | --- | --- | --- |
@@ -16,7 +16,8 @@ The code is split into four crates with dependencies pointing inward.
 | `folio-adapter-markdown` | Markdown, filesystem and workspace lock implementation of the ports | `folio-domain`, `folio-application` |
 | `folio-adapter-git` | Git status, pull, commit and push implementation of the sync port | `folio-domain`, `folio-application` |
 | `folio-adapter-pocketbase` | Read-only importer for the old PocketBase SQLite database | `folio-domain` |
-| `folio-cli` | Composition root and terminal interface | all four |
+| `folio-adapter-claude` | Claude Code transcript discovery, parsing and tailing | `folio-domain` |
+| `folio-cli` | Composition root and terminal interface | all |
 
 The domain has no filesystem, serialization, CLI or adapter dependency. The
 application has no filesystem dependency and talks only to port traits. The
@@ -35,6 +36,8 @@ projects/<project>/decisions/ADR-0007.md
 projects/<project>/interviews/<slug>.md
 projects/<project>/interviews/<id>/events/<seq>.md
 projects/<project>/feedback/<id>.md
+projects/<project>/sessions/<source-id>.md
+projects/<project>/sessions/<source-id>/events.ndjson
 projects/<project>/entries/docs/<slug>.md
 projects/<project>/entries/journal/<slug>.md
 projects/<project>/entries/logs/<id>.md
@@ -155,6 +158,7 @@ folio migrate pocketbase --db PATH [--dry-run] [--force]
 `--root` selects the workspace and defaults to walking up from the current
 directory to the nearest `folio.toml`. `-` reads a body from stdin. Search
 covers tickets, plans, entries, decisions, interviews and knowledge.
+`session` takes a source session id or a folio session id.
 
 ## JSON output
 
@@ -195,6 +199,32 @@ Decisions keep their old IDs and numbers, so `supersedes` and `superseded_by`
 survive without remapping. Projects keep their old IDs, so parent, plan,
 dependency and resolution links survive without remapping. Project slugs that collided across the old
 client/domain hierarchy are suffixed with the domain slug.
+
+## Capture
+
+`folio capture import` reads Claude Code JSONL from `~/.claude/projects` by
+default, or a given file/directory. It writes:
+
+- `projects/<project>/sessions/<source-session-id>.md` — session metadata;
+- `projects/<project>/sessions/<source-session-id>/events.ndjson` — normalized
+  events;
+- `.folio/capture/raw/<source-session-id>.jsonl.gz` — local-only raw archive.
+
+The parser keeps messages, tool calls, tool results, file changes, system
+messages and optional thinking. Internal Claude line types, `isMeta` lines and
+duplicate `tool_result` blocks are skipped. Tool output is bounded; secret paths
+are redacted. `capture watch` polls and re-imports changed transcripts.
+
+A session resolves its project explicitly (`--project`) or from the only
+project in the workspace. Its ticket is resolved from `FOLIO_TICKET`, a branch
+slug such as `feat/<ticket>` or the single in-progress ticket. `session attach`
+sets it later.
+
+`capture status` reports session, event and raw-archive counts. All capture and
+session commands support `--json`.
+
+Blobs are not implemented yet; file content is capped inline. Sharing, a web
+reader and realtime are out of scope.
 
 ## Development
 

@@ -5,14 +5,14 @@ use folio_application::Resume;
 use folio_application::ports::{SyncReport, SyncStatus, WorkspaceInfo};
 use folio_domain::{
     Decision, Entry, Feedback, Interview, InterviewEvent, Knowledge, Plan, Project, SearchHit,
-    Ticket,
+    Session, SessionEvent, Ticket,
 };
 use serde::Serialize;
 
 use crate::present::{
-    DecisionView, EntryView, FeedbackView, InterviewEventView, InterviewView, KnowledgeView,
-    MigrationView, PlanView, ProjectSummaryView, ProjectView, ResumeView, SearchHitView,
-    SyncReportView, SyncStatusView, TicketView, WorkspaceStatusView, WorkspaceView,
+    CaptureStatusView, DecisionView, EntryView, FeedbackView, InterviewEventView, InterviewView,
+    KnowledgeView, MigrationView, PlanView, ProjectSummaryView, ProjectView, ResumeView,
+    SearchHitView, SyncReportView, SyncStatusView, TicketView, WorkspaceStatusView, WorkspaceView,
 };
 
 static JSON: AtomicBool = AtomicBool::new(false);
@@ -745,4 +745,93 @@ pub fn interview_events(events: &[InterviewEvent]) {
             }
         }
     }
+}
+
+pub fn session(session: &Session) {
+    if is_json() {
+        emit(&crate::present::SessionView::from(session));
+        return;
+    }
+    println!(
+        "{}  {}  [{}]",
+        session.source_session_id,
+        session.title,
+        session.status.as_str()
+    );
+    println!(
+        "  agent: {}  branch: {}  events: {}",
+        session.agent, session.git_branch, session.event_count
+    );
+    if let Some(ticket) = &session.ticket_id {
+        println!("  ticket: {ticket}");
+    }
+    if !session.cwd.is_empty() {
+        println!("  cwd: {}", session.cwd);
+    }
+}
+
+pub fn session_list(sessions: &[Session]) {
+    if is_json() {
+        let views: Vec<crate::present::SessionView> = sessions
+            .iter()
+            .map(crate::present::SessionView::from)
+            .collect();
+        emit(&views);
+        return;
+    }
+    if sessions.is_empty() {
+        println!("no sessions");
+        return;
+    }
+    for session in sessions {
+        println!(
+            "{:<8} {:<20} {:<6} {}",
+            session.status.as_str(),
+            session.source_session_id,
+            session.event_count,
+            session.title
+        );
+    }
+}
+
+pub fn session_detail(record: &Session, events: &[SessionEvent]) {
+    if is_json() {
+        let view = crate::present::SessionDetailView {
+            session: crate::present::SessionView::from(record),
+            events: events
+                .iter()
+                .map(crate::present::SessionEventView::from)
+                .collect(),
+        };
+        emit(&view);
+        return;
+    }
+    session(record);
+    println!();
+    for event in events {
+        let text = event
+            .payload
+            .chars()
+            .take(160)
+            .collect::<String>()
+            .replace('\n', " ");
+        println!(
+            "{:04} {:<13} {:<6} {}",
+            event.seq,
+            event.kind.as_str(),
+            event.actor.as_str(),
+            text
+        );
+    }
+}
+
+pub fn capture_status(status: &CaptureStatusView) {
+    if is_json() {
+        emit(status);
+        return;
+    }
+    println!(
+        "sessions: {}  events: {}  raw files: {}  raw bytes: {}",
+        status.sessions, status.events, status.raw_files, status.raw_bytes
+    );
 }

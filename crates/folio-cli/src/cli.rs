@@ -87,6 +87,14 @@ pub enum Command {
         #[command(subcommand)]
         command: FeedbackCommand,
     },
+    Capture {
+        #[command(subcommand)]
+        command: CaptureCommand,
+    },
+    Session {
+        #[command(subcommand)]
+        command: SessionCommand,
+    },
 }
 
 #[derive(Subcommand)]
@@ -584,5 +592,51 @@ pub enum FeedbackCommand {
     Dismiss {
         project: String,
         feedback: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum CaptureCommand {
+    Import {
+        path: Option<PathBuf>,
+        #[arg(long)]
+        project: Option<String>,
+        #[arg(long)]
+        dry_run: bool,
+        #[arg(long)]
+        with_thinking: bool,
+        #[arg(long)]
+        force: bool,
+    },
+    Watch {
+        path: Option<PathBuf>,
+        #[arg(long)]
+        project: Option<String>,
+        #[arg(long, default_value_t = 2)]
+        interval: u64,
+        #[arg(long)]
+        once: bool,
+        #[arg(long)]
+        with_thinking: bool,
+    },
+    Status,
+}
+
+#[derive(Subcommand)]
+pub enum SessionCommand {
+    List {
+        #[arg(long)]
+        project: Option<String>,
+        #[arg(long)]
+        live: bool,
+    },
+    Show {
+        project: String,
+        session: String,
+    },
+    Attach {
+        project: String,
+        session: String,
+        ticket: String,
     },
 }

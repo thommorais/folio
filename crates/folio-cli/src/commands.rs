@@ -1,14 +1,19 @@
 use std::collections::BTreeMap;
 use std::env;
-use std::io::Read;
-use std::path::PathBuf;
+use std::fs;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, bail};
+use flate2::Compression;
+use flate2::write::GzEncoder;
+use folio_adapter_claude::{ClaudeSessionRef, ClaudeSource, ParseOptions};
 use folio_adapter_git::GitSync;
 use folio_adapter_markdown::MarkdownStore;
 use folio_adapter_pocketbase::PocketBaseReader;
 use folio_application::ports::{
-    EntryStore, KnowledgeStore, PlanStore, ProjectStore, SyncPort, TicketStore, WorkspaceStore,
+    EntryStore, KnowledgeStore, PlanStore, ProjectStore, SessionEventStore, SessionStore, SyncPort,
+    TicketStore, WorkspaceStore,
 };
 use folio_application::{
     DecisionFilter, FeedbackFilter, InterviewFilter, NewAnswer, NewDecision, NewEntry, NewFeedback,
@@ -17,14 +22,14 @@ use folio_application::{
 };
 use folio_domain::{
     DecisionContent, DecisionOption, DecisionStatus, EntryFilter, EntryKind, FeedbackAnchor,
-    FeedbackKind, FeedbackStatus, HandoffOutcome, InterviewOption, InterviewStatus, InterviewTerm,
-    PlanStatus, Priority, Size, Status, TicketFilter,
+    FeedbackKind, FeedbackStatus, HandoffOutcome, Id, InterviewOption, InterviewStatus,
+    InterviewTerm, PlanStatus, Priority, Session, SessionStatus, Size, Slug, Status, TicketFilter,
 };
 
 use crate::cli::{
-    Cli, Command, DecisionCommand, EntryCommand, FeedbackCommand, HandoffCommand, InterviewCommand,
-    KnowledgeCommand, LogCommand, MigrateCommand, PlanCommand, ProjectCommand, SyncCommand,
-    TicketCommand,
+    CaptureCommand, Cli, Command, DecisionCommand, EntryCommand, FeedbackCommand, HandoffCommand,
+    InterviewCommand, KnowledgeCommand, LogCommand, MigrateCommand, PlanCommand, ProjectCommand,
+    SessionCommand, SyncCommand, TicketCommand,
 };
 use crate::output;
 use crate::runtime;
@@ -53,6 +58,8 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
         Command::Decision { command } => decision(cli.root, command),
         Command::Interview { command } => interview(cli.root, command),
         Command::Feedback { command } => feedback(cli.root, command),
+        Command::Capture { command } => capture(cli.root, command),
+        Command::Session { command } => sessions(cli.root, command),
     }
 }
 
@@ -1003,5 +1010,411 @@ fn parse_size(value: Option<u8>) -> anyhow::Result<Option<Size>> {
     match value {
         Some(value) => Ok(Some(Size::parse(value)?)),
         None => Ok(None),
+    }
+}
+
+fn capture(root: Option<PathBuf>, command: CaptureCommand) -> anyhow::Result<()> {
+    match command {
+        CaptureCommand::Import {
+            path,
+            project,
+            dry_run,
+            with_thinking,
+            force,
+        } => capture_import(root, path, project, dry_run, with_thinking, force),
+        CaptureCommand::Watch {
+            path,
+            project,
+            interval,
+            once,
+            with_thinking,
+        } => capture_watch(root, path, project, interval, once, with_thinking),
+        CaptureCommand::Status => capture_status(root),
+    }
+}
+
+fn capture_import(
+    root: Option<PathBuf>,
+    path: Option<PathBuf>,
+    project_ref: Option<String>,
+    dry_run: bool,
+    with_thinking: bool,
+    _force: bool,
+) -> anyhow::Result<()> {
+    let (root, store, project, source, references) = capture_context(root, path, project_ref)?;
+    let options = ParseOptions { with_thinking };
+    let (imported, event_count) = import_references(
+        &root,
+        &store,
+        &project,
+        &source,
+        options,
+        &references,
+        dry_run,
+    )?;
+    if dry_run {
+        println!(
+            "would import {imported} sessions, {event_count} events into {}",
+            project.slug
+        );
+    } else {
+        println!(
+            "imported {imported} sessions, {event_count} events into {}",
+            project.slug
+        );
+    }
+    Ok(())
+}
+
+fn capture_watch(
+    root: Option<PathBuf>,
+    path: Option<PathBuf>,
+    project_ref: Option<String>,
+    interval: u64,
+    once: bool,
+    with_thinking: bool,
+) -> anyhow::Result<()> {
+    let (root, store, project, source, _) = capture_context(root, path.clone(), project_ref)?;
+    let options = ParseOptions { with_thinking };
+    let mut seen: std::collections::HashMap<PathBuf, (u64, u64)> = std::collections::HashMap::new();
+    loop {
+        let references = discover_sessions(path.clone())?;
+        let mut changed = Vec::new();
+        for reference in references {
+            let metadata = fs::metadata(&reference.path)?;
+            let modified = metadata
+                .modified()
+                .ok()
+                .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|duration| duration.as_nanos() as u64)
+                .unwrap_or(0);
+            let signature = (metadata.len(), modified);
+            if seen.get(&reference.path).copied() != Some(signature) {
+                changed.push(reference.clone());
+                seen.insert(reference.path.clone(), signature);
+            }
+        }
+        if !changed.is_empty() {
+            match import_references(&root, &store, &project, &source, options, &changed, false) {
+                Ok((imported, events)) => {
+                    println!("watched: imported {imported} sessions, {events} events");
+                }
+                Err(error) => eprintln!("capture watch: {error}"),
+            }
+        }
+        if once {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_secs(interval));
+    }
+    Ok(())
+}
+
+fn capture_context(
+    root: Option<PathBuf>,
+    path: Option<PathBuf>,
+    project_ref: Option<String>,
+) -> anyhow::Result<(
+    PathBuf,
+    MarkdownStore,
+    folio_domain::Project,
+    ClaudeSource,
+    Vec<ClaudeSessionRef>,
+)> {
+    let root = workspace_root(root)?;
+    let _lock = runtime::lock(root.clone())?;
+    let store = MarkdownStore::new(root.clone());
+    let projects = ProjectStore::list(&store)?;
+    if projects.is_empty() {
+        bail!("no projects; create one with folio project create");
+    }
+    let project = match project_ref {
+        Some(reference) => {
+            let slug = Slug::parse(&reference)?;
+            ProjectStore::by_slug(&store, &slug)?
+                .ok_or_else(|| anyhow::anyhow!("project {reference} not found"))?
+        }
+        None if projects.len() == 1 => projects[0].clone(),
+        None => bail!("workspace has several projects; pass --project"),
+    };
+    let references = discover_sessions(path)?;
+    if references.is_empty() {
+        bail!("no Claude transcripts found");
+    }
+    let source = ClaudeSource::new(root.clone());
+    Ok((root, store, project, source, references))
+}
+
+fn import_references(
+    root: &Path,
+    store: &MarkdownStore,
+    project: &folio_domain::Project,
+    source: &ClaudeSource,
+    options: ParseOptions,
+    references: &[ClaudeSessionRef],
+    dry_run: bool,
+) -> anyhow::Result<(usize, usize)> {
+    let mut imported = 0usize;
+    let mut event_count = 0usize;
+    for reference in references {
+        let (events, _) =
+            import_reference(root, store, project, source, options, reference, dry_run)?;
+        imported += 1;
+        event_count += events;
+    }
+    Ok((imported, event_count))
+}
+
+fn import_reference(
+    root: &Path,
+    store: &MarkdownStore,
+    project: &folio_domain::Project,
+    source: &ClaudeSource,
+    options: ParseOptions,
+    reference: &ClaudeSessionRef,
+    dry_run: bool,
+) -> anyhow::Result<(usize, bool)> {
+    let parsed = source.parse(reference, options)?;
+    let existing =
+        SessionStore::by_source(store, &project.id, parsed.agent, &parsed.source_session_id)?;
+    let existed = existing.is_some();
+    let mut session = match existing {
+        Some(session) => session,
+        None => Session::create(
+            Id::new(ulid::Ulid::new().to_string()),
+            project.id.clone(),
+            parsed.agent,
+            parsed.source_session_id.clone(),
+            parsed.title.clone(),
+            parsed.cwd.clone(),
+            parsed.git_branch.clone(),
+            parsed.git_base.clone(),
+            parsed.model.clone(),
+            parsed.started_at,
+            parsed.status,
+            parsed.meta.clone(),
+        )?,
+    };
+    let ticket = match session.ticket_id.clone() {
+        Some(ticket) => Some(ticket),
+        None => resolve_session_ticket(store, project, &parsed.git_branch)?,
+    };
+    session.title = parsed.title.clone();
+    session.cwd = parsed.cwd.clone();
+    session.git_branch = parsed.git_branch.clone();
+    session.git_base = parsed.git_base.clone();
+    session.model = parsed.model.clone();
+    session.started_at = parsed.started_at;
+    session.ended_at = parsed.ended_at;
+    session.status = parsed.status;
+    session.meta = parsed.meta.clone();
+    if let Some(ticket) = ticket {
+        session.ticket_id = Some(ticket);
+    }
+    session.set_event_count(
+        parsed.events.len(),
+        parsed.ended_at.unwrap_or(parsed.started_at),
+    );
+    if !dry_run {
+        SessionStore::put(store, &session)?;
+        SessionEventStore::replace(store, &session, &parsed.events)?;
+        write_raw_archive(root, &parsed.source_session_id, &parsed.raw)?;
+    }
+    Ok((parsed.events.len(), existed))
+}
+
+fn capture_status(root: Option<PathBuf>) -> anyhow::Result<()> {
+    let root = workspace_root(root)?;
+    let store = MarkdownStore::new(root.clone());
+    let projects = ProjectStore::list(&store)?;
+    let mut sessions = 0usize;
+    let mut events = 0usize;
+    for project in &projects {
+        for session in SessionStore::list(&store, &project.id)? {
+            sessions += 1;
+            events += session.event_count as usize;
+        }
+    }
+    let mut raw_files = 0usize;
+    let mut raw_bytes = 0u64;
+    let raw = root.join(".folio/capture/raw");
+    if raw.exists() {
+        for entry in fs::read_dir(&raw).context("read capture archive")? {
+            let entry = entry?;
+            if entry.file_type()?.is_file() {
+                raw_files += 1;
+                raw_bytes += entry.metadata()?.len();
+            }
+        }
+    }
+    output::capture_status(&crate::present::CaptureStatusView {
+        sessions,
+        events,
+        raw_files,
+        raw_bytes,
+    });
+    Ok(())
+}
+
+fn sessions(root: Option<PathBuf>, command: SessionCommand) -> anyhow::Result<()> {
+    let root = workspace_root(root)?;
+    let _lock = runtime::lock(root.clone())?;
+    let store = MarkdownStore::new(root);
+    match command {
+        SessionCommand::List { project, live } => {
+            let projects = match project {
+                Some(reference) => {
+                    let slug = Slug::parse(&reference)?;
+                    vec![
+                        ProjectStore::by_slug(&store, &slug)?
+                            .ok_or_else(|| anyhow::anyhow!("project {reference} not found"))?,
+                    ]
+                }
+                None => ProjectStore::list(&store)?,
+            };
+            let mut sessions = Vec::new();
+            for project in &projects {
+                sessions.extend(SessionStore::list(&store, &project.id)?);
+            }
+            if live {
+                sessions.retain(|session| session.status == SessionStatus::Live);
+            }
+            sessions.sort_by_key(|session| std::cmp::Reverse(session.started_at));
+            output::session_list(&sessions);
+        }
+        SessionCommand::Show { project, session } => {
+            let project = resolve_project(&store, &project)?;
+            let session = find_session(&store, &project, &session)?;
+            let events = SessionEventStore::list(&store, &session)?;
+            output::session_detail(&session, &events);
+        }
+        SessionCommand::Attach {
+            project,
+            session,
+            ticket,
+        } => {
+            let project = resolve_project(&store, &project)?;
+            let mut session = find_session(&store, &project, &session)?;
+            let ticket = resolve_ticket(&store, &project, &ticket)?;
+            session.attach(ticket.id, chrono::Utc::now());
+            SessionStore::put(&store, &session)?;
+            output::session(&session);
+        }
+    }
+    Ok(())
+}
+
+fn resolve_project(
+    store: &MarkdownStore,
+    reference: &str,
+) -> anyhow::Result<folio_domain::Project> {
+    let slug = Slug::parse(reference)?;
+    ProjectStore::by_slug(store, &slug)?
+        .ok_or_else(|| anyhow::anyhow!("project {reference} not found"))
+}
+
+fn find_session(
+    store: &MarkdownStore,
+    project: &folio_domain::Project,
+    reference: &str,
+) -> anyhow::Result<Session> {
+    let sessions = SessionStore::list(store, &project.id)?;
+    sessions
+        .into_iter()
+        .find(|session| session.source_session_id == reference || session.id.as_str() == reference)
+        .ok_or_else(|| anyhow::anyhow!("session {reference} not found"))
+}
+
+fn resolve_session_ticket(
+    store: &MarkdownStore,
+    project: &folio_domain::Project,
+    branch: &str,
+) -> anyhow::Result<Option<Id>> {
+    if let Ok(reference) = env::var("FOLIO_TICKET") {
+        return Ok(Some(resolve_ticket(store, project, &reference)?.id));
+    }
+    let candidate = branch
+        .strip_prefix("feat/")
+        .or_else(|| branch.split('/').next())
+        .unwrap_or(branch);
+    if let Ok(slug) = Slug::parse(candidate)
+        && let Some(ticket) = TicketStore::by_slug(store, &project.id, &slug)?
+    {
+        return Ok(Some(ticket.id));
+    }
+    let tickets = TicketStore::list(store, &project.id)?;
+    let in_progress: Vec<_> = tickets
+        .into_iter()
+        .filter(|ticket| ticket.status == Status::InProgress)
+        .collect();
+    if in_progress.len() == 1 {
+        Ok(Some(in_progress[0].id.clone()))
+    } else {
+        Ok(None)
+    }
+}
+
+fn resolve_ticket(
+    store: &MarkdownStore,
+    project: &folio_domain::Project,
+    reference: &str,
+) -> anyhow::Result<folio_domain::Ticket> {
+    if let Ok(slug) = Slug::parse(reference)
+        && let Some(ticket) = TicketStore::by_slug(store, &project.id, &slug)?
+    {
+        return Ok(ticket);
+    }
+    let ticket = TicketStore::get(store, &Id::parse(reference)?)?;
+    if ticket.project_id != project.id {
+        bail!("ticket {reference} is not in {}", project.slug);
+    }
+    Ok(ticket)
+}
+
+fn discover_sessions(path: Option<PathBuf>) -> anyhow::Result<Vec<ClaudeSessionRef>> {
+    let path = match path {
+        Some(path) => path,
+        None => ClaudeSource::default_root()?,
+    };
+    if path.is_file() {
+        let source_session_id = path
+            .file_stem()
+            .and_then(|value| value.to_str())
+            .ok_or_else(|| anyhow::anyhow!("invalid transcript path"))?
+            .to_string();
+        return Ok(vec![ClaudeSessionRef {
+            path,
+            source_session_id,
+        }]);
+    }
+    Ok(ClaudeSource::new(path).discover()?)
+}
+
+fn write_raw_archive(root: &Path, source_id: &str, raw: &[u8]) -> anyhow::Result<()> {
+    let directory = root.join(".folio/capture/raw");
+    fs::create_dir_all(&directory)?;
+    let path = directory.join(format!("{}.jsonl.gz", sanitize_component(source_id)));
+    let file = fs::File::create(path)?;
+    let mut encoder = GzEncoder::new(file, Compression::default());
+    encoder.write_all(raw)?;
+    encoder.finish()?;
+    Ok(())
+}
+
+fn sanitize_component(value: &str) -> String {
+    let sanitized: String = value
+        .chars()
+        .map(|character| {
+            if character.is_ascii_alphanumeric() || character == '-' || character == '_' {
+                character
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if sanitized.is_empty() {
+        "session".to_string()
+    } else {
+        sanitized
     }
 }

@@ -7,7 +7,7 @@ use folio_domain::{
     FeedbackMessage, FeedbackStatus, Id, Interview, InterviewAction, InterviewAnswer,
     InterviewEvent, InterviewMessage, InterviewOption, InterviewQuestion, InterviewRecommendation,
     InterviewStatus, InterviewTerm, Knowledge, Plan, PlanStatus, Priority, Project, QuestionStatus,
-    Size, Slug, Status, Ticket, Wayfinder,
+    Session, SessionStatus, Size, Slug, Status, Ticket, Wayfinder,
 };
 use serde::{Deserialize, Serialize};
 
@@ -95,6 +95,24 @@ pub struct Frontmatter {
     pub at: Option<DateTime<Utc>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub actions: Vec<InterviewActionFile>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub agent: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub source_session_id: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub cwd: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub git_branch: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub git_base: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub model: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub started_at: Option<DateTime<Utc>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended_at: Option<DateTime<Utc>>,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub event_count: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -331,6 +349,15 @@ impl Frontmatter {
             seq: None,
             at: None,
             actions: Vec::new(),
+            agent: String::new(),
+            source_session_id: String::new(),
+            cwd: String::new(),
+            git_branch: String::new(),
+            git_base: String::new(),
+            model: String::new(),
+            started_at: None,
+            ended_at: None,
+            event_count: 0,
             parent: None,
             plan: None,
             ticket: None,
@@ -755,6 +782,66 @@ impl Frontmatter {
         event.created_at = self.created_at;
         event.updated_at = self.updated_at;
         Ok(event)
+    }
+
+    pub fn session(session: &Session) -> Self {
+        Self {
+            schema: SCHEMA_VERSION,
+            id: session.id.to_string(),
+            kind: "session".to_string(),
+            project: Some(session.project_id.to_string()),
+            ticket: session.ticket_id.as_ref().map(ToString::to_string),
+            title: session.title.clone(),
+            status: Some(session.status.as_str().to_string()),
+            agent: session.agent.clone(),
+            source_session_id: session.source_session_id.clone(),
+            cwd: session.cwd.clone(),
+            git_branch: session.git_branch.clone(),
+            git_base: session.git_base.clone(),
+            model: session.model.clone(),
+            started_at: Some(session.started_at),
+            ended_at: session.ended_at,
+            event_count: session.event_count,
+            meta: session.meta.clone(),
+            created_at: session.created_at,
+            updated_at: session.updated_at,
+            ..Self::blank()
+        }
+    }
+
+    pub fn into_session(self) -> DomainResult<Session> {
+        let id = Id::parse(&self.id)?;
+        let project_id = required_id(self.project.as_deref(), "project")?;
+        let started_at = self.started_at.ok_or(DomainError::Required {
+            field: "started_at",
+        })?;
+        let status = match self.status.as_deref() {
+            Some(value) => SessionStatus::parse(value)?,
+            None => SessionStatus::Ended,
+        };
+        let mut session = Session::create(
+            id,
+            project_id,
+            self.agent,
+            self.source_session_id,
+            self.title,
+            self.cwd,
+            self.git_branch,
+            self.git_base,
+            self.model,
+            started_at,
+            status,
+            self.meta,
+        )?;
+        session.ticket_id = match self.ticket.as_deref() {
+            Some(value) => Some(Id::parse(value)?),
+            None => None,
+        };
+        session.ended_at = self.ended_at;
+        session.event_count = self.event_count;
+        session.created_at = self.created_at;
+        session.updated_at = self.updated_at;
+        Ok(session)
     }
 
     pub fn into_project(self) -> DomainResult<Project> {

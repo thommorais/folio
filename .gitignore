@@ -79,3 +79,4 @@ apps/desktop/tmp/
 /.toolchain
 /.tmp-smoke
 /.tmp-migrate
+/.tmp-capture
