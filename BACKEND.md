@@ -107,6 +107,9 @@ folio decision propose TITLE --project PROJECT [--context TEXT]
                       [--link URL] [--issue TICKET] [--interview INTERVIEW]
                       [--question ID] [--created-by WHO] [--slug SLUG]
 folio decision from-interview PROJECT INTERVIEW QUESTION [--created-by WHO]
+folio decision revise PROJECT NUMBER TITLE [--context TEXT] [--driver TEXT]
+                      [--option KEY=TEXT] [--chosen KEY] [--why TEXT]
+                      [--positive TEXT] [--negative TEXT] [--link URL]
 folio decision list --project PROJECT [--status proposed|accepted|rejected|deprecated|superseded]
 folio decision show PROJECT NUMBER
 folio decision accept PROJECT NUMBER
@@ -123,6 +126,9 @@ folio interview answer PROJECT INTERVIEW QUESTION (--option KEY|--text TEXT)
 folio interview skip PROJECT INTERVIEW QUESTION
 folio interview complete PROJECT INTERVIEW
 folio interview history PROJECT INTERVIEW
+folio interview term PROJECT INTERVIEW TERM DEFINITION [--avoid SYNONYM]
+folio interview recommend PROJECT INTERVIEW QUESTION --option KEY [--why TEXT]
+folio interview message PROJECT INTERVIEW QUESTION TEXT [--role agent|user]
 
 folio feedback create PROJECT [CONTENT] --page PATH [--host HOST] [--kind doc|thread]
                         [--xpath XPATH] [--x X] [--y Y] [--issue TICKET]
@@ -133,6 +139,7 @@ folio feedback message PROJECT FEEDBACK TEXT [--author WHO]
 folio feedback correction PROJECT FEEDBACK TEXT [--author WHO]
 folio feedback resolve PROJECT FEEDBACK
 folio feedback dismiss PROJECT FEEDBACK
+folio feedback correction-resolve PROJECT FEEDBACK CORRECTION
 
 folio sync status
 folio sync init

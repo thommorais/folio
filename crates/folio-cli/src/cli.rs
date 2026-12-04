@@ -382,6 +382,29 @@ pub enum DecisionCommand {
         #[arg(long)]
         created_by: Option<String>,
     },
+    Revise {
+        project: String,
+        number: u32,
+        title: String,
+        #[arg(long, default_value = "")]
+        context: String,
+        #[arg(long = "driver")]
+        drivers: Vec<String>,
+        #[arg(long = "option")]
+        options: Vec<String>,
+        #[arg(long)]
+        chosen: Option<String>,
+        #[arg(long)]
+        outcome: Option<String>,
+        #[arg(long)]
+        why: Option<String>,
+        #[arg(long = "positive")]
+        positive: Vec<String>,
+        #[arg(long = "negative")]
+        negative: Vec<String>,
+        #[arg(long = "link")]
+        links: Vec<String>,
+    },
     List {
         #[arg(long)]
         project: String,
@@ -469,6 +492,31 @@ pub enum InterviewCommand {
         project: String,
         interview: String,
     },
+    Term {
+        project: String,
+        interview: String,
+        term: String,
+        definition: String,
+        #[arg(long = "avoid")]
+        avoid: Vec<String>,
+    },
+    Recommend {
+        project: String,
+        interview: String,
+        question: String,
+        #[arg(long)]
+        option: String,
+        #[arg(long, default_value = "")]
+        why: String,
+    },
+    Message {
+        project: String,
+        interview: String,
+        question: String,
+        text: String,
+        #[arg(long, default_value = "agent")]
+        role: String,
+    },
 }
 
 #[allow(clippy::large_enum_variant)]
@@ -519,6 +567,11 @@ pub enum FeedbackCommand {
         content: String,
         #[arg(long)]
         author: Option<String>,
+    },
+    CorrectionResolve {
+        project: String,
+        feedback: String,
+        correction: String,
     },
     Resolve {
         project: String,

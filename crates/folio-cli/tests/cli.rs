@@ -227,6 +227,29 @@ fn records_decisions() {
     assert_eq!(value[0]["status"], "proposed");
     assert_eq!(value[0]["options"][0]["key"], "md");
 
+    run(
+        root,
+        &[
+            "decision",
+            "revise",
+            "acme-web",
+            "1",
+            "Use Markdown",
+            "--context",
+            "Revised context",
+            "--option",
+            "md=Markdown",
+            "--chosen",
+            "md",
+            "--why",
+            "Portable",
+        ],
+    );
+    let revised = run(root, &["decision", "show", "acme-web", "1", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&revised).unwrap();
+    assert_eq!(value["version"], 2);
+    assert_eq!(value["context"], "Revised context");
+
     run(root, &["decision", "accept", "acme-web", "1"]);
     let show = run(root, &["decision", "show", "acme-web", "1", "--json"]);
     let value: serde_json::Value = serde_json::from_str(&show).unwrap();
@@ -281,6 +304,19 @@ fn runs_an_interview() {
         root,
         &[
             "interview",
+            "term",
+            "acme-web",
+            "storage-approach",
+            "ADR",
+            "A decision record",
+            "--avoid",
+            "decision log",
+        ],
+    );
+    run(
+        root,
+        &[
+            "interview",
             "add-question",
             "acme-web",
             "storage-approach",
@@ -291,6 +327,20 @@ fn runs_an_interview() {
             "md=Markdown",
             "--option",
             "db=Database",
+        ],
+    );
+    run(
+        root,
+        &[
+            "interview",
+            "recommend",
+            "acme-web",
+            "storage-approach",
+            "q1",
+            "--option",
+            "md",
+            "--why",
+            "Portable",
         ],
     );
     run(
@@ -318,6 +368,34 @@ fn runs_an_interview() {
     let value: serde_json::Value = serde_json::from_str(&show).unwrap();
     assert_eq!(value["questions"][0]["status"], "answered");
     assert_eq!(value["questions"][0]["answer"]["option"], "md");
+
+    run(
+        root,
+        &[
+            "interview",
+            "message",
+            "acme-web",
+            "storage-approach",
+            "q1",
+            "Keep the file portable.",
+            "--role",
+            "agent",
+        ],
+    );
+    let decision = run(
+        root,
+        &[
+            "decision",
+            "from-interview",
+            "acme-web",
+            "storage-approach",
+            "q1",
+            "--json",
+        ],
+    );
+    let value: serde_json::Value = serde_json::from_str(&decision).unwrap();
+    assert_eq!(value["chosen"], "md");
+    assert_eq!(value["question_id"], "q1");
 
     run(
         root,
@@ -349,9 +427,13 @@ fn runs_an_interview() {
         ],
     );
     let value: serde_json::Value = serde_json::from_str(&history).unwrap();
-    assert_eq!(value.as_array().unwrap().len(), 4);
+    assert_eq!(value.as_array().unwrap().len(), 7);
     assert_eq!(value[0]["actions"][0]["action"], "create");
-    assert_eq!(value[3]["actions"][0]["action"], "complete");
+    assert_eq!(value[1]["actions"][0]["action"], "term");
+    assert_eq!(value[2]["actions"][0]["action"], "question");
+    assert_eq!(value[3]["actions"][0]["action"], "recommend");
+    assert_eq!(value[5]["actions"][0]["action"], "message");
+    assert_eq!(value[6]["actions"][0]["action"], "complete");
 }
 
 #[test]
@@ -407,6 +489,19 @@ fn records_feedback() {
             "Shorter intro.",
             "--author",
             "reviewer",
+        ],
+    );
+    let showed = run(root, &["feedback", "show", "acme-web", &id, "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&showed).unwrap();
+    let correction_id = value["corrections"][0]["id"].as_str().unwrap().to_string();
+    run(
+        root,
+        &[
+            "feedback",
+            "correction-resolve",
+            "acme-web",
+            &id,
+            &correction_id,
         ],
     );
     run(root, &["feedback", "resolve", "acme-web", &id]);

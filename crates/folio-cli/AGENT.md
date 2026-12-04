@@ -81,6 +81,9 @@ folio interview add-question PROJECT storage-approach "Where does state live?" \
 folio interview answer PROJECT storage-approach q1 --option md
 folio interview complete PROJECT storage-approach
 folio interview history PROJECT storage-approach
+folio interview term PROJECT storage-approach ADR "A decision record"
+folio interview recommend PROJECT storage-approach q1 --option md --why Portable
+folio interview message PROJECT storage-approach q1 "Keep files portable." --role agent
 ```
 
 An interview starts `active`. Add questions, answer or skip each one, then

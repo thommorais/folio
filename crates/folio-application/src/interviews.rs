@@ -1,6 +1,6 @@
 use folio_domain::{
     DomainError, DomainResult, Interview, InterviewAction, InterviewAnswer, InterviewEvent,
-    InterviewStatus, Slug,
+    InterviewStatus, InterviewTerm, Slug,
 };
 
 use crate::{Folio, InterviewFilter, NewAnswer, NewInterview, NewQuestion};
@@ -83,6 +83,88 @@ impl Folio {
                 InterviewAction::question(&question.id, &question.title),
             )?;
         }
+        Ok(interview)
+    }
+
+    pub fn add_interview_term(
+        &self,
+        project_ref: &str,
+        interview_ref: &str,
+        term: InterviewTerm,
+    ) -> DomainResult<Interview> {
+        let project = self.project(project_ref)?;
+        let slug = Slug::parse(interview_ref)?;
+        let mut interview = self
+            .interviews
+            .by_slug(&project.id, &slug)?
+            .ok_or_else(|| DomainError::NotFound(format!("interview {interview_ref}")))?;
+        let action = InterviewAction {
+            action: "term".to_string(),
+            question_id: None,
+            answer_kind: None,
+            option: None,
+            text: Some(term.definition.clone()),
+            title: Some(term.term.clone()),
+        };
+        interview.add_term(term, self.clock.now())?;
+        self.interviews.put(&interview)?;
+        self.record_interview_event(&interview, action)?;
+        Ok(interview)
+    }
+
+    pub fn recommend_question(
+        &self,
+        project_ref: &str,
+        interview_ref: &str,
+        question_id: &str,
+        option: String,
+        why: String,
+    ) -> DomainResult<Interview> {
+        let project = self.project(project_ref)?;
+        let slug = Slug::parse(interview_ref)?;
+        let mut interview = self
+            .interviews
+            .by_slug(&project.id, &slug)?
+            .ok_or_else(|| DomainError::NotFound(format!("interview {interview_ref}")))?;
+        let action = InterviewAction {
+            action: "recommend".to_string(),
+            question_id: Some(question_id.to_string()),
+            answer_kind: None,
+            option: Some(option.clone()),
+            text: Some(why.clone()),
+            title: None,
+        };
+        interview.recommend(question_id, option, why, self.clock.now())?;
+        self.interviews.put(&interview)?;
+        self.record_interview_event(&interview, action)?;
+        Ok(interview)
+    }
+
+    pub fn add_interview_message(
+        &self,
+        project_ref: &str,
+        interview_ref: &str,
+        question_id: &str,
+        role: String,
+        body: String,
+    ) -> DomainResult<Interview> {
+        let project = self.project(project_ref)?;
+        let slug = Slug::parse(interview_ref)?;
+        let mut interview = self
+            .interviews
+            .by_slug(&project.id, &slug)?
+            .ok_or_else(|| DomainError::NotFound(format!("interview {interview_ref}")))?;
+        let action = InterviewAction {
+            action: "message".to_string(),
+            question_id: Some(question_id.to_string()),
+            answer_kind: None,
+            option: None,
+            text: Some(body.clone()),
+            title: Some(role.clone()),
+        };
+        interview.add_message(question_id, role, body, self.clock.now())?;
+        self.interviews.put(&interview)?;
+        self.record_interview_event(&interview, action)?;
         Ok(interview)
     }
 

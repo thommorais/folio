@@ -14,8 +14,8 @@ use folio_application::{
 use folio_domain::{
     Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError, DomainResult, Entry,
     EntryKind, Feedback, FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id,
-    Interview, InterviewEvent, InterviewOption, InterviewStatus, Knowledge, Plan, PlanStatus,
-    Priority, Project, QuestionStatus, Size, Slug, Status, Ticket, TicketFilter,
+    Interview, InterviewEvent, InterviewOption, InterviewStatus, InterviewTerm, Knowledge, Plan,
+    PlanStatus, Priority, Project, QuestionStatus, Size, Slug, Status, Ticket, TicketFilter,
 };
 
 #[derive(Default)]
@@ -709,6 +709,24 @@ fn records_and_supersedes_decisions() {
         .unwrap();
     assert_eq!(first.number, 1);
     assert_eq!(first.reference(), "ADR-0001");
+    let revised_content = DecisionContent::create(
+        "Use Markdown",
+        "Revised context",
+        vec!["Git".to_string()],
+        vec![DecisionOption::create("md", "Markdown", vec![], vec![]).unwrap()],
+        "md",
+        "Files stay portable",
+        "Portable",
+        vec![],
+        vec![],
+        vec![],
+    )
+    .unwrap();
+    let revised = folio
+        .revise_decision(project.slug.as_str(), 1, revised_content)
+        .unwrap();
+    assert_eq!(revised.version, 2);
+    assert_eq!(revised.content.context, "Revised context");
     let accepted = folio.accept_decision(project.slug.as_str(), 1).unwrap();
     assert_eq!(accepted.status, DecisionStatus::Accepted);
     let listed = folio
@@ -780,6 +798,15 @@ fn runs_an_interview() {
         .unwrap();
     assert_eq!(interview.status, InterviewStatus::Active);
     let interview = folio
+        .add_interview_term(
+            project.slug.as_str(),
+            interview.slug.as_str(),
+            InterviewTerm::create("ADR", "A decision record", vec!["decision log".to_string()])
+                .unwrap(),
+        )
+        .unwrap();
+    assert_eq!(interview.terms[0].term, "ADR");
+    let interview = folio
         .add_question(
             project.slug.as_str(),
             interview.slug.as_str(),
@@ -798,6 +825,23 @@ fn runs_an_interview() {
     assert_eq!(interview.questions[0].id, "q1");
     assert_eq!(interview.questions[0].status, QuestionStatus::Open);
     let interview = folio
+        .recommend_question(
+            project.slug.as_str(),
+            interview.slug.as_str(),
+            "q1",
+            "md".to_string(),
+            "Portable".to_string(),
+        )
+        .unwrap();
+    assert_eq!(
+        interview.questions[0]
+            .recommendation
+            .as_ref()
+            .unwrap()
+            .option,
+        "md"
+    );
+    let interview = folio
         .answer_question(
             project.slug.as_str(),
             interview.slug.as_str(),
@@ -809,6 +853,19 @@ fn runs_an_interview() {
         )
         .unwrap();
     assert_eq!(interview.questions[0].status, QuestionStatus::Answered);
+    let interview = folio
+        .add_interview_message(
+            project.slug.as_str(),
+            interview.slug.as_str(),
+            "q1",
+            "agent".to_string(),
+            "Keep the file portable.".to_string(),
+        )
+        .unwrap();
+    assert_eq!(
+        interview.questions[0].thread[0].body,
+        "Keep the file portable."
+    );
     let decision = folio
         .create_decision_from_interview(
             project.slug.as_str(),
@@ -847,12 +904,15 @@ fn runs_an_interview() {
     let events = folio
         .list_interview_events(project.slug.as_str(), interview.slug.as_str())
         .unwrap();
-    assert_eq!(events.len(), 4);
+    assert_eq!(events.len(), 7);
     assert_eq!(events[0].seq, 1);
     assert_eq!(events[0].actions[0].action, "create");
-    assert_eq!(events[1].actions[0].action, "question");
-    assert_eq!(events[2].actions[0].answer_kind.as_deref(), Some("option"));
-    assert_eq!(events[3].actions[0].action, "complete");
+    assert_eq!(events[1].actions[0].action, "term");
+    assert_eq!(events[2].actions[0].action, "question");
+    assert_eq!(events[3].actions[0].action, "recommend");
+    assert_eq!(events[4].actions[0].answer_kind.as_deref(), Some("option"));
+    assert_eq!(events[5].actions[0].action, "message");
+    assert_eq!(events[6].actions[0].action, "complete");
 }
 
 #[test]
@@ -975,6 +1035,11 @@ fn records_feedback_and_threads() {
         )
         .unwrap();
     assert_eq!(feedback.corrections.len(), 1);
+    let correction_id = feedback.corrections[0].id.clone();
+    let feedback = folio
+        .resolve_feedback_correction(project.slug.as_str(), feedback.id.as_str(), &correction_id)
+        .unwrap();
+    assert!(feedback.corrections[0].resolved);
     let open = folio
         .list_feedback(
             project.slug.as_str(),

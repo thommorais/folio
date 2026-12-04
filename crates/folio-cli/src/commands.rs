@@ -17,8 +17,8 @@ use folio_application::{
 };
 use folio_domain::{
     DecisionContent, DecisionOption, DecisionStatus, EntryFilter, EntryKind, FeedbackAnchor,
-    FeedbackKind, FeedbackStatus, HandoffOutcome, InterviewOption, InterviewStatus, PlanStatus,
-    Priority, Size, Status, TicketFilter,
+    FeedbackKind, FeedbackStatus, HandoffOutcome, InterviewOption, InterviewStatus, InterviewTerm,
+    PlanStatus, Priority, Size, Status, TicketFilter,
 };
 
 use crate::cli::{
@@ -135,6 +135,17 @@ fn feedback(root: Option<PathBuf>, command: FeedbackCommand) -> anyhow::Result<(
             )?;
             output::feedback(&feedback);
         }
+        FeedbackCommand::CorrectionResolve {
+            project,
+            feedback,
+            correction,
+        } => {
+            output::feedback(&folio.resolve_feedback_correction(
+                &project,
+                &feedback,
+                &correction,
+            )?);
+        }
         FeedbackCommand::Resolve { project, feedback } => {
             output::feedback(&folio.resolve_feedback(&project, &feedback)?);
         }
@@ -237,6 +248,38 @@ fn interview(root: Option<PathBuf>, command: InterviewCommand) -> anyhow::Result
             let events = folio.list_interview_events(&project, &interview)?;
             output::interview_events(&events);
         }
+        InterviewCommand::Term {
+            project,
+            interview,
+            term,
+            definition,
+            avoid,
+        } => {
+            let term = InterviewTerm::create(term, definition, avoid)?;
+            output::interview(&folio.add_interview_term(&project, &interview, term)?);
+        }
+        InterviewCommand::Recommend {
+            project,
+            interview,
+            question,
+            option,
+            why,
+        } => {
+            output::interview(
+                &folio.recommend_question(&project, &interview, &question, option, why)?,
+            );
+        }
+        InterviewCommand::Message {
+            project,
+            interview,
+            question,
+            text,
+            role,
+        } => {
+            output::interview(
+                &folio.add_interview_message(&project, &interview, &question, role, text)?,
+            );
+        }
     }
     Ok(())
 }
@@ -314,6 +357,38 @@ fn decision(root: Option<PathBuf>, command: DecisionCommand) -> anyhow::Result<(
             let decision = folio
                 .create_decision_from_interview(&project, &interview, &question, created_by)?;
             output::decision(&decision);
+        }
+        DecisionCommand::Revise {
+            project,
+            number,
+            title,
+            context,
+            drivers,
+            options,
+            chosen,
+            outcome,
+            why,
+            positive,
+            negative,
+            links,
+        } => {
+            let options = options
+                .iter()
+                .map(|value| parse_decision_option(value))
+                .collect::<anyhow::Result<Vec<_>>>()?;
+            let content = DecisionContent::create(
+                title,
+                context,
+                drivers,
+                options,
+                chosen.unwrap_or_default(),
+                outcome.unwrap_or_default(),
+                why.unwrap_or_default(),
+                positive,
+                negative,
+                links,
+            )?;
+            output::decision(&folio.revise_decision(&project, number, content)?);
         }
         DecisionCommand::List { project, status } => {
             let status = status

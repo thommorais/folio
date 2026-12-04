@@ -346,6 +346,66 @@ impl Interview {
         Ok(())
     }
 
+    pub fn add_term(&mut self, term: InterviewTerm, now: DateTime<Utc>) -> DomainResult<()> {
+        if self.terms.iter().any(|item| item.term == term.term) {
+            return Err(DomainError::Conflict(format!(
+                "term {} already exists",
+                term.term
+            )));
+        }
+        self.terms.push(term);
+        self.updated_at = now;
+        Ok(())
+    }
+
+    pub fn recommend(
+        &mut self,
+        question_id: &str,
+        option: impl Into<String>,
+        why: impl Into<String>,
+        now: DateTime<Utc>,
+    ) -> DomainResult<()> {
+        let option = option.into();
+        let why = normalize_optional(why.into(), "recommendation", 20_000)?;
+        let question = self
+            .questions
+            .iter_mut()
+            .find(|question| question.id == question_id)
+            .ok_or_else(|| DomainError::NotFound(format!("question {question_id}")))?;
+        if !question.options.iter().any(|item| item.key == option) {
+            return Err(DomainError::Invalid {
+                field: "recommendation",
+                reason: format!("unknown option {option}"),
+            });
+        }
+        question.recommendation = Some(InterviewRecommendation { option, why });
+        self.updated_at = now;
+        Ok(())
+    }
+
+    pub fn add_message(
+        &mut self,
+        question_id: &str,
+        role: impl Into<String>,
+        body: impl Into<String>,
+        now: DateTime<Utc>,
+    ) -> DomainResult<()> {
+        let role = normalize_text(role.into(), "message role", 40)?;
+        let body = normalize_text(body.into(), "message body", 20_000)?;
+        let question = self
+            .questions
+            .iter_mut()
+            .find(|question| question.id == question_id)
+            .ok_or_else(|| DomainError::NotFound(format!("question {question_id}")))?;
+        question.thread.push(InterviewMessage {
+            role,
+            body,
+            at: now,
+        });
+        self.updated_at = now;
+        Ok(())
+    }
+
     pub fn skip(&mut self, question_id: &str, now: DateTime<Utc>) -> DomainResult<()> {
         let question = self
             .questions
