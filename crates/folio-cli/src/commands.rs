@@ -954,6 +954,12 @@ fn sync(root: Option<PathBuf>, command: SyncCommand) -> anyhow::Result<()> {
             let _lock = runtime::lock(root)?;
             output::sync_report(&git.push()?);
         }
+        SyncCommand::Auto { message } => {
+            let _lock = runtime::lock(root)?;
+            let message =
+                message.unwrap_or_else(|| format!("sync: {}", chrono::Utc::now().to_rfc3339()));
+            output::sync_report(&git.auto(&message)?);
+        }
     }
     Ok(())
 }

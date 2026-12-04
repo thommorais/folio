@@ -138,6 +138,8 @@ fn initializes_and_commits_a_git_workspace() {
 
     let report = run(root, &["sync", "commit", "-m", "initial"]);
     assert!(report.contains("committed"));
+    let report = run(root, &["sync", "auto", "-m", "auto"]);
+    assert!(report.contains("no upstream"));
     let status = run(root, &["sync", "status"]);
     assert!(status.contains("dirty: false"));
 }

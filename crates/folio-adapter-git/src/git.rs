@@ -53,6 +53,48 @@ impl GitSync {
         let output = self.run(&["rev-parse", "--is-inside-work-tree"])?;
         Ok(output.status.success() && String::from_utf8_lossy(&output.stdout).trim() == "true")
     }
+
+    fn has_upstream(&self) -> DomainResult<bool> {
+        let output = self.run(&[
+            "rev-parse",
+            "--abbrev-ref",
+            "--symbolic-full-name",
+            "@{upstream}",
+        ])?;
+        Ok(output.status.success())
+    }
+
+    pub fn auto(&self, message: &str) -> DomainResult<SyncReport> {
+        if !self.is_repo()? {
+            return Err(DomainError::Sync(
+                "not a git repository; run folio sync init".to_string(),
+            ));
+        }
+        let mut parts = Vec::new();
+        let commit = self.commit(message)?;
+        parts.push(commit.message);
+        if !self.has_upstream()? {
+            parts.push("no upstream; committed locally".to_string());
+            return Ok(SyncReport {
+                message: parts.join("; "),
+                conflicts: Vec::new(),
+            });
+        }
+        let pull = match self.pull() {
+            Ok(report) => report,
+            Err(error) => {
+                let _ = self.run(&["rebase", "--abort"]);
+                return Err(error);
+            }
+        };
+        parts.push(pull.message);
+        let push = self.push()?;
+        parts.push(push.message);
+        Ok(SyncReport {
+            message: parts.join("; "),
+            conflicts: Vec::new(),
+        })
+    }
 }
 
 impl SyncPort for GitSync {

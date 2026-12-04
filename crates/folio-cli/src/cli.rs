@@ -337,6 +337,10 @@ pub enum SyncCommand {
         message: String,
     },
     Push,
+    Auto {
+        #[arg(short, long)]
+        message: Option<String>,
+    },
 }
 
 #[allow(clippy::large_enum_variant)]

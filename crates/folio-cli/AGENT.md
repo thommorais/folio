@@ -110,10 +110,13 @@ folio sync init
 folio sync pull
 folio sync commit -m "session: oauth state"
 folio sync push
+folio sync auto
 ```
 
-Mutating commands take an exclusive lock in `.folio/`. If a command fails with
-"workspace is locked", wait for the other process to finish.
+`sync auto` commits, rebases on the upstream and pushes in one step. With no
+upstream it commits locally and reports that. Mutating commands take an
+exclusive lock in `.folio/`. If a command fails with "workspace is locked", wait
+for the other process to finish.
 
 ## Rules
 

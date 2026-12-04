@@ -41,3 +41,59 @@ fn initializes_status_and_commits() {
     let report = git.commit("again").unwrap();
     assert_eq!(report.message, "nothing to commit");
 }
+
+#[test]
+fn auto_commits_and_pushes_with_upstream() {
+    let workspace = tempfile::tempdir().unwrap();
+    let remote = tempfile::tempdir().unwrap();
+    let root = workspace.path();
+    let git = GitSync::new(root);
+    git.init().unwrap();
+    for (key, value) in [
+        ("user.name", "Folio Test"),
+        ("user.email", "folio@example.com"),
+    ] {
+        let output = Command::new("git")
+            .arg("-C")
+            .arg(root)
+            .args(["config", key, value])
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+    }
+    std::fs::write(root.join("ticket.md"), "body").unwrap();
+    let report = git.auto("initial").unwrap();
+    assert!(report.message.contains("no upstream"));
+
+    let bare = remote.path().join("remote.git");
+    let output = Command::new("git")
+        .args(["init", "--bare"])
+        .arg(&bare)
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["remote", "add", "origin"])
+        .arg(&bare)
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["push", "-u", "origin", "HEAD"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+
+    std::fs::write(root.join("ticket.md"), "changed").unwrap();
+    let report = git.auto("second").unwrap();
+    assert!(report.message.contains("committed"));
+    assert!(report.message.contains("pushed"));
+    let status = git.status().unwrap();
+    assert!(!status.dirty);
+    assert_eq!(status.ahead, 0);
+    assert_eq!(status.behind, 0);
+}

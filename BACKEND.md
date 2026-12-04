@@ -209,4 +209,8 @@ processes cannot write at once. The lock directory ignores itself in Git.
 Ticket updates can require a matching `--expect-updated-at` value to reject a
 stale write. Sync is Git-only for now: `sync init` creates the repository,
 `sync pull` rebases, `sync commit` stages everything, and `sync push` publishes.
-iCloud remains an external transport over the same files, with no conflict UI.
+`sync auto` is the one-shot automation path: it commits local changes, rebases
+on the upstream, pushes, and aborts a conflicted rebase without pushing. With
+no upstream it commits locally and reports that. Run it from cron, a launchd
+agent or a scheduled task. iCloud remains an external transport over the same
+files, with no conflict UI.
