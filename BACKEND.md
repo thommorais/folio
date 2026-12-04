@@ -33,6 +33,7 @@ projects/<project>/tickets/<slug>.md
 projects/<project>/plans/<slug>.md
 projects/<project>/decisions/ADR-0007.md
 projects/<project>/interviews/<slug>.md
+projects/<project>/interviews/<id>/events/<seq>.md
 projects/<project>/feedback/<id>.md
 projects/<project>/entries/docs/<slug>.md
 projects/<project>/entries/journal/<slug>.md
@@ -121,6 +122,7 @@ folio interview add-question PROJECT INTERVIEW TITLE [--body TEXT]
 folio interview answer PROJECT INTERVIEW QUESTION (--option KEY|--text TEXT)
 folio interview skip PROJECT INTERVIEW QUESTION
 folio interview complete PROJECT INTERVIEW
+folio interview history PROJECT INTERVIEW
 
 folio feedback create PROJECT [CONTENT] --page PATH [--host HOST] [--kind doc|thread]
                         [--xpath XPATH] [--x X] [--y Y] [--issue TICKET]
@@ -168,8 +170,8 @@ The agent guide is in `crates/folio-cli/AGENT.md` and is printed by
 
 `folio migrate pocketbase --db PATH` imports the old PocketBase database into
 the Markdown workspace. It preserves projects, tickets, plans, entries,
-decisions, interviews, feedback, links, tags, client/domain grouping,
-authored-by emails and knowledge writeups.
+decisions, interviews, interview events, feedback, links, tags, client/domain
+grouping, authored-by emails and knowledge writeups.
 
 - The target workspace must exist (`folio init`).
 - A non-empty workspace requires `--force`.
@@ -178,9 +180,9 @@ authored-by emails and knowledge writeups.
   `succeeded` and counted in the report.
 - Share links are deliberately out of scope and counted as
   `shares_out_of_scope`; there is no local equivalent for published read-only
-  pages. Old interview events are counted as skipped. Feedback page anchors,
-  widget IDs, messages and corrections are preserved. Old decision versions
-  are folded into the current decision; version history remains in Git.
+  pages. Feedback page anchors, widget IDs, messages and corrections are
+  preserved. Old decision versions are folded into the current decision;
+  version history remains in Git.
 
 Decisions keep their old IDs and numbers, so `supersedes` and `superseded_by`
 survive without remapping. Projects keep their old IDs, so parent, plan,

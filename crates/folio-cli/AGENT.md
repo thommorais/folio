@@ -80,6 +80,7 @@ folio interview add-question PROJECT storage-approach "Where does state live?" \
   --body "Pick a source of truth." --option md=Markdown --option db=Database
 folio interview answer PROJECT storage-approach q1 --option md
 folio interview complete PROJECT storage-approach
+folio interview history PROJECT storage-approach
 ```
 
 An interview starts `active`. Add questions, answer or skip each one, then

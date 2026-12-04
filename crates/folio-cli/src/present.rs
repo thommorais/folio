@@ -5,8 +5,9 @@ use folio_application::Resume;
 use folio_application::ports::{SyncReport, SyncStatus, WorkspaceInfo};
 use folio_domain::{
     Decision, DecisionOption, Entry, Feedback, FeedbackAnchor, FeedbackCorrection, FeedbackMessage,
-    Interview, InterviewAnswer, InterviewMessage, InterviewOption, InterviewQuestion,
-    InterviewRecommendation, InterviewTerm, Knowledge, Plan, Project, SearchHit, Ticket,
+    Interview, InterviewAction, InterviewAnswer, InterviewEvent, InterviewMessage, InterviewOption,
+    InterviewQuestion, InterviewRecommendation, InterviewTerm, Knowledge, Plan, Project, SearchHit,
+    Ticket,
 };
 use serde::Serialize;
 
@@ -349,6 +350,7 @@ pub struct MigrationView {
     pub decisions: usize,
     pub interviews: usize,
     pub feedback: usize,
+    pub interview_events: usize,
     pub knowledge: usize,
     pub skipped: BTreeMap<String, usize>,
 }
@@ -708,6 +710,60 @@ impl From<&Feedback> for FeedbackView {
                 .collect(),
             created_at: feedback.created_at,
             updated_at: feedback.updated_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct InterviewActionView {
+    pub action: String,
+    pub question_id: Option<String>,
+    pub answer_kind: Option<String>,
+    pub option: Option<String>,
+    pub text: Option<String>,
+    pub title: Option<String>,
+}
+
+impl From<&InterviewAction> for InterviewActionView {
+    fn from(action: &InterviewAction) -> Self {
+        Self {
+            action: action.action.clone(),
+            question_id: action.question_id.clone(),
+            answer_kind: action.answer_kind.clone(),
+            option: action.option.clone(),
+            text: action.text.clone(),
+            title: action.title.clone(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct InterviewEventView {
+    pub id: String,
+    pub project_id: String,
+    pub interview_id: String,
+    pub seq: u32,
+    pub at: DateTime<Utc>,
+    pub actions: Vec<InterviewActionView>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+impl From<&InterviewEvent> for InterviewEventView {
+    fn from(event: &InterviewEvent) -> Self {
+        Self {
+            id: event.id.to_string(),
+            project_id: event.project_id.to_string(),
+            interview_id: event.interview_id.to_string(),
+            seq: event.seq,
+            at: event.at,
+            actions: event
+                .actions
+                .iter()
+                .map(InterviewActionView::from)
+                .collect(),
+            created_at: event.created_at,
+            updated_at: event.updated_at,
         }
     }
 }

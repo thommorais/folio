@@ -233,6 +233,10 @@ fn interview(root: Option<PathBuf>, command: InterviewCommand) -> anyhow::Result
             let interview = folio.complete_interview(&project, &interview)?;
             output::interview(&interview);
         }
+        InterviewCommand::History { project, interview } => {
+            let events = folio.list_interview_events(&project, &interview)?;
+            output::interview_events(&events);
+        }
     }
     Ok(())
 }
@@ -386,6 +390,9 @@ fn migrate(root: Option<PathBuf>, command: MigrateCommand) -> anyhow::Result<()>
     }
     for item in &snapshot.feedback {
         folio_application::ports::FeedbackStore::put(&store, item)?;
+    }
+    for event in &snapshot.interview_events {
+        folio_application::ports::InterviewEventStore::put(&store, event)?;
     }
     for note in &snapshot.knowledge {
         KnowledgeStore::put(&store, note)?;

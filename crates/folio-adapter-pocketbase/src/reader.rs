@@ -5,9 +5,9 @@ use chrono::{DateTime, Utc};
 use folio_domain::{
     AnswerKind, Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError,
     DomainResult, Entry, EntryKind, Feedback, FeedbackAnchor, FeedbackKind, FeedbackStatus, Id,
-    Interview, InterviewAnswer, InterviewMessage, InterviewOption, InterviewQuestion,
-    InterviewRecommendation, InterviewStatus, InterviewTerm, Knowledge, Plan, PlanStatus, Priority,
-    Project, QuestionStatus, Size, Slug, Status, Ticket, Wayfinder,
+    Interview, InterviewAction, InterviewAnswer, InterviewEvent, InterviewMessage, InterviewOption,
+    InterviewQuestion, InterviewRecommendation, InterviewStatus, InterviewTerm, Knowledge, Plan,
+    PlanStatus, Priority, Project, QuestionStatus, Size, Slug, Status, Ticket, Wayfinder,
 };
 use rusqlite::{Connection, OpenFlags};
 use serde::Deserialize;
@@ -260,6 +260,33 @@ struct LegacyInterviewMessage {
     at: Option<String>,
 }
 
+struct RawInterviewEvent {
+    id: String,
+    project: String,
+    interview: String,
+    seq: i64,
+    at: Option<String>,
+    actions: Option<String>,
+    created: Option<String>,
+    updated: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct LegacyInterviewAction {
+    #[serde(default, rename = "type")]
+    action: String,
+    #[serde(default)]
+    q: Option<String>,
+    #[serde(default)]
+    kind: Option<String>,
+    #[serde(default)]
+    option: Option<String>,
+    #[serde(default)]
+    text: Option<String>,
+    #[serde(default, rename = "title")]
+    title: Option<String>,
+}
+
 struct RawFeedbackDoc {
     id: String,
     project: String,
@@ -369,12 +396,12 @@ fn read_snapshot(connection: &Connection) -> DomainResult<MigrationSnapshot> {
     let decisions = read_decisions(connection, &users, &project_ids, &mut skipped)?;
     let interviews = read_interviews(connection, &users, &project_ids, &mut skipped)?;
     let feedback = read_feedback(connection, &users, &project_ids, &mut skipped)?;
+    let interview_events = read_interview_events(connection, &project_ids, &mut skipped)?;
     let knowledge = read_knowledge(connection, &users, &mut skipped)?;
 
     for (name, table) in [
         ("shares_out_of_scope", "journ_shares"),
         ("decision_versions", "journ_decision_versions"),
-        ("interview_events", "journ_interview_events"),
     ] {
         let count = count_rows(connection, table)?;
         if count > 0 {
@@ -390,6 +417,7 @@ fn read_snapshot(connection: &Connection) -> DomainResult<MigrationSnapshot> {
         decisions,
         interviews,
         feedback,
+        interview_events,
         knowledge,
         skipped: skipped.counts,
     })
@@ -1336,6 +1364,82 @@ fn author(users: &HashMap<String, String>, value: Option<String>) -> String {
         .and_then(|id| users.get(id).cloned())
         .or(value)
         .unwrap_or_default()
+}
+
+fn read_interview_events(
+    connection: &Connection,
+    project_ids: &HashSet<String>,
+    skipped: &mut Skipped,
+) -> DomainResult<Vec<InterviewEvent>> {
+    let mut statement = connection
+        .prepare(
+            "select id, project, interview, seq, at, actions, created, updated
+             from journ_interview_events order by seq",
+        )
+        .map_err(db_error)?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok(RawInterviewEvent {
+                id: row.get("id")?,
+                project: row.get("project")?,
+                interview: row.get("interview")?,
+                seq: row.get("seq")?,
+                at: row.get("at")?,
+                actions: row.get("actions")?,
+                created: row.get("created")?,
+                updated: row.get("updated")?,
+            })
+        })
+        .map_err(db_error)?;
+    let mut events = Vec::new();
+    for event in rows.collect::<Result<Vec<_>, _>>().map_err(db_error)? {
+        if !project_ids.contains(&event.project) {
+            skipped.inc("orphan_interview_event");
+            continue;
+        }
+        if event.seq <= 0 {
+            skipped.inc("invalid_interview_event");
+            continue;
+        }
+        let actions = event
+            .actions
+            .as_deref()
+            .and_then(|value| serde_json::from_str::<Vec<LegacyInterviewAction>>(value).ok())
+            .unwrap_or_default()
+            .into_iter()
+            .map(|action| InterviewAction {
+                action: action.action,
+                question_id: action.q,
+                answer_kind: action.kind,
+                option: action.option,
+                text: action.text,
+                title: action.title,
+            })
+            .collect::<Vec<_>>();
+        if actions.is_empty() {
+            skipped.inc("invalid_interview_event");
+            continue;
+        }
+        let at = optional_time(event.at.clone())
+            .or_else(|| optional_time(event.created.clone()))
+            .unwrap_or_else(Utc::now);
+        let mut record = InterviewEvent::create(
+            Id::new(event.id),
+            Id::new(event.project),
+            Id::new(event.interview),
+            event.seq as u32,
+            at,
+            actions,
+        )
+        .map_err(|_| {
+            skipped.inc("invalid_interview_event");
+            DomainError::Storage("invalid interview event".to_string())
+        })?;
+        record.created_at = time_or_now(event.created);
+        record.updated_at = time_or_now(event.updated);
+        events.push(record);
+    }
+    Ok(events)
 }
 
 fn read_knowledge(

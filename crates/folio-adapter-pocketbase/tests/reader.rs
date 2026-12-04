@@ -27,7 +27,7 @@ fn fixture() -> tempfile::TempDir {
             create table journ_decisions (id text, project text, number integer, slug text, title text, content text, status text, version integer, issue text, interview text, question text, supersedes text, superseded_by text, decided_at text, created_by text, created text, updated text);
             create table journ_decision_versions (id text);
             create table journ_interviews (id text, project text, issue text, topic text, state text, finished_at text, created_by text, created text, updated text);
-            create table journ_interview_events (id text);
+            create table journ_interview_events (id text, project text, interview text, seq integer, at text, actions text, created text, updated text);
             create table journ_feedback_docs (id text, project text, issue text, page text, host text, anchor text, author text, content text, status text, widget_id text, created text, updated text);
             create table journ_feedback_threads (id text, project text, issue text, page text, host text, anchor text, author text, status text, widget_id text, created text, updated text);
             create table journ_feedback_messages (id text, project text, thread text, author text, content text, created text);
@@ -254,6 +254,21 @@ fn fixture() -> tempfile::TempDir {
         .unwrap();
     connection
         .execute(
+            "insert into journ_interview_events values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![
+                "ev1",
+                "p1",
+                "iv1",
+                1,
+                "2026-01-13T00:30:00Z",
+                "[{\"type\":\"answer\",\"q\":\"q1\",\"kind\":\"option\",\"option\":\"md\"}]",
+                "2026-01-13T00:30:00Z",
+                "2026-01-13T00:30:00Z"
+            ],
+        )
+        .unwrap();
+    connection
+        .execute(
             "insert into journ_feedback_docs values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
             params![
                 "f1",
@@ -353,6 +368,7 @@ fn maps_legacy_records_to_domain() {
     assert_eq!(snapshot.entries.len(), 2);
     assert_eq!(snapshot.decisions.len(), 1);
     assert_eq!(snapshot.interviews.len(), 1);
+    assert_eq!(snapshot.interview_events.len(), 1);
     assert_eq!(snapshot.feedback.len(), 2);
     assert_eq!(snapshot.knowledge.len(), 1);
     assert_eq!(snapshot.skipped.get("handoff_outcome_defaulted"), Some(&1));
@@ -419,6 +435,12 @@ fn maps_legacy_records_to_domain() {
             .as_deref(),
         Some("md")
     );
+
+    let event = &snapshot.interview_events[0];
+    assert_eq!(event.seq, 1);
+    assert_eq!(event.actions[0].action, "answer");
+    assert_eq!(event.actions[0].question_id.as_deref(), Some("q1"));
+    assert_eq!(event.actions[0].option.as_deref(), Some("md"));
 
     let doc = snapshot
         .feedback

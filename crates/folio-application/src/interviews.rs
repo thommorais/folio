@@ -1,4 +1,7 @@
-use folio_domain::{DomainError, DomainResult, Interview, InterviewAnswer, InterviewStatus, Slug};
+use folio_domain::{
+    DomainError, DomainResult, Interview, InterviewAction, InterviewAnswer, InterviewEvent,
+    InterviewStatus, Slug,
+};
 
 use crate::{Folio, InterviewFilter, NewAnswer, NewInterview, NewQuestion};
 
@@ -27,6 +30,7 @@ impl Folio {
         )?;
         interview.terms = input.terms;
         self.interviews.put(&interview)?;
+        self.record_interview_event(&interview, InterviewAction::create(&interview.topic))?;
         Ok(interview)
     }
 
@@ -73,6 +77,12 @@ impl Folio {
             self.clock.now(),
         )?;
         self.interviews.put(&interview)?;
+        if let Some(question) = interview.questions.last() {
+            self.record_interview_event(
+                &interview,
+                InterviewAction::question(&question.id, &question.title),
+            )?;
+        }
         Ok(interview)
     }
 
@@ -99,8 +109,15 @@ impl Folio {
             .interviews
             .by_slug(&project.id, &slug)?
             .ok_or_else(|| DomainError::NotFound(format!("interview {interview_ref}")))?;
+        let action = InterviewAction::answer(
+            question_id,
+            answer.kind.as_str(),
+            answer.option.clone(),
+            answer.text.clone(),
+        );
         interview.answer(question_id, answer, self.clock.now())?;
         self.interviews.put(&interview)?;
+        self.record_interview_event(&interview, action)?;
         Ok(interview)
     }
 
@@ -118,6 +135,7 @@ impl Folio {
             .ok_or_else(|| DomainError::NotFound(format!("interview {interview_ref}")))?;
         interview.skip(question_id, self.clock.now())?;
         self.interviews.put(&interview)?;
+        self.record_interview_event(&interview, InterviewAction::skip(question_id))?;
         Ok(interview)
     }
 
@@ -134,11 +152,45 @@ impl Folio {
             .ok_or_else(|| DomainError::NotFound(format!("interview {interview_ref}")))?;
         interview.complete(self.clock.now())?;
         self.interviews.put(&interview)?;
+        self.record_interview_event(&interview, InterviewAction::complete())?;
         Ok(interview)
+    }
+
+    pub fn list_interview_events(
+        &self,
+        project_ref: &str,
+        interview_ref: &str,
+    ) -> DomainResult<Vec<InterviewEvent>> {
+        let interview = self.get_interview(project_ref, interview_ref)?;
+        let mut events = self
+            .interview_events
+            .list(&interview.project_id, &interview.id)?;
+        events.sort_by_key(|event| event.seq);
+        Ok(events)
     }
 
     pub fn interview_statuses(&self) -> &'static [InterviewStatus] {
         &InterviewStatus::ALL
+    }
+
+    fn record_interview_event(
+        &self,
+        interview: &Interview,
+        action: InterviewAction,
+    ) -> DomainResult<()> {
+        let events = self
+            .interview_events
+            .list(&interview.project_id, &interview.id)?;
+        let seq = events.iter().map(|event| event.seq).max().unwrap_or(0) + 1;
+        let event = InterviewEvent::create(
+            self.ids.next(),
+            interview.project_id.clone(),
+            interview.id.clone(),
+            seq,
+            self.clock.now(),
+            vec![action],
+        )?;
+        self.interview_events.put(&event)
     }
 
     fn unique_interview_slug(

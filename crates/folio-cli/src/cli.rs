@@ -465,6 +465,10 @@ pub enum InterviewCommand {
         project: String,
         interview: String,
     },
+    History {
+        project: String,
+        interview: String,
+    },
 }
 
 #[allow(clippy::large_enum_variant)]

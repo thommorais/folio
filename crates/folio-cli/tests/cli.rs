@@ -337,6 +337,21 @@ fn runs_an_interview() {
     );
     let value: serde_json::Value = serde_json::from_str(&list).unwrap();
     assert_eq!(value.as_array().unwrap().len(), 1);
+
+    let history = run(
+        root,
+        &[
+            "interview",
+            "history",
+            "acme-web",
+            "storage-approach",
+            "--json",
+        ],
+    );
+    let value: serde_json::Value = serde_json::from_str(&history).unwrap();
+    assert_eq!(value.as_array().unwrap().len(), 4);
+    assert_eq!(value[0]["actions"][0]["action"], "create");
+    assert_eq!(value[3]["actions"][0]["action"], "complete");
 }
 
 #[test]

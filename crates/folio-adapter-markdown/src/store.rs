@@ -2,12 +2,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use folio_application::ports::{
-    DecisionStore, EntryStore, FeedbackStore, InterviewStore, KnowledgeStore, PlanStore,
-    ProjectStore, TicketStore, WorkspaceInfo, WorkspaceStore,
+    DecisionStore, EntryStore, FeedbackStore, InterviewEventStore, InterviewStore, KnowledgeStore,
+    PlanStore, ProjectStore, TicketStore, WorkspaceInfo, WorkspaceStore,
 };
 use folio_domain::{
-    Decision, DomainError, DomainResult, Entry, EntryKind, Feedback, Id, Interview, Knowledge,
-    Plan, Project, Slug, Ticket,
+    Decision, DomainError, DomainResult, Entry, EntryKind, Feedback, Id, Interview, InterviewEvent,
+    Knowledge, Plan, Project, Slug, Ticket,
 };
 use serde::{Deserialize, Serialize};
 use walkdir::WalkDir;
@@ -568,5 +568,33 @@ impl FeedbackStore for MarkdownStore {
             .filter(|(_, frontmatter, _)| frontmatter.kind == "feedback")
             .map(|(_, frontmatter, _)| frontmatter.into_feedback())
             .collect()
+    }
+}
+
+impl InterviewEventStore for MarkdownStore {
+    fn put(&self, event: &InterviewEvent) -> DomainResult<()> {
+        let project = self.project_dir_by_id(&event.project_id)?;
+        let path = self
+            .interviews_dir(&project)
+            .join(event.interview_id.to_string())
+            .join("events")
+            .join(format!("{:04}.md", event.seq));
+        self.write_frontmatter(&path, &Frontmatter::interview_event(event), "")
+    }
+
+    fn list(&self, project: &Id, interview: &Id) -> DomainResult<Vec<InterviewEvent>> {
+        let project = self.project_dir_by_id(project)?;
+        let directory = self
+            .interviews_dir(&project)
+            .join(interview.to_string())
+            .join("events");
+        let records = self.list_records(&directory)?;
+        let mut events = records
+            .into_iter()
+            .filter(|(_, frontmatter, _)| frontmatter.kind == "interview_event")
+            .map(|(_, frontmatter, _)| frontmatter.into_interview_event())
+            .collect::<DomainResult<Vec<_>>>()?;
+        events.sort_by_key(|event| event.seq);
+        Ok(events)
     }
 }

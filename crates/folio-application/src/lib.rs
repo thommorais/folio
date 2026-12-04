@@ -19,8 +19,8 @@ use std::sync::Arc;
 use folio_domain::{Entry, Id, Knowledge, Plan, Project, Ticket};
 
 use crate::ports::{
-    Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewStore, KnowledgeStore,
-    PlanStore, ProjectStore, TicketStore, WorkspaceStore,
+    Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore, InterviewStore,
+    KnowledgeStore, PlanStore, ProjectStore, TicketStore, WorkspaceStore,
 };
 
 pub use crate::input::{
@@ -38,6 +38,7 @@ pub struct Folio {
     entries: Arc<dyn EntryStore>,
     decisions: Arc<dyn DecisionStore>,
     interviews: Arc<dyn InterviewStore>,
+    interview_events: Arc<dyn InterviewEventStore>,
     feedback: Arc<dyn FeedbackStore>,
     knowledge: Arc<dyn KnowledgeStore>,
     workspace: Arc<dyn WorkspaceStore>,
@@ -54,6 +55,7 @@ impl Folio {
         entries: Arc<dyn EntryStore>,
         decisions: Arc<dyn DecisionStore>,
         interviews: Arc<dyn InterviewStore>,
+        interview_events: Arc<dyn InterviewEventStore>,
         feedback: Arc<dyn FeedbackStore>,
         knowledge: Arc<dyn KnowledgeStore>,
         workspace: Arc<dyn WorkspaceStore>,
@@ -67,6 +69,7 @@ impl Folio {
             entries,
             decisions,
             interviews,
+            interview_events,
             feedback,
             knowledge,
             workspace,

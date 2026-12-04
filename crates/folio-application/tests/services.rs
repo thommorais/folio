@@ -3,8 +3,8 @@ use std::sync::{Arc, Mutex};
 
 use chrono::{DateTime, TimeZone, Utc};
 use folio_application::ports::{
-    Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewStore, KnowledgeStore,
-    PlanStore, ProjectStore, TicketStore, WorkspaceInfo, WorkspaceStore,
+    Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore, InterviewStore,
+    KnowledgeStore, PlanStore, ProjectStore, TicketStore, WorkspaceInfo, WorkspaceStore,
 };
 use folio_application::{
     DecisionFilter, FeedbackFilter, Folio, InterviewFilter, NewAnswer, NewDecision, NewEntry,
@@ -14,8 +14,8 @@ use folio_application::{
 use folio_domain::{
     Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError, DomainResult, Entry,
     EntryKind, Feedback, FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id,
-    Interview, InterviewOption, InterviewStatus, Knowledge, Plan, PlanStatus, Priority, Project,
-    QuestionStatus, Size, Slug, Status, Ticket, TicketFilter,
+    Interview, InterviewEvent, InterviewOption, InterviewStatus, Knowledge, Plan, PlanStatus,
+    Priority, Project, QuestionStatus, Size, Slug, Status, Ticket, TicketFilter,
 };
 
 #[derive(Default)]
@@ -26,6 +26,7 @@ struct Memory {
     entries: Mutex<Vec<Entry>>,
     decisions: Mutex<Vec<Decision>>,
     interviews: Mutex<Vec<Interview>>,
+    interview_events: Mutex<Vec<InterviewEvent>>,
     feedback: Mutex<Vec<Feedback>>,
     knowledge: Mutex<Vec<Knowledge>>,
     workspace: Mutex<WorkspaceInfo>,
@@ -263,6 +264,29 @@ impl DecisionStore for Memory {
     }
 }
 
+impl InterviewEventStore for Memory {
+    fn put(&self, event: &InterviewEvent) -> DomainResult<()> {
+        let mut events = self.interview_events.lock().unwrap();
+        if let Some(existing) = events.iter_mut().find(|item| item.id == event.id) {
+            *existing = event.clone();
+        } else {
+            events.push(event.clone());
+        }
+        Ok(())
+    }
+
+    fn list(&self, project: &Id, interview: &Id) -> DomainResult<Vec<InterviewEvent>> {
+        Ok(self
+            .interview_events
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|event| &event.project_id == project && &event.interview_id == interview)
+            .cloned()
+            .collect())
+    }
+}
+
 impl FeedbackStore for Memory {
     fn put(&self, feedback: &Feedback) -> DomainResult<()> {
         let mut feedback_items = self.feedback.lock().unwrap();
@@ -405,6 +429,7 @@ fn folio() -> Folio {
     let entries: Arc<dyn EntryStore> = memory.clone();
     let decisions: Arc<dyn DecisionStore> = memory.clone();
     let interviews: Arc<dyn InterviewStore> = memory.clone();
+    let interview_events: Arc<dyn InterviewEventStore> = memory.clone();
     let feedback: Arc<dyn FeedbackStore> = memory.clone();
     let knowledge: Arc<dyn KnowledgeStore> = memory.clone();
     let workspace: Arc<dyn WorkspaceStore> = memory;
@@ -415,6 +440,7 @@ fn folio() -> Folio {
         entries,
         decisions,
         interviews,
+        interview_events,
         feedback,
         knowledge,
         workspace,
@@ -818,6 +844,15 @@ fn runs_an_interview() {
         )
         .unwrap();
     assert_eq!(listed.len(), 1);
+    let events = folio
+        .list_interview_events(project.slug.as_str(), interview.slug.as_str())
+        .unwrap();
+    assert_eq!(events.len(), 4);
+    assert_eq!(events[0].seq, 1);
+    assert_eq!(events[0].actions[0].action, "create");
+    assert_eq!(events[1].actions[0].action, "question");
+    assert_eq!(events[2].actions[0].answer_kind.as_deref(), Some("option"));
+    assert_eq!(events[3].actions[0].action, "complete");
 }
 
 #[test]

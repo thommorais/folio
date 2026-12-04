@@ -3,13 +3,14 @@ use std::collections::BTreeMap;
 use chrono::{DateTime, TimeZone, Utc};
 use folio_adapter_markdown::MarkdownStore;
 use folio_application::ports::{
-    DecisionStore, EntryStore, FeedbackStore, InterviewStore, KnowledgeStore, ProjectStore,
-    TicketStore, WorkspaceStore,
+    DecisionStore, EntryStore, FeedbackStore, InterviewEventStore, InterviewStore, KnowledgeStore,
+    ProjectStore, TicketStore, WorkspaceStore,
 };
 use folio_domain::{
     Decision, DecisionContent, DecisionOption, DecisionStatus, Entry, EntryKind, Feedback,
-    FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id, Interview, InterviewAnswer,
-    InterviewOption, InterviewStatus, Knowledge, Project, QuestionStatus, Slug, Ticket, Wayfinder,
+    FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id, Interview, InterviewAction,
+    InterviewAnswer, InterviewEvent, InterviewOption, InterviewStatus, Knowledge, Project,
+    QuestionStatus, Slug, Ticket, Wayfinder,
 };
 
 fn now() -> DateTime<Utc> {
@@ -342,4 +343,40 @@ fn roundtrips_feedback_to_markdown() {
         FeedbackStatus::Resolved
     );
     assert_eq!(FeedbackStore::list(&store, &project.id).unwrap().len(), 1);
+}
+
+#[test]
+fn roundtrips_interview_events_to_markdown() {
+    let directory = tempfile::tempdir().unwrap();
+    let store = MarkdownStore::new(directory.path());
+    store.init("test").unwrap();
+    let project = Project::create(
+        Id::new("p1"),
+        Slug::parse("acme-web").unwrap(),
+        "Acme Web",
+        "Client",
+        now(),
+    )
+    .unwrap();
+    ProjectStore::put(&store, &project).unwrap();
+    let event = InterviewEvent::create(
+        Id::new("e1"),
+        project.id.clone(),
+        Id::new("i1"),
+        1,
+        now(),
+        vec![InterviewAction::answer(
+            "q1",
+            "option",
+            Some("md".to_string()),
+            None,
+        )],
+    )
+    .unwrap();
+    InterviewEventStore::put(&store, &event).unwrap();
+    let loaded = InterviewEventStore::list(&store, &project.id, &Id::new("i1")).unwrap();
+    assert_eq!(loaded.len(), 1);
+    assert_eq!(loaded[0].seq, 1);
+    assert_eq!(loaded[0].actions[0].action, "answer");
+    assert_eq!(loaded[0].actions[0].option.as_deref(), Some("md"));
 }

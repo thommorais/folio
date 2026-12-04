@@ -4,14 +4,15 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use folio_application::Resume;
 use folio_application::ports::{SyncReport, SyncStatus, WorkspaceInfo};
 use folio_domain::{
-    Decision, Entry, Feedback, Interview, Knowledge, Plan, Project, SearchHit, Ticket,
+    Decision, Entry, Feedback, Interview, InterviewEvent, Knowledge, Plan, Project, SearchHit,
+    Ticket,
 };
 use serde::Serialize;
 
 use crate::present::{
-    DecisionView, EntryView, FeedbackView, InterviewView, KnowledgeView, MigrationView, PlanView,
-    ProjectSummaryView, ProjectView, ResumeView, SearchHitView, SyncReportView, SyncStatusView,
-    TicketView, WorkspaceStatusView, WorkspaceView,
+    DecisionView, EntryView, FeedbackView, InterviewEventView, InterviewView, KnowledgeView,
+    MigrationView, PlanView, ProjectSummaryView, ProjectView, ResumeView, SearchHitView,
+    SyncReportView, SyncStatusView, TicketView, WorkspaceStatusView, WorkspaceView,
 };
 
 static JSON: AtomicBool = AtomicBool::new(false);
@@ -448,7 +449,7 @@ pub fn migration(view: &MigrationView) {
         return;
     }
     println!(
-        "migrated {} projects, {} tickets, {} plans, {} entries, {} decisions, {} interviews, {} feedback, {} knowledge",
+        "migrated {} projects, {} tickets, {} plans, {} entries, {} decisions, {} interviews, {} feedback, {} events, {} knowledge",
         view.projects,
         view.tickets,
         view.plans,
@@ -456,6 +457,7 @@ pub fn migration(view: &MigrationView) {
         view.decisions,
         view.interviews,
         view.feedback,
+        view.interview_events,
         view.knowledge
     );
     if !view.skipped.is_empty() {
@@ -475,6 +477,7 @@ pub fn migration_view(snapshot: &folio_adapter_pocketbase::MigrationSnapshot) ->
         decisions: snapshot.decisions.len(),
         interviews: snapshot.interviews.len(),
         feedback: snapshot.feedback.len(),
+        interview_events: snapshot.interview_events.len(),
         knowledge: snapshot.knowledge.len(),
         skipped: snapshot.skipped.clone(),
     }
@@ -711,4 +714,35 @@ pub fn feedback_list(feedback: &[Feedback]) {
 
 fn first_line_text(text: &str) -> String {
     text.lines().next().unwrap_or_default().trim().to_string()
+}
+
+pub fn interview_events(events: &[InterviewEvent]) {
+    if is_json() {
+        let views: Vec<InterviewEventView> = events.iter().map(InterviewEventView::from).collect();
+        emit(&views);
+        return;
+    }
+    if events.is_empty() {
+        println!("no events");
+        return;
+    }
+    for event in events {
+        println!("{:04}  {}", event.seq, event.at.to_rfc3339());
+        for action in &event.actions {
+            match action.action.as_str() {
+                "answer" => println!(
+                    "  answer {}: {}{}",
+                    action.question_id.as_deref().unwrap_or(""),
+                    action.option.as_deref().unwrap_or(""),
+                    action.text.as_deref().unwrap_or("")
+                ),
+                "question" => println!(
+                    "  question {}: {}",
+                    action.question_id.as_deref().unwrap_or(""),
+                    action.title.as_deref().unwrap_or("")
+                ),
+                other => println!("  {other}"),
+            }
+        }
+    }
 }

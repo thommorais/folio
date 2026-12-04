@@ -4,10 +4,10 @@ use chrono::{DateTime, Utc};
 use folio_domain::{
     AnswerKind, Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError,
     DomainResult, Entry, EntryKind, Feedback, FeedbackAnchor, FeedbackCorrection, FeedbackKind,
-    FeedbackMessage, FeedbackStatus, Id, Interview, InterviewAnswer, InterviewMessage,
-    InterviewOption, InterviewQuestion, InterviewRecommendation, InterviewStatus, InterviewTerm,
-    Knowledge, Plan, PlanStatus, Priority, Project, QuestionStatus, Size, Slug, Status, Ticket,
-    Wayfinder,
+    FeedbackMessage, FeedbackStatus, Id, Interview, InterviewAction, InterviewAnswer,
+    InterviewEvent, InterviewMessage, InterviewOption, InterviewQuestion, InterviewRecommendation,
+    InterviewStatus, InterviewTerm, Knowledge, Plan, PlanStatus, Priority, Project, QuestionStatus,
+    Size, Slug, Status, Ticket, Wayfinder,
 };
 use serde::{Deserialize, Serialize};
 
@@ -90,6 +90,12 @@ pub struct Frontmatter {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub corrections: Vec<FeedbackCorrectionFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seq: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<DateTime<Utc>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub actions: Vec<InterviewActionFile>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plan: Option<String>,
@@ -167,6 +173,21 @@ fn one() -> u32 {
 
 fn open_question() -> String {
     "open".to_string()
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct InterviewActionFile {
+    pub action: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub question: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer_kind: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub option: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -307,6 +328,9 @@ impl Frontmatter {
             content: String::new(),
             messages: Vec::new(),
             corrections: Vec::new(),
+            seq: None,
+            at: None,
+            actions: Vec::new(),
             parent: None,
             plan: None,
             ticket: None,
@@ -694,6 +718,43 @@ impl Frontmatter {
             .collect();
         feedback.updated_at = self.updated_at;
         Ok(feedback)
+    }
+
+    pub fn interview_event(event: &InterviewEvent) -> Self {
+        Self {
+            schema: SCHEMA_VERSION,
+            id: event.id.to_string(),
+            kind: "interview_event".to_string(),
+            project: Some(event.project_id.to_string()),
+            interview: Some(event.interview_id.to_string()),
+            seq: Some(event.seq),
+            at: Some(event.at),
+            actions: event
+                .actions
+                .iter()
+                .map(InterviewActionFile::from)
+                .collect(),
+            created_at: event.created_at,
+            updated_at: event.updated_at,
+            ..Self::blank()
+        }
+    }
+
+    pub fn into_interview_event(self) -> DomainResult<InterviewEvent> {
+        let id = Id::parse(&self.id)?;
+        let project_id = required_id(self.project.as_deref(), "project")?;
+        let interview_id = required_id(self.interview.as_deref(), "interview")?;
+        let seq = self.seq.ok_or(DomainError::Required { field: "seq" })?;
+        let at = self.at.ok_or(DomainError::Required { field: "at" })?;
+        let actions = self
+            .actions
+            .into_iter()
+            .map(InterviewAction::from)
+            .collect::<Vec<_>>();
+        let mut event = InterviewEvent::create(id, project_id, interview_id, seq, at, actions)?;
+        event.created_at = self.created_at;
+        event.updated_at = self.updated_at;
+        Ok(event)
     }
 
     pub fn into_project(self) -> DomainResult<Project> {
@@ -1151,6 +1212,32 @@ impl From<FeedbackCorrectionFile> for FeedbackCorrection {
             content: correction.content,
             resolved: correction.resolved,
             created_at: correction.at,
+        }
+    }
+}
+
+impl From<&InterviewAction> for InterviewActionFile {
+    fn from(action: &InterviewAction) -> Self {
+        Self {
+            action: action.action.clone(),
+            question: action.question_id.clone(),
+            answer_kind: action.answer_kind.clone(),
+            option: action.option.clone(),
+            text: action.text.clone(),
+            title: action.title.clone(),
+        }
+    }
+}
+
+impl From<InterviewActionFile> for InterviewAction {
+    fn from(action: InterviewActionFile) -> Self {
+        Self {
+            action: action.action,
+            question_id: action.question,
+            answer_kind: action.answer_kind,
+            option: action.option,
+            text: action.text,
+            title: action.title,
         }
     }
 }

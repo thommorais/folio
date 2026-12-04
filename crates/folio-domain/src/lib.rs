@@ -4,6 +4,7 @@ pub mod error;
 pub mod feedback;
 pub mod id;
 pub mod interview;
+pub mod interview_event;
 pub mod knowledge;
 pub mod plan;
 pub mod project;
@@ -22,6 +23,7 @@ pub use interview::{
     AnswerKind, Interview, InterviewAnswer, InterviewMessage, InterviewOption, InterviewQuestion,
     InterviewRecommendation, InterviewStatus, InterviewTerm, QuestionStatus,
 };
+pub use interview_event::{InterviewAction, InterviewEvent};
 pub use knowledge::Knowledge;
 pub use plan::{Plan, PlanStatus};
 pub use project::Project;
