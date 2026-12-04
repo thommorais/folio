@@ -89,6 +89,17 @@ fn drives_a_workspace_from_the_cli() {
     assert!(resume.contains("OAuth callback rejects state"));
     assert!(resume.contains("handoff (succeeded)"));
     assert!(resume.contains("Provider quirks"));
+    let compact = run(
+        root,
+        &[
+            "resume",
+            "acme-web",
+            "oauth-callback-rejects-state",
+            "--compact",
+        ],
+    );
+    assert!(compact.starts_with("ticket:"));
+    assert!(compact.contains("## State"));
 
     let search = run(root, &["search", "replay", "--project", "acme-web"]);
     assert!(search.contains("provider-quirks"));
@@ -619,4 +630,83 @@ fn imports_a_claude_transcript() {
         ],
     );
     assert!(watched.contains("watched: imported 1 sessions"));
+}
+
+#[test]
+fn writes_a_note_with_provenance() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    run(root, &["project", "create", "Acme Web"]);
+    run(
+        root,
+        &["ticket", "create", "Callback work", "--project", "acme-web"],
+    );
+    let note = run(
+        root,
+        &[
+            "note",
+            "Callback validates state.",
+            "--project",
+            "acme-web",
+            "--ticket",
+            "callback-work",
+            "--json",
+        ],
+    );
+    let value: serde_json::Value = serde_json::from_str(&note).unwrap();
+    assert_eq!(value["kind"], "log");
+    assert_eq!(value["meta"]["source"], "cli");
+    assert!(!value["meta"]["agent"].as_str().unwrap().is_empty());
+
+    let page = run(
+        root,
+        &[
+            "note",
+            "Provider quirks.",
+            "--project",
+            "acme-web",
+            "--title",
+            "Provider quirks",
+            "--json",
+        ],
+    );
+    let value: serde_json::Value = serde_json::from_str(&page).unwrap();
+    assert_eq!(value["kind"], "doc");
+
+    let journal = run(root, &["note", "Today.", "--project", "acme-web", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&journal).unwrap();
+    assert_eq!(value["kind"], "journal");
+}
+
+#[test]
+fn installs_an_agent_block() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .args(["--agent", "both"])
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    for file in ["CLAUDE.md", "AGENTS.md"] {
+        let text = std::fs::read_to_string(root.join(file)).unwrap();
+        assert!(text.contains("folio:start"));
+        assert!(text.contains("folio skills"));
+    }
+    let again = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .args(["--agent", "both"])
+        .output()
+        .unwrap();
+    assert!(again.status.success());
+    let text = std::fs::read_to_string(root.join("AGENTS.md")).unwrap();
+    assert_eq!(text.matches("folio:start").count(), 1);
 }

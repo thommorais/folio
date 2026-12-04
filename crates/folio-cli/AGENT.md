@@ -3,15 +3,35 @@
 folio stores a project workspace as Markdown in a directory. The CLI is the
 only interface. Every data command accepts `--json` for machine-readable output.
 
+## First run
+
+```
+folio init --agent claude     # writes a CLAUDE.md block
+folio init --agent codex      # writes an AGENTS.md block
+folio init --agent both
+```
+
 ## Find the workspace
 
 Use `--root PATH`, set `FOLIO_ROOT`, or run from inside a workspace. The CLI
 walks up to the nearest `folio.toml`.
 
+## One write verb
+
+```
+folio note "Callback validates state." --project PROJECT --ticket TICKET
+folio note "Provider quirks." --project PROJECT --title "Provider quirks"
+folio note "Today." --project PROJECT
+```
+
+`note` infers the record kind: a ticket/plan note is a log, a title makes a
+doc, and no target makes a journal. Pass `--kind` to override.
+
 ## Read before you work
 
 ```
 folio resume PROJECT TICKET
+folio resume PROJECT TICKET --compact
 ```
 
 This prints the ticket, the latest handoff, accepted decisions, open children,

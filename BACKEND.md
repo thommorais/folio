@@ -53,13 +53,17 @@ titles and made unique within their scope.
 ## Commands
 
 ```
-folio init [--name NAME] [--path PATH]
+folio init [--name NAME] [--path PATH] [--agent claude|codex|both]
 folio status
 
 folio project create NAME [--description TEXT]
 folio project list
 folio project show PROJECT
 folio project rename PROJECT NAME
+
+folio note BODY|- --project PROJECT [--ticket TICKET] [--plan PLAN]
+                  [--kind auto|log|journal|doc|handoff|resolution]
+                  [--title TITLE] [--tags a,b] [--outcome succeeded|failed]
 
 folio ticket create TITLE --project PROJECT [--body TEXT] [--priority low|medium|high]
                      [--size 1|2|3|5|8] [--parent TICKET] [--plan PLAN]
@@ -97,7 +101,7 @@ folio handoff write BODY|- --project PROJECT --ticket TICKET
                   --outcome succeeded|failed [--tags a,b]
 folio handoff list --project PROJECT --ticket TICKET
 
-folio resume PROJECT TICKET
+folio resume PROJECT TICKET [--compact]
 folio search QUERY [--project PROJECT]
 
 folio knowledge create TITLE [--body TEXT|-] [--tags a,b]

@@ -439,6 +439,51 @@ fn parse_file(
                 block_index += 1;
             }
         }
+        if let Some(Value::String(text)) = content.clone()
+            && !text.trim().is_empty()
+        {
+            if line_type == "user" {
+                builder.close_turn(at, format!("{uuid}#turn-end"), &raw_hash)?;
+                builder.event(
+                    SessionEventKind::TurnStart,
+                    SessionActor::User,
+                    at,
+                    serde_json::json!({
+                        "prompt": truncate(&text, 20_000),
+                        "prompt_chars": text.chars().count(),
+                    }),
+                    format!("{uuid}#turn-start"),
+                    0,
+                    parent_uuid.clone(),
+                    sidechain,
+                    line_type,
+                    &raw_hash,
+                )?;
+                builder.turn_open = true;
+                if builder.title.is_empty() {
+                    builder.title = first_line(&text);
+                }
+            }
+            builder.event(
+                SessionEventKind::Message,
+                if line_type == "user" {
+                    SessionActor::User
+                } else {
+                    SessionActor::Agent
+                },
+                at,
+                serde_json::json!({
+                    "role": if line_type == "user" { "user" } else { "assistant" },
+                    "text": truncate(&text, 20_000),
+                }),
+                format!("{uuid}#0"),
+                0,
+                parent_uuid.clone(),
+                sidechain,
+                line_type,
+                &raw_hash,
+            )?;
+        }
         if let Some(result) = value.get("toolUseResult") {
             builder.event(
                 SessionEventKind::ToolResult,

@@ -20,6 +20,8 @@ pub enum Command {
         name: Option<String>,
         #[arg(long)]
         path: Option<PathBuf>,
+        #[arg(long)]
+        agent: Option<String>,
     },
     Status,
     Project {
@@ -53,6 +55,8 @@ pub enum Command {
     Resume {
         project: String,
         ticket: String,
+        #[arg(long)]
+        compact: bool,
     },
     Search {
         query: String,
@@ -86,6 +90,23 @@ pub enum Command {
     Feedback {
         #[command(subcommand)]
         command: FeedbackCommand,
+    },
+    Note {
+        body: String,
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        ticket: Option<String>,
+        #[arg(long)]
+        plan: Option<String>,
+        #[arg(long)]
+        kind: Option<String>,
+        #[arg(long)]
+        title: Option<String>,
+        #[arg(long, value_delimiter = ',')]
+        tags: Vec<String>,
+        #[arg(long)]
+        outcome: Option<String>,
     },
     Capture {
         #[command(subcommand)]
