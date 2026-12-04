@@ -17,8 +17,9 @@ human and by the next agent — whichever agent that is.
 
 The backend is now a Rust CLI over local Markdown files. There is no PocketBase,
 no HTTP API, no account, no web UI and no server. Git is the sync and sharing
-mechanism. That makes the product simpler and more portable, and it makes the
-remaining gaps sharper: capture, onboarding, provenance and evidence.
+mechanism. Capture, agent onboarding, `note` and provenance now exist in a
+first form; the remaining gaps are hooks, MCP, evidence and cross-machine
+coordination.
 
 Two sentences still decide the roadmap:
 
@@ -91,11 +92,11 @@ These are product-design gaps, not bugs. Each one caps adoption.
 
 | # | Issue | Symptom | Evidence in the Rust backend | Cost |
 | --- | --- | --- | --- | --- |
-| 1 | **Pull, not push** | Nothing reaches the agent unless it remembers to ask | `folio skills` exists, but no session-start hook or automatic context | The dataset goes stale silently |
+| 1 | **Pull, not push** | Nothing reaches the agent unless it remembers to ask | `folio skills` and `capture import/watch` exist, but no session-start hook or automatic context | The dataset goes stale silently |
 | 2 | **Session-end friction** | Handoffs get skipped exactly when context is thinnest | `folio handoff write` requires prose; no draft-first path | The highest-value record is the one least likely to exist |
-| 3 | **Setup cost and reach** | Few finish wiring the agent | Workspace `folio init` exists; no `--agent`, no AGENTS.md block, no MCP | Adoption ceiling before value is reached |
-| 4 | **Concept sprawl** | Agents pick the wrong record kind | Separate `doc`, `journal`, `log`, `handoff` commands; no `note` | Noisy data and a confusing UI |
-| 5 | **No provenance** | "What did the agent do?" cannot be answered | `Entry.meta` exists and is stored, but the CLI does not stamp source/agent/session; no ticket events | The audit trail is weaker than it looks |
+| 3 | **Setup cost and reach** | Few finish wiring the agent | `folio init --agent` writes a CLAUDE.md/AGENTS.md block; no MCP yet | Adoption ceiling before value is reached |
+| 4 | **Concept sprawl** | Agents pick the wrong record kind | `folio note` infers log/doc/journal and stamps provenance; the explicit commands remain | Noisy data and a confusing UI |
+| 5 | **No provenance** | "What did the agent do?" cannot be answered | `note` and the entry commands stamp `source`, `agent`, `session` and `cwd` in `Entry.meta`; no ticket events yet | The audit trail is weaker than it looks |
 | 6 | **No evidence it works** | Adoption rests on belief | No instrumentation, no benchmark, no published numbers | No reason to switch, no way to improve |
 
 A seventh, smaller issue: **no coordination between agents**. The local
@@ -236,6 +237,9 @@ store raw transcripts outside local capture archives.
 workspace, teach the agent the commands, maybe install a plugin. A Codex user has
 no documented path.
 
+**Status.** `folio init --agent claude|codex|both` is implemented and writes an
+idempotent agent block. The MCP server is still a proposal.
+
 **Proposal.** One idempotent command that wires the agent environment, and a
 local stdio MCP server as the vendor-neutral interface.
 
@@ -314,6 +318,8 @@ share one code path.
 **The issue.** An agent writing a note must choose among `doc`, `journal`, `log`,
 `handoff` and `resolution` commands. It will choose wrong, and the dataset gets
 noisy.
+
+**Status.** `folio note` is implemented with inference and provenance.
 
 **Proposal.** One write verb for agents, inference for the kind, typed records
 underneath.

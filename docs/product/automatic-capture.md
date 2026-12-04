@@ -4,6 +4,12 @@
 
 Status: proposal · Depends on: [agent-value-and-solutions](agent-value-and-solutions.md) · Related: [UI redesign brief](../ui/redesign-brief.md)
 
+**Implementation status (2026-12-04).** The Rust CLI now has
+`folio capture import`, `capture watch`, `capture status`, `session list`,
+`session show` and `session attach`. Claude transcripts are stored as session
+Markdown plus NDJSON events, with a local gzip raw archive. Not implemented yet:
+blobs, turn snapshots, hooks, Codex, and `session summarize`.
+
 ---
 
 ## 1. Goal
@@ -344,7 +350,7 @@ folio session summarize SESSION [--handoff]
 - `import` scans `~/.claude/projects` by default or a given path/file. It prints
   the directories it will read once and stores consent in `.folio/capture.toml`.
   Import is idempotent.
-- `watch` polls for new files and tails them. Polling is acceptable; a
+- `watch` polls for changed files and re-imports them. Polling is acceptable; a
   filesystem watcher is optional.
 - `session attach` links a session to a ticket.
 - `session summarize` writes a log or draft handoff through the existing entry
