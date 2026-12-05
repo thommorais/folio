@@ -8,6 +8,15 @@ Assessed on 2026-11-12 at commit `f3cf205346e0d10cc258d13549d19ddc25e9b753`.
 This report is for maintainers deciding what to implement next.
 The proposed review workflow is in [review-protocol-design.md](review-protocol-design.md).
 
+**Current architecture note (2026-12-05).** The measurements below were taken
+from the Go `folio-verify` at commit `f3cf205`. The new folio backend is Rust
+over local Markdown with a Tauri 2 shell. `folio-verify` remains a separate Go
+tool and writes its report through `folio worklog write`. The Rust CLI stores
+the report body as a log entry, but it does not normalize diagnostics or enforce
+a report budget. These findings still apply to the Go tool; re-measure before
+claiming the new path fixes them. There is no PocketBase, HTTP API, hosted
+service or MCP in this version.
+
 ## Verdict against the goals
 
 | Goal | Verdict | Evidence |

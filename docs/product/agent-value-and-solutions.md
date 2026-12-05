@@ -18,8 +18,9 @@ human and by the next agent — whichever agent that is.
 The backend is now a Rust CLI over local Markdown files. There is no PocketBase,
 no HTTP API, no account, no web UI and no server. Git is the sync and sharing
 mechanism. Capture, agent onboarding, `note` and provenance now exist in a
-first form; the remaining gaps are hooks, evidence and cross-machine
-coordination.
+first form. Hooks, ticket history, local claims, verify worklogs and review
+finding import also exist. The remaining gaps are cross-machine coordination,
+the review controller and the desktop surface.
 
 Two sentences still decide the roadmap:
 
@@ -537,11 +538,12 @@ Ship in this order. Each phase is usable on its own; phase 1 is the gate.
 | **1. Close the loop** | `session start/end`, `hook *`, draft-first `stop`, Claude plugin hooks | Removes "remember to use it" | M |
 | **2. Reach** | `init --agent`, `AGENTS.md` + Codex, `skills` | Turns install into a command; agent-agnostic | M |
 | **3. Simplify** | `note` with inference, `resume --compact` budget | Fewer wrong writes; agent-friendly context | S–M |
-| **4. Trust** | Ticket events, claims, optimistic concurrency, verify/review evidence, completion gate | Multi-agent safety and audit trail | L |
-| **5. Surface** | Optional Tauri/Solid reader | Only worth it once the data is worth reading | L |
+| **4. Trust** | Ticket events, claims, optimistic concurrency, verify/review evidence import, completion gate | Multi-agent safety and audit trail | L |
+| **5. Surface** | Tauri 2 read-only shell; full reader pending | Only worth it once the data is worth reading | L |
 
-Do **not** start phase 5 before phase 1 has been used for two weeks. A beautiful
-UI over a stale dataset teaches the wrong lesson.
+The Tauri shell is a scaffold, not a phase 5 completion. Do **not** build the
+full reader before phase 1 has been used for two weeks. A beautiful UI over a
+stale dataset teaches the wrong lesson.
 
 ---
 

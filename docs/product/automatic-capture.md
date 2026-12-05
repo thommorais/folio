@@ -479,8 +479,10 @@ home directory broadly.
 ## 12. Terminal replay and future UI
 
 R1 has no web UI. `folio session show` prints a bounded timeline and change
-summary. The data model supports a later Tauri/Solid reader, but the UI is
-explicitly out of scope for this backend.
+summary. A Tauri 2 desktop shell exists at `apps/desktop-tauri`, but it is a
+read-only project and ticket scaffold. Session replay is not wired to it yet.
+The data model supports that reader; the full session UI remains out of scope
+for this backend.
 
 If a UI is added later:
 
@@ -569,8 +571,9 @@ Assumes one focused engineer.
 2. **R2:** Claude Code hooks, draft handoff at session end, `folio resume`
    integration, `capture prune` policy.
 3. **R3:** Codex adapter, terminal replay polish, verify/review evidence links.
-4. **R4:** optional Tauri/Solid reader over the same local files. No server and
-   no share links.
+4. **R4:** optional Tauri 2 reader over the same local files. The shell is
+   scaffolded and read-only; the session reader is pending. No server and no
+   share links.
 
 The value is not the transcript itself. It is the structured record that lets
 the next person or agent answer: what changed, what was decided, what was
