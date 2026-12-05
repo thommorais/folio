@@ -1,0 +1,13 @@
+{
+	"name": "@thom/folio-adapter-pocketbase",
+	"version": "0.0.0",
+	"private": true,
+	"scripts": {
+		"build": "cargo build -p folio-adapter-pocketbase",
+		"typecheck": "cargo check -p folio-adapter-pocketbase",
+		"test": "cargo test -p folio-adapter-pocketbase",
+		"lint": "cargo clippy -p folio-adapter-pocketbase --all-targets -- -D warnings",
+		"format": "cargo fmt -p folio-adapter-pocketbase",
+		"clean": "cargo clean -p folio-adapter-pocketbase"
+	}
+}

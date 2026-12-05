@@ -1,0 +1,13 @@
+{
+	"name": "@thom/folio-adapter-claude",
+	"version": "0.0.0",
+	"private": true,
+	"scripts": {
+		"build": "cargo build -p folio-adapter-claude",
+		"typecheck": "cargo check -p folio-adapter-claude",
+		"test": "cargo test -p folio-adapter-claude",
+		"lint": "cargo clippy -p folio-adapter-claude --all-targets -- -D warnings",
+		"format": "cargo fmt -p folio-adapter-claude",
+		"clean": "cargo clean -p folio-adapter-claude"
+	}
+}

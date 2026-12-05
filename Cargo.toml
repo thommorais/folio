@@ -1,14 +1,14 @@
 [workspace]
 resolver = "2"
 members = [
-  "crates/folio-domain",
-  "crates/folio-application",
-  "crates/folio-adapter-claude",
-  "crates/folio-adapter-git",
-  "crates/folio-adapter-pocketbase",
-  "crates/folio-adapter-markdown",
-  "apps/desktop-tauri/src-tauri",
-  "crates/folio-cli",
+  "apps/cli",
+  "apps/desktop/src-tauri",
+  "packages/folio-domain",
+  "packages/folio-application",
+  "packages/folio-adapter-claude",
+  "packages/folio-adapter-git",
+  "packages/folio-adapter-markdown",
+  "packages/folio-adapter-pocketbase",
 ]
 
 [workspace.package]

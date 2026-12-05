@@ -483,7 +483,7 @@ home directory broadly.
 ## 12. Terminal replay and future UI
 
 R1 has no web UI. `folio session show` prints a bounded timeline and change
-summary. A Tauri 2 desktop shell exists at `apps/desktop-tauri`, but it is a
+summary. A Tauri 2 desktop shell exists at `apps/desktop`, but it is a
 read-only project and ticket scaffold. Session replay is not wired to it yet.
 The data model supports that reader; the full session UI remains out of scope
 for this backend.

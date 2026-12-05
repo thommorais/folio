@@ -1,0 +1,13 @@
+{
+	"name": "@thom/folio-application",
+	"version": "0.0.0",
+	"private": true,
+	"scripts": {
+		"build": "cargo build -p folio-application",
+		"typecheck": "cargo check -p folio-application",
+		"test": "cargo test -p folio-application",
+		"lint": "cargo clippy -p folio-application --all-targets -- -D warnings",
+		"format": "cargo fmt -p folio-application",
+		"clean": "cargo clean -p folio-application"
+	}
+}

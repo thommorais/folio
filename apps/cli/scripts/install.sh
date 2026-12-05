@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Builds the folio CLI and installs it on PATH, then signs in if no token is
-# cached yet. Defaults to ~/.local/bin so no sudo is needed; set PREFIX to
-# override (e.g. PREFIX=/usr/local/bin, which may require sudo).
+# Builds the folio CLI from the Rust workspace and installs it on PATH.
+# Defaults to ~/.local/bin so no sudo is needed; set PREFIX to override
+# (e.g. PREFIX=/usr/local/bin, which may require sudo).
 
 CLI_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT_DIR="$(cd "$CLI_DIR/../.." && pwd)"
 PREFIX="${PREFIX:-$HOME/.local/bin}"
 BINARY="folio"
 
@@ -16,7 +17,7 @@ else
 fi
 
 echo "Building $BINARY..."
-(cd "$CLI_DIR" && go build -ldflags="-s -w" -o "$CLI_DIR/bin/$BINARY" ./cmd/folio)
+cargo build --release --manifest-path "$ROOT_DIR/Cargo.toml" -p folio-cli
 
 mkdir -p "$PREFIX"
 if [[ ! -w $PREFIX ]]; then
@@ -24,7 +25,7 @@ if [[ ! -w $PREFIX ]]; then
 	exit 1
 fi
 
-install -m 0755 "$CLI_DIR/bin/$BINARY" "$PREFIX/$BINARY"
+install -m 0755 "$ROOT_DIR/target/release/$BINARY" "$PREFIX/$BINARY"
 echo -e "${GREEN}✓${NC} installed $PREFIX/$BINARY"
 
 if ! printf '%s' ":$PATH:" | grep -q ":$PREFIX:"; then
@@ -32,23 +33,4 @@ if ! printf '%s' ":$PATH:" | grep -q ":$PREFIX:"; then
 	echo "  export PATH=\"$PREFIX:\$PATH\""
 fi
 
-CREDENTIALS="$("$PREFIX/$BINARY" config path)"
-if [[ -n ${FOLIO_TOKEN:-} ]]; then
-	echo "FOLIO_TOKEN is set; skipping login."
-	exit 0
-fi
-if [[ -f $CREDENTIALS ]]; then
-	echo "Already signed in. Run '$BINARY login' to switch accounts."
-	exit 0
-fi
-
-# A non-interactive install (CI, a pipe) cannot answer a prompt; leave the
-# binary in place and let the operator log in later.
-if [[ ! -t 0 ]]; then
-	echo "Not a terminal; run '$BINARY login' when you are ready."
-	exit 0
-fi
-
-echo
-echo "Sign in to folio:"
-"$PREFIX/$BINARY" login
+echo "Next: run 'folio init --agent claude' (or codex) inside a repository."

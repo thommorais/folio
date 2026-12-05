@@ -3,12 +3,13 @@
 	"version": "0.0.0",
 	"private": true,
 	"scripts": {
-		"dev": "./scripts/dev.sh",
-		"install:cli": "./scripts/install.sh",
-		"build": "make build",
-		"test": "make test",
-		"lint": "make check",
-		"format": "make format",
-		"clean": "make clean"
+		"build": "cargo build -p folio-cli --release",
+		"dev": "cargo run -p folio-cli --",
+		"typecheck": "cargo check -p folio-cli",
+		"test": "cargo test -p folio-cli",
+		"lint": "cargo clippy -p folio-cli --all-targets -- -D warnings",
+		"format": "cargo fmt -p folio-cli",
+		"clean": "cargo clean -p folio-cli",
+		"install:cli": "./scripts/install.sh"
 	}
 }

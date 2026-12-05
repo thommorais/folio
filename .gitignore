@@ -36,51 +36,27 @@ yarn-error.log*
 .DS_Store
 *.pem
 
-apps/base/pb_data/
-
 .env*.local
 
 CLAUDE.md
 
-apps/base/.gocache/
-
-.gocache/
-
-
-
+# nx
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
 
-# compiled Go binaries
-apps/base/base
-apps/base/pb_data/
-
-# CLI build output
-apps/cli/bin/
-apps/verify/bin/
-apps/review/bin/
-
-# intlayer generated cache
-apps/web/.intlayer/cache/
-
 .playwright-mcp/
-apps/web/.tanstack/
 apps/desktop/.tanstack/
-
-# desktop build output
-apps/desktop/bin/
-apps/desktop/tmp/
 
 # git worktrees
 .worktrees/
 
 .pnpm-store/
 
-# rust backend build output
+# rust build output
 /target
 /.toolchain
 /.tmp-smoke
 /.tmp-migrate
 /.tmp-capture
-apps/desktop-tauri/src-tauri/gen/
+apps/desktop/src-tauri/gen/
