@@ -38,6 +38,7 @@ projects/<project>/interviews/<id>/events/<seq>.md
 projects/<project>/feedback/<id>.md
 projects/<project>/sessions/<source-id>.md
 projects/<project>/sessions/<source-id>/events.ndjson
+projects/<project>/sessions/<source-id>/blobs/<sha256>
 projects/<project>/entries/docs/<slug>.md
 projects/<project>/entries/journal/<slug>.md
 projects/<project>/entries/logs/<id>.md

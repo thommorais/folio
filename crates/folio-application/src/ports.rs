@@ -75,6 +75,10 @@ pub trait SessionStore: Send + Sync {
     fn list(&self, project: &Id) -> DomainResult<Vec<Session>>;
 }
 
+pub trait SessionBlobStore: Send + Sync {
+    fn put_blob(&self, session: &Session, blob_id: &str, bytes: &[u8]) -> DomainResult<()>;
+}
+
 pub trait SessionEventStore: Send + Sync {
     fn replace(&self, session: &Session, events: &[SessionEvent]) -> DomainResult<()>;
     fn append(&self, session: &Session, events: &[SessionEvent]) -> DomainResult<()>;

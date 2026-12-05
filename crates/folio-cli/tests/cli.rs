@@ -570,7 +570,10 @@ fn imports_a_claude_transcript() {
             "cwd": cwd,
             "gitBranch": "feat/callback-work",
             "version": "2.1.326",
-            "message": {"role": "assistant", "content": [{"type": "text", "text": "Done"}]}
+            "message": {"role": "assistant", "content": [
+                {"type": "text", "text": "Done"},
+                {"type": "tool_use", "id": "toolu_1", "name": "Write", "input": {"file_path": "/tmp/acme/callback.rs", "content": "fn callback() {}"}}
+            ]}
         }),
         serde_json::json!({"type": "ai-title", "aiTitle": "Callback work"}),
     ];
@@ -612,6 +615,8 @@ fn imports_a_claude_transcript() {
     let value: serde_json::Value = serde_json::from_str(&show).unwrap();
     assert!(value["events"].as_array().unwrap().len() >= 3);
     assert!(root.join(".folio/capture/raw/abc.jsonl.gz").exists());
+    let blobs = root.join("projects/acme-web/sessions/abc/blobs");
+    assert_eq!(std::fs::read_dir(blobs).unwrap().count(), 1);
 
     run(
         root,

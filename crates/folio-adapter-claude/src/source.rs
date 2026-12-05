@@ -22,6 +22,13 @@ pub struct ParseOptions {
 }
 
 #[derive(Clone, Debug)]
+pub struct ParsedBlob {
+    pub id: String,
+    pub bytes: Vec<u8>,
+    pub content_type: String,
+}
+
+#[derive(Clone, Debug)]
 pub struct ParsedSession {
     pub source_session_id: String,
     pub agent: &'static str,
@@ -34,6 +41,7 @@ pub struct ParsedSession {
     pub ended_at: Option<DateTime<Utc>>,
     pub status: SessionStatus,
     pub events: Vec<SessionEvent>,
+    pub blobs: Vec<ParsedBlob>,
     pub meta: BTreeMap<String, String>,
     pub raw: Vec<u8>,
 }
@@ -106,6 +114,7 @@ struct Builder {
     turn_open: bool,
     start_emitted: bool,
     current_at: Option<DateTime<Utc>>,
+    blobs: Vec<ParsedBlob>,
 }
 
 impl Builder {
@@ -124,6 +133,7 @@ impl Builder {
             turn_open: false,
             start_emitted: false,
             current_at: None,
+            blobs: Vec::new(),
         }
     }
 
@@ -386,7 +396,10 @@ fn parse_file(
                             line_type,
                             &raw_hash,
                         )?;
-                        if let Some(change) = file_change(name, &input) {
+                        if let Some((change, blob)) = file_change(name, &input) {
+                            if let Some(blob) = blob {
+                                builder.blobs.push(blob);
+                            }
                             builder.event(
                                 SessionEventKind::FileChange,
                                 SessionActor::Tool,
@@ -553,39 +566,76 @@ fn parse_file(
         ended_at,
         status: SessionStatus::Ended,
         events: builder.events,
+        blobs: builder.blobs,
         meta,
         raw,
     })
 }
 
-fn file_change(name: &str, input: &Value) -> Option<Value> {
+fn file_change(name: &str, input: &Value) -> Option<(Value, Option<ParsedBlob>)> {
     let path = input.get("file_path").and_then(Value::as_str)?;
     if is_secret_path(path) {
-        return Some(serde_json::json!({
-            "path": path,
-            "op": "write",
-            "redacted": true,
-        }));
+        return Some((
+            serde_json::json!({
+                "path": path,
+                "op": "write",
+                "redacted": true,
+            }),
+            None,
+        ));
     }
     match name {
-        "Write" => Some(serde_json::json!({
-            "path": path,
-            "op": "write",
-            "after": truncate(input.get("content").and_then(Value::as_str).unwrap_or(""), 16_000),
-        })),
-        "Edit" | "NotebookEdit" => Some(serde_json::json!({
-            "path": path,
-            "op": "edit",
-            "patch": truncate(
-                &format!(
-                    "{}\n---\n{}",
-                    input.get("old_string").and_then(Value::as_str).unwrap_or(""),
-                    input.get("new_string").and_then(Value::as_str).unwrap_or("")
+        "Write" => {
+            let content = input.get("content").and_then(Value::as_str).unwrap_or("");
+            if content.len() > 2 * 1024 * 1024 {
+                Some((
+                    serde_json::json!({
+                        "path": path,
+                        "op": "write",
+                        "truncated": true,
+                        "size": content.len(),
+                    }),
+                    None,
+                ))
+            } else {
+                let blob = ParsedBlob::new(content.as_bytes(), "text/plain");
+                Some((
+                    serde_json::json!({
+                        "path": path,
+                        "op": "write",
+                        "after_blob": blob.id,
+                        "size": content.len(),
+                    }),
+                    Some(blob),
+                ))
+            }
+        }
+        "Edit" | "NotebookEdit" => Some((
+            serde_json::json!({
+                "path": path,
+                "op": "edit",
+                "patch": truncate(
+                    &format!(
+                        "{}\n---\n{}",
+                        input.get("old_string").and_then(Value::as_str).unwrap_or(""),
+                        input.get("new_string").and_then(Value::as_str).unwrap_or("")
+                    ),
+                    16_000,
                 ),
-                16_000,
-            ),
-        })),
+            }),
+            None,
+        )),
         _ => None,
+    }
+}
+
+impl ParsedBlob {
+    fn new(bytes: &[u8], content_type: &str) -> Self {
+        Self {
+            id: format!("sha256:{}", hex::encode(Sha256::digest(bytes))),
+            bytes: bytes.to_vec(),
+            content_type: content_type.to_string(),
+        }
     }
 }
 

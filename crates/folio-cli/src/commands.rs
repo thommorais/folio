@@ -13,7 +13,8 @@ use folio_adapter_markdown::MarkdownStore;
 use folio_adapter_pocketbase::PocketBaseReader;
 use folio_application::ports::{
     DecisionStore, EntryStore, FeedbackStore, InterviewStore, KnowledgeStore, PlanStore,
-    ProjectStore, SessionEventStore, SessionStore, SyncPort, TicketStore, WorkspaceStore,
+    ProjectStore, SessionBlobStore, SessionEventStore, SessionStore, SyncPort, TicketStore,
+    WorkspaceStore,
 };
 use folio_application::{
     DecisionFilter, FeedbackFilter, InterviewFilter, NewAnswer, NewDecision, NewEntry, NewFeedback,
@@ -1234,7 +1235,7 @@ fn capture_watch(
     loop {
         let references = discover_sessions(path.clone())?;
         let mut changed = Vec::new();
-        for reference in references {
+        for reference in &references {
             let metadata = fs::metadata(&reference.path)?;
             let modified = metadata
                 .modified()
@@ -1244,7 +1245,7 @@ fn capture_watch(
                 .unwrap_or(0);
             let signature = (metadata.len(), modified);
             if seen.get(&reference.path).copied() != Some(signature) {
-                changed.push((reference, signature));
+                changed.push((reference.clone(), signature));
             }
         }
         if !changed.is_empty() {
@@ -1271,10 +1272,42 @@ fn capture_watch(
                 Err(error) => eprintln!("capture watch: {error}"),
             }
         }
+        reconcile_live_sessions(&store, &project, &references)?;
         if once {
             break;
         }
         std::thread::sleep(std::time::Duration::from_secs(interval));
+    }
+    Ok(())
+}
+
+fn reconcile_live_sessions(
+    store: &MarkdownStore,
+    project: &folio_domain::Project,
+    references: &[ClaudeSessionRef],
+) -> anyhow::Result<()> {
+    let sessions = SessionStore::list(store, &project.id)?;
+    for mut session in sessions {
+        if session.status != SessionStatus::Live {
+            continue;
+        }
+        let reference = references
+            .iter()
+            .find(|reference| reference.source_session_id == session.source_session_id);
+        let live = reference
+            .and_then(|reference| fs::metadata(&reference.path).ok())
+            .and_then(|metadata| metadata.modified().ok())
+            .and_then(|modified| modified.elapsed().ok())
+            .map(|elapsed| elapsed.as_secs() < 60)
+            .unwrap_or(false);
+        if !live {
+            let ended = SessionEventStore::list(store, &session)?
+                .last()
+                .map(|event| event.at)
+                .unwrap_or_else(chrono::Utc::now);
+            session.finish(SessionStatus::Ended, ended);
+            SessionStore::put(store, &session)?;
+        }
     }
     Ok(())
 }
@@ -1403,6 +1436,9 @@ fn import_reference(
     );
     if !dry_run {
         SessionStore::put(store, &session)?;
+        for blob in &parsed.blobs {
+            SessionBlobStore::put_blob(store, &session, &blob.id, &blob.bytes)?;
+        }
         SessionEventStore::replace(store, &session, &parsed.events)?;
         if !snapshots.is_empty() {
             SessionEventStore::append(store, &session, &snapshots)?;

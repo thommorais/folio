@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 
 use folio_application::ports::{
     DecisionStore, EntryStore, FeedbackStore, InterviewEventStore, InterviewStore, KnowledgeStore,
-    PlanStore, ProjectStore, SessionEventStore, SessionStore, TicketStore, WorkspaceInfo,
-    WorkspaceStore,
+    PlanStore, ProjectStore, SessionBlobStore, SessionEventStore, SessionStore, TicketStore,
+    WorkspaceInfo, WorkspaceStore,
 };
 use folio_domain::{
     Decision, DomainError, DomainResult, Entry, EntryKind, Feedback, Id, Interview, InterviewEvent,
@@ -662,6 +662,22 @@ impl SessionStore for MarkdownStore {
             .collect::<DomainResult<Vec<_>>>()?;
         sessions.sort_by_key(|session| std::cmp::Reverse(session.started_at));
         Ok(sessions)
+    }
+}
+
+impl SessionBlobStore for MarkdownStore {
+    fn put_blob(&self, session: &Session, blob_id: &str, bytes: &[u8]) -> DomainResult<()> {
+        let project = self.project_dir_by_id(&session.project_id)?;
+        let name = blob_id.strip_prefix("sha256:").unwrap_or(blob_id);
+        let path = project
+            .join("sessions")
+            .join(session_key(session))
+            .join("blobs")
+            .join(name);
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).map_err(io_error)?;
+        }
+        fs::write(&path, bytes).map_err(io_error)
     }
 }
 
