@@ -18,7 +18,7 @@ human and by the next agent — whichever agent that is.
 The backend is now a Rust CLI over local Markdown files. There is no PocketBase,
 no HTTP API, no account, no web UI and no server. Git is the sync and sharing
 mechanism. Capture, agent onboarding, `note` and provenance now exist in a
-first form; the remaining gaps are hooks, MCP, evidence and cross-machine
+first form; the remaining gaps are hooks, evidence and cross-machine
 coordination.
 
 Two sentences still decide the roadmap:
@@ -31,7 +31,7 @@ Two sentences still decide the roadmap:
 
 So the next work is not more record types. It is **closing the loop** (automatic
 context in, automatic capture out), **removing setup friction** (one command,
-AGENTS.md, MCP later), and **proving the benefit** (instrumentation and a
+AGENTS.md), and **proving the benefit** (instrumentation and a
 benchmark).
 
 ---
@@ -94,7 +94,7 @@ These are product-design gaps, not bugs. Each one caps adoption.
 | --- | --- | --- | --- | --- |
 | 1 | **Pull, not push** | Nothing reaches the agent unless it remembers to ask | `folio skills` and `capture import/watch` exist, but no session-start hook or automatic context | The dataset goes stale silently |
 | 2 | **Session-end friction** | Handoffs get skipped exactly when context is thinnest | `folio handoff write` requires prose; no draft-first path | The highest-value record is the one least likely to exist |
-| 3 | **Setup cost and reach** | Few finish wiring the agent | `folio init --agent` writes a CLAUDE.md/AGENTS.md block; no MCP yet | Adoption ceiling before value is reached |
+| 3 | **Setup cost and reach** | Few finish wiring the agent | `folio init --agent` writes a CLAUDE.md/AGENTS.md block; MCP is out of scope for this version | Adoption ceiling before value is reached |
 | 4 | **Concept sprawl** | Agents pick the wrong record kind | `folio note` infers log/doc/journal and stamps provenance; the explicit commands remain | Noisy data and a confusing UI |
 | 5 | **No provenance** | "What did the agent do?" cannot be answered | `note` and the entry commands stamp `source`, `agent`, `session` and `cwd` in `Entry.meta`; no ticket events yet | The audit trail is weaker than it looks |
 | 6 | **No evidence it works** | Adoption rests on belief | No instrumentation, no benchmark, no published numbers | No reason to switch, no way to improve |
@@ -231,22 +231,21 @@ store raw transcripts outside local capture archives.
 
 ---
 
-### 4.3 One-command onboarding, and MCP for every agent
+### 4.3 One-command onboarding
 
 **The issue.** Wiring an agent still takes several steps: initialize the
-workspace, teach the agent the commands, maybe install a plugin. A Codex user has
-no documented path.
+workspace, teach the agent the commands, maybe install a plugin. A Codex user
+has no documented path.
 
 **Status.** `folio init --agent claude|codex|both` is implemented and writes an
-idempotent agent block. `session summarize` produces a deterministic log or
-handoff. The MCP server is still a proposal.
+idempotent agent block. MCP is explicitly **out of scope for this version**; the
+CLI and the agent instruction block are the only interfaces.
 
-**Proposal.** One idempotent command that wires the agent environment, and a
-local stdio MCP server as the vendor-neutral interface.
+**Proposal.** One idempotent command that wires the agent environment.
 
 ```
 folio init [--project <ref>] [--agent claude|codex|both]
-           [--mcp] [--git] [--read-only] [--force]
+           [--git] [--force]
 ```
 
 **`folio init` steps** (each skippable and idempotent):
@@ -264,53 +263,24 @@ folio init [--project <ref>] [--agent claude|codex|both]
    ```
 
    into `CLAUDE.md`, `AGENTS.md`, or both.
-3. Install the Claude Code plugin or register the MCP server.
-4. Register MCP:
-   - Claude Code: `claude mcp add folio -- folio mcp` when the CLI is present;
-     otherwise write project `.mcp.json`.
-   - Codex: register the same command in Codex's MCP configuration.
-5. Optionally install Git hooks that attach commits to the active session.
-6. Print what changed, what was already correct, and the exact next command.
+3. Optionally install Git hooks that attach commits to the active session.
+4. Print what changed, what was already correct, and the exact next command.
 
-**`folio mcp`** is a stdio JSON-RPC server over the same local workspace. The CLI
-stays canonical; MCP is a thin adapter.
-
-Core tools:
-
-| Tool | Purpose |
-| --- | --- |
-| `folio_context` | Task bundle for a ticket or project, with a token budget |
-| `folio_resume` | Compact handoff/next/traps view |
-| `folio_search` | Local search |
-| `folio_tickets_list` | Filtered list |
-| `folio_ticket_get` | One ticket with links and progress |
-| `folio_ticket_update` | Status, note, tags, parent, size, priority |
-| `folio_note_write` | One write verb with kind inferred (4.4) |
-
-Optional later: `folio_ticket_create`, `folio_decisions_list`,
-`folio_interview_pending`, `folio_interview_answer`, `folio_verify_latest`.
-
-Resources: `folio://tickets/{id}`, `folio://docs/{slug}`,
-`folio://knowledge/{slug}`. Every tool returns the same compact Markdown/JSON as
-the CLI.
-
-`--read-only` exposes only read tools.
-
-**Effort.** M for init plus the first seven tools; M again for Codex and
-read-only.
+**Codex.** The same `AGENTS.md` block is the integration path. No separate
+server or protocol is required.
 
 **Acceptance.**
 
-- On a fresh machine, `folio init` plus one command connects Claude Code, and the
-  agent can read a ticket and write a note without a shell.
-- A Codex session can do the same through MCP plus `AGENTS.md`.
+- On a fresh machine, `folio init` plus the agent block lets the agent read a
+  ticket and write a note through the shell.
+- A Codex session can do the same through `AGENTS.md`.
 - Running `folio init` twice changes nothing but the report.
-- `folio doctor` verifies workspace, binding, MCP registration and hook install
-  in one screen.
+- `folio doctor` verifies workspace, binding, plugin/hook install and agent
+  block presence in one screen.
 
-**Risk.** MCP churn and tool-surface sprawl. Pin the protocol version, ship
-seven tools, and keep the CLI as the source of behavior. The CLI and MCP must
-share one code path.
+**Risk.** Agent instruction files drift between tools. Keep one generated block,
+mark it clearly and never overwrite surrounding text. A protocol adapter can be
+reconsidered later; it is not part of this version.
 
 ---
 
@@ -376,7 +346,7 @@ Every write stamps:
 
 ```json
 {
-  "source": "cli|mcp|hook|capture",
+  "source": "cli|hook|capture",
   "agent": "claude-code|codex|unknown",
   "model": "optional",
   "session": "host session id or local ULID",
@@ -517,8 +487,8 @@ link and evidence, not a full sync.
 - `folio stats --since 30d`: resumes per day, sessions ending with a handoff
   (auto vs manual), stale tickets (no log in 14 days), median time from start to
   first log, tokens returned by `resume --compact`, claim conflicts.
-- `folio doctor`: workspace, project binding, plugin version, MCP registration,
-  hook install, last resume age, last handoff age.
+- `folio doctor`: workspace, project binding, plugin version, hook install,
+  agent block presence, last resume age, last handoff age.
 - Optional local event file; no telemetry by default.
 
 **Benchmark design.**
@@ -546,7 +516,7 @@ Ship in this order. Each phase is usable on its own; phase 1 is the gate.
 | --- | --- | --- | --- |
 | **0. Measure** | Entry `meta` stamping, `folio stats`, `folio doctor`, baseline | Know the start before changing behavior | S |
 | **1. Close the loop** | `session start/end`, `hook *`, draft-first `stop`, Claude plugin hooks | Removes "remember to use it" | M |
-| **2. Reach** | `init --agent`, `AGENTS.md` + Codex, `mcp`, `--read-only` | Turns install into a command; agent-agnostic | M |
+| **2. Reach** | `init --agent`, `AGENTS.md` + Codex, `skills` | Turns install into a command; agent-agnostic | M |
 | **3. Simplify** | `note` with inference, `resume --compact` budget | Fewer wrong writes; agent-friendly context | S–M |
 | **4. Trust** | Ticket events, claims, optimistic concurrency, verify/review evidence, completion gate | Multi-agent safety and audit trail | L |
 | **5. Surface** | Optional Tauri/Solid reader | Only worth it once the data is worth reading | L |
@@ -569,14 +539,14 @@ UI over a stale dataset teaches the wrong lesson.
 - **A second editor data model.** Markdown is the contract.
 - **Presence and typing indicators.**
 - **A generic workflow engine.**
-- **An MCP tool per CLI command.** Keep the seven core tools.
+- **An MCP server or an MCP tool per CLI command.** MCP is out of scope for this version; do not add a second protocol surface.
 
 ---
 
 ## 7. Decisions for the maintainer
 
 1. **Single-player first or team first?** Recommendation: single-player first
-   (hooks, init, MCP, compact resume). Team features follow once a person uses it
+   (hooks, init, compact resume). Team features follow once a person uses it
    daily.
 2. **Is there a hosted product?** Recommendation: no. The workspace is local and
    portable; Git is the sharing and sync layer. A hosted service is a different
@@ -653,20 +623,11 @@ step or traps list.
 
 ---
 
-## Appendix C — MCP surface
+## Appendix C — MCP
 
-Seven tools: `folio_context`, `folio_resume`, `folio_search`,
-`folio_tickets_list`, `folio_ticket_get`, `folio_ticket_update`,
-`folio_note_write`.
-
-Every tool:
-
-- returns compact Markdown by default and a stable JSON shape with
-  `format: "json"`;
-- accepts a `budget` hint where it can truncate;
-- inherits the local workspace and project override;
-- uses the same application use cases as the CLI;
-- `--read-only` removes `folio_ticket_update` and `folio_note_write`.
+MCP is explicitly out of scope for this version. The CLI and the generated
+agent instruction block are the only interfaces. Revisit a protocol adapter only
+if shell access becomes a real adoption barrier.
 
 ---
 
@@ -674,7 +635,7 @@ Every tool:
 
 | Where | Field | Values |
 | --- | --- | --- |
-| Entry `meta` | `source` | `cli`, `mcp`, `hook`, `capture`, `folio-verify`, `folio-review` |
+| Entry `meta` | `source` | `cli`, `hook`, `capture`, `folio-verify`, `folio-review` |
 | Entry `meta` | `agent` | `claude-code`, `codex`, `cursor`, `human`, `unknown` |
 | Entry `meta` | `session` | host session id or local ULID |
 | Entry `meta` | `draft` | `true` when generated, not curated |
