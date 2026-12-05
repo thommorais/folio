@@ -3,97 +3,90 @@
 The shared channel between developers and their coding agents: tickets, plans,
 work logs and docs, scoped per project, reachable from any client.
 
-One Go core (`packages/folio-core`) holds the domain and use cases. PocketBase
-(`apps/base`) provides storage, auth and the admin UI, and serves the REST API.
-An MCP server, CLI or web app mounts the same use cases rather than
-reimplementing the rules.
+folio is local-first. A workspace is a directory of Markdown files with YAML
+frontmatter, committed to the project's own Git repository. The `folio` CLI is
+the interface; the Tauri desktop shell is a read-only view over the same files.
+There is no server, no account and no database to sync. Git is how a workspace
+moves between machines and how teammates share it.
 
 ## Layout
 
 | Path | What it is |
 | --- | --- |
-| `packages/folio-core` | Domain, ports, services and adapters (Go). |
-| `packages/folio-domain` | Client domain types, ports and pure helpers (TS). |
-| `packages/folio-ui` | Client adapters, hooks, components, pages and routes (React), shared by web and desktop. |
-| `apps/base` | PocketBase backend serving `/api/folio`. |
-| `apps/desktop` | Wails v3 desktop app: `folio-ui` in a webview, with Go for the verify socket. |
-| `apps/verify` | `folio-verify`, which runs a repo's own checks for an agent, and its Claude Code plugin. |
-| `apps/site` | Next.js web app. |
-| `apps/docs` | API contracts. |
+| `apps/cli` | Rust CLI (`folio`): composition root, terminal interface and agent guide. |
+| `apps/desktop` | Tauri 2 desktop shell: React UI over the Rust application layer. |
+| `packages/folio-domain` | Entities, value objects, validation and domain errors. |
+| `packages/folio-application` | Ports and use cases. |
+| `packages/folio-adapter-markdown` | Markdown, filesystem and workspace lock implementation of the ports. |
+| `packages/folio-adapter-git` | Git status, pull, commit and push implementation of the sync port. |
+| `packages/folio-adapter-claude` | Claude Code transcript discovery, parsing and tailing. |
+| `packages/folio-adapter-pocketbase` | Read-only importer for an old PocketBase SQLite database. |
+| `apps/pipelined-chrome-extension` | Separate browser extension product, built on `@thom/pipelined-ui`. |
+| `packages/workspace-tools`, `packages/typescript-config` | Nx generators and shared tooling for the monorepo. |
 
-## Running
+The Rust crates form one Cargo workspace at the repository root, and the
+JavaScript and TypeScript projects are pnpm workspace packages under `apps/` and
+`packages/`. Nx runs both: each crate exposes `build`, `test`, `typecheck`,
+`lint`, `format` and `clean` scripts that shell out to `cargo`.
+
+Dependencies point inward: `folio-domain` depends on nothing local,
+`folio-application` depends only on the domain, and the adapters depend on the
+domain and application. Only the Markdown adapter reads or writes files.
+
+## Getting started
 
 ```bash
 pnpm install
-cd apps/base && go run . serve
+pnpm cli:install      # cargo build --release, then install `folio` on PATH
+cd path/to/repo
+folio init --agent claude   # or codex, or both
+folio status
 ```
 
-PocketBase comes up on `:8090`, installs the folio collections on boot and
-mounts the API at `/api/folio`. Create the first superuser at
-`http://127.0.0.1:8090/_/`, then register users through PocketBase's own auth
-endpoints.
+`folio init` writes `folio.toml`, the workspace directories and an agent block
+(`CLAUDE.md`, `AGENTS.md`). `folio skills` prints the agent guide that ships in
+`apps/cli/AGENT.md`.
 
-Run the desktop app with `pnpm desktop:dev`. It serves the frontend from Vite
-and talks to `http://127.0.0.1:8090` unless `VITE_API_URL` says otherwise.
-`make build` in `apps/desktop` bundles a release build, which reads
-`VITE_API_URL` and `VITE_WEB_URL` from `apps/desktop/frontend/.env.production`.
-`VITE_WEB_URL` is the origin that copied share links open in.
-
-Install `folio-verify` with `apps/verify/scripts/install.sh`. The Claude Code
-plugin in `apps/verify/plugin` gives agents the `folio-verify` skill and a
-session reminder to use it. Load it with
-`claude --plugin-dir apps/verify/plugin`, or add its absolute path to
-`CLAUDE_CODE_PLUGIN_DIRS`.
-
-Verification runs without model calls by default. `--goal` describes the change.
-Use `--interpret` for model explanations of failed checks, `--judge-ui` with
-`--goal` for visual judgment, or `--propose` for missing check commands.
-The command exit status determines the measured verdict in every mode.
+Daily use:
 
 ```bash
-cd packages/folio-core && go test ./...
+folio ticket create "OAuth callback" --project acme-web --priority high
+folio resume acme-web oauth-callback
+folio log write "wired the callback" --project acme-web --ticket oauth-callback
+folio handoff write - --project acme-web --ticket oauth-callback --outcome succeeded
+folio sync commit -m "ticket: oauth callback" && folio sync push
 ```
 
-## Demo data
+Every command accepts `--json` for agents and scripts. `folio doctor` checks the
+workspace, while `folio stats` reports capture and sync counts.
+
+## Desktop
 
 ```bash
-cd apps/base && go run . seed
+pnpm desktop:dev     # Vite dev server plus the Tauri shell
+pnpm desktop:bundle  # release bundle
 ```
 
-Creates `user@test.com` / `pass@test` and fills the workspace with two projects
-mid-flight: a ticket each, plans with real progress, tickets in several states,
-and work logs carrying actual decisions. It refuses to run against a database that already
-has projects (`--force` overrides).
+Open a folder that contains `folio.toml`.
 
-The seed drives the use cases rather than writing records, so it exercises the
-same validation and permission checks as any client.
+## Development
 
-## Model
+```bash
+pnpm build           # nx run-many -t build (Rust crates, extension, desktop)
+pnpm test            # nx run-many -t test
+pnpm typecheck       # cargo check and tsc across projects
+pnpm lint            # oxlint for JS/TS
+pnpm lint:rust       # cargo clippy --workspace --all-targets -D warnings
+pnpm format          # oxfmt plus cargo fmt
+```
 
-A **project** has **members** (owner, editor, viewer) and always keeps at
-least one owner. Under it sit **tickets** (units of work), **plans** (stated
-intent, with tickets as steps), **logs** (what was built, how, and where it
-stands) and **docs** (durable knowledge).
-
-A **ticket** is a unit of work large enough to carry its own plans, child
-tickets, logs and docs: plans, logs and docs each hold an optional ticket, so the same record
-either hangs off a ticket or sits loose under the project. Deleting a ticket
-detaches its contents rather than destroying them.
-
-**Knowledge** sits outside all of that. A tip, a snippet, a fix worth keeping
-is rarely about one project, so a note belongs to none: every signed-in user
-reads and writes it, and the project it may name records where it was learned
-rather than who may see it.
-
-Search spans every kind at once, ranked by relevance through a SQLite FTS5
-index, and knowledge answers from inside any project.
-
-Permissions are checked in the service layer, so every client gets the same
-rules; PocketBase collection rules enforce the same tenancy for direct REST
-access. Knowledge is the deliberate exception at both layers: its only check
-is that the caller is signed in.
+Rust-only shortcuts: `pnpm cargo:build`, `pnpm cargo:test`, and
+`cargo test -p folio-domain` from the root. `pnpm local:install` installs the
+CLI and bundles the desktop app in one step.
 
 ## Docs
 
-- [API](apps/docs/folio-api.md)
-- [Core architecture](packages/folio-core/README.md)
+- [Backend architecture, workspace layout and every command](BACKEND.md)
+- [Agent value and proposed solutions](docs/product/agent-value-and-solutions.md)
+- [Automatic capture](docs/product/automatic-capture.md)
+- [UI redesign brief](docs/ui/redesign-brief.md)

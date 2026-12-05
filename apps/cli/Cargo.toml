@@ -1,0 +1,27 @@
+[package]
+name = "folio-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "folio"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+chrono.workspace = true
+clap.workspace = true
+folio-adapter-claude = { path = "../../packages/folio-adapter-claude" }
+folio-adapter-git = { path = "../../packages/folio-adapter-git" }
+folio-adapter-markdown = { path = "../../packages/folio-adapter-markdown" }
+folio-adapter-pocketbase = { path = "../../packages/folio-adapter-pocketbase" }
+folio-application = { path = "../../packages/folio-application" }
+folio-domain = { path = "../../packages/folio-domain" }
+flate2 = "1"
+serde.workspace = true
+serde_json = "1"
+ulid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

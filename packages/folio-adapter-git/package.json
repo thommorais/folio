@@ -1,0 +1,13 @@
+{
+	"name": "@thom/folio-adapter-git",
+	"version": "0.0.0",
+	"private": true,
+	"scripts": {
+		"build": "cargo build -p folio-adapter-git",
+		"typecheck": "cargo check -p folio-adapter-git",
+		"test": "cargo test -p folio-adapter-git",
+		"lint": "cargo clippy -p folio-adapter-git --all-targets -- -D warnings",
+		"format": "cargo fmt -p folio-adapter-git",
+		"clean": "cargo clean -p folio-adapter-git"
+	}
+}

@@ -207,12 +207,12 @@ Implement the authoritative model in the new architecture:
 
 | Location | Proposed addition |
 | --- | --- |
-| `crates/folio-domain` | Review, snapshot, finding, assessment, and decision types |
-| `crates/folio-domain` | Evidence rules, state transitions, snapshot freshness |
-| `crates/folio-application` | Review use cases, repository ports, revision checks, idempotency |
-| `crates/folio-adapter-markdown` or a review adapter | Local NDJSON review records |
-| `crates/folio-cli` | Review commands and structured JSON input |
-| `apps/desktop-tauri` | Human review queue, evidence details, decisions |
+| `packages/folio-domain` | Review, snapshot, finding, assessment, and decision types |
+| `packages/folio-domain` | Evidence rules, state transitions, snapshot freshness |
+| `packages/folio-application` | Review use cases, repository ports, revision checks, idempotency |
+| `packages/folio-adapter-markdown` or a review adapter | Local NDJSON review records |
+| `apps/cli` | Review commands and structured JSON input |
+| `apps/desktop` | Human review queue, evidence details, decisions |
 | `apps/verify` | Durable verification artifacts and snapshot references |
 
 The existing Go `apps/review` binary is the working reference. Port its state

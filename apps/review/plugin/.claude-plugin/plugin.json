@@ -1,6 +1,0 @@
-{
-	"name": "folio-review",
-	"version": "0.1.0",
-	"author": { "name": "Thom Morais" },
-	"description": "Tells agents how to run a folio-review and keeps the decision with the human."
-}

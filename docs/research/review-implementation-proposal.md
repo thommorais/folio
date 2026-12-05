@@ -36,8 +36,8 @@ Its prompt is not versioned in this repository, so an assessment cannot record t
 
 | Existing Go reference | Target Rust layout |
 | --- | --- |
-| `apps/review/cmd/review` | `folio review ...` commands in `crates/folio-cli` |
-| `internal/review` state machine | `crates/folio-domain` review types plus `crates/folio-application` use cases |
+| `apps/review/cmd/review` | `folio review ...` commands in `apps/cli` |
+| `internal/review` state machine | `packages/folio-domain` review types plus `packages/folio-application` use cases |
 | `internal/store` NDJSON | `ReviewStore` port and a filesystem adapter |
 | `internal/snapshot` | Snapshot port; Git adapter |
 | `internal/llm` stage prompts | Provider adapter behind a review port; prompts versioned and hashed |

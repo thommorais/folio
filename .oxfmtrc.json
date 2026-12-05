@@ -11,10 +11,6 @@
 	"arrowParens": "avoid",
 	"bracketSameLine": false,
 	"bracketSpacing": true,
-	"ignorePatterns": [
-		"**/pocketbase-types.ts",
-		"apps/desktop/frontend/bindings/**"
-	],
 	"sortTailwindcss": {
 		"functions": [
 			"clsx",

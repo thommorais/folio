@@ -191,7 +191,7 @@ folio search replay --project acme-web --kind decision --json
 folio sync status --json
 ```
 
-The agent guide is in `crates/folio-cli/AGENT.md` and is printed by
+The agent guide is in `apps/cli/AGENT.md` and is printed by
 `folio skills` (`folio guide` is an alias).
 
 ## Migration
