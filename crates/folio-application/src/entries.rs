@@ -80,6 +80,22 @@ impl Folio {
         Ok(entry)
     }
 
+    pub fn replace_entry(
+        &self,
+        project_ref: &str,
+        reference: &str,
+        body: String,
+        meta: std::collections::BTreeMap<String, String>,
+    ) -> DomainResult<Entry> {
+        let project = self.project(project_ref)?;
+        let mut entry = self.entry_by_ref(&project, reference)?;
+        entry.body = body;
+        entry.meta = meta;
+        entry.updated_at = self.clock.now();
+        self.entries.put(&entry)?;
+        Ok(entry)
+    }
+
     pub fn delete_entry(&self, project_ref: &str, reference: &str) -> DomainResult<()> {
         let project = self.project(project_ref)?;
         let entry = self.entry_by_ref(&project, reference)?;

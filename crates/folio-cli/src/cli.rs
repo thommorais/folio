@@ -660,4 +660,16 @@ pub enum SessionCommand {
         session: String,
         ticket: String,
     },
+    Summarize {
+        project: String,
+        session: String,
+        #[arg(long)]
+        handoff: bool,
+        #[arg(long)]
+        outcome: Option<String>,
+    },
+    Snapshot {
+        project: String,
+        session: String,
+    },
 }

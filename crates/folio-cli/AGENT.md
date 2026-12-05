@@ -129,6 +129,8 @@ folio capture status
 folio session list --project PROJECT
 folio session show PROJECT SESSION
 folio session attach PROJECT SESSION TICKET
+folio session summarize PROJECT SESSION
+folio session snapshot PROJECT SESSION
 ```
 
 Capture reads Claude Code transcripts locally. It does not send them anywhere;

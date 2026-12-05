@@ -227,8 +227,12 @@ sets it later.
 `capture status` reports session, event and raw-archive counts. All capture and
 session commands support `--json`.
 
-Blobs are not implemented yet; file content is capped inline. Sharing, a web
-reader and realtime are out of scope.
+`session summarize` writes a deterministic log or handoff from the session and
+updates the same entry on a second run. `session snapshot` records the current
+Git HEAD/status as a snapshot event and preserves it across re-imports.
+
+Blobs and automatic turn snapshots are not implemented yet; file content is
+capped inline. Sharing, a web reader and realtime are out of scope.
 
 ## Development
 

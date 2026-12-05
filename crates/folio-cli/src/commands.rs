@@ -1364,16 +1364,27 @@ fn import_reference(
     if let Some(ticket) = ticket {
         session.ticket_id = Some(ticket);
     }
+    let existing_events = SessionEventStore::list(store, &session).unwrap_or_default();
+    let mut snapshots = existing_events
+        .into_iter()
+        .filter(|event| event.kind == folio_domain::SessionEventKind::Snapshot)
+        .collect::<Vec<_>>();
+    for (index, snapshot) in snapshots.iter_mut().enumerate() {
+        snapshot.seq = parsed.events.len() as u32 + index as u32 + 1;
+    }
     session.set_event_count(
-        parsed.events.len(),
+        parsed.events.len() + snapshots.len(),
         parsed.ended_at.unwrap_or(parsed.started_at),
     );
     if !dry_run {
         SessionStore::put(store, &session)?;
         SessionEventStore::replace(store, &session, &parsed.events)?;
+        if !snapshots.is_empty() {
+            SessionEventStore::append(store, &session, &snapshots)?;
+        }
         write_raw_archive(root, &parsed.source_session_id, &parsed.raw)?;
     }
-    Ok((parsed.events.len(), existed))
+    Ok((parsed.events.len() + snapshots.len(), existed))
 }
 
 fn capture_status(root: Option<PathBuf>) -> anyhow::Result<()> {
@@ -1412,7 +1423,8 @@ fn capture_status(root: Option<PathBuf>) -> anyhow::Result<()> {
 fn sessions(root: Option<PathBuf>, command: SessionCommand) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
     let _lock = runtime::lock(root.clone())?;
-    let store = MarkdownStore::new(root);
+    let store = MarkdownStore::new(root.clone());
+    let folio = runtime::build(root);
     match command {
         SessionCommand::List { project, live } => {
             let projects = match project {
@@ -1453,8 +1465,223 @@ fn sessions(root: Option<PathBuf>, command: SessionCommand) -> anyhow::Result<()
             SessionStore::put(&store, &session)?;
             output::session(&session);
         }
+        SessionCommand::Summarize {
+            project,
+            session,
+            handoff,
+            outcome,
+        } => {
+            let project = resolve_project(&store, &project)?;
+            let session = find_session(&store, &project, &session)?;
+            let ticket_id = session.ticket_id.clone().ok_or_else(|| {
+                anyhow::anyhow!("session has no ticket; run folio session attach")
+            })?;
+            let ticket = TicketStore::get(&store, &ticket_id)?;
+            let events = SessionEventStore::list(&store, &session)?;
+            let body = session_summary(&session, &events, &folio, &project, &ticket)?;
+            let kind = if handoff {
+                EntryKind::Handoff
+            } else {
+                EntryKind::Log
+            };
+            let outcome = if handoff {
+                Some(HandoffOutcome::parse(
+                    outcome.as_deref().unwrap_or("succeeded"),
+                )?)
+            } else {
+                None
+            };
+            let mut meta = BTreeMap::new();
+            meta.insert("source".to_string(), "capture".to_string());
+            meta.insert("agent".to_string(), session.agent.clone());
+            meta.insert("session".to_string(), session.source_session_id.clone());
+            meta.insert("draft".to_string(), "true".to_string());
+            let existing = folio
+                .entries_for_ticket(project.slug.as_str(), ticket.slug.as_str(), kind)?
+                .into_iter()
+                .find(|entry| entry.meta.get("session") == Some(&session.source_session_id));
+            let entry = match existing {
+                Some(entry) => {
+                    folio.replace_entry(project.slug.as_str(), entry.id.as_str(), body, meta)?
+                }
+                None => folio.write_entry(NewEntry {
+                    project: project.slug.to_string(),
+                    kind,
+                    ticket: Some(ticket.slug.to_string()),
+                    plan: None,
+                    title: None,
+                    slug: None,
+                    body,
+                    tags: vec!["capture".to_string()],
+                    outcome,
+                    meta,
+                })?,
+            };
+            output::entry(&entry);
+        }
+        SessionCommand::Snapshot { project, session } => {
+            let project = resolve_project(&store, &project)?;
+            let mut session = find_session(&store, &project, &session)?;
+            if session.cwd.is_empty() {
+                bail!("session has no working directory");
+            }
+            let base = git_output(&session.cwd, &["rev-parse", "HEAD"]).unwrap_or_default();
+            let status = git_output(&session.cwd, &["status", "--porcelain=v1"])?;
+            let files = status
+                .lines()
+                .map(str::trim)
+                .filter(|line| !line.is_empty())
+                .map(ToString::to_string)
+                .collect::<Vec<_>>();
+            let events = SessionEventStore::list(&store, &session)?;
+            let seq = events.last().map(|event| event.seq).unwrap_or(0) + 1;
+            let now = chrono::Utc::now();
+            let payload = serde_json::json!({
+                "base_commit": base,
+                "dirty": !files.is_empty(),
+                "files": files,
+            });
+            let event = folio_domain::SessionEvent::create(
+                seq,
+                folio_domain::SessionEventKind::Snapshot,
+                folio_domain::SessionActor::Tool,
+                now,
+                payload.to_string(),
+                format!("snapshot:{now}"),
+                0,
+                None,
+                false,
+                "derived",
+                "",
+            )?;
+            SessionEventStore::append(&store, &session, &[event])?;
+            session.set_event_count(events.len() + 1, now);
+            SessionStore::put(&store, &session)?;
+            let events = SessionEventStore::list(&store, &session)?;
+            output::session_detail(&session, &events);
+        }
     }
     Ok(())
+}
+
+fn session_summary(
+    session: &Session,
+    events: &[folio_domain::SessionEvent],
+    folio: &folio_application::Folio,
+    project: &folio_domain::Project,
+    ticket: &folio_domain::Ticket,
+) -> anyhow::Result<String> {
+    let mut tools: BTreeMap<String, usize> = BTreeMap::new();
+    let mut files: Vec<String> = Vec::new();
+    let mut messages: Vec<String> = Vec::new();
+    let mut prompt = String::new();
+    for event in events {
+        let payload: serde_json::Value =
+            serde_json::from_str(&event.payload).unwrap_or(serde_json::Value::Null);
+        match event.kind {
+            folio_domain::SessionEventKind::ToolCall => {
+                if let Some(name) = payload.get("name").and_then(serde_json::Value::as_str) {
+                    *tools.entry(name.to_string()).or_insert(0) += 1;
+                }
+            }
+            folio_domain::SessionEventKind::FileChange => {
+                if let Some(path) = payload.get("path").and_then(serde_json::Value::as_str)
+                    && !files.iter().any(|value| value == path)
+                {
+                    files.push(path.to_string());
+                }
+            }
+            folio_domain::SessionEventKind::Message => {
+                if let Some(text) = payload.get("text").and_then(serde_json::Value::as_str)
+                    && !text.trim().is_empty()
+                {
+                    messages.push(text.to_string());
+                }
+            }
+            folio_domain::SessionEventKind::TurnStart => {
+                if prompt.is_empty()
+                    && let Some(text) = payload.get("prompt").and_then(serde_json::Value::as_str)
+                {
+                    prompt = text.to_string();
+                }
+            }
+            _ => {}
+        }
+    }
+    let resume = folio.resume(project.slug.as_str(), ticket.slug.as_str())?;
+    let mut body = String::new();
+    body.push_str(
+        "## Session
+",
+    );
+    body.push_str(&format!(
+        "- {} · {} · {} events\n",
+        session.source_session_id, session.agent, session.event_count
+    ));
+    if !session.git_branch.is_empty() {
+        body.push_str(&format!("- branch: {}\n", session.git_branch));
+    }
+    if let Some(ended) = session.ended_at {
+        body.push_str(&format!(
+            "- {} → {}\n",
+            session.started_at.format("%Y-%m-%d %H:%M"),
+            ended.format("%H:%M")
+        ));
+    }
+    if !prompt.is_empty() {
+        body.push_str(&format!("- prompt: {}\n", truncate(&prompt, 500)));
+    }
+    body.push_str("\n## Work\n");
+    if !tools.is_empty() {
+        let tools = tools
+            .iter()
+            .map(|(name, count)| format!("{name} ×{count}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        body.push_str(&format!("- tools: {tools}\n"));
+    }
+    if !files.is_empty() {
+        body.push_str("- files:\n");
+        for file in files.iter().take(10) {
+            body.push_str(&format!("  - {file}\n"));
+        }
+    }
+    for message in messages.iter().rev().take(3).rev() {
+        body.push_str(&format!("- {}\n", truncate(message, 800)));
+    }
+    body.push_str("\n## Next\n");
+    if resume.open_children.is_empty() {
+        body.push_str("- no open children\n");
+    } else {
+        for child in resume.open_children.iter().take(5) {
+            body.push_str(&format!("- {} — {}\n", child.slug, child.status.as_str()));
+        }
+    }
+    body.push_str(&format!(
+        "\n_Session source: {} · draft, edit before relying on it._\n",
+        session.source_session_id
+    ));
+    Ok(body)
+}
+
+fn truncate(text: &str, max: usize) -> String {
+    text.chars().take(max).collect()
+}
+
+fn git_output(cwd: &str, args: &[&str]) -> anyhow::Result<String> {
+    let output = std::process::Command::new("git")
+        .arg("-C")
+        .arg(cwd)
+        .args(args)
+        .output()
+        .context("run git")?;
+    if !output.status.success() {
+        bail!(
+            "git failed: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        );
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
 }
 
 fn resolve_project(

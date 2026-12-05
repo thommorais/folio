@@ -541,13 +541,23 @@ fn imports_a_claude_transcript() {
         &["ticket", "create", "Callback work", "--project", "acme-web"],
     );
 
+    let repo = directory.path().join("repo");
+    std::fs::create_dir_all(&repo).unwrap();
+    let git = Command::new("git")
+        .args(["init"])
+        .arg(&repo)
+        .output()
+        .unwrap();
+    assert!(git.status.success());
+    let cwd = repo.to_str().unwrap();
+
     let transcript = directory.path().join("abc.jsonl");
     let lines = [
         serde_json::json!({
             "type": "user",
             "uuid": "u1",
             "timestamp": "2026-11-30T16:00:00Z",
-            "cwd": "/tmp/acme",
+            "cwd": cwd,
             "gitBranch": "feat/callback-work",
             "version": "2.1.326",
             "message": {"role": "user", "content": [{"type": "text", "text": "Build it"}]}
@@ -557,7 +567,7 @@ fn imports_a_claude_transcript() {
             "uuid": "a1",
             "parentUuid": "u1",
             "timestamp": "2026-11-30T16:00:01Z",
-            "cwd": "/tmp/acme",
+            "cwd": cwd,
             "gitBranch": "feat/callback-work",
             "version": "2.1.326",
             "message": {"role": "assistant", "content": [{"type": "text", "text": "Done"}]}
@@ -630,6 +640,35 @@ fn imports_a_claude_transcript() {
         ],
     );
     assert!(watched.contains("watched: imported 1 sessions"));
+
+    let summarized = run(root, &["session", "summarize", "acme-web", "abc", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&summarized).unwrap();
+    assert_eq!(value["kind"], "log");
+    assert_eq!(value["meta"]["source"], "capture");
+    assert!(value["body"].as_str().unwrap().contains("## Session"));
+
+    run(root, &["session", "summarize", "acme-web", "abc", "--json"]);
+    let logs = run(
+        root,
+        &[
+            "log",
+            "list",
+            "--project",
+            "acme-web",
+            "--ticket",
+            "callback-work",
+            "--json",
+        ],
+    );
+    let value: serde_json::Value = serde_json::from_str(&logs).unwrap();
+    assert_eq!(value.as_array().unwrap().len(), 1);
+
+    let snapshot = run(root, &["session", "snapshot", "acme-web", "abc", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&snapshot).unwrap();
+    assert_eq!(
+        value["events"].as_array().unwrap().last().unwrap()["kind"],
+        "snapshot"
+    );
 }
 
 #[test]
