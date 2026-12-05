@@ -421,6 +421,11 @@ note, handoff or status. Capture makes this more likely.
 `ticket update --expect-updated-at` rejects a stale write. Git merges conflicts on
 sync.
 
+**Status.** Local advisory claims are implemented with `folio claim`,
+`release` and `claims`; they are stored in `.folio/claims.json`, recorded in
+ticket history, and are explicitly not cross-machine leases. Optimistic
+`--expect-updated-at` remains the write-conflict guard.
+
 **Proposal.** Do not build a distributed lock. Keep optimistic concurrency and
 make conflicts visible. Add advisory claims only if multi-machine work proves
 they are needed:
