@@ -56,6 +56,10 @@ pub enum Command {
         #[command(subcommand)]
         command: WorklogCommand,
     },
+    Review {
+        #[command(subcommand)]
+        command: ReviewCommand,
+    },
     Handoff {
         #[command(subcommand)]
         command: HandoffCommand,
@@ -730,5 +734,19 @@ pub enum WorklogCommand {
         plan: Option<String>,
         #[arg(long)]
         project: Option<String>,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum ReviewCommand {
+    Import {
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        ticket: String,
+        #[arg(long)]
+        review: Option<String>,
+        #[arg(long)]
+        all: bool,
     },
 }

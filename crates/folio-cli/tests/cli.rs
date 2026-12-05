@@ -1011,3 +1011,76 @@ fn worklog_writes_a_compatible_run_log() {
     let value: serde_json::Value = serde_json::from_str(&logs).unwrap();
     assert_eq!(value.as_array().unwrap().len(), 1);
 }
+
+#[test]
+fn imports_review_findings_as_children() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    run(root, &["project", "create", "Acme Web"]);
+    run(
+        root,
+        &["ticket", "create", "Callback work", "--project", "acme-web"],
+    );
+    let findings = serde_json::json!([
+        {
+            "id": "f1",
+            "state": "open",
+            "severity": "high",
+            "category": "bug",
+            "location": "src/callback.rs:10",
+            "claim": "State is not checked on retry",
+            "author": "agent_a",
+            "stances": {"agent_b": "confirmed"}
+        },
+        {
+            "id": "f2",
+            "state": "fixed",
+            "severity": "low",
+            "claim": "Old finding"
+        }
+    ])
+    .to_string();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .arg("--root")
+        .arg(root)
+        .args([
+            "review",
+            "import",
+            "--project",
+            "acme-web",
+            "--ticket",
+            "callback-work",
+            "--review",
+            "rv1",
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(findings.as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    let children = run(
+        root,
+        &["ticket", "children", "acme-web", "callback-work", "--json"],
+    );
+    let value: serde_json::Value = serde_json::from_str(&children).unwrap();
+    assert_eq!(value.as_array().unwrap().len(), 1);
+    assert_eq!(value[0]["title"], "State is not checked on retry");
+    assert_eq!(value[0]["priority"], "high");
+}

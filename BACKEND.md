@@ -67,6 +67,8 @@ folio project rename PROJECT NAME
 
 folio worklog write BODY|- [--ticket TICKET|--plan PLAN] [--project PROJECT]
 
+folio review import --project PROJECT --ticket TICKET [--review ID] [--all]
+
 folio note BODY|- --project PROJECT [--ticket TICKET] [--plan PLAN]
                   [--kind auto|log|journal|doc|handoff|resolution]
                   [--title TITLE] [--tags a,b] [--outcome succeeded|failed]
@@ -214,6 +216,15 @@ Decisions keep their old IDs and numbers, so `supersedes` and `superseded_by`
 survive without remapping. Projects keep their old IDs, so parent, plan,
 dependency and resolution links survive without remapping. Project slugs that collided across the old
 client/domain hierarchy are suffixed with the domain slug.
+
+## Review compatibility
+
+`folio review import` reads the JSON array from `folio-review findings REVIEW
+--format json` on stdin and creates one child ticket per open/confirmed finding.
+Fixed, dismissed and obsolete findings are skipped unless `--all`. Existing
+children with the same title are not duplicated. The body carries review id,
+finding id, severity, category, location, author and stances; tags mark the
+review and finding.
 
 ## Verify compatibility
 

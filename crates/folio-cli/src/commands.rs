@@ -30,7 +30,7 @@ use folio_domain::{
 use crate::cli::{
     CaptureCommand, Cli, Command, DecisionCommand, EntryCommand, FeedbackCommand, HandoffCommand,
     InterviewCommand, KnowledgeCommand, LogCommand, MigrateCommand, PlanCommand, ProjectCommand,
-    SessionCommand, SyncCommand, TicketCommand, WorklogCommand,
+    ReviewCommand, SessionCommand, SyncCommand, TicketCommand, WorklogCommand,
 };
 use crate::output;
 use crate::runtime;
@@ -53,6 +53,7 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
         Command::Journal { command } => entries(cli.root, EntryKind::Journal, command),
         Command::Log { command } => logs(cli.root, command),
         Command::Worklog { command } => worklog(cli.root, command),
+        Command::Review { command } => review(cli.root, command),
         Command::Handoff { command } => handoffs(cli.root, command),
         Command::Resume {
             project,
@@ -136,6 +137,103 @@ fn claims(root: Option<PathBuf>, project: String) -> anyhow::Result<()> {
 }
 
 #[allow(clippy::too_many_arguments)]
+fn review(root: Option<PathBuf>, command: ReviewCommand) -> anyhow::Result<()> {
+    let ReviewCommand::Import {
+        project,
+        ticket,
+        review,
+        all,
+    } = command;
+    let root = workspace_root(root)?;
+    let _lock = runtime::lock(root.clone())?;
+    let folio = runtime::build(root);
+    let parent = folio.get_ticket(&project, &ticket)?;
+    let existing = folio.ticket_children(&project, &ticket, true)?;
+    let mut input = String::new();
+    std::io::stdin().read_to_string(&mut input)?;
+    let findings: Vec<serde_json::Value> = serde_json::from_str(&input)?;
+    let mut created = Vec::new();
+    for finding in findings {
+        let state = finding
+            .get("state")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("open");
+        if !all && matches!(state, "fixed" | "dismissed" | "obsolete") {
+            continue;
+        }
+        let claim = finding
+            .get("claim")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("");
+        if claim.trim().is_empty() {
+            continue;
+        }
+        let title: String = claim.chars().take(200).collect();
+        if existing.iter().any(|child| child.title == title) {
+            continue;
+        }
+        let severity = finding
+            .get("severity")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("medium");
+        let priority = Priority::parse(severity).unwrap_or(Priority::Medium);
+        let id = finding
+            .get("id")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("");
+        let mut body = String::new();
+        body.push_str("## Review finding\n");
+        if let Some(review) = review.as_deref() {
+            body.push_str(&format!("- review: {review}\n"));
+        }
+        body.push_str(&format!("- finding: {id}\n"));
+        body.push_str(&format!("- state: {state}\n"));
+        body.push_str(&format!("- severity: {severity}\n"));
+        for key in ["category", "location", "author"] {
+            if let Some(value) = finding.get(key).and_then(serde_json::Value::as_str)
+                && !value.is_empty()
+            {
+                body.push_str(&format!("- {key}: {value}\n"));
+            }
+        }
+        if let Some(stances) = finding
+            .get("stances")
+            .and_then(serde_json::Value::as_object)
+        {
+            body.push_str("- stances:\n");
+            for (actor, stance) in stances {
+                body.push_str(&format!(
+                    "  - {actor}: {}\n",
+                    stance.as_str().unwrap_or_default()
+                ));
+            }
+        }
+        let mut tags = vec!["review".to_string()];
+        if let Some(review) = review.as_deref() {
+            tags.push(format!("review:{review}"));
+        }
+        if !id.is_empty() {
+            tags.push(format!("finding:{id}"));
+        }
+        let child = folio.create_ticket(
+            &project,
+            NewTicket {
+                title,
+                body,
+                priority,
+                size: None,
+                parent: Some(parent.slug.to_string()),
+                plan: None,
+                tags,
+                note: "Imported from folio-review".to_string(),
+            },
+        )?;
+        created.push(child);
+    }
+    output::ticket_list(&created);
+    Ok(())
+}
+
 fn worklog(root: Option<PathBuf>, command: WorklogCommand) -> anyhow::Result<()> {
     let WorklogCommand::Write {
         body,

@@ -155,6 +155,12 @@ Write content is stored as a blob; large files above 2 MB are truncated.
 write`; the verify report becomes a log entry. `folio worklog write` is available
 directly for other tools and prints the new entry id.
 
+## Review findings
+
+Pipe `folio-review findings REVIEW --format json` into
+`folio review import --project PROJECT --ticket TICKET`. Each open finding
+becomes a child ticket with severity, location and review metadata.
+
 ## Sync
 
 The workspace is plain Markdown, so Git is optional transport.
