@@ -765,6 +765,7 @@ fn installs_an_agent_block() {
         .unwrap();
     assert!(init.status.success());
     let settings = std::fs::read_to_string(root.join(".claude/settings.json")).unwrap();
+    assert!(settings.contains("capture hook session-start"));
     assert!(settings.contains("capture hook stop"));
     assert!(settings.contains("capture hook pre-compact"));
     for file in ["CLAUDE.md", "AGENTS.md"] {
@@ -890,4 +891,51 @@ fn claims_and_releases_a_ticket() {
     let claims = run(root, &["claims", "--project", "acme-web", "--json"]);
     let value: serde_json::Value = serde_json::from_str(&claims).unwrap();
     assert_eq!(value.as_array().unwrap().len(), 0);
+}
+
+#[test]
+fn hook_session_start_prints_context() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    run(root, &["project", "create", "Acme Web"]);
+    run(
+        root,
+        &["ticket", "create", "Callback work", "--project", "acme-web"],
+    );
+    let payload = serde_json::json!({"cwd": root, "hook_event_name": "SessionStart"}).to_string();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .arg("--root")
+        .arg(root)
+        .args(["capture", "hook", "session-start"])
+        .env("FOLIO_TICKET", "callback-work")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(payload.as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    let value: serde_json::Value =
+        serde_json::from_str(&String::from_utf8_lossy(&output.stdout)).unwrap();
+    assert!(
+        value["hookSpecificOutput"]["additionalContext"]
+            .as_str()
+            .unwrap()
+            .contains("callback-work")
+    );
 }

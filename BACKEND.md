@@ -255,11 +255,12 @@ updates the same entry on a second run. `session snapshot` records the current
 Git HEAD/status as a snapshot event. `capture watch` takes a Git snapshot after
 importing a changed session, and snapshots are preserved across re-imports.
 
-`capture hook` reads a Claude hook payload on stdin, imports the transcript and
-takes a snapshot; `stop` also marks the session ended. It is silent on failure
-and disabled with `FOLIO_CAPTURE=0`. `folio init --agent claude --hooks` merges
-`Stop` and `PreCompact` hooks into `.claude/settings.json`; existing settings
-and unrelated hooks are preserved.
+`capture hook` reads a Claude hook payload on stdin. `session-start` prints
+compact ticket context; `pre-compact` and `stop` import the transcript and take
+a snapshot, and `stop` marks the session ended. It is silent on failure and
+disabled with `FOLIO_CAPTURE=0`. `folio init --agent claude --hooks` merges
+`SessionStart`, `Stop` and `PreCompact` hooks into `.claude/settings.json`;
+existing settings and unrelated hooks are preserved.
 
 `capture prune` removes local raw archives older than the cutoff; it does not
 delete sessions or Git-tracked events. `stats` summarizes the workspace and

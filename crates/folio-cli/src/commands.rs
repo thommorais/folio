@@ -689,7 +689,11 @@ fn install_claude_hooks(root: &Path) -> anyhow::Result<()> {
         .as_object_mut()
         .ok_or_else(|| anyhow::anyhow!(".claude/settings.json hooks is not an object"))?;
     let executable = std::env::current_exe()?;
-    for (event, action) in [("Stop", "stop"), ("PreCompact", "pre-compact")] {
+    for (event, action) in [
+        ("SessionStart", "session-start"),
+        ("Stop", "stop"),
+        ("PreCompact", "pre-compact"),
+    ] {
         let command = format!("\"{}\" capture hook {action}", executable.display());
         let entries = hooks
             .entry(event)
@@ -2061,12 +2065,12 @@ fn capture_hook(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
 }
 
 fn capture_hook_inner(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
-    if event == "session-start" {
-        return Ok(());
-    }
     let mut input = String::new();
     std::io::stdin().read_to_string(&mut input)?;
     let payload: serde_json::Value = serde_json::from_str(&input)?;
+    if event == "session-start" {
+        return session_start_context(root, &payload);
+    }
     let transcript = payload
         .get("transcript_path")
         .and_then(serde_json::Value::as_str)
@@ -2119,6 +2123,93 @@ fn capture_hook_inner(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> 
             SessionStore::put(&store, &session)?;
         }
     }
+    Ok(())
+}
+
+fn session_start_context(root: Option<PathBuf>, payload: &serde_json::Value) -> anyhow::Result<()> {
+    let cwd = payload
+        .get("cwd")
+        .and_then(serde_json::Value::as_str)
+        .map(PathBuf::from);
+    let root = workspace_root(root.or(cwd.clone()))?;
+    let store = MarkdownStore::new(root.clone());
+    let projects = ProjectStore::list(&store)?;
+    if projects.is_empty() {
+        return Ok(());
+    }
+    let project = match env::var("FOLIO_PROJECT") {
+        Ok(reference) => {
+            let slug = Slug::parse(&reference)?;
+            ProjectStore::by_slug(&store, &slug)?
+                .ok_or_else(|| anyhow::anyhow!("project {reference} not found"))?
+        }
+        Err(_) if projects.len() == 1 => projects[0].clone(),
+        Err(_) => return Ok(()),
+    };
+    let ticket = if let Ok(reference) = env::var("FOLIO_TICKET") {
+        Some(resolve_ticket(&store, &project, &reference)?)
+    } else {
+        let branch = cwd
+            .as_deref()
+            .and_then(|cwd| {
+                git_output(
+                    cwd.to_str().unwrap_or_default(),
+                    &["rev-parse", "--abbrev-ref", "HEAD"],
+                )
+                .ok()
+            })
+            .unwrap_or_default();
+        match resolve_session_ticket(&store, &project, &branch)? {
+            Some(id) => Some(TicketStore::get(&store, &id)?),
+            None => None,
+        }
+    };
+    let Some(ticket) = ticket else {
+        return Ok(());
+    };
+    let folio = runtime::build(root);
+    let resume = folio.resume(project.slug.as_str(), ticket.slug.as_str())?;
+    let mut text = format!(
+        "folio ticket: {} — {}\nproject: {}\nstatus: {} · {}\n",
+        ticket.slug,
+        ticket.title,
+        project.slug,
+        ticket.status.as_str(),
+        ticket.priority.as_str()
+    );
+    match &resume.handoff {
+        Some(handoff) => {
+            let outcome = handoff
+                .outcome()
+                .map(folio_domain::HandoffOutcome::as_str)
+                .unwrap_or("unknown");
+            text.push_str(&format!("handoff: {outcome}\n"));
+            text.push_str(&format!(
+                "state: {}\n",
+                truncate(handoff.body.lines().next().unwrap_or_default(), 300)
+            ));
+        }
+        None => text.push_str("handoff: none\n"),
+    }
+    if !resume.open_children.is_empty() {
+        text.push_str("open children:\n");
+        for child in resume.open_children.iter().take(5) {
+            text.push_str(&format!("- {} — {}\n", child.slug, child.status.as_str()));
+        }
+    }
+    text.push_str(&format!(
+        "read more: folio resume {} {} --compact",
+        project.slug, ticket.slug
+    ));
+    println!(
+        "{}",
+        serde_json::json!({
+            "hookSpecificOutput": {
+                "hookEventName": "SessionStart",
+                "additionalContext": text,
+            }
+        })
+    );
     Ok(())
 }
 
