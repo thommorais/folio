@@ -229,10 +229,11 @@ session commands support `--json`.
 
 `session summarize` writes a deterministic log or handoff from the session and
 updates the same entry on a second run. `session snapshot` records the current
-Git HEAD/status as a snapshot event and preserves it across re-imports.
+Git HEAD/status as a snapshot event. `capture watch` takes a Git snapshot after
+importing a changed session, and snapshots are preserved across re-imports.
 
-Blobs and automatic turn snapshots are not implemented yet; file content is
-capped inline. Sharing, a web reader and realtime are out of scope.
+Blobs are not implemented yet; file content is capped inline. Sharing, a web
+reader and realtime are out of scope.
 
 ## Development
 

@@ -1249,6 +1249,14 @@ fn capture_watch(
             match import_references(&root, &store, &project, &source, options, &refs, false) {
                 Ok((imported, events)) => {
                     for (reference, signature) in &changed {
+                        if let Ok(Some(mut session)) = SessionStore::by_source(
+                            &store,
+                            &project.id,
+                            "claude-code",
+                            &reference.source_session_id,
+                        ) {
+                            let _ = git_snapshot(&store, &mut session);
+                        }
                         seen.insert(reference.path.clone(), *signature);
                     }
                     println!("watched: imported {imported} sessions, {events} events");
@@ -1522,46 +1530,58 @@ fn sessions(root: Option<PathBuf>, command: SessionCommand) -> anyhow::Result<()
         SessionCommand::Snapshot { project, session } => {
             let project = resolve_project(&store, &project)?;
             let mut session = find_session(&store, &project, &session)?;
-            if session.cwd.is_empty() {
-                bail!("session has no working directory");
+            if git_snapshot(&store, &mut session)?.is_none() {
+                bail!("session working directory is not a usable git repository");
             }
-            let base = git_output(&session.cwd, &["rev-parse", "HEAD"]).unwrap_or_default();
-            let status = git_output(&session.cwd, &["status", "--porcelain=v1"])?;
-            let files = status
-                .lines()
-                .map(str::trim)
-                .filter(|line| !line.is_empty())
-                .map(ToString::to_string)
-                .collect::<Vec<_>>();
-            let events = SessionEventStore::list(&store, &session)?;
-            let seq = events.last().map(|event| event.seq).unwrap_or(0) + 1;
-            let now = chrono::Utc::now();
-            let payload = serde_json::json!({
-                "base_commit": base,
-                "dirty": !files.is_empty(),
-                "files": files,
-            });
-            let event = folio_domain::SessionEvent::create(
-                seq,
-                folio_domain::SessionEventKind::Snapshot,
-                folio_domain::SessionActor::Tool,
-                now,
-                payload.to_string(),
-                format!("snapshot:{now}"),
-                0,
-                None,
-                false,
-                "derived",
-                "",
-            )?;
-            SessionEventStore::append(&store, &session, &[event])?;
-            session.set_event_count(events.len() + 1, now);
-            SessionStore::put(&store, &session)?;
             let events = SessionEventStore::list(&store, &session)?;
             output::session_detail(&session, &events);
         }
     }
     Ok(())
+}
+
+fn git_snapshot(
+    store: &MarkdownStore,
+    session: &mut Session,
+) -> anyhow::Result<Option<folio_domain::SessionEvent>> {
+    if session.cwd.is_empty() {
+        return Ok(None);
+    }
+    let base = git_output(&session.cwd, &["rev-parse", "HEAD"]).unwrap_or_default();
+    let Ok(status) = git_output(&session.cwd, &["status", "--porcelain=v1"]) else {
+        return Ok(None);
+    };
+    let files = status
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(ToString::to_string)
+        .collect::<Vec<_>>();
+    let events = SessionEventStore::list(store, session)?;
+    let seq = events.last().map(|event| event.seq).unwrap_or(0) + 1;
+    let now = chrono::Utc::now();
+    let payload = serde_json::json!({
+        "base_commit": base,
+        "dirty": !files.is_empty(),
+        "files": files,
+    });
+    let event = folio_domain::SessionEvent::create(
+        seq,
+        folio_domain::SessionEventKind::Snapshot,
+        folio_domain::SessionActor::Tool,
+        now,
+        payload.to_string(),
+        format!("snapshot:{now}"),
+        0,
+        None,
+        false,
+        "derived",
+        "",
+    )?;
+    SessionEventStore::append(store, session, std::slice::from_ref(&event))?;
+    session.set_event_count(events.len() + 1, now);
+    SessionStore::put(store, session)?;
+    Ok(Some(event))
 }
 
 fn session_summary(

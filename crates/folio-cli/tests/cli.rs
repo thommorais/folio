@@ -640,6 +640,12 @@ fn imports_a_claude_transcript() {
         ],
     );
     assert!(watched.contains("watched: imported 1 sessions"));
+    let watched_show = run(root, &["session", "show", "acme-web", "abc", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&watched_show).unwrap();
+    assert_eq!(
+        value["events"].as_array().unwrap().last().unwrap()["kind"],
+        "snapshot"
+    );
 
     let summarized = run(root, &["session", "summarize", "acme-web", "abc", "--json"]);
     let value: serde_json::Value = serde_json::from_str(&summarized).unwrap();

@@ -135,6 +135,8 @@ folio session snapshot PROJECT SESSION
 
 Capture reads Claude Code transcripts locally. It does not send them anywhere;
 `sync auto` commits the session files to Git. Raw transcripts stay in `.folio/`.
+`capture watch` records a Git snapshot after a changed session; `session
+snapshot` does it explicitly. `session summarize` writes a log or handoff.
 
 ## Sync
 
