@@ -76,3 +76,11 @@ apps/desktop/tmp/
 .worktrees/
 
 .pnpm-store/
+
+# rust backend build output
+/target
+/.toolchain
+/.tmp-smoke
+/.tmp-migrate
+/.tmp-capture
+apps/desktop-tauri/src-tauri/gen/

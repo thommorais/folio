@@ -1,0 +1,752 @@
+use std::path::PathBuf;
+
+use clap::{Parser, Subcommand};
+
+#[derive(Parser)]
+#[command(name = "folio", version, about = "Local Markdown workspace")]
+pub struct Cli {
+    #[arg(long, global = true, env = "FOLIO_ROOT")]
+    pub root: Option<PathBuf>,
+    #[arg(long, global = true)]
+    pub json: bool,
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+#[derive(Subcommand)]
+pub enum Command {
+    Init {
+        #[arg(long)]
+        name: Option<String>,
+        #[arg(long)]
+        path: Option<PathBuf>,
+        #[arg(long)]
+        agent: Option<String>,
+        #[arg(long)]
+        hooks: bool,
+    },
+    Status,
+    Stats,
+    Doctor,
+    Project {
+        #[command(subcommand)]
+        command: ProjectCommand,
+    },
+    Ticket {
+        #[command(subcommand)]
+        command: TicketCommand,
+    },
+    Plan {
+        #[command(subcommand)]
+        command: PlanCommand,
+    },
+    Doc {
+        #[command(subcommand)]
+        command: EntryCommand,
+    },
+    Journal {
+        #[command(subcommand)]
+        command: EntryCommand,
+    },
+    Log {
+        #[command(subcommand)]
+        command: LogCommand,
+    },
+    Worklog {
+        #[command(subcommand)]
+        command: WorklogCommand,
+    },
+    Review {
+        #[command(subcommand)]
+        command: ReviewCommand,
+    },
+    Handoff {
+        #[command(subcommand)]
+        command: HandoffCommand,
+    },
+    Resume {
+        project: String,
+        ticket: String,
+        #[arg(long)]
+        compact: bool,
+    },
+    Search {
+        query: String,
+        #[arg(long)]
+        project: Option<String>,
+        #[arg(long)]
+        kind: Option<String>,
+    },
+    Knowledge {
+        #[command(subcommand)]
+        command: KnowledgeCommand,
+    },
+    Sync {
+        #[command(subcommand)]
+        command: SyncCommand,
+    },
+    #[command(alias = "guide")]
+    Skills,
+    Migrate {
+        #[command(subcommand)]
+        command: MigrateCommand,
+    },
+    Decision {
+        #[command(subcommand)]
+        command: DecisionCommand,
+    },
+    Interview {
+        #[command(subcommand)]
+        command: InterviewCommand,
+    },
+    Feedback {
+        #[command(subcommand)]
+        command: FeedbackCommand,
+    },
+    Claim {
+        ticket: String,
+        #[arg(long)]
+        project: String,
+        #[arg(long, default_value_t = 30)]
+        ttl_minutes: u64,
+        #[arg(long)]
+        session: Option<String>,
+        #[arg(long)]
+        force: bool,
+    },
+    Release {
+        ticket: String,
+        #[arg(long)]
+        project: String,
+    },
+    Claims {
+        #[arg(long)]
+        project: String,
+    },
+    Note {
+        body: String,
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        ticket: Option<String>,
+        #[arg(long)]
+        plan: Option<String>,
+        #[arg(long)]
+        kind: Option<String>,
+        #[arg(long)]
+        title: Option<String>,
+        #[arg(long, value_delimiter = ',')]
+        tags: Vec<String>,
+        #[arg(long)]
+        outcome: Option<String>,
+    },
+    Capture {
+        #[command(subcommand)]
+        command: CaptureCommand,
+    },
+    Session {
+        #[command(subcommand)]
+        command: SessionCommand,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum MigrateCommand {
+    #[command(name = "pocketbase")]
+    PocketBase {
+        #[arg(long)]
+        db: PathBuf,
+        #[arg(long)]
+        dry_run: bool,
+        #[arg(long)]
+        force: bool,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum ProjectCommand {
+    Create {
+        name: String,
+        #[arg(long, default_value = "")]
+        description: String,
+    },
+    List,
+    Show {
+        project: String,
+    },
+    Rename {
+        project: String,
+        name: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum TicketCommand {
+    Create {
+        title: String,
+        #[arg(long)]
+        project: String,
+        #[arg(long, default_value = "")]
+        body: String,
+        #[arg(long, default_value = "medium")]
+        priority: String,
+        #[arg(long)]
+        size: Option<u8>,
+        #[arg(long)]
+        parent: Option<String>,
+        #[arg(long)]
+        plan: Option<String>,
+        #[arg(long, value_delimiter = ',')]
+        tags: Vec<String>,
+        #[arg(long, default_value = "")]
+        note: String,
+    },
+    List {
+        #[arg(long)]
+        project: String,
+        #[arg(long, value_delimiter = ',')]
+        status: Vec<String>,
+        #[arg(long)]
+        parent: Option<String>,
+        #[arg(long)]
+        plan: Option<String>,
+        #[arg(long, value_delimiter = ',')]
+        tags: Vec<String>,
+        #[arg(long)]
+        query: Option<String>,
+        #[arg(long)]
+        all: bool,
+    },
+    Show {
+        project: String,
+        ticket: String,
+    },
+    Update {
+        project: String,
+        ticket: String,
+        #[arg(long)]
+        title: Option<String>,
+        #[arg(long)]
+        body: Option<String>,
+        #[arg(long)]
+        status: Option<String>,
+        #[arg(long)]
+        priority: Option<String>,
+        #[arg(long)]
+        size: Option<u8>,
+        #[arg(long)]
+        note: Option<String>,
+        #[arg(long)]
+        expect_updated_at: Option<String>,
+        #[arg(long, value_delimiter = ',')]
+        tags: Option<Vec<String>>,
+        #[arg(long)]
+        parent: Option<String>,
+        #[arg(long)]
+        plan: Option<String>,
+        #[arg(long)]
+        clear_parent: bool,
+        #[arg(long)]
+        clear_plan: bool,
+        #[arg(long)]
+        archive: bool,
+        #[arg(long)]
+        unarchive: bool,
+    },
+    Resolve {
+        project: String,
+        ticket: String,
+        answer: String,
+        #[arg(long)]
+        detail: Option<String>,
+    },
+    Children {
+        project: String,
+        ticket: String,
+        #[arg(long)]
+        all: bool,
+    },
+    History {
+        project: String,
+        ticket: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum PlanCommand {
+    Create {
+        title: String,
+        #[arg(long)]
+        project: String,
+        #[arg(long, default_value = "")]
+        goal: String,
+        #[arg(long)]
+        ticket: Option<String>,
+        #[arg(long, default_value = "draft")]
+        status: String,
+        #[arg(long, value_delimiter = ',')]
+        tags: Vec<String>,
+    },
+    List {
+        #[arg(long)]
+        project: String,
+    },
+    Show {
+        project: String,
+        plan: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum EntryCommand {
+    Create {
+        title: String,
+        #[arg(long)]
+        project: String,
+        #[arg(long, default_value = "")]
+        body: String,
+        #[arg(long)]
+        ticket: Option<String>,
+        #[arg(long)]
+        slug: Option<String>,
+        #[arg(long, value_delimiter = ',')]
+        tags: Vec<String>,
+    },
+    List {
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        ticket: Option<String>,
+        #[arg(long)]
+        query: Option<String>,
+    },
+    Show {
+        project: String,
+        entry: String,
+    },
+    Append {
+        project: String,
+        entry: String,
+        section: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum LogCommand {
+    Write {
+        body: String,
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        ticket: Option<String>,
+        #[arg(long)]
+        plan: Option<String>,
+        #[arg(long, value_delimiter = ',')]
+        tags: Vec<String>,
+    },
+    List {
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        ticket: Option<String>,
+        #[arg(long)]
+        plan: Option<String>,
+        #[arg(long)]
+        query: Option<String>,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum HandoffCommand {
+    Write {
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        ticket: String,
+        body: String,
+        #[arg(long)]
+        outcome: String,
+        #[arg(long, value_delimiter = ',')]
+        tags: Vec<String>,
+    },
+    List {
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        ticket: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum KnowledgeCommand {
+    Create {
+        title: String,
+        #[arg(long, default_value = "")]
+        body: String,
+        #[arg(long, value_delimiter = ',')]
+        tags: Vec<String>,
+    },
+    List,
+    Show {
+        note: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum SyncCommand {
+    Status,
+    Init,
+    Pull,
+    Commit {
+        #[arg(short, long)]
+        message: String,
+    },
+    Push,
+    Auto {
+        #[arg(short, long)]
+        message: Option<String>,
+    },
+}
+
+#[allow(clippy::large_enum_variant)]
+#[derive(Subcommand)]
+pub enum DecisionCommand {
+    Propose {
+        title: String,
+        #[arg(long)]
+        project: String,
+        #[arg(long, default_value = "")]
+        context: String,
+        #[arg(long = "driver")]
+        drivers: Vec<String>,
+        #[arg(long = "option")]
+        options: Vec<String>,
+        #[arg(long)]
+        chosen: Option<String>,
+        #[arg(long)]
+        outcome: Option<String>,
+        #[arg(long)]
+        why: Option<String>,
+        #[arg(long = "positive")]
+        positive: Vec<String>,
+        #[arg(long = "negative")]
+        negative: Vec<String>,
+        #[arg(long = "link")]
+        links: Vec<String>,
+        #[arg(long)]
+        issue: Option<String>,
+        #[arg(long)]
+        interview: Option<String>,
+        #[arg(long)]
+        question: Option<String>,
+        #[arg(long)]
+        created_by: Option<String>,
+        #[arg(long)]
+        slug: Option<String>,
+    },
+    FromInterview {
+        project: String,
+        interview: String,
+        question: String,
+        #[arg(long)]
+        created_by: Option<String>,
+    },
+    Revise {
+        project: String,
+        number: u32,
+        title: String,
+        #[arg(long, default_value = "")]
+        context: String,
+        #[arg(long = "driver")]
+        drivers: Vec<String>,
+        #[arg(long = "option")]
+        options: Vec<String>,
+        #[arg(long)]
+        chosen: Option<String>,
+        #[arg(long)]
+        outcome: Option<String>,
+        #[arg(long)]
+        why: Option<String>,
+        #[arg(long = "positive")]
+        positive: Vec<String>,
+        #[arg(long = "negative")]
+        negative: Vec<String>,
+        #[arg(long = "link")]
+        links: Vec<String>,
+    },
+    List {
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        status: Option<String>,
+    },
+    Show {
+        project: String,
+        number: u32,
+    },
+    Accept {
+        project: String,
+        number: u32,
+    },
+    Reject {
+        project: String,
+        number: u32,
+    },
+    Deprecate {
+        project: String,
+        number: u32,
+    },
+    Supersede {
+        project: String,
+        number: u32,
+        #[arg(long)]
+        by: u32,
+    },
+}
+
+#[allow(clippy::large_enum_variant)]
+#[derive(Subcommand)]
+pub enum InterviewCommand {
+    Create {
+        topic: String,
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        issue: Option<String>,
+        #[arg(long)]
+        created_by: Option<String>,
+    },
+    List {
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        status: Option<String>,
+    },
+    Show {
+        project: String,
+        interview: String,
+    },
+    AddQuestion {
+        project: String,
+        interview: String,
+        title: String,
+        #[arg(long, default_value = "")]
+        body: String,
+        #[arg(long = "option")]
+        options: Vec<String>,
+        #[arg(long = "dep")]
+        deps: Vec<String>,
+        #[arg(long)]
+        round: Option<u32>,
+    },
+    Answer {
+        project: String,
+        interview: String,
+        question: String,
+        #[arg(long)]
+        option: Option<String>,
+        #[arg(long)]
+        text: Option<String>,
+    },
+    Skip {
+        project: String,
+        interview: String,
+        question: String,
+    },
+    Complete {
+        project: String,
+        interview: String,
+    },
+    History {
+        project: String,
+        interview: String,
+    },
+    Term {
+        project: String,
+        interview: String,
+        term: String,
+        definition: String,
+        #[arg(long = "avoid")]
+        avoid: Vec<String>,
+    },
+    Recommend {
+        project: String,
+        interview: String,
+        question: String,
+        #[arg(long)]
+        option: String,
+        #[arg(long, default_value = "")]
+        why: String,
+    },
+    Message {
+        project: String,
+        interview: String,
+        question: String,
+        text: String,
+        #[arg(long, default_value = "agent")]
+        role: String,
+    },
+}
+
+#[allow(clippy::large_enum_variant)]
+#[derive(Subcommand)]
+pub enum FeedbackCommand {
+    Create {
+        project: String,
+        content: Option<String>,
+        #[arg(long, default_value = "doc")]
+        kind: String,
+        #[arg(long, default_value = "/")]
+        page: String,
+        #[arg(long, default_value = "")]
+        host: String,
+        #[arg(long, default_value = "")]
+        widget_id: String,
+        #[arg(long, default_value = "")]
+        xpath: String,
+        #[arg(long, default_value_t = 0.0)]
+        x: f64,
+        #[arg(long, default_value_t = 0.0)]
+        y: f64,
+        #[arg(long)]
+        issue: Option<String>,
+        #[arg(long)]
+        author: Option<String>,
+    },
+    List {
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        status: Option<String>,
+    },
+    Show {
+        project: String,
+        feedback: String,
+    },
+    Message {
+        project: String,
+        feedback: String,
+        content: String,
+        #[arg(long)]
+        author: Option<String>,
+    },
+    Correction {
+        project: String,
+        feedback: String,
+        content: String,
+        #[arg(long)]
+        author: Option<String>,
+    },
+    CorrectionResolve {
+        project: String,
+        feedback: String,
+        correction: String,
+    },
+    Resolve {
+        project: String,
+        feedback: String,
+    },
+    Dismiss {
+        project: String,
+        feedback: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum CaptureCommand {
+    Import {
+        path: Option<PathBuf>,
+        #[arg(long)]
+        project: Option<String>,
+        #[arg(long)]
+        dry_run: bool,
+        #[arg(long)]
+        with_thinking: bool,
+        #[arg(long)]
+        force: bool,
+    },
+    Watch {
+        path: Option<PathBuf>,
+        #[arg(long)]
+        project: Option<String>,
+        #[arg(long, default_value_t = 2)]
+        interval: u64,
+        #[arg(long)]
+        once: bool,
+        #[arg(long)]
+        with_thinking: bool,
+    },
+    Hook {
+        event: String,
+    },
+    Prune {
+        #[arg(long, default_value_t = 90)]
+        before_days: u64,
+        #[arg(long)]
+        dry_run: bool,
+    },
+    Status,
+}
+
+#[derive(Subcommand)]
+pub enum SessionCommand {
+    List {
+        #[arg(long)]
+        project: Option<String>,
+        #[arg(long)]
+        live: bool,
+    },
+    Show {
+        project: String,
+        session: String,
+    },
+    Attach {
+        project: String,
+        session: String,
+        ticket: String,
+    },
+    Summarize {
+        project: String,
+        session: String,
+        #[arg(long)]
+        handoff: bool,
+        #[arg(long)]
+        outcome: Option<String>,
+    },
+    Snapshot {
+        project: String,
+        session: String,
+    },
+    Blob {
+        project: String,
+        session: String,
+        blob: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum WorklogCommand {
+    Write {
+        body: String,
+        #[arg(long)]
+        ticket: Option<String>,
+        #[arg(long)]
+        plan: Option<String>,
+        #[arg(long)]
+        project: Option<String>,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum ReviewCommand {
+    Import {
+        #[arg(long)]
+        project: String,
+        #[arg(long)]
+        ticket: String,
+        #[arg(long)]
+        review: Option<String>,
+        #[arg(long)]
+        all: bool,
+    },
+}

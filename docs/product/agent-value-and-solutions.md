@@ -94,7 +94,7 @@ These are product-design gaps, not bugs. Each one caps adoption.
 | # | Issue | Symptom | Evidence in the Rust backend | Cost |
 | --- | --- | --- | --- | --- |
 | 1 | **Pull, not push** | Nothing reaches the agent unless it remembers to ask | `folio skills` and `capture import/watch` exist, but no session-start hook or automatic context | The dataset goes stale silently |
-| 2 | **Session-end friction** | Handoffs get skipped exactly when context is thinnest | `folio handoff write` requires prose; no draft-first path | The highest-value record is the one least likely to exist |
+| 2 | **Session-end friction** | Handoffs get skipped exactly when context is thinnest | `folio handoff write` requires prose and an outcome; no draft-first path | The highest-value record is the one least likely to exist |
 | 3 | **Setup cost and reach** | Few finish wiring the agent | `folio init --agent` writes a CLAUDE.md/AGENTS.md block; MCP is out of scope for this version | Adoption ceiling before value is reached |
 | 4 | **Concept sprawl** | Agents pick the wrong record kind | `folio note` infers log/doc/journal and stamps provenance; the explicit commands remain | Noisy data and a confusing UI |
 | 5 | **No provenance** | "What did the agent do?" cannot be answered | `note` and the entry commands stamp `source`, `agent`, `session` and `cwd` in `Entry.meta`; ticket history is append-only | The audit trail is weaker than it looks |
@@ -139,10 +139,11 @@ folio session start|end     # manual equivalents
 2. `folio hook session-start` reads the host payload on stdin, calls the resolver
    in-process, prints the host's additional-context JSON. With no ticket, print
    one line: `folio: no ticket bound — run folio session start`.
-3. `folio hook pre-compact` appends a checkpoint log: last verified change, open
-   questions, files touched.
-4. `folio hook stop` writes a draft handoff (4.2) and exits 0. It never blocks the
-   turn.
+3. `folio hook pre-compact` appends a checkpoint log — last verified change, open
+   questions, files touched — so a compaction cannot erase the session's work
+   from the record.
+4. `folio hook stop` writes a draft handoff with an outcome (4.2) and exits 0. It
+   never blocks the turn.
 5. Hooks are defensive: `FOLIO_HOOKS=0` disables everything; a hard 2-second
    timeout; a fast-fail path (≤500 ms) when the workspace is unreadable; silent
    failure (debug text only with `FOLIO_DEBUG=1`).
@@ -184,17 +185,24 @@ host-private; never make them the only path.
 
 ### 4.2 Draft-first capture (`stop`)
 
-**The issue.** Asking for a three-part prose briefing at the end of a session is
-the worst possible moment to ask for writing.
+**The issue.** Asking for a three-part prose briefing and an outcome at the end
+of a session is the worst possible moment to ask for writing.
 
 **Proposal.** Make the handoff **draft-first**: build a draft from local evidence
 already in the workspace, then let the agent or human edit it.
 
 ```
-folio stop <ticket> [--draft|--auto] [--from <transcript>] [--summarize] [--yes]
-folio stop <ticket> - <<'BODY'   # the explicit path stays
+folio stop <ticket> --outcome <succeeded|failed> [--draft|--auto] \
+           [--from <transcript>] [--summarize] [--yes]
+folio stop <ticket> --outcome succeeded - <<'BODY'   # the explicit path stays
 BODY
 ```
+
+**Outcome.** `--outcome` is required. `failed` means the session could not
+finish its step; finished work with bad results is still `succeeded`. The value
+goes in the handoff `meta`, and `resume` prints it. A host hook that writes the
+draft supplies `succeeded` for a normal turn end and `failed` only when the
+turn errored.
 
 **Mechanics.**
 
@@ -220,8 +228,8 @@ BODY
 
 **Acceptance.**
 
-- A session closes with zero typing and produces a handoff naming the branch,
-  changed files and open children.
+- A session closes with zero typing and produces a handoff naming the outcome,
+  the branch, the changed files and the open children.
 - The next `resume` shows it labelled draft; a human can edit it.
 - No transcript content leaves the machine unless `--summarize` is explicit.
 - A dirty tree never blocks an automatic stop; dirty paths are visible.

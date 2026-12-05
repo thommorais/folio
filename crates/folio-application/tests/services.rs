@@ -1,0 +1,1224 @@
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
+
+use chrono::{DateTime, TimeZone, Utc};
+use folio_application::ports::{
+    ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore,
+    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, TicketEventStore, TicketStore,
+    WorkspaceInfo, WorkspaceStore,
+};
+use folio_application::{
+    DecisionFilter, FeedbackFilter, Folio, InterviewFilter, NewAnswer, NewDecision, NewEntry,
+    NewFeedback, NewFeedbackCorrection, NewFeedbackMessage, NewInterview, NewPlan, NewQuestion,
+    NewTicket, SearchQuery, TicketUpdate,
+};
+use folio_domain::{
+    Claim, Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError, DomainResult,
+    Entry, EntryKind, Feedback, FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id,
+    Interview, InterviewEvent, InterviewOption, InterviewStatus, InterviewTerm, Knowledge, Plan,
+    PlanStatus, Priority, Project, QuestionStatus, Size, Slug, Status, Ticket, TicketEvent,
+    TicketFilter,
+};
+
+#[derive(Default)]
+struct Memory {
+    projects: Mutex<Vec<Project>>,
+    tickets: Mutex<Vec<Ticket>>,
+    ticket_events: Mutex<Vec<TicketEvent>>,
+    claims: Mutex<Vec<Claim>>,
+    plans: Mutex<Vec<Plan>>,
+    entries: Mutex<Vec<Entry>>,
+    decisions: Mutex<Vec<Decision>>,
+    interviews: Mutex<Vec<Interview>>,
+    interview_events: Mutex<Vec<InterviewEvent>>,
+    feedback: Mutex<Vec<Feedback>>,
+    knowledge: Mutex<Vec<Knowledge>>,
+    workspace: Mutex<WorkspaceInfo>,
+}
+
+impl Memory {
+    fn new() -> Self {
+        Self {
+            workspace: Mutex::new(WorkspaceInfo {
+                name: "test".to_string(),
+                schema: 1,
+            }),
+            ..Self::default()
+        }
+    }
+}
+
+impl WorkspaceStore for Memory {
+    fn init(&self, name: &str) -> DomainResult<WorkspaceInfo> {
+        let mut workspace = self.workspace.lock().unwrap();
+        workspace.name = name.to_string();
+        Ok(workspace.clone())
+    }
+
+    fn info(&self) -> DomainResult<WorkspaceInfo> {
+        Ok(self.workspace.lock().unwrap().clone())
+    }
+}
+
+impl ClaimStore for Memory {
+    fn put(&self, claim: &Claim) -> DomainResult<()> {
+        let mut claims = self.claims.lock().unwrap();
+        claims.retain(|item| item.ticket_id != claim.ticket_id);
+        claims.push(claim.clone());
+        Ok(())
+    }
+
+    fn get(&self, ticket: &Id) -> DomainResult<Option<Claim>> {
+        Ok(self
+            .claims
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|claim| &claim.ticket_id == ticket)
+            .cloned())
+    }
+
+    fn list(&self, project: &Id) -> DomainResult<Vec<Claim>> {
+        Ok(self
+            .claims
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|claim| &claim.project_id == project)
+            .cloned()
+            .collect())
+    }
+
+    fn remove(&self, ticket: &Id) -> DomainResult<()> {
+        self.claims
+            .lock()
+            .unwrap()
+            .retain(|claim| &claim.ticket_id != ticket);
+        Ok(())
+    }
+}
+
+impl TicketEventStore for Memory {
+    fn append(&self, event: &TicketEvent) -> DomainResult<()> {
+        self.ticket_events.lock().unwrap().push(event.clone());
+        Ok(())
+    }
+
+    fn list(&self, project: &Id, ticket: &Id) -> DomainResult<Vec<TicketEvent>> {
+        Ok(self
+            .ticket_events
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|event| &event.project_id == project && &event.ticket_id == ticket)
+            .cloned()
+            .collect())
+    }
+}
+
+impl ProjectStore for Memory {
+    fn put(&self, project: &Project) -> DomainResult<()> {
+        let mut projects = self.projects.lock().unwrap();
+        projects.retain(|current| current.id != project.id);
+        projects.push(project.clone());
+        Ok(())
+    }
+
+    fn get(&self, id: &Id) -> DomainResult<Project> {
+        self.projects
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|project| &project.id == id)
+            .cloned()
+            .ok_or_else(|| DomainError::NotFound(format!("project {id}")))
+    }
+
+    fn by_slug(&self, slug: &Slug) -> DomainResult<Option<Project>> {
+        Ok(self
+            .projects
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|project| &project.slug == slug)
+            .cloned())
+    }
+
+    fn list(&self) -> DomainResult<Vec<Project>> {
+        Ok(self.projects.lock().unwrap().clone())
+    }
+}
+
+impl TicketStore for Memory {
+    fn put(&self, ticket: &Ticket) -> DomainResult<()> {
+        let mut tickets = self.tickets.lock().unwrap();
+        tickets.retain(|current| current.id != ticket.id);
+        tickets.push(ticket.clone());
+        Ok(())
+    }
+
+    fn get(&self, id: &Id) -> DomainResult<Ticket> {
+        self.tickets
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|ticket| &ticket.id == id)
+            .cloned()
+            .ok_or_else(|| DomainError::NotFound(format!("ticket {id}")))
+    }
+
+    fn by_slug(&self, project: &Id, slug: &Slug) -> DomainResult<Option<Ticket>> {
+        Ok(self
+            .tickets
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|ticket| &ticket.project_id == project && &ticket.slug == slug)
+            .cloned())
+    }
+
+    fn list(&self, project: &Id) -> DomainResult<Vec<Ticket>> {
+        Ok(self
+            .tickets
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|ticket| &ticket.project_id == project)
+            .cloned()
+            .collect())
+    }
+}
+
+impl PlanStore for Memory {
+    fn put(&self, plan: &Plan) -> DomainResult<()> {
+        let mut plans = self.plans.lock().unwrap();
+        plans.retain(|current| current.id != plan.id);
+        plans.push(plan.clone());
+        Ok(())
+    }
+
+    fn get(&self, id: &Id) -> DomainResult<Plan> {
+        self.plans
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|plan| &plan.id == id)
+            .cloned()
+            .ok_or_else(|| DomainError::NotFound(format!("plan {id}")))
+    }
+
+    fn by_slug(&self, project: &Id, slug: &Slug) -> DomainResult<Option<Plan>> {
+        Ok(self
+            .plans
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|plan| &plan.project_id == project && &plan.slug == slug)
+            .cloned())
+    }
+
+    fn list(&self, project: &Id) -> DomainResult<Vec<Plan>> {
+        Ok(self
+            .plans
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|plan| &plan.project_id == project)
+            .cloned()
+            .collect())
+    }
+}
+
+impl EntryStore for Memory {
+    fn put(&self, entry: &Entry) -> DomainResult<()> {
+        let mut entries = self.entries.lock().unwrap();
+        entries.retain(|current| current.id != entry.id);
+        entries.push(entry.clone());
+        Ok(())
+    }
+
+    fn get(&self, id: &Id) -> DomainResult<Entry> {
+        self.entries
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|entry| &entry.id == id)
+            .cloned()
+            .ok_or_else(|| DomainError::NotFound(format!("entry {id}")))
+    }
+
+    fn by_slug(&self, project: &Id, kind: EntryKind, slug: &Slug) -> DomainResult<Option<Entry>> {
+        Ok(self
+            .entries
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|entry| {
+                &entry.project_id == project
+                    && entry.kind == kind
+                    && entry.slug.as_ref() == Some(slug)
+            })
+            .cloned())
+    }
+
+    fn list(&self, project: &Id) -> DomainResult<Vec<Entry>> {
+        Ok(self
+            .entries
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|entry| &entry.project_id == project)
+            .cloned()
+            .collect())
+    }
+
+    fn delete(&self, entry: &Entry) -> DomainResult<()> {
+        self.entries
+            .lock()
+            .unwrap()
+            .retain(|current| current.id != entry.id);
+        Ok(())
+    }
+}
+
+impl DecisionStore for Memory {
+    fn put(&self, decision: &Decision) -> DomainResult<()> {
+        let mut decisions = self.decisions.lock().unwrap();
+        if let Some(existing) = decisions.iter_mut().find(|item| item.id == decision.id) {
+            *existing = decision.clone();
+        } else {
+            decisions.push(decision.clone());
+        }
+        Ok(())
+    }
+
+    fn get(&self, id: &Id) -> DomainResult<Decision> {
+        self.decisions
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|decision| &decision.id == id)
+            .cloned()
+            .ok_or_else(|| DomainError::NotFound(format!("decision {id}")))
+    }
+
+    fn by_number(&self, project: &Id, number: u32) -> DomainResult<Option<Decision>> {
+        Ok(self
+            .decisions
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|decision| &decision.project_id == project && decision.number == number)
+            .cloned())
+    }
+
+    fn list(&self, project: &Id) -> DomainResult<Vec<Decision>> {
+        Ok(self
+            .decisions
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|decision| &decision.project_id == project)
+            .cloned()
+            .collect())
+    }
+}
+
+impl InterviewEventStore for Memory {
+    fn put(&self, event: &InterviewEvent) -> DomainResult<()> {
+        let mut events = self.interview_events.lock().unwrap();
+        if let Some(existing) = events.iter_mut().find(|item| item.id == event.id) {
+            *existing = event.clone();
+        } else {
+            events.push(event.clone());
+        }
+        Ok(())
+    }
+
+    fn list(&self, project: &Id, interview: &Id) -> DomainResult<Vec<InterviewEvent>> {
+        Ok(self
+            .interview_events
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|event| &event.project_id == project && &event.interview_id == interview)
+            .cloned()
+            .collect())
+    }
+}
+
+impl FeedbackStore for Memory {
+    fn put(&self, feedback: &Feedback) -> DomainResult<()> {
+        let mut feedback_items = self.feedback.lock().unwrap();
+        if let Some(existing) = feedback_items
+            .iter_mut()
+            .find(|item| item.id == feedback.id)
+        {
+            *existing = feedback.clone();
+        } else {
+            feedback_items.push(feedback.clone());
+        }
+        Ok(())
+    }
+
+    fn get(&self, id: &Id) -> DomainResult<Feedback> {
+        self.feedback
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|item| &item.id == id)
+            .cloned()
+            .ok_or_else(|| DomainError::NotFound(format!("feedback {id}")))
+    }
+
+    fn list(&self, project: &Id) -> DomainResult<Vec<Feedback>> {
+        Ok(self
+            .feedback
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|item| &item.project_id == project)
+            .cloned()
+            .collect())
+    }
+}
+
+impl InterviewStore for Memory {
+    fn put(&self, interview: &Interview) -> DomainResult<()> {
+        let mut interviews = self.interviews.lock().unwrap();
+        if let Some(existing) = interviews.iter_mut().find(|item| item.id == interview.id) {
+            *existing = interview.clone();
+        } else {
+            interviews.push(interview.clone());
+        }
+        Ok(())
+    }
+
+    fn get(&self, id: &Id) -> DomainResult<Interview> {
+        self.interviews
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|interview| &interview.id == id)
+            .cloned()
+            .ok_or_else(|| DomainError::NotFound(format!("interview {id}")))
+    }
+
+    fn by_slug(&self, project: &Id, slug: &Slug) -> DomainResult<Option<Interview>> {
+        Ok(self
+            .interviews
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|interview| &interview.project_id == project && &interview.slug == slug)
+            .cloned())
+    }
+
+    fn list(&self, project: &Id) -> DomainResult<Vec<Interview>> {
+        Ok(self
+            .interviews
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|interview| &interview.project_id == project)
+            .cloned()
+            .collect())
+    }
+}
+
+impl KnowledgeStore for Memory {
+    fn put(&self, knowledge: &Knowledge) -> DomainResult<()> {
+        let mut notes = self.knowledge.lock().unwrap();
+        notes.retain(|current| current.id != knowledge.id);
+        notes.push(knowledge.clone());
+        Ok(())
+    }
+
+    fn get(&self, id: &Id) -> DomainResult<Knowledge> {
+        self.knowledge
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|note| &note.id == id)
+            .cloned()
+            .ok_or_else(|| DomainError::NotFound(format!("knowledge {id}")))
+    }
+
+    fn by_slug(&self, slug: &Slug) -> DomainResult<Option<Knowledge>> {
+        Ok(self
+            .knowledge
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|note| &note.slug == slug)
+            .cloned())
+    }
+
+    fn list(&self) -> DomainResult<Vec<Knowledge>> {
+        Ok(self.knowledge.lock().unwrap().clone())
+    }
+}
+
+struct FixedClock(DateTime<Utc>);
+
+impl Clock for FixedClock {
+    fn now(&self) -> DateTime<Utc> {
+        self.0
+    }
+}
+
+struct Sequence(Mutex<u64>);
+
+impl IdSource for Sequence {
+    fn next(&self) -> Id {
+        let mut value = self.0.lock().unwrap();
+        *value += 1;
+        Id::new(format!("id-{value}"))
+    }
+}
+
+fn now() -> DateTime<Utc> {
+    Utc.with_ymd_and_hms(2026, 12, 3, 12, 0, 0).unwrap()
+}
+
+fn folio() -> Folio {
+    let memory = Arc::new(Memory::new());
+    let projects: Arc<dyn ProjectStore> = memory.clone();
+    let tickets: Arc<dyn TicketStore> = memory.clone();
+    let ticket_events: Arc<dyn TicketEventStore> = memory.clone();
+    let claims: Arc<dyn ClaimStore> = memory.clone();
+    let plans: Arc<dyn PlanStore> = memory.clone();
+    let entries: Arc<dyn EntryStore> = memory.clone();
+    let decisions: Arc<dyn DecisionStore> = memory.clone();
+    let interviews: Arc<dyn InterviewStore> = memory.clone();
+    let interview_events: Arc<dyn InterviewEventStore> = memory.clone();
+    let feedback: Arc<dyn FeedbackStore> = memory.clone();
+    let knowledge: Arc<dyn KnowledgeStore> = memory.clone();
+    let workspace: Arc<dyn WorkspaceStore> = memory;
+    Folio::new(
+        projects,
+        tickets,
+        ticket_events,
+        claims,
+        plans,
+        entries,
+        decisions,
+        interviews,
+        interview_events,
+        feedback,
+        knowledge,
+        workspace,
+        Arc::new(FixedClock(now())),
+        Arc::new(Sequence(Mutex::new(0))),
+    )
+}
+
+fn project(folio: &Folio) -> Project {
+    folio.create_project("Acme Web", "Client").unwrap()
+}
+
+fn ticket(folio: &Folio, project: &Project, title: &str) -> Ticket {
+    folio
+        .create_ticket(
+            project.slug.as_str(),
+            NewTicket {
+                title: title.to_string(),
+                body: "Body".to_string(),
+                priority: Priority::High,
+                size: Some(Size::Three),
+                parent: None,
+                plan: None,
+                tags: vec!["bug".to_string()],
+                note: "state".to_string(),
+            },
+        )
+        .unwrap()
+}
+
+#[test]
+fn creates_project_and_ticket() {
+    let folio = folio();
+    let project = project(&folio);
+    let ticket = ticket(&folio, &project, "OAuth callback rejects state");
+    assert_eq!(ticket.slug.as_str(), "oauth-callback-rejects-state");
+    let listed = folio
+        .list_tickets(project.slug.as_str(), &TicketFilter::default())
+        .unwrap();
+    assert_eq!(listed.len(), 1);
+}
+
+#[test]
+fn numbers_duplicate_slugs() {
+    let folio = folio();
+    let project = project(&folio);
+    let first = ticket(&folio, &project, "Same title");
+    let second = ticket(&folio, &project, "Same title");
+    assert_eq!(first.slug.as_str(), "same-title");
+    assert_eq!(second.slug.as_str(), "same-title-2");
+}
+
+#[test]
+fn updates_status_and_note() {
+    let folio = folio();
+    let project = project(&folio);
+    let entry = ticket(&folio, &project, "Work");
+    let updated = folio
+        .update_ticket(
+            project.slug.as_str(),
+            entry.slug.as_str(),
+            TicketUpdate {
+                note: Some("new state".to_string()),
+                ..TicketUpdate::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(updated.note, "new state");
+    let done = folio
+        .set_ticket_status(project.slug.as_str(), entry.slug.as_str(), Status::Done)
+        .unwrap();
+    assert_eq!(done.status, Status::Done);
+    let events = folio
+        .ticket_events(project.slug.as_str(), entry.slug.as_str())
+        .unwrap();
+    assert!(
+        events
+            .iter()
+            .any(|event| event.kind == folio_domain::TicketEventKind::Created)
+    );
+    assert!(
+        events
+            .iter()
+            .any(|event| event.kind == folio_domain::TicketEventKind::Note)
+    );
+    assert!(
+        events
+            .iter()
+            .any(|event| event.kind == folio_domain::TicketEventKind::Status)
+    );
+}
+
+#[test]
+fn resolves_with_detail() {
+    let folio = folio();
+    let project = project(&folio);
+    let entry = ticket(&folio, &project, "Decide");
+    let resolved = folio
+        .resolve_ticket(
+            project.slug.as_str(),
+            entry.slug.as_str(),
+            "Use state per attempt",
+            Some("Reasoning"),
+        )
+        .unwrap();
+    assert_eq!(resolved.status, Status::Done);
+    let resolutions = folio
+        .entries_for_ticket(
+            project.slug.as_str(),
+            entry.slug.as_str(),
+            EntryKind::Resolution,
+        )
+        .unwrap();
+    assert_eq!(resolutions.len(), 1);
+}
+
+#[test]
+fn writes_entries_and_resumes() {
+    let folio = folio();
+    let project = project(&folio);
+    let entry = ticket(&folio, &project, "OAuth callback");
+    let plan = folio
+        .create_plan(
+            project.slug.as_str(),
+            NewPlan {
+                title: "Harden OAuth".to_string(),
+                goal: "Survive retries".to_string(),
+                ticket: Some(entry.slug.to_string()),
+                status: PlanStatus::Active,
+                tags: Vec::new(),
+            },
+        )
+        .unwrap();
+    folio
+        .write_entry(NewEntry {
+            project: project.slug.to_string(),
+            kind: EntryKind::Doc,
+            ticket: Some(entry.slug.to_string()),
+            plan: None,
+            title: Some("Quirks".to_string()),
+            slug: None,
+            body: "Providers replay".to_string(),
+            tags: Vec::new(),
+            outcome: None,
+            meta: BTreeMap::new(),
+        })
+        .unwrap();
+    folio
+        .write_entry(NewEntry {
+            project: project.slug.to_string(),
+            kind: EntryKind::Log,
+            ticket: Some(entry.slug.to_string()),
+            plan: None,
+            title: None,
+            slug: None,
+            body: "Validated state".to_string(),
+            tags: Vec::new(),
+            outcome: None,
+            meta: BTreeMap::new(),
+        })
+        .unwrap();
+    folio
+        .write_entry(NewEntry {
+            project: project.slug.to_string(),
+            kind: EntryKind::Handoff,
+            ticket: Some(entry.slug.to_string()),
+            plan: None,
+            title: None,
+            slug: None,
+            body: "Next".to_string(),
+            tags: Vec::new(),
+            outcome: Some(HandoffOutcome::Succeeded),
+            meta: BTreeMap::new(),
+        })
+        .unwrap();
+    let resume = folio
+        .resume(project.slug.as_str(), entry.slug.as_str())
+        .unwrap();
+    assert_eq!(resume.plans.len(), 1);
+    assert_eq!(resume.docs.len(), 1);
+    assert_eq!(resume.logs.len(), 1);
+    assert_eq!(
+        resume.handoff.unwrap().outcome(),
+        Some(HandoffOutcome::Succeeded)
+    );
+    assert_eq!(plan.slug.as_str(), "harden-oauth");
+}
+
+#[test]
+fn searches_across_records() {
+    let folio = folio();
+    let project = project(&folio);
+    let entry = ticket(&folio, &project, "OAuth callback");
+    folio
+        .write_entry(NewEntry {
+            project: project.slug.to_string(),
+            kind: EntryKind::Doc,
+            ticket: Some(entry.slug.to_string()),
+            plan: None,
+            title: Some("Provider quirks".to_string()),
+            slug: None,
+            body: "The provider replays the callback".to_string(),
+            tags: Vec::new(),
+            outcome: None,
+            meta: BTreeMap::new(),
+        })
+        .unwrap();
+    let hits = folio
+        .search(&SearchQuery {
+            text: "replays".to_string(),
+            project: Some(project.slug.to_string()),
+            kind: None,
+        })
+        .unwrap();
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].kind, folio_domain::SearchKind::Doc);
+}
+
+#[test]
+fn rejects_stale_ticket_update() {
+    let folio = folio();
+    let project = project(&folio);
+    let entry = ticket(&folio, &project, "Work");
+    let stale = entry.updated_at - chrono::Duration::seconds(1);
+    let error = folio
+        .update_ticket(
+            project.slug.as_str(),
+            entry.slug.as_str(),
+            TicketUpdate {
+                expected_updated_at: Some(stale),
+                note: Some("stale".to_string()),
+                ..TicketUpdate::default()
+            },
+        )
+        .unwrap_err();
+    assert!(matches!(error, DomainError::Conflict(_)));
+    let updated = folio
+        .update_ticket(
+            project.slug.as_str(),
+            entry.slug.as_str(),
+            TicketUpdate {
+                expected_updated_at: Some(entry.updated_at),
+                note: Some("fresh".to_string()),
+                ..TicketUpdate::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(updated.note, "fresh");
+}
+
+#[test]
+fn records_and_supersedes_decisions() {
+    let folio = folio();
+    let project = project(&folio);
+    let content = DecisionContent::create(
+        "Use Markdown",
+        "State must survive a database",
+        vec!["Git".to_string()],
+        vec![
+            DecisionOption::create("md", "Markdown", vec!["diffable".to_string()], vec![]).unwrap(),
+            DecisionOption::create("db", "Database", vec![], vec!["opaque".to_string()]).unwrap(),
+        ],
+        "md",
+        "Files stay portable",
+        "A file is the smallest sync unit",
+        vec!["reviewable".to_string()],
+        vec!["no query engine".to_string()],
+        vec![],
+    )
+    .unwrap();
+    let first = folio
+        .create_decision(
+            project.slug.as_str(),
+            NewDecision {
+                content,
+                issue: None,
+                interview_id: None,
+                question_id: "storage".to_string(),
+                supersedes: None,
+                created_by: "tester".to_string(),
+                slug: None,
+            },
+        )
+        .unwrap();
+    assert_eq!(first.number, 1);
+    assert_eq!(first.reference(), "ADR-0001");
+    let revised_content = DecisionContent::create(
+        "Use Markdown",
+        "Revised context",
+        vec!["Git".to_string()],
+        vec![DecisionOption::create("md", "Markdown", vec![], vec![]).unwrap()],
+        "md",
+        "Files stay portable",
+        "Portable",
+        vec![],
+        vec![],
+        vec![],
+    )
+    .unwrap();
+    let revised = folio
+        .revise_decision(project.slug.as_str(), 1, revised_content)
+        .unwrap();
+    assert_eq!(revised.version, 2);
+    assert_eq!(revised.content.context, "Revised context");
+    let accepted = folio.accept_decision(project.slug.as_str(), 1).unwrap();
+    assert_eq!(accepted.status, DecisionStatus::Accepted);
+    let listed = folio
+        .list_decisions(
+            project.slug.as_str(),
+            &DecisionFilter {
+                status: Some(DecisionStatus::Accepted),
+            },
+        )
+        .unwrap();
+    assert_eq!(listed.len(), 1);
+
+    let content = DecisionContent::create(
+        "Use Markdown",
+        "Superseded",
+        vec![],
+        vec![],
+        "",
+        "",
+        "",
+        vec![],
+        vec![],
+        vec![],
+    )
+    .unwrap();
+    let second = folio
+        .create_decision(
+            project.slug.as_str(),
+            NewDecision {
+                content,
+                issue: None,
+                interview_id: None,
+                question_id: "storage".to_string(),
+                supersedes: Some(1),
+                created_by: "tester".to_string(),
+                slug: None,
+            },
+        )
+        .unwrap();
+    assert_eq!(second.number, 2);
+    assert_eq!(
+        second.supersedes.as_ref().unwrap().as_str(),
+        first.id.as_str()
+    );
+    let superseded = folio
+        .supersede_decision(project.slug.as_str(), 1, 2)
+        .unwrap();
+    assert_eq!(superseded.status, DecisionStatus::Superseded);
+    assert_eq!(
+        superseded.superseded_by.as_ref().unwrap().as_str(),
+        second.id.as_str()
+    );
+}
+
+#[test]
+fn runs_an_interview() {
+    let folio = folio();
+    let project = project(&folio);
+    let interview = folio
+        .create_interview(
+            project.slug.as_str(),
+            NewInterview {
+                topic: "Storage approach".to_string(),
+                issue: None,
+                terms: Vec::new(),
+                created_by: "tester".to_string(),
+            },
+        )
+        .unwrap();
+    assert_eq!(interview.status, InterviewStatus::Active);
+    let interview = folio
+        .add_interview_term(
+            project.slug.as_str(),
+            interview.slug.as_str(),
+            InterviewTerm::create("ADR", "A decision record", vec!["decision log".to_string()])
+                .unwrap(),
+        )
+        .unwrap();
+    assert_eq!(interview.terms[0].term, "ADR");
+    let interview = folio
+        .add_question(
+            project.slug.as_str(),
+            interview.slug.as_str(),
+            NewQuestion {
+                title: "Where does state live?".to_string(),
+                body: "Pick a source of truth.".to_string(),
+                options: vec![
+                    InterviewOption::create("md", "Markdown").unwrap(),
+                    InterviewOption::create("db", "Database").unwrap(),
+                ],
+                deps: Vec::new(),
+                round: None,
+            },
+        )
+        .unwrap();
+    assert_eq!(interview.questions[0].id, "q1");
+    assert_eq!(interview.questions[0].status, QuestionStatus::Open);
+    let interview = folio
+        .recommend_question(
+            project.slug.as_str(),
+            interview.slug.as_str(),
+            "q1",
+            "md".to_string(),
+            "Portable".to_string(),
+        )
+        .unwrap();
+    assert_eq!(
+        interview.questions[0]
+            .recommendation
+            .as_ref()
+            .unwrap()
+            .option,
+        "md"
+    );
+    let interview = folio
+        .answer_question(
+            project.slug.as_str(),
+            interview.slug.as_str(),
+            "q1",
+            NewAnswer {
+                option: Some("md".to_string()),
+                text: None,
+            },
+        )
+        .unwrap();
+    assert_eq!(interview.questions[0].status, QuestionStatus::Answered);
+    let interview = folio
+        .add_interview_message(
+            project.slug.as_str(),
+            interview.slug.as_str(),
+            "q1",
+            "agent".to_string(),
+            "Keep the file portable.".to_string(),
+        )
+        .unwrap();
+    assert_eq!(
+        interview.questions[0].thread[0].body,
+        "Keep the file portable."
+    );
+    let decision = folio
+        .create_decision_from_interview(
+            project.slug.as_str(),
+            interview.slug.as_str(),
+            "q1",
+            "tester",
+        )
+        .unwrap();
+    assert_eq!(decision.content.title, "Where does state live?");
+    assert_eq!(decision.content.chosen, "md");
+    assert_eq!(
+        decision.interview_id.as_deref(),
+        Some(interview.id.as_str())
+    );
+    assert_eq!(decision.question_id, "q1");
+    let duplicate = folio.create_decision_from_interview(
+        project.slug.as_str(),
+        interview.slug.as_str(),
+        "q1",
+        "tester",
+    );
+    assert!(matches!(duplicate, Err(DomainError::Conflict(_))));
+    let interview = folio
+        .complete_interview(project.slug.as_str(), interview.slug.as_str())
+        .unwrap();
+    assert_eq!(interview.status, InterviewStatus::Completed);
+    let listed = folio
+        .list_interviews(
+            project.slug.as_str(),
+            &InterviewFilter {
+                status: Some(InterviewStatus::Completed),
+            },
+        )
+        .unwrap();
+    assert_eq!(listed.len(), 1);
+    let events = folio
+        .list_interview_events(project.slug.as_str(), interview.slug.as_str())
+        .unwrap();
+    assert_eq!(events.len(), 7);
+    assert_eq!(events[0].seq, 1);
+    assert_eq!(events[0].actions[0].action, "create");
+    assert_eq!(events[1].actions[0].action, "term");
+    assert_eq!(events[2].actions[0].action, "question");
+    assert_eq!(events[3].actions[0].action, "recommend");
+    assert_eq!(events[4].actions[0].answer_kind.as_deref(), Some("option"));
+    assert_eq!(events[5].actions[0].action, "message");
+    assert_eq!(events[6].actions[0].action, "complete");
+}
+
+#[test]
+fn searches_decisions_and_interviews() {
+    let folio = folio();
+    let project = project(&folio);
+    let content = DecisionContent::create(
+        "Portable storage",
+        "The portable choice",
+        vec![],
+        vec![],
+        "",
+        "",
+        "",
+        vec![],
+        vec![],
+        vec![],
+    )
+    .unwrap();
+    folio
+        .create_decision(
+            project.slug.as_str(),
+            NewDecision {
+                content,
+                issue: None,
+                interview_id: None,
+                question_id: String::new(),
+                supersedes: None,
+                created_by: "tester".to_string(),
+                slug: None,
+            },
+        )
+        .unwrap();
+    let interview = folio
+        .create_interview(
+            project.slug.as_str(),
+            NewInterview {
+                topic: "Portable interview".to_string(),
+                issue: None,
+                terms: Vec::new(),
+                created_by: "tester".to_string(),
+            },
+        )
+        .unwrap();
+    folio
+        .add_question(
+            project.slug.as_str(),
+            interview.slug.as_str(),
+            NewQuestion {
+                title: "Portable question".to_string(),
+                body: "Keep the files portable.".to_string(),
+                options: Vec::new(),
+                deps: Vec::new(),
+                round: None,
+            },
+        )
+        .unwrap();
+    let hits = folio
+        .search(&SearchQuery {
+            text: "portable".to_string(),
+            project: Some(project.slug.to_string()),
+            kind: None,
+        })
+        .unwrap();
+    assert_eq!(hits.len(), 2);
+    assert!(
+        hits.iter()
+            .any(|hit| hit.kind == folio_domain::SearchKind::Decision)
+    );
+    assert!(
+        hits.iter()
+            .any(|hit| hit.kind == folio_domain::SearchKind::Interview)
+    );
+}
+
+#[test]
+fn records_feedback_and_threads() {
+    let folio = folio();
+    let project = project(&folio);
+    let ticket = ticket(&folio, &project, "OAuth callback");
+    let feedback = folio
+        .create_feedback(
+            project.slug.as_str(),
+            NewFeedback {
+                issue: Some(ticket.slug.to_string()),
+                kind: FeedbackKind::Doc,
+                page: "/".to_string(),
+                host: "localhost".to_string(),
+                widget_id: "seed-d1".to_string(),
+                anchor: FeedbackAnchor {
+                    xpath: "/html/body/main/p[1]".to_string(),
+                    x: 0.1,
+                    y: 0.1,
+                },
+                content: "Shorten this paragraph.".to_string(),
+                author: "tester".to_string(),
+            },
+        )
+        .unwrap();
+    assert_eq!(feedback.status, FeedbackStatus::Open);
+    let feedback = folio
+        .add_feedback_message(
+            project.slug.as_str(),
+            feedback.id.as_str(),
+            NewFeedbackMessage {
+                author: "reviewer".to_string(),
+                content: "Agreed.".to_string(),
+            },
+        )
+        .unwrap();
+    assert_eq!(feedback.messages.len(), 1);
+    let feedback = folio
+        .add_feedback_correction(
+            project.slug.as_str(),
+            feedback.id.as_str(),
+            NewFeedbackCorrection {
+                author: "reviewer".to_string(),
+                content: "Shorter intro.".to_string(),
+            },
+        )
+        .unwrap();
+    assert_eq!(feedback.corrections.len(), 1);
+    let correction_id = feedback.corrections[0].id.clone();
+    let feedback = folio
+        .resolve_feedback_correction(project.slug.as_str(), feedback.id.as_str(), &correction_id)
+        .unwrap();
+    assert!(feedback.corrections[0].resolved);
+    let open = folio
+        .list_feedback(
+            project.slug.as_str(),
+            &FeedbackFilter {
+                status: Some(FeedbackStatus::Open),
+            },
+        )
+        .unwrap();
+    assert_eq!(open.len(), 1);
+    let resolved = folio
+        .resolve_feedback(project.slug.as_str(), feedback.id.as_str())
+        .unwrap();
+    assert_eq!(resolved.status, FeedbackStatus::Resolved);
+}
+
+#[test]
+fn searches_feedback() {
+    let folio = folio();
+    let project = project(&folio);
+    folio
+        .create_feedback(
+            project.slug.as_str(),
+            NewFeedback {
+                issue: None,
+                kind: FeedbackKind::Doc,
+                page: "/".to_string(),
+                host: "localhost".to_string(),
+                widget_id: String::new(),
+                anchor: FeedbackAnchor::default(),
+                content: "Shorten this paragraph.".to_string(),
+                author: "tester".to_string(),
+            },
+        )
+        .unwrap();
+    let hits = folio
+        .search(&SearchQuery {
+            text: "paragraph".to_string(),
+            project: Some(project.slug.to_string()),
+            kind: Some(folio_domain::SearchKind::Feedback),
+        })
+        .unwrap();
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].kind, folio_domain::SearchKind::Feedback);
+}
+
+#[test]
+fn claims_and_releases_a_ticket() {
+    let folio = folio();
+    let project = project(&folio);
+    let ticket = ticket(&folio, &project, "Claimed work");
+    let first = folio
+        .claim_ticket(
+            project.slug.as_str(),
+            ticket.slug.as_str(),
+            "ana",
+            "session-a",
+            30,
+            false,
+        )
+        .unwrap();
+    assert_eq!(first.actor, "ana");
+    let conflict = folio.claim_ticket(
+        project.slug.as_str(),
+        ticket.slug.as_str(),
+        "bo",
+        "session-b",
+        30,
+        false,
+    );
+    assert!(matches!(conflict, Err(DomainError::Conflict(_))));
+    let forced = folio
+        .claim_ticket(
+            project.slug.as_str(),
+            ticket.slug.as_str(),
+            "bo",
+            "session-b",
+            30,
+            true,
+        )
+        .unwrap();
+    assert_eq!(forced.actor, "bo");
+    assert_eq!(
+        folio
+            .claim_for_ticket(project.slug.as_str(), ticket.slug.as_str())
+            .unwrap()
+            .unwrap()
+            .actor,
+        "bo"
+    );
+    assert_eq!(folio.claims(project.slug.as_str()).unwrap().len(), 1);
+    folio
+        .release_ticket(project.slug.as_str(), ticket.slug.as_str())
+        .unwrap();
+    assert!(
+        folio
+            .claim_for_ticket(project.slug.as_str(), ticket.slug.as_str())
+            .unwrap()
+            .is_none()
+    );
+}

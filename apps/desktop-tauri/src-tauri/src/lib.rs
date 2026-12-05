@@ -1,0 +1,109 @@
+mod dto;
+mod state;
+
+use dto::{ProjectDto, TicketDto, WorkspaceDto};
+use folio_domain::TicketFilter;
+use state::{AppState, WorkspaceState};
+use tauri::State;
+
+#[tauri::command]
+fn open_workspace(path: String, state: State<'_, AppState>) -> Result<WorkspaceDto, String> {
+    let workspace = state::open(&path).map_err(|error| error.to_string())?;
+    let dto = workspace_dto(&workspace).map_err(|error| error.to_string())?;
+    *state.workspace.lock().map_err(|error| error.to_string())? = Some(workspace);
+    Ok(dto)
+}
+
+#[tauri::command]
+fn workspace_status(state: State<'_, AppState>) -> Result<WorkspaceDto, String> {
+    let guard = state.workspace.lock().map_err(|error| error.to_string())?;
+    let workspace = guard
+        .as_ref()
+        .ok_or_else(|| "open a workspace first".to_string())?;
+    workspace_dto(workspace).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn list_projects(state: State<'_, AppState>) -> Result<Vec<ProjectDto>, String> {
+    let guard = state.workspace.lock().map_err(|error| error.to_string())?;
+    let workspace = guard
+        .as_ref()
+        .ok_or_else(|| "open a workspace first".to_string())?;
+    let projects = workspace
+        .folio
+        .list_projects()
+        .map_err(|error| error.to_string())?;
+    Ok(projects.iter().map(ProjectDto::from).collect())
+}
+
+#[tauri::command]
+fn list_tickets(
+    project: String,
+    include_archived: bool,
+    state: State<'_, AppState>,
+) -> Result<Vec<TicketDto>, String> {
+    let guard = state.workspace.lock().map_err(|error| error.to_string())?;
+    let workspace = guard
+        .as_ref()
+        .ok_or_else(|| "open a workspace first".to_string())?;
+    let tickets = workspace
+        .folio
+        .list_tickets(
+            &project,
+            &TicketFilter {
+                include_archived,
+                ..TicketFilter::default()
+            },
+        )
+        .map_err(|error| error.to_string())?;
+    Ok(tickets.iter().map(TicketDto::from).collect())
+}
+
+#[tauri::command]
+fn show_ticket(
+    project: String,
+    ticket: String,
+    state: State<'_, AppState>,
+) -> Result<TicketDto, String> {
+    let guard = state.workspace.lock().map_err(|error| error.to_string())?;
+    let workspace = guard
+        .as_ref()
+        .ok_or_else(|| "open a workspace first".to_string())?;
+    workspace
+        .folio
+        .get_ticket(&project, &ticket)
+        .map(|ticket| TicketDto::from(&ticket))
+        .map_err(|error| error.to_string())
+}
+
+fn workspace_dto(workspace: &WorkspaceState) -> folio_domain::DomainResult<WorkspaceDto> {
+    let info = workspace.folio.workspace_info()?;
+    let projects = workspace.folio.list_projects()?;
+    let mut tickets = 0usize;
+    for project in &projects {
+        tickets += workspace
+            .folio
+            .list_tickets(project.slug.as_str(), &TicketFilter::default())?
+            .len();
+    }
+    Ok(WorkspaceDto {
+        name: info.name,
+        root: workspace.root.display().to_string(),
+        projects: projects.len(),
+        tickets,
+    })
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        .manage(AppState::default())
+        .invoke_handler(tauri::generate_handler![
+            open_workspace,
+            workspace_status,
+            list_projects,
+            list_tickets,
+            show_ticket
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running folio");
+}

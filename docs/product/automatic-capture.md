@@ -390,7 +390,8 @@ At session end, derive one readable record:
 
 - a `log` attached to the ticket with a short summary and the session id in
   `meta`;
-- or a `handoff` with `--handoff`.
+- or a `handoff` with `--handoff`, whose `--outcome` defaults to `succeeded`;
+  `failed` means the turn could not finish its step.
 
 Raw events stay. The derived record is what `folio resume` and the next agent
 read.
@@ -443,8 +444,11 @@ Rules:
 - Hard 2 s timeout; silent on failure; `FOLIO_CAPTURE=0` disables.
 - `session-start` may print a compact resume as host additional context, but
   keep capture and context injection separate in R1.
-- `post-tool` covers every tool, including Bash and MCP.
-- `stop` triggers a snapshot and a sync without blocking the turn.
+- `post-tool` covers every tool, including Bash and MCP; filter in the hook, not
+  in the matcher.
+- `stop` triggers a snapshot and a sync without blocking the turn, and records
+  the handoff outcome: `succeeded` when the turn ended normally, `failed` only
+  when it errored. Bad results on finished work are still `succeeded`.
 - Hooks and the watcher dedupe by `source_key`, then `seq`.
 
 The watcher remains the fallback for agents without hooks and for backfill.

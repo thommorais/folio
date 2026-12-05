@@ -248,13 +248,15 @@ app has no runs; it should say so, not render an empty list.
 
 ### 2.10 Needs you
 
-A derived, cross-project feed of four things:
+A derived, cross-project feed of five things:
 
 - an interview with open questions,
-- a handoff on a non-terminal ticket,
+- a handoff on a non-terminal ticket (a `failed` outcome is marked),
 - an open feedback item,
-- a failed verify run.
+- a failed verify run,
+- a review waiting on a human decision (`awaiting_human` or `needs_human`).
 
+Verify runs and reviews arrive from the desktop socket; the web app has neither.
 Read state is local (desktop `KVStore`, nothing on web). The desktop dock badge
 shows the unread count. There is no server-side notification, watcher, mention,
 comment or email system. Do not design one unless you flag it as a backend
@@ -410,7 +412,7 @@ action.
 **Knowledge list / note.** Search and a compact list. The note page shows title,
 slug, date, tags and body — **not** the structured bug-writeup fields.
 
-**Needs you.** A flat list of four kinds with kind badge, unread dot, title,
+**Needs you.** A flat list of five kinds with kind badge, unread dot, title,
 preview, project name, relative time. Desktop badges the dock. Opening marks
 read locally.
 
@@ -754,8 +756,10 @@ project); render it from `parentId` and load the ancestor chain.
 Purpose: triage what is waiting on a human, across projects.
 
 - Group by kind or by project (toggle). Default: by project, then kind.
-- Row: kind badge (Interview / Handoff / Feedback / Verify), title, one-line
-  preview, project, age, unread dot.
+- Row: kind badge (Interview / Handoff / Feedback / Verify / Review), title,
+  one-line preview, project, age, unread dot.
+- A review row names the repository and carries the exact `folio-review decide`
+  command; opening it focuses the review on the desktop.
 - Interaction: open (navigates to the right destination), mark read, mark all
   read, filter kind. Keyboard: `j/k`, `enter`, `e` mark read.
 - Show a "Nothing waits on you" empty state with the last activity digest.
