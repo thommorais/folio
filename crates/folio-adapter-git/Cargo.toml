@@ -1,0 +1,12 @@
+[package]
+name = "folio-adapter-git"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+folio-application = { path = "../folio-application" }
+folio-domain = { path = "../folio-domain" }
+
+[dev-dependencies]
+tempfile.workspace = true

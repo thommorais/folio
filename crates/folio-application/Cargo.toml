@@ -1,0 +1,9 @@
+[package]
+name = "folio-application"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+chrono.workspace = true
+folio-domain = { path = "../folio-domain" }

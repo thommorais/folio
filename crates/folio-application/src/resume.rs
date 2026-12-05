@@ -1,0 +1,105 @@
+use folio_domain::{
+    Decision, DomainResult, Entry, EntryKind, Feedback, FeedbackStatus, Interview, InterviewStatus,
+    Plan, Ticket,
+};
+
+use crate::Folio;
+
+#[derive(Clone, Debug)]
+pub struct Resume {
+    pub ticket: Ticket,
+    pub handoff: Option<Entry>,
+    pub logs: Vec<Entry>,
+    pub open_children: Vec<Ticket>,
+    pub plans: Vec<Plan>,
+    pub docs: Vec<Entry>,
+    pub decisions: Vec<Decision>,
+    pub interviews: Vec<Interview>,
+    pub feedback: Vec<Feedback>,
+}
+
+impl Folio {
+    pub fn resume(&self, project_ref: &str, ticket_ref: &str) -> DomainResult<Resume> {
+        let project = self.project(project_ref)?;
+        let ticket = self.ticket(&project, ticket_ref)?;
+        let entries = self.entries.list(&project.id)?;
+        let mut handoff = None;
+        let mut logs = Vec::new();
+        let mut docs = Vec::new();
+        for entry in entries {
+            if entry.ticket_id.as_ref() != Some(&ticket.id) {
+                continue;
+            }
+            match entry.kind {
+                EntryKind::Handoff => {
+                    if handoff
+                        .as_ref()
+                        .map(|current: &Entry| entry.created_at > current.created_at)
+                        .unwrap_or(true)
+                    {
+                        handoff = Some(entry);
+                    }
+                }
+                EntryKind::Log => logs.push(entry),
+                EntryKind::Doc => docs.push(entry),
+                EntryKind::Journal | EntryKind::Resolution => {}
+            }
+        }
+        logs.sort_by_key(|entry| std::cmp::Reverse(entry.created_at));
+        docs.sort_by_key(|entry| std::cmp::Reverse(entry.created_at));
+        let plans = self
+            .plans
+            .list(&project.id)?
+            .into_iter()
+            .filter(|plan| plan.ticket_id.as_ref() == Some(&ticket.id))
+            .collect();
+        let decisions = self
+            .decisions
+            .list(&project.id)?
+            .into_iter()
+            .filter(|decision| {
+                decision.status.in_force()
+                    && (decision.issue_id.is_none()
+                        || decision.issue_id.as_ref() == Some(&ticket.id))
+            })
+            .collect();
+        let interviews = self
+            .interviews
+            .list(&project.id)?
+            .into_iter()
+            .filter(|interview| {
+                interview.status == InterviewStatus::Active
+                    && (interview.issue_id.is_none()
+                        || interview.issue_id.as_ref() == Some(&ticket.id))
+            })
+            .collect();
+        let feedback = self
+            .feedback
+            .list(&project.id)?
+            .into_iter()
+            .filter(|item| {
+                item.status == FeedbackStatus::Open
+                    && (item.issue_id.is_none() || item.issue_id.as_ref() == Some(&ticket.id))
+            })
+            .collect();
+        let open_children = self
+            .tickets
+            .list(&project.id)?
+            .into_iter()
+            .filter(|child| {
+                child.parent_id.as_ref() == Some(&ticket.id) && !child.status.is_terminal()
+            })
+            .collect();
+        Ok(Resume {
+            ticket,
+            handoff,
+            logs,
+            open_children,
+            plans,
+            docs,
+            decisions,
+            interviews,
+            feedback,
+        })
+    }
+}

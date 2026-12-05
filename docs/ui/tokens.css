@@ -1,0 +1,38 @@
+/*
+ * folio status tokens, for packages/folio-ui/src/styles/tailwind.css.
+ * Paste after the existing bloom @theme override block.
+ *
+ * Bloom roles (canvas, surface, foreground, line, accent) and the palette
+ * (coral, yellow, indigo, mint, sky) are unchanged; folio already overrides
+ * canvas, surface, foreground, line and coral. These are aliases onto them, so
+ * a palette change in bloom moves the status colours with it.
+ *
+ * Light/dark pairs are not written here. Like bloom's src/lib/theme.ts, they are
+ * written once, in a folio-ui status map (see components.md, "Status map").
+ */
+@theme {
+	/* Icon colour per ticket status. */
+	--color-folio-open: var(--color-bloom-foreground);
+	--color-folio-open-dark: var(--color-bloom-foreground-dark);
+	--color-folio-progress: var(--color-bloom-accent); /* amber in light */
+	--color-folio-progress-dark: var(--color-bloom-accent-dark); /* yellow in dark */
+	--color-folio-blocked: var(--color-bloom-coral);
+	--color-folio-pending: var(--color-bloom-sky);
+	--color-folio-done: var(--color-bloom-indigo);
+	--color-folio-cancelled: var(--color-bloom-foreground);
+	--color-folio-cancelled-dark: var(--color-bloom-foreground-dark);
+}
+
+/*
+ * Status map, as classes (light, then dark). Washes follow bloom labelTones.
+ *
+ * open        icon foreground/60    label bg-foreground/8, text foreground
+ * in_progress icon folio-progress   label bg-yellow/25 (dark /15), text foreground (dark yellow)
+ * blocked     icon folio-blocked    label bg-coral/15, text foreground (dark coral)
+ * pending     icon folio-pending    label bg-sky/15, text foreground (dark sky)
+ * done        icon folio-done       label bg-indigo/15, text foreground (dark indigo)
+ * cancelled   icon foreground/35    label bg-foreground/4, text foreground/60
+ *
+ * Blocked and destructive share coral. They differ by icon (circle-alert vs
+ * trash-2) and by label text, never by hue alone.
+ */

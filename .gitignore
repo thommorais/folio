@@ -71,3 +71,13 @@ apps/desktop/.tanstack/
 # desktop build output
 apps/desktop/bin/
 apps/desktop/tmp/
+
+# git worktrees
+.worktrees/
+
+/target
+/.toolchain
+/.tmp-smoke
+/.tmp-migrate
+/.tmp-capture
+apps/desktop-tauri/src-tauri/gen/

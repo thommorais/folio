@@ -1,0 +1,10 @@
+[package]
+name = "folio-domain"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+chrono.workspace = true
+slug = "0.1"
+thiserror.workspace = true

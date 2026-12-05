@@ -1,0 +1,262 @@
+use std::collections::BTreeMap;
+
+use chrono::{DateTime, Utc};
+
+use crate::{DomainError, DomainResult, Id};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SessionStatus {
+    Live,
+    Ended,
+    Incomplete,
+}
+
+impl SessionStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            SessionStatus::Live => "live",
+            SessionStatus::Ended => "ended",
+            SessionStatus::Incomplete => "incomplete",
+        }
+    }
+
+    pub fn parse(value: &str) -> DomainResult<Self> {
+        match value.trim() {
+            "live" => Ok(SessionStatus::Live),
+            "ended" => Ok(SessionStatus::Ended),
+            "incomplete" => Ok(SessionStatus::Incomplete),
+            other => Err(DomainError::Invalid {
+                field: "session_status",
+                reason: format!("unknown session status {other}"),
+            }),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SessionEventKind {
+    SessionStart,
+    SessionEnd,
+    TurnStart,
+    TurnEnd,
+    Message,
+    Thinking,
+    ToolCall,
+    ToolResult,
+    FileChange,
+    Snapshot,
+    Commit,
+    System,
+}
+
+impl SessionEventKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            SessionEventKind::SessionStart => "session.start",
+            SessionEventKind::SessionEnd => "session.end",
+            SessionEventKind::TurnStart => "turn.start",
+            SessionEventKind::TurnEnd => "turn.end",
+            SessionEventKind::Message => "message",
+            SessionEventKind::Thinking => "thinking",
+            SessionEventKind::ToolCall => "tool.call",
+            SessionEventKind::ToolResult => "tool.result",
+            SessionEventKind::FileChange => "file.change",
+            SessionEventKind::Snapshot => "snapshot",
+            SessionEventKind::Commit => "commit",
+            SessionEventKind::System => "system",
+        }
+    }
+
+    pub fn parse(value: &str) -> DomainResult<Self> {
+        match value.trim() {
+            "session.start" => Ok(SessionEventKind::SessionStart),
+            "session.end" => Ok(SessionEventKind::SessionEnd),
+            "turn.start" => Ok(SessionEventKind::TurnStart),
+            "turn.end" => Ok(SessionEventKind::TurnEnd),
+            "message" => Ok(SessionEventKind::Message),
+            "thinking" => Ok(SessionEventKind::Thinking),
+            "tool.call" => Ok(SessionEventKind::ToolCall),
+            "tool.result" => Ok(SessionEventKind::ToolResult),
+            "file.change" => Ok(SessionEventKind::FileChange),
+            "snapshot" => Ok(SessionEventKind::Snapshot),
+            "commit" => Ok(SessionEventKind::Commit),
+            "system" => Ok(SessionEventKind::System),
+            other => Err(DomainError::Invalid {
+                field: "session_event_kind",
+                reason: format!("unknown session event kind {other}"),
+            }),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SessionActor {
+    User,
+    Agent,
+    Tool,
+    System,
+}
+
+impl SessionActor {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            SessionActor::User => "user",
+            SessionActor::Agent => "agent",
+            SessionActor::Tool => "tool",
+            SessionActor::System => "system",
+        }
+    }
+
+    pub fn parse(value: &str) -> DomainResult<Self> {
+        match value.trim() {
+            "user" => Ok(SessionActor::User),
+            "agent" => Ok(SessionActor::Agent),
+            "tool" => Ok(SessionActor::Tool),
+            "system" => Ok(SessionActor::System),
+            other => Err(DomainError::Invalid {
+                field: "session_actor",
+                reason: format!("unknown session actor {other}"),
+            }),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Session {
+    pub id: Id,
+    pub project_id: Id,
+    pub ticket_id: Option<Id>,
+    pub agent: String,
+    pub source_session_id: String,
+    pub title: String,
+    pub cwd: String,
+    pub git_branch: String,
+    pub git_base: String,
+    pub model: String,
+    pub started_at: DateTime<Utc>,
+    pub ended_at: Option<DateTime<Utc>>,
+    pub status: SessionStatus,
+    pub event_count: u32,
+    pub meta: BTreeMap<String, String>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+impl Session {
+    #[allow(clippy::too_many_arguments)]
+    pub fn create(
+        id: Id,
+        project_id: Id,
+        agent: impl Into<String>,
+        source_session_id: impl Into<String>,
+        title: impl Into<String>,
+        cwd: impl Into<String>,
+        git_branch: impl Into<String>,
+        git_base: impl Into<String>,
+        model: impl Into<String>,
+        started_at: DateTime<Utc>,
+        status: SessionStatus,
+        meta: BTreeMap<String, String>,
+    ) -> DomainResult<Self> {
+        let source_session_id = source_session_id.into();
+        if source_session_id.trim().is_empty() {
+            return Err(DomainError::Required {
+                field: "source_session_id",
+            });
+        }
+        Ok(Self {
+            id,
+            project_id,
+            ticket_id: None,
+            agent: agent.into(),
+            source_session_id,
+            title: title.into(),
+            cwd: cwd.into(),
+            git_branch: git_branch.into(),
+            git_base: git_base.into(),
+            model: model.into(),
+            started_at,
+            ended_at: None,
+            status,
+            event_count: 0,
+            meta,
+            created_at: started_at,
+            updated_at: started_at,
+        })
+    }
+
+    pub fn attach(&mut self, ticket: Id, now: DateTime<Utc>) {
+        self.ticket_id = Some(ticket);
+        self.updated_at = now;
+    }
+
+    pub fn finish(&mut self, status: SessionStatus, ended_at: DateTime<Utc>) {
+        self.status = status;
+        self.ended_at = Some(ended_at);
+        self.updated_at = ended_at;
+    }
+
+    pub fn set_event_count(&mut self, count: usize, now: DateTime<Utc>) {
+        self.event_count = count as u32;
+        self.updated_at = now;
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SessionEvent {
+    pub seq: u32,
+    pub kind: SessionEventKind,
+    pub actor: SessionActor,
+    pub at: DateTime<Utc>,
+    pub payload: String,
+    pub source_key: String,
+    pub block_index: u32,
+    pub parent_uuid: Option<String>,
+    pub sidechain: bool,
+    pub source_type: String,
+    pub raw_hash: String,
+}
+
+impl SessionEvent {
+    #[allow(clippy::too_many_arguments)]
+    pub fn create(
+        seq: u32,
+        kind: SessionEventKind,
+        actor: SessionActor,
+        at: DateTime<Utc>,
+        payload: impl Into<String>,
+        source_key: impl Into<String>,
+        block_index: u32,
+        parent_uuid: Option<String>,
+        sidechain: bool,
+        source_type: impl Into<String>,
+        raw_hash: impl Into<String>,
+    ) -> DomainResult<Self> {
+        if seq == 0 {
+            return Err(DomainError::Invalid {
+                field: "seq",
+                reason: "session event sequence starts at 1".to_string(),
+            });
+        }
+        let payload = payload.into();
+        if payload.chars().count() > 131_072 {
+            return Err(DomainError::TooLong {
+                field: "session event payload",
+                max: 131_072,
+            });
+        }
+        Ok(Self {
+            seq,
+            kind,
+            actor,
+            at,
+            payload,
+            source_key: source_key.into(),
+            block_index,
+            parent_uuid,
+            sidechain,
+            source_type: source_type.into(),
+            raw_hash: raw_hash.into(),
+        })
+    }
+}

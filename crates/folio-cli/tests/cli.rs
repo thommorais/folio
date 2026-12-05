@@ -1,0 +1,1086 @@
+use std::process::Command;
+
+fn run(root: &std::path::Path, args: &[&str]) -> String {
+    let output = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .arg("--root")
+        .arg(root)
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "command failed: {:?}\nstdout: {}\nstderr: {}",
+        args,
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8_lossy(&output.stdout).to_string()
+}
+
+#[test]
+fn drives_a_workspace_from_the_cli() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    assert!(root.join("folio.toml").exists());
+
+    let project = run(root, &["project", "create", "Acme Web"]);
+    assert!(project.contains("acme-web"));
+
+    let ticket = run(
+        root,
+        &[
+            "ticket",
+            "create",
+            "OAuth callback rejects state",
+            "--project",
+            "acme-web",
+            "--priority",
+            "high",
+            "--size",
+            "3",
+            "--tags",
+            "frontend,bug",
+        ],
+    );
+    assert!(ticket.contains("oauth-callback-rejects-state"));
+    let history = run(
+        root,
+        &[
+            "ticket",
+            "history",
+            "acme-web",
+            "oauth-callback-rejects-state",
+            "--json",
+        ],
+    );
+    let value: serde_json::Value = serde_json::from_str(&history).unwrap();
+    assert_eq!(value[0]["kind"], "created");
+
+    let doc = run(
+        root,
+        &[
+            "doc",
+            "create",
+            "Provider quirks",
+            "--project",
+            "acme-web",
+            "--ticket",
+            "oauth-callback-rejects-state",
+            "--body",
+            "Providers replay",
+        ],
+    );
+    assert!(doc.contains("provider-quirks"));
+
+    let handoff = run(
+        root,
+        &[
+            "handoff",
+            "write",
+            "State per attempt",
+            "--project",
+            "acme-web",
+            "--ticket",
+            "oauth-callback-rejects-state",
+            "--outcome",
+            "succeeded",
+        ],
+    );
+    assert!(handoff.contains("handoff"));
+
+    let resume = run(
+        root,
+        &["resume", "acme-web", "oauth-callback-rejects-state"],
+    );
+    assert!(resume.contains("OAuth callback rejects state"));
+    assert!(resume.contains("handoff (succeeded)"));
+    assert!(resume.contains("Provider quirks"));
+    let compact = run(
+        root,
+        &[
+            "resume",
+            "acme-web",
+            "oauth-callback-rejects-state",
+            "--compact",
+        ],
+    );
+    assert!(compact.starts_with("ticket:"));
+    assert!(compact.contains("## State"));
+
+    let search = run(root, &["search", "replay", "--project", "acme-web"]);
+    assert!(search.contains("provider-quirks"));
+
+    let resolved = run(
+        root,
+        &[
+            "ticket",
+            "resolve",
+            "acme-web",
+            "oauth-callback-rejects-state",
+            "State per attempt",
+            "--detail",
+            "Reasoning",
+        ],
+    );
+    assert!(resolved.contains("done"));
+    assert!(resolved.contains("State per attempt"));
+}
+
+#[test]
+fn initializes_and_commits_a_git_workspace() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+
+    let report = run(root, &["sync", "init"]);
+    assert!(report.contains("initialized"));
+
+    for (key, value) in [
+        ("user.name", "Folio Test"),
+        ("user.email", "folio@example.com"),
+    ] {
+        let output = Command::new("git")
+            .arg("-C")
+            .arg(root)
+            .args(["config", key, value])
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+    }
+
+    let report = run(root, &["sync", "commit", "-m", "initial"]);
+    assert!(report.contains("committed"));
+    let report = run(root, &["sync", "auto", "-m", "auto"]);
+    assert!(report.contains("no upstream"));
+    let status = run(root, &["sync", "status"]);
+    assert!(status.contains("dirty: false"));
+}
+
+#[test]
+fn emits_json_and_agent_guide() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    run(root, &["project", "create", "Acme Web"]);
+    run(
+        root,
+        &[
+            "ticket",
+            "create",
+            "OAuth callback",
+            "--project",
+            "acme-web",
+        ],
+    );
+
+    let ticket = run(
+        root,
+        &["ticket", "show", "acme-web", "oauth-callback", "--json"],
+    );
+    let value: serde_json::Value = serde_json::from_str(&ticket).unwrap();
+    assert_eq!(value["slug"], "oauth-callback");
+
+    let list = run(root, &["ticket", "list", "--project", "acme-web", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&list).unwrap();
+    assert_eq!(value.as_array().unwrap().len(), 1);
+
+    let status = run(root, &["status", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&status).unwrap();
+    assert_eq!(value["projects"].as_array().unwrap().len(), 1);
+
+    let guide = run(root, &["skills"]);
+    assert!(guide.contains("folio CLI"));
+}
+
+#[test]
+fn records_decisions() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    run(root, &["project", "create", "Acme Web"]);
+    run(
+        root,
+        &[
+            "decision",
+            "propose",
+            "Use Markdown",
+            "--project",
+            "acme-web",
+            "--context",
+            "Portability",
+            "--driver",
+            "Git",
+            "--option",
+            "md=Markdown",
+            "--option",
+            "db=Database",
+            "--chosen",
+            "md",
+            "--why",
+            "A file is the smallest unit",
+            "--created-by",
+            "tester",
+        ],
+    );
+    let list = run(
+        root,
+        &["decision", "list", "--project", "acme-web", "--json"],
+    );
+    let value: serde_json::Value = serde_json::from_str(&list).unwrap();
+    assert_eq!(value[0]["reference"], "ADR-0001");
+    assert_eq!(value[0]["status"], "proposed");
+    assert_eq!(value[0]["options"][0]["key"], "md");
+
+    run(
+        root,
+        &[
+            "decision",
+            "revise",
+            "acme-web",
+            "1",
+            "Use Markdown",
+            "--context",
+            "Revised context",
+            "--option",
+            "md=Markdown",
+            "--chosen",
+            "md",
+            "--why",
+            "Portable",
+        ],
+    );
+    let revised = run(root, &["decision", "show", "acme-web", "1", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&revised).unwrap();
+    assert_eq!(value["version"], 2);
+    assert_eq!(value["context"], "Revised context");
+
+    run(root, &["decision", "accept", "acme-web", "1"]);
+    let show = run(root, &["decision", "show", "acme-web", "1", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&show).unwrap();
+    assert_eq!(value["status"], "accepted");
+
+    run(
+        root,
+        &[
+            "decision",
+            "propose",
+            "Use Markdown again",
+            "--project",
+            "acme-web",
+            "--option",
+            "md=Markdown",
+            "--chosen",
+            "md",
+        ],
+    );
+    run(
+        root,
+        &["decision", "supersede", "acme-web", "1", "--by", "2"],
+    );
+    let show = run(root, &["decision", "show", "acme-web", "1", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&show).unwrap();
+    assert_eq!(value["status"], "superseded");
+    assert!(!value["superseded_by"].as_str().unwrap().is_empty());
+}
+
+#[test]
+fn runs_an_interview() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    run(root, &["project", "create", "Acme Web"]);
+    run(
+        root,
+        &[
+            "interview",
+            "create",
+            "Storage approach",
+            "--project",
+            "acme-web",
+        ],
+    );
+    run(
+        root,
+        &[
+            "interview",
+            "term",
+            "acme-web",
+            "storage-approach",
+            "ADR",
+            "A decision record",
+            "--avoid",
+            "decision log",
+        ],
+    );
+    run(
+        root,
+        &[
+            "interview",
+            "add-question",
+            "acme-web",
+            "storage-approach",
+            "Where does state live?",
+            "--body",
+            "Pick a source of truth.",
+            "--option",
+            "md=Markdown",
+            "--option",
+            "db=Database",
+        ],
+    );
+    run(
+        root,
+        &[
+            "interview",
+            "recommend",
+            "acme-web",
+            "storage-approach",
+            "q1",
+            "--option",
+            "md",
+            "--why",
+            "Portable",
+        ],
+    );
+    run(
+        root,
+        &[
+            "interview",
+            "answer",
+            "acme-web",
+            "storage-approach",
+            "q1",
+            "--option",
+            "md",
+        ],
+    );
+    let show = run(
+        root,
+        &[
+            "interview",
+            "show",
+            "acme-web",
+            "storage-approach",
+            "--json",
+        ],
+    );
+    let value: serde_json::Value = serde_json::from_str(&show).unwrap();
+    assert_eq!(value["questions"][0]["status"], "answered");
+    assert_eq!(value["questions"][0]["answer"]["option"], "md");
+
+    run(
+        root,
+        &[
+            "interview",
+            "message",
+            "acme-web",
+            "storage-approach",
+            "q1",
+            "Keep the file portable.",
+            "--role",
+            "agent",
+        ],
+    );
+    let decision = run(
+        root,
+        &[
+            "decision",
+            "from-interview",
+            "acme-web",
+            "storage-approach",
+            "q1",
+            "--json",
+        ],
+    );
+    let value: serde_json::Value = serde_json::from_str(&decision).unwrap();
+    assert_eq!(value["chosen"], "md");
+    assert_eq!(value["question_id"], "q1");
+
+    run(
+        root,
+        &["interview", "complete", "acme-web", "storage-approach"],
+    );
+    let list = run(
+        root,
+        &[
+            "interview",
+            "list",
+            "--project",
+            "acme-web",
+            "--status",
+            "completed",
+            "--json",
+        ],
+    );
+    let value: serde_json::Value = serde_json::from_str(&list).unwrap();
+    assert_eq!(value.as_array().unwrap().len(), 1);
+
+    let history = run(
+        root,
+        &[
+            "interview",
+            "history",
+            "acme-web",
+            "storage-approach",
+            "--json",
+        ],
+    );
+    let value: serde_json::Value = serde_json::from_str(&history).unwrap();
+    assert_eq!(value.as_array().unwrap().len(), 7);
+    assert_eq!(value[0]["actions"][0]["action"], "create");
+    assert_eq!(value[1]["actions"][0]["action"], "term");
+    assert_eq!(value[2]["actions"][0]["action"], "question");
+    assert_eq!(value[3]["actions"][0]["action"], "recommend");
+    assert_eq!(value[5]["actions"][0]["action"], "message");
+    assert_eq!(value[6]["actions"][0]["action"], "complete");
+}
+
+#[test]
+fn records_feedback() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    run(root, &["project", "create", "Acme Web"]);
+    run(
+        root,
+        &[
+            "feedback",
+            "create",
+            "acme-web",
+            "Shorten this paragraph.",
+            "--page",
+            "/",
+            "--host",
+            "localhost",
+            "--xpath",
+            "/html/body/main/p[1]",
+            "--author",
+            "tester",
+        ],
+    );
+    let list = run(
+        root,
+        &["feedback", "list", "--project", "acme-web", "--json"],
+    );
+    let value: serde_json::Value = serde_json::from_str(&list).unwrap();
+    assert_eq!(value.as_array().unwrap().len(), 1);
+    let id = value[0]["id"].as_str().unwrap().to_string();
+    assert_eq!(value[0]["status"], "open");
+
+    run(
+        root,
+        &[
+            "feedback", "message", "acme-web", &id, "Agreed.", "--author", "reviewer",
+        ],
+    );
+    run(
+        root,
+        &[
+            "feedback",
+            "correction",
+            "acme-web",
+            &id,
+            "Shorter intro.",
+            "--author",
+            "reviewer",
+        ],
+    );
+    let showed = run(root, &["feedback", "show", "acme-web", &id, "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&showed).unwrap();
+    let correction_id = value["corrections"][0]["id"].as_str().unwrap().to_string();
+    run(
+        root,
+        &[
+            "feedback",
+            "correction-resolve",
+            "acme-web",
+            &id,
+            &correction_id,
+        ],
+    );
+    run(root, &["feedback", "resolve", "acme-web", &id]);
+    let show = run(root, &["feedback", "show", "acme-web", &id, "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&show).unwrap();
+    assert_eq!(value["status"], "resolved");
+    assert_eq!(value["messages"][0]["content"], "Agreed.");
+    assert_eq!(value["corrections"][0]["content"], "Shorter intro.");
+}
+
+#[test]
+fn imports_a_claude_transcript() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    run(root, &["project", "create", "Acme Web"]);
+    run(
+        root,
+        &["ticket", "create", "Callback work", "--project", "acme-web"],
+    );
+
+    let repo = directory.path().join("repo");
+    std::fs::create_dir_all(&repo).unwrap();
+    let git = Command::new("git")
+        .args(["init"])
+        .arg(&repo)
+        .output()
+        .unwrap();
+    assert!(git.status.success());
+    let cwd = repo.to_str().unwrap();
+
+    let transcript = directory.path().join("abc.jsonl");
+    let lines = [
+        serde_json::json!({
+            "type": "user",
+            "uuid": "u1",
+            "timestamp": "2026-11-30T16:00:00Z",
+            "cwd": cwd,
+            "gitBranch": "feat/callback-work",
+            "version": "2.1.326",
+            "message": {"role": "user", "content": [{"type": "text", "text": "Build it"}]}
+        }),
+        serde_json::json!({
+            "type": "assistant",
+            "uuid": "a1",
+            "parentUuid": "u1",
+            "timestamp": "2026-11-30T16:00:01Z",
+            "cwd": cwd,
+            "gitBranch": "feat/callback-work",
+            "version": "2.1.326",
+            "message": {"role": "assistant", "content": [
+                {"type": "text", "text": "Done"},
+                {"type": "tool_use", "id": "toolu_1", "name": "Write", "input": {"file_path": "/tmp/acme/callback.rs", "content": "fn callback() {}"}}
+            ]}
+        }),
+        serde_json::json!({"type": "ai-title", "aiTitle": "Callback work"}),
+    ];
+    let text = lines
+        .iter()
+        .map(|line| line.to_string())
+        .collect::<Vec<_>>()
+        .join("\n");
+    std::fs::write(&transcript, format!("{text}\n")).unwrap();
+
+    let report = run(
+        root,
+        &[
+            "capture",
+            "import",
+            transcript.to_str().unwrap(),
+            "--project",
+            "acme-web",
+        ],
+    );
+    assert!(report.contains("imported 1 sessions"));
+    let list = run(
+        root,
+        &["session", "list", "--project", "acme-web", "--json"],
+    );
+    let value: serde_json::Value = serde_json::from_str(&list).unwrap();
+    assert_eq!(value.as_array().unwrap().len(), 1);
+    assert_eq!(value[0]["title"], "Callback work");
+    assert!(!value[0]["ticket_id"].as_str().unwrap().is_empty());
+
+    let stats = run(root, &["stats", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&stats).unwrap();
+    assert_eq!(value["sessions"], 1);
+    let doctor = run(root, &["doctor", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&doctor).unwrap();
+    assert_eq!(value["sessions"], 1);
+
+    let show = run(root, &["session", "show", "acme-web", "abc", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&show).unwrap();
+    assert!(value["events"].as_array().unwrap().len() >= 3);
+    assert!(root.join(".folio/capture/raw/abc.jsonl.gz").exists());
+    let blobs = root.join("projects/acme-web/sessions/abc/blobs");
+    let blob = std::fs::read_dir(&blobs)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .file_name()
+        .to_string_lossy()
+        .to_string();
+    assert_eq!(std::fs::read_dir(&blobs).unwrap().count(), 1);
+    let content = run(root, &["session", "blob", "acme-web", "abc", &blob]);
+    assert_eq!(content, "fn callback() {}");
+
+    run(
+        root,
+        &["session", "attach", "acme-web", "abc", "callback-work"],
+    );
+    let report = run(
+        root,
+        &[
+            "capture",
+            "import",
+            transcript.to_str().unwrap(),
+            "--project",
+            "acme-web",
+        ],
+    );
+    assert!(report.contains("imported 1 sessions"));
+    let list = run(
+        root,
+        &["session", "list", "--project", "acme-web", "--json"],
+    );
+    let value: serde_json::Value = serde_json::from_str(&list).unwrap();
+    assert_eq!(value.as_array().unwrap().len(), 1);
+
+    let watched = run(
+        root,
+        &[
+            "capture",
+            "watch",
+            transcript.to_str().unwrap(),
+            "--project",
+            "acme-web",
+            "--once",
+        ],
+    );
+    assert!(watched.contains("watched: imported 1 sessions"));
+    let watched_show = run(root, &["session", "show", "acme-web", "abc", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&watched_show).unwrap();
+    assert_eq!(
+        value["events"].as_array().unwrap().last().unwrap()["kind"],
+        "snapshot"
+    );
+    run(
+        root,
+        &[
+            "capture",
+            "watch",
+            transcript.to_str().unwrap(),
+            "--project",
+            "acme-web",
+            "--once",
+        ],
+    );
+    let watched_show = run(root, &["session", "show", "acme-web", "abc", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&watched_show).unwrap();
+    let snapshots = value["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|event| event["kind"] == "snapshot")
+        .count();
+    assert_eq!(snapshots, 1);
+
+    let summarized = run(root, &["session", "summarize", "acme-web", "abc", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&summarized).unwrap();
+    assert_eq!(value["kind"], "log");
+    assert_eq!(value["meta"]["source"], "capture");
+    assert!(value["body"].as_str().unwrap().contains("## Session"));
+
+    run(root, &["session", "summarize", "acme-web", "abc", "--json"]);
+    let logs = run(
+        root,
+        &[
+            "log",
+            "list",
+            "--project",
+            "acme-web",
+            "--ticket",
+            "callback-work",
+            "--json",
+        ],
+    );
+    let value: serde_json::Value = serde_json::from_str(&logs).unwrap();
+    assert_eq!(value.as_array().unwrap().len(), 1);
+
+    let snapshot = run(root, &["session", "snapshot", "acme-web", "abc", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&snapshot).unwrap();
+    assert_eq!(
+        value["events"].as_array().unwrap().last().unwrap()["kind"],
+        "snapshot"
+    );
+}
+
+#[test]
+fn writes_a_note_with_provenance() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    run(root, &["project", "create", "Acme Web"]);
+    run(
+        root,
+        &["ticket", "create", "Callback work", "--project", "acme-web"],
+    );
+    let note = run(
+        root,
+        &[
+            "note",
+            "Callback validates state.",
+            "--project",
+            "acme-web",
+            "--ticket",
+            "callback-work",
+            "--json",
+        ],
+    );
+    let value: serde_json::Value = serde_json::from_str(&note).unwrap();
+    assert_eq!(value["kind"], "log");
+    assert_eq!(value["meta"]["source"], "cli");
+    assert!(!value["meta"]["agent"].as_str().unwrap().is_empty());
+
+    let page = run(
+        root,
+        &[
+            "note",
+            "Provider quirks.",
+            "--project",
+            "acme-web",
+            "--title",
+            "Provider quirks",
+            "--json",
+        ],
+    );
+    let value: serde_json::Value = serde_json::from_str(&page).unwrap();
+    assert_eq!(value["kind"], "doc");
+
+    let journal = run(root, &["note", "Today.", "--project", "acme-web", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&journal).unwrap();
+    assert_eq!(value["kind"], "journal");
+}
+
+#[test]
+fn installs_an_agent_block() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .args(["--agent", "both", "--hooks"])
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    let settings = std::fs::read_to_string(root.join(".claude/settings.json")).unwrap();
+    assert!(settings.contains("capture hook session-start"));
+    assert!(settings.contains("capture hook stop"));
+    assert!(settings.contains("capture hook pre-compact"));
+    for file in ["CLAUDE.md", "AGENTS.md"] {
+        let text = std::fs::read_to_string(root.join(file)).unwrap();
+        assert!(text.contains("folio:start"));
+        assert!(text.contains("folio skills"));
+    }
+    let again = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .args(["--agent", "both", "--hooks"])
+        .output()
+        .unwrap();
+    assert!(again.status.success());
+    let text = std::fs::read_to_string(root.join("AGENTS.md")).unwrap();
+    assert_eq!(text.matches("folio:start").count(), 1);
+    let settings = std::fs::read_to_string(root.join(".claude/settings.json")).unwrap();
+    assert_eq!(settings.matches("capture hook stop").count(), 1);
+}
+
+#[test]
+fn hook_stop_imports_a_transcript() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    run(root, &["project", "create", "Acme Web"]);
+    let transcript = directory.path().join("hook.jsonl");
+    let lines = [
+        serde_json::json!({
+            "type": "user",
+            "uuid": "u1",
+            "timestamp": "2026-11-30T16:00:00Z",
+            "cwd": root,
+            "gitBranch": "main",
+            "message": {"role": "user", "content": [{"type": "text", "text": "Hook work"}]}
+        }),
+        serde_json::json!({
+            "type": "assistant",
+            "uuid": "a1",
+            "parentUuid": "u1",
+            "timestamp": "2026-11-30T16:00:01Z",
+            "cwd": root,
+            "gitBranch": "main",
+            "message": {"role": "assistant", "content": [{"type": "text", "text": "Done"}]}
+        }),
+    ];
+    let text = lines
+        .iter()
+        .map(|line| line.to_string())
+        .collect::<Vec<_>>()
+        .join("\n");
+    std::fs::write(&transcript, format!("{text}\n")).unwrap();
+    let payload = serde_json::json!({
+        "transcript_path": transcript,
+        "cwd": root,
+        "hook_event_name": "Stop",
+    })
+    .to_string();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .arg("--root")
+        .arg(root)
+        .args(["capture", "hook", "stop"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(payload.as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    let list = run(
+        root,
+        &["session", "list", "--project", "acme-web", "--json"],
+    );
+    let value: serde_json::Value = serde_json::from_str(&list).unwrap();
+    assert_eq!(value.as_array().unwrap().len(), 1);
+    assert_eq!(value[0]["status"], "ended");
+}
+
+#[test]
+fn claims_and_releases_a_ticket() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    run(root, &["project", "create", "Acme Web"]);
+    run(
+        root,
+        &["ticket", "create", "Claimed work", "--project", "acme-web"],
+    );
+    run(
+        root,
+        &[
+            "claim",
+            "claimed-work",
+            "--project",
+            "acme-web",
+            "--session",
+            "session-a",
+        ],
+    );
+    let claims = run(root, &["claims", "--project", "acme-web", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&claims).unwrap();
+    assert_eq!(value.as_array().unwrap().len(), 1);
+    run(root, &["release", "claimed-work", "--project", "acme-web"]);
+    let claims = run(root, &["claims", "--project", "acme-web", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&claims).unwrap();
+    assert_eq!(value.as_array().unwrap().len(), 0);
+}
+
+#[test]
+fn hook_session_start_prints_context() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    run(root, &["project", "create", "Acme Web"]);
+    run(
+        root,
+        &["ticket", "create", "Callback work", "--project", "acme-web"],
+    );
+    let payload = serde_json::json!({"cwd": root, "hook_event_name": "SessionStart"}).to_string();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .arg("--root")
+        .arg(root)
+        .args(["capture", "hook", "session-start"])
+        .env("FOLIO_TICKET", "callback-work")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(payload.as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    let value: serde_json::Value =
+        serde_json::from_str(&String::from_utf8_lossy(&output.stdout)).unwrap();
+    assert!(
+        value["hookSpecificOutput"]["additionalContext"]
+            .as_str()
+            .unwrap()
+            .contains("callback-work")
+    );
+}
+
+#[test]
+fn worklog_writes_a_compatible_run_log() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    run(root, &["project", "create", "Acme Web"]);
+    run(
+        root,
+        &["ticket", "create", "Callback work", "--project", "acme-web"],
+    );
+    let id = run(
+        root,
+        &[
+            "worklog",
+            "write",
+            "verify: 2 pass",
+            "--ticket",
+            "callback-work",
+        ],
+    );
+    assert_eq!(id.trim().len(), 26);
+    let logs = run(
+        root,
+        &[
+            "log",
+            "list",
+            "--project",
+            "acme-web",
+            "--ticket",
+            "callback-work",
+            "--json",
+        ],
+    );
+    let value: serde_json::Value = serde_json::from_str(&logs).unwrap();
+    assert_eq!(value.as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn imports_review_findings_as_children() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    run(root, &["project", "create", "Acme Web"]);
+    run(
+        root,
+        &["ticket", "create", "Callback work", "--project", "acme-web"],
+    );
+    let findings = serde_json::json!([
+        {
+            "id": "f1",
+            "state": "open",
+            "severity": "high",
+            "category": "bug",
+            "location": "src/callback.rs:10",
+            "claim": "State is not checked on retry",
+            "author": "agent_a",
+            "stances": {"agent_b": "confirmed"}
+        },
+        {
+            "id": "f2",
+            "state": "fixed",
+            "severity": "low",
+            "claim": "Old finding"
+        }
+    ])
+    .to_string();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .arg("--root")
+        .arg(root)
+        .args([
+            "review",
+            "import",
+            "--project",
+            "acme-web",
+            "--ticket",
+            "callback-work",
+            "--review",
+            "rv1",
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(findings.as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    let children = run(
+        root,
+        &["ticket", "children", "acme-web", "callback-work", "--json"],
+    );
+    let value: serde_json::Value = serde_json::from_str(&children).unwrap();
+    assert_eq!(value.as_array().unwrap().len(), 1);
+    assert_eq!(value[0]["title"], "State is not checked on retry");
+    assert_eq!(value[0]["priority"], "high");
+}

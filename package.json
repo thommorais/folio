@@ -23,6 +23,8 @@
 		"desktop:dev": "nx run-many -t dev -p dashboard @thom/desktop",
 		"desktop:bundle": "pnpm --filter @thom/desktop bundle",
 		"desktop:bindings": "pnpm --filter @thom/desktop bindings",
+		"desktop:tauri:dev": "pnpm --filter @thom/desktop-tauri tauri:dev",
+		"desktop:tauri:build": "pnpm --filter @thom/desktop-tauri tauri:build",
 		"web:dev": "nx run-many -t dev -p dashboard @thom/web",
 		"web:build": "nx build @thom/web",
 		"web:start": "nx start @thom/web",
