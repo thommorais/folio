@@ -239,9 +239,10 @@ has no documented path.
 
 **Status.** `folio init --agent claude|codex|both` is implemented and writes an
 idempotent agent block. `session summarize` produces a deterministic log or
-handoff, and `capture watch` records Git snapshots. MCP is explicitly **out of
-scope for this version**; the CLI and the agent instruction block are the only
-interfaces.
+handoff, `capture watch` records Git snapshots, and `capture hook stop` imports
+on the host's Stop hook. Hook installation and `session-start` context injection
+are still pending. MCP is explicitly **out of scope for this version**; the CLI
+and the agent instruction block are the only interfaces.
 
 **Proposal.** One idempotent command that wires the agent environment.
 
