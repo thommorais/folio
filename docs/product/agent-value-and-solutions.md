@@ -469,10 +469,11 @@ make `--force` one flag away, and do not pretend Git gives strong coordination.
    with `folio-verify --ticket`/`--plan`; the run report becomes a log and
    `resume` shows it. Structured `meta`, a latest-run summary and a ticket badge
    remain.
-2. **Review findings.** `folio-review publish <review> --into folio` creates one
-   child ticket per confirmed finding under the reviewed ticket or plan, with
-   `meta.source = "review"`, evidence and location. The human decision is a
-   decision proposal or resolution, linked to the review.
+2. **Review findings.** `folio review import` reads
+   `folio-review findings REVIEW --format json` and creates one child ticket per
+   open finding under the reviewed ticket, with severity, location, author and
+   review tags. Fixed/dismissed/obsolete findings are skipped; duplicate titles
+   are not recreated. The human decision is still recorded separately.
 3. **Completion gate (opt-in).** `ticket update --status done` refuses when the
    project opts in and there is no passing verify run after the last handoff.
    `--force` records why.
