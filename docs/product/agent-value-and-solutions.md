@@ -1,36 +1,39 @@
 # folio for Claude Code and Codex
 
-**Value, latent issues, and proposed solutions**
+**Value, latent issues, and proposed solutions for the local Rust CLI**
 
-Status: proposal · Companion: [UI redesign brief](../ui/redesign-brief.md)
+Status: proposal · Companion: [UI redesign brief](../ui/redesign-brief.md) · Capture spec: [automatic-capture](automatic-capture.md)
 
 ---
 
 ## 1. Verdict
 
 folio has real value for developers using Claude Code or Codex, but not the
-value the surface suggests. It is not "memory for an agent". Agents already
+value the old surface suggested. It is not "memory for an agent". Agents already
 have project files, session resume and compaction. It is **agent-agnostic,
 human-reviewable project memory with evidence**: a ticket that carries its own
 handoff, decision record, verification run and review findings, readable by a
 human and by the next agent — whichever agent that is.
 
-That is defensible, and no mainstream coding agent ships it as a portable,
-human-reviewable artifact. But today it is latent, because it
-depends on the agent choosing to use it at the two moments it is weakest: the
-start of a session, and the end of one.
+The backend is now a Rust CLI over local Markdown files. There is no PocketBase,
+no HTTP API, no account, no web UI and no server. Git is the sync and sharing
+mechanism. Capture, agent onboarding, `note` and provenance now exist in a
+first form. Hooks, ticket history, local claims, verify worklogs and review
+finding import also exist. The remaining gaps are cross-machine coordination,
+the review controller and the desktop surface.
 
-Two sentences decide the roadmap:
+Two sentences still decide the roadmap:
 
-> If the agent forgets `folio resume` and `folio stop`, the dataset rots —
-> which is the failure the product exists to prevent.
->
+> If the agent forgets `folio resume` and `folio handoff write`, the dataset
+> rots — which is the failure the product exists to prevent.
+
 > If a solo developer on one repo with one agent cannot feel the benefit in the
 > first hour, they will not keep a second brain for the agent.
 
-So the next work is not more surfaces. It is **closing the loop** (automatic
+So the next work is not more record types. It is **closing the loop** (automatic
 context in, automatic capture out), **removing setup friction** (one command,
-MCP, any agent), and **proving the benefit** (instrumentation and a benchmark).
+AGENTS.md), and **proving the benefit** (instrumentation and a
+benchmark).
 
 ---
 
@@ -41,14 +44,14 @@ MCP, any agent), and **proving the benefit** (instrumentation and a benchmark).
 | Job | Native Claude Code / Codex | folio | Verdict |
 | --- | --- | --- | --- |
 | Remember project rules | `CLAUDE.md`, `AGENTS.md` | Docs, journal, knowledge | Native is faster and better for the first hour |
-| Resume yesterday's session | `/resume`, `--continue`, compaction summary | Curated handoff with state, next step, traps, branch/commit/PR and a **drift warning** | folio wins when the next session is days later, or a different agent |
-| Decompose multi-week ambiguous work | Plan mode, todo lists | Tickets, child trees, blockers, a `map` frontier (takeable / blocked / claimed) | folio wins on structure; heavier for small work |
-| Record a decision | Chat scrollback | ADR with context, options, pros/cons, rationale, versions; an **interview** that grills you first | folio wins clearly |
-| Prove the work | Run the commands yourself | `folio-verify` writes its run log to the ticket; `folio-review` adds independent review, findings and human authority | folio wins on auditability |
-| Share with a teammate or client | Session links, repo access; no structured read-only view | Share links, project UI, members | folio wins |
-| Continue in a different agent | Each agent's memory is its own; no shared, structured record | One store any agent that can run a shell can read and write | The strongest differentiator against native features |
+| Resume yesterday's session | `/resume`, `--continue`, compaction summary | Curated handoff with state, next step, traps, branch/PR and a drift warning | folio wins when the next session is days later, or a different agent |
+| Decompose multi-week ambiguous work | Plan mode, todo lists | Tickets, child trees, blockers, plans | folio wins on structure; heavier for small work |
+| Record a decision | Chat scrollback | ADR with context, options, pros/cons, rationale, versions; an interview that grills you first | folio wins clearly |
+| Prove the work | Run the commands yourself | Verify/review evidence written to the ticket | Planned; strongest when integrated |
+| Share with a teammate or client | Session links, repo access | A Git repository of readable Markdown | Works through Git; no hosted share links |
+| Continue in a different agent | Each agent's memory is its own; no shared, structured record | One workspace any agent that can run a shell can read and write | The strongest differentiator against native features |
 
-### 2.2 The one thing the mainstream agents do not ship
+### 2.2 The one thing mainstream agents do not ship
 
 A work item that carries its own:
 
@@ -58,8 +61,8 @@ A work item that carries its own:
 4. **independent review findings** and a human decision,
 5. **history** that survives the agent, the model and the tool.
 
-Claude Code and Codex are single-player and single-vendor. folio is multiplayer,
-multi-agent, and human-curated. That is the product.
+Claude Code and Codex are single-player and single-vendor. folio is
+multi-agent, Git-portable and human-curated. That is the product.
 
 ### 2.3 Who it is for, and who it is not for
 
@@ -67,58 +70,57 @@ multi-agent, and human-curated. That is the product.
 
 - A team (2+) where several sessions and agents touch the same repository.
 - Long-lived projects where decisions must outlive the chat.
-- Agencies: the client/domain model and read-only share links are a real fit.
-- Anyone who uses more than one agent (Claude Code for some work, Codex for
-  others) and wants one record.
+- Agencies: client/domain grouping and readable project files are a real fit.
+- Anyone who uses more than one agent and wants one record.
 - Work that needs an audit trail: regulated codebases, client work, handovers.
 
 **Weak fit (today)**
 
 - A solo developer, one agent, one repo, short tasks. The native stack plus a
-  notes file covers 80% of it with none of the setup.
-- A team unwilling to install a Go binary and keep an account or a server
-  (the CLI defaults to a hosted URL, but self-hosting is documented).
-- Work where the agent never runs `verify`, because then there is no automatic
-  trace at all.
+  notes file covers most of it with none of the setup.
+- A team unwilling to use Git for access control and sync.
+- Work where the agent never writes anything down, because then there is no
+  automatic trace at all.
+
+The local CLI removes the account/server barrier. It does not remove the habit
+barrier; that is what capture and hooks are for.
 
 ---
 
 ## 3. The six latent issues
 
-These are not bugs; they are product-design gaps that cap adoption. Each one is
-a place where the intended value leaks.
+These are product-design gaps, not bugs. Each one caps adoption.
 
-| # | Issue | Symptom | Evidence in the repo | Cost |
+| # | Issue | Symptom | Evidence in the Rust backend | Cost |
 | --- | --- | --- | --- | --- |
-| 1 | **Pull, not push** | Nothing reaches the agent unless it remembers to ask | The Claude Code plugin ships only a skill (`apps/cli/plugin`); the verify plugin already ships `SessionStart` and `PreToolUse` hooks — the pattern is proven but unused for folio | The dataset goes stale silently |
-| 2 | **Session-end friction** | Handoffs get skipped exactly when context is thinnest | `folio stop` requires a prose note and an outcome (`succeeded` or `failed`), and refuses on a dirty tree | The highest-value record is the one least likely to exist |
-| 3 | **Setup cost and reach** | Few finish installing; Codex users are unsupported | Go binary + account/token + plugin; self-hosting is an extra step; no `folio init`; no MCP; no `AGENTS.md` path | Adoption ceiling before value is reached |
-| 4 | **Concept sprawl** | Agents pick the wrong record kind | Many record types; five entry kinds (`journal`, `doc`, `log`, `handoff`, `resolution`) for one `POST /entries` | Noisy data and a confusing UI |
-| 5 | **No provenance** | "What did the agent do?" cannot be answered | Every write is attributed to the human token; no agent/model/session source; no status events | The audit trail is weaker than it looks; the UI cannot show a true timeline |
+| 1 | **Pull, not push** | Nothing reaches the agent unless it remembers to ask | `folio skills` and `capture import/watch` exist, but no session-start hook or automatic context | The dataset goes stale silently |
+| 2 | **Session-end friction** | Handoffs get skipped exactly when context is thinnest | `folio handoff write` requires prose and an outcome; no draft-first path | The highest-value record is the one least likely to exist |
+| 3 | **Setup cost and reach** | Few finish wiring the agent | `folio init --agent` writes a CLAUDE.md/AGENTS.md block; MCP is out of scope for this version | Adoption ceiling before value is reached |
+| 4 | **Concept sprawl** | Agents pick the wrong record kind | `folio note` infers log/doc/journal and stamps provenance; the explicit commands remain | Noisy data and a confusing UI |
+| 5 | **No provenance** | "What did the agent do?" cannot be answered | `note` and the entry commands stamp `source`, `agent`, `session` and `cwd` in `Entry.meta`; ticket history is append-only | The audit trail is weaker than it looks |
 | 6 | **No evidence it works** | Adoption rests on belief | No instrumentation, no benchmark, no published numbers | No reason to switch, no way to improve |
 
-A seventh, smaller issue: **no coordination between agents**. Two sessions can
-edit or hand off the same ticket and silently overwrite each other. It matters
-as soon as the first six are fixed, because automatic capture makes concurrent
-sessions more likely, not less.
+A seventh, smaller issue: **no coordination between agents**. The local
+workspace lock serializes writers on one machine, and `--expect-updated-at`
+catches stale ticket updates, but two machines syncing through Git can still
+conflict. It matters as soon as capture makes concurrent sessions common.
 
 ---
 
 ## 4. Proposed solutions
 
-Each proposal states what to build, the mechanics, the effort (relative:
-**S** ≈ 1 day, **M** ≈ 3–5 days, **L** ≈ 1–2 weeks), how to accept it, and the
-risk. They are ordered by leverage, not by ease.
+Each proposal states what to build, the mechanics, effort (**S** ≈ 1 day,
+**M** ≈ 3–5 days, **L** ≈ 1–2 weeks), acceptance and risk. Ordered by leverage.
 
 ### 4.1 Automatic session boundaries (hooks)
 
-**The issue.** The value depends on a habit: call `resume` at the start, `stop`
-at the end. Agents forget, especially at the end of a long session.
+**The issue.** The value depends on a habit: call `resume` at the start,
+`handoff write` at the end. Agents forget, especially at the end of a long
+session.
 
 **Proposal.** Treat session boundaries as the integration point, not the CLI
-invocation. Add a `folio hook` command family and ship it in the Claude Code
-plugin. The commands are also callable by hand, so nothing is Claude-specific
-at the core.
+invocation. Add a `folio hook` family and ship it in the Claude Code plugin. The
+commands are also callable by hand, so nothing is Claude-specific at the core.
 
 ```
 folio hook session-start    # SessionStart
@@ -129,27 +131,24 @@ folio session start|end     # manual equivalents
 
 **Mechanics.**
 
-1. `folio session start [--ticket <slug|id>]` resolves, in order:
-   an explicit ticket, `FOLIO_TICKET`, the active session marker for the
-   canonical working directory, a branch match (`feat/<slug>`, `<slug>/...`),
-   or the single `in_progress` ticket in the bound project. If several
-   candidates remain, it prints them and does not guess. It writes a session
-   marker in the folio config dir (never in the repo) and prints the compact
-   resume.
-2. `folio hook session-start` reads the host payload on stdin (cwd, session id,
-   transcript path where the host provides it), calls the resolver in-process,
-   and prints the host's `SessionStart` additional-context JSON. If no ticket
-   resolves, it prints a single line: `folio: no ticket bound — run folio session start`.
-3. `folio hook pre-compact` appends a checkpoint log (the last verified change,
-   open questions, files touched) so a compaction cannot erase the session's
-   work from the record.
-4. `folio hook stop` writes a **draft** handoff with an outcome (section 4.2)
-   and exits 0. It never blocks the turn.
+1. `folio session start [--ticket <slug|id>]` resolves, in order: explicit
+   ticket, `FOLIO_TICKET`, the active session marker for the workspace, a branch
+   match, or the single `in_progress` ticket. If several candidates remain, print
+   them and do not guess. Write the marker in `.folio/`, never in the Markdown
+   records, and print the compact resume.
+2. `folio hook session-start` reads the host payload on stdin, calls the resolver
+   in-process, prints the host's additional-context JSON. With no ticket, print
+   one line: `folio: no ticket bound — run folio session start`.
+3. `folio hook pre-compact` appends a checkpoint log — last verified change, open
+   questions, files touched — so a compaction cannot erase the session's work
+   from the record.
+4. `folio hook stop` writes a draft handoff with an outcome (4.2) and exits 0. It
+   never blocks the turn.
 5. Hooks are defensive: `FOLIO_HOOKS=0` disables everything; a hard 2-second
-   timeout; a fast-fail path (≤500 ms) when the API is unreachable; silent
+   timeout; a fast-fail path (≤500 ms) when the workspace is unreadable; silent
    failure (debug text only with `FOLIO_DEBUG=1`).
 
-Plugin configuration follows the shape already used by the verify plugin:
+Plugin configuration:
 
 ```json
 {
@@ -162,47 +161,41 @@ Plugin configuration follows the shape already used by the verify plugin:
 ```
 
 **Codex.** Add the same commands to an `AGENTS.md` block written by
-`folio init --agent codex`, plus a wrapper instruction: "call `folio session
-start` before your first action and `folio session end` before you finish".
-If Codex exposes lifecycle hooks later, the same `folio hook` commands plug in
-without a new surface.
+`folio init --agent codex`, plus the instruction to call `folio session start`
+before the first action and `folio session end` before finishing. If Codex
+exposes lifecycle hooks later, the same commands plug in.
 
-**Effort.** M (the resolver and compact renderer are the bulk; the hook wrappers
-are small).
+**Effort.** M. The resolver and compact renderer are the bulk; wrappers are
+small.
 
 **Acceptance.**
 
-- On a bound ticket, a new Claude Code session receives the resume in context
-  with zero tool calls, in under 2 seconds.
+- A bound ticket receives the resume in context with zero tool calls, in under
+  2 seconds.
 - With no ticket bound, the session is unaffected and shows one hint line.
-- With folio down, the session starts normally within 500 ms and the hook is
-  invisible.
-- A session that ends via the host produces a draft handoff without the user
-  typing anything.
+- With folio unreadable, the session starts normally within 500 ms.
+- A session that ends via the host produces a draft handoff without typing.
 - `FOLIO_HOOKS=0` removes every hook effect.
 
-**Risk.** Hook APIs change between host versions. Keep the hook commands as the
-stable interface and let the plugin JSON change; pin the plugin version; test
-against the installed host. Transcript formats are host-private — never depend
-on them for the *only* path (git fallback must always work).
+**Risk.** Hook APIs change. Keep the hook commands as the stable interface, pin
+the plugin version and test against the installed host. Transcript formats are
+host-private; never make them the only path.
 
 ---
 
 ### 4.2 Draft-first capture (`stop`)
 
-**The issue.** `folio stop` asks for a three-part prose briefing and an outcome
-at the end of a session, and refuses on a dirty tree. That is the worst possible
-moment to ask for writing.
+**The issue.** Asking for a three-part prose briefing and an outcome at the end
+of a session is the worst possible moment to ask for writing.
 
-**Proposal.** Make the handoff **draft-first**: the tool builds a draft from
-evidence it already has, and the agent or human edits it. Never require a blank
-page.
+**Proposal.** Make the handoff **draft-first**: build a draft from local evidence
+already in the workspace, then let the agent or human edit it.
 
 ```
 folio stop <ticket> --outcome <succeeded|failed> [--draft|--auto] \
            [--from <transcript>] [--summarize] [--yes]
-folio stop <ticket> --outcome succeeded - <<'EOF'   # today's path stays
-EOF
+folio stop <ticket> --outcome succeeded - <<'BODY'   # the explicit path stays
+BODY
 ```
 
 **Outcome.** `--outcome` is required. `failed` means the session could not
@@ -213,293 +206,265 @@ turn errored.
 
 **Mechanics.**
 
-1. **Deterministic draft (always, no model).** Compose a markdown skeleton:
+1. **Deterministic draft, no model.** Compose Markdown:
    - `## State` — branch, HEAD, commits since the previous handoff, changed
-     files (top 10 by churn), and the last assistant message if a transcript is
-     available;
-   - `## Next` — open children titles, the plan's next step, and any
-     `next:` line found in the previous handoff;
-   - `## Traps` — check failures from the latest verify run, uncommitted paths,
+     files (top 10 by churn), last assistant message when a transcript exists;
+   - `## Next` — open children titles, plan next step, `next:` from the previous
+     handoff;
+   - `## Traps` — failing checks from the latest verify run, uncommitted paths,
      drift between the handed-off checkout and the current one;
-   - `## Evidence` — the latest verify run id and pass/fail counts.
-2. **Optional summary.** `--summarize` uses the existing LLM layer in
-   `apps/verify/internal/llm` with a fixed prompt and `--max-budget-usd`, to
-   turn the draft into three terse paragraphs. Off by default; the raw evidence
-   path never requires a model or network call beyond folio.
+   - `## Evidence` — latest verify run id and pass/fail counts.
+2. **Optional summary.** `--summarize` uses whatever local model layer exists,
+   with a fixed prompt and a budget, to turn the draft into three paragraphs. Off
+   by default; the evidence path needs no model or network.
 3. **Dirty trees.** `--auto` records `dirty: true` and the paths in the entry
-   `meta` instead of refusing, and says so in the draft. `--allow-dirty` keeps
-   today's explicit behavior.
-4. **Draft marker.** The entry `meta` carries `{"draft": true, "source": "hook"}`
-   and `resume` labels it "draft handoff". A human edit (or `--yes`) clears it.
+   `meta` instead of refusing. `--allow-dirty` keeps explicit behavior.
+4. **Draft marker.** `meta = {"draft": true, "source": "hook"}`. `resume` labels
+   it "draft handoff". A human edit or `--yes` clears it.
 5. **Idempotency.** A session-end hook that runs twice updates the same draft
    (keyed by session id) rather than writing two handoffs.
 
-**Effort.** S–M (the draft renderer is the work; `--summarize` is a wiring job
-on top of an existing LLM package).
+**Effort.** S–M. The draft renderer is the work; `--summarize` is wiring.
 
 **Acceptance.**
 
-- A session can be closed with zero typing and produce a handoff that names the
-  outcome, the branch, the changed files and the open children.
-- The next `resume` shows it, labelled draft, and a human can edit it in the UI
-  or with `folio journal update <id>` (which already updates any entry,
-  despite its name).
+- A session closes with zero typing and produces a handoff naming the outcome,
+  the branch, the changed files and the open children.
+- The next `resume` shows it labelled draft; a human can edit it.
 - No transcript content leaves the machine unless `--summarize` is explicit.
-- A dirty tree never blocks an automatic stop, and the dirty paths are visible
-  in the handoff.
+- A dirty tree never blocks an automatic stop; dirty paths are visible.
 
-**Risk.** A draft that looks authoritative but is wrong is worse than no
-handoff. Mitigate with the `draft` label, a visible "edit before relying on
-this" line, and by keeping the deterministic evidence section separate from the
-model summary. Also: transcripts contain secrets. Default to git + entry
-evidence; summarize locally or with explicit consent; never store raw
-transcripts server-side.
+**Risk.** A draft that looks authoritative but is wrong is worse than none.
+Label it, keep deterministic evidence separate from the model summary, and never
+store raw transcripts outside local capture archives.
 
 ---
 
-### 4.3 One-command onboarding, and MCP for every agent
+### 4.3 One-command onboarding
 
-**The issue.** Today, installing folio means: Go binary, an account (the CLI
-defaults to a hosted URL; self-hosting is documented separately), `folio login`,
-`folio use --here`, `folio plugin install`. A Codex user has no documented path
-at all. Most developers stop before the first handoff.
+**The issue.** Wiring an agent still takes several steps: initialize the
+workspace, teach the agent the commands, maybe install a plugin. A Codex user
+has no documented path.
 
-**Proposal.** One idempotent command that wires the agent environment, and a
-local MCP server as the vendor-neutral interface.
+**Status.** `folio init --agent claude|codex|both` is implemented and writes an
+idempotent agent block. `session summarize` produces a deterministic log or
+handoff, `capture watch` records Git snapshots, and `capture hook stop` imports
+on the host's Stop hook. `init --hooks` installs SessionStart, Stop and
+PreCompact hooks; SessionStart prints compact ticket context. Write content is
+stored as blobs, snapshots are turn-linked and idempotent, and live sessions
+reconcile to ended after 60 seconds. MCP is explicitly **out of scope for this version**; the CLI
+and the agent instruction block are the only interfaces.
+
+**Proposal.** One idempotent command that wires the agent environment.
 
 ```
-folio init [--project <client/domain/slug>] [--agent claude|codex|both]
-           [--mcp] [--git] [--read-only] [--force]
+folio init [--project <ref>] [--agent claude|codex|both]
+           [--git] [--force]
 ```
 
 **`folio init` steps** (each skippable and idempotent):
 
-1. Resolve or create the project; `folio login` if there is no token.
-2. Bind the current directory (reuse `config.Bind`; binding stays in the config
-   dir, not a repo dotfile).
-3. Write an agent block between markers, never touching the rest of the file:
+1. Resolve or create the workspace and project; no login and no account.
+2. Write an agent block between markers, never touching the rest of the file:
 
    ```md
    <!-- folio:start -->
    ## folio
-   Before your first action: `folio session start`.
-   Before you finish: `folio session end`.
-   Read the full guide with `folio skills get`.
+   Before your first action: `folio resume PROJECT TICKET`.
+   Before you finish: `folio handoff write ...`.
+   Read the full guide with `folio skills`.
    <!-- folio:end -->
    ```
 
    into `CLAUDE.md`, `AGENTS.md`, or both.
-4. Install the Claude Code plugin (reuse `setup.Write` + `setup.Register`) or
-   register the MCP server.
-5. Register MCP:
-   - Claude Code: `claude mcp add folio -- folio mcp` when the CLI is present;
-     otherwise write the project `.mcp.json`.
-   - Codex: register the same command in Codex's MCP server configuration.
-6. Optionally install git hooks (`prepare-commit-msg`, `post-commit`) that
-   attach commits to the active session.
-7. Print a report of what changed, what was already correct, and the exact next
-   command.
+3. Optionally install Git hooks that attach commits to the active session.
+4. Print what changed, what was already correct, and the exact next command.
 
-**`folio mcp`** is a stdio JSON-RPC server over the same client and config.
-The CLI stays canonical; MCP is a thin adapter, not a second implementation.
-
-Core tools (keep the surface small):
-
-| Tool | Purpose |
-| --- | --- |
-| `folio_context` | Task bundle for a ticket or project, with a token budget |
-| `folio_resume` | The compact handoff/next/traps view |
-| `folio_search` | Project or global FTS search |
-| `folio_tickets_list` | Filtered list (status, assignee, parent, plan, tags) |
-| `folio_ticket_get` | One ticket with links and progress |
-| `folio_ticket_update` | Status, note, assignee, tags, parent, size, priority |
-| `folio_note_write` | One write verb with kind inferred (see 4.4) |
-
-Optional, later: `folio_ticket_create`, `folio_doc_write`,
-`folio_decisions_list`, `folio_interview_pending`, `folio_interview_answer`,
-`folio_verify_latest`, `folio_session_end`.
-
-Resources: `folio://tickets/{id}`, `folio://docs/{slug}`,
-`folio://knowledge/{slug}`. Every tool returns the same compact markdown/JSON
-as the CLI, so token budgets are shared.
-
-`--read-only` exposes only the read tools, for cautious setups and for reviewer
-agents.
-
-**Effort.** M for init + the first seven tools; M again for Codex config and
-the read-only mode.
+**Codex.** The same `AGENTS.md` block is the integration path. No separate
+server or protocol is required.
 
 **Acceptance.**
 
-- On a fresh machine, `folio init` + one command connects Claude Code, and the
-  agent can read a ticket and write a note without a shell.
-- A Codex session can do the same through MCP + `AGENTS.md`.
+- On a fresh machine, `folio init` plus the agent block lets the agent read a
+  ticket and write a note through the shell.
+- A Codex session can do the same through `AGENTS.md`.
 - Running `folio init` twice changes nothing but the report.
-- `folio doctor` verifies token, binding, plugin, MCP registration and hook
-  install in one screen.
+- `folio doctor` verifies workspace, binding, plugin/hook install and agent
+  block presence in one screen.
 
-**Risk.** MCP churn and tool-surface sprawl. Pin the protocol version, ship
-seven tools, and keep the CLI as the source of behavior. Two integration paths
-(CLI and MCP) must share one code path, or they will drift.
+**Risk.** Agent instruction files drift between tools. Keep one generated block,
+mark it clearly and never overwrite surrounding text. A protocol adapter can be
+reconsidered later; it is not part of this version.
 
 ---
 
 ### 4.4 Agent-facing verbs, typed records underneath
 
-**The issue.** An agent writing a note has to choose among five entry kinds
-across several commands (`worklog`, `journal`, `doc`, `stop`, `ticket resolve`).
-It will choose wrong, and the UI already shows the cost: docs disappear into
-the journal list, and handoffs are buried as logs.
+**The issue.** An agent writing a note must choose among `doc`, `journal`, `log`,
+`handoff` and `resolution` commands. It will choose wrong, and the dataset gets
+noisy.
+
+**Status.** `folio note` is implemented with inference and provenance.
 
 **Proposal.** One write verb for agents, inference for the kind, typed records
-underneath for the API and the UI.
+underneath.
 
 ```
-folio note "<markdown>" --ticket <id>|--plan <id> [--kind auto|log|journal|doc|handoff|resolution]
-folio note --file - --ticket <id>          # stdin
-folio note "<markdown>" --project          # project journal
-folio entry update <id> [--body -]         # rename of journal update; edits any entry
+folio note "<markdown>" --ticket TICKET [--kind auto|log|journal|doc|handoff]
+folio note --file - --ticket TICKET
+folio note "<markdown>" --project PROJECT
+folio entry update ENTRY [--body -]
 ```
 
 Inference rules, in order:
 
-1. `--kind` wins if given.
-2. Closing with an answer (`folio ticket resolve`) → `resolution`.
-3. Session end (`--session-end` or `folio session end`) → `handoff`.
+1. `--kind` wins.
+2. Closing with an answer (`ticket resolve`) → `resolution`.
+3. Session end (`--session-end` or `session end`) → `handoff`.
 4. Explicit `--doc` or `--title` on a long-lived page → `doc`.
 5. Attached to a ticket or plan with no title → `log`.
 6. Otherwise → `journal`.
 
-Keep `worklog`, `journal`, `doc`, `stop` and `ticket resolve` as entry points
-so nothing breaks; `note` is the one the agent guide teaches. Put a one-page decision table in `folio skills get`:
+Keep explicit commands so nothing breaks; `note` is the one the agent guide
+teaches. Put the decision table in `folio skills`:
 
 | You want to… | Run |
 | --- | --- |
-| Record what happened in this session | `folio note "…" --ticket <id>` |
-| End the session for the next agent | `folio session end` |
-| Write a page to keep | `folio doc write "<title>"` |
-| Close a decision ticket | `folio ticket resolve <id> "<answer>"` |
+| Record what happened | `folio note "…" --ticket TICKET` |
+| End the session | `folio session end` |
+| Write a page to keep | `folio doc create "Title" ...` |
+| Close a decision ticket | `folio ticket resolve ...` |
 | Record something project-wide | `folio note "…" --project` |
 
 **Effort.** S–M.
 
-**Acceptance.** Given only `folio skills get`, an agent picks the intended verb
-in a scripted evaluation of 20 scenarios at least 18 times. `AGENTS.md` and the
-plugin skill name only `note` and `session end`, not the five kinds.
+**Acceptance.** Given only `folio skills`, an agent picks the intended verb in a
+scripted evaluation of 20 scenarios at least 18 times. `AGENTS.md` names only
+`note` and `session end`, not the five kinds.
 
-**Risk.** Inference can still be wrong; make it visible in the output ("wrote a
-log") and allow an edit-in-place path. Do not remove the explicit commands.
+**Risk.** Inference can be wrong; make it visible in output ("wrote a log") and
+allow editing.
 
 ---
 
 ### 4.5 Provenance and status events
 
-**The issue.** Every write is `created_by` the human account. The product cannot
-answer "what did the agent do", and the UI cannot show a real timeline.
+**The issue.** Every write has a `created_by` string, but not the source, agent
+or session. The product cannot answer "what did the agent do", and there is no
+real ticket timeline.
 
-**Proposal, phase A — provenance with no migration.** `Entry.Meta` already
-exists, is persisted as JSON and is exposed by the API. Use it now.
+**Proposal, phase A — provenance with no migration.** `Entry.meta` is a
+`BTreeMap<String, String>` in the Markdown frontmatter. Use it now.
 
 Every write stamps:
 
 ```json
 {
-  "source": "cli|web|mcp|hook",
+  "source": "cli|hook|capture",
   "agent": "claude-code|codex|unknown",
   "model": "optional",
-  "session": "host session id or local uuid",
+  "session": "host session id or local ULID",
   "cwd": "/abs/path",
   "draft": true
 }
 ```
 
 The CLI detects the host from the environment (`CLAUDECODE`, Codex variables)
-and accepts `--agent`/`FOLIO_AGENT` overrides. The server stamps `source` from
-a header (`X-Folio-Source`) so a client cannot silently omit it, and keeps
-`agent` as the caller's claim, labelled as such.
+and accepts `--agent`/`FOLIO_AGENT` overrides. There is no server to stamp a
+source header, so the CLI is the source of truth and the values are labelled as
+claims.
 
 Use it immediately for:
 
-- verify logs: `{"source":"folio-verify","run_id":…,"checks":{"pass":n,"fail":n}}`
-  (verify already writes the log; add the structured meta);
-- handoffs: `folio stop` already writes `commit` and `uncommitted` into
-  `meta`, so the mechanism is proven — extend the same map with `source`,
-  `agent`, `session` and `draft`;
-- review findings published as tickets (4.7);
-- handoff drafts versus curated handoffs;
-- a filter in the UI: "by Claude Code", "by you".
+- capture-derived logs and handoffs;
+- draft versus curated handoffs;
+- verify logs: `{"source":"folio-verify","run_id":…,"checks":{"pass":n,"fail":n}}`;
+- review findings published as tickets;
+- a future filter: "by Claude Code", "by me".
 
-**Proposal, phase B — issue events.** Add one append-only collection:
+**Status.** Phase A provenance is stamped by `note` and the entry commands.
+Phase B is implemented as an append-only `tickets/<ticket-id>/events.ndjson`
+with `folio ticket history`.
 
-```
-issue_events {
-  project, issue,
-  kind: created|status|note|assignee|parent|link|archive|claim,
-  from, to,
-  actor, source, agent, at,
-  meta
+**Proposal, phase B — ticket events.** Add one append-only per-ticket event log,
+for example `tickets/<ticket-id>/events.ndjson` beside the ticket file:
+
+```json
+{
+  "kind": "status|note|assignee|parent|link|archive|claim",
+  "from": "open",
+  "to": "in_progress",
+  "actor": "…",
+  "source": "cli",
+  "agent": "claude-code",
+  "at": "…",
+  "meta": {}
 }
 ```
 
-Write it in the service layer in the same call as the mutation, expose
-`GET /issues/{issue}/events`, and use it for the ticket timeline and the
-project activity feed. Backfill nothing: start at the migration and label the
-ticket "history begins <date>". The UI brief already needs this to stop
-fabricating "child closed" from `updatedAt`.
+Write it in the application service in the same call as the mutation, expose it
+through `folio ticket history`, and use it for the ticket timeline and project
+activity. Backfill nothing; label "history begins <date>". The UI brief needs
+this to stop fabricating child-closed events from `updated_at`.
 
-**Effort.** A: S. B: L (migration, service writes, API, UI).
+**Effort.** A: S. B: M, because it touches every ticket mutation, the adapter and
+the CLI.
 
 **Acceptance.**
 
 - For any new event, the ticket timeline answers who changed what, when, from
-  what, and through which agent.
+  what, through which agent.
 - No pre-migration event is invented.
 - The UI can distinguish an agent draft from a human-edited handoff.
 
-**Risk.** Direct REST or PocketBase admin writes bypass the service unless the
-same logic lands in PB hooks. Note the gap in the UI rather than pretending the
-trail is complete. Events duplicate data; keep them small and derived-only
-where possible.
+**Risk.** Direct Markdown edits bypass the services. Note the gap rather than
+pretending the trail is complete. Events duplicate data; keep them small.
 
 ---
 
 ### 4.6 Claims and concurrency
 
-**The issue.** Two agents (or an agent and a human) can work the same ticket and
-overwrite each other's note, handoff or status. Automatic capture makes this
-more likely.
+**The issue.** Two agents can work the same ticket and overwrite each other's
+note, handoff or status. Capture makes this more likely.
 
-**Proposal.** Advisory leases plus optimistic concurrency. Do not build a
-distributed lock; make conflicts visible and cheap to resolve.
+**Current state.** A workspace lock serializes CLI writers on one machine.
+`ticket update --expect-updated-at` rejects a stale write. Git merges conflicts on
+sync.
+
+**Status.** Local advisory claims are implemented with `folio claim`,
+`release` and `claims`; they are stored in `.folio/claims.json`, recorded in
+ticket history, and are explicitly not cross-machine leases. Optimistic
+`--expect-updated-at` remains the write-conflict guard.
+
+**Proposal.** Do not build a distributed lock. Keep optimistic concurrency and
+make conflicts visible. Add advisory claims only if multi-machine work proves
+they are needed:
 
 ```
-folio claim <ticket> --ttl 30m [--session <id>]
-folio release <ticket>
-folio claims [--project <ref>]
+folio claim TICKET --ttl 30m [--session ID]
+folio release TICKET
+folio claims [--project PROJECT]
 ```
 
-- A claim is `{issue, user, session, until}`. A second live claim on the same
-  ticket is refused unless `--force`.
-- `session start` claims automatically when configured; `session end` releases.
-- Expired claims are ignored. The UI shows "claimed by @ana until 14:32" and a
-  "take over" action.
-- Writes send `If-Match` with the ticket's `rev` (or `updatedAt`). A stale write
-  returns 409 with the current record, and the CLI prints the difference.
-- Adding `rev int` to issues is a small migration; alternatively use
-  `updatedAt` with second precision, which is weaker but free.
+- A claim is `{ticket, actor, session, until}` stored locally, not in the ticket
+  file.
+- A second live claim is refused unless `--force`.
+- Expired claims are ignored.
+- Cross-machine claims are advisory at best; Git is not a lease service. Say so
+  in the UI and command output.
 
-**Effort.** M.
+**Effort.** M, mostly design and tests.
 
 **Acceptance.**
 
-- Two sessions on one ticket get a clear conflict instead of a silent
-  overwrite.
-- A crashed session's claim expires without manual cleanup.
-- `--force` is the only way to take over, and it is recorded in the issue events
-  once those exist.
+- Two local sessions on one ticket get a clear stale-write conflict instead of a
+  silent overwrite.
+- A crashed session's claim expires.
+- `--force` is the only takeover and is recorded in ticket events once they
+  exist.
 
-**Risk.** Leases deadlock well-meaning users. Keep TTLs short (15–30 min),
-always show the holder, and make `--force` one flag away.
+**Risk.** Leases deadlock well-meaning users. Keep TTLs short, show the holder,
+make `--force` one flag away, and do not pretend Git gives strong coordination.
 
 ---
 
@@ -507,134 +472,123 @@ always show the holder, and make `--force` one flag away.
 
 **The issue.** The best evidence in the product is not wired into the work.
 
-**Proposal.** Make evidence a first-class part of the ticket, and let review
-findings become work.
+**Proposal.** Make evidence a first-class part of the ticket.
 
-1. **Verify evidence.** It already writes a work log. Add the structured `meta`
-   above, a `folio-verify latest` summary, and a ticket-row badge ("verified
-   4h ago: 12 pass, 0 fail") instead of a claim.
-2. **Review findings.** `folio-review publish <review> --into folio` creates one
-   child ticket per confirmed finding under the reviewed ticket (or the plan),
-   with `meta.source = "review"`, the evidence, and the reviewer's location.
-   The human decision (`folio-review decide`) is recorded as an ADR proposal or
-   a resolution entry, linked to the review.
-3. **A completion gate (opt-in).** `folio ticket update <id> --status done`
-   refuses when the project opts in and there is no passing verify run after the
-   last handoff. `--force` records why.
-4. **Resume includes evidence.** The handoff draft lists the latest run and any
-   open review findings under `## Evidence`.
-5. **Reviews in the feed.** A review that waits on a human already reaches the
-   desktop needs-you feed (`awaiting_human`, `needs_human`) and carries the
-   command that records the decision. Keep that link and show it on the ticket.
+1. **Verify evidence.** `folio worklog write` is implemented for compatibility
+   with `folio-verify --ticket`/`--plan`; the run report becomes a log and
+   `resume` shows it. Structured `meta`, a latest-run summary and a ticket badge
+   remain.
+2. **Review findings.** `folio review import` reads
+   `folio-review findings REVIEW --format json` and creates one child ticket per
+   open finding under the reviewed ticket, with severity, location, author and
+   review tags. Fixed/dismissed/obsolete findings are skipped; duplicate titles
+   are not recreated. The human decision is still recorded separately.
+3. **Completion gate (opt-in).** `ticket update --status done` refuses when the
+   project opts in and there is no passing verify run after the last handoff.
+   `--force` records why.
+4. **Resume includes evidence.** The compact resume lists the latest run and open
+   review findings under `## Evidence`.
 
-This is the most defensible loop in the product: a ticket is done when it is
-verified, reviewed and decided — not when the agent says so.
+This is the most defensible loop: a ticket is done when it is verified, reviewed
+and decided, not when the agent says so.
 
 **Effort.** S for evidence meta; M for publish-in; S for the gate.
 
-**Acceptance.**
+**Acceptance.** A closed decision ticket shows its answer, verify evidence and
+review decision in one place; a confirmed finding appears as a child ticket with
+a link back.
 
-- A closed decision ticket shows its answer, its verify evidence and the review
-  decision in one place.
-- A confirmed review finding appears as a child ticket with a link back to the
-  review.
-- The gate can be enabled per project and produces an actionable refusal.
-
-**Risk.** Review records are local NDJSON until phase 4 of the review proposal;
-publishing before that is a one-way copy. Start with a link and the evidence,
-not a full sync.
+**Risk.** Review records are local until a publish format exists. Start with a
+link and evidence, not a full sync.
 
 ---
 
 ### 4.8 Prove it: instrumentation and a benchmark
 
-**The issue.** There is no number that says folio helps.
+**Status.** `folio stats` and `folio doctor` now expose local workspace, capture
+and sync counts. The benchmark is not run yet.
 
-**Proposal.** Instrument the loop locally, then run a small, honest benchmark.
+**Proposal.** Instrument the loop locally, then run a small honest benchmark.
 
 **Instrumentation.**
 
-- `folio stats --since 30d`: resumes per day, sessions that ended with a
-  handoff (auto vs manual), stale tickets (no log in 14 days), median time from
-  session start to first log, tokens returned by `resume --compact` (estimated),
-  and claims conflicts.
-- `folio doctor`: token, project binding, plugin version, MCP registration,
-  hook install, last resume age, last handoff age.
-- Optional local event file (no telemetry by default) that a benchmark script
-  can read.
+- `folio stats --since 30d`: resumes per day, sessions ending with a handoff
+  (auto vs manual), stale tickets (no log in 14 days), median time from start to
+  first log, tokens returned by `resume --compact`, claim conflicts.
+- `folio doctor`: workspace, project binding, plugin version, hook install,
+  agent block presence, last resume age, last handoff age.
+- Optional local event file; no telemetry by default.
 
 **Benchmark design.**
 
-- 6 tasks on 2 repositories, 2 conditions (native stack vs native + folio),
-  counterbalanced order.
-- Measures: tokens to restore context in a fresh session; time to the first
-  correct action; repeated questions; sessions ending with a handoff; review
-  findings and rework.
-- Success thresholds to publish: **50% fewer tokens to restore context**,
-  **≥80% of sessions ending with a handoff**, **<10% repeated questions**.
-- Publish the protocol and the raw numbers in `README.md`. If the numbers are
-  bad, say so; that is how the roadmap gets corrected.
+- 6 tasks on 2 repositories, 2 conditions (native vs native + folio),
+  counterbalanced.
+- Measures: tokens to restore context, time to first correct action, repeated
+  questions, sessions ending with a handoff, review findings and rework.
+- Success thresholds: **50% fewer tokens to restore context**, **≥80% of sessions
+  ending with a handoff**, **<10% repeated questions**.
+- Publish protocol and raw numbers. If the numbers are bad, say so.
 
 **Effort.** S–M.
 
-**Risk.** Benchmarking agents is noisy. Use the same model, temperature and
-task; report variance; prefer a within-subject design.
+**Risk.** Agent benchmarks are noisy. Use the same model, temperature and task;
+report variance; prefer a within-subject design.
 
 ---
 
 ## 5. Sequencing
 
-Ship in this order. Each phase is usable on its own, and phase 1 is the gate:
-if automatic session boundaries do not work, nothing later matters.
+Ship in this order. Each phase is usable on its own; phase 1 is the gate.
 
 | Phase | Ships | Why now | Effort |
 | --- | --- | --- | --- |
-| **0. Measure** | Entry `meta` stamping, `folio stats`, `folio doctor`, baseline run | Know the starting point before changing behavior | S |
-| **1. Close the loop** | `folio session start/end`, `folio hook *`, draft-first `stop`, Claude plugin hooks | Removes the "remember to use it" dependency; makes the dataset grow by default | M |
-| **2. Reach** | `folio init`, `folio mcp`, `AGENTS.md` + Codex, `--read-only` | Turns install from a project into a command; makes it agent-agnostic | M |
-| **3. Simplify** | `folio note` with kind inference, `resume --compact` with a budget | Fewer wrong writes; agent-friendly context | S–M |
-| **4. Trust** | Issue events, claims, optimistic concurrency, verify/review evidence, completion gate | Multi-agent safety; the audit trail the UI needs | L |
-| **5. Surface** | The UI redesign in `../ui/redesign-brief.md` | Only worth it once capture is automatic and the data is worth reading | L |
+| **0. Measure** | Entry `meta` stamping, `folio stats`, `folio doctor`, baseline | Know the start before changing behavior | S |
+| **1. Close the loop** | `session start/end`, `hook *`, draft-first `stop`, Claude plugin hooks | Removes "remember to use it" | M |
+| **2. Reach** | `init --agent`, `AGENTS.md` + Codex, `skills` | Turns install into a command; agent-agnostic | M |
+| **3. Simplify** | `note` with inference, `resume --compact` budget | Fewer wrong writes; agent-friendly context | S–M |
+| **4. Trust** | Ticket events, claims, optimistic concurrency, verify/review evidence import, completion gate | Multi-agent safety and audit trail | L |
+| **5. Surface** | Tauri 2 read-only shell; full reader pending | Only worth it once the data is worth reading | L |
 
-Do **not** start phase 5 before phase 1 has been used for two weeks. A beautiful
-UI over a stale dataset teaches the wrong lesson.
+The Tauri shell is a scaffold, not a phase 5 completion. Do **not** build the
+full reader before phase 1 has been used for two weeks. A beautiful UI over a
+stale dataset teaches the wrong lesson.
 
 ---
 
 ## 6. What not to build
 
-- **A billing business.** Not until the loop is proven. A free hosted project
-  may still be the best on-ramp; charging for it is a different company.
-- **More dashboards or charts.** The UI brief already argues this.
-- **Chat inside folio.** Agents already have the chat; folio stores its result.
-- **Embeddings/RAG.** SQLite FTS5 with a title boost and prefix matching is
-  enough, and it works for pasted errors. Revisit only when recall fails on real
-  queries.
-- **A second editor data model.** Markdown strings are the contract.
-- **Presence and typing indicators.** No server support, little value.
-- **A generic workflow engine.** The record types are already at the limit.
-- **An MCP tool per CLI command.** Keep the seven core tools.
+- **A hosted service or billing business.** The backend is local; do not add an
+  account or default URL until the local loop is proven.
+- **PocketBase, an HTTP API, members, permissions or share links.** Access is Git
+  access to Markdown.
+- **A web UI or realtime collaboration.** A reader can come later.
+- **More dashboards or charts.**
+- **Chat inside folio.**
+- **Embeddings/RAG.** Local search is enough; revisit when recall fails.
+- **A second editor data model.** Markdown is the contract.
+- **Presence and typing indicators.**
+- **A generic workflow engine.**
+- **An MCP server or an MCP tool per CLI command.** MCP is out of scope for this version; do not add a second protocol surface.
 
 ---
 
 ## 7. Decisions for the maintainer
 
 1. **Single-player first or team first?** Recommendation: single-player first
-   (hooks, init, MCP, compact resume). Team features (events, claims,
-   notifications) follow once a person uses it daily.
-2. **Is the hosted URL a product or a demo?** The CLI already defaults to
-   `https://folio.journ.app`. Decide whether that instance is the supported
-   on-ramp (with a free single project) or whether self-hosting is the only
-   path. Right now it is ambiguous, and ambiguity is a setup bug.
+   (hooks, init, compact resume). Team features follow once a person uses it
+   daily.
+2. **Is there a hosted product?** Recommendation: no. The workspace is local and
+   portable; Git is the sharing and sync layer. A hosted service is a different
+   product and a different company.
 3. **How much automation is acceptable?** Hooks that write drafts are safe.
    Hooks that call a model at every stop cost money and can be wrong. Default to
    deterministic drafts; make summaries opt-in.
 4. **Is the review tool in scope for the first release?** It is the strongest
-   evidence story, but it is a second binary and a second install. Recommendation:
-   publish into folio as links first, full integration later.
-5. **Does the agent get a distinct identity?** A scoped agent token or a
-   `source: agent` field changes the audit story. It also changes auth. Recommend
-   provenance metadata now, scoped tokens in phase 4.
+   evidence story but a second binary. Publish links/evidence first; full
+   integration later.
+5. **Does the agent get a distinct identity?** There is no auth. Record
+   provenance metadata now; scoped agent tokens are not applicable until a
+   multi-user server exists.
 
 ---
 
@@ -645,8 +599,8 @@ tokens, and ordered so truncation removes the least important lines first.
 
 ```
 ticket: oauth-callback-rejects-state · "OAuth callback rejects state on retry"
-project: acme/web/folio
-status: in_progress · high · size 3 · @ana
+project: acme-web
+status: in_progress · high · size 3
 note: "Provider retries the callback; state must survive."
 progress: 4/7 children done
 checkout: feat/oauth-state @ a1b2c3d (clean)
@@ -661,7 +615,6 @@ handoff: 2h ago (draft)
 
 ## Traps
 - dev seed has an empty state cookie
-- verify: 1 failing check in api suite
 
 ## Open children (3)
 - state store — open, high
@@ -669,8 +622,8 @@ handoff: 2h ago (draft)
 - logout clears state — in_progress
 
 ## Evidence
-- folio-verify run 7f3: 12 pass, 0 fail (4h ago)
-- review 9c1: 2 confirmed findings, needs_human
+- no verify run recorded
+- no review recorded
 
 ## Pointers
 - doc: "OAuth provider quirks" (oauth-provider-quirks)
@@ -678,53 +631,46 @@ handoff: 2h ago (draft)
 - last log: "Callback validates state" (2d ago)
 ```
 
-Truncation order when over budget: pointers → evidence → open children (keep
-the first three) → state (keep the first line). Never drop the header, the
-note, the next step or the traps list; those are the reason to call resume.
+Truncation order when over budget: pointers → evidence → open children (keep the
+first three) → state (keep the first line). Never drop the header, note, next
+step or traps list.
+
+---
 
 ## Appendix B — Hook contract
 
-- Hooks are shell commands with a 2-second budget, silent on failure, disabled
-  by `FOLIO_HOOKS=0`.
-- `session-start` reads the host payload from stdin; uses `CLAUDE_PROJECT_DIR`
-  when set, else the process working directory; resolves the ticket; prints the
+- Hooks are shell commands with a 2-second budget, silent on failure, disabled by
+  `FOLIO_HOOKS=0`.
+- `session-start` reads the host payload on stdin; uses `CLAUDE_PROJECT_DIR` when
+  set, else the process working directory; resolves the ticket; prints the
   host's additional-context JSON; exits 0 with no output when nothing resolves.
 - `pre-compact` writes a checkpoint log (`meta.source = "hook"`, kind `log`),
   never a handoff.
 - `stop` writes or updates the draft handoff keyed by session id; never blocks.
-- A hook must never print to stdout except the host's expected JSON, or it will
-  corrupt the host protocol.
-- Any hook error is logged to the folio config dir, not to the agent's context.
+- A hook must never print to stdout except the host's expected JSON.
+- Hook errors go to `.folio/`, not the agent's context.
 
-## Appendix C — MCP surface
+---
 
-Seven tools, shared with the CLI implementation: `folio_context`,
-`folio_resume`, `folio_search`, `folio_tickets_list`, `folio_ticket_get`,
-`folio_ticket_update`, `folio_note_write`.
+## Appendix C — MCP
 
-Properties of every tool:
+MCP is explicitly out of scope for this version. The CLI and the generated
+agent instruction block are the only interfaces. Revisit a protocol adapter only
+if shell access becomes a real adoption barrier.
 
-- returns compact markdown by default and a stable JSON shape with
-  `format: "json"`;
-- accepts a `budget` hint where it can truncate;
-- inherits the local token and project binding, with an explicit override;
-- refuses writes when the server says the role cannot write, with the same error
-  shape as the CLI;
-- `--read-only` removes the write tools (`folio_ticket_update`,
-  `folio_note_write`).
+---
 
 ## Appendix D — Provenance fields
 
 | Where | Field | Values |
 | --- | --- | --- |
-| Entry `meta` | `source` | `cli`, `web`, `mcp`, `hook`, `folio-verify`, `folio-review` |
+| Entry `meta` | `source` | `cli`, `hook`, `capture`, `folio-verify`, `folio-review` |
 | Entry `meta` | `agent` | `claude-code`, `codex`, `cursor`, `human`, `unknown` |
-| Entry `meta` | `session` | host session id or a local uuid |
-| Entry `meta` | `draft` | `true` when the handoff was generated, not curated |
+| Entry `meta` | `session` | host session id or local ULID |
+| Entry `meta` | `draft` | `true` when generated, not curated |
 | Entry `meta` | `run_id` | verify/review run id when applicable |
-| Issue events | `kind`, `from`, `to`, `actor`, `source`, `at` | see 4.5 |
-| Claims | `user`, `session`, `until` | see 4.6 |
+| Ticket event | `kind`, `from`, `to`, `actor`, `source`, `at` | see 4.5 |
+| Claim | `actor`, `session`, `until` | see 4.6 |
 
-Server behavior: stamp `source` from `X-Folio-Source`; keep `agent` as a
-claim and label it as such in the UI; never infer provenance from an account
-name.
+There is no server to stamp provenance. The CLI records the claim; the UI and
+`skills` label it as a claim, not verified identity.

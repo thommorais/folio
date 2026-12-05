@@ -4,7 +4,7 @@ State: Proposed design, grounded in the current Folio code and primary product d
 Next: Implement structured verification evidence and review records before automating review rounds.
 Trap: Agent agreement is an opinion about a snapshot, not proof that code is correct.
 
-Research date: 2026-11-12.
+Research date: 2026-11-12. Architecture updated 2026-12-05.
 This document is for maintainers designing two-agent review with final human authority.
 The current verification assessment is in [verify-context-audit.md](verify-context-audit.md).
 
@@ -12,7 +12,8 @@ The current verification assessment is in [verify-context-audit.md](verify-conte
 
 Keep `verify` responsible for measured checks and evidence.
 Add a review controller responsible for snapshots, findings, assessments, and decisions.
-Expose the controller through a provider-neutral CLI and, later, an MCP adapter.
+Expose the controller through the local `folio` CLI and the Tauri desktop shell.
+Do not add an MCP adapter or a hosted API for this version.
 Use skills to explain the workflow. Enforce the workflow in code.
 
 Assumption: Agent A is the implementing agent and first reviewer.
@@ -112,10 +113,14 @@ This is a proposed default to evaluate, not an established optimum.
 Permit the human to extend the review or terminate it immediately.
 Require new evidence for further debate on an unchanged claim.
 
-Human decisions need server-enforced identity.
-An agent credential must not be able to submit a decision as a human.
-If agents and the UI share an unrestricted user token, a `role: human` JSON field provides no protection.
-Introduce scoped agent credentials or an equivalent authenticated approval capability before claiming this guarantee.
+Human decisions need an identity boundary.
+This local version has no server-enforced identity: the CLI and the Tauri process
+run as the local user. A human decision is therefore a local convention, not a
+cryptographic guarantee. Do not claim that guarantee until scoped agent
+credentials or an equivalent approval capability exist.
+An agent must not be able to submit a decision through its tool surface. The
+`FOLIO_REVIEW_INNER=1` guard and the CLI-only `decide` command enforce that
+workflow rule.
 
 ## Persistent records
 
@@ -185,30 +190,33 @@ New changes invalidate final approval even if some unchanged findings retain val
 Use append-only events with a transactionally updated current view.
 Reject stale writes through an expected revision.
 Make retries idempotent and enforce project access on every mutation.
-Server validation must check evidence ownership, snapshot identity, and permitted state transitions.
-Offline reviews can remain local and synchronize idempotently when connectivity returns.
-Artifacts need explicit retention and access policies. Keep diagnostic redaction separate from the factual verdict.
+The controller validates evidence ownership, snapshot identity, and permitted
+state transitions. Reviews stay local. There is no synchronization or remote
+queue in this version.
+Artifacts need explicit retention and access rules. Keep diagnostic redaction
+separate from the factual verdict.
 
 ## Integration with the current code
 
-[Entry](../../packages/folio-core/domain/entry.go) already supports `Meta`, `ExternalRef`, and ticket/plan links.
-This can carry a versioned pilot summary and a link to a structured review.
-It does not currently define a review aggregate or enforce review transitions.
-Do not bury the final protocol in arbitrary mutable metadata.
+The Rust `Entry` aggregate already supports `Meta`, links and ticket/plan
+references. It can carry a versioned pilot summary and a review link. It does not
+define a review aggregate or enforce review transitions. Do not bury the final
+protocol in arbitrary mutable metadata.
 
-Implement the authoritative model in the existing architecture:
+Implement the authoritative model in the new architecture:
 
 | Location | Proposed addition |
 | --- | --- |
-| `packages/folio-core/domain` | Review, snapshot, finding, assessment, and decision types |
-| `packages/folio-core/domain/rules` | Evidence requirements, state transitions, snapshot freshness |
-| `packages/folio-core/ports` | Review use cases, repositories, artifact access |
-| `packages/folio-core/services` | Authorization, orchestration, revision checks, idempotency |
-| `packages/folio-core/adapters/pb` | Collections, indexes, transactional persistence, access rules |
-| `packages/folio-core/adapters/httpapi` | Validated review endpoints and bounded queries |
-| `apps/cli` | Review commands and structured JSON input |
-| `packages/folio-domain` and `packages/folio-ui` | Human review queue, evidence details, decisions |
+| `crates/folio-domain` | Review, snapshot, finding, assessment, and decision types |
+| `crates/folio-domain` | Evidence rules, state transitions, snapshot freshness |
+| `crates/folio-application` | Review use cases, repository ports, revision checks, idempotency |
+| `crates/folio-adapter-markdown` or a review adapter | Local NDJSON review records |
+| `crates/folio-cli` | Review commands and structured JSON input |
+| `apps/desktop-tauri` | Human review queue, evidence details, decisions |
 | `apps/verify` | Durable verification artifacts and snapshot references |
+
+The existing Go `apps/review` binary is the working reference. Port its state
+machine and tests instead of inventing a second protocol.
 
 The existing feedback feature models page anchors and website corrections.
 Reuse UI interaction patterns if useful, but do not force code snapshots into XPath-based anchors.
@@ -225,7 +233,8 @@ folio review evidence REVIEW --finding FINDING
 folio review status REVIEW
 ```
 
-Human acceptance belongs in an authenticated human interface or an equivalently protected command.
+Human acceptance belongs to the local human command or the Tauri UI. Do not
+expose it as an agent tool.
 Model adapters should accept the same context manifest and return the same validated assessment schema.
 Do not tie review state to a single provider's conversation format.
 

@@ -1,38 +1,51 @@
 # folio-review implementation proposal
 
 State: Proposed. Answers the research ticket "Research structured code review with two agents and human authority".
-Next: Build phase 1 (records, snapshot, controller) with the acceptance tests below, before any model stage.
-Trap: Phase 1 stores records in a local file. An agent in the same shell can write to it. Human authority is a deterrent until phase 4.
+Next: Port phase 1 (records, snapshot, controller) into the Rust workspace with the acceptance tests below, before any model stage.
+Trap: Phase 1 stores records in a local file. An agent in the same shell can write to it. Human authority is a workflow rule, not a security boundary, in this version.
 
 This document is for the maintainer who builds the review tool.
 The protocol, record contents and evaluation plan are in [review-protocol-design.md](review-protocol-design.md). This document does not repeat them.
 
+**Architecture note (2026-12-05).** The new folio backend is a Rust CLI over local
+Markdown, with a Tauri 2 desktop shell. There is no PocketBase, HTTP API, hosted
+service or MCP. The existing `apps/review` Go binary is the working reference and
+the current compatibility target; the target controller is a Rust module behind
+a review-store port. Review records stay local append-only NDJSON. No phase moves
+them to a server.
+
 ## Decision
 
-Build review as its own binary, `folio-review`, in `apps/review`, on the same pattern as `folio-verify`.
+Keep the existing Go `apps/review` implementation as the reference while the
+Rust controller is built. The target is a Rust review module in the new Cargo
+workspace, exposed by the `folio` CLI and, later, by Tauri commands. Do not add a
+server, PocketBase, HTTP API or hosted queue.
+
 Keep the authoritative records in a local append-only event file in version 1.
-Move the records to `folio-core` with scoped agent credentials in phase 4.
+A future store adapter may replace the file behind a port; it must not change the
+domain or move human authority to a remote account.
 
 Review depends on verify. Verify never depends on review.
-`folio-review` runs `folio-verify --format json` for measured evidence and never runs checks itself.
+The review controller consumes `folio-verify --format json` for measured
+evidence and never runs checks itself.
 
 The built-in `code-review` skill is not used.
 Its prompt is not versioned in this repository, so an assessment cannot record the prompt that produced it.
 
 ## Layout
 
-| `apps/verify` | `apps/review` |
+| Existing Go reference | Target Rust layout |
 | --- | --- |
-| `cmd/verify`, cobra root `folio-verify` | `cmd/review`, cobra root `folio-review` |
-| `Makefile`, `project.json`, `scripts/install.sh` | Same three files, binary `folio-review` |
-| `plugin/` embedded with `//go:embed`, `plugin install` | Same, skill `folio-review`, hooks `reminder.sh` and `guard.sh` |
-| `internal/llm` with embedded prompts and a JSON schema per call | `internal/llm` with the stage prompts below |
-| `FOLIO_VERIFY_INNER=1` | `FOLIO_REVIEW_INNER=1`. A reviewer agent cannot start a review or run `decide` |
-| `internal/folio.Log` writes a work log | Same. The work log is a projection, never read back |
-| `packages/verify-events`, socket `verify.sock`, read by `apps/desktop` | `packages/review-events`, socket `review.sock`. The desktop review screen is phase 5 |
-| `internal/runner` isolation | Reused for any reproduction command, with its own evidence record |
+| `apps/review/cmd/review` | `folio review ...` commands in `crates/folio-cli` |
+| `internal/review` state machine | `crates/folio-domain` review types plus `crates/folio-application` use cases |
+| `internal/store` NDJSON | `ReviewStore` port and a filesystem adapter |
+| `internal/snapshot` | Snapshot port; Git adapter |
+| `internal/llm` stage prompts | Provider adapter behind a review port; prompts versioned and hashed |
+| `FOLIO_REVIEW_INNER=1` | Same guard in the CLI; a reviewer agent cannot start a review or decide |
+| work log projection | Existing entry service; never read back as review truth |
+| review socket and desktop screen | Tauri commands over the local records; no socket |
 
-New packages: `internal/snapshot`, `internal/store`, `internal/review` (state machine and rules), `internal/context` (bounded retrieval).
+New modules: snapshot capture, review store, review state machine and rules, bounded context retrieval.
 
 ## Storage in version 1
 
@@ -114,7 +127,7 @@ Proposal:
 
 - `folio-review start` runs `fallow audit --base <ref>` when the snapshot has TypeScript or JavaScript changes, and stores its output as an evidence record.
 - The discover prompt reads fallow results as evidence. It does not repeat dead code, duplication or complexity findings that fallow already reports.
-- Go packages get no fallow evidence. The review status lists that gap.
+- Rust packages get no fallow evidence. The review status lists that gap.
 - `folio-verify --code-review` is not added, because verify must not depend on review. The fallow ticket keeps the question of fallow commentary in the verify report.
 
 Accepted on 2026-11-25. The fallow ticket keeps only the verify report commentary.
@@ -135,8 +148,9 @@ Phase 1 does not wait for them. It uses the current JSON report and records whic
 1. Records, store, snapshot, state machine, `start`, `submit`, `status`, `decide`, `findings`. No model calls.
 2. `discover` and `validate` for B through `claude -p`, with the plugin skill and hooks.
 3. `respond`, reconciliation rounds, budgets, `needs_human`, fallow evidence.
-4. Server records in `folio-core` with scoped agent credentials. The local file becomes an offline queue that synchronizes idempotently.
-5. `review-events` socket and the desktop review screen in `folio-ui`.
+4. Optional store adapter behind `ReviewStore`; the local file remains the
+   source of truth. No server, account or hosted queue.
+5. Tauri review screen over the same local records. No socket, no MCP.
 6. Evaluation on a labeled set of changes, as the design doc describes.
 
 ## Acceptance tests

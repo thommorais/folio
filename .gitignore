@@ -75,6 +75,9 @@ apps/desktop/tmp/
 # git worktrees
 .worktrees/
 
+.pnpm-store/
+
+# rust backend build output
 /target
 /.toolchain
 /.tmp-smoke
