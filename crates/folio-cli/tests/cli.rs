@@ -969,3 +969,45 @@ fn hook_session_start_prints_context() {
             .contains("callback-work")
     );
 }
+
+#[test]
+fn worklog_writes_a_compatible_run_log() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    run(root, &["project", "create", "Acme Web"]);
+    run(
+        root,
+        &["ticket", "create", "Callback work", "--project", "acme-web"],
+    );
+    let id = run(
+        root,
+        &[
+            "worklog",
+            "write",
+            "verify: 2 pass",
+            "--ticket",
+            "callback-work",
+        ],
+    );
+    assert_eq!(id.trim().len(), 26);
+    let logs = run(
+        root,
+        &[
+            "log",
+            "list",
+            "--project",
+            "acme-web",
+            "--ticket",
+            "callback-work",
+            "--json",
+        ],
+    );
+    let value: serde_json::Value = serde_json::from_str(&logs).unwrap();
+    assert_eq!(value.as_array().unwrap().len(), 1);
+}

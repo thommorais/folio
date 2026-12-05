@@ -149,6 +149,12 @@ Capture reads Claude Code transcripts locally. It does not send them anywhere;
 snapshot` does it explicitly. `session summarize` writes a log or handoff.
 Write content is stored as a blob; large files above 2 MB are truncated.
 
+## Verify run logs
+
+`folio-verify --ticket TICKET --folio-project PROJECT` calls `folio worklog
+write`; the verify report becomes a log entry. `folio worklog write` is available
+directly for other tools and prints the new entry id.
+
 ## Sync
 
 The workspace is plain Markdown, so Git is optional transport.

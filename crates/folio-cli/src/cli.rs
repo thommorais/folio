@@ -52,6 +52,10 @@ pub enum Command {
         #[command(subcommand)]
         command: LogCommand,
     },
+    Worklog {
+        #[command(subcommand)]
+        command: WorklogCommand,
+    },
     Handoff {
         #[command(subcommand)]
         command: HandoffCommand,
@@ -713,5 +717,18 @@ pub enum SessionCommand {
         project: String,
         session: String,
         blob: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum WorklogCommand {
+    Write {
+        body: String,
+        #[arg(long)]
+        ticket: Option<String>,
+        #[arg(long)]
+        plan: Option<String>,
+        #[arg(long)]
+        project: Option<String>,
     },
 }

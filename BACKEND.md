@@ -65,6 +65,8 @@ folio project list
 folio project show PROJECT
 folio project rename PROJECT NAME
 
+folio worklog write BODY|- [--ticket TICKET|--plan PLAN] [--project PROJECT]
+
 folio note BODY|- --project PROJECT [--ticket TICKET] [--plan PLAN]
                   [--kind auto|log|journal|doc|handoff|resolution]
                   [--title TITLE] [--tags a,b] [--outcome succeeded|failed]
@@ -212,6 +214,14 @@ Decisions keep their old IDs and numbers, so `supersedes` and `superseded_by`
 survive without remapping. Projects keep their old IDs, so parent, plan,
 dependency and resolution links survive without remapping. Project slugs that collided across the old
 client/domain hierarchy are suffixed with the domain slug.
+
+## Verify compatibility
+
+`folio worklog write` is the compatibility path used by `folio-verify --ticket`
+and `--plan`: it writes a log and prints only the new entry id on stdout. The
+project can be inferred when exactly one project contains the ticket or plan.
+The verify JSON report is not parsed; the report Markdown is stored as the log
+body.
 
 ## Ticket history
 

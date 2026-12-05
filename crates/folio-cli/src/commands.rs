@@ -30,7 +30,7 @@ use folio_domain::{
 use crate::cli::{
     CaptureCommand, Cli, Command, DecisionCommand, EntryCommand, FeedbackCommand, HandoffCommand,
     InterviewCommand, KnowledgeCommand, LogCommand, MigrateCommand, PlanCommand, ProjectCommand,
-    SessionCommand, SyncCommand, TicketCommand,
+    SessionCommand, SyncCommand, TicketCommand, WorklogCommand,
 };
 use crate::output;
 use crate::runtime;
@@ -52,6 +52,7 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
         Command::Doc { command } => entries(cli.root, EntryKind::Doc, command),
         Command::Journal { command } => entries(cli.root, EntryKind::Journal, command),
         Command::Log { command } => logs(cli.root, command),
+        Command::Worklog { command } => worklog(cli.root, command),
         Command::Handoff { command } => handoffs(cli.root, command),
         Command::Resume {
             project,
@@ -131,6 +132,64 @@ fn claims(root: Option<PathBuf>, project: String) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
     let folio = runtime::build(root);
     output::claims(&folio.claims(&project)?);
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn worklog(root: Option<PathBuf>, command: WorklogCommand) -> anyhow::Result<()> {
+    let WorklogCommand::Write {
+        body,
+        ticket,
+        plan,
+        project,
+    } = command;
+    let root = workspace_root(root)?;
+    let _lock = runtime::lock(root.clone())?;
+    let store = MarkdownStore::new(root.clone());
+    let folio = runtime::build(root);
+    if ticket.is_some() && plan.is_some() {
+        bail!("give --ticket or --plan, not both");
+    }
+    let project = match project {
+        Some(reference) => resolve_project(&store, &reference)?,
+        None => {
+            let mut matches = Vec::new();
+            for project in ProjectStore::list(&store)? {
+                let found = if let Some(ticket) = ticket.as_deref() {
+                    TicketStore::by_slug(&store, &project.id, &Slug::parse(ticket)?)?.is_some()
+                } else if let Some(plan) = plan.as_deref() {
+                    PlanStore::by_slug(&store, &project.id, &Slug::parse(plan)?)?.is_some()
+                } else {
+                    false
+                };
+                if found {
+                    matches.push(project);
+                }
+            }
+            match matches.len() {
+                1 => matches.remove(0),
+                0 => bail!("no project contains that ticket or plan; pass --project"),
+                _ => bail!("several projects contain that ticket or plan; pass --project"),
+            }
+        }
+    };
+    let entry = folio.write_entry(NewEntry {
+        project: project.slug.to_string(),
+        kind: EntryKind::Log,
+        ticket,
+        plan,
+        title: None,
+        slug: None,
+        body: read_text(&body)?,
+        tags: Vec::new(),
+        outcome: None,
+        meta: provenance_meta(),
+    })?;
+    if output::is_json() {
+        output::entry(&entry);
+    } else {
+        println!("{}", entry.id);
+    }
     Ok(())
 }
 
