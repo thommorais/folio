@@ -8,7 +8,8 @@ Status: proposal · Depends on: [agent-value-and-solutions](agent-value-and-solu
 `folio capture import`, `capture watch`, `capture status`, `session list`,
 `session show`, `session attach`, `session summarize` and `session snapshot`.
 Claude transcripts are stored as session Markdown plus NDJSON events, with a
-local gzip raw archive. Not implemented yet: blobs, automatic turn snapshots,
+local gzip raw archive. `capture watch` takes a Git snapshot after a changed
+session; turn-boundary precision is still coarse. Not implemented yet: blobs,
 hooks and Codex.
 
 ---
