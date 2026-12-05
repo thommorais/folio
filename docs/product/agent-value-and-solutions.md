@@ -238,7 +238,8 @@ workspace, teach the agent the commands, maybe install a plugin. A Codex user ha
 no documented path.
 
 **Status.** `folio init --agent claude|codex|both` is implemented and writes an
-idempotent agent block. The MCP server is still a proposal.
+idempotent agent block. `session summarize` produces a deterministic log or
+handoff. The MCP server is still a proposal.
 
 **Proposal.** One idempotent command that wires the agent environment, and a
 local stdio MCP server as the vendor-neutral interface.

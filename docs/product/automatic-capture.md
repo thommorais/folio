@@ -6,9 +6,10 @@ Status: proposal · Depends on: [agent-value-and-solutions](agent-value-and-solu
 
 **Implementation status (2026-12-04).** The Rust CLI now has
 `folio capture import`, `capture watch`, `capture status`, `session list`,
-`session show` and `session attach`. Claude transcripts are stored as session
-Markdown plus NDJSON events, with a local gzip raw archive. Not implemented yet:
-blobs, turn snapshots, hooks, Codex, and `session summarize`.
+`session show`, `session attach`, `session summarize` and `session snapshot`.
+Claude transcripts are stored as session Markdown plus NDJSON events, with a
+local gzip raw archive. Not implemented yet: blobs, automatic turn snapshots,
+hooks and Codex.
 
 ---
 
