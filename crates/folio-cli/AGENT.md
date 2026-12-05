@@ -9,6 +9,7 @@ only interface. Every data command accepts `--json` for machine-readable output.
 folio init --agent claude     # writes a CLAUDE.md block
 folio init --agent codex      # writes an AGENTS.md block
 folio init --agent both
+folio init --agent claude --hooks
 ```
 
 ## Find the workspace

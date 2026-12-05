@@ -55,7 +55,7 @@ titles and made unique within their scope.
 ## Commands
 
 ```
-folio init [--name NAME] [--path PATH] [--agent claude|codex|both]
+folio init [--name NAME] [--path PATH] [--agent claude|codex|both] [--hooks]
 folio status
 folio stats
 folio doctor
@@ -257,8 +257,9 @@ importing a changed session, and snapshots are preserved across re-imports.
 
 `capture hook` reads a Claude hook payload on stdin, imports the transcript and
 takes a snapshot; `stop` also marks the session ended. It is silent on failure
-and disabled with `FOLIO_CAPTURE=0`. Hooks are configured in the host; folio
-does not install them yet.
+and disabled with `FOLIO_CAPTURE=0`. `folio init --agent claude --hooks` merges
+`Stop` and `PreCompact` hooks into `.claude/settings.json`; existing settings
+and unrelated hooks are preserved.
 
 `capture prune` removes local raw archives older than the cutoff; it does not
 delete sessions or Git-tracked events. `stats` summarizes the workspace and

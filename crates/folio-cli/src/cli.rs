@@ -22,6 +22,8 @@ pub enum Command {
         path: Option<PathBuf>,
         #[arg(long)]
         agent: Option<String>,
+        #[arg(long)]
+        hooks: bool,
     },
     Status,
     Stats,

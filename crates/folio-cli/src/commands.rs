@@ -37,7 +37,12 @@ use crate::runtime;
 
 pub fn run(cli: Cli) -> anyhow::Result<()> {
     match cli.command {
-        Command::Init { name, path, agent } => init(cli.root, name, path, agent),
+        Command::Init {
+            name,
+            path,
+            agent,
+            hooks,
+        } => init(cli.root, name, path, agent, hooks),
         Command::Status => status(cli.root),
         Command::Stats => stats(cli.root),
         Command::Doctor => doctor(cli.root),
@@ -642,6 +647,7 @@ fn init(
     name: Option<String>,
     path: Option<PathBuf>,
     agent: Option<String>,
+    hooks: bool,
 ) -> anyhow::Result<()> {
     let root = path
         .or(root)
@@ -654,11 +660,61 @@ fn init(
     if let Some(agent) = agent.as_deref() {
         install_agent_block(&root, agent)?;
     }
+    if hooks {
+        install_claude_hooks(&root)?;
+    }
     if output::is_json() {
         output::workspace_info(&info);
     } else {
         println!("workspace {} at {}", info.name, root.display());
     }
+    Ok(())
+}
+
+fn install_claude_hooks(root: &Path) -> anyhow::Result<()> {
+    let directory = root.join(".claude");
+    fs::create_dir_all(&directory)?;
+    let path = directory.join("settings.json");
+    let mut settings: serde_json::Value = if path.exists() {
+        serde_json::from_str(&fs::read_to_string(&path)?)?
+    } else {
+        serde_json::json!({})
+    };
+    let object = settings
+        .as_object_mut()
+        .ok_or_else(|| anyhow::anyhow!(".claude/settings.json is not an object"))?;
+    let hooks = object
+        .entry("hooks")
+        .or_insert_with(|| serde_json::json!({}))
+        .as_object_mut()
+        .ok_or_else(|| anyhow::anyhow!(".claude/settings.json hooks is not an object"))?;
+    let executable = std::env::current_exe()?;
+    for (event, action) in [("Stop", "stop"), ("PreCompact", "pre-compact")] {
+        let command = format!("\"{}\" capture hook {action}", executable.display());
+        let entries = hooks
+            .entry(event)
+            .or_insert_with(|| serde_json::json!([]))
+            .as_array_mut()
+            .ok_or_else(|| anyhow::anyhow!("hooks.{event} is not an array"))?;
+        entries.retain(|entry| {
+            entry
+                .get("hooks")
+                .and_then(serde_json::Value::as_array)
+                .map(|items| {
+                    !items.iter().any(|item| {
+                        item.get("command")
+                            .and_then(serde_json::Value::as_str)
+                            .map(|value| value.contains("capture hook"))
+                            .unwrap_or(false)
+                    })
+                })
+                .unwrap_or(true)
+        });
+        entries.push(serde_json::json!({
+            "hooks": [{"type": "command", "command": command}]
+        }));
+    }
+    fs::write(&path, serde_json::to_string_pretty(&settings)?)?;
     Ok(())
 }
 

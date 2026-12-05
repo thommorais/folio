@@ -760,10 +760,13 @@ fn installs_an_agent_block() {
     let init = Command::new(env!("CARGO_BIN_EXE_folio"))
         .args(["init", "--path"])
         .arg(root)
-        .args(["--agent", "both"])
+        .args(["--agent", "both", "--hooks"])
         .output()
         .unwrap();
     assert!(init.status.success());
+    let settings = std::fs::read_to_string(root.join(".claude/settings.json")).unwrap();
+    assert!(settings.contains("capture hook stop"));
+    assert!(settings.contains("capture hook pre-compact"));
     for file in ["CLAUDE.md", "AGENTS.md"] {
         let text = std::fs::read_to_string(root.join(file)).unwrap();
         assert!(text.contains("folio:start"));
@@ -772,12 +775,14 @@ fn installs_an_agent_block() {
     let again = Command::new(env!("CARGO_BIN_EXE_folio"))
         .args(["init", "--path"])
         .arg(root)
-        .args(["--agent", "both"])
+        .args(["--agent", "both", "--hooks"])
         .output()
         .unwrap();
     assert!(again.status.success());
     let text = std::fs::read_to_string(root.join("AGENTS.md")).unwrap();
     assert_eq!(text.matches("folio:start").count(), 1);
+    let settings = std::fs::read_to_string(root.join(".claude/settings.json")).unwrap();
+    assert_eq!(settings.matches("capture hook stop").count(), 1);
 }
 
 #[test]
