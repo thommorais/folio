@@ -4,16 +4,16 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use folio_application::Resume;
 use folio_application::ports::{SyncReport, SyncStatus, WorkspaceInfo};
 use folio_domain::{
-    Decision, Entry, Feedback, Interview, InterviewEvent, Knowledge, Plan, Project, SearchHit,
-    Session, SessionEvent, Ticket, TicketEvent,
+    Claim, Decision, Entry, Feedback, Interview, InterviewEvent, Knowledge, Plan, Project,
+    SearchHit, Session, SessionEvent, Ticket, TicketEvent,
 };
 use serde::Serialize;
 
 use crate::present::{
-    CaptureStatusView, DecisionView, DoctorView, EntryView, FeedbackView, InterviewEventView,
-    InterviewView, KnowledgeView, MigrationView, PlanView, ProjectSummaryView, ProjectView,
-    ResumeView, SearchHitView, SyncReportView, SyncStatusView, TicketView, WorkspaceStatusView,
-    WorkspaceView,
+    CaptureStatusView, ClaimView, DecisionView, DoctorView, EntryView, FeedbackView,
+    InterviewEventView, InterviewView, KnowledgeView, MigrationView, PlanView, ProjectSummaryView,
+    ProjectView, ResumeView, SearchHitView, SyncReportView, SyncStatusView, TicketView,
+    WorkspaceStatusView, WorkspaceView,
 };
 
 static JSON: AtomicBool = AtomicBool::new(false);
@@ -1022,5 +1022,38 @@ pub fn ticket_events(events: &[TicketEvent]) {
             print!("  {fields}");
         }
         println!();
+    }
+}
+
+pub fn claim(claim: &Claim) {
+    if is_json() {
+        emit(&ClaimView::from(claim));
+        return;
+    }
+    println!(
+        "claimed {} by {} until {}",
+        claim.ticket_id,
+        claim.actor,
+        claim.until.to_rfc3339()
+    );
+}
+
+pub fn claims(claims: &[Claim]) {
+    if is_json() {
+        let views: Vec<ClaimView> = claims.iter().map(ClaimView::from).collect();
+        emit(&views);
+        return;
+    }
+    if claims.is_empty() {
+        println!("no live claims");
+        return;
+    }
+    for claim in claims {
+        println!(
+            "{:<26} {:<16} until {}",
+            claim.ticket_id,
+            claim.actor,
+            claim.until.format("%Y-%m-%d %H:%M")
+        );
     }
 }

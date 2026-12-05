@@ -1,3 +1,4 @@
+mod claims;
 mod decisions;
 mod entries;
 mod feedback;
@@ -19,8 +20,9 @@ use std::sync::Arc;
 use folio_domain::{Entry, Id, Knowledge, Plan, Project, Ticket};
 
 use crate::ports::{
-    Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore, InterviewStore,
-    KnowledgeStore, PlanStore, ProjectStore, TicketEventStore, TicketStore, WorkspaceStore,
+    ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore,
+    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, TicketEventStore, TicketStore,
+    WorkspaceStore,
 };
 
 pub use crate::input::{
@@ -35,6 +37,7 @@ pub struct Folio {
     projects: Arc<dyn ProjectStore>,
     tickets: Arc<dyn TicketStore>,
     ticket_events: Arc<dyn TicketEventStore>,
+    claims: Arc<dyn ClaimStore>,
     plans: Arc<dyn PlanStore>,
     entries: Arc<dyn EntryStore>,
     decisions: Arc<dyn DecisionStore>,
@@ -53,6 +56,7 @@ impl Folio {
         projects: Arc<dyn ProjectStore>,
         tickets: Arc<dyn TicketStore>,
         ticket_events: Arc<dyn TicketEventStore>,
+        claims: Arc<dyn ClaimStore>,
         plans: Arc<dyn PlanStore>,
         entries: Arc<dyn EntryStore>,
         decisions: Arc<dyn DecisionStore>,
@@ -68,6 +72,7 @@ impl Folio {
             projects,
             tickets,
             ticket_events,
+            claims,
             plans,
             entries,
             decisions,

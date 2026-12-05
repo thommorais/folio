@@ -284,7 +284,7 @@ fn priority_rank(priority: folio_domain::Priority) -> u8 {
 }
 
 impl Folio {
-    fn record_ticket_event(
+    pub(crate) fn record_ticket_event(
         &self,
         ticket: &Ticket,
         kind: TicketEventKind,

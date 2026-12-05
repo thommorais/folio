@@ -1,6 +1,6 @@
 use folio_domain::{
-    Decision, DomainResult, EntryKind, Feedback, Id, Interview, InterviewEvent, Knowledge, Plan,
-    Project, Session, SessionEvent, Slug, Ticket, TicketEvent,
+    Claim, Decision, DomainResult, EntryKind, Feedback, Id, Interview, InterviewEvent, Knowledge,
+    Plan, Project, Session, SessionEvent, Slug, Ticket, TicketEvent,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -27,6 +27,13 @@ pub trait ProjectStore: Send + Sync {
     fn get(&self, id: &Id) -> DomainResult<Project>;
     fn by_slug(&self, slug: &Slug) -> DomainResult<Option<Project>>;
     fn list(&self) -> DomainResult<Vec<Project>>;
+}
+
+pub trait ClaimStore: Send + Sync {
+    fn put(&self, claim: &Claim) -> DomainResult<()>;
+    fn get(&self, ticket: &Id) -> DomainResult<Option<Claim>>;
+    fn list(&self, project: &Id) -> DomainResult<Vec<Claim>>;
+    fn remove(&self, ticket: &Id) -> DomainResult<()>;
 }
 
 pub trait TicketEventStore: Send + Sync {

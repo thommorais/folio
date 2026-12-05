@@ -1,3 +1,4 @@
+pub mod claim;
 pub mod decision;
 pub mod entry;
 pub mod error;
@@ -14,6 +15,7 @@ pub mod slug;
 pub mod ticket;
 pub mod ticket_event;
 
+pub use claim::Claim;
 pub use decision::{Decision, DecisionContent, DecisionOption, DecisionStatus};
 pub use entry::{Entry, EntryFilter, EntryKind, HandoffOutcome};
 pub use error::{DomainError, DomainResult};

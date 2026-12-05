@@ -3,9 +3,9 @@ use std::sync::{Arc, Mutex};
 
 use chrono::{DateTime, TimeZone, Utc};
 use folio_application::ports::{
-    Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore, InterviewStore,
-    KnowledgeStore, PlanStore, ProjectStore, TicketEventStore, TicketStore, WorkspaceInfo,
-    WorkspaceStore,
+    ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore,
+    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, TicketEventStore, TicketStore,
+    WorkspaceInfo, WorkspaceStore,
 };
 use folio_application::{
     DecisionFilter, FeedbackFilter, Folio, InterviewFilter, NewAnswer, NewDecision, NewEntry,
@@ -13,8 +13,8 @@ use folio_application::{
     NewTicket, SearchQuery, TicketUpdate,
 };
 use folio_domain::{
-    Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError, DomainResult, Entry,
-    EntryKind, Feedback, FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id,
+    Claim, Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError, DomainResult,
+    Entry, EntryKind, Feedback, FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id,
     Interview, InterviewEvent, InterviewOption, InterviewStatus, InterviewTerm, Knowledge, Plan,
     PlanStatus, Priority, Project, QuestionStatus, Size, Slug, Status, Ticket, TicketEvent,
     TicketFilter,
@@ -25,6 +25,7 @@ struct Memory {
     projects: Mutex<Vec<Project>>,
     tickets: Mutex<Vec<Ticket>>,
     ticket_events: Mutex<Vec<TicketEvent>>,
+    claims: Mutex<Vec<Claim>>,
     plans: Mutex<Vec<Plan>>,
     entries: Mutex<Vec<Entry>>,
     decisions: Mutex<Vec<Decision>>,
@@ -56,6 +57,44 @@ impl WorkspaceStore for Memory {
 
     fn info(&self) -> DomainResult<WorkspaceInfo> {
         Ok(self.workspace.lock().unwrap().clone())
+    }
+}
+
+impl ClaimStore for Memory {
+    fn put(&self, claim: &Claim) -> DomainResult<()> {
+        let mut claims = self.claims.lock().unwrap();
+        claims.retain(|item| item.ticket_id != claim.ticket_id);
+        claims.push(claim.clone());
+        Ok(())
+    }
+
+    fn get(&self, ticket: &Id) -> DomainResult<Option<Claim>> {
+        Ok(self
+            .claims
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|claim| &claim.ticket_id == ticket)
+            .cloned())
+    }
+
+    fn list(&self, project: &Id) -> DomainResult<Vec<Claim>> {
+        Ok(self
+            .claims
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|claim| &claim.project_id == project)
+            .cloned()
+            .collect())
+    }
+
+    fn remove(&self, ticket: &Id) -> DomainResult<()> {
+        self.claims
+            .lock()
+            .unwrap()
+            .retain(|claim| &claim.ticket_id != ticket);
+        Ok(())
     }
 }
 
@@ -447,6 +486,7 @@ fn folio() -> Folio {
     let projects: Arc<dyn ProjectStore> = memory.clone();
     let tickets: Arc<dyn TicketStore> = memory.clone();
     let ticket_events: Arc<dyn TicketEventStore> = memory.clone();
+    let claims: Arc<dyn ClaimStore> = memory.clone();
     let plans: Arc<dyn PlanStore> = memory.clone();
     let entries: Arc<dyn EntryStore> = memory.clone();
     let decisions: Arc<dyn DecisionStore> = memory.clone();
@@ -459,6 +499,7 @@ fn folio() -> Folio {
         projects,
         tickets,
         ticket_events,
+        claims,
         plans,
         entries,
         decisions,
@@ -1124,4 +1165,60 @@ fn searches_feedback() {
         .unwrap();
     assert_eq!(hits.len(), 1);
     assert_eq!(hits[0].kind, folio_domain::SearchKind::Feedback);
+}
+
+#[test]
+fn claims_and_releases_a_ticket() {
+    let folio = folio();
+    let project = project(&folio);
+    let ticket = ticket(&folio, &project, "Claimed work");
+    let first = folio
+        .claim_ticket(
+            project.slug.as_str(),
+            ticket.slug.as_str(),
+            "ana",
+            "session-a",
+            30,
+            false,
+        )
+        .unwrap();
+    assert_eq!(first.actor, "ana");
+    let conflict = folio.claim_ticket(
+        project.slug.as_str(),
+        ticket.slug.as_str(),
+        "bo",
+        "session-b",
+        30,
+        false,
+    );
+    assert!(matches!(conflict, Err(DomainError::Conflict(_))));
+    let forced = folio
+        .claim_ticket(
+            project.slug.as_str(),
+            ticket.slug.as_str(),
+            "bo",
+            "session-b",
+            30,
+            true,
+        )
+        .unwrap();
+    assert_eq!(forced.actor, "bo");
+    assert_eq!(
+        folio
+            .claim_for_ticket(project.slug.as_str(), ticket.slug.as_str())
+            .unwrap()
+            .unwrap()
+            .actor,
+        "bo"
+    );
+    assert_eq!(folio.claims(project.slug.as_str()).unwrap().len(), 1);
+    folio
+        .release_ticket(project.slug.as_str(), ticket.slug.as_str())
+        .unwrap();
+    assert!(
+        folio
+            .claim_for_ticket(project.slug.as_str(), ticket.slug.as_str())
+            .unwrap()
+            .is_none()
+    );
 }

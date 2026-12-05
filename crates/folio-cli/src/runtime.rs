@@ -5,9 +5,9 @@ use chrono::{DateTime, Utc};
 use folio_adapter_markdown::{FileLock, MarkdownStore};
 use folio_application::Folio;
 use folio_application::ports::{
-    Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore, InterviewStore,
-    KnowledgeStore, LockGuard, PlanStore, ProjectStore, TicketEventStore, TicketStore,
-    WorkspaceLock, WorkspaceStore,
+    ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore,
+    InterviewStore, KnowledgeStore, LockGuard, PlanStore, ProjectStore, TicketEventStore,
+    TicketStore, WorkspaceLock, WorkspaceStore,
 };
 use folio_domain::Id;
 
@@ -36,6 +36,7 @@ pub fn build(root: PathBuf) -> Folio {
     let projects: Arc<dyn ProjectStore> = store.clone();
     let tickets: Arc<dyn TicketStore> = store.clone();
     let ticket_events: Arc<dyn TicketEventStore> = store.clone();
+    let claims: Arc<dyn ClaimStore> = store.clone();
     let plans: Arc<dyn PlanStore> = store.clone();
     let entries: Arc<dyn EntryStore> = store.clone();
     let decisions: Arc<dyn DecisionStore> = store.clone();
@@ -48,6 +49,7 @@ pub fn build(root: PathBuf) -> Folio {
         projects,
         tickets,
         ticket_events,
+        claims,
         plans,
         entries,
         decisions,

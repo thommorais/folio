@@ -93,6 +93,26 @@ pub enum Command {
         #[command(subcommand)]
         command: FeedbackCommand,
     },
+    Claim {
+        ticket: String,
+        #[arg(long)]
+        project: String,
+        #[arg(long, default_value_t = 30)]
+        ttl_minutes: u64,
+        #[arg(long)]
+        session: Option<String>,
+        #[arg(long)]
+        force: bool,
+    },
+    Release {
+        ticket: String,
+        #[arg(long)]
+        project: String,
+    },
+    Claims {
+        #[arg(long)]
+        project: String,
+    },
     Note {
         body: String,
         #[arg(long)]

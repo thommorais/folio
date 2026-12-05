@@ -4,14 +4,14 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use folio_application::ports::{
-    DecisionStore, EntryStore, FeedbackStore, InterviewEventStore, InterviewStore, KnowledgeStore,
-    PlanStore, ProjectStore, SessionBlobStore, SessionEventStore, SessionStore, TicketEventStore,
-    TicketStore, WorkspaceInfo, WorkspaceStore,
+    ClaimStore, DecisionStore, EntryStore, FeedbackStore, InterviewEventStore, InterviewStore,
+    KnowledgeStore, PlanStore, ProjectStore, SessionBlobStore, SessionEventStore, SessionStore,
+    TicketEventStore, TicketStore, WorkspaceInfo, WorkspaceStore,
 };
 use folio_domain::{
-    Decision, DomainError, DomainResult, Entry, EntryKind, Feedback, Id, Interview, InterviewEvent,
-    Knowledge, Plan, Project, Session, SessionActor, SessionEvent, SessionEventKind, Slug, Ticket,
-    TicketEvent, TicketEventKind,
+    Claim, Decision, DomainError, DomainResult, Entry, EntryKind, Feedback, Id, Interview,
+    InterviewEvent, Knowledge, Plan, Project, Session, SessionActor, SessionEvent,
+    SessionEventKind, Slug, Ticket, TicketEvent, TicketEventKind,
 };
 use serde::{Deserialize, Serialize};
 use walkdir::WalkDir;
@@ -907,4 +907,82 @@ impl TicketEventFile {
             self.meta,
         ))
     }
+}
+
+impl ClaimStore for MarkdownStore {
+    fn put(&self, claim: &Claim) -> DomainResult<()> {
+        let mut claims = read_claims(&self.root)?;
+        claims.retain(|item| item.ticket_id != claim.ticket_id);
+        claims.push(claim.clone());
+        write_claims(&self.root, &claims)
+    }
+
+    fn get(&self, ticket: &Id) -> DomainResult<Option<Claim>> {
+        Ok(read_claims(&self.root)?
+            .into_iter()
+            .find(|claim| &claim.ticket_id == ticket))
+    }
+
+    fn list(&self, project: &Id) -> DomainResult<Vec<Claim>> {
+        Ok(read_claims(&self.root)?
+            .into_iter()
+            .filter(|claim| &claim.project_id == project)
+            .collect())
+    }
+
+    fn remove(&self, ticket: &Id) -> DomainResult<()> {
+        let mut claims = read_claims(&self.root)?;
+        claims.retain(|claim| &claim.ticket_id != ticket);
+        write_claims(&self.root, &claims)
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct ClaimFile {
+    project: String,
+    ticket: String,
+    actor: String,
+    session: String,
+    until: chrono::DateTime<chrono::Utc>,
+    created_at: chrono::DateTime<chrono::Utc>,
+}
+
+impl From<&Claim> for ClaimFile {
+    fn from(claim: &Claim) -> Self {
+        Self {
+            project: claim.project_id.to_string(),
+            ticket: claim.ticket_id.to_string(),
+            actor: claim.actor.clone(),
+            session: claim.session.clone(),
+            until: claim.until,
+            created_at: claim.created_at,
+        }
+    }
+}
+
+fn read_claims(root: &Path) -> DomainResult<Vec<Claim>> {
+    let path = root.join(".folio/claims.json");
+    if !path.exists() {
+        return Ok(Vec::new());
+    }
+    let text = fs::read_to_string(path).map_err(io_error)?;
+    let rows: Vec<ClaimFile> = serde_json::from_str(&text).map_err(json_error)?;
+    rows.into_iter()
+        .map(|row| {
+            Ok(Claim {
+                project_id: Id::parse(&row.project)?,
+                ticket_id: Id::parse(&row.ticket)?,
+                actor: row.actor,
+                session: row.session,
+                until: row.until,
+                created_at: row.created_at,
+            })
+        })
+        .collect()
+}
+
+fn write_claims(root: &Path, claims: &[Claim]) -> DomainResult<()> {
+    let rows = claims.iter().map(ClaimFile::from).collect::<Vec<_>>();
+    let text = serde_json::to_string_pretty(&rows).map_err(json_error)?;
+    write_atomic(&root.join(".folio/claims.json"), &text)
 }

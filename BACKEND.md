@@ -83,6 +83,10 @@ folio ticket resolve PROJECT TICKET ANSWER [--detail TEXT|-]
 folio ticket children PROJECT TICKET [--all]
 folio ticket history PROJECT TICKET
 
+folio claim TICKET --project PROJECT [--ttl-minutes 30] [--session ID] [--force]
+folio release TICKET --project PROJECT
+folio claims --project PROJECT
+
 folio plan create TITLE --project PROJECT [--goal TEXT] [--ticket TICKET]
                    [--status draft|active|done|abandoned] [--tags a,b]
 folio plan list --project PROJECT
@@ -214,6 +218,14 @@ client/domain hierarchy are suffixed with the domain slug.
 Ticket mutations append to `tickets/<ticket-id>/events.ndjson`: create, note,
 status, update, resolve, archive and unarchive. `folio ticket history` prints the
 timeline; `--json` returns it. No pre-history is invented for migrated tickets.
+
+## Claims
+
+`folio claim` stores an advisory lease in `.folio/claims.json`; it is local and
+ignored by Git. A second live claim is refused unless `--force`. `folio claims`
+lists live claims and `folio release` removes one. Claim and release are also
+recorded in ticket history. Cross-machine claims are advisory; Git is not a
+lease service.
 
 ## Capture
 

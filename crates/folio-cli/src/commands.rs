@@ -65,6 +65,15 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
         Command::Decision { command } => decision(cli.root, command),
         Command::Interview { command } => interview(cli.root, command),
         Command::Feedback { command } => feedback(cli.root, command),
+        Command::Claim {
+            ticket,
+            project,
+            ttl_minutes,
+            session,
+            force,
+        } => claim(cli.root, project, ticket, ttl_minutes, session, force),
+        Command::Release { ticket, project } => release(cli.root, project, ticket),
+        Command::Claims { project } => claims(cli.root, project),
         Command::Note {
             body,
             project,
@@ -80,6 +89,44 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
         Command::Capture { command } => capture(cli.root, command),
         Command::Session { command } => sessions(cli.root, command),
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn claim(
+    root: Option<PathBuf>,
+    project: String,
+    ticket: String,
+    ttl_minutes: u64,
+    session: Option<String>,
+    force: bool,
+) -> anyhow::Result<()> {
+    let root = workspace_root(root)?;
+    let _lock = runtime::lock(root.clone())?;
+    let folio = runtime::build(root);
+    let actor = env::var("USER").unwrap_or_else(|_| "local".to_string());
+    let session = session
+        .or_else(|| env::var("FOLIO_SESSION").ok())
+        .or_else(|| env::var("CLAUDE_SESSION_ID").ok())
+        .unwrap_or_else(|| "-".to_string());
+    let claim = folio.claim_ticket(&project, &ticket, &actor, &session, ttl_minutes, force)?;
+    output::claim(&claim);
+    Ok(())
+}
+
+fn release(root: Option<PathBuf>, project: String, ticket: String) -> anyhow::Result<()> {
+    let root = workspace_root(root)?;
+    let _lock = runtime::lock(root.clone())?;
+    let folio = runtime::build(root);
+    folio.release_ticket(&project, &ticket)?;
+    println!("released {ticket}");
+    Ok(())
+}
+
+fn claims(root: Option<PathBuf>, project: String) -> anyhow::Result<()> {
+    let root = workspace_root(root)?;
+    let folio = runtime::build(root);
+    output::claims(&folio.claims(&project)?);
+    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]

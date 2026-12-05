@@ -4,10 +4,10 @@ use chrono::{DateTime, Utc};
 use folio_application::Resume;
 use folio_application::ports::{SyncReport, SyncStatus, WorkspaceInfo};
 use folio_domain::{
-    Decision, DecisionOption, Entry, Feedback, FeedbackAnchor, FeedbackCorrection, FeedbackMessage,
-    Interview, InterviewAction, InterviewAnswer, InterviewEvent, InterviewMessage, InterviewOption,
-    InterviewQuestion, InterviewRecommendation, InterviewTerm, Knowledge, Plan, Project, SearchHit,
-    Session, SessionEvent, Ticket, TicketEvent,
+    Claim, Decision, DecisionOption, Entry, Feedback, FeedbackAnchor, FeedbackCorrection,
+    FeedbackMessage, Interview, InterviewAction, InterviewAnswer, InterviewEvent, InterviewMessage,
+    InterviewOption, InterviewQuestion, InterviewRecommendation, InterviewTerm, Knowledge, Plan,
+    Project, SearchHit, Session, SessionEvent, Ticket, TicketEvent,
 };
 use serde::Serialize;
 
@@ -919,6 +919,29 @@ impl From<&TicketEvent> for TicketEventView {
             agent: event.agent.clone(),
             at: event.at,
             meta: event.meta.clone(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct ClaimView {
+    pub project_id: String,
+    pub ticket_id: String,
+    pub actor: String,
+    pub session: String,
+    pub until: DateTime<Utc>,
+    pub created_at: DateTime<Utc>,
+}
+
+impl From<&Claim> for ClaimView {
+    fn from(claim: &Claim) -> Self {
+        Self {
+            project_id: claim.project_id.to_string(),
+            ticket_id: claim.ticket_id.to_string(),
+            actor: claim.actor.clone(),
+            session: claim.session.clone(),
+            until: claim.until,
+            created_at: claim.created_at,
         }
     }
 }

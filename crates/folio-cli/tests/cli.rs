@@ -851,3 +851,38 @@ fn hook_stop_imports_a_transcript() {
     assert_eq!(value.as_array().unwrap().len(), 1);
     assert_eq!(value[0]["status"], "ended");
 }
+
+#[test]
+fn claims_and_releases_a_ticket() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    run(root, &["project", "create", "Acme Web"]);
+    run(
+        root,
+        &["ticket", "create", "Claimed work", "--project", "acme-web"],
+    );
+    run(
+        root,
+        &[
+            "claim",
+            "claimed-work",
+            "--project",
+            "acme-web",
+            "--session",
+            "session-a",
+        ],
+    );
+    let claims = run(root, &["claims", "--project", "acme-web", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&claims).unwrap();
+    assert_eq!(value.as_array().unwrap().len(), 1);
+    run(root, &["release", "claimed-work", "--project", "acme-web"]);
+    let claims = run(root, &["claims", "--project", "acme-web", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&claims).unwrap();
+    assert_eq!(value.as_array().unwrap().len(), 0);
+}

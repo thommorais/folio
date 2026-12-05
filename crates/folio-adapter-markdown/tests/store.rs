@@ -3,11 +3,12 @@ use std::collections::BTreeMap;
 use chrono::{DateTime, TimeZone, Utc};
 use folio_adapter_markdown::MarkdownStore;
 use folio_application::ports::{
-    DecisionStore, EntryStore, FeedbackStore, InterviewEventStore, InterviewStore, KnowledgeStore,
-    ProjectStore, SessionEventStore, SessionStore, TicketEventStore, TicketStore, WorkspaceStore,
+    ClaimStore, DecisionStore, EntryStore, FeedbackStore, InterviewEventStore, InterviewStore,
+    KnowledgeStore, ProjectStore, SessionEventStore, SessionStore, TicketEventStore, TicketStore,
+    WorkspaceStore,
 };
 use folio_domain::{
-    Decision, DecisionContent, DecisionOption, DecisionStatus, Entry, EntryKind, Feedback,
+    Claim, Decision, DecisionContent, DecisionOption, DecisionStatus, Entry, EntryKind, Feedback,
     FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id, Interview, InterviewAction,
     InterviewAnswer, InterviewEvent, InterviewOption, InterviewStatus, Knowledge, Project,
     QuestionStatus, Session, SessionActor, SessionEvent, SessionEventKind, SessionStatus, Slug,
@@ -474,4 +475,41 @@ fn roundtrips_sessions_and_events() {
     SessionEventStore::append(&store, &loaded, &events[..1]).unwrap();
     assert_eq!(SessionEventStore::list(&store, &loaded).unwrap().len(), 3);
     assert_eq!(SessionStore::list(&store, &project.id).unwrap().len(), 1);
+}
+
+#[test]
+fn roundtrips_claims() {
+    let directory = tempfile::tempdir().unwrap();
+    let store = MarkdownStore::new(directory.path());
+    store.init("test").unwrap();
+    let project = Project::create(
+        Id::new("p1"),
+        Slug::parse("acme-web").unwrap(),
+        "Acme Web",
+        "Client",
+        now(),
+    )
+    .unwrap();
+    ProjectStore::put(&store, &project).unwrap();
+    let claim = Claim::create(
+        project.id.clone(),
+        Id::new("t1"),
+        "ana",
+        "session-a",
+        now() + chrono::Duration::minutes(30),
+        now(),
+    )
+    .unwrap();
+    ClaimStore::put(&store, &claim).unwrap();
+    assert_eq!(
+        ClaimStore::get(&store, &Id::new("t1"))
+            .unwrap()
+            .unwrap()
+            .actor,
+        "ana"
+    );
+    assert_eq!(ClaimStore::list(&store, &project.id).unwrap().len(), 1);
+    assert!(directory.path().join(".folio/claims.json").exists());
+    ClaimStore::remove(&store, &Id::new("t1")).unwrap();
+    assert!(ClaimStore::get(&store, &Id::new("t1")).unwrap().is_none());
 }
