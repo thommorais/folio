@@ -681,6 +681,23 @@ impl SessionBlobStore for MarkdownStore {
         }
         fs::write(&path, bytes).map_err(io_error)
     }
+
+    fn get_blob(&self, session: &Session, blob_id: &str) -> DomainResult<Vec<u8>> {
+        let project = self.project_dir_by_id(&session.project_id)?;
+        let name = blob_id.strip_prefix("sha256:").unwrap_or(blob_id);
+        let path = project
+            .join("sessions")
+            .join(session_key(session))
+            .join("blobs")
+            .join(name);
+        fs::read(&path).map_err(|error| {
+            if error.kind() == std::io::ErrorKind::NotFound {
+                DomainError::NotFound(format!("blob {blob_id}"))
+            } else {
+                io_error(error)
+            }
+        })
+    }
 }
 
 impl SessionEventStore for MarkdownStore {

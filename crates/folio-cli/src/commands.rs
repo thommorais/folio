@@ -1373,7 +1373,7 @@ fn capture_watch(
                             "claude-code",
                             &reference.source_session_id,
                         ) {
-                            let _ = git_snapshot(&store, &mut session);
+                            let _ = git_snapshot_turn(&store, &mut session);
                         }
                         seen.insert(reference.path.clone(), *signature);
                     }
@@ -1690,6 +1690,16 @@ fn sessions(root: Option<PathBuf>, command: SessionCommand) -> anyhow::Result<()
             };
             output::entry(&entry);
         }
+        SessionCommand::Blob {
+            project,
+            session,
+            blob,
+        } => {
+            let project = resolve_project(&store, &project)?;
+            let session = find_session(&store, &project, &session)?;
+            let bytes = SessionBlobStore::get_blob(&store, &session, &blob)?;
+            std::io::stdout().write_all(&bytes)?;
+        }
         SessionCommand::Snapshot { project, session } => {
             let project = resolve_project(&store, &project)?;
             let mut session = find_session(&store, &project, &session)?;
@@ -1722,11 +1732,17 @@ fn git_snapshot(
         .collect::<Vec<_>>();
     let events = SessionEventStore::list(store, session)?;
     let seq = events.last().map(|event| event.seq).unwrap_or(0) + 1;
+    let turn_seq = events
+        .iter()
+        .rev()
+        .find(|event| event.kind == folio_domain::SessionEventKind::TurnEnd)
+        .map(|event| event.seq);
     let now = chrono::Utc::now();
     let payload = serde_json::json!({
         "base_commit": base,
         "dirty": !files.is_empty(),
         "files": files,
+        "turn_seq": turn_seq,
     });
     let event = folio_domain::SessionEvent::create(
         seq,
@@ -1745,6 +1761,32 @@ fn git_snapshot(
     session.set_event_count(events.len() + 1, now);
     SessionStore::put(store, session)?;
     Ok(Some(event))
+}
+
+fn git_snapshot_turn(
+    store: &MarkdownStore,
+    session: &mut Session,
+) -> anyhow::Result<Option<folio_domain::SessionEvent>> {
+    let events = SessionEventStore::list(store, session)?;
+    let Some(turn) = events
+        .iter()
+        .rev()
+        .find(|event| event.kind == folio_domain::SessionEventKind::TurnEnd)
+    else {
+        return Ok(None);
+    };
+    if let Some(last) = events
+        .iter()
+        .rev()
+        .find(|event| event.kind == folio_domain::SessionEventKind::Snapshot)
+        && serde_json::from_str::<serde_json::Value>(&last.payload)
+            .ok()
+            .and_then(|payload| payload.get("turn_seq").and_then(serde_json::Value::as_u64))
+            == Some(turn.seq as u64)
+    {
+        return Ok(None);
+    }
+    git_snapshot(store, session)
 }
 
 fn session_summary(

@@ -253,7 +253,9 @@ session commands support `--json`.
 `session summarize` writes a deterministic log or handoff from the session and
 updates the same entry on a second run. `session snapshot` records the current
 Git HEAD/status as a snapshot event. `capture watch` takes a Git snapshot after
-importing a changed session, and snapshots are preserved across re-imports.
+importing a changed session, tied to the last `turn.end` and skipped when that
+turn already has one. Snapshots are preserved across re-imports. `session blob`
+prints a stored blob by hash.
 
 `capture hook` reads a Claude hook payload on stdin. `session-start` prints
 compact ticket context; `pre-compact` and `stop` import the transcript and take

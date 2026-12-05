@@ -89,6 +89,7 @@ pub trait SessionStore: Send + Sync {
 
 pub trait SessionBlobStore: Send + Sync {
     fn put_blob(&self, session: &Session, blob_id: &str, bytes: &[u8]) -> DomainResult<()>;
+    fn get_blob(&self, session: &Session, blob_id: &str) -> DomainResult<Vec<u8>>;
 }
 
 pub trait SessionEventStore: Send + Sync {

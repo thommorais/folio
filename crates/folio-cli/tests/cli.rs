@@ -628,7 +628,17 @@ fn imports_a_claude_transcript() {
     assert!(value["events"].as_array().unwrap().len() >= 3);
     assert!(root.join(".folio/capture/raw/abc.jsonl.gz").exists());
     let blobs = root.join("projects/acme-web/sessions/abc/blobs");
-    assert_eq!(std::fs::read_dir(blobs).unwrap().count(), 1);
+    let blob = std::fs::read_dir(&blobs)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .file_name()
+        .to_string_lossy()
+        .to_string();
+    assert_eq!(std::fs::read_dir(&blobs).unwrap().count(), 1);
+    let content = run(root, &["session", "blob", "acme-web", "abc", &blob]);
+    assert_eq!(content, "fn callback() {}");
 
     run(
         root,
@@ -670,6 +680,26 @@ fn imports_a_claude_transcript() {
         value["events"].as_array().unwrap().last().unwrap()["kind"],
         "snapshot"
     );
+    run(
+        root,
+        &[
+            "capture",
+            "watch",
+            transcript.to_str().unwrap(),
+            "--project",
+            "acme-web",
+            "--once",
+        ],
+    );
+    let watched_show = run(root, &["session", "show", "acme-web", "abc", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&watched_show).unwrap();
+    let snapshots = value["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|event| event["kind"] == "snapshot")
+        .count();
+    assert_eq!(snapshots, 1);
 
     let summarized = run(root, &["session", "summarize", "acme-web", "abc", "--json"]);
     let value: serde_json::Value = serde_json::from_str(&summarized).unwrap();

@@ -140,6 +140,7 @@ folio session show PROJECT SESSION
 folio session attach PROJECT SESSION TICKET
 folio session summarize PROJECT SESSION
 folio session snapshot PROJECT SESSION
+folio session blob PROJECT SESSION BLOB
 ```
 
 Capture reads Claude Code transcripts locally. It does not send them anywhere;

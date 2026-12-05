@@ -709,4 +709,9 @@ pub enum SessionCommand {
         project: String,
         session: String,
     },
+    Blob {
+        project: String,
+        session: String,
+        blob: String,
+    },
 }
