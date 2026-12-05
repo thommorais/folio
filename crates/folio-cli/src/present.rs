@@ -858,3 +858,36 @@ pub struct CaptureStatusView {
     pub raw_files: usize,
     pub raw_bytes: u64,
 }
+
+#[derive(Serialize)]
+pub struct StatsView {
+    pub projects: usize,
+    pub tickets: usize,
+    pub sessions: usize,
+    pub events: usize,
+    pub logs: usize,
+    pub handoffs: usize,
+    pub docs: usize,
+    pub journals: usize,
+    pub decisions: usize,
+    pub interviews: usize,
+    pub feedback: usize,
+    pub knowledge: usize,
+}
+
+#[derive(Serialize)]
+pub struct DoctorView {
+    pub workspace: String,
+    pub root: String,
+    pub projects: usize,
+    pub git_repo: bool,
+    pub git_branch: Option<String>,
+    pub git_dirty: bool,
+    pub git_ahead: usize,
+    pub git_behind: usize,
+    pub claude_block: bool,
+    pub codex_block: bool,
+    pub sessions: usize,
+    pub raw_files: usize,
+    pub raw_bytes: u64,
+}

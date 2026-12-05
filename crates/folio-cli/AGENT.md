@@ -125,7 +125,10 @@ Use `--kind decision` (or `interview`, `feedback`, `ticket`, `doc`, etc.) to nar
 ```
 folio capture import --project PROJECT
 folio capture watch --project PROJECT
+folio capture prune --before-days 90 --dry-run
 folio capture status
+folio stats
+folio doctor
 folio session list --project PROJECT
 folio session show PROJECT SESSION
 folio session attach PROJECT SESSION TICKET

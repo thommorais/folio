@@ -55,6 +55,8 @@ titles and made unique within their scope.
 ```
 folio init [--name NAME] [--path PATH] [--agent claude|codex|both]
 folio status
+folio stats
+folio doctor
 
 folio project create NAME [--description TEXT]
 folio project list
@@ -231,6 +233,10 @@ session commands support `--json`.
 updates the same entry on a second run. `session snapshot` records the current
 Git HEAD/status as a snapshot event. `capture watch` takes a Git snapshot after
 importing a changed session, and snapshots are preserved across re-imports.
+
+`capture prune` removes local raw archives older than the cutoff; it does not
+delete sessions or Git-tracked events. `stats` summarizes the workspace and
+`doctor` checks workspace, Git, agent blocks and capture health.
 
 Blobs are not implemented yet; file content is capped inline. Sharing, a web
 reader and realtime are out of scope.

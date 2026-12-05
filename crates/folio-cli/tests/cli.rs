@@ -601,6 +601,13 @@ fn imports_a_claude_transcript() {
     assert_eq!(value[0]["title"], "Callback work");
     assert!(!value[0]["ticket_id"].as_str().unwrap().is_empty());
 
+    let stats = run(root, &["stats", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&stats).unwrap();
+    assert_eq!(value["sessions"], 1);
+    let doctor = run(root, &["doctor", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&doctor).unwrap();
+    assert_eq!(value["sessions"], 1);
+
     let show = run(root, &["session", "show", "acme-web", "abc", "--json"]);
     let value: serde_json::Value = serde_json::from_str(&show).unwrap();
     assert!(value["events"].as_array().unwrap().len() >= 3);

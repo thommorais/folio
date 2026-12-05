@@ -12,8 +12,8 @@ use folio_adapter_git::GitSync;
 use folio_adapter_markdown::MarkdownStore;
 use folio_adapter_pocketbase::PocketBaseReader;
 use folio_application::ports::{
-    EntryStore, KnowledgeStore, PlanStore, ProjectStore, SessionEventStore, SessionStore, SyncPort,
-    TicketStore, WorkspaceStore,
+    DecisionStore, EntryStore, FeedbackStore, InterviewStore, KnowledgeStore, PlanStore,
+    ProjectStore, SessionEventStore, SessionStore, SyncPort, TicketStore, WorkspaceStore,
 };
 use folio_application::{
     DecisionFilter, FeedbackFilter, InterviewFilter, NewAnswer, NewDecision, NewEntry, NewFeedback,
@@ -38,6 +38,8 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
     match cli.command {
         Command::Init { name, path, agent } => init(cli.root, name, path, agent),
         Command::Status => status(cli.root),
+        Command::Stats => stats(cli.root),
+        Command::Doctor => doctor(cli.root),
         Command::Project { command } => project(cli.root, command),
         Command::Ticket { command } => ticket(cli.root, command),
         Command::Plan { command } => plan(cli.root, command),
@@ -1175,6 +1177,10 @@ fn capture(root: Option<PathBuf>, command: CaptureCommand) -> anyhow::Result<()>
             once,
             with_thinking,
         } => capture_watch(root, path, project, interval, once, with_thinking),
+        CaptureCommand::Prune {
+            before_days,
+            dry_run,
+        } => capture_prune(root, before_days, dry_run),
         CaptureCommand::Status => capture_status(root),
     }
 }
@@ -1817,4 +1823,129 @@ fn sanitize_component(value: &str) -> String {
     } else {
         sanitized
     }
+}
+
+fn stats(root: Option<PathBuf>) -> anyhow::Result<()> {
+    let root = workspace_root(root)?;
+    let store = MarkdownStore::new(root);
+    let projects = ProjectStore::list(&store)?;
+    let mut view = crate::present::StatsView {
+        projects: projects.len(),
+        tickets: 0,
+        sessions: 0,
+        events: 0,
+        logs: 0,
+        handoffs: 0,
+        docs: 0,
+        journals: 0,
+        decisions: 0,
+        interviews: 0,
+        feedback: 0,
+        knowledge: KnowledgeStore::list(&store)?.len(),
+    };
+    for project in &projects {
+        view.tickets += TicketStore::list(&store, &project.id)?.len();
+        for session in SessionStore::list(&store, &project.id)? {
+            view.sessions += 1;
+            view.events += session.event_count as usize;
+        }
+        for entry in EntryStore::list(&store, &project.id)? {
+            match entry.kind {
+                EntryKind::Log => view.logs += 1,
+                EntryKind::Handoff => view.handoffs += 1,
+                EntryKind::Doc => view.docs += 1,
+                EntryKind::Journal => view.journals += 1,
+                EntryKind::Resolution => {}
+            }
+        }
+        view.decisions += DecisionStore::list(&store, &project.id)?.len();
+        view.interviews += InterviewStore::list(&store, &project.id)?.len();
+        view.feedback += FeedbackStore::list(&store, &project.id)?.len();
+    }
+    output::stats(&view);
+    Ok(())
+}
+
+fn doctor(root: Option<PathBuf>) -> anyhow::Result<()> {
+    let root = workspace_root(root)?;
+    let store = MarkdownStore::new(root.clone());
+    let info = WorkspaceStore::info(&store)?;
+    let projects = ProjectStore::list(&store)?;
+    let mut sessions = 0usize;
+    for project in &projects {
+        sessions += SessionStore::list(&store, &project.id)?.len();
+    }
+    let (raw_files, raw_bytes) = raw_archive_stats(&root)?;
+    let sync = GitSync::new(root.clone()).status()?;
+    output::doctor(&crate::present::DoctorView {
+        workspace: info.name,
+        root: root.display().to_string(),
+        projects: projects.len(),
+        git_repo: sync.is_repo,
+        git_branch: sync.branch,
+        git_dirty: sync.dirty,
+        git_ahead: sync.ahead,
+        git_behind: sync.behind,
+        claude_block: root.join("CLAUDE.md").exists(),
+        codex_block: root.join("AGENTS.md").exists(),
+        sessions,
+        raw_files,
+        raw_bytes,
+    });
+    Ok(())
+}
+
+fn capture_prune(root: Option<PathBuf>, before_days: u64, dry_run: bool) -> anyhow::Result<()> {
+    let root = workspace_root(root)?;
+    let _lock = runtime::lock(root.clone())?;
+    let directory = root.join(".folio/capture/raw");
+    if !directory.exists() {
+        println!("no raw capture archive");
+        return Ok(());
+    }
+    let cutoff = std::time::SystemTime::now()
+        .checked_sub(std::time::Duration::from_secs(
+            before_days.saturating_mul(86_400),
+        ))
+        .unwrap_or(std::time::UNIX_EPOCH);
+    let mut files = 0usize;
+    let mut bytes = 0u64;
+    for entry in fs::read_dir(&directory)? {
+        let entry = entry?;
+        if !entry.file_type()?.is_file() {
+            continue;
+        }
+        let metadata = entry.metadata()?;
+        if metadata.modified()? >= cutoff {
+            continue;
+        }
+        files += 1;
+        bytes += metadata.len();
+        if !dry_run {
+            fs::remove_file(entry.path())?;
+        }
+    }
+    if dry_run {
+        println!("would prune {files} raw files ({bytes} bytes)");
+    } else {
+        println!("pruned {files} raw files ({bytes} bytes)");
+    }
+    Ok(())
+}
+
+fn raw_archive_stats(root: &Path) -> anyhow::Result<(usize, u64)> {
+    let directory = root.join(".folio/capture/raw");
+    if !directory.exists() {
+        return Ok((0, 0));
+    }
+    let mut files = 0usize;
+    let mut bytes = 0u64;
+    for entry in fs::read_dir(directory)? {
+        let entry = entry?;
+        if entry.file_type()?.is_file() {
+            files += 1;
+            bytes += entry.metadata()?.len();
+        }
+    }
+    Ok((files, bytes))
 }

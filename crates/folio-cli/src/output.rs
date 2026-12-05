@@ -10,9 +10,10 @@ use folio_domain::{
 use serde::Serialize;
 
 use crate::present::{
-    CaptureStatusView, DecisionView, EntryView, FeedbackView, InterviewEventView, InterviewView,
-    KnowledgeView, MigrationView, PlanView, ProjectSummaryView, ProjectView, ResumeView,
-    SearchHitView, SyncReportView, SyncStatusView, TicketView, WorkspaceStatusView, WorkspaceView,
+    CaptureStatusView, DecisionView, DoctorView, EntryView, FeedbackView, InterviewEventView,
+    InterviewView, KnowledgeView, MigrationView, PlanView, ProjectSummaryView, ProjectView,
+    ResumeView, SearchHitView, SyncReportView, SyncStatusView, TicketView, WorkspaceStatusView,
+    WorkspaceView,
 };
 
 static JSON: AtomicBool = AtomicBool::new(false);
@@ -944,4 +945,52 @@ fn truncate_chars(text: &str, max: usize) -> String {
         out.push('…');
     }
     out
+}
+
+pub fn stats(view: &crate::present::StatsView) {
+    if is_json() {
+        emit(view);
+        return;
+    }
+    println!(
+        "projects: {}  tickets: {}  sessions: {}  events: {}",
+        view.projects, view.tickets, view.sessions, view.events
+    );
+    println!(
+        "logs: {}  handoffs: {}  docs: {}  journals: {}",
+        view.logs, view.handoffs, view.docs, view.journals
+    );
+    println!(
+        "decisions: {}  interviews: {}  feedback: {}  knowledge: {}",
+        view.decisions, view.interviews, view.feedback, view.knowledge
+    );
+}
+
+pub fn doctor(view: &DoctorView) {
+    if is_json() {
+        emit(view);
+        return;
+    }
+    println!("workspace: {} at {}", view.workspace, view.root);
+    println!("projects: {}", view.projects);
+    if view.git_repo {
+        println!(
+            "git: {}  dirty: {}  ahead: {}  behind: {}",
+            view.git_branch.as_deref().unwrap_or("unborn"),
+            view.git_dirty,
+            view.git_ahead,
+            view.git_behind
+        );
+    } else {
+        println!("git: not a repository");
+    }
+    println!(
+        "agent blocks: CLAUDE.md {}  AGENTS.md {}",
+        if view.claude_block { "yes" } else { "no" },
+        if view.codex_block { "yes" } else { "no" }
+    );
+    println!(
+        "capture: {} sessions  {} raw files  {} bytes",
+        view.sessions, view.raw_files, view.raw_bytes
+    );
 }

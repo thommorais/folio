@@ -24,6 +24,8 @@ pub enum Command {
         agent: Option<String>,
     },
     Status,
+    Stats,
+    Doctor,
     Project {
         #[command(subcommand)]
         command: ProjectCommand,
@@ -639,6 +641,12 @@ pub enum CaptureCommand {
         once: bool,
         #[arg(long)]
         with_thinking: bool,
+    },
+    Prune {
+        #[arg(long, default_value_t = 90)]
+        before_days: u64,
+        #[arg(long)]
+        dry_run: bool,
     },
     Status,
 }
