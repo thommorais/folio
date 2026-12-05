@@ -482,6 +482,9 @@ link and evidence, not a full sync.
 
 ### 4.8 Prove it: instrumentation and a benchmark
 
+**Status.** `folio stats` and `folio doctor` now expose local workspace, capture
+and sync counts. The benchmark is not run yet.
+
 **Proposal.** Instrument the loop locally, then run a small honest benchmark.
 
 **Instrumentation.**
