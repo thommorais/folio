@@ -96,7 +96,7 @@ These are product-design gaps, not bugs. Each one caps adoption.
 | 2 | **Session-end friction** | Handoffs get skipped exactly when context is thinnest | `folio handoff write` requires prose; no draft-first path | The highest-value record is the one least likely to exist |
 | 3 | **Setup cost and reach** | Few finish wiring the agent | `folio init --agent` writes a CLAUDE.md/AGENTS.md block; MCP is out of scope for this version | Adoption ceiling before value is reached |
 | 4 | **Concept sprawl** | Agents pick the wrong record kind | `folio note` infers log/doc/journal and stamps provenance; the explicit commands remain | Noisy data and a confusing UI |
-| 5 | **No provenance** | "What did the agent do?" cannot be answered | `note` and the entry commands stamp `source`, `agent`, `session` and `cwd` in `Entry.meta`; no ticket events yet | The audit trail is weaker than it looks |
+| 5 | **No provenance** | "What did the agent do?" cannot be answered | `note` and the entry commands stamp `source`, `agent`, `session` and `cwd` in `Entry.meta`; ticket history is append-only | The audit trail is weaker than it looks |
 | 6 | **No evidence it works** | Adoption rests on belief | No instrumentation, no benchmark, no published numbers | No reason to switch, no way to improve |
 
 A seventh, smaller issue: **no coordination between agents**. The local
@@ -372,8 +372,12 @@ Use it immediately for:
 - review findings published as tickets;
 - a future filter: "by Claude Code", "by me".
 
+**Status.** Phase A provenance is stamped by `note` and the entry commands.
+Phase B is implemented as an append-only `tickets/<ticket-id>/events.ndjson`
+with `folio ticket history`.
+
 **Proposal, phase B — ticket events.** Add one append-only per-ticket event log,
-for example `tickets/<slug>/events.ndjson` beside the ticket file:
+for example `tickets/<ticket-id>/events.ndjson` beside the ticket file:
 
 ```json
 {
