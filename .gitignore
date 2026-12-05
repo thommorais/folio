@@ -74,3 +74,5 @@ apps/desktop/tmp/
 
 # git worktrees
 .worktrees/
+
+.pnpm-store/
