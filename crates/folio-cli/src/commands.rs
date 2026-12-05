@@ -841,6 +841,9 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
         } => {
             output::ticket_list(&folio.ticket_children(&project, &ticket, all)?);
         }
+        TicketCommand::History { project, ticket } => {
+            output::ticket_events(&folio.ticket_events(&project, &ticket)?);
+        }
     }
     Ok(())
 }

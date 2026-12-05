@@ -4,7 +4,8 @@ use std::sync::{Arc, Mutex};
 use chrono::{DateTime, TimeZone, Utc};
 use folio_application::ports::{
     Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore, InterviewStore,
-    KnowledgeStore, PlanStore, ProjectStore, TicketStore, WorkspaceInfo, WorkspaceStore,
+    KnowledgeStore, PlanStore, ProjectStore, TicketEventStore, TicketStore, WorkspaceInfo,
+    WorkspaceStore,
 };
 use folio_application::{
     DecisionFilter, FeedbackFilter, Folio, InterviewFilter, NewAnswer, NewDecision, NewEntry,
@@ -15,13 +16,15 @@ use folio_domain::{
     Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError, DomainResult, Entry,
     EntryKind, Feedback, FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id,
     Interview, InterviewEvent, InterviewOption, InterviewStatus, InterviewTerm, Knowledge, Plan,
-    PlanStatus, Priority, Project, QuestionStatus, Size, Slug, Status, Ticket, TicketFilter,
+    PlanStatus, Priority, Project, QuestionStatus, Size, Slug, Status, Ticket, TicketEvent,
+    TicketFilter,
 };
 
 #[derive(Default)]
 struct Memory {
     projects: Mutex<Vec<Project>>,
     tickets: Mutex<Vec<Ticket>>,
+    ticket_events: Mutex<Vec<TicketEvent>>,
     plans: Mutex<Vec<Plan>>,
     entries: Mutex<Vec<Entry>>,
     decisions: Mutex<Vec<Decision>>,
@@ -53,6 +56,24 @@ impl WorkspaceStore for Memory {
 
     fn info(&self) -> DomainResult<WorkspaceInfo> {
         Ok(self.workspace.lock().unwrap().clone())
+    }
+}
+
+impl TicketEventStore for Memory {
+    fn append(&self, event: &TicketEvent) -> DomainResult<()> {
+        self.ticket_events.lock().unwrap().push(event.clone());
+        Ok(())
+    }
+
+    fn list(&self, project: &Id, ticket: &Id) -> DomainResult<Vec<TicketEvent>> {
+        Ok(self
+            .ticket_events
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|event| &event.project_id == project && &event.ticket_id == ticket)
+            .cloned()
+            .collect())
     }
 }
 
@@ -425,6 +446,7 @@ fn folio() -> Folio {
     let memory = Arc::new(Memory::new());
     let projects: Arc<dyn ProjectStore> = memory.clone();
     let tickets: Arc<dyn TicketStore> = memory.clone();
+    let ticket_events: Arc<dyn TicketEventStore> = memory.clone();
     let plans: Arc<dyn PlanStore> = memory.clone();
     let entries: Arc<dyn EntryStore> = memory.clone();
     let decisions: Arc<dyn DecisionStore> = memory.clone();
@@ -436,6 +458,7 @@ fn folio() -> Folio {
     Folio::new(
         projects,
         tickets,
+        ticket_events,
         plans,
         entries,
         decisions,
@@ -513,6 +536,24 @@ fn updates_status_and_note() {
         .set_ticket_status(project.slug.as_str(), entry.slug.as_str(), Status::Done)
         .unwrap();
     assert_eq!(done.status, Status::Done);
+    let events = folio
+        .ticket_events(project.slug.as_str(), entry.slug.as_str())
+        .unwrap();
+    assert!(
+        events
+            .iter()
+            .any(|event| event.kind == folio_domain::TicketEventKind::Created)
+    );
+    assert!(
+        events
+            .iter()
+            .any(|event| event.kind == folio_domain::TicketEventKind::Note)
+    );
+    assert!(
+        events
+            .iter()
+            .any(|event| event.kind == folio_domain::TicketEventKind::Status)
+    );
 }
 
 #[test]

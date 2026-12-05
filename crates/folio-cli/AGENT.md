@@ -58,6 +58,7 @@ folio ticket update PROJECT TICKET --note "Where it stands"
 folio ticket update PROJECT TICKET --expect-updated-at 2026-12-03T12:00:00Z --note "Safe update"
 folio ticket resolve PROJECT TICKET "The answer" --detail -
 folio ticket children PROJECT TICKET
+folio ticket history PROJECT TICKET
 ```
 
 `--expect-updated-at` rejects the write if the ticket changed since that

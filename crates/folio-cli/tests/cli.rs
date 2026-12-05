@@ -49,6 +49,18 @@ fn drives_a_workspace_from_the_cli() {
         ],
     );
     assert!(ticket.contains("oauth-callback-rejects-state"));
+    let history = run(
+        root,
+        &[
+            "ticket",
+            "history",
+            "acme-web",
+            "oauth-callback-rejects-state",
+            "--json",
+        ],
+    );
+    let value: serde_json::Value = serde_json::from_str(&history).unwrap();
+    assert_eq!(value[0]["kind"], "created");
 
     let doc = run(
         root,

@@ -31,6 +31,7 @@ domain or the use cases.
 folio.toml
 projects/<project>/project.md
 projects/<project>/tickets/<slug>.md
+projects/<project>/tickets/<ticket-id>/events.ndjson
 projects/<project>/plans/<slug>.md
 projects/<project>/decisions/ADR-0007.md
 projects/<project>/interviews/<slug>.md
@@ -80,6 +81,7 @@ folio ticket update PROJECT TICKET [--title TEXT] [--body TEXT] [--status STATUS
                      [--expect-updated-at RFC3339] [--archive|--unarchive]
 folio ticket resolve PROJECT TICKET ANSWER [--detail TEXT|-]
 folio ticket children PROJECT TICKET [--all]
+folio ticket history PROJECT TICKET
 
 folio plan create TITLE --project PROJECT [--goal TEXT] [--ticket TICKET]
                    [--status draft|active|done|abandoned] [--tags a,b]
@@ -206,6 +208,12 @@ Decisions keep their old IDs and numbers, so `supersedes` and `superseded_by`
 survive without remapping. Projects keep their old IDs, so parent, plan,
 dependency and resolution links survive without remapping. Project slugs that collided across the old
 client/domain hierarchy are suffixed with the domain slug.
+
+## Ticket history
+
+Ticket mutations append to `tickets/<ticket-id>/events.ndjson`: create, note,
+status, update, resolve, archive and unarchive. `folio ticket history` prints the
+timeline; `--json` returns it. No pre-history is invented for migrated tickets.
 
 ## Capture
 

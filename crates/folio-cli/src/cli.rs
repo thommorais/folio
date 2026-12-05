@@ -236,6 +236,10 @@ pub enum TicketCommand {
         #[arg(long)]
         all: bool,
     },
+    History {
+        project: String,
+        ticket: String,
+    },
 }
 
 #[derive(Subcommand)]

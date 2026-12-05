@@ -7,7 +7,7 @@ use folio_domain::{
     Decision, DecisionOption, Entry, Feedback, FeedbackAnchor, FeedbackCorrection, FeedbackMessage,
     Interview, InterviewAction, InterviewAnswer, InterviewEvent, InterviewMessage, InterviewOption,
     InterviewQuestion, InterviewRecommendation, InterviewTerm, Knowledge, Plan, Project, SearchHit,
-    Session, SessionEvent, Ticket,
+    Session, SessionEvent, Ticket, TicketEvent,
 };
 use serde::Serialize;
 
@@ -890,4 +890,35 @@ pub struct DoctorView {
     pub sessions: usize,
     pub raw_files: usize,
     pub raw_bytes: u64,
+}
+
+#[derive(Serialize)]
+pub struct TicketEventView {
+    pub id: String,
+    pub ticket_id: String,
+    pub kind: String,
+    pub from: String,
+    pub to: String,
+    pub actor: String,
+    pub source: String,
+    pub agent: String,
+    pub at: DateTime<Utc>,
+    pub meta: BTreeMap<String, String>,
+}
+
+impl From<&TicketEvent> for TicketEventView {
+    fn from(event: &TicketEvent) -> Self {
+        Self {
+            id: event.id.to_string(),
+            ticket_id: event.ticket_id.to_string(),
+            kind: event.kind.as_str().to_string(),
+            from: event.from.clone(),
+            to: event.to.clone(),
+            actor: event.actor.clone(),
+            source: event.source.clone(),
+            agent: event.agent.clone(),
+            at: event.at,
+            meta: event.meta.clone(),
+        }
+    }
 }

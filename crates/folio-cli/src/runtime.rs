@@ -6,7 +6,8 @@ use folio_adapter_markdown::{FileLock, MarkdownStore};
 use folio_application::Folio;
 use folio_application::ports::{
     Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore, InterviewStore,
-    KnowledgeStore, LockGuard, PlanStore, ProjectStore, TicketStore, WorkspaceLock, WorkspaceStore,
+    KnowledgeStore, LockGuard, PlanStore, ProjectStore, TicketEventStore, TicketStore,
+    WorkspaceLock, WorkspaceStore,
 };
 use folio_domain::Id;
 
@@ -34,6 +35,7 @@ pub fn build(root: PathBuf) -> Folio {
     let store = Arc::new(MarkdownStore::new(root));
     let projects: Arc<dyn ProjectStore> = store.clone();
     let tickets: Arc<dyn TicketStore> = store.clone();
+    let ticket_events: Arc<dyn TicketEventStore> = store.clone();
     let plans: Arc<dyn PlanStore> = store.clone();
     let entries: Arc<dyn EntryStore> = store.clone();
     let decisions: Arc<dyn DecisionStore> = store.clone();
@@ -45,6 +47,7 @@ pub fn build(root: PathBuf) -> Folio {
     Folio::new(
         projects,
         tickets,
+        ticket_events,
         plans,
         entries,
         decisions,

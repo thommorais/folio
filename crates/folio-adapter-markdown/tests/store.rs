@@ -4,14 +4,14 @@ use chrono::{DateTime, TimeZone, Utc};
 use folio_adapter_markdown::MarkdownStore;
 use folio_application::ports::{
     DecisionStore, EntryStore, FeedbackStore, InterviewEventStore, InterviewStore, KnowledgeStore,
-    ProjectStore, SessionEventStore, SessionStore, TicketStore, WorkspaceStore,
+    ProjectStore, SessionEventStore, SessionStore, TicketEventStore, TicketStore, WorkspaceStore,
 };
 use folio_domain::{
     Decision, DecisionContent, DecisionOption, DecisionStatus, Entry, EntryKind, Feedback,
     FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id, Interview, InterviewAction,
     InterviewAnswer, InterviewEvent, InterviewOption, InterviewStatus, Knowledge, Project,
     QuestionStatus, Session, SessionActor, SessionEvent, SessionEventKind, SessionStatus, Slug,
-    Ticket, Wayfinder,
+    Ticket, TicketEvent, TicketEventKind, Wayfinder,
 };
 
 fn now() -> DateTime<Utc> {
@@ -65,6 +65,24 @@ fn roundtrips_records_to_markdown() {
     ticket.created_by = "thom@example.com".to_string();
     ticket.due_date = Some(now());
     TicketStore::put(&store, &ticket).unwrap();
+    let event = TicketEvent::create(
+        Id::new("te1"),
+        project.id.clone(),
+        ticket.id.clone(),
+        TicketEventKind::Created,
+        "",
+        ticket.slug.as_str(),
+        "tester",
+        "cli",
+        "",
+        now(),
+        BTreeMap::new(),
+    );
+    TicketEventStore::append(&store, &event).unwrap();
+    let events = TicketEventStore::list(&store, &project.id, &ticket.id).unwrap();
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].kind, TicketEventKind::Created);
+
     let loaded = TicketStore::by_slug(&store, &project.id, &ticket.slug)
         .unwrap()
         .unwrap();

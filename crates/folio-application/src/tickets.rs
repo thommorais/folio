@@ -1,6 +1,9 @@
 use std::collections::BTreeMap;
 
-use folio_domain::{DomainError, DomainResult, Entry, EntryKind, Status, Ticket, TicketFilter};
+use folio_domain::{
+    DomainError, DomainResult, Entry, EntryKind, Status, Ticket, TicketEvent, TicketEventKind,
+    TicketFilter,
+};
 
 use crate::{Folio, NewTicket, TicketUpdate};
 
@@ -33,6 +36,13 @@ impl Folio {
             now,
         )?;
         self.tickets.put(&ticket)?;
+        self.record_ticket_event(
+            &ticket,
+            TicketEventKind::Created,
+            "",
+            ticket.slug.as_str(),
+            BTreeMap::new(),
+        )?;
         Ok(ticket)
     }
 
@@ -66,6 +76,7 @@ impl Folio {
     ) -> DomainResult<Ticket> {
         let project = self.project(project_ref)?;
         let mut ticket = self.ticket(&project, reference)?;
+        let before = ticket.clone();
         if let Some(expected) = update.expected_updated_at
             && ticket.updated_at != expected
         {
@@ -111,6 +122,55 @@ impl Folio {
             ticket.set_archived(archived, now);
         }
         self.tickets.put(&ticket)?;
+        if ticket.note != before.note {
+            self.record_ticket_event(
+                &ticket,
+                TicketEventKind::Note,
+                before.note.as_str(),
+                ticket.note.as_str(),
+                BTreeMap::new(),
+            )?;
+        }
+        if ticket.archived != before.archived {
+            self.record_ticket_event(
+                &ticket,
+                if ticket.archived {
+                    TicketEventKind::Archived
+                } else {
+                    TicketEventKind::Unarchived
+                },
+                "",
+                "",
+                BTreeMap::new(),
+            )?;
+        }
+        let mut changed = Vec::new();
+        if ticket.title != before.title {
+            changed.push("title");
+        }
+        if ticket.body != before.body {
+            changed.push("body");
+        }
+        if ticket.priority != before.priority {
+            changed.push("priority");
+        }
+        if ticket.size != before.size {
+            changed.push("size");
+        }
+        if ticket.parent_id != before.parent_id {
+            changed.push("parent");
+        }
+        if ticket.plan_id != before.plan_id {
+            changed.push("plan");
+        }
+        if ticket.tags != before.tags {
+            changed.push("tags");
+        }
+        if !changed.is_empty() {
+            let mut meta = BTreeMap::new();
+            meta.insert("fields".to_string(), changed.join(","));
+            self.record_ticket_event(&ticket, TicketEventKind::Updated, "", "", meta)?;
+        }
         Ok(ticket)
     }
 
@@ -122,8 +182,16 @@ impl Folio {
     ) -> DomainResult<Ticket> {
         let project = self.project(project_ref)?;
         let mut ticket = self.ticket(&project, reference)?;
+        let before = ticket.status;
         ticket.set_status(status, self.clock.now())?;
         self.tickets.put(&ticket)?;
+        self.record_ticket_event(
+            &ticket,
+            TicketEventKind::Status,
+            before.as_str(),
+            ticket.status.as_str(),
+            BTreeMap::new(),
+        )?;
         Ok(ticket)
     }
 
@@ -142,6 +210,7 @@ impl Folio {
             ));
         }
         let now = self.clock.now();
+        let before = ticket.status;
         ticket.resolve(answer, now)?;
         if let Some(detail) = detail {
             let body = detail.trim();
@@ -163,6 +232,13 @@ impl Folio {
             }
         }
         self.tickets.put(&ticket)?;
+        self.record_ticket_event(
+            &ticket,
+            TicketEventKind::Resolved,
+            before.as_str(),
+            ticket.status.as_str(),
+            BTreeMap::new(),
+        )?;
         Ok(ticket)
     }
 
@@ -204,5 +280,43 @@ fn priority_rank(priority: folio_domain::Priority) -> u8 {
         folio_domain::Priority::High => 3,
         folio_domain::Priority::Medium => 2,
         folio_domain::Priority::Low => 1,
+    }
+}
+
+impl Folio {
+    fn record_ticket_event(
+        &self,
+        ticket: &Ticket,
+        kind: TicketEventKind,
+        from: &str,
+        to: &str,
+        meta: BTreeMap<String, String>,
+    ) -> DomainResult<()> {
+        let event = TicketEvent::create(
+            self.ids.next(),
+            ticket.project_id.clone(),
+            ticket.id.clone(),
+            kind,
+            from,
+            to,
+            "local",
+            "cli",
+            "",
+            self.clock.now(),
+            meta,
+        );
+        self.ticket_events.append(&event)
+    }
+
+    pub fn ticket_events(
+        &self,
+        project_ref: &str,
+        reference: &str,
+    ) -> DomainResult<Vec<TicketEvent>> {
+        let project = self.project(project_ref)?;
+        let ticket = self.ticket(&project, reference)?;
+        let mut events = self.ticket_events.list(&project.id, &ticket.id)?;
+        events.sort_by_key(|event| event.at);
+        Ok(events)
     }
 }

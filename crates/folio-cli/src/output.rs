@@ -5,7 +5,7 @@ use folio_application::Resume;
 use folio_application::ports::{SyncReport, SyncStatus, WorkspaceInfo};
 use folio_domain::{
     Decision, Entry, Feedback, Interview, InterviewEvent, Knowledge, Plan, Project, SearchHit,
-    Session, SessionEvent, Ticket,
+    Session, SessionEvent, Ticket, TicketEvent,
 };
 use serde::Serialize;
 
@@ -993,4 +993,34 @@ pub fn doctor(view: &DoctorView) {
         "capture: {} sessions  {} raw files  {} bytes",
         view.sessions, view.raw_files, view.raw_bytes
     );
+}
+
+pub fn ticket_events(events: &[TicketEvent]) {
+    if is_json() {
+        let views: Vec<crate::present::TicketEventView> = events
+            .iter()
+            .map(crate::present::TicketEventView::from)
+            .collect();
+        emit(&views);
+        return;
+    }
+    if events.is_empty() {
+        println!("no ticket events");
+        return;
+    }
+    for event in events {
+        print!(
+            "{}  {:<10} {}",
+            event.at.format("%Y-%m-%d %H:%M"),
+            event.kind.as_str(),
+            event.actor
+        );
+        if !event.from.is_empty() || !event.to.is_empty() {
+            print!("  {} → {}", event.from, event.to);
+        }
+        if let Some(fields) = event.meta.get("fields") {
+            print!("  {fields}");
+        }
+        println!();
+    }
 }

@@ -1,15 +1,17 @@
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use folio_application::ports::{
     DecisionStore, EntryStore, FeedbackStore, InterviewEventStore, InterviewStore, KnowledgeStore,
-    PlanStore, ProjectStore, SessionBlobStore, SessionEventStore, SessionStore, TicketStore,
-    WorkspaceInfo, WorkspaceStore,
+    PlanStore, ProjectStore, SessionBlobStore, SessionEventStore, SessionStore, TicketEventStore,
+    TicketStore, WorkspaceInfo, WorkspaceStore,
 };
 use folio_domain::{
     Decision, DomainError, DomainResult, Entry, EntryKind, Feedback, Id, Interview, InterviewEvent,
     Knowledge, Plan, Project, Session, SessionActor, SessionEvent, SessionEventKind, Slug, Ticket,
+    TicketEvent, TicketEventKind,
 };
 use serde::{Deserialize, Serialize};
 use walkdir::WalkDir;
@@ -815,4 +817,94 @@ fn sanitize_component(value: &str) -> String {
 
 fn json_error(error: serde_json::Error) -> DomainError {
     DomainError::Storage(error.to_string())
+}
+
+impl TicketEventStore for MarkdownStore {
+    fn append(&self, event: &TicketEvent) -> DomainResult<()> {
+        let project = self.project_dir_by_id(&event.project_id)?;
+        let path = project
+            .join("tickets")
+            .join(event.ticket_id.to_string())
+            .join("events.ndjson");
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).map_err(io_error)?;
+        }
+        let row = serde_json::to_string(&TicketEventFile::from(event)).map_err(json_error)?;
+        let mut file = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+            .map_err(io_error)?;
+        writeln!(file, "{row}").map_err(io_error)
+    }
+
+    fn list(&self, project: &Id, ticket: &Id) -> DomainResult<Vec<TicketEvent>> {
+        let project = self.project_dir_by_id(project)?;
+        let path = project
+            .join("tickets")
+            .join(ticket.to_string())
+            .join("events.ndjson");
+        if !path.exists() {
+            return Ok(Vec::new());
+        }
+        let text = fs::read_to_string(path).map_err(io_error)?;
+        text.lines()
+            .filter(|line| !line.trim().is_empty())
+            .map(|line| {
+                let row: TicketEventFile = serde_json::from_str(line).map_err(json_error)?;
+                row.into_event()
+            })
+            .collect()
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct TicketEventFile {
+    id: String,
+    project: String,
+    ticket: String,
+    kind: String,
+    from: String,
+    to: String,
+    actor: String,
+    source: String,
+    agent: String,
+    at: chrono::DateTime<chrono::Utc>,
+    meta: BTreeMap<String, String>,
+}
+
+impl From<&TicketEvent> for TicketEventFile {
+    fn from(event: &TicketEvent) -> Self {
+        Self {
+            id: event.id.to_string(),
+            project: event.project_id.to_string(),
+            ticket: event.ticket_id.to_string(),
+            kind: event.kind.as_str().to_string(),
+            from: event.from.clone(),
+            to: event.to.clone(),
+            actor: event.actor.clone(),
+            source: event.source.clone(),
+            agent: event.agent.clone(),
+            at: event.at,
+            meta: event.meta.clone(),
+        }
+    }
+}
+
+impl TicketEventFile {
+    fn into_event(self) -> DomainResult<TicketEvent> {
+        Ok(TicketEvent::create(
+            Id::parse(&self.id)?,
+            Id::parse(&self.project)?,
+            Id::parse(&self.ticket)?,
+            TicketEventKind::parse(&self.kind)?,
+            self.from,
+            self.to,
+            self.actor,
+            self.source,
+            self.agent,
+            self.at,
+            self.meta,
+        ))
+    }
 }

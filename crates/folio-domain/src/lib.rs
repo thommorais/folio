@@ -12,6 +12,7 @@ pub mod search;
 pub mod session;
 pub mod slug;
 pub mod ticket;
+pub mod ticket_event;
 
 pub use decision::{Decision, DecisionContent, DecisionOption, DecisionStatus};
 pub use entry::{Entry, EntryFilter, EntryKind, HandoffOutcome};
@@ -32,3 +33,4 @@ pub use search::{SearchHit, SearchKind};
 pub use session::{Session, SessionActor, SessionEvent, SessionEventKind, SessionStatus};
 pub use slug::Slug;
 pub use ticket::{Priority, Size, Status, Ticket, TicketFilter, Wayfinder};
+pub use ticket_event::{TicketEvent, TicketEventKind};

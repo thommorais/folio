@@ -20,7 +20,7 @@ use folio_domain::{Entry, Id, Knowledge, Plan, Project, Ticket};
 
 use crate::ports::{
     Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore, InterviewStore,
-    KnowledgeStore, PlanStore, ProjectStore, TicketStore, WorkspaceStore,
+    KnowledgeStore, PlanStore, ProjectStore, TicketEventStore, TicketStore, WorkspaceStore,
 };
 
 pub use crate::input::{
@@ -34,6 +34,7 @@ pub use crate::resume::Resume;
 pub struct Folio {
     projects: Arc<dyn ProjectStore>,
     tickets: Arc<dyn TicketStore>,
+    ticket_events: Arc<dyn TicketEventStore>,
     plans: Arc<dyn PlanStore>,
     entries: Arc<dyn EntryStore>,
     decisions: Arc<dyn DecisionStore>,
@@ -51,6 +52,7 @@ impl Folio {
     pub fn new(
         projects: Arc<dyn ProjectStore>,
         tickets: Arc<dyn TicketStore>,
+        ticket_events: Arc<dyn TicketEventStore>,
         plans: Arc<dyn PlanStore>,
         entries: Arc<dyn EntryStore>,
         decisions: Arc<dyn DecisionStore>,
@@ -65,6 +67,7 @@ impl Folio {
         Self {
             projects,
             tickets,
+            ticket_events,
             plans,
             entries,
             decisions,
