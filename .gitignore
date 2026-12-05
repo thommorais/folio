@@ -80,3 +80,4 @@ apps/desktop/tmp/
 /.tmp-smoke
 /.tmp-migrate
 /.tmp-capture
+apps/desktop-tauri/src-tauri/gen/

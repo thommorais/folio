@@ -7,6 +7,7 @@ members = [
   "crates/folio-adapter-git",
   "crates/folio-adapter-pocketbase",
   "crates/folio-adapter-markdown",
+  "apps/desktop-tauri/src-tauri",
   "crates/folio-cli",
 ]
 
