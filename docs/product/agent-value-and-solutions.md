@@ -465,9 +465,10 @@ make `--force` one flag away, and do not pretend Git gives strong coordination.
 
 **Proposal.** Make evidence a first-class part of the ticket.
 
-1. **Verify evidence.** `folio-verify` writes a work log; add structured `meta`
-   (`source`, `run_id`, counts), a `folio-verify latest` summary, and a ticket
-   badge.
+1. **Verify evidence.** `folio worklog write` is implemented for compatibility
+   with `folio-verify --ticket`/`--plan`; the run report becomes a log and
+   `resume` shows it. Structured `meta`, a latest-run summary and a ticket badge
+   remain.
 2. **Review findings.** `folio-review publish <review> --into folio` creates one
    child ticket per confirmed finding under the reviewed ticket or plan, with
    `meta.source = "review"`, evidence and location. The human decision is a
