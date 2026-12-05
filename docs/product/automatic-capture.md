@@ -7,12 +7,14 @@ Status: proposal · Depends on: [agent-value-and-solutions](agent-value-and-solu
 **Implementation status (2026-12-04).** The Rust CLI now has
 `folio capture import`, `capture watch`, `capture status`, `session list`,
 `session show`, `session attach`, `session summarize`, `session snapshot`,
-`capture prune`, `stats`, `doctor` and `capture hook`. Hook installation in the
-host and `session-start` context injection are still pending.
+`capture prune`, `stats`, `doctor` and `capture hook`. Write content is stored
+as content-addressed blobs, and live sessions reconcile to ended after 60
+seconds. Hook installation in the host and `session-start` context injection
+are still pending.
 Claude transcripts are stored as session Markdown plus NDJSON events, with a
 local gzip raw archive. `capture watch` takes a Git snapshot after a changed
-session; turn-boundary precision is still coarse. Not implemented yet: blobs,
-hooks and Codex.
+session; turn-boundary precision is still coarse. Not implemented yet: full hook
+installation, automatic turn-boundary snapshots and Codex.
 
 ---
 
