@@ -1177,6 +1177,7 @@ fn capture(root: Option<PathBuf>, command: CaptureCommand) -> anyhow::Result<()>
             once,
             with_thinking,
         } => capture_watch(root, path, project, interval, once, with_thinking),
+        CaptureCommand::Hook { event } => capture_hook(root, &event),
         CaptureCommand::Prune {
             before_days,
             dry_run,
@@ -1371,9 +1372,19 @@ fn import_reference(
     session.git_branch = parsed.git_branch.clone();
     session.git_base = parsed.git_base.clone();
     session.model = parsed.model.clone();
+    let live = fs::metadata(&reference.path)
+        .and_then(|metadata| metadata.modified())
+        .ok()
+        .and_then(|modified| modified.elapsed().ok())
+        .map(|elapsed| elapsed.as_secs() < 60)
+        .unwrap_or(false);
     session.started_at = parsed.started_at;
-    session.ended_at = parsed.ended_at;
-    session.status = parsed.status;
+    session.ended_at = if live { None } else { parsed.ended_at };
+    session.status = if live {
+        SessionStatus::Live
+    } else {
+        parsed.status
+    };
     session.meta = parsed.meta.clone();
     if let Some(ticket) = ticket {
         session.ticket_id = Some(ticket);
@@ -1892,6 +1903,80 @@ fn doctor(root: Option<PathBuf>) -> anyhow::Result<()> {
         raw_files,
         raw_bytes,
     });
+    Ok(())
+}
+
+fn capture_hook(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
+    if env::var("FOLIO_CAPTURE").ok().as_deref() == Some("0") {
+        return Ok(());
+    }
+    if let Err(error) = capture_hook_inner(root, event)
+        && env::var("FOLIO_DEBUG").is_ok()
+    {
+        eprintln!("folio capture hook: {error}");
+    }
+    Ok(())
+}
+
+fn capture_hook_inner(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
+    if event == "session-start" {
+        return Ok(());
+    }
+    let mut input = String::new();
+    std::io::stdin().read_to_string(&mut input)?;
+    let payload: serde_json::Value = serde_json::from_str(&input)?;
+    let transcript = payload
+        .get("transcript_path")
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| anyhow::anyhow!("hook payload has no transcript_path"))?;
+    let cwd = payload
+        .get("cwd")
+        .and_then(serde_json::Value::as_str)
+        .map(PathBuf::from);
+    let root = workspace_root(root.or(cwd))?;
+    let store = MarkdownStore::new(root.clone());
+    let projects = ProjectStore::list(&store)?;
+    if projects.is_empty() {
+        bail!("no projects");
+    }
+    let project = match env::var("FOLIO_PROJECT") {
+        Ok(reference) => {
+            let slug = Slug::parse(&reference)?;
+            ProjectStore::by_slug(&store, &slug)?
+                .ok_or_else(|| anyhow::anyhow!("project {reference} not found"))?
+        }
+        Err(_) if projects.len() == 1 => projects[0].clone(),
+        Err(_) => bail!("FOLIO_PROJECT is required with several projects"),
+    };
+    let (root, store, project, source, references) = capture_context(
+        Some(root),
+        Some(PathBuf::from(transcript)),
+        Some(project.slug.to_string()),
+    )?;
+    let _lock = runtime::lock(root.clone())?;
+    import_references(
+        &root,
+        &store,
+        &project,
+        &source,
+        ParseOptions::default(),
+        &references,
+        false,
+    )?;
+    if let Some(reference) = references.first()
+        && let Some(mut session) = SessionStore::by_source(
+            &store,
+            &project.id,
+            "claude-code",
+            &reference.source_session_id,
+        )?
+    {
+        let _ = git_snapshot(&store, &mut session);
+        if event == "stop" {
+            session.finish(SessionStatus::Ended, chrono::Utc::now());
+            SessionStore::put(&store, &session)?;
+        }
+    }
     Ok(())
 }
 

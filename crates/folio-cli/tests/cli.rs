@@ -762,3 +762,75 @@ fn installs_an_agent_block() {
     let text = std::fs::read_to_string(root.join("AGENTS.md")).unwrap();
     assert_eq!(text.matches("folio:start").count(), 1);
 }
+
+#[test]
+fn hook_stop_imports_a_transcript() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    run(root, &["project", "create", "Acme Web"]);
+    let transcript = directory.path().join("hook.jsonl");
+    let lines = [
+        serde_json::json!({
+            "type": "user",
+            "uuid": "u1",
+            "timestamp": "2026-11-30T16:00:00Z",
+            "cwd": root,
+            "gitBranch": "main",
+            "message": {"role": "user", "content": [{"type": "text", "text": "Hook work"}]}
+        }),
+        serde_json::json!({
+            "type": "assistant",
+            "uuid": "a1",
+            "parentUuid": "u1",
+            "timestamp": "2026-11-30T16:00:01Z",
+            "cwd": root,
+            "gitBranch": "main",
+            "message": {"role": "assistant", "content": [{"type": "text", "text": "Done"}]}
+        }),
+    ];
+    let text = lines
+        .iter()
+        .map(|line| line.to_string())
+        .collect::<Vec<_>>()
+        .join("\n");
+    std::fs::write(&transcript, format!("{text}\n")).unwrap();
+    let payload = serde_json::json!({
+        "transcript_path": transcript,
+        "cwd": root,
+        "hook_event_name": "Stop",
+    })
+    .to_string();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .arg("--root")
+        .arg(root)
+        .args(["capture", "hook", "stop"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(payload.as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    let list = run(
+        root,
+        &["session", "list", "--project", "acme-web", "--json"],
+    );
+    let value: serde_json::Value = serde_json::from_str(&list).unwrap();
+    assert_eq!(value.as_array().unwrap().len(), 1);
+    assert_eq!(value[0]["status"], "ended");
+}

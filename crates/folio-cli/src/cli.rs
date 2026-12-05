@@ -642,6 +642,9 @@ pub enum CaptureCommand {
         #[arg(long)]
         with_thinking: bool,
     },
+    Hook {
+        event: String,
+    },
     Prune {
         #[arg(long, default_value_t = 90)]
         before_days: u64,

@@ -234,6 +234,11 @@ updates the same entry on a second run. `session snapshot` records the current
 Git HEAD/status as a snapshot event. `capture watch` takes a Git snapshot after
 importing a changed session, and snapshots are preserved across re-imports.
 
+`capture hook` reads a Claude hook payload on stdin, imports the transcript and
+takes a snapshot; `stop` also marks the session ended. It is silent on failure
+and disabled with `FOLIO_CAPTURE=0`. Hooks are configured in the host; folio
+does not install them yet.
+
 `capture prune` removes local raw archives older than the cutoff; it does not
 delete sessions or Git-tracked events. `stats` summarizes the workspace and
 `doctor` checks workspace, Git, agent blocks and capture health.
