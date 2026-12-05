@@ -10,8 +10,9 @@ Status: proposal · Depends on: [agent-value-and-solutions](agent-value-and-solu
 `capture prune`, `stats`, `doctor` and `capture hook`. `init --hooks` installs
 SessionStart, Stop and PreCompact hooks into `.claude/settings.json`.
 SessionStart prints compact ticket context; Stop and PreCompact import and
-snapshot. Write content is stored as content-addressed blobs, and live sessions
-reconcile to ended after 60 seconds.
+snapshot. Snapshots are tied to the last turn and skipped when that turn already
+has one. Write content is stored as content-addressed blobs and can be printed
+with `session blob`; live sessions reconcile to ended after 60 seconds.
 Claude transcripts are stored as session Markdown plus NDJSON events, with a
 local gzip raw archive. `capture watch` takes a Git snapshot after a changed
 session; turn-boundary precision is still coarse. Not implemented yet: full hook

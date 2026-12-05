@@ -242,7 +242,8 @@ idempotent agent block. `session summarize` produces a deterministic log or
 handoff, `capture watch` records Git snapshots, and `capture hook stop` imports
 on the host's Stop hook. `init --hooks` installs SessionStart, Stop and
 PreCompact hooks; SessionStart prints compact ticket context. Write content is
-stored as blobs, and live sessions reconcile to ended after 60 seconds. MCP is explicitly **out of scope for this version**; the CLI
+stored as blobs, snapshots are turn-linked and idempotent, and live sessions
+reconcile to ended after 60 seconds. MCP is explicitly **out of scope for this version**; the CLI
 and the agent instruction block are the only interfaces.
 
 **Proposal.** One idempotent command that wires the agent environment.
