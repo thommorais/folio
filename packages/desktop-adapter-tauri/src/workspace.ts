@@ -8,7 +8,9 @@ const toWorkspaceError = (failure: CallFailure): WorkspaceError =>
 		? WorkspaceError.NotOpen
 		: failure === 'not-found'
 			? WorkspaceError.NotFound
-			: WorkspaceError.Unavailable
+			: failure === 'no-workspace'
+				? WorkspaceError.NoWorkspace
+				: WorkspaceError.Unavailable
 
 const createTauriWorkspace = (invoke: Invoke): WorkspacePort => ({
 	status: async () => {
@@ -17,6 +19,10 @@ const createTauriWorkspace = (invoke: Invoke): WorkspacePort => ({
 	},
 	open: async path => {
 		const result = await call<WorkspaceDto>(invoke, 'open_workspace', { path })
+		return result.success ? result : err(toWorkspaceError(result.error))
+	},
+	create: async (path, name) => {
+		const result = await call<WorkspaceDto>(invoke, 'create_workspace', { path, name })
 		return result.success ? result : err(toWorkspaceError(result.error))
 	},
 })

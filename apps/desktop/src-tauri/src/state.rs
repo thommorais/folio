@@ -77,10 +77,21 @@ pub fn workspace_path(input: &str, home: Option<&Path>) -> PathBuf {
     }
 }
 
-pub fn open(path: &str) -> Result<WorkspaceState, DomainError> {
-    let root = workspace_path(path, std::env::home_dir().as_deref())
+fn resolve(path: &str) -> Result<PathBuf, DomainError> {
+    workspace_path(path, std::env::home_dir().as_deref())
         .canonicalize()
-        .map_err(|error| DomainError::NotFound(error.to_string()))?;
+        .map_err(|error| DomainError::NotFound(error.to_string()))
+}
+
+pub fn create(path: &str, name: &str) -> Result<WorkspaceState, DomainError> {
+    let root = resolve(path)?;
+    let folio = build(root.clone());
+    folio.init_workspace(name)?;
+    Ok(WorkspaceState { root, folio })
+}
+
+pub fn open(path: &str) -> Result<WorkspaceState, DomainError> {
+    let root = resolve(path)?;
     if !root.join("folio.toml").exists() {
         return Err(DomainError::NotFound("folio.toml".to_string()));
     }
@@ -93,7 +104,7 @@ pub fn open(path: &str) -> Result<WorkspaceState, DomainError> {
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use super::workspace_path;
+    use super::{create, open, workspace_path};
 
     const HOME: &str = "/Users/someone";
 
@@ -125,5 +136,36 @@ mod tests {
     #[test]
     fn keeps_the_tilde_without_a_home_folder() {
         assert_eq!(workspace_path("~/notes", None), PathBuf::from("~/notes"));
+    }
+
+    #[test]
+    fn creates_a_workspace_in_a_folder_without_one() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().to_str().unwrap();
+
+        let workspace = create(path, "acme").unwrap();
+
+        assert!(folder.path().join("folio.toml").exists());
+        assert_eq!(workspace.folio.workspace_info().unwrap().name, "acme");
+        assert!(open(path).is_ok());
+    }
+
+    #[test]
+    fn keeps_an_existing_workspace() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().to_str().unwrap();
+        create(path, "first").unwrap();
+
+        let workspace = create(path, "second").unwrap();
+
+        assert_eq!(workspace.folio.workspace_info().unwrap().name, "first");
+    }
+
+    #[test]
+    fn refuses_a_folder_that_does_not_exist() {
+        let folder = tempfile::tempdir().unwrap();
+        let missing = folder.path().join("missing");
+
+        assert!(create(missing.to_str().unwrap(), "acme").is_err());
     }
 }

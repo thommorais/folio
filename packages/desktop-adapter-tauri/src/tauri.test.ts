@@ -99,6 +99,35 @@ describe('createTauriWorkspace', () => {
 
 		expect(result).toEqual({ success: false, error: WorkspaceError.NotOpen })
 	})
+
+	it('tells a folder without a workspace from a folder that does not exist', async () => {
+		const workspace = (message: string) =>
+			createTauriWorkspace(fakeInvoke({ open_workspace: new Error(message) })).open('/somewhere')
+
+		expect(await workspace('not found: folio.toml')).toEqual({ success: false, error: WorkspaceError.NoWorkspace })
+		expect(await workspace('not found: No such file or directory (os error 2)')).toEqual({
+			success: false,
+			error: WorkspaceError.NotFound,
+		})
+	})
+
+	it('creates a workspace in the given folder', async () => {
+		const dto = { name: 'acme', root: '/Users/someone/acme', projects: 0, tickets: 0 }
+		const invoke = vi.fn(async () => dto) as unknown as Invoke
+
+		const result = await createTauriWorkspace(invoke).create('/Users/someone/acme', 'acme')
+
+		expect(invoke).toHaveBeenCalledWith('create_workspace', { path: '/Users/someone/acme', name: 'acme' })
+		expect(result).toEqual({ success: true, data: dto })
+	})
+
+	it('reports a folder that does not exist', async () => {
+		const result = await createTauriWorkspace(
+			fakeInvoke({ create_workspace: new Error('not found: No such file or directory') }),
+		).create('/missing', 'acme')
+
+		expect(result).toEqual({ success: false, error: WorkspaceError.NotFound })
+	})
 })
 
 describe('createTauriEntries', () => {
