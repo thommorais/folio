@@ -173,7 +173,7 @@ const ContextRail = (props: ContextRailProps) => {
 					</div>
 				</Block>
 			</div>
-			<ResizeHandle edge='left' label={content.resizeRail.value} panel={panel} class='max-xl:hidden' />
+			<ResizeHandle edge='left' label={content.resizeRail.value} panel={panel} />
 		</aside>
 	)
 }
