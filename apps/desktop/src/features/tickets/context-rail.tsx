@@ -7,7 +7,10 @@ import { ticketLink, ticketPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
 import { StatusGlyph } from '_/components/records/status'
 import { Button } from '_/components/ui/button'
+import { createPanelWidth, ResizeHandle } from '_/components/ui/resizer'
 import { useFocusParam } from './focus-param'
+
+const RAIL_PANEL = { key: 'rail', min: 200, max: 420 } as const
 
 type ContextRailProps = {
 	readonly project: string
@@ -17,7 +20,6 @@ type ContextRailProps = {
 	readonly blockers: readonly Ticket[]
 	readonly blocking: readonly Ticket[]
 	readonly related: readonly Ticket[]
-	readonly class?: string
 }
 
 const Block = (props: ParentProps<{ readonly title: string }>) => (
@@ -122,54 +124,61 @@ const DecisionBlock = (props: { readonly resolution: string }) => {
 
 const ContextRail = (props: ContextRailProps) => {
 	const content = useIntlayer('tickets')
+	const panel = createPanelWidth(RAIL_PANEL)
 	const hasRelations = () => props.blockers.length + props.blocking.length + props.related.length > 0
 	const siblings = () => ticketWindow(props.siblings, props.ticket.id, SIBLING_RADIUS)
 
 	return (
-		<aside class={cn('border-line bg-canvas flex h-full w-60 shrink-0 flex-col gap-5 overflow-y-auto border-l p-4', props.class)}>
-			<Block
-				title={
-					props.parent ? content.siblingsIn({ parent: props.parent.title }).value : content.rootSiblings.value
-				}
-			>
-				<MoreLine count={siblings().hiddenBefore} />
-				<TicketLinks project={props.project} tickets={siblings().tickets} current={props.ticket.id} />
-				<MoreLine count={siblings().hiddenAfter} />
-			</Block>
-			<Block title={content.relations.value}>
-				<Show when={hasRelations()} fallback={<p class='text-muted text-xs'>{content.noRelations.value}</p>}>
-					<Show when={props.blockers.length > 0}>
-						<h3 class='text-muted pt-1 text-[11px]'>{content.dependsOn.value}</h3>
-						<TicketLinks project={props.project} tickets={props.blockers} />
+		<aside
+			class='border-line bg-canvas relative flex h-full w-60 shrink-0 flex-col border-l'
+			style={panel.style()}
+		>
+			<div class='flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4'>
+				<Block
+					title={
+						props.parent ? content.siblingsIn({ parent: props.parent.title }).value : content.rootSiblings.value
+					}
+				>
+					<MoreLine count={siblings().hiddenBefore} />
+					<TicketLinks project={props.project} tickets={siblings().tickets} current={props.ticket.id} />
+					<MoreLine count={siblings().hiddenAfter} />
+				</Block>
+				<Block title={content.relations.value}>
+					<Show when={hasRelations()} fallback={<p class='text-muted text-xs'>{content.noRelations.value}</p>}>
+						<Show when={props.blockers.length > 0}>
+							<h3 class='text-muted pt-1 text-[11px]'>{content.dependsOn.value}</h3>
+							<TicketLinks project={props.project} tickets={props.blockers} />
+						</Show>
+						<Show when={props.blocking.length > 0}>
+							<h3 class='text-muted pt-1 text-[11px]'>{content.blocks.value}</h3>
+							<TicketLinks project={props.project} tickets={props.blocking} />
+						</Show>
+						<Show when={props.related.length > 0}>
+							<h3 class='text-muted pt-1 text-[11px]'>{content.relatedTo.value}</h3>
+							<TicketLinks project={props.project} tickets={props.related} />
+						</Show>
 					</Show>
-					<Show when={props.blocking.length > 0}>
-						<h3 class='text-muted pt-1 text-[11px]'>{content.blocks.value}</h3>
-						<TicketLinks project={props.project} tickets={props.blocking} />
-					</Show>
-					<Show when={props.related.length > 0}>
-						<h3 class='text-muted pt-1 text-[11px]'>{content.relatedTo.value}</h3>
-						<TicketLinks project={props.project} tickets={props.related} />
-					</Show>
+					<Button tone='ghost' class='-ml-2.5 self-start' disabled title={content.viewSoon.value}>
+						<Icon svg={Plus} />
+						{content.addRelation.value}
+					</Button>
+				</Block>
+				<Show when={isDecisionTicket(props.ticket)}>
+					<DecisionBlock resolution={props.ticket.resolution} />
 				</Show>
-				<Button tone='ghost' class='-ml-2.5 self-start' disabled title={content.viewSoon.value}>
-					<Icon svg={Plus} />
-					{content.addRelation.value}
-				</Button>
-			</Block>
-			<Show when={isDecisionTicket(props.ticket)}>
-				<DecisionBlock resolution={props.ticket.resolution} />
-			</Show>
-			<Block title={content.copy.value}>
-				<div class='flex flex-col'>
-					<CopyRow icon={Link} label={content.link.value} value={ticketLink(props.project, props.ticket.slug)} />
-					<CopyRow icon={Hash} label={content.slug.value} value={props.ticket.slug} mono />
-					<CopyRow
-						icon={Terminal}
-						label={content.resumeCommand.value}
-						value={`folio resume ${props.project} ${props.ticket.slug}`}
-					/>
-				</div>
-			</Block>
+				<Block title={content.copy.value}>
+					<div class='flex flex-col'>
+						<CopyRow icon={Link} label={content.link.value} value={ticketLink(props.project, props.ticket.slug)} />
+						<CopyRow icon={Hash} label={content.slug.value} value={props.ticket.slug} mono />
+						<CopyRow
+							icon={Terminal}
+							label={content.resumeCommand.value}
+							value={`folio resume ${props.project} ${props.ticket.slug}`}
+						/>
+					</div>
+				</Block>
+			</div>
+			<ResizeHandle edge='left' label={content.resizeRail.value} panel={panel} />
 		</aside>
 	)
 }

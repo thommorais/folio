@@ -38,6 +38,8 @@ const ticketsContent = {
 		allTickets: t({ en: 'All tickets' }),
 		more: t({ en: 'More actions' }),
 		toggleRail: t({ en: 'Toggle context' }),
+		resizeTree: t({ en: 'Resize ticket list' }),
+		resizeRail: t({ en: 'Resize context panel' }),
 		size: t({ en: 'size' }),
 		unassigned: t({ en: 'unassigned' }),
 		noDueDate: t({ en: 'no due date' }),

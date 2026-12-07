@@ -3,6 +3,7 @@ import { TicketsError } from '@thom/desktop-core/ports/tickets'
 import { err, ok } from '@thom/safe-return'
 import { useNavigate, useParams } from '@solidjs/router'
 import { createEffect, createSignal, onSettled, Show } from 'solid-js'
+import { cn } from 'tailwind-variants'
 import { fromPromise } from 'xstate'
 import { useActor } from '_/app/actor/use-actor'
 import { useContainer } from '_/app/container'
@@ -104,20 +105,24 @@ const SelectedTicket = (props: {
 			/>
 			<Show when={state() === 'ready' ? ticket() : undefined}>
 				{current => (
-					<ContextRail
-						class={
+					<div
+						class={cn(
+							'flex h-full shrink-0',
 							railOpen()
 								? 'absolute inset-y-0 right-0 z-10 shadow-[-8px_0_24px_-12px_rgb(0_0_0/0.25)] xl:static xl:shadow-none'
-								: 'max-xl:hidden'
-						}
-						project={props.project}
-						ticket={current()}
-						parent={props.tickets.find(item => item.id === current().parentId)}
-						siblings={siblings()}
-						blockers={byIds(current().dependsOn)}
-						blocking={props.tickets.filter(item => item.dependsOn.includes(current().id))}
-						related={byIds(current().relatedTo)}
-					/>
+								: 'max-xl:hidden',
+						)}
+					>
+						<ContextRail
+							project={props.project}
+							ticket={current()}
+							parent={props.tickets.find(item => item.id === current().parentId)}
+							siblings={siblings()}
+							blockers={byIds(current().dependsOn)}
+							blocking={props.tickets.filter(item => item.dependsOn.includes(current().id))}
+							related={byIds(current().relatedTo)}
+						/>
+					</div>
 				)}
 			</Show>
 		</div>
