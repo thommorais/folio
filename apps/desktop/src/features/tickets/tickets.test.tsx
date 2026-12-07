@@ -1,0 +1,305 @@
+import { createFixtureEntries } from '@thom/adapter-desktop-fixtures/entries'
+import { createFixtureTickets, DEMO_TICKETS } from '@thom/adapter-desktop-fixtures/tickets'
+import { EntriesError, type EntriesPort } from '@thom/desktop-core/ports/entries'
+import { TicketsError, type TicketsPort } from '@thom/desktop-core/ports/tickets'
+import { err } from '@thom/safe-return'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { alert, click, linkTo, mountApp, named, press, text, useAppTests } from '_/test/render-app'
+
+useAppTests()
+
+const writeText = vi.fn(async (_value: string) => undefined)
+
+beforeEach(() => {
+	Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+})
+
+afterEach(() => {
+	writeText.mockClear()
+})
+
+const tickets = (slug = '') => `/projects/folio/tickets${slug ? `/${slug}` : ''}`
+
+const treeRows = () => [...document.querySelectorAll('[role="treeitem"]')]
+const treeTitles = () => treeRows().map(row => text(row.querySelector('a span')))
+const treeRow = (title: string) => treeRows().find(row => text(row.querySelector('a span')) === title)
+const detail = () => document.querySelector('main section[aria-label]')
+const detailTitle = () => text(detail()?.querySelector('h2'))
+const rail = () => document.querySelector('main aside')
+const relation = (label: string) => {
+	const title = [...(rail()?.querySelectorAll('h3') ?? [])].find(element => text(element) === label)
+	return title ? [...(title.nextElementSibling?.querySelectorAll('a') ?? [])].map(link => text(link)) : undefined
+}
+const tab = (label: string) =>
+	[...document.querySelectorAll<HTMLElement>('[role="tab"]')].find(element => text(element).trim().startsWith(label))
+
+const PLAN_CHILDREN = [
+	'Decide what the view shows',
+	'How dense does the graph get',
+	'Prototype the rail',
+	'Embed a graph library',
+]
+
+describe('ticket tree', () => {
+	it('lists the top-level tickets of the project and asks for a selection', async () => {
+		await mountApp(tickets())
+
+		expect(treeTitles()).toEqual(['Make the work legible', 'Search ranking ignores recency'])
+		expect(text(document.querySelector('main'))).toContain('Select a ticket to read it.')
+	})
+
+	it('expands and collapses one ticket', async () => {
+		await mountApp(tickets())
+
+		await click(named('Expand: Make the work legible'))
+		expect(treeRow('Make the work legible')?.getAttribute('aria-expanded')).toBe('true')
+		expect(treeTitles()).toContain('Plan the graph view')
+		expect(treeTitles()).not.toContain('How dense does the graph get')
+
+		await click(named('Collapse: Make the work legible'))
+		expect(treeTitles()).toEqual(['Make the work legible', 'Search ranking ignores recency'])
+	})
+
+	it('expands and collapses every ticket', async () => {
+		await mountApp(tickets())
+
+		await click(named('Expand all'))
+		expect(treeRows()).toHaveLength(15)
+		expect(treeRow('How dense does the graph get')?.getAttribute('aria-level')).toBe('3')
+
+		await click(named('Collapse all'))
+		expect(treeRows()).toHaveLength(2)
+	})
+
+	it('reveals and selects a deep-linked ticket', async () => {
+		await mountApp(tickets('how-dense-does-the-graph-get'))
+
+		expect(treeTitles().slice(0, 6)).toEqual(['Make the work legible', 'Plan the graph view', ...PLAN_CHILDREN])
+		expect(treeRow('How dense does the graph get')?.getAttribute('aria-selected')).toBe('true')
+		expect(treeRow('Plan the graph view')?.getAttribute('aria-selected')).toBe('false')
+	})
+
+	it('shows archived tickets on request', async () => {
+		const archived = DEMO_TICKETS.map(ticket =>
+			ticket.slug === 'search-ranking-ignores-recency' ? { ...ticket, archived: true } : ticket,
+		)
+		const port = createFixtureTickets(archived)
+		const list = vi.fn(port.list)
+		await mountApp(tickets(), { tickets: { ...port, list } })
+
+		expect(treeTitles()).toEqual(['Make the work legible'])
+
+		await click(named('Show archived tickets'))
+
+		expect(list).toHaveBeenLastCalledWith('folio', { includeArchived: true })
+		expect(treeTitles()).toEqual(['Make the work legible', 'Search ranking ignores recency'])
+		expect(named('Hide archived tickets')).toBeDefined()
+	})
+
+	it('says when the project has no tickets', async () => {
+		await mountApp('/projects/welligence-web/tickets')
+
+		expect(text(document.querySelector('[role="tree"]'))).toBe('No tickets in this project.')
+	})
+
+	it('shows a load error and loads again on retry', async () => {
+		const port = createFixtureTickets()
+		const list = vi
+			.fn<TicketsPort['list']>()
+			.mockResolvedValueOnce(err(TicketsError.Unavailable))
+			.mockImplementation(port.list)
+		await mountApp(tickets(), { tickets: { ...port, list } })
+
+		expect(text(alert())).toContain('Could not load tickets. The URL is kept.')
+
+		await click(named('Retry'))
+
+		expect(alert()).toBeNull()
+		expect(treeTitles()).toEqual(['Make the work legible', 'Search ranking ignores recency'])
+	})
+})
+
+describe('ticket detail', () => {
+	it('shows the ticket with its ancestry and properties', async () => {
+		await mountApp(tickets('how-dense-does-the-graph-get'))
+
+		expect(detailTitle()).toBe('How dense does the graph get')
+		const ancestry = document.querySelector('nav[aria-label="Ancestry"]')
+		expect([...(ancestry?.querySelectorAll('a') ?? [])].map(link => link.getAttribute('href'))).toEqual([
+			tickets('make-the-work-legible'),
+			tickets('plan-the-graph-view'),
+		])
+		expect(text(detail())).toContain('depth 3')
+		expect(text(detail())).toContain('design')
+		expect(text(detail())).toContain('spike')
+		expect(text(detail())).toContain('unassigned')
+		expect(text(detail())).toContain('no due date')
+		expect(text(detail())).toContain('A hand-rolled layout is fine for a map with a dozen children')
+	})
+
+	it('says when a ticket has no description and no status note', async () => {
+		await mountApp(tickets('make-the-work-legible'))
+
+		expect(text(detail())).toContain('No description.')
+		expect(text(detail())).toContain('No status note. Say where the work stands in one line.')
+		expect(text(detail())).toContain('depth 1')
+	})
+
+	it('lists the activity of the ticket by day', async () => {
+		await mountApp(tickets('how-dense-does-the-graph-get'))
+
+		expect(text(tab('Activity'))).toBe('Activity 2')
+		await click(tab('Activity'))
+
+		const entries = [...(detail()?.querySelectorAll('li') ?? [])].map(entry => text(entry))
+		expect(text(detail()?.querySelector('h3'))).toBe('Today')
+		expect(entries).toHaveLength(2)
+		expect(entries[0]).toContain('13:00')
+		expect(entries[0]).toContain('Real maps in this workspace top out around 12 children')
+		expect(entries[1]).toContain('11:00')
+		expect(entries[1]).toContain('Generated maps at 10, 50 and 200 children.')
+	})
+
+	it('lists the children of the ticket', async () => {
+		const { history } = await mountApp(tickets('plan-the-graph-view'))
+
+		expect(text(tab('Children'))).toBe('Children 4')
+		await click(tab('Children'))
+
+		const children = [...(detail()?.querySelectorAll('li a') ?? [])]
+		expect(children.map(child => text(child))).toEqual(PLAN_CHILDREN)
+
+		await click(linkTo(tickets('prototype-the-rail'), detail() ?? undefined))
+		expect(history.get()).toBe(tickets('prototype-the-rail'))
+		expect(detailTitle()).toBe('Prototype the rail')
+	})
+
+	it('moves to the previous and next sibling', async () => {
+		const { history } = await mountApp(tickets('how-dense-does-the-graph-get'))
+
+		await click(named('Next sibling'))
+		expect(history.get()).toBe(tickets('prototype-the-rail'))
+		expect(detailTitle()).toBe('Prototype the rail')
+
+		await click(named('Previous sibling'))
+		await click(named('Previous sibling'))
+		expect(history.get()).toBe(tickets('decide-what-the-view-shows'))
+		expect(named<HTMLButtonElement>('Previous sibling')?.disabled).toBe(true)
+	})
+
+	it('shows a deleted ticket as gone with a way back', async () => {
+		await mountApp(tickets('no-such-ticket'))
+
+		expect(text(detail() ?? document.querySelector('main'))).toContain('This ticket no longer exists')
+		expect(named('Back to Tickets')?.getAttribute('href')).toBe(tickets())
+		expect(rail()).toBeNull()
+	})
+
+	it('shows a load error and loads again on retry', async () => {
+		const port = createFixtureEntries()
+		const forTicket = vi
+			.fn<EntriesPort['forTicket']>()
+			.mockResolvedValueOnce(err(EntriesError.Unavailable))
+			.mockImplementation(port.forTicket)
+		await mountApp(tickets('how-dense-does-the-graph-get'), { entries: { ...port, forTicket } })
+
+		expect(text(alert())).toContain('Could not load this ticket.')
+
+		await click(named('Retry'))
+
+		expect(alert()).toBeNull()
+		expect(detailTitle()).toBe('How dense does the graph get')
+	})
+})
+
+describe('context rail', () => {
+	it('lists the siblings and marks the current ticket', async () => {
+		await mountApp(tickets('how-dense-does-the-graph-get'))
+
+		expect(text(rail()?.querySelector('h2'))).toBe('Siblings in Plan the graph view')
+		const siblings = [...(rail()?.querySelector('section ul')?.querySelectorAll('a') ?? [])]
+		expect(siblings.map(link => text(link))).toEqual(PLAN_CHILDREN)
+		expect(siblings.map(link => link.getAttribute('aria-current'))).toEqual([null, 'true', null, null])
+	})
+
+	it('titles the siblings of a top-level ticket', async () => {
+		await mountApp(tickets('make-the-work-legible'))
+
+		expect(text(rail()?.querySelector('h2'))).toBe('Top-level tickets')
+	})
+
+	it('lists blockers, blocked tickets and related tickets', async () => {
+		const linked = DEMO_TICKETS.map(ticket => {
+			if (ticket.slug === 'draw-the-edges') return { ...ticket, dependsOn: ['rank-the-graph-by-longest-path'] }
+			if (ticket.slug === 'ship-the-wayfinder-view') return { ...ticket, dependsOn: ['draw-the-edges'] }
+			if (ticket.slug === 'prototype-the-rail') return { ...ticket, relatedTo: ['draw-the-edges'] }
+			return ticket
+		})
+		await mountApp(tickets('draw-the-edges'), { tickets: createFixtureTickets(linked) })
+
+		expect(relation('Depends on')).toEqual(['Rank the graph by longest path'])
+		expect(relation('Blocks')).toEqual(['Ship the wayfinder view'])
+		expect(relation('Related to')).toBeUndefined()
+		expect(text(rail())).not.toContain('No blockers, blocks nothing')
+	})
+
+	it('says when a ticket has no relations', async () => {
+		await mountApp(tickets('how-dense-does-the-graph-get'))
+
+		expect(text(rail())).toContain('No blockers, blocks nothing')
+	})
+
+	it('copies the slug and the resume command', async () => {
+		await mountApp(tickets('how-dense-does-the-graph-get'))
+
+		await click(named('Slug how-dense-does-the-graph-get'))
+		expect(writeText).toHaveBeenLastCalledWith('how-dense-does-the-graph-get')
+
+		await click(named('Resume command'))
+		expect(writeText).toHaveBeenLastCalledWith('folio resume folio how-dense-does-the-graph-get')
+		expect(text(rail()?.querySelector('[role="status"]'))).toBe('Copied')
+	})
+})
+
+describe('keyboard', () => {
+	it('opens the first ticket with j and moves down and up with j and k', async () => {
+		const { history } = await mountApp(tickets())
+
+		await press('j')
+		expect(history.get()).toBe(tickets('make-the-work-legible'))
+
+		await press('j')
+		expect(history.get()).toBe(tickets('search-ranking-ignores-recency'))
+
+		await press('j')
+		expect(history.get()).toBe(tickets('search-ranking-ignores-recency'))
+
+		await press('k')
+		expect(history.get()).toBe(tickets('make-the-work-legible'))
+	})
+
+	it('expands with the right arrow, goes to the parent and collapses with the left arrow', async () => {
+		const { history } = await mountApp(tickets('make-the-work-legible'))
+
+		await press('ArrowRight')
+		expect(treeTitles()).toContain('Plan the graph view')
+
+		await press('j')
+		expect(history.get()).toBe(tickets('plan-the-graph-view'))
+
+		await press('ArrowLeft')
+		expect(history.get()).toBe(tickets('make-the-work-legible'))
+		expect(treeTitles()).toContain('Plan the graph view')
+
+		await press('ArrowLeft')
+		expect(treeTitles()).toEqual(['Make the work legible', 'Search ranking ignores recency'])
+	})
+
+	it('ignores keys with a modifier', async () => {
+		const { history } = await mountApp(tickets())
+
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', metaKey: true, bubbles: true }))
+
+		expect(history.get()).toBe(tickets())
+	})
+})
