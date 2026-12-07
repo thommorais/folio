@@ -42,6 +42,8 @@ const loadShellData = async (container: Container): Promise<Safe<ShellData, Work
 
 const insideMacTauri = (): boolean => '__TAURI_INTERNALS__' in window && navigator.userAgent.includes('Mac')
 
+const collapsedInset = (): string => (insideMacTauri() ? '116px' : '44px')
+
 const AppShell = (props: { readonly children?: JSX.Element }) => {
 	const content = useIntlayer('navigation')
 	const container = useContainer()
@@ -136,7 +138,12 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 									titlebarInset={insideMacTauri()}
 								/>
 							</Show>
-							<main class='min-w-0 flex-1 overflow-hidden'>{props.children}</main>
+							<main
+								class='min-w-0 flex-1 overflow-hidden'
+								style={{ '--shell-inset': collapsed() ? collapsedInset() : '0px' }}
+							>
+								{props.children}
+							</main>
 						</div>
 					</ShellContext>
 				)}

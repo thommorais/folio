@@ -121,8 +121,11 @@ const TreePane = (props: TreePaneProps) => {
 	const content = useIntlayer('tickets')
 
 	return (
-		<section class='border-line flex h-full w-80 shrink-0 flex-col border-r xl:w-96' aria-labelledby='tickets-title'>
-			<header data-tauri-drag-region class='border-line flex h-12 shrink-0 items-center justify-between border-b pr-3 pl-4'>
+		<section class='border-line flex h-full w-[calc(20rem+var(--shell-inset,0px))] shrink-0 flex-col border-r xl:w-[calc(24rem+var(--shell-inset,0px))]' aria-labelledby='tickets-title'>
+			<header
+				data-tauri-drag-region
+				class='border-line flex h-12 shrink-0 items-center justify-between border-b pr-3 pl-[calc(var(--shell-inset,0px)+1rem)]'
+			>
 				<h1 id='tickets-title' class='text-fg text-[15px] font-medium'>
 					{content.title.value}
 				</h1>
