@@ -192,5 +192,14 @@ describe('ticketsMachine', () => {
 
 		expect(ids(actor)).not.toContain('other')
 	})
+
+	it('adds a ticket it does not know yet', async () => {
+		const { actor } = run()
+		await waitFor(actor, state => state.matches('ready'))
+
+		actor.send({ type: 'UPDATE', ticket: ticket('new') })
+
+		expect(ids(actor)).toContain('new')
+	})
 })
 

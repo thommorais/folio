@@ -89,6 +89,21 @@ fn create_project(name: String, state: State<'_, AppState>) -> Result<ProjectDto
 }
 
 #[tauri::command]
+fn create_ticket(
+    project: String,
+    draft: edits::TicketDraft,
+    state: State<'_, AppState>,
+) -> Result<TicketDto, String> {
+    let guard = state.workspace.lock().map_err(|error| error.to_string())?;
+    let workspace = guard
+        .as_ref()
+        .ok_or_else(|| "open a workspace first".to_string())?;
+    edits::create_ticket(&workspace.folio, &project, draft)
+        .map(|ticket| TicketDto::from(&ticket))
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 fn edit_ticket(
     project: String,
     ticket: String,
@@ -183,6 +198,7 @@ pub fn run() {
             create_project,
             list_tickets,
             show_ticket,
+            create_ticket,
             edit_ticket,
             set_ticket_status,
             list_entries

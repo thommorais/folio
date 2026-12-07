@@ -1,5 +1,5 @@
 import type { Safe } from '@thom/safe-return'
-import type { Priority, Ticket, TicketStatus } from '../domain/ticket'
+import type { Priority, Size, Ticket, TicketStatus } from '../domain/ticket'
 
 const TicketsError = {
 	NotFound: 'not-found',
@@ -20,12 +20,20 @@ type TicketEdit = {
 	readonly archived?: boolean
 }
 
+type TicketDraft = {
+	readonly title: string
+	readonly body: string
+	readonly priority: Priority
+	readonly size?: Size
+}
+
 type TicketsPort = {
 	readonly list: (project: string, options: TicketListOptions) => Promise<Safe<readonly Ticket[], TicketsError>>
 	readonly get: (project: string, ticket: string) => Promise<Safe<Ticket, TicketsError>>
+	readonly create: (project: string, draft: TicketDraft) => Promise<Safe<Ticket, TicketsError>>
 	readonly edit: (project: string, ticket: string, edit: TicketEdit) => Promise<Safe<Ticket, TicketsError>>
 	readonly setStatus: (project: string, ticket: string, status: TicketStatus) => Promise<Safe<Ticket, TicketsError>>
 }
 
 export { TicketsError }
-export type { TicketEdit, TicketListOptions, TicketsPort }
+export type { TicketDraft, TicketEdit, TicketListOptions, TicketsPort }

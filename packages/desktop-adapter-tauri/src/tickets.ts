@@ -21,6 +21,10 @@ const createTauriTickets = (invoke: Invoke): TicketsPort => ({
 		const result = await call<TicketDto>(invoke, 'show_ticket', { project, ticket })
 		return result.success ? ok(toTicket(result.data)) : err(toTicketsError(result.error))
 	},
+	create: async (project, draft) => {
+		const result = await call<TicketDto>(invoke, 'create_ticket', { project, draft })
+		return result.success ? ok(toTicket(result.data)) : err(toTicketsError(result.error))
+	},
 	edit: async (project, ticket, edit) => {
 		const result = await call<TicketDto>(invoke, 'edit_ticket', { project, ticket, edit })
 		return result.success ? ok(toTicket(result.data)) : err(toTicketsError(result.error))

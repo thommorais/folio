@@ -1,6 +1,7 @@
 import type { Project } from '@thom/desktop-core/domain/project'
 import { ProjectsError, type ProjectsPort } from '@thom/desktop-core/ports/projects'
 import { err, ok } from '@thom/safe-return'
+import { freeSlug, slugOf } from './slug'
 
 const project = (slug: string, name: string, description: string): Project => ({
 	id: slug,
@@ -26,12 +27,6 @@ const DEMO_PROJECTS: readonly Project[] = [
 	),
 ]
 
-const slugOf = (name: string): string =>
-	name
-		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, '-')
-		.replace(/^-+|-+$/g, '')
-
 const createFixtureProjects = (): ProjectsPort => {
 	let projects = DEMO_PROJECTS
 
@@ -41,10 +36,7 @@ const createFixtureProjects = (): ProjectsPort => {
 			const name = input.trim()
 			const base = slugOf(name)
 			if (base === '') return err(ProjectsError.Invalid)
-			const taken = new Set(projects.map(item => item.slug))
-			let slug = base
-			for (let suffix = 2; taken.has(slug); suffix += 1) slug = `${base}-${suffix}`
-			const created = project(slug, name, '')
+			const created = project(freeSlug(base, new Set(projects.map(item => item.slug))), name, '')
 			projects = [...projects, created]
 			return ok(created)
 		},

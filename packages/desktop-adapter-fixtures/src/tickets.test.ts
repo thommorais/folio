@@ -58,4 +58,27 @@ describe('createFixtureTickets', () => {
 		expect(done.success && done.data.status).toBe('cancelled')
 		expect(reopened).toEqual({ success: false, error: TicketsError.Conflict })
 	})
+
+	it('creates an open ticket with a free slug', async () => {
+		const tickets = createFixtureTickets()
+
+		const created = await tickets.create('folio', { title: ' Plan the graph view ', body: 'Why', priority: 'low', size: 2 })
+		const listed = await tickets.list('folio', { includeArchived: false })
+
+		expect(created.success && [created.data.slug, created.data.title, created.data.status, created.data.size]).toEqual([
+			'plan-the-graph-view-2',
+			'Plan the graph view',
+			'open',
+			2,
+		])
+		expect(listed.success && listed.data.some(ticket => ticket.slug === 'plan-the-graph-view-2')).toBe(true)
+	})
+
+	it('refuses a draft without a title', async () => {
+		expect(await createFixtureTickets().create('folio', { title: ' ', body: '', priority: 'medium' })).toEqual({
+			success: false,
+			error: TicketsError.Invalid,
+		})
+	})
 })
+

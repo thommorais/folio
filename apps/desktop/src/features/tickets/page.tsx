@@ -13,6 +13,7 @@ import { NoSelection, TicketDetailPane } from './ticket-detail'
 import { type DetailInput, type SaveInput, ticketDetailMachine } from './ticket-detail.machine'
 import { useFocusParam } from './focus-param'
 import { focusContains, type LoadInput, shownRows, ticketsMachine } from './tickets.machine'
+import { NewTicketDialog } from './new-ticket-dialog'
 import { TreePane } from './tree-pane'
 
 type TicketsParams = {
@@ -150,6 +151,7 @@ const TicketsPage = () => {
 	const navigate = useNavigate()
 	const { focus: focusParam, setFocus } = useFocusParam()
 	const { tickets } = useContainer()
+	const [creating, setCreating] = createSignal(false)
 	const [snapshot, send] = useActor(
 		ticketsMachine.provide({
 			actors: {
@@ -251,6 +253,19 @@ const TicketsPage = () => {
 				onToggleAll={() => send({ type: allExpanded() ? 'COLLAPSE_ALL' : 'EXPAND_ALL' })}
 				onArchived={shown => send({ type: 'SET_ARCHIVED', shown })}
 				onRetry={() => send({ type: 'RETRY' })}
+				onNew={() => setCreating(true)}
+			/>
+			<NewTicketDialog
+				open={creating()}
+				onOpenChange={setCreating}
+				onCreate={async draft => {
+					const created = await tickets.create(params.project, draft)
+					if (!created.success) return created.error
+					send({ type: 'UPDATE', ticket: created.data })
+					setCreating(false)
+					navigate(ticketPath(params.project, created.data.slug, focusParam()))
+					return undefined
+				}}
 			/>
 			<Show when={params.ticket} fallback={<NoSelection />}>
 				{slug => (

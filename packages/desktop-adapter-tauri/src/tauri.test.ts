@@ -111,6 +111,23 @@ describe('createTauriProjects', () => {
 })
 
 describe('createTauriTickets writes', () => {
+	it('creates a ticket from a draft', async () => {
+		const invoke = vi.fn(async () => ticketDto({ slug: 'rotate-keys', title: 'Rotate keys' })) as unknown as Invoke
+
+		const result = await createTauriTickets(invoke).create('folio', {
+			title: 'Rotate keys',
+			body: '',
+			priority: 'high',
+			size: 3,
+		})
+
+		expect(invoke).toHaveBeenCalledWith('create_ticket', {
+			project: 'folio',
+			draft: { title: 'Rotate keys', body: '', priority: 'high', size: 3 },
+		})
+		expect(result.success && result.data.slug).toBe('rotate-keys')
+	})
+
 	it('sends a ticket edit and maps the saved ticket', async () => {
 		const invoke = vi.fn(async () => ticketDto({ title: 'Renamed', priority: 'high' })) as unknown as Invoke
 

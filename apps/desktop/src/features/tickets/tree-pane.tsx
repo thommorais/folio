@@ -33,6 +33,7 @@ type TreePaneProps = {
 	readonly onToggleAll: () => void
 	readonly onArchived: (shown: boolean) => void
 	readonly onRetry: () => void
+	readonly onNew: () => void
 }
 
 const TreeRow = (props: { readonly row: TicketRow; readonly project: string; readonly selected: boolean; readonly onToggle: () => void }) => {
@@ -148,7 +149,7 @@ const TreePane = (props: TreePaneProps) => {
 						</Segmented.Trigger>
 					</Segmented.List>
 				</Segmented.Root>
-				<Button tone='primary' disabled title={content.viewSoon.value}>
+				<Button tone='primary' onClick={() => props.onNew()}>
 					<Icon svg={Plus} />
 					{content.newTicket.value}
 				</Button>

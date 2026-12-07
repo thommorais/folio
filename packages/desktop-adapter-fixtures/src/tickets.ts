@@ -2,6 +2,7 @@ import type { Priority, Ticket, TicketStatus, Wayfinder } from '@thom/desktop-co
 import { TicketsError, type TicketsPort } from '@thom/desktop-core/ports/tickets'
 import { err, ok } from '@thom/safe-return'
 import { hoursBefore } from './clock'
+import { freeSlug, slugOf } from './slug'
 
 type TicketSeed = {
 	readonly slug: string
@@ -177,6 +178,34 @@ const createFixtureTickets = (seed: readonly Ticket[] = DEMO_TICKETS): TicketsPo
 		get: async (project, slug) => {
 			const found = find(project, slug)
 			return found ? ok(found) : err(TicketsError.NotFound)
+		},
+		create: async (project, draft) => {
+			const title = draft.title.trim()
+			const base = slugOf(title)
+			if (base === '' || title.length > TITLE_MAX) return err(TicketsError.Invalid)
+			const slug = freeSlug(base, new Set(tickets.filter(item => item.projectId === project).map(item => item.slug)))
+			const now = new Date()
+			const created: Ticket = {
+				id: `${project}/${slug}`,
+				slug,
+				projectId: project,
+				title,
+				body: draft.body.trim(),
+				status: 'open',
+				priority: draft.priority,
+				...(draft.size ? { size: draft.size } : {}),
+				dependsOn: [],
+				relatedTo: [],
+				tags: [],
+				note: '',
+				resolution: '',
+				assignee: '',
+				archived: false,
+				createdAt: now,
+				updatedAt: now,
+			}
+			tickets = [...tickets, created]
+			return ok(created)
 		},
 		edit: async (project, slug, edit) => {
 			const found = find(project, slug)

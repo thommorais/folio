@@ -140,11 +140,12 @@ const ticketsMachine = setup({
 		COLLAPSE_ALL: { actions: assign({ expanded: () => new Set<string>() }) },
 		UPDATE: {
 			actions: assign({
-				tickets: ({ context, event }) =>
-					context.tickets?.flatMap(item => {
-						if (item.id !== event.ticket.id) return [item]
-						return event.ticket.archived && !context.includeArchived ? [] : [event.ticket]
-					}),
+				tickets: ({ context, event }) => {
+					const hidden = event.ticket.archived && !context.includeArchived
+					const tickets = context.tickets ?? []
+					if (!tickets.some(item => item.id === event.ticket.id)) return hidden ? tickets : [...tickets, event.ticket]
+					return tickets.flatMap(item => (item.id !== event.ticket.id ? [item] : hidden ? [] : [event.ticket]))
+				},
 			}),
 		},
 	},

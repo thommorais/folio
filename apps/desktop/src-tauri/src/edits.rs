@@ -1,6 +1,6 @@
 use folio_application::Folio;
-use folio_application::input::TicketUpdate;
-use folio_domain::{DomainResult, Priority, Project, Status, Ticket};
+use folio_application::input::{NewTicket, TicketUpdate};
+use folio_domain::{DomainResult, Priority, Project, Size, Status, Ticket};
 use serde::Deserialize;
 
 #[derive(Debug, Default, Deserialize)]
@@ -33,6 +33,30 @@ pub fn set_status(folio: &Folio, project: &str, ticket: &str, status: &str) -> D
     folio.set_ticket_status(project, ticket, Status::parse(status)?)
 }
 
+#[derive(Debug, Default, Deserialize)]
+pub struct TicketDraft {
+    pub title: String,
+    pub body: String,
+    pub priority: String,
+    pub size: Option<u8>,
+}
+
+pub fn create_ticket(folio: &Folio, project: &str, draft: TicketDraft) -> DomainResult<Ticket> {
+    folio.create_ticket(
+        project,
+        NewTicket {
+            title: draft.title,
+            body: draft.body,
+            priority: Priority::parse(&draft.priority)?,
+            size: draft.size.map(Size::parse).transpose()?,
+            parent: None,
+            plan: None,
+            tags: Vec::new(),
+            note: String::new(),
+        },
+    )
+}
+
 pub fn create_project(folio: &Folio, name: &str) -> DomainResult<Project> {
     folio.create_project(name.trim(), "")
 }
@@ -40,9 +64,9 @@ pub fn create_project(folio: &Folio, name: &str) -> DomainResult<Project> {
 #[cfg(test)]
 mod tests {
     use folio_application::input::NewTicket;
-    use folio_domain::{DomainError, Priority, Status};
+    use folio_domain::{DomainError, Priority, Size, Status};
 
-    use super::{TicketEdit, create_project, edit_ticket, set_status};
+    use super::{TicketDraft, TicketEdit, create_project, create_ticket, edit_ticket, set_status};
     use crate::state;
 
     struct Workspace {
@@ -182,5 +206,46 @@ mod tests {
         let workspace = workspace();
 
         assert!(create_project(&workspace.folio, "   ").is_err());
+    }
+
+    #[test]
+    fn creates_a_ticket_from_a_draft() {
+        let workspace = workspace();
+
+        let ticket = create_ticket(
+            &workspace.folio,
+            "acme",
+            TicketDraft {
+                title: "Rotate the API keys".to_string(),
+                body: "Every **90** days.".to_string(),
+                priority: "high".to_string(),
+                size: Some(3),
+            },
+        )
+        .unwrap();
+
+        assert_eq!(ticket.slug.as_str(), "rotate-the-api-keys");
+        assert_eq!(ticket.body, "Every **90** days.");
+        assert_eq!(ticket.priority, Priority::High);
+        assert_eq!(ticket.size, Some(Size::Three));
+        assert_eq!(ticket.status, Status::Open);
+    }
+
+    #[test]
+    fn refuses_a_size_off_the_scale() {
+        let workspace = workspace();
+
+        let result = create_ticket(
+            &workspace.folio,
+            "acme",
+            TicketDraft {
+                title: "Rotate the API keys".to_string(),
+                priority: "medium".to_string(),
+                size: Some(4),
+                ..TicketDraft::default()
+            },
+        );
+
+        assert!(matches!(result, Err(DomainError::Invalid { .. })));
     }
 }
