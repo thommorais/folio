@@ -5,6 +5,7 @@ const navigationContent = {
 	content: {
 		main: t({ en: 'Main navigation' }),
 		toggleSidebar: t({ en: 'Toggle sidebar' }),
+		resizeSidebar: t({ en: 'Resize sidebar' }),
 		back: t({ en: 'Back' }),
 		forward: t({ en: 'Forward' }),
 		switchWorkspace: t({ en: 'Switch workspace' }),

@@ -33,7 +33,10 @@ import type { Theme } from '_/app/theme'
 import { Icon } from '_/components/icon'
 import { Avatar } from '_/components/ui/avatar'
 import { IconButton } from '_/components/ui/icon-button'
+import { createPanelWidth, ResizeHandle } from '_/components/ui/resizer'
 import { NavItem } from './nav-item'
+
+const SIDEBAR_PANEL = { key: 'sidebar', min: 200, max: 380 } as const
 
 const SECTIONS: readonly { readonly key: ProjectSection; readonly icon: string }[] = [
 	{ key: 'overview', icon: LayoutDashboard },
@@ -106,6 +109,7 @@ const ProjectBranch = (props: { readonly project: Project; readonly open: boolea
 const Sidebar = (props: SidebarProps) => {
 	const content = useIntlayer('navigation')
 	const location = useLocation()
+	const panel = createPanelWidth(SIDEBAR_PANEL)
 	const [toggled, setToggled] = createSignal<ReadonlySet<string>>(new Set())
 	const isOpen = (slug: string) => toggled().has(slug) !== (currentProject(location.pathname) === slug)
 	const toggleProject = (slug: string) =>
@@ -117,7 +121,10 @@ const Sidebar = (props: SidebarProps) => {
 		})
 
 	return (
-		<aside class='border-line bg-canvas flex h-full w-62 shrink-0 flex-col gap-0.5 border-r px-2 pt-1.5 pb-3'>
+		<aside
+			class='border-line bg-canvas relative flex h-full w-62 shrink-0 flex-col gap-0.5 border-r px-2 pt-1.5 pb-3'
+			style={panel.style()}
+		>
 			<div data-tauri-drag-region class='flex h-9 shrink-0 items-center gap-0.5 pr-1 pl-1.5'>
 				<div data-tauri-drag-region class={`h-full flex-1 ${props.titlebarInset ? 'min-w-[68px]' : ''}`} />
 				<IconButton icon={PanelLeft} label={content.toggleSidebar.value} class='size-6.5' onClick={() => props.onToggle()} />
@@ -197,6 +204,7 @@ const Sidebar = (props: SidebarProps) => {
 					onClick={() => props.onCycleTheme()}
 				/>
 			</div>
+			<ResizeHandle edge='right' label={content.resizeSidebar.value} panel={panel} />
 		</aside>
 	)
 }

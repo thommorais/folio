@@ -13,7 +13,10 @@ import { RowSkeleton } from '_/components/states/row-skeleton'
 import { Button } from '_/components/ui/button'
 import { FilterChip } from '_/components/ui/filter-chip'
 import { Hint } from '_/components/ui/keycap'
+import { createPanelWidth, ResizeHandle } from '_/components/ui/resizer'
 import { Segmented } from '_/components/ui/segmented'
+
+const TREE_PANEL = { key: 'tree', min: 240, max: 560 } as const
 
 type TreePaneProps = {
 	readonly project: string
@@ -79,9 +82,14 @@ const TreeRow = (props: { readonly row: TicketRow; readonly project: string; rea
 
 const TreePane = (props: TreePaneProps) => {
 	const content = useIntlayer('tickets')
+	const panel = createPanelWidth(TREE_PANEL)
 
 	return (
-		<section class='border-line flex h-full w-80 shrink-0 flex-col border-r xl:w-96' aria-labelledby='tickets-title'>
+		<section
+			class='border-line relative flex h-full w-80 shrink-0 flex-col border-r xl:w-96'
+			aria-labelledby='tickets-title'
+			style={panel.style()}
+		>
 			<header data-tauri-drag-region class='border-line flex h-12 shrink-0 items-center justify-between border-b pr-3 pl-4'>
 				<h1 id='tickets-title' class='text-fg text-[15px] font-medium'>
 					{content.title.value}
@@ -157,6 +165,7 @@ const TreePane = (props: TreePaneProps) => {
 				<Hint keys='j k' label={content.hints.move.value} />
 				<Hint keys='← →' label={content.hints.fold.value} />
 			</footer>
+			<ResizeHandle edge='right' label={content.resizeTree.value} panel={panel} />
 		</section>
 	)
 }
