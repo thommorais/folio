@@ -29,12 +29,11 @@ describe('createContainer', () => {
 		expect(projects).toEqual({ success: true, data: [] })
 	})
 
-	it('keeps the inbox on fixtures inside Tauri until the backend serves it', async () => {
+	it('has no inbox, check runs or account inside Tauri', () => {
 		Reflect.set(window, '__TAURI_INTERNALS__', {})
 
-		const inbox = await createContainer().inbox.list()
+		const container = createContainer()
 
-		expect(inbox.success).toBe(true)
-		expect(invoke).not.toHaveBeenCalled()
+		expect([container.inbox, container.checks, container.account]).toEqual([undefined, undefined, undefined])
 	})
 })

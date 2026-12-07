@@ -52,6 +52,8 @@ type TicketRow = {
 
 const isTerminal = (status: TicketStatus): boolean => status === 'done' || status === 'cancelled'
 
+const isDecisionTicket = (ticket: Ticket): boolean => ticket.wayfinder !== undefined && ticket.wayfinder !== 'map'
+
 const buildTicketTree = (tickets: readonly Ticket[]): readonly TicketNode[] => {
 	const known = new Set(tickets.map(ticket => ticket.id))
 	const childrenOf = new Map<string | undefined, Ticket[]>()
@@ -120,16 +122,33 @@ const ticketSiblings = (tickets: readonly Ticket[], id: string): readonly Ticket
 	return tickets.filter(ticket => parentOf(ticket) === parent)
 }
 
+type TicketWindow = {
+	readonly tickets: readonly Ticket[]
+	readonly hiddenBefore: number
+	readonly hiddenAfter: number
+}
+
+const ticketWindow = (tickets: readonly Ticket[], currentId: string, radius: number): TicketWindow => {
+	const size = radius * 2 + 1
+	const index = Math.max(0, tickets.findIndex(ticket => ticket.id === currentId))
+	const start = Math.max(0, Math.min(index - radius, tickets.length - size))
+	const end = Math.min(tickets.length, start + size)
+
+	return { tickets: tickets.slice(start, end), hiddenBefore: start, hiddenAfter: tickets.length - end }
+}
+
 export {
 	buildTicketTree,
 	childProgress,
+	isDecisionTicket,
 	isTerminal,
 	PRIORITIES,
 	SIZES,
 	TICKET_STATUSES,
 	ticketAncestry,
 	ticketSiblings,
+	ticketWindow,
 	visibleTicketRows,
 	WAYFINDERS,
 }
-export type { Priority, Progress, Size, Ticket, TicketNode, TicketRow, TicketStatus, Wayfinder }
+export type { Priority, Progress, Size, Ticket, TicketNode, TicketRow, TicketStatus, TicketWindow, Wayfinder }

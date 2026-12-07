@@ -26,6 +26,8 @@ const treeRow = (title: string) => treeRows().find(row => text(row.querySelector
 const detail = () => document.querySelector('main section[aria-label]')
 const detailTitle = () => text(detail()?.querySelector('h2'))
 const rail = () => document.querySelector('main aside')
+const railBlock = (title: string) =>
+	[...(rail()?.querySelectorAll('section') ?? [])].find(section => text(section.querySelector('h2')) === title)
 const relation = (label: string) => {
 	const title = [...(rail()?.querySelectorAll('h3') ?? [])].find(element => text(element) === label)
 	return title ? [...(title.nextElementSibling?.querySelectorAll('a') ?? [])].map(link => text(link)) : undefined
@@ -137,6 +139,19 @@ describe('ticket detail', () => {
 		expect(text(detail())).toContain('A hand-rolled layout is fine for a map with a dozen children')
 	})
 
+	it('renders the description as markdown', async () => {
+		const written = DEMO_TICKETS.map(ticket =>
+			ticket.slug === 'prototype-the-rail' ? { ...ticket, body: 'Build it **twice**.\n\n- first pass\n- second pass' } : ticket,
+		)
+		await mountApp(tickets('prototype-the-rail'), { tickets: createFixtureTickets(written) })
+
+		expect(text(detail()?.querySelector('strong'))).toBe('twice')
+		expect([...(detail()?.querySelectorAll('ul li') ?? [])].map(item => text(item))).toEqual([
+			'first pass',
+			'second pass',
+		])
+	})
+
 	it('says when a ticket has no description and no status note', async () => {
 		await mountApp(tickets('make-the-work-legible'))
 
@@ -158,6 +173,17 @@ describe('ticket detail', () => {
 		expect(entries[0]).toContain('Real maps in this workspace top out around 12 children')
 		expect(entries[1]).toContain('11:00')
 		expect(entries[1]).toContain('Generated maps at 10, 50 and 200 children.')
+	})
+
+	it('offers only the record tabs that work', async () => {
+		await mountApp(tickets('how-dense-does-the-graph-get'))
+
+		const records = document.querySelector('[aria-label="Ticket records"]')
+		expect([...(records?.querySelectorAll('[role="tab"]') ?? [])].map(element => text(element))).toEqual([
+			'Overview',
+			'Activity 2',
+			'Children',
+		])
 	})
 
 	it('lists the children of the ticket', async () => {
@@ -222,6 +248,22 @@ describe('context rail', () => {
 		expect(siblings.map(link => link.getAttribute('aria-current'))).toEqual([null, 'true', null, null])
 	})
 
+	it('shows seven siblings around the current ticket and counts the rest', async () => {
+		await mountApp(tickets('ship-the-wayfinder-view'))
+
+		const block = railBlock('Siblings in Make the work legible')
+		expect([...(block?.querySelectorAll('a') ?? [])].map(link => text(link))).toEqual([
+			'Order each rank by barycentre',
+			'Give each wayfinder type its own node shape',
+			"Dim everything off the hovered node's path",
+			'Keep the grouped list as the fallback',
+			'Draw the edges',
+			'Ship the wayfinder view',
+			'Make the graph keyboard navigable',
+		])
+		expect([...(block?.querySelectorAll('p') ?? [])].map(line => text(line))).toEqual(['+2 more'])
+	})
+
 	it('titles the siblings of a top-level ticket', async () => {
 		await mountApp(tickets('make-the-work-legible'))
 
@@ -249,8 +291,39 @@ describe('context rail', () => {
 		expect(text(rail())).toContain('No blockers, blocks nothing')
 	})
 
-	it('copies the slug and the resume command', async () => {
+	it('marks a decision ticket and keeps Record the answer disabled', async () => {
 		await mountApp(tickets('how-dense-does-the-graph-get'))
+
+		const block = railBlock('Decision ticket')
+		expect(text(block?.querySelector('p'))).toBe('Closes only with an answer. Status alone cannot close it.')
+		expect(named<HTMLButtonElement>('Record the answer', block)?.disabled).toBe(true)
+	})
+
+	it('shows the answer of a resolved decision ticket', async () => {
+		const resolved = DEMO_TICKETS.map(ticket =>
+			ticket.slug === 'how-dense-does-the-graph-get'
+				? { ...ticket, status: 'done' as const, resolution: 'Stay hand-rolled up to 40 children.' }
+				: ticket,
+		)
+		await mountApp(tickets('how-dense-does-the-graph-get'), { tickets: createFixtureTickets(resolved) })
+
+		const block = railBlock('Decision ticket')
+		expect(text(block?.querySelector('h3'))).toBe('Answer')
+		expect(text(block?.querySelector('p'))).toBe('Stay hand-rolled up to 40 children.')
+		expect(named('Record the answer', block)).toBeUndefined()
+	})
+
+	it('has no decision block for ordinary work', async () => {
+		await mountApp(tickets('make-the-work-legible'))
+
+		expect(railBlock('Decision ticket')).toBeUndefined()
+	})
+
+	it('copies the link, the slug and the resume command', async () => {
+		await mountApp(tickets('how-dense-does-the-graph-get'))
+
+		await click(named('Link'))
+		expect(writeText).toHaveBeenLastCalledWith('folio://projects/folio/tickets/how-dense-does-the-graph-get')
 
 		await click(named('Slug how-dense-does-the-graph-get'))
 		expect(writeText).toHaveBeenLastCalledWith('how-dense-does-the-graph-get')

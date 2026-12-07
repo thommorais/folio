@@ -9,7 +9,7 @@ type ProjectSummary = {
 }
 
 type HomeData = {
-	readonly needsYou: readonly InboxItem[]
+	readonly needsYou?: readonly InboxItem[]
 	readonly projects: readonly ProjectSummary[]
 	readonly recent: readonly RecentRecord[]
 }

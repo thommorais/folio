@@ -4,6 +4,7 @@ import { createSignal, For, Match, Show, Switch } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { projectPath, ticketPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
+import { Markdown } from '_/components/markdown/markdown'
 import { PriorityChip } from '_/components/records/priority'
 import { StatusBadge, StatusGlyph } from '_/components/records/status'
 import { WayfinderChip } from '_/components/records/wayfinder'
@@ -17,7 +18,7 @@ import { TagChip } from '_/components/ui/tag-chip'
 import { ActivityFeed } from './activity-feed'
 import type { TicketDetail } from './ticket-detail.machine'
 
-type RecordTab = 'overview' | 'activity' | 'children' | 'docs' | 'plans' | 'decisions'
+type RecordTab = 'overview' | 'activity' | 'children'
 
 type TicketDetailPaneProps = {
 	readonly project: string
@@ -154,22 +155,13 @@ const TicketBody = (props: { readonly ticket: Ticket; readonly entries: TicketDe
 						{content.children.value}
 						<Show when={props.children.length > 0}> {props.children.length}</Show>
 					</Segmented.Trigger>
-					<Segmented.Trigger value='docs' disabled title={content.viewSoon.value}>
-						{content.docs.value}
-					</Segmented.Trigger>
-					<Segmented.Trigger value='plans' disabled title={content.viewSoon.value}>
-						{content.plans.value}
-					</Segmented.Trigger>
-					<Segmented.Trigger value='decisions' disabled title={content.viewSoon.value}>
-						{content.decisions.value}
-					</Segmented.Trigger>
 				</Segmented.List>
 			</Segmented.Root>
 			<Switch>
 				<Match when={tab() === 'overview'}>
-					<p class={`text-sm/[1.6] whitespace-pre-wrap select-text ${props.ticket.body ? 'text-fg' : 'text-muted'}`}>
-						{props.ticket.body || content.noBody.value}
-					</p>
+					<Show when={props.ticket.body} fallback={<p class='text-muted text-sm'>{content.noBody.value}</p>}>
+						{body => <Markdown source={body()} />}
+					</Show>
 					<div>
 						<div class='flex items-center gap-2 pt-3'>
 							<h3 class='text-fg text-[13px] font-medium'>{content.activity.value}</h3>

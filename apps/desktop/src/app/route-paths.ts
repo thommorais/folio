@@ -18,5 +18,28 @@ const projectPath = (project: string, section: ProjectSection = 'overview'): str
 const ticketPath = (project: string, ticket: string): string =>
 	`${projectPath(project, 'tickets')}/${encodeURIComponent(ticket)}`
 
-export { homePath, PROJECT_SECTIONS, projectPath, ticketPath, WORKSPACE_SECTIONS, workspacePath }
+const LINK_SCHEME = 'folio://'
+
+const APP_PATH = /^\/[\w\-.%/]*$/
+
+const ticketLink = (project: string, ticket: string): string => `${LINK_SCHEME}${ticketPath(project, ticket).slice(1)}`
+
+const deepLinkPath = (url: string): string | undefined => {
+	if (!url.startsWith(LINK_SCHEME)) return undefined
+	const [rest = ''] = url.slice(LINK_SCHEME.length).split(/[?#]/)
+	const path = `/${rest.replace(/\/+$/, '')}`
+	if (!APP_PATH.test(path) || path.split('/').includes('..')) return undefined
+	return path
+}
+
+export {
+	deepLinkPath,
+	homePath,
+	PROJECT_SECTIONS,
+	projectPath,
+	ticketLink,
+	ticketPath,
+	WORKSPACE_SECTIONS,
+	workspacePath,
+}
 export type { ProjectSection, WorkspaceSection }

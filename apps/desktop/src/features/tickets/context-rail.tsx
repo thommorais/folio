@@ -1,9 +1,9 @@
-import { isTerminal, type Ticket } from '@thom/desktop-core/domain/ticket'
-import { Check, Hash, Plus, Terminal } from 'lucide-static'
+import { isDecisionTicket, isTerminal, type Ticket, ticketWindow } from '@thom/desktop-core/domain/ticket'
+import { Check, CheckCheck, Hash, Link, Plus, Terminal } from 'lucide-static'
 import { createSignal, For, type ParentProps, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { cn } from 'tailwind-variants'
-import { ticketPath } from '_/app/route-paths'
+import { ticketLink, ticketPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
 import { StatusGlyph } from '_/components/records/status'
 import { Button } from '_/components/ui/button'
@@ -49,6 +49,18 @@ const TicketLinks = (props: { readonly project: string; readonly tickets: readon
 	</ul>
 )
 
+const SIBLING_RADIUS = 3
+
+const MoreLine = (props: { readonly count: number }) => {
+	const content = useIntlayer('tickets')
+
+	return (
+		<Show when={props.count > 0}>
+			<p class='text-muted px-1.5 py-1 font-mono text-[11px]'>{content.moreSiblings({ count: String(props.count) }).value}</p>
+		</Show>
+	)
+}
+
 const CopyRow = (props: { readonly icon: string; readonly label: string; readonly value: string; readonly mono?: boolean }) => {
 	const content = useIntlayer('tickets')
 	const [copied, setCopied] = createSignal(false)
@@ -67,7 +79,7 @@ const CopyRow = (props: { readonly icon: string; readonly label: string; readonl
 			<span class='flex-1'>
 				<span class={props.mono ? 'font-mono' : ''}>{props.label}</span>
 				<Show when={props.mono}>
-					<span class='text-muted font-mono break-all'> {props.value}</span>
+					<span class='text-muted font-mono break-words'> {props.value}</span>
 				</Show>
 			</span>
 			<Show when={copied()}>
@@ -79,9 +91,34 @@ const CopyRow = (props: { readonly icon: string; readonly label: string; readonl
 	)
 }
 
+const DecisionBlock = (props: { readonly resolution: string }) => {
+	const content = useIntlayer('tickets')
+
+	return (
+		<Block title={content.decisionTicket.value}>
+			<Show
+				when={props.resolution}
+				fallback={
+					<>
+						<p class='text-fg text-xs'>{content.decisionHint.value}</p>
+						<Button tone='outline' class='self-start' disabled title={content.viewSoon.value}>
+							<Icon svg={CheckCheck} />
+							{content.recordAnswer.value}
+						</Button>
+					</>
+				}
+			>
+				<h3 class='text-muted text-[11px]'>{content.answer.value}</h3>
+				<p class='text-fg text-xs select-text'>{props.resolution}</p>
+			</Show>
+		</Block>
+	)
+}
+
 const ContextRail = (props: ContextRailProps) => {
 	const content = useIntlayer('tickets')
 	const hasRelations = () => props.blockers.length + props.blocking.length + props.related.length > 0
+	const siblings = () => ticketWindow(props.siblings, props.ticket.id, SIBLING_RADIUS)
 
 	return (
 		<aside class={cn('border-line bg-canvas flex h-full w-60 shrink-0 flex-col gap-5 overflow-y-auto border-l p-4', props.class)}>
@@ -90,7 +127,9 @@ const ContextRail = (props: ContextRailProps) => {
 					props.parent ? content.siblingsIn({ parent: props.parent.title }).value : content.rootSiblings.value
 				}
 			>
-				<TicketLinks project={props.project} tickets={props.siblings} current={props.ticket.id} />
+				<MoreLine count={siblings().hiddenBefore} />
+				<TicketLinks project={props.project} tickets={siblings().tickets} current={props.ticket.id} />
+				<MoreLine count={siblings().hiddenAfter} />
 			</Block>
 			<Block title={content.relations.value}>
 				<Show when={hasRelations()} fallback={<p class='text-muted text-xs'>{content.noRelations.value}</p>}>
@@ -112,8 +151,12 @@ const ContextRail = (props: ContextRailProps) => {
 					{content.addRelation.value}
 				</Button>
 			</Block>
+			<Show when={isDecisionTicket(props.ticket)}>
+				<DecisionBlock resolution={props.ticket.resolution} />
+			</Show>
 			<Block title={content.copy.value}>
 				<div class='flex flex-col'>
+					<CopyRow icon={Link} label={content.link.value} value={ticketLink(props.project, props.ticket.slug)} />
 					<CopyRow icon={Hash} label={content.slug.value} value={props.ticket.slug} mono />
 					<CopyRow
 						icon={Terminal}

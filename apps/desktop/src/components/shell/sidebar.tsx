@@ -53,8 +53,8 @@ type SidebarProps = {
 	readonly projects: readonly Project[]
 	readonly unread: number
 	readonly failedChecks: number
-	readonly accountName: string
-	readonly accountInitials: string
+	readonly accountName?: string
+	readonly accountInitials?: string
 	readonly theme: Theme
 	readonly onCycleTheme: () => void
 	readonly onToggle: () => void
@@ -181,8 +181,14 @@ const Sidebar = (props: SidebarProps) => {
 			</nav>
 			<div class='border-line flex items-center justify-between border-t p-2'>
 				<span class='flex items-center gap-2'>
-					<Avatar initials={props.accountInitials} />
-					<span class='text-fg text-[13px]'>{props.accountName}</span>
+					<Show when={props.accountName}>
+						{name => (
+							<>
+								<Avatar initials={props.accountInitials ?? ''} />
+								<span class='text-fg text-[13px]'>{name()}</span>
+							</>
+						)}
+					</Show>
 				</span>
 				<IconButton
 					icon={THEME_ICONS[props.theme]}

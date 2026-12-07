@@ -4,6 +4,7 @@ import { EntriesError, type EntriesPort } from '@thom/desktop-core/ports/entries
 import { err } from '@thom/safe-return'
 import { describe, expect, it, vi } from 'vitest'
 import { alert, click, heading, linkTo, mountApp, named, text, useAppTests } from '_/test/render-app'
+import { MARKDOWN_ONLY } from '_/test/test-container'
 
 useAppTests()
 
@@ -35,6 +36,13 @@ describe('Home', () => {
 		await mountApp('/', { inbox: createFixtureInbox(DEMO_INBOX.map(item => ({ ...item, unread: false }))) })
 
 		expect(rows('Needs you')).toEqual(['Nothing waits on you.'])
+	})
+
+	it('leaves out Needs you when the workspace has no inbox', async () => {
+		await mountApp('/', MARKDOWN_ONLY)
+
+		expect(section('Needs you')).toBeUndefined()
+		expect(rows('Projects')).toHaveLength(3)
 	})
 
 	it('gives each project its tickets in flight and last activity', async () => {

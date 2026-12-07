@@ -19,4 +19,5 @@ folio-domain = { path = "../../../packages/folio-domain" }
 serde.workspace = true
 serde_json = "1"
 tauri = { version = "2.13.0", features = [] }
+tauri-plugin-deep-link = "2.6.3"
 ulid.workspace = true

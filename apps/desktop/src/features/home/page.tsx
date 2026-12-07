@@ -117,7 +117,7 @@ const HomePage = () => {
 					if (!listed.success) return listed
 					const active = listed.data.filter(project => !project.archived)
 					const [items, recent, ticketLists] = await Promise.all([
-						inbox.list(),
+						inbox?.list(),
 						entries.recent(RECENT_LIMIT),
 						Promise.all(active.map(project => tickets.list(project.slug, { includeArchived: false }))),
 					])
@@ -126,7 +126,7 @@ const HomePage = () => {
 					if (failedList && !failedList.success) return failedList
 
 					return ok({
-						needsYou: items.success ? items.data.filter(item => item.unread) : [],
+						...(items ? { needsYou: items.success ? items.data.filter(item => item.unread) : [] } : {}),
 						projects: active.map((project, index) => {
 							const list = ticketLists[index]
 							return { project, pulse: projectPulse(list?.success ? list.data : []) }
@@ -153,21 +153,25 @@ const HomePage = () => {
 				<Show when={data()} fallback={<Show when={snapshot().matches('loading')}><RowSkeleton /></Show>}>
 					{loaded => (
 						<>
-							<section aria-labelledby='home-needs-you'>
-								<SectionHeading
-									id='home-needs-you'
-									title={content.needsYou.value}
-									hint={content.needsYouHint({ count: String(loaded().needsYou.length) }).value}
-								/>
-								<ul>
-									<For
-										each={loaded().needsYou}
-										fallback={<li class='text-muted py-3 text-[13px]'>{content.needsYouEmpty.value}</li>}
-									>
-										{item => <NeedsYouRow item={item} now={now()} />}
-									</For>
-								</ul>
-							</section>
+							<Show when={loaded().needsYou}>
+								{needsYou => (
+									<section aria-labelledby='home-needs-you'>
+										<SectionHeading
+											id='home-needs-you'
+											title={content.needsYou.value}
+											hint={content.needsYouHint({ count: String(needsYou().length) }).value}
+										/>
+										<ul>
+											<For
+												each={needsYou()}
+												fallback={<li class='text-muted py-3 text-[13px]'>{content.needsYouEmpty.value}</li>}
+											>
+												{item => <NeedsYouRow item={item} now={now()} />}
+											</For>
+										</ul>
+									</section>
+								)}
+							</Show>
 							<section aria-labelledby='home-projects'>
 								<SectionHeading id='home-projects' title={content.projects.value} hint={content.projectsHint.value} />
 								<ul>

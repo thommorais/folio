@@ -17,8 +17,9 @@ const useAppTests = () => {
 		document.body.innerHTML = ''
 		document.documentElement.className = ''
 		window.localStorage.clear()
-		expect(diagnostics).toEqual([])
+		const logged = diagnostics
 		diagnostics = []
+		expect(logged).toEqual([])
 	})
 }
 

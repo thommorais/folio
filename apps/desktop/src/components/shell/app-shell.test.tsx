@@ -1,12 +1,26 @@
 import { DEMO_WORKSPACE } from '@thom/adapter-desktop-fixtures/workspace'
+import type { LinksPort } from '@thom/desktop-core/ports/links'
 import { WorkspaceError, type WorkspacePort } from '@thom/desktop-core/ports/workspace'
 import { err, ok } from '@thom/safe-return'
 import { describe, expect, it, vi } from 'vitest'
-import { alert, click, heading, linkTo, mountApp, named, text, type, useAppTests } from '_/test/render-app'
+import { alert, click, heading, linkTo, mountApp, named, settle, text, type, useAppTests } from '_/test/render-app'
+import { MARKDOWN_ONLY } from '_/test/test-container'
 
 useAppTests()
 
 const sidebar = () => document.querySelector('aside')
+
+const linkSource = () => {
+	let open: ((url: string) => void) | undefined
+	const stop = vi.fn()
+	const links: LinksPort = {
+		onOpen: handler => {
+			open = handler
+			return stop
+		},
+	}
+	return { links, stop, open: (url: string) => open?.(url) }
+}
 
 const closedWorkspace = (open: WorkspacePort['open'] = async () => ok(DEMO_WORKSPACE)) => {
 	let opened = false
@@ -61,6 +75,15 @@ describe('sidebar', () => {
 
 		expect(linkTo('/inbox')?.querySelector('[aria-label="1 unread"]')?.textContent).toBe('1')
 		expect(text(linkTo('/checks'))).toContain('1 failed')
+	})
+
+	it('shows no counts and no account when the workspace has no inbox, check runs or account', async () => {
+		await mountApp('/', MARKDOWN_ONLY)
+
+		expect(linkTo('/inbox')?.querySelector('[aria-label$="unread"]')).toBeNull()
+		expect(text(linkTo('/checks'))).toBe('Checks')
+		expect(text(sidebar())).not.toContain('Demo User')
+		expect(named('Theme: system. Switch to light')).toBeDefined()
 	})
 
 	it('opens the sections of the current project only', async () => {
@@ -184,5 +207,28 @@ describe('workspace', () => {
 		await click(named('Retry'))
 
 		expect(heading()).toBe('Home')
+	})
+})
+
+describe('deep links', () => {
+	it('opens a folio link inside the app', async () => {
+		const source = linkSource()
+		const { history } = await mountApp('/', { links: source.links })
+
+		source.open('folio://projects/folio/tickets/how-dense-does-the-graph-get')
+		await settle()
+
+		expect(history.get()).toBe('/projects/folio/tickets/how-dense-does-the-graph-get')
+		expect(heading()).toBe('Tickets')
+	})
+
+	it('ignores a link of another scheme', async () => {
+		const source = linkSource()
+		const { history } = await mountApp('/inbox', { links: source.links })
+
+		source.open('https://example.com/projects/folio')
+		await settle()
+
+		expect(history.get()).toBe('/inbox')
 	})
 })

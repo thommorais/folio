@@ -2,13 +2,15 @@ import { failedRuns } from '@thom/desktop-core/domain/check'
 import { initials } from '@thom/desktop-core/domain/workspace'
 import { WorkspaceError } from '@thom/desktop-core/ports/workspace'
 import { err, ok, type Safe } from '@thom/safe-return'
+import { useNavigate } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
 import { PanelLeft } from 'lucide-static'
-import { createSignal, Match, Show, Switch } from 'solid-js'
+import { createSignal, Match, onSettled, Show, Switch } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { fromPromise } from 'xstate'
 import { useActor } from '_/app/actor/use-actor'
 import { type Container, useContainer } from '_/app/container'
+import { deepLinkPath } from '_/app/route-paths'
 import { createThemeControl } from '_/app/theme'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
@@ -25,16 +27,16 @@ const loadShellData = async (container: Container): Promise<Safe<ShellData, Work
 	if (!status.success) return status
 	const [projects, inbox, checks] = await Promise.all([
 		container.projects.list(),
-		container.inbox.list(),
-		container.checks.list(),
+		container.inbox?.list(),
+		container.checks?.list(),
 	])
 	if (!projects.success) return err(WorkspaceError.Unavailable)
 
 	return ok({
 		workspace: status.data,
 		projects: projects.data.filter(project => !project.archived),
-		unread: inbox.success ? inbox.data.filter(item => item.unread).length : 0,
-		failedChecks: checks.success ? failedRuns(checks.data) : 0,
+		unread: inbox?.success ? inbox.data.filter(item => item.unread).length : 0,
+		failedChecks: checks?.success ? failedRuns(checks.data) : 0,
 	})
 }
 
@@ -45,7 +47,7 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 	const container = useContainer()
 	const themeControl = createThemeControl()
 	const [collapsed, setCollapsed] = createSignal(false)
-	const account = container.account.current()
+	const account = container.account?.current()
 	const [snapshot, send] = useActor(
 		shellMachine.provide({
 			actors: {
@@ -67,6 +69,14 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 	)
 
 	const data = () => snapshot().context.data
+	const navigate = useNavigate()
+
+	onSettled(() =>
+		container.links.onOpen(url => {
+			const path = deepLinkPath(url)
+			if (path) navigate(path)
+		}),
+	)
 
 	return (
 		<Switch>
@@ -113,8 +123,8 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 									projects={loaded().projects}
 									unread={loaded().unread}
 									failedChecks={loaded().failedChecks}
-									accountName={account.name}
-									accountInitials={initials(account.name)}
+									accountName={account?.name}
+									accountInitials={account ? initials(account.name) : undefined}
 									theme={themeControl.theme()}
 									onCycleTheme={themeControl.cycle}
 									onToggle={() => setCollapsed(true)}

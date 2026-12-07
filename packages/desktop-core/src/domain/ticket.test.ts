@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest'
 import {
 	buildTicketTree,
 	childProgress,
+	isDecisionTicket,
 	isTerminal,
 	type Ticket,
 	ticketAncestry,
 	ticketSiblings,
+	ticketWindow,
 	visibleTicketRows,
 } from './ticket'
 
@@ -43,6 +45,21 @@ describe('isTerminal', () => {
 	it('treats done and cancelled as terminal', () => {
 		expect(['done', 'cancelled'].every(status => isTerminal(status as Ticket['status']))).toBe(true)
 		expect(isTerminal('blocked')).toBe(false)
+	})
+})
+
+describe('isDecisionTicket', () => {
+	it('treats research, prototype, grilling and task tickets as decision tickets', () => {
+		expect(
+			(['research', 'prototype', 'grilling', 'task'] as const).map(wayfinder =>
+				isDecisionTicket(ticket('a', { wayfinder })),
+			),
+		).toEqual([true, true, true, true])
+	})
+
+	it('does not treat a map or ordinary work as a decision ticket', () => {
+		expect(isDecisionTicket(ticket('a', { wayfinder: 'map' }))).toBe(false)
+		expect(isDecisionTicket(ticket('a'))).toBe(false)
 	})
 })
 
@@ -125,5 +142,38 @@ describe('ticketSiblings', () => {
 
 	it('lists the other roots for a root ticket', () => {
 		expect(ticketSiblings(tickets, 'search').map(item => item.id)).toEqual(['legible', 'search'])
+	})
+})
+
+describe('ticketWindow', () => {
+	const list = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map(id => ticket(id))
+	const ids = (window: ReturnType<typeof ticketWindow>) => window.tickets.map(item => item.id)
+
+	it('shows the whole list when it fits', () => {
+		const window = ticketWindow(list.slice(0, 7), 'd', 3)
+
+		expect(ids(window)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g'])
+		expect([window.hiddenBefore, window.hiddenAfter]).toEqual([0, 0])
+	})
+
+	it('centres the window on the current ticket', () => {
+		const window = ticketWindow(list, 'f', 3)
+
+		expect(ids(window)).toEqual(['c', 'd', 'e', 'f', 'g', 'h', 'i'])
+		expect([window.hiddenBefore, window.hiddenAfter]).toEqual([2, 1])
+	})
+
+	it('keeps the window full at the start and the end of the list', () => {
+		expect(ids(ticketWindow(list, 'a', 3))).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g'])
+		expect(ticketWindow(list, 'a', 3).hiddenAfter).toBe(3)
+		expect(ids(ticketWindow(list, 'j', 3))).toEqual(['d', 'e', 'f', 'g', 'h', 'i', 'j'])
+		expect(ticketWindow(list, 'j', 3).hiddenBefore).toBe(3)
+	})
+
+	it('starts at the top when the current ticket is not in the list', () => {
+		const window = ticketWindow(list, 'missing', 3)
+
+		expect(ids(window)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g'])
+		expect([window.hiddenBefore, window.hiddenAfter]).toEqual([0, 3])
 	})
 })
