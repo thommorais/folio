@@ -1,0 +1,186 @@
+use folio_application::Folio;
+use folio_application::input::TicketUpdate;
+use folio_domain::{DomainResult, Priority, Project, Status, Ticket};
+use serde::Deserialize;
+
+#[derive(Debug, Default, Deserialize)]
+pub struct TicketEdit {
+    pub title: Option<String>,
+    pub priority: Option<String>,
+    pub archived: Option<bool>,
+}
+
+pub fn edit_ticket(
+    folio: &Folio,
+    project: &str,
+    ticket: &str,
+    edit: TicketEdit,
+) -> DomainResult<Ticket> {
+    let priority = edit.priority.as_deref().map(Priority::parse).transpose()?;
+    folio.update_ticket(
+        project,
+        ticket,
+        TicketUpdate {
+            title: edit.title,
+            priority,
+            archived: edit.archived,
+            ..TicketUpdate::default()
+        },
+    )
+}
+
+pub fn set_status(folio: &Folio, project: &str, ticket: &str, status: &str) -> DomainResult<Ticket> {
+    folio.set_ticket_status(project, ticket, Status::parse(status)?)
+}
+
+pub fn create_project(folio: &Folio, name: &str) -> DomainResult<Project> {
+    folio.create_project(name.trim(), "")
+}
+
+#[cfg(test)]
+mod tests {
+    use folio_application::input::NewTicket;
+    use folio_domain::{DomainError, Priority, Status};
+
+    use super::{TicketEdit, create_project, edit_ticket, set_status};
+    use crate::state;
+
+    struct Workspace {
+        _folder: tempfile::TempDir,
+        folio: folio_application::Folio,
+    }
+
+    fn workspace() -> Workspace {
+        let folder = tempfile::tempdir().unwrap();
+        let folio = state::build(folder.path().to_path_buf());
+        folio.init_workspace("test").unwrap();
+        folio.create_project("acme", "").unwrap();
+        folio
+            .create_ticket(
+                "acme",
+                NewTicket {
+                    title: "Wire the callback".to_string(),
+                    body: String::new(),
+                    priority: Priority::Medium,
+                    size: None,
+                    parent: None,
+                    plan: None,
+                    tags: Vec::new(),
+                    note: String::new(),
+                },
+            )
+            .unwrap();
+        Workspace {
+            _folder: folder,
+            folio,
+        }
+    }
+
+    #[test]
+    fn renames_a_ticket_and_keeps_its_slug() {
+        let workspace = workspace();
+
+        let ticket = edit_ticket(
+            &workspace.folio,
+            "acme",
+            "wire-the-callback",
+            TicketEdit {
+                title: Some("Wire the OAuth callback".to_string()),
+                ..TicketEdit::default()
+            },
+        )
+        .unwrap();
+
+        assert_eq!(ticket.title, "Wire the OAuth callback");
+        assert_eq!(ticket.slug.as_str(), "wire-the-callback");
+    }
+
+    #[test]
+    fn changes_the_priority() {
+        let workspace = workspace();
+
+        let ticket = edit_ticket(
+            &workspace.folio,
+            "acme",
+            "wire-the-callback",
+            TicketEdit {
+                priority: Some("high".to_string()),
+                ..TicketEdit::default()
+            },
+        )
+        .unwrap();
+
+        assert_eq!(ticket.priority, Priority::High);
+    }
+
+    #[test]
+    fn refuses_an_unknown_priority() {
+        let workspace = workspace();
+
+        let result = edit_ticket(
+            &workspace.folio,
+            "acme",
+            "wire-the-callback",
+            TicketEdit {
+                priority: Some("urgent".to_string()),
+                ..TicketEdit::default()
+            },
+        );
+
+        assert!(matches!(result, Err(DomainError::Invalid { .. })));
+    }
+
+    #[test]
+    fn archives_a_ticket() {
+        let workspace = workspace();
+
+        let ticket = edit_ticket(
+            &workspace.folio,
+            "acme",
+            "wire-the-callback",
+            TicketEdit {
+                archived: Some(true),
+                ..TicketEdit::default()
+            },
+        )
+        .unwrap();
+
+        assert!(ticket.archived);
+    }
+
+    #[test]
+    fn sets_the_status() {
+        let workspace = workspace();
+
+        let ticket = set_status(&workspace.folio, "acme", "wire-the-callback", "in_progress").unwrap();
+
+        assert_eq!(ticket.status, Status::InProgress);
+    }
+
+    #[test]
+    fn keeps_a_cancelled_ticket_cancelled() {
+        let workspace = workspace();
+        set_status(&workspace.folio, "acme", "wire-the-callback", "cancelled").unwrap();
+
+        let result = set_status(&workspace.folio, "acme", "wire-the-callback", "open");
+
+        assert!(matches!(result, Err(DomainError::Conflict(_))));
+    }
+
+    #[test]
+    fn creates_a_project_with_a_free_slug() {
+        let workspace = workspace();
+
+        let project = create_project(&workspace.folio, "  Acme  ").unwrap();
+
+        assert_eq!(project.name, "Acme");
+        assert_eq!(project.slug.as_str(), "acme-2");
+    }
+
+    #[test]
+    fn refuses_a_project_without_a_name() {
+        let workspace = workspace();
+
+        assert!(create_project(&workspace.folio, "   ").is_err());
+    }
+}

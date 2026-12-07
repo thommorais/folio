@@ -1,4 +1,5 @@
 mod dto;
+mod edits;
 mod state;
 
 use dto::{EntryDto, ProjectDto, TicketDto, WorkspaceDto};
@@ -77,6 +78,49 @@ fn show_ticket(
 }
 
 #[tauri::command]
+fn create_project(name: String, state: State<'_, AppState>) -> Result<ProjectDto, String> {
+    let guard = state.workspace.lock().map_err(|error| error.to_string())?;
+    let workspace = guard
+        .as_ref()
+        .ok_or_else(|| "open a workspace first".to_string())?;
+    edits::create_project(&workspace.folio, &name)
+        .map(|project| ProjectDto::from(&project))
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn edit_ticket(
+    project: String,
+    ticket: String,
+    edit: edits::TicketEdit,
+    state: State<'_, AppState>,
+) -> Result<TicketDto, String> {
+    let guard = state.workspace.lock().map_err(|error| error.to_string())?;
+    let workspace = guard
+        .as_ref()
+        .ok_or_else(|| "open a workspace first".to_string())?;
+    edits::edit_ticket(&workspace.folio, &project, &ticket, edit)
+        .map(|ticket| TicketDto::from(&ticket))
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn set_ticket_status(
+    project: String,
+    ticket: String,
+    status: String,
+    state: State<'_, AppState>,
+) -> Result<TicketDto, String> {
+    let guard = state.workspace.lock().map_err(|error| error.to_string())?;
+    let workspace = guard
+        .as_ref()
+        .ok_or_else(|| "open a workspace first".to_string())?;
+    edits::set_status(&workspace.folio, &project, &ticket, &status)
+        .map(|ticket| TicketDto::from(&ticket))
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 fn list_entries(
     project: String,
     ticket: Option<String>,
@@ -136,8 +180,11 @@ pub fn run() {
             open_workspace,
             workspace_status,
             list_projects,
+            create_project,
             list_tickets,
             show_ticket,
+            edit_ticket,
+            set_ticket_status,
             list_entries
         ])
         .run(tauri::generate_context!())

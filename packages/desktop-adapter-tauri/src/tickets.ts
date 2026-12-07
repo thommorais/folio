@@ -4,7 +4,13 @@ import { type TicketDto, toTicket } from './dto'
 import { type CallFailure, call, type Invoke } from './invoke'
 
 const toTicketsError = (failure: CallFailure): TicketsError =>
-	failure === 'not-found' ? TicketsError.NotFound : TicketsError.Unavailable
+	failure === 'not-found'
+		? TicketsError.NotFound
+		: failure === 'invalid'
+			? TicketsError.Invalid
+			: failure === 'conflict'
+				? TicketsError.Conflict
+				: TicketsError.Unavailable
 
 const createTauriTickets = (invoke: Invoke): TicketsPort => ({
 	list: async (project, { includeArchived }) => {
@@ -13,6 +19,14 @@ const createTauriTickets = (invoke: Invoke): TicketsPort => ({
 	},
 	get: async (project, ticket) => {
 		const result = await call<TicketDto>(invoke, 'show_ticket', { project, ticket })
+		return result.success ? ok(toTicket(result.data)) : err(toTicketsError(result.error))
+	},
+	edit: async (project, ticket, edit) => {
+		const result = await call<TicketDto>(invoke, 'edit_ticket', { project, ticket, edit })
+		return result.success ? ok(toTicket(result.data)) : err(toTicketsError(result.error))
+	},
+	setStatus: async (project, ticket, status) => {
+		const result = await call<TicketDto>(invoke, 'set_ticket_status', { project, ticket, status })
 		return result.success ? ok(toTicket(result.data)) : err(toTicketsError(result.error))
 	},
 })

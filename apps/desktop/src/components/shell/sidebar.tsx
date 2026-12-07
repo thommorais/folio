@@ -1,4 +1,5 @@
 import type { Project } from '@thom/desktop-core/domain/project'
+import type { ProjectsError } from '@thom/desktop-core/ports/projects'
 import { useLocation } from '@solidjs/router'
 import {
 	Activity,
@@ -62,6 +63,65 @@ type SidebarProps = {
 	readonly onCycleTheme: () => void
 	readonly onToggle: () => void
 	readonly titlebarInset: boolean
+	readonly onCreateProject: (name: string) => Promise<ProjectsError | undefined>
+}
+
+const NewProjectField = (props: {
+	readonly onCreate: (name: string) => Promise<ProjectsError | undefined>
+	readonly onClose: () => void
+}) => {
+	const content = useIntlayer('navigation')
+	const [pending, setPending] = createSignal(false)
+	const [error, setError] = createSignal<ProjectsError>()
+
+	const submit = async (input: HTMLInputElement) => {
+		const name = input.value.trim()
+		if (name === '') return props.onClose()
+		setPending(true)
+		setError(undefined)
+		const failure = await props.onCreate(name)
+		setPending(false)
+		if (failure) {
+			setError(failure)
+			input.focus()
+			return
+		}
+		props.onClose()
+	}
+
+	return (
+		<li class='flex flex-col gap-1 px-1 py-0.5'>
+			<input
+				ref={element => queueMicrotask(() => element.focus())}
+				aria-label={content.newProject.name.value}
+				placeholder={content.newProject.placeholder.value}
+				disabled={pending()}
+				spellcheck={false}
+				autocomplete='off'
+				class='border-line text-fg focus:border-fg placeholder:text-faint h-7 border bg-transparent px-2 text-[13px] outline-none'
+				onKeyDown={(event: KeyboardEvent & { readonly currentTarget: HTMLInputElement }) => {
+					if (event.key === 'Enter') {
+						event.preventDefault()
+						void submit(event.currentTarget)
+					}
+					if (event.key === 'Escape') {
+						event.preventDefault()
+						props.onClose()
+					}
+				}}
+				onBlur={(event: FocusEvent & { readonly currentTarget: HTMLInputElement }) => {
+					if (!pending() && event.currentTarget.value.trim() === '') props.onClose()
+				}}
+			/>
+			<Show when={error()}>
+				{failure => (
+					<p role='alert' class='text-red px-0.5 text-[11px]'>
+						{content.newProject.errors[failure()].value}
+					</p>
+				)}
+			</Show>
+		</li>
+	)
 }
 
 const currentProject = (pathname: string): string | undefined => {
@@ -123,6 +183,7 @@ const Sidebar = (props: SidebarProps) => {
 		return new Set(slug === undefined ? [] : [slug])
 	})
 	const panel = createPanelWidth(SIDEBAR_PANEL)
+	const [adding, setAdding] = createSignal(false)
 	const toggleProject = (slug: string) =>
 		setOpen(opened => {
 			const next = new Set(opened)
@@ -174,7 +235,12 @@ const Sidebar = (props: SidebarProps) => {
 				<NavItem href={workspacePath('recent')} icon={RotateCcwClock} label={content.workspace.recent.value} />
 				<div class='mt-3 flex items-center justify-between px-2 py-1'>
 					<h2 class='text-muted text-[11px] font-normal'>{content.projects.value}</h2>
-					<IconButton icon={Plus} label={content.addProject.value} class='size-5 [&_span]:size-[13px]' />
+					<IconButton
+						icon={Plus}
+						label={content.addProject.value}
+						class='size-5 [&_span]:size-[13px]'
+						onClick={() => setAdding(true)}
+					/>
 				</div>
 				<ul class='flex flex-col gap-0.5'>
 					<For each={props.projects}>
@@ -187,6 +253,9 @@ const Sidebar = (props: SidebarProps) => {
 							/>
 						)}
 					</For>
+					<Show when={adding()}>
+						<NewProjectField onCreate={props.onCreateProject} onClose={() => setAdding(false)} />
+					</Show>
 				</ul>
 				<div class='mt-3 flex flex-col gap-0.5'>
 					<NavItem href={workspacePath('knowledge')} icon={BookOpen} label={content.workspace.knowledge.value} />

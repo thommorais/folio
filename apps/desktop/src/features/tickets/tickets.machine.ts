@@ -27,6 +27,7 @@ type TicketsEvent =
 	| { readonly type: 'SET_PROJECT'; readonly project: string }
 	| { readonly type: 'FOCUS'; readonly slug: string }
 	| { readonly type: 'UNFOCUS' }
+	| { readonly type: 'UPDATE'; readonly ticket: Ticket }
 
 type TicketsContext = {
 	readonly project: string
@@ -137,6 +138,15 @@ const ticketsMachine = setup({
 			}),
 		},
 		COLLAPSE_ALL: { actions: assign({ expanded: () => new Set<string>() }) },
+		UPDATE: {
+			actions: assign({
+				tickets: ({ context, event }) =>
+					context.tickets?.flatMap(item => {
+						if (item.id !== event.ticket.id) return [item]
+						return event.ticket.archived && !context.includeArchived ? [] : [event.ticket]
+					}),
+			}),
+		},
 	},
 	states: {
 		idle: {},

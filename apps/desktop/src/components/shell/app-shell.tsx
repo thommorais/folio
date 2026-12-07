@@ -10,7 +10,7 @@ import { useIntlayer } from 'solid-intlayer'
 import { fromPromise } from 'xstate'
 import { useActor } from '_/app/actor/use-actor'
 import { type Container, useContainer } from '_/app/container'
-import { deepLinkPath } from '_/app/route-paths'
+import { deepLinkPath, projectPath } from '_/app/route-paths'
 import { createThemeControl } from '_/app/theme'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
@@ -136,6 +136,13 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 									onCycleTheme={themeControl.cycle}
 									onToggle={() => setCollapsed(true)}
 									titlebarInset={insideMacTauri()}
+									onCreateProject={async name => {
+										const created = await container.projects.create(name)
+										if (!created.success) return created.error
+										send({ type: 'RETRY' })
+										navigate(projectPath(created.data.slug, 'tickets'))
+										return undefined
+									}}
 								/>
 							</Show>
 							<main

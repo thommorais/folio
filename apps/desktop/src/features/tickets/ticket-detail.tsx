@@ -1,12 +1,12 @@
 import { isTerminal, type Ticket } from '@thom/desktop-core/domain/ticket'
-import { ChevronDown, ChevronRight, ChevronUp, Ellipsis, Focus, MapPin, PanelRight } from 'lucide-static'
+import type { TicketsError } from '@thom/desktop-core/ports/tickets'
+import { ChevronDown, ChevronRight, ChevronUp, Focus, MapPin, PanelRight } from 'lucide-static'
 import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { projectPath, ticketPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
 import { Markdown } from '_/components/markdown/markdown'
-import { PriorityChip } from '_/components/records/priority'
-import { StatusBadge, StatusGlyph } from '_/components/records/status'
+import { StatusGlyph } from '_/components/records/status'
 import { WayfinderChip } from '_/components/records/wayfinder'
 import { Gone } from '_/components/states/gone'
 import { LoadError } from '_/components/states/load-error'
@@ -17,7 +17,8 @@ import { Segmented } from '_/components/ui/segmented'
 import { TagChip } from '_/components/ui/tag-chip'
 import { ActivityFeed } from './activity-feed'
 import { useFocusParam } from './focus-param'
-import type { TicketDetail } from './ticket-detail.machine'
+import { MoreActions, PriorityMenu, StatusMenu, TitleEditor } from './ticket-controls'
+import type { TicketChange, TicketDetail } from './ticket-detail.machine'
 
 type RecordTab = 'overview' | 'activity' | 'children'
 
@@ -35,6 +36,9 @@ type TicketDetailPaneProps = {
 	readonly onNavigate: (ticket: Ticket) => void
 	readonly onToggleFocus: () => void
 	readonly onToggleRail: () => void
+	readonly saving: boolean
+	readonly saveError?: TicketsError
+	readonly onChange: (change: TicketChange) => void
 }
 
 const dueOf = (date: Date) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
@@ -42,8 +46,12 @@ const dueOf = (date: Date) => new Intl.DateTimeFormat('en-GB', { day: 'numeric',
 const AncestryStrip = (
 	props: Pick<
 		TicketDetailPaneProps,
-		'project' | 'ancestors' | 'children' | 'previous' | 'next' | 'focused' | 'onNavigate' | 'onToggleFocus' | 'onToggleRail'
-	>,
+		'project' | 'ancestors' | 'children' | 'previous' | 'next' | 'focused' | 'onNavigate' | 'onToggleFocus' | 'onToggleRail' | 'saving'
+	> & {
+		readonly archived: boolean
+		readonly onEditTitle: () => void
+		readonly onArchive: (archived: boolean) => void
+	},
 ) => {
 	const content = useIntlayer('tickets')
 	const { focus } = useFocusParam()
@@ -87,7 +95,12 @@ const AncestryStrip = (
 				disabled={!props.focused && props.children.length === 0}
 				onClick={() => props.onToggleFocus()}
 			/>
-			<IconButton icon={Ellipsis} label={content.more.value} disabled />
+			<MoreActions
+				archived={props.archived}
+				pending={props.saving}
+				onEditTitle={() => props.onEditTitle()}
+				onArchive={archived => props.onArchive(archived)}
+			/>
 			<IconButton
 				icon={PanelRight}
 				label={content.toggleRail.value}
@@ -98,7 +111,11 @@ const AncestryStrip = (
 	)
 }
 
-const Properties = (props: { readonly ticket: Ticket }) => {
+const Properties = (props: {
+	readonly ticket: Ticket
+	readonly saving: boolean
+	readonly onChange: (change: TicketChange) => void
+}) => {
 	const content = useIntlayer('tickets')
 	const unset = () =>
 		[
@@ -110,9 +127,20 @@ const Properties = (props: { readonly ticket: Ticket }) => {
 	return (
 		<>
 			<div class='flex flex-wrap items-center gap-2'>
-				<StatusBadge status={props.ticket.status} />
-				<PriorityChip priority={props.ticket.priority} />
+				<StatusMenu
+					status={props.ticket.status}
+					pending={props.saving}
+					onChange={status => props.onChange({ kind: 'status', status })}
+				/>
+				<PriorityMenu
+					priority={props.ticket.priority}
+					pending={props.saving}
+					onChange={priority => props.onChange({ kind: 'edit', edit: { priority } })}
+				/>
 				<Show when={props.ticket.wayfinder}>{kind => <WayfinderChip kind={kind()} />}</Show>
+				<Show when={props.ticket.archived}>
+					<TagChip>{content.archived.value}</TagChip>
+				</Show>
 			</div>
 			<div class='flex flex-wrap items-center gap-2'>
 				<For each={props.ticket.tags}>{tag => <TagChip>{tag}</TagChip>}</For>
@@ -151,7 +179,18 @@ const ChildList = (props: { readonly project: string; readonly children: readonl
 	)
 }
 
-const TicketBody = (props: { readonly ticket: Ticket; readonly entries: TicketDetail['entries']; readonly project: string; readonly children: readonly Ticket[]; readonly now: Date }) => {
+const TicketBody = (props: {
+	readonly ticket: Ticket
+	readonly entries: TicketDetail['entries']
+	readonly project: string
+	readonly children: readonly Ticket[]
+	readonly now: Date
+	readonly saving: boolean
+	readonly saveError?: TicketsError
+	readonly editingTitle: boolean
+	readonly onEditTitle: (editing: boolean) => void
+	readonly onChange: (change: TicketChange) => void
+}) => {
 	const content = useIntlayer('tickets')
 	const slug = createMemo(() => props.ticket.slug)
 	const [tab, setTab] = createSignal((): RecordTab => {
@@ -161,8 +200,27 @@ const TicketBody = (props: { readonly ticket: Ticket; readonly entries: TicketDe
 
 	return (
 		<div class='flex flex-col gap-4 px-8 py-6'>
-			<h2 class='text-fg text-[22px]/7 font-medium select-text'>{props.ticket.title}</h2>
-			<Properties ticket={props.ticket} />
+			<Show
+				when={props.editingTitle}
+				fallback={<h2 class='text-fg text-[22px]/7 font-medium select-text'>{props.ticket.title}</h2>}
+			>
+				<TitleEditor
+					title={props.ticket.title}
+					onSave={title => {
+						props.onEditTitle(false)
+						props.onChange({ kind: 'edit', edit: { title } })
+					}}
+					onCancel={() => props.onEditTitle(false)}
+				/>
+			</Show>
+			<Show when={props.saveError}>
+				{error => (
+					<p role='alert' class='text-red text-xs'>
+						{content.saveErrors[error()].value}
+					</p>
+				)}
+			</Show>
+			<Properties ticket={props.ticket} saving={props.saving} onChange={props.onChange} />
 			<Segmented.Root defaultValue='overview' value={tab()} onValueChange={value => setTab(value as RecordTab)}>
 				<Segmented.List aria-label={content.recordTabs.value} class='border-line w-full justify-start border-b'>
 					<Segmented.Trigger value='overview'>{content.overview.value}</Segmented.Trigger>
@@ -202,6 +260,11 @@ const TicketBody = (props: { readonly ticket: Ticket; readonly entries: TicketDe
 
 const TicketDetailPane = (props: TicketDetailPaneProps) => {
 	const content = useIntlayer('tickets')
+	const slug = createMemo(() => props.detail?.ticket.slug)
+	const [editingTitle, setEditingTitle] = createSignal((): boolean => {
+		slug()
+		return false
+	})
 
 	return (
 		<section class='flex h-full min-w-0 flex-1 flex-col' aria-label={props.detail?.ticket.title}>
@@ -232,6 +295,10 @@ const TicketDetailPane = (props: TicketDetailPaneProps) => {
 								onNavigate={props.onNavigate}
 								onToggleFocus={props.onToggleFocus}
 								onToggleRail={props.onToggleRail}
+								saving={props.saving}
+								archived={detail().ticket.archived}
+								onEditTitle={() => setEditingTitle(true)}
+								onArchive={archived => props.onChange({ kind: 'edit', edit: { archived } })}
 							/>
 							<div class='min-h-0 flex-1 overflow-y-auto' aria-busy={props.state === 'loading' ? 'true' : 'false'}>
 								<TicketBody
@@ -240,6 +307,11 @@ const TicketDetailPane = (props: TicketDetailPaneProps) => {
 									project={props.project}
 									children={props.children}
 									now={props.now}
+									saving={props.saving}
+									saveError={props.saveError}
+									editingTitle={editingTitle()}
+									onEditTitle={setEditingTitle}
+									onChange={props.onChange}
 								/>
 							</div>
 						</>

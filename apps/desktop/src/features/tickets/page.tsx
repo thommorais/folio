@@ -7,10 +7,10 @@ import { cn } from 'tailwind-variants'
 import { fromPromise } from 'xstate'
 import { useActor } from '_/app/actor/use-actor'
 import { useContainer } from '_/app/container'
-import { ticketPath } from '_/app/route-paths'
+import { projectPath, ticketPath } from '_/app/route-paths'
 import { ContextRail } from './context-rail'
 import { NoSelection, TicketDetailPane } from './ticket-detail'
-import { type DetailInput, ticketDetailMachine } from './ticket-detail.machine'
+import { type DetailInput, type SaveInput, ticketDetailMachine } from './ticket-detail.machine'
 import { useFocusParam } from './focus-param'
 import { focusContains, type LoadInput, shownRows, ticketsMachine } from './tickets.machine'
 import { TreePane } from './tree-pane'
@@ -36,6 +36,7 @@ const SelectedTicket = (props: {
 	readonly focus?: string
 	readonly onNavigate: (ticket: Ticket) => void
 	readonly onFocus: (slug: string | undefined) => void
+	readonly onSaved: (ticket: Ticket) => void
 }) => {
 	const { clock, entries, tickets } = useContainer()
 	const [railOpen, setRailOpen] = createSignal(false)
@@ -51,6 +52,17 @@ const SelectedTicket = (props: {
 					if (!records.success) return err(TicketsError.Unavailable)
 					return ok({ ticket: ticket.data, entries: records.data })
 				}),
+				save: fromPromise(({ input }: { input: SaveInput }) =>
+					input.change.kind === 'status'
+						? tickets.setStatus(input.project, input.ticket, input.change.status)
+						: tickets.edit(input.project, input.ticket, input.change.edit),
+				),
+			},
+			actions: {
+				saved: ({ event }) => {
+					const output = (event as { output?: { success: boolean; data?: Ticket } }).output
+					if (output?.success && output.data) props.onSaved(output.data)
+				},
 			},
 		}),
 	)
@@ -68,6 +80,7 @@ const SelectedTicket = (props: {
 		if (current.matches('gone')) return 'gone'
 		if (current.matches('failed')) return 'failed'
 		if (current.matches('loading') || current.matches('idle')) return 'loading'
+		if (current.matches('saving')) return 'ready'
 		return 'ready'
 	}
 	const ticket = () => snapshot().context.data?.ticket
@@ -102,6 +115,9 @@ const SelectedTicket = (props: {
 					if (current) props.onFocus(current.slug === props.focus ? undefined : current.slug)
 				}}
 				onToggleRail={() => setRailOpen(open => !open)}
+				saving={snapshot().matches('saving')}
+				saveError={snapshot().context.saveError}
+				onChange={change => send({ type: 'CHANGE', change })}
 			/>
 			<Show when={state() === 'ready' ? ticket() : undefined}>
 				{current => (
@@ -245,6 +261,10 @@ const TicketsPage = () => {
 						focus={snapshot().context.focus}
 						onNavigate={open}
 						onFocus={focus}
+						onSaved={saved => {
+							send({ type: 'UPDATE', ticket: saved })
+							if (saved.archived && !snapshot().context.includeArchived) navigate(projectPath(params.project, 'tickets'))
+						}}
 					/>
 				)}
 			</Show>

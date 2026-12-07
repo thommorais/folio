@@ -171,4 +171,26 @@ describe('ticketsMachine', () => {
 
 		await waitFor(actor, state => state.matches('ready'))
 	})
+
+	it('shows a saved ticket without reloading the list', async () => {
+		const { actor, load } = run()
+		await waitFor(actor, state => state.matches('ready'))
+
+		actor.send({ type: 'UPDATE', ticket: { ...ticket('other'), title: 'Renamed', status: 'done' } })
+
+		const saved = actor.getSnapshot().context.tickets?.find(item => item.id === 'other')
+		expect([saved?.title, saved?.status]).toEqual(['Renamed', 'done'])
+		expect(actor.getSnapshot().matches('ready')).toBe(true)
+		expect(load).toHaveBeenCalledTimes(1)
+	})
+
+	it('drops a ticket archived while archived tickets are hidden', async () => {
+		const { actor } = run()
+		await waitFor(actor, state => state.matches('ready'))
+
+		actor.send({ type: 'UPDATE', ticket: ticket('other', undefined, true) })
+
+		expect(ids(actor)).not.toContain('other')
+	})
 })
+

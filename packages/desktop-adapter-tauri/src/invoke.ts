@@ -5,6 +5,8 @@ type Invoke = <T>(command: string, args?: Record<string, unknown>) => Promise<T>
 const CallFailure = {
 	NotOpen: 'not-open',
 	NotFound: 'not-found',
+	Invalid: 'invalid',
+	Conflict: 'conflict',
 	Unavailable: 'unavailable',
 } as const
 
@@ -14,6 +16,8 @@ const classify = (reason: unknown): CallFailure => {
 	const message = String(reason)
 	if (message.includes('open a workspace first')) return CallFailure.NotOpen
 	if (message.startsWith('not found')) return CallFailure.NotFound
+	if (message.startsWith('conflict')) return CallFailure.Conflict
+	if (/ (is required|must be at most|is invalid)/.test(message)) return CallFailure.Invalid
 	return CallFailure.Unavailable
 }
 

@@ -22,3 +22,6 @@ tauri = { version = "2.13.0", features = [] }
 tauri-plugin-deep-link = "2.6.3"
 tauri-plugin-dialog = "2.9.0"
 ulid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

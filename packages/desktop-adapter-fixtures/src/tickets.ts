@@ -160,13 +160,46 @@ const toTicket = (seed: TicketSeed): Ticket => ({
 
 const DEMO_TICKETS: readonly Ticket[] = SEEDS.map(toTicket)
 
-const createFixtureTickets = (tickets: readonly Ticket[] = DEMO_TICKETS): TicketsPort => ({
-	list: async (project, { includeArchived }) =>
-		ok(tickets.filter(ticket => ticket.projectId === project && (includeArchived || !ticket.archived))),
-	get: async (project, slug) => {
-		const found = tickets.find(ticket => ticket.projectId === project && ticket.slug === slug)
-		return found ? ok(found) : err(TicketsError.NotFound)
-	},
-})
+const TITLE_MAX = 200
+
+const createFixtureTickets = (seed: readonly Ticket[] = DEMO_TICKETS): TicketsPort => {
+	let tickets = seed
+	const find = (project: string, slug: string) =>
+		tickets.find(ticket => ticket.projectId === project && ticket.slug === slug)
+	const save = (next: Ticket): Ticket => {
+		tickets = tickets.map(ticket => (ticket.id === next.id ? next : ticket))
+		return next
+	}
+
+	return {
+		list: async (project, { includeArchived }) =>
+			ok(tickets.filter(ticket => ticket.projectId === project && (includeArchived || !ticket.archived))),
+		get: async (project, slug) => {
+			const found = find(project, slug)
+			return found ? ok(found) : err(TicketsError.NotFound)
+		},
+		edit: async (project, slug, edit) => {
+			const found = find(project, slug)
+			if (!found) return err(TicketsError.NotFound)
+			const title = edit.title?.trim()
+			if (title !== undefined && (title === '' || title.length > TITLE_MAX)) return err(TicketsError.Invalid)
+			return ok(
+				save({
+					...found,
+					...(title !== undefined ? { title } : {}),
+					...(edit.priority ? { priority: edit.priority } : {}),
+					...(edit.archived !== undefined ? { archived: edit.archived } : {}),
+					updatedAt: new Date(),
+				}),
+			)
+		},
+		setStatus: async (project, slug, status) => {
+			const found = find(project, slug)
+			if (!found) return err(TicketsError.NotFound)
+			if (found.status === 'cancelled' && status !== 'cancelled') return err(TicketsError.Conflict)
+			return ok(save({ ...found, status, updatedAt: new Date() }))
+		},
+	}
+}
 
 export { createFixtureTickets, DEMO_TICKETS }
