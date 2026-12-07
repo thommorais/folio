@@ -1,4 +1,4 @@
-import type { TicketRow } from '@thom/desktop-core/domain/ticket'
+import type { Ticket, TicketRow } from '@thom/desktop-core/domain/ticket'
 import { ChevronDown, ChevronRight, ChevronsUpDown, ListFilter, Plus } from 'lucide-static'
 import { For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
@@ -23,6 +23,8 @@ type TreePaneProps = {
 	readonly failed: boolean
 	readonly includeArchived: boolean
 	readonly allExpanded: boolean
+	readonly focusTrail?: { readonly ticket: Ticket; readonly ancestors: readonly Ticket[] }
+	readonly onFocus: (id: string | undefined) => void
 	readonly onToggle: (id: string) => void
 	readonly onToggleAll: () => void
 	readonly onArchived: (shown: boolean) => void
@@ -77,6 +79,42 @@ const TreeRow = (props: { readonly row: TicketRow; readonly project: string; rea
 	)
 }
 
+const TRAIL_LINK = 'text-muted hover:text-fg shrink-0 truncate text-[13px]'
+
+const FocusTrail = (props: {
+	readonly ticket: Ticket
+	readonly ancestors: readonly Ticket[]
+	readonly onFocus: (id: string | undefined) => void
+}) => {
+	const content = useIntlayer('tickets')
+	const separator = () => <Icon svg={ChevronRight} class='text-faint size-3 shrink-0' />
+
+	return (
+		<nav
+			aria-label={content.focusedSubtree.value}
+			class='border-line flex h-9 shrink-0 items-center gap-1.5 overflow-hidden border-b pr-3 pl-4'
+		>
+			<button type='button' class={TRAIL_LINK} onClick={() => props.onFocus(undefined)}>
+				{content.allTickets.value}
+			</button>
+			<For each={props.ancestors}>
+				{ancestor => (
+					<>
+						{separator()}
+						<button type='button' class={cn(TRAIL_LINK, 'min-w-0 shrink')} onClick={() => props.onFocus(ancestor.id)}>
+							{ancestor.title}
+						</button>
+					</>
+				)}
+			</For>
+			{separator()}
+			<span class='text-fg min-w-0 truncate text-[13px]' aria-current='location'>
+				{props.ticket.title}
+			</span>
+		</nav>
+	)
+}
+
 const TreePane = (props: TreePaneProps) => {
 	const content = useIntlayer('tickets')
 
@@ -127,6 +165,9 @@ const TreePane = (props: TreePaneProps) => {
 					<span class='xl:hidden'>{content.all.value}</span>
 				</Button>
 			</div>
+			<Show when={props.focusTrail}>
+				{trail => <FocusTrail ticket={trail().ticket} ancestors={trail().ancestors} onFocus={props.onFocus} />}
+			</Show>
 			<div class='min-h-0 flex-1 overflow-y-auto'>
 				<Show when={props.failed}>
 					<LoadError class='m-3' message={content.loadFailed.value} onRetry={() => props.onRetry()} />

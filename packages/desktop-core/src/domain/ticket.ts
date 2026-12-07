@@ -95,6 +95,15 @@ const rowsOf = (node: TicketNode, depth: number, expanded: ReadonlySet<string>):
 const visibleTicketRows = (tree: readonly TicketNode[], expanded: ReadonlySet<string>): readonly TicketRow[] =>
 	tree.flatMap(node => rowsOf(node, 0, expanded))
 
+const ticketSubtree = (tree: readonly TicketNode[], id: string): TicketNode | undefined => {
+	for (const node of tree) {
+		if (node.ticket.id === id) return node
+		const found = ticketSubtree(node.children, id)
+		if (found) return found
+	}
+	return undefined
+}
+
 const ticketAncestry = (tickets: readonly Ticket[], id: string): readonly Ticket[] => {
 	const byId = new Map(tickets.map(ticket => [ticket.id, ticket]))
 	const ancestors: Ticket[] = []
@@ -147,6 +156,7 @@ export {
 	TICKET_STATUSES,
 	ticketAncestry,
 	ticketSiblings,
+	ticketSubtree,
 	ticketWindow,
 	visibleTicketRows,
 	WAYFINDERS,

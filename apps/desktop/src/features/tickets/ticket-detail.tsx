@@ -28,16 +28,21 @@ type TicketDetailPaneProps = {
 	readonly children: readonly Ticket[]
 	readonly previous?: Ticket
 	readonly next?: Ticket
+	readonly focused: boolean
 	readonly now: Date
 	readonly onRetry: () => void
 	readonly onNavigate: (ticket: Ticket) => void
+	readonly onToggleFocus: () => void
 	readonly onToggleRail: () => void
 }
 
 const dueOf = (date: Date) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
 
 const AncestryStrip = (
-	props: Pick<TicketDetailPaneProps, 'project' | 'ancestors' | 'previous' | 'next' | 'onNavigate' | 'onToggleRail'>,
+	props: Pick<
+		TicketDetailPaneProps,
+		'project' | 'ancestors' | 'children' | 'previous' | 'next' | 'focused' | 'onNavigate' | 'onToggleFocus' | 'onToggleRail'
+	>,
 ) => {
 	const content = useIntlayer('tickets')
 
@@ -72,7 +77,14 @@ const AncestryStrip = (
 				disabled={!props.next}
 				onClick={() => props.next && props.onNavigate(props.next)}
 			/>
-			<IconButton icon={Focus} label={content.focusSubtree.value} disabled />
+			<IconButton
+				icon={Focus}
+				label={content.focusSubtree.value}
+				aria-pressed={props.focused ? 'true' : 'false'}
+				class='aria-pressed:text-fg aria-pressed:bg-dim'
+				disabled={!props.focused && props.children.length === 0}
+				onClick={() => props.onToggleFocus()}
+			/>
 			<IconButton icon={Ellipsis} label={content.more.value} disabled />
 			<IconButton
 				icon={PanelRight}
@@ -210,9 +222,12 @@ const TicketDetailPane = (props: TicketDetailPaneProps) => {
 							<AncestryStrip
 								project={props.project}
 								ancestors={props.ancestors}
+								children={props.children}
 								previous={props.previous}
 								next={props.next}
+								focused={props.focused}
 								onNavigate={props.onNavigate}
+								onToggleFocus={props.onToggleFocus}
 								onToggleRail={props.onToggleRail}
 							/>
 							<div class='min-h-0 flex-1 overflow-y-auto' aria-busy={props.state === 'loading' ? 'true' : 'false'}>

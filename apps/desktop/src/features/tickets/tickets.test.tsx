@@ -254,6 +254,63 @@ describe('ticket detail', () => {
 	})
 })
 
+describe('subtree focus', () => {
+	const focusButton = () => named<HTMLButtonElement>('Focus subtree')
+	const trail = () => document.querySelector('nav[aria-label="Focused subtree"]')
+
+	it('shows only the subtree of the ticket and leaves a trail to exit', async () => {
+		await mountApp(tickets('plan-the-graph-view'))
+
+		await click(focusButton())
+
+		expect(focusButton()?.getAttribute('aria-pressed')).toBe('true')
+		expect(treeTitles()).toEqual(['Plan the graph view', ...PLAN_CHILDREN])
+		expect([...(trail()?.querySelectorAll('button') ?? [])].map(button => text(button))).toEqual([
+			'All tickets',
+			'Make the work legible',
+		])
+
+		await click(named('Make the work legible', trail() ?? undefined))
+
+		expect(treeTitles()[0]).toBe('Make the work legible')
+		expect(treeTitles()).not.toContain('Search ranking ignores recency')
+
+		await click(named('All tickets', trail() ?? undefined))
+
+		expect(trail()).toBeNull()
+		expect(treeTitles()).toContain('Search ranking ignores recency')
+		expect(treeTitles()).toContain('Plan the graph view')
+	})
+
+	it('exits the focus from the same button', async () => {
+		await mountApp(tickets('plan-the-graph-view'))
+
+		await click(focusButton())
+		await click(focusButton())
+
+		expect(focusButton()?.getAttribute('aria-pressed')).toBe('false')
+		expect(trail()).toBeNull()
+		expect(treeTitles()).toContain('Search ranking ignores recency')
+	})
+
+	it('exits the focus when a ticket outside the subtree opens', async () => {
+		const { history } = await mountApp(tickets('plan-the-graph-view'))
+
+		await click(focusButton())
+		await click(named('Next sibling'))
+
+		expect(history.get()).toBe(tickets('rank-the-graph-by-longest-path'))
+		expect(trail()).toBeNull()
+		expect(treeTitles()).toContain('Search ranking ignores recency')
+	})
+
+	it('offers no focus for a ticket without children', async () => {
+		await mountApp(tickets('prototype-the-rail'))
+
+		expect(focusButton()?.disabled).toBe(true)
+	})
+})
+
 describe('context rail', () => {
 	it('lists the siblings and marks the current ticket', async () => {
 		await mountApp(tickets('how-dense-does-the-graph-get'))

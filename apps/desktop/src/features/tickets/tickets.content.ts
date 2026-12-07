@@ -34,6 +34,8 @@ const ticketsContent = {
 		previousSibling: t({ en: 'Previous sibling' }),
 		nextSibling: t({ en: 'Next sibling' }),
 		focusSubtree: t({ en: 'Focus subtree' }),
+		focusedSubtree: t({ en: 'Focused subtree' }),
+		allTickets: t({ en: 'All tickets' }),
 		more: t({ en: 'More actions' }),
 		toggleRail: t({ en: 'Toggle context' }),
 		size: t({ en: 'size' }),

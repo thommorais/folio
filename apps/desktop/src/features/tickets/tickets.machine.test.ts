@@ -115,6 +115,49 @@ describe('ticketsMachine', () => {
 		expect(actor.getSnapshot().context.expanded.size).toBe(0)
 	})
 
+	it('shows only the focused subtree, with its children open', async () => {
+		const { actor } = run()
+		await waitFor(actor, state => state.matches('ready'))
+
+		actor.send({ type: 'FOCUS', id: 'child' })
+
+		expect(ids(actor)).toEqual(['child', 'leaf'])
+		expect(shownRows(actor.getSnapshot().context)[0]?.depth).toBe(0)
+
+		actor.send({ type: 'UNFOCUS' })
+
+		expect(actor.getSnapshot().context.focus).toBeUndefined()
+		expect(ids(actor)).toEqual(['root', 'child', 'leaf', 'other'])
+	})
+
+	it('keeps the focus for a ticket inside the subtree and drops it for one outside', async () => {
+		const { actor } = run()
+		await waitFor(actor, state => state.matches('ready'))
+		actor.send({ type: 'FOCUS', id: 'root' })
+
+		actor.send({ type: 'REVEAL', slug: 'leaf' })
+		expect(actor.getSnapshot().context.focus).toBe('root')
+
+		actor.send({ type: 'REVEAL', slug: 'other' })
+		expect(actor.getSnapshot().context.focus).toBeUndefined()
+	})
+
+	it('drops the focus for another project', async () => {
+		const { actor } = run()
+		await waitFor(actor, state => state.matches('ready'))
+		actor.send({ type: 'FOCUS', id: 'root' })
+
+		actor.send({ type: 'SET_PROJECT', project: 'scenarios' })
+
+		expect(actor.getSnapshot().context.focus).toBeUndefined()
+	})
+
+	it('shows the whole tree when the focused ticket is not loaded', () => {
+		const rows = shownRows({ tickets: TICKETS, expanded: new Set(), focus: 'gone' })
+
+		expect(rows.map(row => row.ticket.id)).toEqual(['root', 'other'])
+	})
+
 	it('waits for a retry when loading fails', async () => {
 		const load = vi.fn<Load>().mockResolvedValueOnce(err(TicketsError.Unavailable)).mockResolvedValueOnce(ok(TICKETS))
 		const { actor } = run(load)

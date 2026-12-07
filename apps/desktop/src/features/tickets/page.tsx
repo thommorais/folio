@@ -31,7 +31,9 @@ const SelectedTicket = (props: {
 	readonly project: string
 	readonly slug: string
 	readonly tickets: readonly Ticket[]
+	readonly focus?: string
 	readonly onNavigate: (ticket: Ticket) => void
+	readonly onFocus: (id: string | undefined) => void
 }) => {
 	const { clock, entries, tickets } = useContainer()
 	const [railOpen, setRailOpen] = createSignal(false)
@@ -89,9 +91,14 @@ const SelectedTicket = (props: {
 				children={props.tickets.filter(item => item.parentId !== undefined && item.parentId === ticket()?.id)}
 				previous={siblingAt(-1)}
 				next={siblingAt(1)}
+				focused={ticket() !== undefined && ticket()?.id === props.focus}
 				now={clock.now()}
 				onRetry={() => send({ type: 'RETRY' })}
 				onNavigate={props.onNavigate}
+				onToggleFocus={() => {
+					const current = ticket()
+					if (current) props.onFocus(current.id === props.focus ? undefined : current.id)
+				}}
 				onToggleRail={() => setRailOpen(open => !open)}
 			/>
 			<Show when={state() === 'ready' ? ticket() : undefined}>
@@ -149,6 +156,12 @@ const TicketsPage = () => {
 		return parents.size > 0 && [...parents].every(id => snapshot().context.expanded.has(id))
 	}
 	const open = (ticket: Ticket) => navigate(ticketPath(params.project, ticket.slug))
+	const focus = (id: string | undefined) => send(id === undefined ? { type: 'UNFOCUS' } : { type: 'FOCUS', id })
+	const focusTrail = () => {
+		const id = snapshot().context.focus
+		const focused = loaded().find(item => item.id === id)
+		return focused ? { ticket: focused, ancestors: ticketAncestry(loaded(), focused.id) } : undefined
+	}
 
 	onSettled(() => {
 		const onKey = (event: KeyboardEvent) => {
@@ -191,13 +204,24 @@ const TicketsPage = () => {
 				failed={snapshot().matches('failed')}
 				includeArchived={snapshot().context.includeArchived}
 				allExpanded={allExpanded()}
+				focusTrail={focusTrail()}
+				onFocus={focus}
 				onToggle={id => send({ type: 'TOGGLE', id })}
 				onToggleAll={() => send({ type: allExpanded() ? 'COLLAPSE_ALL' : 'EXPAND_ALL' })}
 				onArchived={shown => send({ type: 'SET_ARCHIVED', shown })}
 				onRetry={() => send({ type: 'RETRY' })}
 			/>
 			<Show when={params.ticket} fallback={<NoSelection />}>
-				{slug => <SelectedTicket project={params.project} slug={slug()} tickets={loaded()} onNavigate={open} />}
+				{slug => (
+					<SelectedTicket
+						project={params.project}
+						slug={slug()}
+						tickets={loaded()}
+						focus={snapshot().context.focus}
+						onNavigate={open}
+						onFocus={focus}
+					/>
+				)}
 			</Show>
 		</div>
 	)
