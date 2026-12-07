@@ -200,6 +200,22 @@ describe('ticket detail', () => {
 		expect(detailTitle()).toBe('Prototype the rail')
 	})
 
+	it('opens another ticket on its overview', async () => {
+		await mountApp(tickets('plan-the-graph-view'))
+
+		await click(tab('Children'))
+		await click(linkTo(tickets('prototype-the-rail'), detail() ?? undefined))
+
+		expect(tab('Overview')?.getAttribute('aria-selected')).toBe('true')
+		expect(tab('Children')?.getAttribute('aria-selected')).toBe('false')
+		expect(text(detail())).not.toContain('No children.')
+
+		await click(tab('Activity'))
+		await click(linkTo(tickets('decide-what-the-view-shows'), rail() ?? undefined))
+
+		expect(tab('Overview')?.getAttribute('aria-selected')).toBe('true')
+	})
+
 	it('moves to the previous and next sibling', async () => {
 		const { history } = await mountApp(tickets('how-dense-does-the-graph-get'))
 

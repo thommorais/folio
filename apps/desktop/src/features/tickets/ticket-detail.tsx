@@ -1,6 +1,6 @@
 import { isTerminal, type Ticket } from '@thom/desktop-core/domain/ticket'
 import { ChevronDown, ChevronRight, ChevronUp, Ellipsis, Focus, MapPin, PanelRight } from 'lucide-static'
-import { createSignal, For, Match, Show, Switch } from 'solid-js'
+import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { projectPath, ticketPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
@@ -138,7 +138,11 @@ const ChildList = (props: { readonly project: string; readonly children: readonl
 
 const TicketBody = (props: { readonly ticket: Ticket; readonly entries: TicketDetail['entries']; readonly project: string; readonly children: readonly Ticket[]; readonly now: Date }) => {
 	const content = useIntlayer('tickets')
-	const [tab, setTab] = createSignal<RecordTab>('overview')
+	const slug = createMemo(() => props.ticket.slug)
+	const [tab, setTab] = createSignal((): RecordTab => {
+		slug()
+		return 'overview'
+	})
 
 	return (
 		<div class='flex flex-col gap-4 px-8 py-6'>
