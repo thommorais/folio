@@ -1,0 +1,206 @@
+import { type Ticket, ticketAncestry, ticketSiblings } from '@thom/desktop-core/domain/ticket'
+import { TicketsError } from '@thom/desktop-core/ports/tickets'
+import { err, ok } from '@thom/safe-return'
+import { useNavigate, useParams } from '@solidjs/router'
+import { createEffect, createSignal, onSettled, Show } from 'solid-js'
+import { fromPromise } from 'xstate'
+import { useActor } from '_/app/actor/use-actor'
+import { useContainer } from '_/app/container'
+import { ticketPath } from '_/app/route-paths'
+import { ContextRail } from './context-rail'
+import { NoSelection, TicketDetailPane } from './ticket-detail'
+import { type DetailInput, ticketDetailMachine } from './ticket-detail.machine'
+import { type LoadInput, shownRows, ticketsMachine } from './tickets.machine'
+import { TreePane } from './tree-pane'
+
+type TicketsParams = {
+	readonly project: string
+	readonly ticket?: string
+}
+
+const isTyping = (target: EventTarget | null): boolean =>
+	target instanceof HTMLElement &&
+	(target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+
+const parentIds = (tickets: readonly Ticket[]): ReadonlySet<string> => {
+	const ids = new Set(tickets.map(ticket => ticket.id))
+	return new Set(tickets.flatMap(ticket => (ticket.parentId && ids.has(ticket.parentId) ? [ticket.parentId] : [])))
+}
+
+const SelectedTicket = (props: {
+	readonly project: string
+	readonly slug: string
+	readonly tickets: readonly Ticket[]
+	readonly onNavigate: (ticket: Ticket) => void
+}) => {
+	const { clock, entries, tickets } = useContainer()
+	const [railOpen, setRailOpen] = createSignal(false)
+	const [snapshot, send] = useActor(
+		ticketDetailMachine.provide({
+			actors: {
+				load: fromPromise(async ({ input }: { input: DetailInput }) => {
+					const [ticket, records] = await Promise.all([
+						tickets.get(input.project, input.ticket),
+						entries.forTicket(input.project, input.ticket),
+					])
+					if (!ticket.success) return ticket
+					if (!records.success) return err(TicketsError.Unavailable)
+					return ok({ ticket: ticket.data, entries: records.data })
+				}),
+			},
+		}),
+	)
+
+	createEffect(
+		() => [props.project, props.slug] as const,
+		([project, ticket]) => {
+			send({ type: 'SELECT', project, ticket })
+			setRailOpen(false)
+		},
+	)
+
+	const state = () => {
+		const current = snapshot()
+		if (current.matches('gone')) return 'gone'
+		if (current.matches('failed')) return 'failed'
+		if (current.matches('loading') || current.matches('idle')) return 'loading'
+		return 'ready'
+	}
+	const ticket = () => snapshot().context.data?.ticket
+	const byIds = (ids: readonly string[]) => props.tickets.filter(item => ids.includes(item.id))
+	const siblings = () => {
+		const current = ticket()
+		return current ? ticketSiblings(props.tickets, current.id) : []
+	}
+	const siblingAt = (offset: number) => {
+		const current = ticket()
+		const list = siblings()
+		const index = list.findIndex(item => item.id === current?.id)
+		return index < 0 ? undefined : list[index + offset]
+	}
+
+	return (
+		<div class='relative flex h-full min-w-0 flex-1'>
+			<TicketDetailPane
+				project={props.project}
+				state={state()}
+				detail={snapshot().context.data}
+				ancestors={ticket() ? ticketAncestry(props.tickets, ticket()!.id) : []}
+				children={props.tickets.filter(item => item.parentId !== undefined && item.parentId === ticket()?.id)}
+				previous={siblingAt(-1)}
+				next={siblingAt(1)}
+				now={clock.now()}
+				onRetry={() => send({ type: 'RETRY' })}
+				onNavigate={props.onNavigate}
+				onToggleRail={() => setRailOpen(open => !open)}
+			/>
+			<Show when={state() === 'ready' ? ticket() : undefined}>
+				{current => (
+					<ContextRail
+						class={
+							railOpen()
+								? 'absolute inset-y-0 right-0 z-10 shadow-[-8px_0_24px_-12px_rgb(0_0_0/0.25)] xl:static xl:shadow-none'
+								: 'max-xl:hidden'
+						}
+						project={props.project}
+						ticket={current()}
+						parent={props.tickets.find(item => item.id === current().parentId)}
+						siblings={siblings()}
+						blockers={byIds(current().dependsOn)}
+						blocking={props.tickets.filter(item => item.dependsOn.includes(current().id))}
+						related={byIds(current().relatedTo)}
+					/>
+				)}
+			</Show>
+		</div>
+	)
+}
+
+const TicketsPage = () => {
+	const params = useParams<TicketsParams>()
+	const navigate = useNavigate()
+	const { tickets } = useContainer()
+	const [snapshot, send] = useActor(
+		ticketsMachine.provide({
+			actors: {
+				load: fromPromise(({ input }: { input: LoadInput }) =>
+					tickets.list(input.project, { includeArchived: input.includeArchived }),
+				),
+			},
+		}),
+	)
+
+	createEffect(
+		() => params.ticket,
+		slug => {
+			if (slug) send({ type: 'REVEAL', slug })
+		},
+	)
+
+	createEffect(
+		() => params.project,
+		project => send({ type: 'SET_PROJECT', project }),
+	)
+
+	const rows = () => shownRows(snapshot().context)
+	const loaded = () => snapshot().context.tickets ?? []
+	const allExpanded = () => {
+		const parents = parentIds(loaded())
+		return parents.size > 0 && [...parents].every(id => snapshot().context.expanded.has(id))
+	}
+	const open = (ticket: Ticket) => navigate(ticketPath(params.project, ticket.slug))
+
+	onSettled(() => {
+		const onKey = (event: KeyboardEvent) => {
+			if (isTyping(event.target) || event.metaKey || event.ctrlKey || event.altKey) return
+			const list = rows()
+			const index = list.findIndex(row => row.ticket.slug === params.ticket)
+			const row = list[index]
+			if (event.key === 'j' || event.key === 'k') {
+				const target = list[index < 0 ? 0 : index + (event.key === 'j' ? 1 : -1)]
+				if (!target) return
+				event.preventDefault()
+				open(target.ticket)
+				return
+			}
+			if (!row) return
+			if (event.key === 'ArrowRight' && row.hasChildren && !row.expanded) {
+				event.preventDefault()
+				send({ type: 'EXPAND', id: row.ticket.id })
+			}
+			if (event.key === 'ArrowLeft') {
+				event.preventDefault()
+				if (row.expanded) send({ type: 'COLLAPSE', id: row.ticket.id })
+				else {
+					const parent = loaded().find(item => item.id === row.ticket.parentId)
+					if (parent) open(parent)
+				}
+			}
+		}
+		window.addEventListener('keydown', onKey)
+		return () => window.removeEventListener('keydown', onKey)
+	})
+
+	return (
+		<div class='flex h-full'>
+			<TreePane
+				project={params.project}
+				rows={rows()}
+				selected={params.ticket}
+				loading={snapshot().matches('loading') || snapshot().matches('idle')}
+				failed={snapshot().matches('failed')}
+				includeArchived={snapshot().context.includeArchived}
+				allExpanded={allExpanded()}
+				onToggle={id => send({ type: 'TOGGLE', id })}
+				onToggleAll={() => send({ type: allExpanded() ? 'COLLAPSE_ALL' : 'EXPAND_ALL' })}
+				onArchived={shown => send({ type: 'SET_ARCHIVED', shown })}
+				onRetry={() => send({ type: 'RETRY' })}
+			/>
+			<Show when={params.ticket} fallback={<NoSelection />}>
+				{slug => <SelectedTicket project={params.project} slug={slug()} tickets={loaded()} onNavigate={open} />}
+			</Show>
+		</div>
+	)
+}
+
+export { TicketsPage }

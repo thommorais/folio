@@ -1,0 +1,129 @@
+import { isTerminal, type Ticket } from '@thom/desktop-core/domain/ticket'
+import { Check, Hash, Plus, Terminal } from 'lucide-static'
+import { createSignal, For, type ParentProps, Show } from 'solid-js'
+import { useIntlayer } from 'solid-intlayer'
+import { cn } from 'tailwind-variants'
+import { ticketPath } from '_/app/route-paths'
+import { Icon } from '_/components/icon'
+import { StatusGlyph } from '_/components/records/status'
+import { Button } from '_/components/ui/button'
+
+type ContextRailProps = {
+	readonly project: string
+	readonly ticket: Ticket
+	readonly parent?: Ticket
+	readonly siblings: readonly Ticket[]
+	readonly blockers: readonly Ticket[]
+	readonly blocking: readonly Ticket[]
+	readonly related: readonly Ticket[]
+	readonly class?: string
+}
+
+const Block = (props: ParentProps<{ readonly title: string }>) => (
+	<section class='flex flex-col gap-1.5'>
+		<h2 class='text-muted text-xs font-normal'>{props.title}</h2>
+		{props.children}
+	</section>
+)
+
+const TicketLinks = (props: { readonly project: string; readonly tickets: readonly Ticket[]; readonly current?: string }) => (
+	<ul class='flex flex-col'>
+		<For each={props.tickets}>
+			{ticket => (
+				<li>
+					<a
+						href={ticketPath(props.project, ticket.slug)}
+						aria-current={ticket.id === props.current ? 'true' : undefined}
+						class={cn(
+							'hover:bg-dim/60 flex items-center gap-2 px-1.5 py-1 text-xs',
+							ticket.id === props.current && 'bg-dim',
+							isTerminal(ticket.status) ? 'text-muted' : 'text-fg',
+						)}
+					>
+						<StatusGlyph status={ticket.status} />
+						<span class='truncate'>{ticket.title}</span>
+					</a>
+				</li>
+			)}
+		</For>
+	</ul>
+)
+
+const CopyRow = (props: { readonly icon: string; readonly label: string; readonly value: string; readonly mono?: boolean }) => {
+	const content = useIntlayer('tickets')
+	const [copied, setCopied] = createSignal(false)
+
+	return (
+		<button
+			type='button'
+			class='text-fg hover:bg-dim/60 flex w-full items-start gap-2 py-1 text-left text-xs'
+			onClick={async () => {
+				await navigator.clipboard.writeText(props.value)
+				setCopied(true)
+				setTimeout(() => setCopied(false), 1500)
+			}}
+		>
+			<Icon svg={copied() ? Check : props.icon} class='text-muted mt-0.5 size-[13px]' />
+			<span class='flex-1'>
+				<span class={props.mono ? 'font-mono' : ''}>{props.label}</span>
+				<Show when={props.mono}>
+					<span class='text-muted font-mono break-all'> {props.value}</span>
+				</Show>
+			</span>
+			<Show when={copied()}>
+				<span role='status' class='text-muted font-mono text-[11px]'>
+					{content.copied.value}
+				</span>
+			</Show>
+		</button>
+	)
+}
+
+const ContextRail = (props: ContextRailProps) => {
+	const content = useIntlayer('tickets')
+	const hasRelations = () => props.blockers.length + props.blocking.length + props.related.length > 0
+
+	return (
+		<aside class={cn('border-line bg-canvas flex h-full w-60 shrink-0 flex-col gap-5 overflow-y-auto border-l p-4', props.class)}>
+			<Block
+				title={
+					props.parent ? content.siblingsIn({ parent: props.parent.title }).value : content.rootSiblings.value
+				}
+			>
+				<TicketLinks project={props.project} tickets={props.siblings} current={props.ticket.id} />
+			</Block>
+			<Block title={content.relations.value}>
+				<Show when={hasRelations()} fallback={<p class='text-muted text-xs'>{content.noRelations.value}</p>}>
+					<Show when={props.blockers.length > 0}>
+						<h3 class='text-muted pt-1 text-[11px]'>{content.dependsOn.value}</h3>
+						<TicketLinks project={props.project} tickets={props.blockers} />
+					</Show>
+					<Show when={props.blocking.length > 0}>
+						<h3 class='text-muted pt-1 text-[11px]'>{content.blocks.value}</h3>
+						<TicketLinks project={props.project} tickets={props.blocking} />
+					</Show>
+					<Show when={props.related.length > 0}>
+						<h3 class='text-muted pt-1 text-[11px]'>{content.relatedTo.value}</h3>
+						<TicketLinks project={props.project} tickets={props.related} />
+					</Show>
+				</Show>
+				<Button tone='ghost' class='-ml-2.5 self-start' disabled title={content.viewSoon.value}>
+					<Icon svg={Plus} />
+					{content.addRelation.value}
+				</Button>
+			</Block>
+			<Block title={content.copy.value}>
+				<div class='flex flex-col'>
+					<CopyRow icon={Hash} label={content.slug.value} value={props.ticket.slug} mono />
+					<CopyRow
+						icon={Terminal}
+						label={content.resumeCommand.value}
+						value={`folio resume ${props.project} ${props.ticket.slug}`}
+					/>
+				</div>
+			</Block>
+		</aside>
+	)
+}
+
+export { ContextRail }

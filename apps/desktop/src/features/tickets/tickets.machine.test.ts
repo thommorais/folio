@@ -1,0 +1,127 @@
+import type { Ticket } from '@thom/desktop-core/domain/ticket'
+import { TicketsError } from '@thom/desktop-core/ports/tickets'
+import { err, ok, type Safe } from '@thom/safe-return'
+import { describe, expect, it, vi } from 'vitest'
+import { createActor, fromPromise, waitFor } from 'xstate'
+import { shownRows, ticketsMachine } from './tickets.machine'
+
+const ticket = (id: string, parentId?: string, archived = false): Ticket => ({
+	id,
+	slug: id,
+	projectId: 'folio',
+	title: id,
+	body: '',
+	status: 'open',
+	priority: 'medium',
+	...(parentId ? { parentId } : {}),
+	dependsOn: [],
+	relatedTo: [],
+	tags: [],
+	note: '',
+	resolution: '',
+	assignee: '',
+	archived,
+	createdAt: new Date(0),
+	updatedAt: new Date(0),
+})
+
+const TICKETS = [ticket('root'), ticket('child', 'root'), ticket('leaf', 'child'), ticket('other')]
+
+type Load = (input: { project: string; includeArchived: boolean }) => Promise<Safe<readonly Ticket[], TicketsError>>
+
+const run = (load = vi.fn<Load>(async () => ok(TICKETS)), selected?: string) => {
+	const machine = ticketsMachine.provide({
+		actors: { load: fromPromise(({ input }: { input: { project: string; includeArchived: boolean } }) => load(input)) },
+	})
+	const actor = createActor(machine).start()
+	if (selected) actor.send({ type: 'REVEAL', slug: selected })
+	actor.send({ type: 'SET_PROJECT', project: 'folio' })
+	return { actor, load }
+}
+
+const ids = (actor: ReturnType<typeof run>['actor']) => shownRows(actor.getSnapshot().context).map(row => row.ticket.id)
+
+describe('ticketsMachine', () => {
+	it('waits for a project before it loads', () => {
+		const load = vi.fn<Load>(async () => ok(TICKETS))
+		const actor = createActor(
+			ticketsMachine.provide({ actors: { load: fromPromise(({ input }: { input: { project: string; includeArchived: boolean } }) => load(input)) } }),
+		).start()
+
+		expect(actor.getSnapshot().matches('idle')).toBe(true)
+		expect(load).not.toHaveBeenCalled()
+	})
+
+	it('does not reload when the same project is set again', async () => {
+		const { actor, load } = run()
+		await waitFor(actor, state => state.matches('ready'))
+
+		actor.send({ type: 'SET_PROJECT', project: 'folio' })
+
+		expect(actor.getSnapshot().matches('ready')).toBe(true)
+		expect(load).toHaveBeenCalledTimes(1)
+	})
+
+	it('loads the project tickets without archived ones and shows the roots', async () => {
+		const { actor, load } = run()
+
+		await waitFor(actor, state => state.matches('ready'))
+
+		expect(load).toHaveBeenCalledWith({ project: 'folio', includeArchived: false })
+		expect(ids(actor)).toEqual(['root', 'other'])
+	})
+
+	it('reveals the ancestors of the selected ticket', async () => {
+		const { actor } = run(undefined, 'leaf')
+
+		await waitFor(actor, state => state.matches('ready'))
+
+		expect(ids(actor)).toEqual(['root', 'child', 'leaf', 'other'])
+	})
+
+	it('expands and collapses one ticket or all of them', async () => {
+		const { actor } = run()
+		await waitFor(actor, state => state.matches('ready'))
+
+		actor.send({ type: 'TOGGLE', id: 'root' })
+		expect(ids(actor)).toEqual(['root', 'child', 'other'])
+
+		actor.send({ type: 'EXPAND_ALL' })
+		expect(ids(actor)).toEqual(['root', 'child', 'leaf', 'other'])
+
+		actor.send({ type: 'COLLAPSE_ALL' })
+		expect(ids(actor)).toEqual(['root', 'other'])
+	})
+
+	it('reloads with archived tickets when they are shown', async () => {
+		const { actor, load } = run()
+		await waitFor(actor, state => state.matches('ready'))
+
+		actor.send({ type: 'SET_ARCHIVED', shown: true })
+
+		await waitFor(actor, state => state.matches('ready') && state.context.includeArchived)
+		expect(load).toHaveBeenLastCalledWith({ project: 'folio', includeArchived: true })
+	})
+
+	it('reloads for another project and forgets the expanded tickets', async () => {
+		const { actor, load } = run()
+		await waitFor(actor, state => state.matches('ready'))
+		actor.send({ type: 'TOGGLE', id: 'root' })
+
+		actor.send({ type: 'SET_PROJECT', project: 'scenarios' })
+
+		await waitFor(actor, state => state.matches('ready') && state.context.project === 'scenarios')
+		expect(load).toHaveBeenLastCalledWith({ project: 'scenarios', includeArchived: false })
+		expect(actor.getSnapshot().context.expanded.size).toBe(0)
+	})
+
+	it('waits for a retry when loading fails', async () => {
+		const load = vi.fn<Load>().mockResolvedValueOnce(err(TicketsError.Unavailable)).mockResolvedValueOnce(ok(TICKETS))
+		const { actor } = run(load)
+		await waitFor(actor, state => state.matches('failed'))
+
+		actor.send({ type: 'RETRY' })
+
+		await waitFor(actor, state => state.matches('ready'))
+	})
+})

@@ -1,0 +1,100 @@
+@import 'tailwindcss';
+@import '@journ/bloom-solid/tokens.css';
+@import '@fontsource/hedvig-letters-sans';
+@import '@fontsource-variable/jetbrains-mono';
+
+@source '../node_modules/@journ/bloom-solid/dist';
+
+:root {
+	color-scheme: light dark;
+	--folio-canvas: light-dark(#ffffff, #0d0d0d);
+	--folio-fg: light-dark(#121212, #fafafa);
+	--folio-muted: light-dark(#12121299, #fafafa99);
+	--folio-faint: light-dark(#12121259, #fafafa59);
+	--folio-line: light-dark(#dbdad7, #1c1c1c);
+	--folio-dim: light-dark(#12121214, #fafafa14);
+	--folio-amber: light-dark(#935b00, #fccf28);
+	--folio-scrim: light-dark(#ffffff99, #0d0d0dcc);
+	--folio-wash-open: light-dark(#12121214, #fafafa1a);
+	--folio-wash-progress: light-dark(#fccf2840, #fccf2826);
+	--folio-wash-cancelled: light-dark(#1212120a, #fafafa0d);
+	--folio-text-progress: light-dark(#121212, #fccf28);
+	--folio-text-blocked: light-dark(#121212, #ef4444);
+	--folio-text-pending: light-dark(#121212, #3ba6f5);
+	--folio-text-done: light-dark(#121212, #6875f6);
+}
+
+:root.light {
+	color-scheme: light;
+}
+
+:root.dark {
+	color-scheme: dark;
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+	--font-sans: 'Hedvig Letters Sans', ui-sans-serif, system-ui, sans-serif;
+	--font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+	--font-bloom-display: var(--font-sans);
+	--radius-bloom: 0rem;
+
+	--color-bloom-canvas: #ffffff;
+	--color-bloom-surface: #ffffff;
+	--color-bloom-foreground: #121212;
+	--color-bloom-line: #dbdad7;
+	--color-bloom-canvas-dark: #0d0d0d;
+	--color-bloom-surface-dark: #0d0d0d;
+	--color-bloom-foreground-dark: #fafafa;
+	--color-bloom-line-dark: #1c1c1c;
+
+	--color-canvas: var(--folio-canvas);
+	--color-fg: var(--folio-fg);
+	--color-muted: var(--folio-muted);
+	--color-faint: var(--folio-faint);
+	--color-line: var(--folio-line);
+	--color-dim: var(--folio-dim);
+	--color-amber: var(--folio-amber);
+	--color-scrim: var(--folio-scrim);
+	--color-red: #ef4444;
+	--color-blue: #3ba6f5;
+	--color-indigo: #6875f6;
+	--color-mint: #00ce63;
+	--color-tint-coral: #ef44441a;
+	--color-edge-coral: #ef444466;
+	--color-wash-open: var(--folio-wash-open);
+	--color-wash-progress: var(--folio-wash-progress);
+	--color-wash-blocked: #ef444426;
+	--color-wash-pending: #3ba6f526;
+	--color-wash-done: #6875f626;
+	--color-wash-cancelled: var(--folio-wash-cancelled);
+	--color-text-progress: var(--folio-text-progress);
+	--color-text-blocked: var(--folio-text-blocked);
+	--color-text-pending: var(--folio-text-pending);
+	--color-text-done: var(--folio-text-done);
+}
+
+@layer base {
+	html,
+	body,
+	#root {
+		height: 100%;
+	}
+
+	html {
+		background-color: var(--color-canvas);
+		color: var(--color-fg);
+		font-family: var(--font-sans);
+		-webkit-font-smoothing: antialiased;
+	}
+
+	body {
+		overflow: hidden;
+		user-select: none;
+	}
+
+	::selection {
+		background-color: var(--color-dim);
+	}
+}

@@ -1,0 +1,27 @@
+import { X } from 'lucide-static'
+import { Icon } from '_/components/icon'
+
+type FilterChipProps = {
+	readonly name: string
+	readonly value: string
+	readonly removeLabel: string
+	readonly onRemove: () => void
+}
+
+const FilterChip = (props: FilterChipProps) => (
+	<span class='border-line inline-flex items-center gap-1.5 border px-2 py-[3px] text-xs'>
+		<span class='text-muted'>{props.name}</span>
+		<span class='text-fg'>{props.value}</span>
+		<button
+			type='button'
+			aria-label={props.removeLabel}
+			title={props.removeLabel}
+			class='text-muted hover:text-fg -mr-0.5 inline-flex'
+			onClick={() => props.onRemove()}
+		>
+			<Icon svg={X} class='size-3' />
+		</button>
+	</span>
+)
+
+export { FilterChip }

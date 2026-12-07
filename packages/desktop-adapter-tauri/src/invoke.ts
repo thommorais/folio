@@ -1,0 +1,33 @@
+import { err, ok, type Safe } from '@thom/safe-return'
+
+type Invoke = <T>(command: string, args?: Record<string, unknown>) => Promise<T>
+
+const CallFailure = {
+	NotOpen: 'not-open',
+	NotFound: 'not-found',
+	Unavailable: 'unavailable',
+} as const
+
+type CallFailure = (typeof CallFailure)[keyof typeof CallFailure]
+
+const classify = (reason: unknown): CallFailure => {
+	const message = String(reason)
+	if (message.includes('open a workspace first')) return CallFailure.NotOpen
+	if (message.startsWith('not found')) return CallFailure.NotFound
+	return CallFailure.Unavailable
+}
+
+const call = async <T>(
+	invoke: Invoke,
+	command: string,
+	args?: Record<string, unknown>,
+): Promise<Safe<T, CallFailure>> => {
+	try {
+		return ok(await invoke<T>(command, args))
+	} catch (reason) {
+		return err(classify(reason))
+	}
+}
+
+export { call, CallFailure, classify }
+export type { Invoke }

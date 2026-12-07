@@ -1,0 +1,140 @@
+import { failedRuns } from '@thom/desktop-core/domain/check'
+import { initials } from '@thom/desktop-core/domain/workspace'
+import { WorkspaceError } from '@thom/desktop-core/ports/workspace'
+import { err, ok, type Safe } from '@thom/safe-return'
+import type { JSX } from '@solidjs/web'
+import { PanelLeft } from 'lucide-static'
+import { createSignal, Match, Show, Switch } from 'solid-js'
+import { useIntlayer } from 'solid-intlayer'
+import { fromPromise } from 'xstate'
+import { useActor } from '_/app/actor/use-actor'
+import { type Container, useContainer } from '_/app/container'
+import { createThemeControl } from '_/app/theme'
+import { LoadError } from '_/components/states/load-error'
+import { RowSkeleton } from '_/components/states/row-skeleton'
+import { IconButton } from '_/components/ui/icon-button'
+import { OpenWorkspace } from './open-workspace'
+import { ShellContext } from './shell-context'
+import { type ShellData, shellMachine } from './shell.machine'
+import { Sidebar } from './sidebar'
+
+const LAST_WORKSPACE_KEY = 'folio.workspace'
+
+const loadShellData = async (container: Container): Promise<Safe<ShellData, WorkspaceError>> => {
+	const status = await container.workspace.status()
+	if (!status.success) return status
+	const [projects, inbox, checks] = await Promise.all([
+		container.projects.list(),
+		container.inbox.list(),
+		container.checks.list(),
+	])
+	if (!projects.success) return err(WorkspaceError.Unavailable)
+
+	return ok({
+		workspace: status.data,
+		projects: projects.data.filter(project => !project.archived),
+		unread: inbox.success ? inbox.data.filter(item => item.unread).length : 0,
+		failedChecks: checks.success ? failedRuns(checks.data) : 0,
+	})
+}
+
+const insideMacTauri = (): boolean => '__TAURI_INTERNALS__' in window && navigator.userAgent.includes('Mac')
+
+const AppShell = (props: { readonly children?: JSX.Element }) => {
+	const content = useIntlayer('navigation')
+	const container = useContainer()
+	const themeControl = createThemeControl()
+	const [collapsed, setCollapsed] = createSignal(false)
+	const account = container.account.current()
+	const [snapshot, send] = useActor(
+		shellMachine.provide({
+			actors: {
+				load: fromPromise(async () => {
+					const loaded = await loadShellData(container)
+					const saved = window.localStorage.getItem(LAST_WORKSPACE_KEY)
+					if (loaded.success || loaded.error !== WorkspaceError.NotOpen || !saved) return loaded
+					const reopened = await container.workspace.open(saved)
+					return reopened.success ? loadShellData(container) : loaded
+				}),
+				open: fromPromise(async ({ input }: { input: string }) => {
+					const opened = await container.workspace.open(input)
+					if (!opened.success) return opened
+					window.localStorage.setItem(LAST_WORKSPACE_KEY, input)
+					return loadShellData(container)
+				}),
+			},
+		}),
+	)
+
+	const data = () => snapshot().context.data
+
+	return (
+		<Switch>
+			<Match when={snapshot().matches('closed') || snapshot().matches('opening')}>
+				<OpenWorkspace
+					error={snapshot().context.openError}
+					pending={snapshot().matches('opening')}
+					initialPath={window.localStorage.getItem(LAST_WORKSPACE_KEY) ?? ''}
+					onOpen={path => send({ type: 'OPEN', path })}
+				/>
+			</Match>
+			<Match when={snapshot().matches('failed')}>
+				<main class='flex h-full flex-col'>
+					<div data-tauri-drag-region class='h-9 shrink-0' />
+					<LoadError class='m-6' message={content.loadFailed.value} onRetry={() => send({ type: 'RETRY' })} />
+				</main>
+			</Match>
+			<Match when={data()}>
+				{loaded => (
+					<ShellContext
+						value={{
+							workspace: () => loaded().workspace,
+							projects: () => loaded().projects,
+							reload: () => send({ type: 'RETRY' }),
+						}}
+					>
+						<div class='flex h-full'>
+							<Show
+								when={!collapsed()}
+								fallback={
+									<div data-tauri-drag-region class='absolute top-1.5 left-2 z-10 flex h-9 items-center'>
+										<div class={insideMacTauri() ? 'w-[72px]' : ''} />
+										<IconButton
+											icon={PanelLeft}
+											label={content.toggleSidebar.value}
+											class='size-6.5'
+											onClick={() => setCollapsed(false)}
+										/>
+									</div>
+								}
+							>
+								<Sidebar
+									workspaceName={loaded().workspace.name}
+									projects={loaded().projects}
+									unread={loaded().unread}
+									failedChecks={loaded().failedChecks}
+									accountName={account.name}
+									accountInitials={initials(account.name)}
+									theme={themeControl.theme()}
+									onCycleTheme={themeControl.cycle}
+									onToggle={() => setCollapsed(true)}
+									titlebarInset={insideMacTauri()}
+								/>
+							</Show>
+							<main class='min-w-0 flex-1 overflow-hidden'>{props.children}</main>
+						</div>
+					</ShellContext>
+				)}
+			</Match>
+			<Match when={snapshot().matches('loading')}>
+				<div class='flex h-full'>
+					<div class='border-line w-62 shrink-0 border-r pt-12'>
+						<RowSkeleton rows={6} />
+					</div>
+				</div>
+			</Match>
+		</Switch>
+	)
+}
+
+export { AppShell }
