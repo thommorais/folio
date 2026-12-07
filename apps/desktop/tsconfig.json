@@ -1,18 +1,17 @@
 {
-  "compilerOptions": {
-    "target": "ES2022",
-    "useDefineForClassFields": true,
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "module": "ESNext",
-    "skipLibCheck": true,
-    "moduleResolution": "Bundler",
-    "allowImportingTsExtensions": true,
-    "resolveJsonModule": true,
-    "isolatedModules": true,
-    "noEmit": true,
-    "jsx": "react-jsx",
-    "strict": true,
-    "types": ["vite/client"]
-  },
-  "include": ["src"]
+	"extends": "@thom/typescript-config/base.json",
+	"compilerOptions": {
+		"module": "ESNext",
+		"moduleResolution": "Bundler",
+		"jsx": "preserve",
+		"jsxImportSource": "@solidjs/web",
+		"noEmit": true,
+		"declaration": false,
+		"declarationMap": false,
+		"types": ["vite/client"],
+		"paths": {
+			"_/*": ["./src/*"]
+		}
+	},
+	"include": ["src", ".intlayer/**/*.ts", "vite.config.ts", "vitest.config.ts", "intlayer.config.ts"]
 }

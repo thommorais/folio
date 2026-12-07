@@ -1,0 +1,172 @@
+import type { Priority, Ticket, TicketStatus, Wayfinder } from '@thom/desktop-core/domain/ticket'
+import { TicketsError, type TicketsPort } from '@thom/desktop-core/ports/tickets'
+import { err, ok } from '@thom/safe-return'
+import { hoursBefore } from './clock'
+
+type TicketSeed = {
+	readonly slug: string
+	readonly title: string
+	readonly status: TicketStatus
+	readonly priority: Priority
+	readonly parent?: string
+	readonly hoursAgo: number
+	readonly project?: string
+	readonly wayfinder?: Wayfinder
+	readonly tags?: readonly string[]
+	readonly body?: string
+	readonly archived?: boolean
+}
+
+const SEEDS: readonly TicketSeed[] = [
+	{ slug: 'make-the-work-legible', title: 'Make the work legible', status: 'in_progress', priority: 'high', hoursAgo: 3 },
+	{
+		slug: 'plan-the-graph-view',
+		title: 'Plan the graph view',
+		status: 'in_progress',
+		priority: 'high',
+		parent: 'make-the-work-legible',
+		hoursAgo: 3,
+	},
+	{
+		slug: 'decide-what-the-view-shows',
+		title: 'Decide what the view shows',
+		status: 'done',
+		priority: 'high',
+		parent: 'plan-the-graph-view',
+		hoursAgo: 30,
+	},
+	{
+		slug: 'how-dense-does-the-graph-get',
+		title: 'How dense does the graph get',
+		status: 'in_progress',
+		priority: 'medium',
+		parent: 'plan-the-graph-view',
+		hoursAgo: 2,
+		wayfinder: 'research',
+		tags: ['design', 'spike'],
+		body: 'A hand-rolled layout is fine for a map with a dozen children and useless at two hundred. Find where it stops being readable before committing to no layout library.',
+	},
+	{
+		slug: 'prototype-the-rail',
+		title: 'Prototype the rail',
+		status: 'open',
+		priority: 'medium',
+		parent: 'plan-the-graph-view',
+		hoursAgo: 50,
+	},
+	{
+		slug: 'embed-a-graph-library',
+		title: 'Embed a graph library',
+		status: 'cancelled',
+		priority: 'low',
+		parent: 'plan-the-graph-view',
+		hoursAgo: 70,
+	},
+	{
+		slug: 'rank-the-graph-by-longest-path',
+		title: 'Rank the graph by longest path',
+		status: 'done',
+		priority: 'high',
+		parent: 'make-the-work-legible',
+		hoursAgo: 26,
+	},
+	{
+		slug: 'order-each-rank-by-barycentre',
+		title: 'Order each rank by barycentre',
+		status: 'done',
+		priority: 'medium',
+		parent: 'make-the-work-legible',
+		hoursAgo: 25,
+	},
+	{
+		slug: 'give-each-wayfinder-type-its-own-node-shape',
+		title: 'Give each wayfinder type its own node shape',
+		status: 'in_progress',
+		priority: 'high',
+		parent: 'make-the-work-legible',
+		hoursAgo: 5,
+	},
+	{
+		slug: 'dim-everything-off-the-hovered-nodes-path',
+		title: "Dim everything off the hovered node's path",
+		status: 'open',
+		priority: 'medium',
+		parent: 'make-the-work-legible',
+		hoursAgo: 48,
+	},
+	{
+		slug: 'keep-the-grouped-list-as-the-fallback',
+		title: 'Keep the grouped list as the fallback',
+		status: 'open',
+		priority: 'low',
+		parent: 'make-the-work-legible',
+		hoursAgo: 48,
+	},
+	{
+		slug: 'draw-the-edges',
+		title: 'Draw the edges',
+		status: 'open',
+		priority: 'high',
+		parent: 'make-the-work-legible',
+		hoursAgo: 48,
+	},
+	{
+		slug: 'ship-the-wayfinder-view',
+		title: 'Ship the wayfinder view',
+		status: 'open',
+		priority: 'medium',
+		parent: 'make-the-work-legible',
+		hoursAgo: 48,
+	},
+	{
+		slug: 'make-the-graph-keyboard-navigable',
+		title: 'Make the graph keyboard navigable',
+		status: 'blocked',
+		priority: 'medium',
+		parent: 'make-the-work-legible',
+		hoursAgo: 20,
+	},
+	{ slug: 'search-ranking-ignores-recency', title: 'Search ranking ignores recency', status: 'in_progress', priority: 'high', hoursAgo: 8 },
+	{
+		slug: 'ticket-with-a-handoff-note',
+		title: 'Ticket with a handoff note',
+		status: 'in_progress',
+		priority: 'medium',
+		hoursAgo: 2,
+		project: 'scenarios',
+	},
+]
+
+const toTicket = (seed: TicketSeed): Ticket => ({
+	id: seed.slug,
+	slug: seed.slug,
+	projectId: seed.project ?? 'folio',
+	title: seed.title,
+	body: seed.body ?? '',
+	status: seed.status,
+	priority: seed.priority,
+	...(seed.parent ? { parentId: seed.parent } : {}),
+	...(seed.wayfinder ? { wayfinder: seed.wayfinder } : {}),
+	dependsOn: [],
+	relatedTo: [],
+	tags: seed.tags ?? [],
+	note: '',
+	resolution: '',
+	assignee: '',
+	archived: seed.archived ?? false,
+	createdAt: hoursBefore(seed.hoursAgo + 24),
+	updatedAt: hoursBefore(seed.hoursAgo),
+})
+
+const DEMO_TICKETS: readonly Ticket[] = SEEDS.map(toTicket)
+
+const createFixtureTickets = (tickets: readonly Ticket[] = DEMO_TICKETS): TicketsPort => ({
+	list: async (project, { includeArchived }) =>
+		ok(tickets.filter(ticket => ticket.projectId === project && (includeArchived || !ticket.archived))),
+	get: async (project, slug) => {
+		const found = tickets.find(ticket => ticket.projectId === project && ticket.slug === slug)
+		return found ? ok(found) : err(TicketsError.NotFound)
+	},
+})
+
+export { createFixtureTickets, DEMO_TICKETS }

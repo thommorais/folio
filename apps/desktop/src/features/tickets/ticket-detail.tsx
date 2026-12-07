@@ -1,0 +1,246 @@
+import { isTerminal, type Ticket } from '@thom/desktop-core/domain/ticket'
+import { ChevronDown, ChevronRight, ChevronUp, Ellipsis, Focus, MapPin, PanelRight } from 'lucide-static'
+import { createSignal, For, Match, Show, Switch } from 'solid-js'
+import { useIntlayer } from 'solid-intlayer'
+import { projectPath, ticketPath } from '_/app/route-paths'
+import { Icon } from '_/components/icon'
+import { Markdown } from '_/components/markdown/markdown'
+import { PriorityChip } from '_/components/records/priority'
+import { StatusBadge, StatusGlyph } from '_/components/records/status'
+import { WayfinderChip } from '_/components/records/wayfinder'
+import { Gone } from '_/components/states/gone'
+import { LoadError } from '_/components/states/load-error'
+import { RowSkeleton } from '_/components/states/row-skeleton'
+import { IconButton } from '_/components/ui/icon-button'
+import { Keycap } from '_/components/ui/keycap'
+import { Segmented } from '_/components/ui/segmented'
+import { TagChip } from '_/components/ui/tag-chip'
+import { ActivityFeed } from './activity-feed'
+import type { TicketDetail } from './ticket-detail.machine'
+
+type RecordTab = 'overview' | 'activity' | 'children'
+
+type TicketDetailPaneProps = {
+	readonly project: string
+	readonly state: 'loading' | 'ready' | 'gone' | 'failed'
+	readonly detail?: TicketDetail
+	readonly ancestors: readonly Ticket[]
+	readonly children: readonly Ticket[]
+	readonly previous?: Ticket
+	readonly next?: Ticket
+	readonly now: Date
+	readonly onRetry: () => void
+	readonly onNavigate: (ticket: Ticket) => void
+	readonly onToggleRail: () => void
+}
+
+const dueOf = (date: Date) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
+
+const AncestryStrip = (
+	props: Pick<TicketDetailPaneProps, 'project' | 'ancestors' | 'previous' | 'next' | 'onNavigate' | 'onToggleRail'>,
+) => {
+	const content = useIntlayer('tickets')
+
+	return (
+		<div data-tauri-drag-region class='border-line flex h-12 shrink-0 items-center gap-1.5 border-b pr-3 pl-6'>
+			<nav aria-label={content.ancestry.value} class='flex min-w-0 items-center gap-1.5'>
+				<For each={props.ancestors}>
+					{ancestor => (
+						<a
+							href={ticketPath(props.project, ancestor.slug)}
+							class='text-muted hover:text-fg flex min-w-0 items-center gap-1.5 text-[13px]'
+						>
+							<span class='truncate'>{ancestor.title}</span>
+							<Icon svg={ChevronRight} class='text-faint size-3' />
+						</a>
+					)}
+				</For>
+			</nav>
+			<span class='text-muted shrink-0 font-mono text-[11px]'>
+				{content.depth({ depth: String(props.ancestors.length + 1) }).value}
+			</span>
+			<span data-tauri-drag-region class='h-full flex-1' />
+			<IconButton
+				icon={ChevronUp}
+				label={content.previousSibling.value}
+				disabled={!props.previous}
+				onClick={() => props.previous && props.onNavigate(props.previous)}
+			/>
+			<IconButton
+				icon={ChevronDown}
+				label={content.nextSibling.value}
+				disabled={!props.next}
+				onClick={() => props.next && props.onNavigate(props.next)}
+			/>
+			<IconButton icon={Focus} label={content.focusSubtree.value} disabled />
+			<IconButton icon={Ellipsis} label={content.more.value} disabled />
+			<IconButton
+				icon={PanelRight}
+				label={content.toggleRail.value}
+				class='xl:hidden'
+				onClick={() => props.onToggleRail()}
+			/>
+		</div>
+	)
+}
+
+const Properties = (props: { readonly ticket: Ticket }) => {
+	const content = useIntlayer('tickets')
+	const unset = () =>
+		[
+			`${content.size.value} ${props.ticket.size ?? '—'}`,
+			props.ticket.assignee || content.unassigned.value,
+			props.ticket.dueDate ? `${content.due.value} ${dueOf(props.ticket.dueDate)}` : content.noDueDate.value,
+		].join('  ·  ')
+
+	return (
+		<>
+			<div class='flex flex-wrap items-center gap-2'>
+				<StatusBadge status={props.ticket.status} />
+				<PriorityChip priority={props.ticket.priority} />
+				<Show when={props.ticket.wayfinder}>{kind => <WayfinderChip kind={kind()} />}</Show>
+			</div>
+			<div class='flex flex-wrap items-center gap-2'>
+				<For each={props.ticket.tags}>{tag => <TagChip>{tag}</TagChip>}</For>
+				<span class='text-muted font-mono text-[11px] whitespace-pre'>{unset()}</span>
+			</div>
+			<div class='border-line flex items-center gap-2.5 border px-3 py-2.5' aria-label={content.statusNote.value}>
+				<Icon svg={MapPin} class='text-faint size-3.5' />
+				<p class={`flex-1 text-[13px] ${props.ticket.note ? 'text-fg' : 'text-muted'}`}>
+					{props.ticket.note || content.noNote.value}
+				</p>
+				<Keycap>n</Keycap>
+			</div>
+		</>
+	)
+}
+
+const ChildList = (props: { readonly project: string; readonly children: readonly Ticket[] }) => {
+	const content = useIntlayer('tickets')
+
+	return (
+		<ul>
+			<For each={props.children} fallback={<li class='text-muted text-[13px]'>{content.noChildren.value}</li>}>
+				{child => (
+					<li class='border-line border-b'>
+						<a href={ticketPath(props.project, child.slug)} class='hover:bg-dim/50 flex h-[34px] items-center gap-2 px-1'>
+							<StatusGlyph status={child.status} />
+							<span class={`truncate text-[13px] ${isTerminal(child.status) ? 'text-muted' : 'text-fg'}`}>
+								{child.title}
+							</span>
+						</a>
+					</li>
+				)}
+			</For>
+		</ul>
+	)
+}
+
+const TicketBody = (props: { readonly ticket: Ticket; readonly entries: TicketDetail['entries']; readonly project: string; readonly children: readonly Ticket[]; readonly now: Date }) => {
+	const content = useIntlayer('tickets')
+	const [tab, setTab] = createSignal<RecordTab>('overview')
+
+	return (
+		<div class='flex flex-col gap-4 px-8 py-6'>
+			<h2 class='text-fg text-[22px]/7 font-medium select-text'>{props.ticket.title}</h2>
+			<Properties ticket={props.ticket} />
+			<Segmented.Root defaultValue='overview' value={tab()} onValueChange={value => setTab(value as RecordTab)}>
+				<Segmented.List aria-label={content.recordTabs.value} class='border-line w-full justify-start border-b'>
+					<Segmented.Trigger value='overview'>{content.overview.value}</Segmented.Trigger>
+					<Segmented.Trigger value='activity'>
+						{content.activity.value}
+						<Show when={props.entries.length > 0}> {props.entries.length}</Show>
+					</Segmented.Trigger>
+					<Segmented.Trigger value='children'>
+						{content.children.value}
+						<Show when={props.children.length > 0}> {props.children.length}</Show>
+					</Segmented.Trigger>
+				</Segmented.List>
+			</Segmented.Root>
+			<Switch>
+				<Match when={tab() === 'overview'}>
+					<Show when={props.ticket.body} fallback={<p class='text-muted text-sm'>{content.noBody.value}</p>}>
+						{body => <Markdown source={body()} />}
+					</Show>
+					<div>
+						<div class='flex items-center gap-2 pt-3'>
+							<h3 class='text-fg text-[13px] font-medium'>{content.activity.value}</h3>
+							<span class='text-muted font-mono text-[11px]'>{content.activityHint.value}</span>
+						</div>
+						<ActivityFeed entries={props.entries} now={props.now} />
+					</div>
+				</Match>
+				<Match when={tab() === 'activity'}>
+					<ActivityFeed entries={props.entries} now={props.now} />
+				</Match>
+				<Match when={tab() === 'children'}>
+					<ChildList project={props.project} children={props.children} />
+				</Match>
+			</Switch>
+		</div>
+	)
+}
+
+const TicketDetailPane = (props: TicketDetailPaneProps) => {
+	const content = useIntlayer('tickets')
+
+	return (
+		<section class='flex h-full min-w-0 flex-1 flex-col' aria-label={props.detail?.ticket.title}>
+			<Switch>
+				<Match when={props.state === 'gone'}>
+					<div data-tauri-drag-region class='h-12 shrink-0' />
+					<Gone
+						title={content.goneTitle.value}
+						detail={content.goneDetail.value}
+						backLabel={content.backToTickets.value}
+						backHref={projectPath(props.project, 'tickets')}
+					/>
+				</Match>
+				<Match when={props.state === 'failed'}>
+					<div data-tauri-drag-region class='h-12 shrink-0' />
+					<LoadError class='m-6' message={content.detailFailed.value} onRetry={() => props.onRetry()} />
+				</Match>
+				<Match when={props.detail}>
+					{detail => (
+						<>
+							<AncestryStrip
+								project={props.project}
+								ancestors={props.ancestors}
+								previous={props.previous}
+								next={props.next}
+								onNavigate={props.onNavigate}
+								onToggleRail={props.onToggleRail}
+							/>
+							<div class='min-h-0 flex-1 overflow-y-auto' aria-busy={props.state === 'loading' ? 'true' : 'false'}>
+								<TicketBody
+									ticket={detail().ticket}
+									entries={detail().entries}
+									project={props.project}
+									children={props.children}
+									now={props.now}
+								/>
+							</div>
+						</>
+					)}
+				</Match>
+				<Match when={props.state === 'loading'}>
+					<div data-tauri-drag-region class='border-line h-12 shrink-0 border-b' />
+					<RowSkeleton class='px-5 pt-4' rows={4} />
+				</Match>
+			</Switch>
+		</section>
+	)
+}
+
+const NoSelection = () => {
+	const content = useIntlayer('tickets')
+
+	return (
+		<section class='flex h-full min-w-0 flex-1 flex-col'>
+			<div data-tauri-drag-region class='h-12 shrink-0' />
+			<p class='text-muted m-auto text-[13px]'>{content.noSelection.value}</p>
+		</section>
+	)
+}
+
+export { NoSelection, TicketDetailPane }

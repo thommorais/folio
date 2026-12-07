@@ -5,23 +5,54 @@
 	"type": "module",
 	"scripts": {
 		"dev": "vite",
-		"build": "tsc -b && vite build",
+		"build": "vite build",
 		"preview": "vite preview",
+		"typecheck": "intlayer build && tsc --noEmit",
+		"lint": "oxlint src vite.config.ts vitest.config.ts intlayer.config.ts",
+		"format": "oxfmt ./src",
+		"test": "vitest run",
+		"test:watch": "vitest --watch",
 		"tauri": "tauri",
 		"tauri:dev": "tauri dev",
-		"tauri:build": "tauri build"
+		"tauri:build": "tauri build",
+		"clean": "rm -rf dist node_modules .intlayer"
 	},
 	"dependencies": {
+		"@fontsource-variable/jetbrains-mono": "^5.3.1",
+		"@fontsource/hedvig-letters-sans": "^5.3.2",
+		"@journ/bloom-solid": "0.1.6",
+		"@journ/nude-solid": "0.1.6",
+		"@solidjs/router": "^2.0.1",
+		"@solidjs/web": "^2.0.4",
 		"@tauri-apps/api": "2.13.0",
-		"react": "catalog:",
-		"react-dom": "catalog:"
+		"@tauri-apps/plugin-deep-link": "2.6.3",
+		"@tauri-apps/plugin-dialog": "2.9.0",
+		"@thom/adapter-desktop-fixtures": "workspace:*",
+		"@thom/adapter-desktop-tauri": "workspace:*",
+		"@thom/desktop-core": "workspace:*",
+		"@thom/safe-return": "workspace:*",
+		"intlayer": "^9.9.3",
+		"lucide-static": "^1.52.0",
+		"mdast-util-from-markdown": "^2.1.0",
+		"mdast-util-gfm": "^3.1.0",
+		"micromark-extension-gfm": "^3.0.0",
+		"solid-intlayer": "^9.9.3",
+		"solid-js": "^2.0.4",
+		"tailwind-variants": "catalog:",
+		"xstate": "^5.33.4"
 	},
 	"devDependencies": {
+		"@solidjs/vite-plugin": "^3.0.1",
+		"@tailwindcss/vite": "catalog:",
 		"@tauri-apps/cli": "2.13.0",
-		"@types/react": "catalog:",
-		"@types/react-dom": "catalog:",
-		"@vitejs/plugin-react": "catalog:",
+		"@testing-library/dom": "catalog:",
+		"@thom/typescript-config": "workspace:*",
+		"@types/mdast": "^4.0.4",
+		"happy-dom": "catalog:",
+		"tailwindcss": "catalog:",
 		"typescript": "catalog:",
-		"vite": "catalog:"
+		"vite": "catalog:",
+		"vite-intlayer": "^9.9.3",
+		"vitest": "catalog:"
 	}
 }

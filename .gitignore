@@ -60,3 +60,4 @@ apps/desktop/.tanstack/
 /.tmp-migrate
 /.tmp-capture
 apps/desktop/src-tauri/gen/
+.intlayer

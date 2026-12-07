@@ -1,0 +1,204 @@
+import type { Project } from '@thom/desktop-core/domain/project'
+import { useLocation } from '@solidjs/router'
+import {
+	Activity,
+	ArrowLeft,
+	ArrowRight,
+	BookOpen,
+	ChevronDown,
+	ChevronRight,
+	ChevronsUpDown,
+	CircleUser,
+	FileText,
+	Inbox,
+	LayoutDashboard,
+	ListTree,
+	MessageSquare,
+	Moon,
+	Notebook,
+	PanelLeft,
+	Plus,
+	RotateCcwClock,
+	Scale,
+	Search,
+	ShieldCheck,
+	Sun,
+	SunMoon,
+	Target,
+} from 'lucide-static'
+import { createSignal, For, Show } from 'solid-js'
+import { useIntlayer } from 'solid-intlayer'
+import { type ProjectSection, projectPath, workspacePath } from '_/app/route-paths'
+import type { Theme } from '_/app/theme'
+import { Icon } from '_/components/icon'
+import { Avatar } from '_/components/ui/avatar'
+import { IconButton } from '_/components/ui/icon-button'
+import { NavItem } from './nav-item'
+
+const SECTIONS: readonly { readonly key: ProjectSection; readonly icon: string }[] = [
+	{ key: 'overview', icon: LayoutDashboard },
+	{ key: 'tickets', icon: ListTree },
+	{ key: 'plans', icon: Target },
+	{ key: 'docs', icon: FileText },
+	{ key: 'activity', icon: Activity },
+	{ key: 'journal', icon: Notebook },
+	{ key: 'decisions', icon: Scale },
+	{ key: 'feedback', icon: MessageSquare },
+]
+
+const THEME_ICONS: Record<Theme, string> = { system: SunMoon, light: Sun, dark: Moon }
+
+type SidebarProps = {
+	readonly workspaceName: string
+	readonly projects: readonly Project[]
+	readonly unread: number
+	readonly failedChecks: number
+	readonly accountName?: string
+	readonly accountInitials?: string
+	readonly theme: Theme
+	readonly onCycleTheme: () => void
+	readonly onToggle: () => void
+	readonly titlebarInset: boolean
+}
+
+const currentProject = (pathname: string): string | undefined => {
+	const match = /^\/projects\/([^/]+)/.exec(pathname)
+	return match?.[1] ? decodeURIComponent(match[1]) : undefined
+}
+
+const ProjectBranch = (props: { readonly project: Project; readonly open: boolean; readonly onToggle: () => void }) => {
+	const content = useIntlayer('navigation')
+
+	return (
+		<li>
+			<div class='flex items-center'>
+				<button
+					type='button'
+					aria-expanded={props.open ? 'true' : 'false'}
+					aria-label={`${props.open ? content.collapseProject.value : content.expandProject.value}: ${props.project.name}`}
+					class='text-fg hover:bg-dim flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-[13px]/4'
+					onClick={() => props.onToggle()}
+				>
+					<Icon svg={props.open ? ChevronDown : ChevronRight} class='text-muted size-[13px]' />
+					<span class={`truncate ${props.open ? 'font-medium' : ''}`}>{props.project.name}</span>
+				</button>
+			</div>
+			<Show when={props.open}>
+				<ul class='flex flex-col gap-px pl-5'>
+					<For each={SECTIONS}>
+						{section => (
+							<li>
+								<NavItem
+									href={projectPath(props.project.slug, section.key)}
+									icon={section.icon}
+									label={content.sections[section.key].value}
+									exact={section.key === 'overview'}
+								/>
+							</li>
+						)}
+					</For>
+				</ul>
+			</Show>
+		</li>
+	)
+}
+
+const Sidebar = (props: SidebarProps) => {
+	const content = useIntlayer('navigation')
+	const location = useLocation()
+	const [toggled, setToggled] = createSignal<ReadonlySet<string>>(new Set())
+	const isOpen = (slug: string) => toggled().has(slug) !== (currentProject(location.pathname) === slug)
+	const toggleProject = (slug: string) =>
+		setToggled(current => {
+			const next = new Set(current)
+			if (next.has(slug)) next.delete(slug)
+			else next.add(slug)
+			return next
+		})
+
+	return (
+		<aside class='border-line bg-canvas flex h-full w-62 shrink-0 flex-col gap-0.5 border-r px-2 pt-1.5 pb-3'>
+			<div data-tauri-drag-region class='flex h-9 shrink-0 items-center gap-0.5 pr-1 pl-1.5'>
+				<div data-tauri-drag-region class={`h-full flex-1 ${props.titlebarInset ? 'min-w-[68px]' : ''}`} />
+				<IconButton icon={PanelLeft} label={content.toggleSidebar.value} class='size-6.5' onClick={() => props.onToggle()} />
+				<IconButton icon={ArrowLeft} label={content.back.value} class='size-6.5' onClick={() => history.back()} />
+				<IconButton icon={ArrowRight} label={content.forward.value} class='size-6.5' onClick={() => history.forward()} />
+			</div>
+			<button
+				type='button'
+				class='hover:bg-dim flex items-center gap-2 p-2 text-left'
+				aria-label={`${content.switchWorkspace.value}: ${props.workspaceName}`}
+			>
+				<span class='bg-fg size-5 shrink-0' />
+				<span class='text-fg flex-1 truncate text-[13px] font-medium'>{props.workspaceName}</span>
+				<Icon svg={ChevronsUpDown} class='text-muted size-3.5' />
+			</button>
+			<button
+				type='button'
+				class='border-line text-muted hover:text-fg flex items-center justify-between gap-2 border px-2 py-[7px] text-[13px]/4'
+				aria-keyshortcuts='Meta+K'
+			>
+				<span class='flex items-center gap-2'>
+					<Icon svg={Search} class='size-3.5' />
+					{content.search.value}
+				</span>
+				<span class='font-mono text-[11px]'>⌘K</span>
+			</button>
+			<nav aria-label={content.main.value} class='flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pt-2'>
+				<NavItem
+					href={workspacePath('inbox')}
+					icon={Inbox}
+					label={content.workspace.inbox.value}
+					meta={props.unread > 0 ? String(props.unread) : undefined}
+					metaLabel={`${props.unread} ${content.unread.value}`}
+				/>
+				<NavItem href={workspacePath('my-work')} icon={CircleUser} label={content.workspace['my-work'].value} />
+				<NavItem href={workspacePath('recent')} icon={RotateCcwClock} label={content.workspace.recent.value} />
+				<div class='mt-3 flex items-center justify-between px-2 py-1'>
+					<h2 class='text-muted text-[11px] font-normal'>{content.projects.value}</h2>
+					<IconButton icon={Plus} label={content.addProject.value} class='size-5 [&_span]:size-[13px]' />
+				</div>
+				<ul class='flex flex-col gap-0.5'>
+					<For each={props.projects}>
+						{project => (
+							<ProjectBranch
+								project={project}
+								open={isOpen(project.slug)}
+								onToggle={() => toggleProject(project.slug)}
+							/>
+						)}
+					</For>
+				</ul>
+				<div class='mt-3 flex flex-col gap-0.5'>
+					<NavItem href={workspacePath('knowledge')} icon={BookOpen} label={content.workspace.knowledge.value} />
+					<NavItem
+						href={workspacePath('checks')}
+						icon={ShieldCheck}
+						label={content.workspace.checks.value}
+						meta={props.failedChecks > 0 ? `${props.failedChecks} ${content.failed.value}` : undefined}
+					/>
+				</div>
+			</nav>
+			<div class='border-line flex items-center justify-between border-t p-2'>
+				<span class='flex items-center gap-2'>
+					<Show when={props.accountName}>
+						{name => (
+							<>
+								<Avatar initials={props.accountInitials ?? ''} />
+								<span class='text-fg text-[13px]'>{name()}</span>
+							</>
+						)}
+					</Show>
+				</span>
+				<IconButton
+					icon={THEME_ICONS[props.theme]}
+					label={content.theme[props.theme].value}
+					class='size-6'
+					onClick={() => props.onCycleTheme()}
+				/>
+			</div>
+		</aside>
+	)
+}
+
+export { currentProject, Sidebar }

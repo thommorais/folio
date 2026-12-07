@@ -1,0 +1,262 @@
+import { DEMO_WORKSPACE } from '@thom/adapter-desktop-fixtures/workspace'
+import type { LinksPort } from '@thom/desktop-core/ports/links'
+import { WorkspaceError, type WorkspacePort } from '@thom/desktop-core/ports/workspace'
+import { err, ok } from '@thom/safe-return'
+import { describe, expect, it, vi } from 'vitest'
+import { alert, click, heading, linkTo, mountApp, named, settle, text, type, useAppTests } from '_/test/render-app'
+import { MARKDOWN_ONLY } from '_/test/test-container'
+
+useAppTests()
+
+const sidebar = () => document.querySelector('aside')
+
+const linkSource = () => {
+	let open: ((url: string) => void) | undefined
+	const stop = vi.fn()
+	const links: LinksPort = {
+		onOpen: handler => {
+			open = handler
+			return stop
+		},
+	}
+	return { links, stop, open: (url: string) => open?.(url) }
+}
+
+const closedWorkspace = (open: WorkspacePort['open'] = async () => ok(DEMO_WORKSPACE)) => {
+	let opened = false
+	const workspace: WorkspacePort = {
+		status: async () => (opened ? ok(DEMO_WORKSPACE) : err(WorkspaceError.NotOpen)),
+		open: vi.fn(async (path: string) => {
+			const result = await open(path)
+			opened = result.success
+			return result
+		}),
+	}
+	return workspace
+}
+
+describe('app shell routes', () => {
+	it('shows Home inside the shell at the root', async () => {
+		await mountApp('/')
+
+		expect(heading()).toBe('Home')
+		expect(text(sidebar())).toContain('Demo workspace')
+	})
+
+	it('shows a workspace section placeholder', async () => {
+		await mountApp('/inbox')
+
+		expect(heading()).toBe('Inbox')
+		expect(linkTo('/inbox')?.hasAttribute('data-active')).toBe(true)
+	})
+
+	it('names a project section placeholder after the project', async () => {
+		await mountApp('/projects/welligence-web/plans')
+
+		expect(heading()).toBe('Welligence Web · Plans')
+	})
+
+	it('shows a not found page inside the shell for an unknown URL', async () => {
+		const { history } = await mountApp('/nowhere')
+
+		expect(heading()).toBe('Page not found')
+		expect(sidebar()).not.toBeNull()
+
+		await click(named('Back to Home'))
+
+		expect(history.get()).toBe('/')
+		expect(heading()).toBe('Home')
+	})
+})
+
+describe('sidebar', () => {
+	it('counts unread inbox items and failed check runs', async () => {
+		await mountApp('/')
+
+		expect(linkTo('/inbox')?.querySelector('[aria-label="1 unread"]')?.textContent).toBe('1')
+		expect(text(linkTo('/checks'))).toContain('1 failed')
+	})
+
+	it('shows no counts and no account when the workspace has no inbox, check runs or account', async () => {
+		await mountApp('/', MARKDOWN_ONLY)
+
+		expect(linkTo('/inbox')?.querySelector('[aria-label$="unread"]')).toBeNull()
+		expect(text(linkTo('/checks'))).toBe('Checks')
+		expect(text(sidebar())).not.toContain('Demo User')
+		expect(named('Theme: system. Switch to light')).toBeDefined()
+	})
+
+	it('opens the sections of the current project only', async () => {
+		await mountApp('/projects/folio/tickets')
+
+		expect(named('Hide sections: folio')?.getAttribute('aria-expanded')).toBe('true')
+		expect(named('Show sections: Welligence Web')?.getAttribute('aria-expanded')).toBe('false')
+		expect(linkTo('/projects/folio/tickets')?.getAttribute('aria-current')).toBe('page')
+		expect(linkTo('/projects/welligence-web/tickets')).toBeNull()
+	})
+
+	it('shows and hides the sections of another project', async () => {
+		await mountApp('/projects/folio/tickets')
+
+		await click(named('Show sections: Welligence Web'))
+		expect(linkTo('/projects/welligence-web/tickets')).not.toBeNull()
+
+		await click(named('Hide sections: Welligence Web'))
+		expect(linkTo('/projects/welligence-web/tickets')).toBeNull()
+	})
+
+	it('cycles the theme and keeps the choice', async () => {
+		await mountApp('/')
+
+		await click(named('Theme: system. Switch to light'))
+		expect(document.documentElement.classList.contains('light')).toBe(true)
+		expect(window.localStorage.getItem('folio.theme')).toBe('light')
+
+		await click(named('Theme: light. Switch to dark'))
+		expect(document.documentElement.classList.contains('dark')).toBe(true)
+		expect(document.documentElement.classList.contains('light')).toBe(false)
+
+		await click(named('Theme: dark. Switch to system'))
+		expect(document.documentElement.className).toBe('')
+		expect(window.localStorage.getItem('folio.theme')).toBe('system')
+	})
+
+	it('starts with the stored theme', async () => {
+		window.localStorage.setItem('folio.theme', 'dark')
+		await mountApp('/')
+
+		expect(named('Theme: dark. Switch to system')).toBeDefined()
+	})
+
+	it('collapses and restores the sidebar', async () => {
+		await mountApp('/')
+
+		await click(named('Toggle sidebar'))
+		expect(sidebar()).toBeNull()
+		expect(heading()).toBe('Home')
+
+		await click(named('Toggle sidebar'))
+		expect(sidebar()).not.toBeNull()
+	})
+})
+
+describe('workspace', () => {
+	it('asks for a folder when no workspace is open, then opens it', async () => {
+		const workspace = closedWorkspace()
+		await mountApp('/', { workspace })
+
+		expect(text(document.querySelector('h1'))).toBe('Open a workspace')
+
+		await type(document.querySelector<HTMLInputElement>('#workspace-path'), '  ~/work/folio  ')
+		await click(named('Open'))
+
+		expect(workspace.open).toHaveBeenCalledWith('~/work/folio')
+		expect(window.localStorage.getItem('folio.workspace')).toBe('~/work/folio')
+		expect(heading()).toBe('Home')
+	})
+
+	it('opens the folder chosen in the folder picker', async () => {
+		const workspace = closedWorkspace()
+		await mountApp('/', { workspace, folders: { pick: async () => '/Users/someone/notes' } })
+
+		await click(named('Choose folder…'))
+
+		expect(workspace.open).toHaveBeenCalledWith('/Users/someone/notes')
+		expect(window.localStorage.getItem('folio.workspace')).toBe('/Users/someone/notes')
+		expect(heading()).toBe('Home')
+	})
+
+	it('stays on the form when the folder picker is cancelled', async () => {
+		const workspace = closedWorkspace()
+		await mountApp('/', { workspace, folders: { pick: async () => undefined } })
+
+		await click(named('Choose folder…'))
+
+		expect(workspace.open).not.toHaveBeenCalled()
+		expect(text(document.querySelector('h1'))).toBe('Open a workspace')
+	})
+
+	it('offers no folder picker where none exists', async () => {
+		await mountApp('/', { workspace: closedWorkspace() })
+
+		expect(named('Choose folder…')).toBeUndefined()
+		expect(named('Open')).toBeDefined()
+	})
+
+	it('does not open an empty path', async () => {
+		const workspace = closedWorkspace()
+		await mountApp('/', { workspace })
+
+		await type(document.querySelector<HTMLInputElement>('#workspace-path'), '   ')
+		await click(named('Open'))
+
+		expect(workspace.open).not.toHaveBeenCalled()
+	})
+
+	it('says why a folder did not open and keeps the form', async () => {
+		const workspace = closedWorkspace(async () => err(WorkspaceError.NotFound))
+		await mountApp('/', { workspace })
+
+		await type(document.querySelector<HTMLInputElement>('#workspace-path'), '~/empty')
+		await click(named('Open'))
+
+		expect(text(alert())).toBe('No folio.toml in this folder.')
+		expect(text(document.querySelector('h1'))).toBe('Open a workspace')
+		expect(window.localStorage.getItem('folio.workspace')).toBeNull()
+	})
+
+	it('opens the last workspace again on start', async () => {
+		window.localStorage.setItem('folio.workspace', '~/work/folio')
+		const workspace = closedWorkspace()
+		await mountApp('/', { workspace })
+
+		expect(workspace.open).toHaveBeenCalledWith('~/work/folio')
+		expect(heading()).toBe('Home')
+	})
+
+	it('falls back to the form with the last path when it no longer opens', async () => {
+		window.localStorage.setItem('folio.workspace', '~/moved')
+		const workspace = closedWorkspace(async () => err(WorkspaceError.NotFound))
+		await mountApp('/', { workspace })
+
+		expect(text(document.querySelector('h1'))).toBe('Open a workspace')
+		expect(document.querySelector<HTMLInputElement>('#workspace-path')?.value).toBe('~/moved')
+	})
+
+	it('shows a load error and loads again on retry', async () => {
+		const status = vi
+			.fn<WorkspacePort['status']>()
+			.mockResolvedValueOnce(err(WorkspaceError.Unavailable))
+			.mockResolvedValue(ok(DEMO_WORKSPACE))
+		await mountApp('/', { workspace: { status, open: async () => ok(DEMO_WORKSPACE) } })
+
+		expect(text(alert())).toContain('Could not load the workspace.')
+
+		await click(named('Retry'))
+
+		expect(heading()).toBe('Home')
+	})
+})
+
+describe('deep links', () => {
+	it('opens a folio link inside the app', async () => {
+		const source = linkSource()
+		const { history } = await mountApp('/', { links: source.links })
+
+		source.open('folio://projects/folio/tickets/how-dense-does-the-graph-get')
+		await settle()
+
+		expect(history.get()).toBe('/projects/folio/tickets/how-dense-does-the-graph-get')
+		expect(heading()).toBe('Tickets')
+	})
+
+	it('ignores a link of another scheme', async () => {
+		const source = linkSource()
+		const { history } = await mountApp('/inbox', { links: source.links })
+
+		source.open('https://example.com/projects/folio')
+		await settle()
+
+		expect(history.get()).toBe('/inbox')
+	})
+})

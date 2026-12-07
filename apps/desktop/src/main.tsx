@@ -1,13 +1,8 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import App from './App'
+import { render } from '@solidjs/web'
+import { App } from './app'
+import { applyTheme, storedTheme } from './app/theme'
 import './styles.css'
 
-const root = document.getElementById('root')
-if (!root) throw new Error('Root element #root not found')
+applyTheme(storedTheme())
 
-createRoot(root).render(
-	<StrictMode>
-		<App />
-	</StrictMode>,
-)
+render(() => <App />, document.getElementById('root')!)

@@ -1,7 +1,9 @@
 packages:
   - 'apps/*'
+  - 'apps/desktop/src-tauri'
   - 'packages/*'
 catalog:
+  '@tailwindcss/vite': '^4.2.1'
   '@testing-library/dom': '^10.4.2'
   '@testing-library/react': '^16.3.3'
   'happy-dom': '^20.14.5'
@@ -24,6 +26,8 @@ allowBuilds:
   nx: true
   sharp: true
 minimumReleaseAgeExclude:
+  - '@journ/bloom-solid@0.1.6'
+  - '@journ/nude-solid@0.1.6'
   - '@vitest/mocker@5.0.0'
   - '@vitest/spy@5.0.0'
   - vitest@5.0.0
