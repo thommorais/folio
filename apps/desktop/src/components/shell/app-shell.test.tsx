@@ -105,6 +105,58 @@ describe('sidebar', () => {
 		expect(linkTo('/projects/welligence-web/tickets')).toBeNull()
 	})
 
+	it('keeps each project open or closed as set when the page changes', async () => {
+		await mountApp('/projects/folio/tickets')
+
+		await click(named('Hide sections: folio'))
+		await click(named('Show sections: Scenarios'))
+		await click(linkTo('/projects/scenarios/plans', sidebar() ?? document))
+
+		expect(named('Show sections: folio')?.getAttribute('aria-expanded')).toBe('false')
+		expect(named('Hide sections: Scenarios')?.getAttribute('aria-expanded')).toBe('true')
+		expect(linkTo('/projects/scenarios/plans')?.getAttribute('aria-current')).toBe('page')
+
+		await click(linkTo('/inbox'))
+
+		expect(named('Show sections: folio')?.getAttribute('aria-expanded')).toBe('false')
+		expect(named('Hide sections: Scenarios')?.getAttribute('aria-expanded')).toBe('true')
+	})
+
+	it('opens a closed project when a page inside it opens', async () => {
+		const source = linkSource()
+		await mountApp('/projects/folio/tickets', { links: source.links })
+
+		await click(named('Hide sections: folio'))
+		await click(linkTo('/inbox'))
+		source.open('folio://projects/folio/plans')
+		await settle()
+
+		expect(named('Hide sections: folio')?.getAttribute('aria-expanded')).toBe('true')
+		expect(linkTo('/projects/folio/plans')?.getAttribute('aria-current')).toBe('page')
+	})
+
+	it('keeps a closed project closed while the pages change inside it', async () => {
+		const source = linkSource()
+		await mountApp('/projects/folio/tickets', { links: source.links })
+
+		await click(named('Hide sections: folio'))
+		source.open('folio://projects/folio/tickets/how-dense-does-the-graph-get')
+		await settle()
+
+		expect(named('Show sections: folio')?.getAttribute('aria-expanded')).toBe('false')
+	})
+
+	it('marks a closed project that holds the current page', async () => {
+		await mountApp('/projects/folio/tickets')
+
+		expect(named('Hide sections: folio')?.hasAttribute('data-current')).toBe(false)
+
+		await click(named('Hide sections: folio'))
+
+		expect(named('Show sections: folio')?.hasAttribute('data-current')).toBe(true)
+		expect(named('Show sections: Scenarios')?.hasAttribute('data-current')).toBe(false)
+	})
+
 	it('cycles the theme and keeps the choice', async () => {
 		await mountApp('/')
 

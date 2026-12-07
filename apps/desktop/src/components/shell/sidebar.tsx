@@ -26,7 +26,7 @@ import {
 	SunMoon,
 	Target,
 } from 'lucide-static'
-import { createSignal, For, Show } from 'solid-js'
+import { createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { type ProjectSection, projectPath, workspacePath } from '_/app/route-paths'
 import type { Theme } from '_/app/theme'
@@ -66,7 +66,14 @@ const currentProject = (pathname: string): string | undefined => {
 	return match?.[1] ? decodeURIComponent(match[1]) : undefined
 }
 
-const ProjectBranch = (props: { readonly project: Project; readonly open: boolean; readonly onToggle: () => void }) => {
+type ProjectBranchProps = {
+	readonly project: Project
+	readonly open: boolean
+	readonly current: boolean
+	readonly onToggle: () => void
+}
+
+const ProjectBranch = (props: ProjectBranchProps) => {
 	const content = useIntlayer('navigation')
 
 	return (
@@ -75,8 +82,9 @@ const ProjectBranch = (props: { readonly project: Project; readonly open: boolea
 				<button
 					type='button'
 					aria-expanded={props.open ? 'true' : 'false'}
+					data-current={props.current && !props.open ? '' : undefined}
 					aria-label={`${props.open ? content.collapseProject.value : content.expandProject.value}: ${props.project.name}`}
-					class='text-fg hover:bg-dim flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-[13px]/4'
+					class='text-fg hover:bg-dim data-current:border-line flex min-w-0 flex-1 items-center gap-2 border border-transparent px-2 py-1.5 text-left text-[13px]/4'
 					onClick={() => props.onToggle()}
 				>
 					<Icon svg={props.open ? ChevronDown : ChevronRight} class='text-muted size-[13px]' />
@@ -106,11 +114,15 @@ const ProjectBranch = (props: { readonly project: Project; readonly open: boolea
 const Sidebar = (props: SidebarProps) => {
 	const content = useIntlayer('navigation')
 	const location = useLocation()
-	const [toggled, setToggled] = createSignal<ReadonlySet<string>>(new Set())
-	const isOpen = (slug: string) => toggled().has(slug) !== (currentProject(location.pathname) === slug)
+	const current = createMemo(() => currentProject(location.pathname))
+	const [open, setOpen] = createSignal<ReadonlySet<string>>(previous => {
+		const slug = current()
+		const opened = previous ?? new Set<string>()
+		return slug === undefined || opened.has(slug) ? opened : new Set(opened).add(slug)
+	})
 	const toggleProject = (slug: string) =>
-		setToggled(current => {
-			const next = new Set(current)
+		setOpen(opened => {
+			const next = new Set(opened)
 			if (next.has(slug)) next.delete(slug)
 			else next.add(slug)
 			return next
@@ -163,7 +175,8 @@ const Sidebar = (props: SidebarProps) => {
 						{project => (
 							<ProjectBranch
 								project={project}
-								open={isOpen(project.slug)}
+								open={open().has(project.slug)}
+								current={current() === project.slug}
 								onToggle={() => toggleProject(project.slug)}
 							/>
 						)}
