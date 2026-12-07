@@ -1,0 +1,13 @@
+{
+	"name": "@thom/desktop-tauri",
+	"version": "0.0.0",
+	"private": true,
+	"scripts": {
+		"build": "cargo build -p folio-desktop",
+		"typecheck": "cargo check -p folio-desktop",
+		"test": "cargo test -p folio-desktop",
+		"lint": "cargo clippy -p folio-desktop --all-targets -- -D warnings",
+		"format": "cargo fmt -p folio-desktop",
+		"clean": "cargo clean -p folio-desktop"
+	}
+}

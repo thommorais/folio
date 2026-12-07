@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use chrono::{DateTime, Utc};
@@ -69,8 +69,16 @@ pub fn build(root: PathBuf) -> Folio {
     )
 }
 
+pub fn workspace_path(input: &str, home: Option<&Path>) -> PathBuf {
+    match (input.strip_prefix('~'), home) {
+        (Some(""), Some(home)) => home.to_path_buf(),
+        (Some(rest), Some(home)) if rest.starts_with('/') => home.join(&rest[1..]),
+        _ => PathBuf::from(input),
+    }
+}
+
 pub fn open(path: &str) -> Result<WorkspaceState, DomainError> {
-    let root = PathBuf::from(path)
+    let root = workspace_path(path, std::env::home_dir().as_deref())
         .canonicalize()
         .map_err(|error| DomainError::NotFound(error.to_string()))?;
     if !root.join("folio.toml").exists() {
@@ -79,4 +87,43 @@ pub fn open(path: &str) -> Result<WorkspaceState, DomainError> {
     let folio = build(root.clone());
     folio.workspace_info()?;
     Ok(WorkspaceState { root, folio })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::{Path, PathBuf};
+
+    use super::workspace_path;
+
+    const HOME: &str = "/Users/someone";
+
+    #[test]
+    fn expands_the_home_folder() {
+        assert_eq!(workspace_path("~", Some(Path::new(HOME))), PathBuf::from(HOME));
+        assert_eq!(
+            workspace_path("~/notes/folio", Some(Path::new(HOME))),
+            PathBuf::from("/Users/someone/notes/folio")
+        );
+    }
+
+    #[test]
+    fn keeps_other_paths() {
+        assert_eq!(
+            workspace_path("/srv/folio", Some(Path::new(HOME))),
+            PathBuf::from("/srv/folio")
+        );
+        assert_eq!(
+            workspace_path("~other/folio", Some(Path::new(HOME))),
+            PathBuf::from("~other/folio")
+        );
+        assert_eq!(
+            workspace_path("notes/~/folio", Some(Path::new(HOME))),
+            PathBuf::from("notes/~/folio")
+        );
+    }
+
+    #[test]
+    fn keeps_the_tilde_without_a_home_folder() {
+        assert_eq!(workspace_path("~/notes", None), PathBuf::from("~/notes"));
+    }
 }

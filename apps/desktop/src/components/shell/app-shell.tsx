@@ -69,6 +69,10 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 	)
 
 	const data = () => snapshot().context.data
+	const chooseFolder = async () => {
+		const path = await container.folders?.pick()
+		if (path) send({ type: 'OPEN', path })
+	}
 	const navigate = useNavigate()
 
 	onSettled(() =>
@@ -86,6 +90,7 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 					pending={snapshot().matches('opening')}
 					initialPath={window.localStorage.getItem(LAST_WORKSPACE_KEY) ?? ''}
 					onOpen={path => send({ type: 'OPEN', path })}
+					onChoose={container.folders ? chooseFolder : undefined}
 				/>
 			</Match>
 			<Match when={snapshot().matches('failed')}>

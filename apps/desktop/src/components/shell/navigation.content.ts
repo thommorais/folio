@@ -47,6 +47,7 @@ const navigationContent = {
 			description: t({ en: 'Give the folder that holds folio.toml.' }),
 			path: t({ en: 'Workspace folder' }),
 			submit: t({ en: 'Open' }),
+			choose: t({ en: 'Choose folder…' }),
 			errors: {
 				'not-found': t({ en: 'No folio.toml in this folder.' }),
 				'not-open': t({ en: 'The workspace did not open. Try again.' }),

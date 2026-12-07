@@ -36,4 +36,12 @@ describe('createContainer', () => {
 
 		expect([container.inbox, container.checks, container.account]).toEqual([undefined, undefined, undefined])
 	})
+
+	it('offers a folder picker only inside Tauri', () => {
+		expect(createContainer().folders).toBeUndefined()
+
+		Reflect.set(window, '__TAURI_INTERNALS__', {})
+
+		expect(createContainer().folders).toBeDefined()
+	})
 })

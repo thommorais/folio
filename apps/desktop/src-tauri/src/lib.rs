@@ -130,6 +130,7 @@ fn workspace_dto(workspace: &WorkspaceState) -> folio_domain::DomainResult<Works
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             open_workspace,

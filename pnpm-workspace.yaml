@@ -1,5 +1,6 @@
 packages:
   - 'apps/*'
+  - 'apps/desktop/src-tauri'
   - 'packages/*'
 catalog:
   '@tailwindcss/vite': '^4.2.1'

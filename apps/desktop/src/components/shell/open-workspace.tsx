@@ -10,6 +10,7 @@ type OpenWorkspaceProps = {
 	readonly pending: boolean
 	readonly initialPath: string
 	readonly onOpen: (path: string) => void
+	readonly onChoose?: () => void
 }
 
 const OpenWorkspace = (props: OpenWorkspaceProps) => {
@@ -49,9 +50,18 @@ const OpenWorkspace = (props: OpenWorkspaceProps) => {
 						</p>
 					)}
 				</Show>
-				<Button tone='primary' type='submit' class='self-start' pending={props.pending}>
-					{content.open.submit.value}
-				</Button>
+				<div class='flex items-center gap-2'>
+					<Button tone='primary' type='submit' pending={props.pending}>
+						{content.open.submit.value}
+					</Button>
+					<Show when={props.onChoose}>
+						{choose => (
+							<Button tone='outline' type='button' disabled={props.pending} onClick={() => choose()()}>
+								{content.open.choose.value}
+							</Button>
+						)}
+					</Show>
+				</div>
 			</form>
 		</main>
 	)

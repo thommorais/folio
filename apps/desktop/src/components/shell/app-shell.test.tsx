@@ -155,6 +155,34 @@ describe('workspace', () => {
 		expect(heading()).toBe('Home')
 	})
 
+	it('opens the folder chosen in the folder picker', async () => {
+		const workspace = closedWorkspace()
+		await mountApp('/', { workspace, folders: { pick: async () => '/Users/someone/notes' } })
+
+		await click(named('Choose folder…'))
+
+		expect(workspace.open).toHaveBeenCalledWith('/Users/someone/notes')
+		expect(window.localStorage.getItem('folio.workspace')).toBe('/Users/someone/notes')
+		expect(heading()).toBe('Home')
+	})
+
+	it('stays on the form when the folder picker is cancelled', async () => {
+		const workspace = closedWorkspace()
+		await mountApp('/', { workspace, folders: { pick: async () => undefined } })
+
+		await click(named('Choose folder…'))
+
+		expect(workspace.open).not.toHaveBeenCalled()
+		expect(text(document.querySelector('h1'))).toBe('Open a workspace')
+	})
+
+	it('offers no folder picker where none exists', async () => {
+		await mountApp('/', { workspace: closedWorkspace() })
+
+		expect(named('Choose folder…')).toBeUndefined()
+		expect(named('Open')).toBeDefined()
+	})
+
 	it('does not open an empty path', async () => {
 		const workspace = closedWorkspace()
 		await mountApp('/', { workspace })
