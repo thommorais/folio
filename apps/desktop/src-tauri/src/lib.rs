@@ -1,8 +1,8 @@
 mod dto;
 mod state;
 
-use dto::{ProjectDto, TicketDto, WorkspaceDto};
-use folio_domain::TicketFilter;
+use dto::{EntryDto, ProjectDto, TicketDto, WorkspaceDto};
+use folio_domain::{EntryFilter, TicketFilter};
 use state::{AppState, WorkspaceState};
 use tauri::State;
 
@@ -76,6 +76,39 @@ fn show_ticket(
         .map_err(|error| error.to_string())
 }
 
+#[tauri::command]
+fn list_entries(
+    project: String,
+    ticket: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<Vec<EntryDto>, String> {
+    let guard = state.workspace.lock().map_err(|error| error.to_string())?;
+    let workspace = guard
+        .as_ref()
+        .ok_or_else(|| "open a workspace first".to_string())?;
+    let ticket_id = match ticket {
+        Some(reference) => Some(
+            workspace
+                .folio
+                .get_ticket(&project, &reference)
+                .map_err(|error| error.to_string())?
+                .id,
+        ),
+        None => None,
+    };
+    let entries = workspace
+        .folio
+        .list_entries(
+            &project,
+            &EntryFilter {
+                ticket_id,
+                ..EntryFilter::default()
+            },
+        )
+        .map_err(|error| error.to_string())?;
+    Ok(entries.iter().map(EntryDto::from).collect())
+}
+
 fn workspace_dto(workspace: &WorkspaceState) -> folio_domain::DomainResult<WorkspaceDto> {
     let info = workspace.folio.workspace_info()?;
     let projects = workspace.folio.list_projects()?;
@@ -102,7 +135,8 @@ pub fn run() {
             workspace_status,
             list_projects,
             list_tickets,
-            show_ticket
+            show_ticket,
+            list_entries
         ])
         .run(tauri::generate_context!())
         .expect("error while running folio");
