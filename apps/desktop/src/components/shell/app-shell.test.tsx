@@ -31,6 +31,10 @@ const closedWorkspace = (open: WorkspacePort['open'] = async () => ok(DEMO_WORKS
 			opened = result.success
 			return result
 		}),
+		create: vi.fn(async () => {
+			opened = true
+			return ok(DEMO_WORKSPACE)
+		}),
 	}
 	return workspace
 }
@@ -262,7 +266,7 @@ describe('workspace', () => {
 		await type(document.querySelector<HTMLInputElement>('#workspace-path'), '~/empty')
 		await click(named('Open'))
 
-		expect(text(alert())).toBe('No folio.toml in this folder.')
+		expect(text(alert())).toBe('This folder does not exist.')
 		expect(text(document.querySelector('h1'))).toBe('Open a workspace')
 		expect(window.localStorage.getItem('folio.workspace')).toBeNull()
 	})
@@ -290,7 +294,7 @@ describe('workspace', () => {
 			.fn<WorkspacePort['status']>()
 			.mockResolvedValueOnce(err(WorkspaceError.Unavailable))
 			.mockResolvedValue(ok(DEMO_WORKSPACE))
-		await mountApp('/', { workspace: { status, open: async () => ok(DEMO_WORKSPACE) } })
+		await mountApp('/', { workspace: { status, open: async () => ok(DEMO_WORKSPACE), create: async () => ok(DEMO_WORKSPACE) } })
 
 		expect(text(alert())).toContain('Could not load the workspace.')
 

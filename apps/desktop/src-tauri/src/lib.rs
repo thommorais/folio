@@ -16,6 +16,18 @@ fn open_workspace(path: String, state: State<'_, AppState>) -> Result<WorkspaceD
 }
 
 #[tauri::command]
+fn create_workspace(
+    path: String,
+    name: String,
+    state: State<'_, AppState>,
+) -> Result<WorkspaceDto, String> {
+    let workspace = state::create(&path, &name).map_err(|error| error.to_string())?;
+    let dto = workspace_dto(&workspace).map_err(|error| error.to_string())?;
+    *state.workspace.lock().map_err(|error| error.to_string())? = Some(workspace);
+    Ok(dto)
+}
+
+#[tauri::command]
 fn workspace_status(state: State<'_, AppState>) -> Result<WorkspaceDto, String> {
     let guard = state.workspace.lock().map_err(|error| error.to_string())?;
     let workspace = guard
@@ -193,6 +205,7 @@ pub fn run() {
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             open_workspace,
+            create_workspace,
             workspace_status,
             list_projects,
             create_project,
