@@ -25,7 +25,7 @@ type TicketsEvent =
 	| { readonly type: 'REVEAL'; readonly slug: string }
 	| { readonly type: 'SET_ARCHIVED'; readonly shown: boolean }
 	| { readonly type: 'SET_PROJECT'; readonly project: string }
-	| { readonly type: 'FOCUS'; readonly id: string }
+	| { readonly type: 'FOCUS'; readonly slug: string }
 	| { readonly type: 'UNFOCUS' }
 
 type TicketsContext = {
@@ -39,16 +39,26 @@ type TicketsContext = {
 
 const missing = <T>(): Promise<T> => Promise.reject(new Error('actor not provided'))
 
+const idOf = (tickets: readonly Ticket[] | undefined, slug: string | undefined): string | undefined =>
+	slug === undefined ? undefined : tickets?.find(ticket => ticket.slug === slug)?.id
+
 const shownRows = (context: Pick<TicketsContext, 'tickets' | 'expanded' | 'focus'>): readonly TicketRow[] => {
 	const tree = buildTicketTree(context.tickets ?? [])
-	const focused = context.focus === undefined ? undefined : ticketSubtree(tree, context.focus)
+	const focusId = idOf(context.tickets, context.focus)
+	const focused = focusId === undefined ? undefined : ticketSubtree(tree, focusId)
 	return visibleTicketRows(focused ? [focused] : tree, context.expanded)
 }
 
-const insideFocus = (context: TicketsContext, slug: string): boolean => {
-	const target = context.tickets?.find(ticket => ticket.slug === slug)
-	if (!target || !context.tickets || context.focus === undefined) return true
-	return target.id === context.focus || ticketAncestry(context.tickets, target.id).some(ticket => ticket.id === context.focus)
+const focusContains = (tickets: readonly Ticket[], focus: string, slug: string): boolean => {
+	const focusId = idOf(tickets, focus)
+	const target = tickets.find(ticket => ticket.slug === slug)
+	if (focusId === undefined || !target) return true
+	return target.id === focusId || ticketAncestry(tickets, target.id).some(ticket => ticket.id === focusId)
+}
+
+const withFocus = (context: TicketsContext, expanded: ReadonlySet<string>): ReadonlySet<string> => {
+	const focusId = idOf(context.tickets, context.focus)
+	return focusId === undefined ? expanded : toggled(expanded, focusId, true)
 }
 
 const withAncestors = (context: TicketsContext, slug: string | undefined): ReadonlySet<string> => {
@@ -95,7 +105,6 @@ const ticketsMachine = setup({
 			actions: assign({
 				selected: ({ event }) => event.slug,
 				expanded: ({ context, event }) => withAncestors(context, event.slug),
-				focus: ({ context, event }) => (insideFocus(context, event.slug) ? context.focus : undefined),
 			}),
 		},
 		TOGGLE: {
@@ -114,17 +123,16 @@ const ticketsMachine = setup({
 			}),
 		},
 		FOCUS: {
-			actions: assign({
-				focus: ({ event }) => event.id,
-				expanded: ({ context, event }) => toggled(context.expanded, event.id, true),
-			}),
+			guard: ({ context, event }) => context.focus !== event.slug,
+			actions: [
+				assign({ focus: ({ event }) => event.slug }),
+				assign({ expanded: ({ context }) => withFocus(context, context.expanded) }),
+			],
 		},
 		UNFOCUS: {
+			guard: ({ context }) => context.focus !== undefined,
 			actions: assign({
-				expanded: ({ context }) => {
-					const focused = context.tickets?.find(ticket => ticket.id === context.focus)
-					return focused ? withAncestors(context, focused.slug) : context.expanded
-				},
+				expanded: ({ context }) => withAncestors(context, context.focus),
 				focus: undefined,
 			}),
 		},
@@ -142,7 +150,7 @@ const ticketsMachine = setup({
 						target: 'ready',
 						actions: [
 							assign({ tickets: ({ event }) => (event.output.success ? event.output.data : undefined) }),
-							assign({ expanded: ({ context }) => withAncestors(context, context.selected) }),
+							assign({ expanded: ({ context }) => withFocus(context, withAncestors(context, context.selected)) }),
 						],
 					},
 					{ target: 'failed' },
@@ -155,5 +163,5 @@ const ticketsMachine = setup({
 	},
 })
 
-export { shownRows, ticketsMachine }
+export { focusContains, shownRows, ticketsMachine }
 export type { LoadInput, TicketsContext }

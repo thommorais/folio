@@ -3,7 +3,7 @@ import { TicketsError } from '@thom/desktop-core/ports/tickets'
 import { err, ok, type Safe } from '@thom/safe-return'
 import { describe, expect, it, vi } from 'vitest'
 import { createActor, fromPromise, waitFor } from 'xstate'
-import { shownRows, ticketsMachine } from './tickets.machine'
+import { focusContains, shownRows, ticketsMachine } from './tickets.machine'
 
 const ticket = (id: string, parentId?: string, archived = false): Ticket => ({
 	id,
@@ -119,7 +119,7 @@ describe('ticketsMachine', () => {
 		const { actor } = run()
 		await waitFor(actor, state => state.matches('ready'))
 
-		actor.send({ type: 'FOCUS', id: 'child' })
+		actor.send({ type: 'FOCUS', slug: 'child' })
 
 		expect(ids(actor)).toEqual(['child', 'leaf'])
 		expect(shownRows(actor.getSnapshot().context)[0]?.depth).toBe(0)
@@ -130,22 +130,26 @@ describe('ticketsMachine', () => {
 		expect(ids(actor)).toEqual(['root', 'child', 'leaf', 'other'])
 	})
 
-	it('keeps the focus for a ticket inside the subtree and drops it for one outside', async () => {
+	it('opens the focused ticket once the tickets load', async () => {
 		const { actor } = run()
+		actor.send({ type: 'FOCUS', slug: 'child' })
+
 		await waitFor(actor, state => state.matches('ready'))
-		actor.send({ type: 'FOCUS', id: 'root' })
 
-		actor.send({ type: 'REVEAL', slug: 'leaf' })
-		expect(actor.getSnapshot().context.focus).toBe('root')
+		expect(ids(actor)).toEqual(['child', 'leaf'])
+	})
 
-		actor.send({ type: 'REVEAL', slug: 'other' })
-		expect(actor.getSnapshot().context.focus).toBeUndefined()
+	it('tells whether a ticket is inside the focused subtree', () => {
+		expect(focusContains(TICKETS, 'root', 'root')).toBe(true)
+		expect(focusContains(TICKETS, 'root', 'leaf')).toBe(true)
+		expect(focusContains(TICKETS, 'root', 'other')).toBe(false)
+		expect(focusContains(TICKETS, 'gone', 'other')).toBe(true)
 	})
 
 	it('drops the focus for another project', async () => {
 		const { actor } = run()
 		await waitFor(actor, state => state.matches('ready'))
-		actor.send({ type: 'FOCUS', id: 'root' })
+		actor.send({ type: 'FOCUS', slug: 'root' })
 
 		actor.send({ type: 'SET_PROJECT', project: 'scenarios' })
 

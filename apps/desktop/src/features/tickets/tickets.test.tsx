@@ -4,7 +4,7 @@ import { EntriesError, type EntriesPort } from '@thom/desktop-core/ports/entries
 import { TicketsError, type TicketsPort } from '@thom/desktop-core/ports/tickets'
 import { err } from '@thom/safe-return'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { alert, click, linkTo, mountApp, named, press, text, useAppTests } from '_/test/render-app'
+import { alert, click, linkTo, mountApp, named, press, settle, text, useAppTests } from '_/test/render-app'
 
 useAppTests()
 
@@ -302,6 +302,45 @@ describe('subtree focus', () => {
 		expect(history.get()).toBe(tickets('rank-the-graph-by-longest-path'))
 		expect(trail()).toBeNull()
 		expect(treeTitles()).toContain('Search ranking ignores recency')
+	})
+
+	it('keeps the focus in the URL, and Back leaves it', async () => {
+		const { history } = await mountApp(tickets('plan-the-graph-view'))
+
+		await click(focusButton())
+		expect(history.get()).toBe(`${tickets('plan-the-graph-view')}?focus=plan-the-graph-view`)
+
+		await click(named('Make the work legible', trail() ?? undefined))
+		expect(history.get()).toBe(`${tickets('plan-the-graph-view')}?focus=make-the-work-legible`)
+
+		history.back()
+		history.back()
+		await settle()
+
+		expect(history.get()).toBe(tickets('plan-the-graph-view'))
+		expect(trail()).toBeNull()
+		expect(focusButton()?.getAttribute('aria-pressed')).toBe('false')
+	})
+
+	it('opens a focused URL with the subtree in focus', async () => {
+		await mountApp(`${tickets('how-dense-does-the-graph-get')}?focus=plan-the-graph-view`)
+
+		expect(treeTitles()).toEqual(['Plan the graph view', ...PLAN_CHILDREN])
+		expect(trail()).not.toBeNull()
+	})
+
+	it('keeps the focus while moving inside the subtree', async () => {
+		const { history } = await mountApp(tickets('plan-the-graph-view'))
+
+		await click(focusButton())
+		await click(treeRow('Prototype the rail')?.querySelector('a'))
+
+		expect(history.get()).toBe(`${tickets('prototype-the-rail')}?focus=plan-the-graph-view`)
+		expect(treeTitles()).toEqual(['Plan the graph view', ...PLAN_CHILDREN])
+
+		await press('k')
+
+		expect(history.get()).toBe(`${tickets('how-dense-does-the-graph-get')}?focus=plan-the-graph-view`)
 	})
 
 	it('offers no focus for a ticket without children', async () => {

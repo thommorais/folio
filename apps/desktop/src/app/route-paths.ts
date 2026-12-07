@@ -15,8 +15,8 @@ const projectPath = (project: string, section: ProjectSection = 'overview'): str
 		? `/projects/${encodeURIComponent(project)}`
 		: `/projects/${encodeURIComponent(project)}/${section}`
 
-const ticketPath = (project: string, ticket: string): string =>
-	`${projectPath(project, 'tickets')}/${encodeURIComponent(ticket)}`
+const ticketPath = (project: string, ticket: string, focus?: string): string =>
+	`${projectPath(project, 'tickets')}/${encodeURIComponent(ticket)}${focus === undefined ? '' : `?focus=${encodeURIComponent(focus)}`}`
 
 const LINK_SCHEME = 'folio://'
 

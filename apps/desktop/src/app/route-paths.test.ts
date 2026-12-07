@@ -12,6 +12,11 @@ describe('route paths', () => {
 	it('encodes slugs', () => {
 		expect(ticketPath('a b', 'c/d')).toBe('/projects/a%20b/tickets/c%2Fd')
 	})
+
+	it('keeps a focused subtree on a ticket path', () => {
+		expect(ticketPath('folio', 'how-dense', 'plan graph')).toBe('/projects/folio/tickets/how-dense?focus=plan%20graph')
+		expect(ticketPath('folio', 'how-dense', undefined)).toBe('/projects/folio/tickets/how-dense')
+	})
 })
 
 describe('deep links', () => {

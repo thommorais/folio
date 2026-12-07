@@ -7,6 +7,7 @@ import { ticketLink, ticketPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
 import { StatusGlyph } from '_/components/records/status'
 import { Button } from '_/components/ui/button'
+import { useFocusParam } from './focus-param'
 
 type ContextRailProps = {
 	readonly project: string
@@ -26,13 +27,16 @@ const Block = (props: ParentProps<{ readonly title: string }>) => (
 	</section>
 )
 
-const TicketLinks = (props: { readonly project: string; readonly tickets: readonly Ticket[]; readonly current?: string }) => (
+const TicketLinks = (props: { readonly project: string; readonly tickets: readonly Ticket[]; readonly current?: string }) => {
+	const { focus } = useFocusParam()
+
+	return (
 	<ul class='flex flex-col'>
 		<For each={props.tickets}>
 			{ticket => (
 				<li>
 					<a
-						href={ticketPath(props.project, ticket.slug)}
+						href={ticketPath(props.project, ticket.slug, focus())}
 						aria-current={ticket.id === props.current ? 'true' : undefined}
 						class={cn(
 							'hover:bg-dim/60 flex items-center gap-2 px-1.5 py-1 text-xs',
@@ -47,7 +51,8 @@ const TicketLinks = (props: { readonly project: string; readonly tickets: readon
 			)}
 		</For>
 	</ul>
-)
+	)
+}
 
 const SIBLING_RADIUS = 3
 

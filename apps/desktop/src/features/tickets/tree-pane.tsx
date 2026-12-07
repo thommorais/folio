@@ -14,6 +14,7 @@ import { Button } from '_/components/ui/button'
 import { FilterChip } from '_/components/ui/filter-chip'
 import { Hint } from '_/components/ui/keycap'
 import { Segmented } from '_/components/ui/segmented'
+import { useFocusParam } from './focus-param'
 
 type TreePaneProps = {
 	readonly project: string
@@ -24,7 +25,7 @@ type TreePaneProps = {
 	readonly includeArchived: boolean
 	readonly allExpanded: boolean
 	readonly focusTrail?: { readonly ticket: Ticket; readonly ancestors: readonly Ticket[] }
-	readonly onFocus: (id: string | undefined) => void
+	readonly onFocus: (slug: string | undefined) => void
 	readonly onToggle: (id: string) => void
 	readonly onToggleAll: () => void
 	readonly onArchived: (shown: boolean) => void
@@ -33,6 +34,7 @@ type TreePaneProps = {
 
 const TreeRow = (props: { readonly row: TicketRow; readonly project: string; readonly selected: boolean; readonly onToggle: () => void }) => {
 	const content = useIntlayer('tickets')
+	const { focus } = useFocusParam()
 	const terminal = () => props.row.ticket.status === 'cancelled'
 
 	return (
@@ -56,7 +58,7 @@ const TreeRow = (props: { readonly row: TicketRow; readonly project: string; rea
 			<PriorityGlyph priority={props.row.ticket.priority} />
 			<StatusGlyph status={props.row.ticket.status} />
 			<a
-				href={ticketPath(props.project, props.row.ticket.slug)}
+				href={ticketPath(props.project, props.row.ticket.slug, focus())}
 				tabindex={props.selected ? 0 : -1}
 				class={cn(
 					'flex min-w-0 flex-1 items-center gap-2 text-[13px] outline-none',
@@ -84,7 +86,7 @@ const TRAIL_LINK = 'text-muted hover:text-fg shrink-0 truncate text-[13px]'
 const FocusTrail = (props: {
 	readonly ticket: Ticket
 	readonly ancestors: readonly Ticket[]
-	readonly onFocus: (id: string | undefined) => void
+	readonly onFocus: (slug: string | undefined) => void
 }) => {
 	const content = useIntlayer('tickets')
 	const separator = () => <Icon svg={ChevronRight} class='text-faint size-3 shrink-0' />
@@ -101,7 +103,7 @@ const FocusTrail = (props: {
 				{ancestor => (
 					<>
 						{separator()}
-						<button type='button' class={cn(TRAIL_LINK, 'min-w-0 shrink')} onClick={() => props.onFocus(ancestor.id)}>
+						<button type='button' class={cn(TRAIL_LINK, 'min-w-0 shrink')} onClick={() => props.onFocus(ancestor.slug)}>
 							{ancestor.title}
 						</button>
 					</>

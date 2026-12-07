@@ -10,7 +10,8 @@ import { ticketPath } from '_/app/route-paths'
 import { ContextRail } from './context-rail'
 import { NoSelection, TicketDetailPane } from './ticket-detail'
 import { type DetailInput, ticketDetailMachine } from './ticket-detail.machine'
-import { type LoadInput, shownRows, ticketsMachine } from './tickets.machine'
+import { useFocusParam } from './focus-param'
+import { focusContains, type LoadInput, shownRows, ticketsMachine } from './tickets.machine'
 import { TreePane } from './tree-pane'
 
 type TicketsParams = {
@@ -33,7 +34,7 @@ const SelectedTicket = (props: {
 	readonly tickets: readonly Ticket[]
 	readonly focus?: string
 	readonly onNavigate: (ticket: Ticket) => void
-	readonly onFocus: (id: string | undefined) => void
+	readonly onFocus: (slug: string | undefined) => void
 }) => {
 	const { clock, entries, tickets } = useContainer()
 	const [railOpen, setRailOpen] = createSignal(false)
@@ -91,13 +92,13 @@ const SelectedTicket = (props: {
 				children={props.tickets.filter(item => item.parentId !== undefined && item.parentId === ticket()?.id)}
 				previous={siblingAt(-1)}
 				next={siblingAt(1)}
-				focused={ticket() !== undefined && ticket()?.id === props.focus}
+				focused={ticket() !== undefined && ticket()?.slug === props.focus}
 				now={clock.now()}
 				onRetry={() => send({ type: 'RETRY' })}
 				onNavigate={props.onNavigate}
 				onToggleFocus={() => {
 					const current = ticket()
-					if (current) props.onFocus(current.id === props.focus ? undefined : current.id)
+					if (current) props.onFocus(current.slug === props.focus ? undefined : current.slug)
 				}}
 				onToggleRail={() => setRailOpen(open => !open)}
 			/>
@@ -126,6 +127,7 @@ const SelectedTicket = (props: {
 const TicketsPage = () => {
 	const params = useParams<TicketsParams>()
 	const navigate = useNavigate()
+	const { focus: focusParam, setFocus } = useFocusParam()
 	const { tickets } = useContainer()
 	const [snapshot, send] = useActor(
 		ticketsMachine.provide({
@@ -149,17 +151,35 @@ const TicketsPage = () => {
 		project => send({ type: 'SET_PROJECT', project }),
 	)
 
+	createEffect(
+		() => focusParam(),
+		slug => send(slug === undefined ? { type: 'UNFOCUS' } : { type: 'FOCUS', slug }),
+	)
+
+	createEffect(
+		() => {
+			const list = snapshot().context.tickets
+			const focused = focusParam()
+			return list !== undefined && focused !== undefined && params.ticket !== undefined
+				? !focusContains(list, focused, params.ticket)
+				: false
+		},
+		outside => {
+			if (outside) setFocus(undefined, { replace: true })
+		},
+	)
+
 	const rows = () => shownRows(snapshot().context)
 	const loaded = () => snapshot().context.tickets ?? []
 	const allExpanded = () => {
 		const parents = parentIds(loaded())
 		return parents.size > 0 && [...parents].every(id => snapshot().context.expanded.has(id))
 	}
-	const open = (ticket: Ticket) => navigate(ticketPath(params.project, ticket.slug))
-	const focus = (id: string | undefined) => send(id === undefined ? { type: 'UNFOCUS' } : { type: 'FOCUS', id })
+	const open = (ticket: Ticket) => navigate(ticketPath(params.project, ticket.slug, focusParam()))
+	const focus = (slug: string | undefined) => setFocus(slug)
 	const focusTrail = () => {
-		const id = snapshot().context.focus
-		const focused = loaded().find(item => item.id === id)
+		const slug = snapshot().context.focus
+		const focused = loaded().find(item => item.slug === slug)
 		return focused ? { ticket: focused, ancestors: ticketAncestry(loaded(), focused.id) } : undefined
 	}
 

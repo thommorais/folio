@@ -16,6 +16,7 @@ import { Keycap } from '_/components/ui/keycap'
 import { Segmented } from '_/components/ui/segmented'
 import { TagChip } from '_/components/ui/tag-chip'
 import { ActivityFeed } from './activity-feed'
+import { useFocusParam } from './focus-param'
 import type { TicketDetail } from './ticket-detail.machine'
 
 type RecordTab = 'overview' | 'activity' | 'children'
@@ -45,6 +46,7 @@ const AncestryStrip = (
 	>,
 ) => {
 	const content = useIntlayer('tickets')
+	const { focus } = useFocusParam()
 
 	return (
 		<div data-tauri-drag-region class='border-line flex h-12 shrink-0 items-center gap-1.5 border-b pr-3 pl-6'>
@@ -52,7 +54,7 @@ const AncestryStrip = (
 				<For each={props.ancestors}>
 					{ancestor => (
 						<a
-							href={ticketPath(props.project, ancestor.slug)}
+							href={ticketPath(props.project, ancestor.slug, focus())}
 							class='text-muted hover:text-fg flex min-w-0 items-center gap-1.5 text-[13px]'
 						>
 							<span class='truncate'>{ancestor.title}</span>
@@ -129,13 +131,14 @@ const Properties = (props: { readonly ticket: Ticket }) => {
 
 const ChildList = (props: { readonly project: string; readonly children: readonly Ticket[] }) => {
 	const content = useIntlayer('tickets')
+	const { focus } = useFocusParam()
 
 	return (
 		<ul>
 			<For each={props.children} fallback={<li class='text-muted text-[13px]'>{content.noChildren.value}</li>}>
 				{child => (
 					<li class='border-line border-b'>
-						<a href={ticketPath(props.project, child.slug)} class='hover:bg-dim/50 flex h-[34px] items-center gap-2 px-1'>
+						<a href={ticketPath(props.project, child.slug, focus())} class='hover:bg-dim/50 flex h-[34px] items-center gap-2 px-1'>
 							<StatusGlyph status={child.status} />
 							<span class={`truncate text-[13px] ${isTerminal(child.status) ? 'text-muted' : 'text-fg'}`}>
 								{child.title}
