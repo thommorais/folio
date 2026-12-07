@@ -105,21 +105,31 @@ describe('sidebar', () => {
 		expect(linkTo('/projects/welligence-web/tickets')).toBeNull()
 	})
 
-	it('keeps each project open or closed as set when the page changes', async () => {
+	it('keeps a project opened by hand open while the page stays in the current project', async () => {
 		await mountApp('/projects/folio/tickets')
 
-		await click(named('Hide sections: folio'))
 		await click(named('Show sections: Scenarios'))
-		await click(linkTo('/projects/scenarios/plans', sidebar() ?? document))
+		await click(linkTo('/projects/folio/plans'))
+
+		expect(named('Hide sections: folio')?.getAttribute('aria-expanded')).toBe('true')
+		expect(named('Hide sections: Scenarios')?.getAttribute('aria-expanded')).toBe('true')
+	})
+
+	it('closes the open projects when the page leaves the current project', async () => {
+		await mountApp('/projects/folio/tickets')
+
+		await click(named('Show sections: Welligence Web'))
+		await click(named('Show sections: Scenarios'))
+		await click(linkTo('/projects/scenarios/plans'))
 
 		expect(named('Show sections: folio')?.getAttribute('aria-expanded')).toBe('false')
+		expect(named('Show sections: Welligence Web')?.getAttribute('aria-expanded')).toBe('false')
 		expect(named('Hide sections: Scenarios')?.getAttribute('aria-expanded')).toBe('true')
 		expect(linkTo('/projects/scenarios/plans')?.getAttribute('aria-current')).toBe('page')
 
 		await click(linkTo('/inbox'))
 
-		expect(named('Show sections: folio')?.getAttribute('aria-expanded')).toBe('false')
-		expect(named('Hide sections: Scenarios')?.getAttribute('aria-expanded')).toBe('true')
+		expect(sidebar()?.querySelectorAll('button[aria-expanded="true"]')).toHaveLength(0)
 	})
 
 	it('opens a closed project when a page inside it opens', async () => {

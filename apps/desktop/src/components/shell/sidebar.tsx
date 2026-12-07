@@ -115,10 +115,9 @@ const Sidebar = (props: SidebarProps) => {
 	const content = useIntlayer('navigation')
 	const location = useLocation()
 	const current = createMemo(() => currentProject(location.pathname))
-	const [open, setOpen] = createSignal<ReadonlySet<string>>(previous => {
+	const [open, setOpen] = createSignal<ReadonlySet<string>>(() => {
 		const slug = current()
-		const opened = previous ?? new Set<string>()
-		return slug === undefined || opened.has(slug) ? opened : new Set(opened).add(slug)
+		return new Set(slug === undefined ? [] : [slug])
 	})
 	const toggleProject = (slug: string) =>
 		setOpen(opened => {
