@@ -15,6 +15,7 @@ import { createThemeControl } from '_/app/theme'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
 import { IconButton } from '_/components/ui/icon-button'
+import { CreateWorkspace } from './create-workspace'
 import { OpenWorkspace } from './open-workspace'
 import { ShellContext } from './shell-context'
 import { type ShellData, shellMachine } from './shell.machine'
@@ -64,6 +65,12 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 					window.localStorage.setItem(LAST_WORKSPACE_KEY, input)
 					return loadShellData(container)
 				}),
+				create: fromPromise(async ({ input }: { input: { path: string; name: string } }) => {
+					const created = await container.workspace.create(input.path, input.name)
+					if (!created.success) return created
+					window.localStorage.setItem(LAST_WORKSPACE_KEY, input.path)
+					return loadShellData(container)
+				}),
 			},
 		}),
 	)
@@ -91,6 +98,15 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 					initialPath={window.localStorage.getItem(LAST_WORKSPACE_KEY) ?? ''}
 					onOpen={path => send({ type: 'OPEN', path })}
 					onChoose={container.folders ? chooseFolder : undefined}
+				/>
+			</Match>
+			<Match when={snapshot().matches('missing') || snapshot().matches('creating')}>
+				<CreateWorkspace
+					path={snapshot().context.path ?? ''}
+					error={snapshot().context.createError}
+					pending={snapshot().matches('creating')}
+					onCreate={name => send({ type: 'CREATE', name })}
+					onBack={() => send({ type: 'BACK' })}
 				/>
 			</Match>
 			<Match when={snapshot().matches('failed')}>

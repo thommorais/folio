@@ -13,6 +13,7 @@ const DEMO_WORKSPACE = {
 const createFixtureWorkspace = (): WorkspacePort => ({
 	status: async () => ok(DEMO_WORKSPACE),
 	open: async () => ok(DEMO_WORKSPACE),
+	create: async () => ok(DEMO_WORKSPACE),
 })
 
 const createFixtureAccount = (): AccountPort => ({
