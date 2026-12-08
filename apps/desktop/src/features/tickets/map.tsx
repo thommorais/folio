@@ -1,6 +1,6 @@
-import { isDecisionTicket, isTerminal, type Ticket } from '@thom/desktop-core/domain/ticket'
+import { isDecisionTicket, isTerminal, type Ticket, ticketAncestry } from '@thom/desktop-core/domain/ticket'
 import { Plus } from 'lucide-static'
-import { For, Show } from 'solid-js'
+import { createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { ticketPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
@@ -20,13 +20,21 @@ type MapViewProps = {
 	readonly onView: (view: TicketView) => void
 }
 
-const Node = (props: { readonly project: string; readonly ticket: Ticket; readonly root?: boolean }) => {
+const Node = (props: {
+	readonly project: string
+	readonly ticket: Ticket
+	readonly root?: boolean
+	readonly dimmed?: boolean
+	readonly onHover: () => void
+}) => {
 	const { focus } = useFocusParam()
 
 	return (
 		<a
 			href={ticketPath(props.project, props.ticket.slug, focus())}
-			class={`flex w-56 flex-col gap-1 border p-3 ${props.root ? 'border-amber border-2' : 'border-line hover:border-fg'}`}
+			data-node={props.ticket.id}
+			onMouseEnter={() => props.onHover()}
+			class={`flex w-56 flex-col gap-1 border p-3 transition-opacity ${props.dimmed ? 'opacity-40' : ''} ${props.root ? 'border-amber border-2' : 'border-line hover:border-fg'}`}
 		>
 			<span class='flex items-center gap-1.5'>
 				<StatusGlyph status={props.ticket.status} />
@@ -43,6 +51,12 @@ const Node = (props: { readonly project: string; readonly ticket: Ticket; readon
 const MapView = (props: MapViewProps) => {
 	const content = useIntlayer('tickets')
 	const records = useIntlayer('records')
+	const [hovered, setHovered] = createSignal<string>()
+	const path = (id: string) => new Set([...ticketAncestry(props.tickets, id).map(ticket => ticket.id), id])
+	const dimmed = (ticket: Ticket) => {
+		const current = hovered()
+		return current !== undefined && !path(current).has(ticket.id)
+	}
 	const root = () => props.root ?? props.tickets.find(ticket => ticket.wayfinder === 'map')
 	const children = () => {
 		const current = root()
@@ -136,15 +150,33 @@ const MapView = (props: MapViewProps) => {
 			>
 				{ticket => (
 					<div class='flex min-h-0 flex-1'>
-						<div class='flex min-w-0 flex-1 flex-col items-center gap-6 overflow-auto p-8'>
-							<Node project={props.project} ticket={ticket()} root />
+						<div
+							class='flex min-w-0 flex-1 flex-col items-center gap-6 overflow-auto p-8'
+							onMouseLeave={() => setHovered(undefined)}
+						>
+							<Node
+								project={props.project}
+								ticket={ticket()}
+								root
+								dimmed={dimmed(ticket())}
+								onHover={() => setHovered(ticket().id)}
+							/>
 							<div class='bg-line h-6 w-px' />
 							<Show
 								when={children().length > 0}
 								fallback={<p class='text-muted text-[13px]'>{content.noChildren.value}</p>}
 							>
 								<div class='grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3'>
-									<For each={children()}>{child => <Node project={props.project} ticket={child} />}</For>
+									<For each={children()}>
+										{child => (
+											<Node
+												project={props.project}
+												ticket={child}
+												dimmed={dimmed(child)}
+												onHover={() => setHovered(child.id)}
+											/>
+										)}
+									</For>
 								</div>
 							</Show>
 							<p class='text-faint pt-4 font-mono text-[11px]'>

@@ -570,6 +570,19 @@ describe('map view', () => {
 		expect(history.get()).toBe('/projects/folio/tickets/research-edges')
 	})
 
+	it('dims the nodes off the hovered path', async () => {
+		await mountApp(`${tickets()}?view=map`, { tickets: createFixtureTickets(mapTickets) })
+		const node = (id: string) => document.querySelector<HTMLElement>(`[data-node="${id}"]`)!
+
+		node('research-edges').dispatchEvent(new MouseEvent('mouseenter'))
+		await settle()
+
+		expect(node('draw-nodes').className).toContain('opacity-40')
+		expect(node('dense-graph').className).toContain('opacity-40')
+		expect(node('map-root').className).not.toContain('opacity-40')
+		expect(node('research-edges').className).not.toContain('opacity-40')
+	})
+
 	it('explains how to make a map when the project has none', async () => {
 		await mountApp(`${tickets()}?view=map`)
 
