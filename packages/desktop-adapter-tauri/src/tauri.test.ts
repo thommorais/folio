@@ -152,6 +152,22 @@ describe('createTauriTickets writes', () => {
 		expect(result.success && result.data.status).toBe('done')
 	})
 
+	it('sends a resolved answer and maps the closed ticket', async () => {
+		const invoke = vi.fn(async () =>
+			ticketDto({ status: 'done', resolution: 'No layout library' }),
+		) as unknown as Invoke
+
+		const result = await createTauriTickets(invoke).resolve('folio', 'how-dense', 'No layout library', 'Detail')
+
+		expect(invoke).toHaveBeenCalledWith('resolve_ticket', {
+			project: 'folio',
+			ticket: 'how-dense',
+			answer: 'No layout library',
+			detail: 'Detail',
+		})
+		expect(result.success && [result.data.status, result.data.resolution]).toEqual(['done', 'No layout library'])
+	})
+
 	it('reports a refused status change as a conflict', async () => {
 		const result = await createTauriTickets(
 			fakeInvoke({ set_ticket_status: new Error('conflict: a cancelled ticket cannot be reopened') }),

@@ -163,6 +163,26 @@ fn set_ticket_status(
 }
 
 #[tauri::command]
+fn resolve_ticket(
+    project: String,
+    ticket: String,
+    answer: String,
+    detail: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<TicketDto, String> {
+    with_workspace(&state, |workspace| {
+        reads::resolve_ticket(
+            &workspace.folio,
+            &project,
+            &ticket,
+            &answer,
+            detail.as_deref(),
+        )
+    })
+    .map(|ticket| TicketDto::from(&ticket))
+}
+
+#[tauri::command]
 fn list_entries(
     project: String,
     ticket: Option<String>,
@@ -344,6 +364,7 @@ pub fn run() {
             create_ticket,
             edit_ticket,
             set_ticket_status,
+            resolve_ticket,
             list_entries,
             show_entry,
             save_entry,

@@ -38,6 +38,7 @@ type DetailEvent =
 	| { readonly type: 'RETRY' }
 	| ({ readonly type: 'SELECT' } & DetailInput)
 	| { readonly type: 'CHANGE'; readonly change: TicketChange }
+	| { readonly type: 'REPLACE'; readonly ticket: Ticket }
 
 const missing = <T>(): Promise<T> => Promise.reject(new Error('actor not provided'))
 
@@ -62,6 +63,11 @@ const ticketDetailMachine = setup({
 			guard: ({ context, event }) => context.project !== event.project || context.ticket !== event.ticket,
 			target: '.loading',
 			actions: assign({ project: ({ event }) => event.project, ticket: ({ event }) => event.ticket }),
+		},
+		REPLACE: {
+			actions: assign({
+				data: ({ context, event }) => (context.data ? { ...context.data, ticket: event.ticket } : undefined),
+			}),
 		},
 	},
 	states: {

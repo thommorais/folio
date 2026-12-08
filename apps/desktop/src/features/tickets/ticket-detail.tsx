@@ -3,7 +3,7 @@ import type { Plan } from '@thom/desktop-core/domain/plan'
 import { isTerminal, type Ticket } from '@thom/desktop-core/domain/ticket'
 import type { TicketsError } from '@thom/desktop-core/ports/tickets'
 import { ChevronDown, ChevronRight, ChevronUp, Focus, MapPin, PanelRight } from 'lucide-static'
-import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js'
+import { createMemo, createSignal, For, Match, onSettled, Show, Switch } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { decisionPath, docPath, planPath, projectPath, ticketPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
@@ -131,6 +131,34 @@ const Properties = (props: {
 	readonly onChange: (change: TicketChange) => void
 }) => {
 	const content = useIntlayer('tickets')
+	const [editingNote, setEditingNote] = createSignal(false)
+	const [noteDraft, setNoteDraft] = createSignal('')
+	const startNote = () => {
+		setNoteDraft(props.ticket.note)
+		setEditingNote(true)
+	}
+	const finishNote = (value: string, save: boolean) => {
+		setEditingNote(false)
+		if (!save) return
+		const note = value.trim()
+		if (note !== props.ticket.note) props.onChange({ kind: 'edit', edit: { note } })
+	}
+	onSettled(() => {
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key !== 'n' || event.metaKey || event.ctrlKey || event.altKey) return
+			const target = event.target
+			if (
+				target instanceof HTMLElement &&
+				(target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+			) {
+				return
+			}
+			event.preventDefault()
+			startNote()
+		}
+		window.addEventListener('keydown', onKey)
+		return () => window.removeEventListener('keydown', onKey)
+	})
 	const unset = () =>
 		[
 			`${content.size.value} ${props.ticket.size ?? '—'}`,
@@ -160,13 +188,47 @@ const Properties = (props: {
 				<For each={props.ticket.tags}>{tag => <TagChip>{tag}</TagChip>}</For>
 				<span class='text-muted font-mono text-[11px] whitespace-pre'>{unset()}</span>
 			</div>
-			<div class='border-line flex items-center gap-2.5 border px-3 py-2.5' aria-label={content.statusNote.value}>
-				<Icon svg={MapPin} class='text-faint size-3.5' />
-				<p class={`flex-1 text-[13px] ${props.ticket.note ? 'text-fg' : 'text-muted'}`}>
-					{props.ticket.note || content.noNote.value}
-				</p>
-				<Keycap>n</Keycap>
-			</div>
+			<Show
+				when={editingNote()}
+				fallback={
+					<button
+						type='button'
+						aria-label={content.statusNote.value}
+						class='border-line flex items-center gap-2.5 border px-3 py-2.5 text-left'
+						onClick={startNote}
+					>
+						<Icon svg={MapPin} class='text-faint size-3.5' />
+						<p class={`flex-1 text-[13px] ${props.ticket.note ? 'text-fg' : 'text-muted'}`}>
+							{props.ticket.note || content.noNote.value}
+						</p>
+						<Keycap>n</Keycap>
+					</button>
+				}
+			>
+				<div class='border-line flex items-center gap-2.5 border px-3 py-1.5'>
+					<Icon svg={MapPin} class='text-faint size-3.5' />
+					<input
+						ref={element => queueMicrotask(() => element.select())}
+						aria-label={content.statusNote.value}
+						maxlength={200}
+						spellcheck={false}
+						value={noteDraft()}
+						class='text-fg flex-1 bg-transparent text-[13px] outline-none'
+						onInput={event => setNoteDraft(event.currentTarget.value)}
+						onKeyDown={event => {
+							if (event.key === 'Enter') {
+								event.preventDefault()
+								finishNote(event.currentTarget.value, true)
+							}
+							if (event.key === 'Escape') {
+								event.preventDefault()
+								finishNote(event.currentTarget.value, false)
+							}
+						}}
+						onBlur={event => finishNote(event.currentTarget.value, true)}
+					/>
+				</div>
+			</Show>
 		</>
 	)
 }

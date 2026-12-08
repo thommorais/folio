@@ -234,6 +234,7 @@ const createFixtureTickets = (seed: readonly Ticket[] = DEMO_TICKETS): TicketsPo
 					...found,
 					...(title !== undefined ? { title } : {}),
 					...(edit.priority ? { priority: edit.priority } : {}),
+					...(edit.note !== undefined ? { note: edit.note } : {}),
 					...(edit.archived !== undefined ? { archived: edit.archived } : {}),
 					updatedAt: new Date(),
 				}),
@@ -244,6 +245,13 @@ const createFixtureTickets = (seed: readonly Ticket[] = DEMO_TICKETS): TicketsPo
 			if (!found) return err(TicketsError.NotFound)
 			if (found.status === 'cancelled' && status !== 'cancelled') return err(TicketsError.Conflict)
 			return ok(save({ ...found, status, updatedAt: new Date() }))
+		},
+		resolve: async (project, slug, answer) => {
+			const found = find(project, slug)
+			if (!found) return err(TicketsError.NotFound)
+			const trimmed = answer.trim()
+			if (trimmed === '' || trimmed.length > 300) return err(TicketsError.Invalid)
+			return ok(save({ ...found, status: 'done', resolution: trimmed, updatedAt: new Date() }))
 		},
 	}
 }

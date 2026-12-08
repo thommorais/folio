@@ -68,6 +68,16 @@ pub fn list_decisions(
     folio.list_decisions(project, &DecisionFilter { status })
 }
 
+pub fn resolve_ticket(
+    folio: &Folio,
+    project: &str,
+    ticket: &str,
+    answer: &str,
+    detail: Option<&str>,
+) -> DomainResult<folio_domain::Ticket> {
+    folio.resolve_ticket(project, ticket, answer, detail)
+}
+
 pub fn show_decision(folio: &Folio, project: &str, number: u32) -> DomainResult<Decision> {
     folio.get_decision(project, number)
 }
@@ -112,7 +122,7 @@ mod tests {
     use folio_domain::{DomainError, PlanStatus};
 
     use super::{
-        list_decisions, list_entries, list_feedback, list_knowledge, list_plans, save_entry,
+        list_decisions, list_entries, list_feedback, list_knowledge, list_plans, resolve_ticket, save_entry,
         search, show_entry, show_knowledge, ticket_events,
     };
     use crate::state;
@@ -215,6 +225,34 @@ mod tests {
 
         assert_eq!(by_slug.id, entry.id);
         assert_eq!(by_id.title, "Architecture");
+    }
+
+    #[test]
+    fn resolves_a_decision_ticket_with_an_answer() {
+        let workspace = workspace();
+        let ticket = workspace
+            .folio
+            .create_ticket(
+                "acme",
+                folio_application::input::NewTicket {
+                    title: "How dense".to_string(),
+                    body: String::new(),
+                    priority: folio_domain::Priority::Medium,
+                    size: None,
+                    parent: None,
+                    plan: None,
+                    tags: Vec::new(),
+                    note: String::new(),
+                },
+            )
+            .unwrap();
+
+        let resolved =
+            resolve_ticket(&workspace.folio, "acme", ticket.slug.as_str(), "No layout library", None)
+                .unwrap();
+
+        assert_eq!(resolved.status, folio_domain::Status::Done);
+        assert_eq!(resolved.resolution, "No layout library");
     }
 
     #[test]

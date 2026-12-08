@@ -7,6 +7,7 @@ use serde::Deserialize;
 pub struct TicketEdit {
     pub title: Option<String>,
     pub priority: Option<String>,
+    pub note: Option<String>,
     pub archived: Option<bool>,
 }
 
@@ -23,6 +24,7 @@ pub fn edit_ticket(
         TicketUpdate {
             title: edit.title,
             priority,
+            note: edit.note,
             archived: edit.archived,
             ..TicketUpdate::default()
         },

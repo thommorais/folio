@@ -147,6 +147,13 @@ const SelectedTicket = (props: {
 							blockers={byIds(current().dependsOn)}
 							blocking={props.tickets.filter(item => item.dependsOn.includes(current().id))}
 							related={byIds(current().relatedTo)}
+							onResolve={async (answer, detail) => {
+								const saved = await tickets.resolve(props.project, current().slug, answer, detail)
+								if (!saved.success) return saved.error
+								send({ type: 'REPLACE', ticket: saved.data })
+								props.onSaved(saved.data)
+								return undefined
+							}}
 						/>
 					</div>
 				)}

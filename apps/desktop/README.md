@@ -38,7 +38,8 @@ Open a folder containing `folio.toml`. The app remembers the last folder.
 Screens: Home, Inbox (derived from handoffs and open feedback), My work,
 Knowledge, Checks, the project Overview, Tickets (tree, detail, activity),
 Plans, Docs, Activity, Journal, Decisions and the command palette (`cmd+k`).
-Ticket create/edit, project create and doc bodies write in place; every other
+Ticket create/edit (including the status note and a decision answer), project
+create and doc bodies write in place; every other
 surface reads the Markdown files. Interview, Settings and the board/map views
 are still placeholders. Checks have no verify bridge, so the app
 shows an honest empty state.
@@ -59,7 +60,7 @@ pnpm --filter @thom/desktop tauri:build
 | `workspace_status` | Workspace name, root, project and ticket counts |
 | `list_projects` / `create_project` | Project list and create |
 | `list_tickets` / `show_ticket` | Tickets of a project, and one ticket |
-| `create_ticket` / `edit_ticket` / `set_ticket_status` | Ticket writes |
+| `create_ticket` / `edit_ticket` / `set_ticket_status` / `resolve_ticket` | Ticket writes, note edits and answers |
 | `list_entries` / `show_entry` | Entries filtered by ticket, plan or kind |
 | `list_plans` / `show_plan` | Plans of a project |
 | `list_ticket_events` | The append-only history of one ticket |

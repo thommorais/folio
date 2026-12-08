@@ -68,6 +68,7 @@ describe('My work', () => {
 		create: async () => ok(ticket),
 		edit: async () => ok(ticket),
 		setStatus: async () => ok(ticket),
+		resolve: async () => ok(ticket),
 	}
 	it('explains when nothing is assigned', async () => {
 		await mountApp('/my-work')

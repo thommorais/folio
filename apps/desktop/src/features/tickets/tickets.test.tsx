@@ -4,7 +4,7 @@ import { EntriesError, type EntriesPort } from '@thom/desktop-core/ports/entries
 import { TicketsError, type TicketsPort } from '@thom/desktop-core/ports/tickets'
 import { err } from '@thom/safe-return'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { alert, click, linkTo, mountApp, named, press, settle, text, useAppTests } from '_/test/render-app'
+import { alert, click, linkTo, mountApp, named, press, settle, text, type, useAppTests } from '_/test/render-app'
 
 useAppTests()
 
@@ -160,6 +160,17 @@ describe('ticket detail', () => {
 		expect(text(detail())).toContain('No description.')
 		expect(text(detail())).toContain('No status note. Say where the work stands in one line.')
 		expect(text(detail())).toContain('depth 1')
+	})
+
+	it('edits the status note from the note box', async () => {
+		await mountApp(tickets('make-the-work-legible'))
+
+		await press('n')
+		const input = document.querySelector<HTMLInputElement>('input[aria-label="Status note"]')
+		await type(input, 'Blocked on the review')
+		await press('Enter', input!)
+
+		expect(text(detail())).toContain('Blocked on the review')
 	})
 
 	it('lists the activity of the ticket by day', async () => {
@@ -408,12 +419,27 @@ describe('context rail', () => {
 		expect(text(rail())).toContain('No blockers, blocks nothing')
 	})
 
-	it('marks a decision ticket and keeps Record the answer disabled', async () => {
+	it('offers Record the answer on a decision ticket', async () => {
 		await mountApp(tickets('how-dense-does-the-graph-get'))
 
 		const block = railBlock('Decision ticket')
 		expect(text(block?.querySelector('p'))).toBe('Closes only with an answer. Status alone cannot close it.')
-		expect(named<HTMLButtonElement>('Record the answer', block)?.disabled).toBe(true)
+		expect(named<HTMLButtonElement>('Record the answer', block)?.disabled).toBe(false)
+	})
+
+	it('records an answer and closes the decision ticket', async () => {
+		await mountApp(tickets('how-dense-does-the-graph-get'))
+		const block = railBlock('Decision ticket')
+
+		await click(named('Record the answer', block))
+		await type(
+			document.querySelector<HTMLInputElement>('textarea[aria-label="Answer"]'),
+			'Stay hand-rolled up to 40 children.',
+		)
+		await click(named('Save answer', block))
+
+		expect(text(railBlock('Decision ticket')?.querySelector('p'))).toContain('Stay hand-rolled up to 40 children.')
+		expect(text(detail())).toContain('Done')
 	})
 
 	it('shows the answer of a resolved decision ticket', async () => {

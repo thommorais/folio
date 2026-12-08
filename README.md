@@ -14,7 +14,7 @@ between machines and how teammates share it.
 | Path | What it is |
 | --- | --- |
 | `apps/cli` | Rust CLI (`folio`): composition root, terminal interface and agent guide. |
-| `apps/desktop` | Tauri 2 desktop shell: React UI over the Rust application layer. |
+| `apps/desktop` | Tauri 2 desktop shell: SolidJS UI over the Rust application layer. |
 | `packages/folio-domain` | Entities, value objects, validation and domain errors. |
 | `packages/folio-application` | Ports and use cases. |
 | `packages/folio-adapter-markdown` | Markdown, filesystem and workspace lock implementation of the ports. |
@@ -69,8 +69,9 @@ pnpm desktop:bundle  # release bundle
 
 Open a folder that contains `folio.toml`. The shell covers Home, Inbox, My work,
 Knowledge, Checks, the project Overview, Tickets, Plans, Docs, Activity, Journal
-and Decisions, plus a command palette on `cmd+k`. Ticket, project and doc-body writes are
-live; plan, decision and knowledge authoring still belongs to the CLI.
+and Decisions, plus a command palette on `cmd+k`. Ticket, project, ticket-answer
+and doc-body writes are live; plan, decision and knowledge authoring still
+belongs to the CLI.
 
 ## Development
 
