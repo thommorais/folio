@@ -1,6 +1,6 @@
 use folio_application::Folio;
-use folio_application::input::{NewTicket, TicketUpdate};
-use folio_domain::{DomainResult, Priority, Project, Size, Status, Ticket};
+use folio_application::input::{NewKnowledge, NewPlan, NewTicket, TicketUpdate};
+use folio_domain::{Decision, DomainError, DomainResult, Knowledge, Plan, PlanStatus, Priority, Project, Size, Status, Ticket};
 use serde::Deserialize;
 
 #[derive(Debug, Default, Deserialize)]
@@ -59,6 +59,65 @@ pub fn create_ticket(folio: &Folio, project: &str, draft: TicketDraft) -> Domain
     )
 }
 
+#[derive(Debug, Default, Deserialize)]
+pub struct PlanDraft {
+    pub title: String,
+    pub goal: String,
+    pub status: String,
+    pub ticket: Option<String>,
+}
+
+pub fn create_plan(folio: &Folio, project: &str, draft: PlanDraft) -> DomainResult<Plan> {
+    let status = if draft.status.trim().is_empty() {
+        PlanStatus::Active
+    } else {
+        PlanStatus::parse(&draft.status)?
+    };
+    folio.create_plan(
+        project,
+        NewPlan {
+            title: draft.title,
+            goal: draft.goal,
+            ticket: draft.ticket,
+            status,
+            tags: Vec::new(),
+        },
+    )
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct KnowledgeDraft {
+    pub title: String,
+    pub body: String,
+    pub tags: Vec<String>,
+}
+
+pub fn create_knowledge(folio: &Folio, draft: KnowledgeDraft) -> DomainResult<Knowledge> {
+    folio.create_knowledge(NewKnowledge {
+        title: draft.title,
+        body: draft.body,
+        tags: draft.tags,
+        meta: std::collections::BTreeMap::new(),
+    })
+}
+
+pub fn set_decision_status(
+    folio: &Folio,
+    project: &str,
+    number: u32,
+    action: &str,
+) -> DomainResult<Decision> {
+    match action {
+        "accept" => folio.accept_decision(project, number),
+        "reject" => folio.reject_decision(project, number),
+        "deprecate" => folio.deprecate_decision(project, number),
+        other => Err(DomainError::Invalid {
+            field: "decision_action",
+            reason: format!("unknown decision action {other}"),
+        }),
+    }
+}
+
 pub fn create_project(folio: &Folio, name: &str) -> DomainResult<Project> {
     folio.create_project(name.trim(), "")
 }
@@ -85,8 +144,9 @@ mod tests {
     use folio_domain::{DomainError, Priority, Size, Status};
 
     use super::{
-        TicketDraft, TicketEdit, archive_project, create_project, create_ticket, describe_project,
-        edit_ticket, rename_project, set_status,
+        KnowledgeDraft, PlanDraft, TicketDraft, TicketEdit, archive_project, create_knowledge,
+        create_plan, create_project, create_ticket, describe_project, edit_ticket, rename_project,
+        set_decision_status, set_status,
     };
     use crate::state;
 
@@ -234,6 +294,85 @@ mod tests {
 
         let archived = archive_project(&workspace.folio, "acme", true).unwrap();
         assert!(archived.archived);
+    }
+
+    #[test]
+    fn creates_a_plan_for_the_project() {
+        let workspace = workspace();
+
+        let plan = create_plan(
+            &workspace.folio,
+            "acme",
+            PlanDraft {
+                title: "Ship the app".to_string(),
+                goal: "Everything reads".to_string(),
+                status: "active".to_string(),
+                ticket: None,
+            },
+        )
+        .unwrap();
+
+        assert_eq!(plan.title, "Ship the app");
+        assert_eq!(plan.status, folio_domain::PlanStatus::Active);
+    }
+
+    #[test]
+    fn creates_a_knowledge_note() {
+        let workspace = workspace();
+
+        let note = create_knowledge(
+            &workspace.folio,
+            KnowledgeDraft {
+                title: "Lock contention".to_string(),
+                body: "One writer.".to_string(),
+                tags: vec!["bug".to_string()],
+            },
+        )
+        .unwrap();
+
+        assert_eq!(note.title, "Lock contention");
+        assert_eq!(note.tags, vec!["bug".to_string()]);
+    }
+
+    #[test]
+    fn accepts_and_rejects_decisions() {
+        use folio_application::input::NewDecision;
+
+        let workspace = workspace();
+        let content = folio_domain::DecisionContent::create(
+            "Use a socket".to_string(),
+            "Context".to_string(),
+            Vec::new(),
+            Vec::new(),
+            String::new(),
+            String::new(),
+            String::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+        )
+        .unwrap();
+        workspace
+            .folio
+            .create_decision(
+                "acme",
+                NewDecision {
+                    content,
+                    issue: None,
+                    interview_id: None,
+                    question_id: String::new(),
+                    supersedes: None,
+                    created_by: "local".to_string(),
+                    slug: None,
+                },
+            )
+            .unwrap();
+
+        let rejected = set_decision_status(&workspace.folio, "acme", 1, "reject").unwrap();
+        assert_eq!(rejected.status, folio_domain::DecisionStatus::Rejected);
+
+        let result = set_decision_status(&workspace.folio, "acme", 1, "accept");
+        assert!(matches!(result, Err(DomainError::Conflict(_))));
     }
 
     #[test]

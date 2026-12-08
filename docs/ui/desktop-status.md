@@ -10,15 +10,15 @@ tracks which designed surfaces are wired, so the next slice starts from facts.
 | Workspace home | `/` | projects, entries, tickets, derived inbox |
 | Inbox | `/inbox` | derived handoffs + open feedback, local read marks |
 | My work | `/my-work` | tickets whose `assignee` matches the account |
-| Knowledge | `/knowledge`, `/knowledge/:note` | workspace notes, structured bug fields |
+| Knowledge | `/knowledge`, `/knowledge/:note` | notes, structured bug fields, create form |
 | Checks | `/checks` | verify runs when a checks port exists; honest empty state otherwise |
 | Project overview | `/projects/:project` | tickets, plans, entries, decisions |
 | Tickets | `/projects/:project/tickets[/:ticket]` | tree, board and map views, detail, activity, history, writes, answer and status note |
-| Plans | `/projects/:project/plans[/:plan]` | plans and their step tickets |
+| Plans | `/projects/:project/plans[/:plan]` | plans, step tickets and a create form |
 | Docs | `/projects/:project/docs[/:doc]` | docs, reader with outline, body editing |
 | Activity | `/projects/:project/activity` | entries and decisions, kind filters |
 | Journal | `/projects/:project/journal[/:entry]` | journal entries, reader with outline |
-| Decisions | `/projects/:project/decisions[/:number]` | ADRs grouped by status |
+| Decisions | `/projects/:project/decisions[/:number]` | ADRs grouped by status; accept, reject and deprecate |
 | Interviews | `/projects/:project/interviews[/:interview]` | rooms with questions, options, thread, answer, skip and finish |
 | Settings | `/projects/:project/settings` | rename, describe, archive; local members and share-link notes |
 | Command palette | `cmd+k` | workspace search across kinds |
@@ -31,7 +31,6 @@ The Tauri command surface behind these screens is listed in
 | Surface | Gap |
 | --- | --- |
 
-| Plan, decision, knowledge authoring | Rust use cases exist; no commands or ports |
 
 | Checks | no verify bridge in Rust; fixtures only |
 | Sync | `folio-adapter-git` is not in the desktop composition root |

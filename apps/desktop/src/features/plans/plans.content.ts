@@ -29,6 +29,19 @@ const plansContent = {
 			abandoned: t({ en: 'abandoned' }),
 		},
 		share: t({ en: 'Share' }),
+		newPlan: t({ en: 'New plan' }),
+		draftTitle: t({ en: 'Plan title' }),
+		draftGoal: t({ en: 'Goal' }),
+		draftStatus: t({ en: 'Status' }),
+		attachTo: t({ en: 'Under' }),
+		create: t({ en: 'Create plan' }),
+		creating: t({ en: 'Creating…' }),
+		cancel: t({ en: 'Cancel' }),
+		createErrors: {
+			invalid: t({ en: 'The title needs a letter or a digit.' }),
+			'not-found': t({ en: 'This project no longer exists.' }),
+			unavailable: t({ en: 'The plan was not created. Try again.' }),
+		},
 	},
 } satisfies Dictionary
 

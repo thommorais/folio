@@ -2,11 +2,12 @@ import { formatAge } from '@thom/desktop-core/domain/age'
 import { type Entry, entryHeadline } from '@thom/desktop-core/domain/entry'
 import { type Plan, type PlanStatus } from '@thom/desktop-core/domain/plan'
 import { type Progress, type Ticket } from '@thom/desktop-core/domain/ticket'
-import { useParams } from '@solidjs/router'
-import { Share } from 'lucide-static'
-import { For, Show } from 'solid-js'
+import { useNavigate, useParams } from '@solidjs/router'
+import { Plus, Share } from 'lucide-static'
+import { createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { planPath, ticketPath } from '_/app/route-paths'
+import { useContainer } from '_/app/container'
 import { Icon } from '_/components/icon'
 import { Markdown } from '_/components/markdown/markdown'
 import { KindLabel } from '_/components/records/kind'
@@ -40,11 +41,122 @@ const progressOf = (plan: Plan, tickets: readonly Ticket[]): Progress | undefine
 	return { done: steps.filter(ticket => ticket.status === 'done').length, total: steps.length }
 }
 
+const PlanCreate = (props: {
+	readonly project: string
+	readonly tickets: readonly Ticket[]
+	readonly onCreated: (plan: Plan) => void
+}) => {
+	const content = useIntlayer('plans')
+	const { plans } = useContainer()
+	const [open, setOpen] = createSignal(false)
+	const [title, setTitle] = createSignal('')
+	const [goal, setGoal] = createSignal('')
+	const [status, setStatus] = createSignal<'draft' | 'active' | 'done' | 'abandoned'>('active')
+	const [ticket, setTicket] = createSignal('')
+	const [pending, setPending] = createSignal(false)
+	const [error, setError] = createSignal<'invalid' | 'not-found' | 'unavailable'>()
+
+	const create = async () => {
+		if (title().trim() === '') {
+			setError('invalid')
+			return
+		}
+		setPending(true)
+		setError(undefined)
+		const result = await plans.create(props.project, {
+			title: title(),
+			goal: goal(),
+			status: status(),
+			...(ticket() === '' ? {} : { ticket: ticket() }),
+		})
+		setPending(false)
+		if (!result.success) {
+			setError(result.error)
+			return
+		}
+		setOpen(false)
+		setTitle('')
+		setGoal('')
+		props.onCreated(result.data)
+	}
+
+	return (
+		<>
+			<button
+				type='button'
+				class='bg-fg text-canvas inline-flex h-6 items-center gap-1 px-2 text-[12px] hover:opacity-90'
+				onClick={() => setOpen(value => !value)}
+			>
+				<Icon svg={Plus} class='size-3' />
+				{content.newPlan.value}
+			</button>
+			<Show when={open()}>
+				<div class='border-line flex flex-col gap-2 border-b p-3'>
+					<input
+						aria-label={content.draftTitle.value}
+						placeholder={content.draftTitle.value}
+						value={title()}
+						class='border-line text-fg h-7 border bg-transparent px-2 text-[13px] outline-none'
+						onInput={event => setTitle(event.currentTarget.value)}
+					/>
+					<textarea
+						aria-label={content.draftGoal.value}
+						placeholder={content.draftGoal.value}
+						value={goal()}
+						class='border-line text-fg min-h-16 border bg-transparent p-2 text-[13px] outline-none'
+						onInput={event => setGoal(event.currentTarget.value)}
+					/>
+					<div class='flex gap-2'>
+						<select
+							aria-label={content.draftStatus.value}
+							class='border-line text-fg h-7 border bg-transparent px-1 text-[13px]'
+							onChange={event => setStatus(event.currentTarget.value as 'draft' | 'active' | 'done' | 'abandoned')}
+						>
+							<For each={['draft', 'active', 'done', 'abandoned'] as const}>
+								{value => <option value={value}>{content.statuses[value].value}</option>}
+							</For>
+						</select>
+						<select
+							aria-label={content.attachTo.value}
+							class='border-line text-fg h-7 min-w-0 flex-1 border bg-transparent px-1 text-[13px]'
+							onChange={event => setTicket(event.currentTarget.value)}
+						>
+							<option value=''>{content.underProject.value}</option>
+							<For each={props.tickets}>{item => <option value={item.slug}>{item.title}</option>}</For>
+						</select>
+					</div>
+					<Show when={error()}>
+						{failure => (
+							<p role='alert' class='text-red text-[11px]'>
+								{content.createErrors[failure()].value}
+							</p>
+						)}
+					</Show>
+					<div class='flex gap-2'>
+						<button
+							type='button'
+							class='bg-fg text-canvas inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
+							disabled={pending()}
+							onClick={() => void create()}
+						>
+							{pending() ? content.creating.value : content.create.value}
+						</button>
+						<button type='button' class='text-muted h-7 px-2 text-[12px]' onClick={() => setOpen(false)}>
+							{content.cancel.value}
+						</button>
+					</div>
+				</div>
+			</Show>
+		</>
+	)
+}
+
 const PlanList = (props: {
 	readonly project: string
 	readonly plans: readonly Plan[]
 	readonly tickets: readonly Ticket[]
 	readonly selected?: string
+	readonly onCreate: (plan: Plan) => void
 }) => {
 	const content = useIntlayer('plans')
 
@@ -54,7 +166,10 @@ const PlanList = (props: {
 				data-tauri-drag-region
 				class='border-line flex h-12 shrink-0 items-center border-b pr-3 pl-[calc(var(--shell-inset,0px)+1rem)]'
 			>
-				<h1 class='text-fg text-[15px] font-medium'>{content.title.value}</h1>
+				<span class='flex w-full items-center justify-between'>
+					<h1 class='text-fg text-[15px] font-medium'>{content.title.value}</h1>
+					<PlanCreate project={props.project} tickets={props.tickets} onCreated={props.onCreate} />
+				</span>
 			</header>
 			<div class='min-h-0 flex-1 overflow-y-auto'>
 				<div class='bg-dim flex h-8 items-center gap-1.5 px-3 text-[13px]'>
@@ -191,6 +306,7 @@ const PlanDetail = (props: {
 const PlansPage = () => {
 	const content = useIntlayer('plans')
 	const params = useParams<{ readonly project: string; readonly plan?: string }>()
+	const navigate = useNavigate()
 	const { snapshot, send } = useProjectData(() => params.project)
 	const data = () => snapshot().context.data
 	const plans = () => data()?.plans ?? []
@@ -205,6 +321,10 @@ const PlansPage = () => {
 				plans={plans()}
 				tickets={data()?.tickets ?? []}
 				selected={selected()?.slug ?? params.plan}
+				onCreate={plan => {
+					send({ type: 'RETRY' })
+					navigate(planPath(params.project, plan.slug))
+				}}
 			/>
 			<Show when={snapshot().matches('failed')}>
 				<div class='flex-1 p-6'>

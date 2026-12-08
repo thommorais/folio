@@ -39,6 +39,14 @@ const decisionsContent = {
 			superseded: t({ en: 'Superseded' }),
 		},
 		updated: t({ en: insert('updated {{age}}') }),
+		accept: t({ en: 'Accept' }),
+		reject: t({ en: 'Reject' }),
+		deprecate: t({ en: 'Deprecate' }),
+		actionErrors: {
+			conflict: t({ en: 'This decision cannot move to that status.' }),
+			'not-found': t({ en: 'This decision no longer exists.' }),
+			unavailable: t({ en: 'The decision was not updated. Try again.' }),
+		},
 	},
 } satisfies Dictionary
 

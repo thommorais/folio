@@ -4,7 +4,7 @@ import { type PlanDto, toPlan } from './dto'
 import { type CallFailure, call, type Invoke } from './invoke'
 
 const toPlansError = (failure: CallFailure): PlansError =>
-	failure === 'not-found' ? PlansError.NotFound : PlansError.Unavailable
+	failure === 'not-found' ? PlansError.NotFound : failure === 'invalid' ? PlansError.Invalid : PlansError.Unavailable
 
 const createTauriPlans = (invoke: Invoke): PlansPort => ({
 	list: async project => {
@@ -13,6 +13,10 @@ const createTauriPlans = (invoke: Invoke): PlansPort => ({
 	},
 	get: async (project, plan) => {
 		const result = await call<PlanDto>(invoke, 'show_plan', { project, plan })
+		return result.success ? ok(toPlan(result.data)) : err(toPlansError(result.error))
+	},
+	create: async (project, draft) => {
+		const result = await call<PlanDto>(invoke, 'create_plan', { project, draft })
 		return result.success ? ok(toPlan(result.data)) : err(toPlansError(result.error))
 	},
 })

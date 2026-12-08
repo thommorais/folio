@@ -26,6 +26,18 @@ const knowledgeContent = {
 		loadFailed: t({ en: 'Could not load the notes.' }),
 		count: t({ en: insert('{{count}} notes') }),
 		body: t({ en: 'Body' }),
+		newNote: t({ en: 'New note' }),
+		draftTitle: t({ en: 'Note title' }),
+		draftBody: t({ en: 'Body in markdown' }),
+		tagsLabel: t({ en: 'Tags, comma separated' }),
+		create: t({ en: 'Create note' }),
+		creating: t({ en: 'Creating…' }),
+		cancel: t({ en: 'Cancel' }),
+		createErrors: {
+			invalid: t({ en: 'The title needs a letter or a digit.' }),
+			'not-found': t({ en: 'This note could not be created.' }),
+			unavailable: t({ en: 'The note was not created. Try again.' }),
+		},
 	},
 } satisfies Dictionary
 

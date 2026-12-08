@@ -1,3 +1,4 @@
+import { DecisionsError } from '@thom/desktop-core/ports/decisions'
 import { EntriesError } from '@thom/desktop-core/ports/entries'
 import { InterviewsError } from '@thom/desktop-core/ports/interviews'
 import { KnowledgeError } from '@thom/desktop-core/ports/knowledge'
@@ -148,6 +149,22 @@ describe('createTauriPlans', () => {
 		})
 	})
 
+	it('creates a plan through the command', async () => {
+		const invoke = fakeInvoke({ create_plan: planDto({ title: 'Ship the app', status: 'active' }) })
+
+		const result = await createTauriPlans(invoke).create('folio', {
+			title: 'Ship the app',
+			goal: 'Everything reads',
+			status: 'active',
+		})
+
+		expect(invoke).toHaveBeenCalledWith('create_plan', {
+			project: 'folio',
+			draft: { title: 'Ship the app', goal: 'Everything reads', status: 'active' },
+		})
+		expect(result.success && result.data.title).toBe('Ship the app')
+	})
+
 	it('reports a missing plan', async () => {
 		const result = await createTauriPlans(fakeInvoke({ show_plan: new Error('not found: plan') })).get('folio', 'gone')
 
@@ -164,6 +181,19 @@ describe('createTauriDecisions', () => {
 		expect(invoke).toHaveBeenCalledWith('list_decisions', { project: 'folio', status: 'accepted' })
 		expect(result.success && result.data[0]?.options[0]?.key).toBe('markdown')
 		expect(result.success && result.data[0]?.decidedAt).toEqual(new Date('2026-12-02T10:00:00Z'))
+	})
+
+	it('accepts a decision and reports a refused transition', async () => {
+		const invoke = fakeInvoke({ set_decision_status: decisionDto({ status: 'accepted' }) })
+
+		const accepted = await createTauriDecisions(invoke).setStatus('folio', 1, 'accept')
+		expect(invoke).toHaveBeenCalledWith('set_decision_status', { project: 'folio', number: 1, action: 'accept' })
+		expect(accepted.success && accepted.data.status).toBe('accepted')
+
+		const refused = await createTauriDecisions(
+			fakeInvoke({ set_decision_status: new Error('conflict: only a proposed decision can be accepted') }),
+		).setStatus('folio', 1, 'accept')
+		expect(refused).toEqual({ success: false, error: DecisionsError.Conflict })
 	})
 
 	it('opens a decision by number', async () => {
@@ -184,6 +214,17 @@ describe('createTauriKnowledge', () => {
 			success: true,
 			data: [{ symptom: 'It blocks', errors: ['lock held'], cause: 'Two writers', fix: 'One lock' }],
 		})
+	})
+
+	it('creates a note through the command', async () => {
+		const invoke = fakeInvoke({ create_knowledge: knowledgeDto({ title: 'Lock contention' }) })
+
+		const result = await createTauriKnowledge(invoke).create({ title: 'Lock contention', body: 'Body', tags: ['bug'] })
+
+		expect(invoke).toHaveBeenCalledWith('create_knowledge', {
+			draft: { title: 'Lock contention', body: 'Body', tags: ['bug'] },
+		})
+		expect(result.success && result.data.title).toBe('Lock contention')
 	})
 
 	it('reports a missing note', async () => {

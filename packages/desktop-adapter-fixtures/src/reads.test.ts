@@ -17,6 +17,35 @@ describe('createFixturePlans', () => {
 	})
 })
 
+describe('createFixturePlans create', () => {
+	it('adds a plan with a derived slug and project ticket', async () => {
+		const plans = createFixturePlans()
+
+		const created = await plans.create('folio', {
+			title: 'Ship the app',
+			goal: 'Everything reads',
+			status: 'active',
+			ticket: 'make-the-work-legible',
+		})
+
+		expect(created.success && created.data.slug).toBe('ship-the-app')
+		expect(created.success && created.data.ticketId).toBe('make-the-work-legible')
+		expect(created.success && (await plans.list('folio')).success).toBe(true)
+	})
+})
+
+describe('createFixtureKnowledge create', () => {
+	it('prepends a note with its tags', async () => {
+		const knowledge = createFixtureKnowledge()
+
+		const created = await knowledge.create({ title: 'Lock contention', body: 'Body', tags: ['bug'] })
+
+		expect(created.success && created.data.slug).toBe('lock-contention')
+		const listed = await knowledge.list()
+		expect(listed.success && listed.data[0]?.title).toBe('Lock contention')
+	})
+})
+
 describe('createFixtureDecisions', () => {
 	it('filters by status', async () => {
 		const decisions = createFixtureDecisions()
@@ -26,6 +55,15 @@ describe('createFixtureDecisions', () => {
 
 		expect(accepted.success && accepted.data.map(item => item.number)).toEqual([1])
 		expect(proposed.success && proposed.data.map(item => item.number)).toEqual([2])
+	})
+
+	it('accepts a proposed decision and refuses a later change', async () => {
+		const decisions = createFixtureDecisions()
+
+		const accepted = await decisions.setStatus('folio', 2, 'accept')
+		expect(accepted.success && accepted.data.status).toBe('accepted')
+
+		expect(await decisions.setStatus('folio', 2, 'reject')).toEqual({ success: false, error: 'conflict' })
 	})
 
 	it('opens a decision by number', async () => {

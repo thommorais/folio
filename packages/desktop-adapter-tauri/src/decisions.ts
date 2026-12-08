@@ -4,7 +4,11 @@ import { type DecisionDto, toDecision } from './dto'
 import { type CallFailure, call, type Invoke } from './invoke'
 
 const toDecisionsError = (failure: CallFailure): DecisionsError =>
-	failure === 'not-found' ? DecisionsError.NotFound : DecisionsError.Unavailable
+	failure === 'not-found'
+		? DecisionsError.NotFound
+		: failure === 'conflict'
+			? DecisionsError.Conflict
+			: DecisionsError.Unavailable
 
 const createTauriDecisions = (invoke: Invoke): DecisionsPort => ({
 	list: async (project, { status }) => {
@@ -13,6 +17,10 @@ const createTauriDecisions = (invoke: Invoke): DecisionsPort => ({
 	},
 	get: async (project, number) => {
 		const result = await call<DecisionDto>(invoke, 'show_decision', { project, number })
+		return result.success ? ok(toDecision(result.data)) : err(toDecisionsError(result.error))
+	},
+	setStatus: async (project, number, action) => {
+		const result = await call<DecisionDto>(invoke, 'set_decision_status', { project, number, action })
 		return result.success ? ok(toDecision(result.data)) : err(toDecisionsError(result.error))
 	},
 })

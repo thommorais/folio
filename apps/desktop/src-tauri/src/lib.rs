@@ -281,6 +281,42 @@ fn show_plan(project: String, plan: String, state: State<'_, AppState>) -> Resul
 }
 
 #[tauri::command]
+fn create_plan(
+    project: String,
+    draft: edits::PlanDraft,
+    state: State<'_, AppState>,
+) -> Result<PlanDto, String> {
+    with_workspace(&state, |workspace| {
+        edits::create_plan(&workspace.folio, &project, draft)
+    })
+    .map(|plan| PlanDto::from(&plan))
+}
+
+#[tauri::command]
+fn create_knowledge(
+    draft: edits::KnowledgeDraft,
+    state: State<'_, AppState>,
+) -> Result<KnowledgeDto, String> {
+    with_workspace(&state, |workspace| {
+        edits::create_knowledge(&workspace.folio, draft)
+    })
+    .map(|note| KnowledgeDto::from(&note))
+}
+
+#[tauri::command]
+fn set_decision_status(
+    project: String,
+    number: u32,
+    action: String,
+    state: State<'_, AppState>,
+) -> Result<DecisionDto, String> {
+    with_workspace(&state, |workspace| {
+        edits::set_decision_status(&workspace.folio, &project, number, &action)
+    })
+    .map(|decision| DecisionDto::from(&decision))
+}
+
+#[tauri::command]
 fn list_ticket_events(
     project: String,
     ticket: String,
@@ -487,6 +523,9 @@ pub fn run() {
             answer_interview_question,
             skip_interview_question,
             complete_interview,
+            create_plan,
+            create_knowledge,
+            set_decision_status,
             list_decisions,
             show_decision,
             list_knowledge,

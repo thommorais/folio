@@ -2,6 +2,7 @@ import type { Plan } from '@thom/desktop-core/domain/plan'
 import { PlansError, type PlansPort } from '@thom/desktop-core/ports/plans'
 import { err, ok } from '@thom/safe-return'
 import { hoursBefore } from './clock'
+import { freeSlug, slugOf } from './slug'
 
 const plan = (seed: {
 	readonly slug: string
@@ -68,12 +69,38 @@ const DEMO_PLANS: readonly Plan[] = [
 	}),
 ]
 
-const createFixturePlans = (seed: readonly Plan[] = DEMO_PLANS): PlansPort => ({
-	list: async project => ok(seed.filter(item => item.projectId === project)),
-	get: async (project, reference) => {
-		const found = seed.find(item => item.projectId === project && (item.slug === reference || item.id === reference))
-		return found ? ok(found) : err(PlansError.NotFound)
-	},
-})
+const createFixturePlans = (seed: readonly Plan[] = DEMO_PLANS): PlansPort => {
+	let plans = seed
+
+	return {
+		list: async project => ok(plans.filter(item => item.projectId === project)),
+		get: async (project, reference) => {
+			const found = plans.find(item => item.projectId === project && (item.slug === reference || item.id === reference))
+			return found ? ok(found) : err(PlansError.NotFound)
+		},
+		create: async (project, draft) => {
+			const title = draft.title.trim()
+			const base = slugOf(title)
+			if (base === '') return err(PlansError.Invalid)
+			const slug = freeSlug(base, new Set(plans.filter(item => item.projectId === project).map(item => item.slug)))
+			const now = new Date()
+			const created: Plan = {
+				id: `${project}/${slug}`,
+				projectId: project,
+				...(draft.ticket ? { ticketId: draft.ticket } : {}),
+				slug,
+				title,
+				goal: draft.goal.trim(),
+				status: draft.status,
+				tags: [],
+				createdBy: 'demo',
+				createdAt: now,
+				updatedAt: now,
+			}
+			plans = [...plans, created]
+			return ok(created)
+		},
+	}
+}
 
 export { createFixturePlans, DEMO_PLANS }

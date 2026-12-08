@@ -40,7 +40,8 @@ Knowledge, Checks, the project Overview, Tickets (tree, board and map, detail, a
 Plans, Docs, Activity, Journal, Decisions, Interviews, Settings and the command
 palette (`cmd+k`).
 Ticket create/edit (including the status note and a decision answer), project
-create and doc bodies write in place; every other
+create, plan and knowledge creation, decision status changes and doc bodies
+write in place; every other
 surface reads the Markdown files. Interview, Settings and the board/map views
 are still placeholders. Checks have no verify bridge, so the app
 shows an honest empty state.
@@ -63,10 +64,10 @@ pnpm --filter @thom/desktop tauri:build
 | `list_tickets` / `show_ticket` | Tickets of a project, and one ticket |
 | `create_ticket` / `edit_ticket` / `set_ticket_status` / `resolve_ticket` | Ticket writes, note edits and answers |
 | `list_entries` / `show_entry` | Entries filtered by ticket, plan or kind |
-| `list_plans` / `show_plan` | Plans of a project |
+| `list_plans` / `show_plan` / `create_plan` | Plans of a project |
 | `list_ticket_events` | The append-only history of one ticket |
-| `list_decisions` / `show_decision` | ADRs of a project |
-| `list_knowledge` / `show_knowledge` | Workspace knowledge notes |
+| `list_decisions` / `show_decision` / `set_decision_status` | ADRs of a project |
+| `list_knowledge` / `show_knowledge` / `create_knowledge` | Workspace knowledge notes |
 | `search` | Search hits across tickets, entries, plans, decisions and knowledge |
 | `list_feedback` / `show_feedback` | Captured feedback items |
 

@@ -106,13 +106,36 @@ const DEMO_DECISIONS: readonly Decision[] = [
 	}),
 ]
 
-const createFixtureDecisions = (seed: readonly Decision[] = DEMO_DECISIONS): DecisionsPort => ({
-	list: async (project, { status }) =>
-		ok(seed.filter(item => item.projectId === project && (status === undefined || item.status === status))),
-	get: async (project, number) => {
-		const found = seed.find(item => item.projectId === project && item.number === number)
-		return found ? ok(found) : err(DecisionsError.NotFound)
-	},
-})
+const createFixtureDecisions = (seed: readonly Decision[] = DEMO_DECISIONS): DecisionsPort => {
+	let decisions = seed
+
+	return {
+		list: async (project, { status }) =>
+			ok(decisions.filter(item => item.projectId === project && (status === undefined || item.status === status))),
+		get: async (project, number) => {
+			const found = decisions.find(item => item.projectId === project && item.number === number)
+			return found ? ok(found) : err(DecisionsError.NotFound)
+		},
+		setStatus: async (project, number, action) => {
+			const found = decisions.find(item => item.projectId === project && item.number === number)
+			if (!found) return err(DecisionsError.NotFound)
+			const next =
+				action === 'accept'
+					? 'accepted'
+					: action === 'reject'
+						? 'rejected'
+						: action === 'deprecate'
+							? 'deprecated'
+							: undefined
+			if (next === undefined) return err(DecisionsError.Unavailable)
+			if (found.status !== 'proposed' && !(action === 'deprecate' && found.status === 'accepted')) {
+				return err(DecisionsError.Conflict)
+			}
+			const saved: Decision = { ...found, status: next, updatedAt: new Date(), version: found.version + 1 }
+			decisions = decisions.map(item => (item.id === saved.id ? saved : item))
+			return ok(saved)
+		},
+	}
+}
 
 export { createFixtureDecisions, DEMO_DECISIONS }

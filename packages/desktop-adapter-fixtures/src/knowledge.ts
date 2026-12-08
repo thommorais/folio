@@ -2,6 +2,7 @@ import type { Knowledge } from '@thom/desktop-core/domain/knowledge'
 import { KnowledgeError, type KnowledgePort } from '@thom/desktop-core/ports/knowledge'
 import { err, ok } from '@thom/safe-return'
 import { hoursBefore } from './clock'
+import { freeSlug, slugOf } from './slug'
 
 const note = (seed: {
 	readonly slug: string
@@ -55,12 +56,41 @@ const DEMO_KNOWLEDGE: readonly Knowledge[] = [
 	}),
 ]
 
-const createFixtureKnowledge = (seed: readonly Knowledge[] = DEMO_KNOWLEDGE): KnowledgePort => ({
-	list: async () => ok(seed),
-	get: async reference => {
-		const found = seed.find(item => item.slug === reference || item.id === reference)
-		return found ? ok(found) : err(KnowledgeError.NotFound)
-	},
-})
+const createFixtureKnowledge = (seed: readonly Knowledge[] = DEMO_KNOWLEDGE): KnowledgePort => {
+	let notes = seed
+
+	return {
+		list: async () => ok(notes),
+		get: async reference => {
+			const found = notes.find(item => item.slug === reference || item.id === reference)
+			return found ? ok(found) : err(KnowledgeError.NotFound)
+		},
+		create: async draft => {
+			const title = draft.title.trim()
+			const base = slugOf(title)
+			if (base === '') return err(KnowledgeError.Invalid)
+			const slug = freeSlug(base, new Set(notes.map(note => note.slug)))
+			const now = new Date()
+			const created: Knowledge = {
+				id: slug,
+				slug,
+				title,
+				body: draft.body.trim(),
+				symptom: '',
+				errors: [],
+				cause: '',
+				fix: '',
+				verification: '',
+				source: '',
+				createdBy: 'demo',
+				tags: draft.tags,
+				createdAt: now,
+				updatedAt: now,
+			}
+			notes = [created, ...notes]
+			return ok(created)
+		},
+	}
+}
 
 export { createFixtureKnowledge, DEMO_KNOWLEDGE }

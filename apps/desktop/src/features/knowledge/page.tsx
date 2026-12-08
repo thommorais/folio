@@ -1,7 +1,7 @@
 import { formatAge } from '@thom/desktop-core/domain/age'
 import { hasBugWriteup, type Knowledge, knowledgeExcerpt } from '@thom/desktop-core/domain/knowledge'
-import { useParams } from '@solidjs/router'
-import { BookOpen, Copy, Search } from 'lucide-static'
+import { useNavigate, useParams } from '@solidjs/router'
+import { BookOpen, Copy, Plus, Search } from 'lucide-static'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { fromPromise } from 'xstate'
@@ -87,8 +87,15 @@ const KnowledgeDetail = (props: { readonly note: Knowledge; readonly now: Date }
 const KnowledgePage = () => {
 	const content = useIntlayer('knowledge')
 	const params = useParams<{ readonly note?: string }>()
+	const navigate = useNavigate()
 	const container = useContainer()
 	const [query, setQuery] = createSignal('')
+	const [creating, setCreating] = createSignal(false)
+	const [title, setTitle] = createSignal('')
+	const [body, setBody] = createSignal('')
+	const [tags, setTags] = createSignal('')
+	const [pending, setPending] = createSignal(false)
+	const [createError, setCreateError] = createSignal<'invalid' | 'not-found' | 'unavailable'>()
 	const [snapshot, send] = useActor(
 		knowledgeMachine.provide({
 			actors: {
@@ -105,19 +112,99 @@ const KnowledgePage = () => {
 	})
 	const selected = () =>
 		params.note ? notes().find(note => note.slug === params.note || note.id === params.note) : undefined
+	const create = async () => {
+		if (title().trim() === '') {
+			setCreateError('invalid')
+			return
+		}
+		setPending(true)
+		setCreateError(undefined)
+		const result = await container.knowledge.create({
+			title: title(),
+			body: body(),
+			tags: tags()
+				.split(',')
+				.map(tag => tag.trim())
+				.filter(tag => tag !== ''),
+		})
+		setPending(false)
+		if (!result.success) {
+			setCreateError(result.error)
+			return
+		}
+		setCreating(false)
+		setTitle('')
+		setBody('')
+		setTags('')
+		send({ type: 'RETRY' })
+		navigate(knowledgePath(result.data.slug))
+	}
 
 	return (
 		<div class='flex h-full'>
 			<section class='border-line flex h-full w-105 shrink-0 flex-col border-r'>
 				<header
 					data-tauri-drag-region
-					class='border-line flex h-12 shrink-0 items-center gap-2 border-b pr-3 pl-[calc(var(--shell-inset,0px)+1rem)]'
+					class='border-line flex h-12 shrink-0 items-center justify-between gap-2 border-b pr-3 pl-[calc(var(--shell-inset,0px)+1rem)]'
 				>
 					<div class='flex min-w-0 flex-col'>
 						<h1 class='text-fg text-[15px] font-medium'>{content.title.value}</h1>
 						<span class='text-muted text-[11px]'>{content.hint.value}</span>
 					</div>
+					<button
+						type='button'
+						class='bg-fg text-canvas inline-flex h-6 items-center gap-1 px-2 text-[12px] hover:opacity-90'
+						onClick={() => setCreating(value => !value)}
+					>
+						<Icon svg={Plus} class='size-3' />
+						{content.newNote.value}
+					</button>
 				</header>
+				<Show when={creating()}>
+					<div class='border-line flex flex-col gap-2 border-b p-3'>
+						<input
+							aria-label={content.draftTitle.value}
+							placeholder={content.draftTitle.value}
+							value={title()}
+							class='border-line text-fg h-7 border bg-transparent px-2 text-[13px] outline-none'
+							onInput={event => setTitle(event.currentTarget.value)}
+						/>
+						<textarea
+							aria-label={content.draftBody.value}
+							placeholder={content.draftBody.value}
+							value={body()}
+							class='border-line text-fg min-h-20 border bg-transparent p-2 text-[13px] outline-none'
+							onInput={event => setBody(event.currentTarget.value)}
+						/>
+						<input
+							aria-label={content.tagsLabel.value}
+							placeholder={content.tagsLabel.value}
+							value={tags()}
+							class='border-line text-fg h-7 border bg-transparent px-2 font-mono text-[12px] outline-none'
+							onInput={event => setTags(event.currentTarget.value)}
+						/>
+						<Show when={createError()}>
+							{failure => (
+								<p role='alert' class='text-red text-[11px]'>
+									{content.createErrors[failure()].value}
+								</p>
+							)}
+						</Show>
+						<div class='flex gap-2'>
+							<button
+								type='button'
+								class='bg-fg text-canvas inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
+								disabled={pending()}
+								onClick={() => void create()}
+							>
+								{pending() ? content.creating.value : content.create.value}
+							</button>
+							<button type='button' class='text-muted h-7 px-2 text-[12px]' onClick={() => setCreating(false)}>
+								{content.cancel.value}
+							</button>
+						</div>
+					</div>
+				</Show>
 				<div class='border-line flex shrink-0 items-center gap-1.5 border-b px-3 py-2'>
 					<label class='border-line text-muted flex h-7.5 w-full items-center gap-1.5 border px-2'>
 						<Icon svg={Search} class='size-3.5' />

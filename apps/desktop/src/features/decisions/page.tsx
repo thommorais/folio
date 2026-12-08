@@ -1,6 +1,9 @@
 import { formatAge } from '@thom/desktop-core/domain/age'
 import type { Decision, DecisionStatus } from '@thom/desktop-core/domain/decision'
+import type { DecisionsError } from '@thom/desktop-core/ports/decisions'
+import type { DecisionAction } from '@thom/desktop-core/ports/decisions'
 import { useParams } from '@solidjs/router'
+import { useContainer } from '_/app/container'
 import { Scale } from 'lucide-static'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
@@ -35,7 +38,13 @@ const DecisionBadge = (props: { readonly status: DecisionStatus }) => {
 const inTab = (decision: Decision, tab: Tab): boolean =>
 	tab === 'retired' ? decision.status === 'deprecated' || decision.status === 'superseded' : decision.status === tab
 
-const DecisionDetail = (props: { readonly decision: Decision; readonly now: Date }) => {
+const DecisionDetail = (props: {
+	readonly decision: Decision
+	readonly now: Date
+	readonly acting: boolean
+	readonly error?: DecisionsError
+	readonly onAction: (action: DecisionAction) => void
+}) => {
 	const content = useIntlayer('decisions')
 	const decision = () => props.decision
 
@@ -45,9 +54,44 @@ const DecisionDetail = (props: { readonly decision: Decision; readonly now: Date
 				<div class='flex flex-col gap-2'>
 					<div class='flex flex-wrap items-center gap-2'>
 						<span class='text-muted font-mono text-[13px]'>{decision().reference}</span>
-						<h2 class='text-fg min-w-0 text-[20px]/7 font-medium'>{decision().title}</h2>
+						<h2 class='text-fg min-w-0 flex-1 text-[20px]/7 font-medium'>{decision().title}</h2>
 						<DecisionBadge status={decision().status} />
+						<Show when={decision().status === 'proposed'}>
+							<button
+								type='button'
+								class='border-line text-fg hover:bg-dim inline-flex h-7 items-center border px-2 text-[12px] disabled:opacity-50'
+								disabled={props.acting}
+								onClick={() => props.onAction('reject')}
+							>
+								{content.reject.value}
+							</button>
+							<button
+								type='button'
+								class='bg-fg text-canvas inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
+								disabled={props.acting}
+								onClick={() => props.onAction('accept')}
+							>
+								{content.accept.value}
+							</button>
+						</Show>
+						<Show when={decision().status === 'accepted'}>
+							<button
+								type='button'
+								class='border-line text-muted hover:text-fg inline-flex h-7 items-center border px-2 text-[12px] disabled:opacity-50'
+								disabled={props.acting}
+								onClick={() => props.onAction('deprecate')}
+							>
+								{content.deprecate.value}
+							</button>
+						</Show>
 					</div>
+					<Show when={props.error}>
+						{failure => (
+							<p role='alert' class='text-red text-xs'>
+								{content.actionErrors[failure()].value}
+							</p>
+						)}
+					</Show>
 					<div class='text-muted flex flex-wrap items-center gap-2 font-mono text-[11px]'>
 						<span>{content.meta({ version: String(decision().version) }).value}</span>
 						<span>·</span>
@@ -159,10 +203,26 @@ const DecisionDetail = (props: { readonly decision: Decision; readonly now: Date
 const DecisionsPage = () => {
 	const content = useIntlayer('decisions')
 	const params = useParams<{ readonly project: string; readonly number?: string }>()
+	const { decisions: decisionsPort } = useContainer()
 	const { snapshot, send } = useProjectData(() => params.project)
 	const [tab, setTab] = createSignal<Tab>('proposed')
+	const [overrides, setOverrides] = createSignal<ReadonlyMap<number, Decision>>(new Map())
+	const [acting, setActing] = createSignal(false)
+	const [actionError, setActionError] = createSignal<DecisionsError>()
 	const now = () => new Date()
-	const decisions = () => snapshot().context.data?.decisions ?? []
+	const decisions = () =>
+		(snapshot().context.data?.decisions ?? []).map(decision => overrides().get(decision.number) ?? decision)
+	const act = async (decision: Decision, action: DecisionAction) => {
+		setActing(true)
+		setActionError(undefined)
+		const result = await decisionsPort.setStatus(params.project, decision.number, action)
+		setActing(false)
+		if (!result.success) {
+			setActionError(result.error)
+			return
+		}
+		setOverrides(next => new Map([...next, [result.data.number, result.data]]))
+	}
 	const loading = () => snapshot().matches('loading') || snapshot().matches('idle')
 	const selected = () => {
 		if (!params.number) return undefined
@@ -290,7 +350,15 @@ const DecisionsPage = () => {
 							</Show>
 						}
 					>
-						{decision => <DecisionDetail decision={decision()} now={now()} />}
+						{decision => (
+							<DecisionDetail
+								decision={decision()}
+								now={now()}
+								acting={acting()}
+								error={actionError()}
+								onAction={action => void act(decision(), action)}
+							/>
+						)}
 					</Show>
 				</Show>
 			</Show>

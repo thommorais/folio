@@ -4,7 +4,11 @@ import { type KnowledgeDto, toKnowledge } from './dto'
 import { type CallFailure, call, type Invoke } from './invoke'
 
 const toKnowledgeError = (failure: CallFailure): KnowledgeError =>
-	failure === 'not-found' ? KnowledgeError.NotFound : KnowledgeError.Unavailable
+	failure === 'not-found'
+		? KnowledgeError.NotFound
+		: failure === 'invalid'
+			? KnowledgeError.Invalid
+			: KnowledgeError.Unavailable
 
 const createTauriKnowledge = (invoke: Invoke): KnowledgePort => ({
 	list: async () => {
@@ -13,6 +17,10 @@ const createTauriKnowledge = (invoke: Invoke): KnowledgePort => ({
 	},
 	get: async reference => {
 		const result = await call<KnowledgeDto>(invoke, 'show_knowledge', { reference })
+		return result.success ? ok(toKnowledge(result.data)) : err(toKnowledgeError(result.error))
+	},
+	create: async draft => {
+		const result = await call<KnowledgeDto>(invoke, 'create_knowledge', { draft })
 		return result.success ? ok(toKnowledge(result.data)) : err(toKnowledgeError(result.error))
 	},
 })
