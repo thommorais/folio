@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { createFixtureDecisions, DEMO_DECISIONS } from './decisions'
 import { createFixtureEntries, DEMO_ENTRIES } from './entries'
+import { createFixtureInterviews } from './interviews'
+import { settledCount } from '@thom/desktop-core/domain/interview'
 import { createFixtureKnowledge, DEMO_KNOWLEDGE } from './knowledge'
 import { createFixturePlans, DEMO_PLANS } from './plans'
 import { createFixtureSearch } from './search'
@@ -81,5 +83,35 @@ describe('createFixtureSearch', () => {
 
 	it('is empty for a blank query', async () => {
 		expect(await createFixtureSearch().query('  ', {})).toEqual({ success: true, data: [] })
+	})
+})
+
+describe('createFixtureInterviews', () => {
+	it('answers an open question by option and reports the settled count', async () => {
+		const interviews = createFixtureInterviews()
+
+		const answered = await interviews.answer('folio', 'how-dense', 'q2', { option: 'detail-tab' })
+
+		expect(answered.success && answered.data.questions.find(question => question.id === 'q2')?.status).toBe('answered')
+		expect(answered.success && settledCount(answered.data)).toBe(2)
+	})
+
+	it('skips a question and completes the interview', async () => {
+		const interviews = createFixtureInterviews()
+
+		const skipped = await interviews.skip('folio', 'how-dense', 'q3')
+		expect(skipped.success && skipped.data.questions.find(question => question.id === 'q3')?.status).toBe('skipped')
+
+		const completed = await interviews.complete('folio', 'how-dense')
+		expect(completed.success && completed.data.status).toBe('completed')
+	})
+
+	it('refuses an answer with both an option and text', async () => {
+		const result = await createFixtureInterviews().answer('folio', 'how-dense', 'q2', {
+			option: 'detail-tab',
+			text: 'both',
+		})
+
+		expect(result).toEqual({ success: false, error: 'conflict' })
 	})
 })

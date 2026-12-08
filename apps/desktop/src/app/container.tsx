@@ -8,6 +8,7 @@ import { createFixtureEntries } from '@thom/adapter-desktop-fixtures/entries'
 import { createFixtureEvents } from '@thom/adapter-desktop-fixtures/events'
 import { createFixtureFeedback } from '@thom/adapter-desktop-fixtures/feedback'
 import { createFixtureInbox } from '@thom/adapter-desktop-fixtures/inbox'
+import { createFixtureInterviews } from '@thom/adapter-desktop-fixtures/interviews'
 import { createFixtureKnowledge } from '@thom/adapter-desktop-fixtures/knowledge'
 import { createFixtureLinks } from '@thom/adapter-desktop-fixtures/links'
 import { createFixturePlans } from '@thom/adapter-desktop-fixtures/plans'
@@ -20,6 +21,7 @@ import { createTauriEntries } from '@thom/adapter-desktop-tauri/entries'
 import { createTauriEvents } from '@thom/adapter-desktop-tauri/events'
 import { createTauriFeedback } from '@thom/adapter-desktop-tauri/feedback'
 import { createTauriFolderPicker } from '@thom/adapter-desktop-tauri/folders'
+import { createTauriInterviews } from '@thom/adapter-desktop-tauri/interviews'
 import { createTauriKnowledge } from '@thom/adapter-desktop-tauri/knowledge'
 import { createTauriLinks } from '@thom/adapter-desktop-tauri/links'
 import { createTauriPlans } from '@thom/adapter-desktop-tauri/plans'
@@ -35,6 +37,7 @@ import type { EventsPort } from '@thom/desktop-core/ports/events'
 import type { FeedbackPort } from '@thom/desktop-core/ports/feedback'
 import type { FolderPickerPort } from '@thom/desktop-core/ports/folders'
 import type { InboxPort } from '@thom/desktop-core/ports/inbox'
+import type { InterviewsPort } from '@thom/desktop-core/ports/interviews'
 import type { KnowledgePort } from '@thom/desktop-core/ports/knowledge'
 import type { LinksPort } from '@thom/desktop-core/ports/links'
 import type { PlansPort } from '@thom/desktop-core/ports/plans'
@@ -55,6 +58,7 @@ type Container = {
 	readonly feedback: FeedbackPort
 	readonly folders?: FolderPickerPort
 	readonly inbox?: InboxPort
+	readonly interviews: InterviewsPort
 	readonly knowledge: KnowledgePort
 	readonly links: LinksPort
 	readonly plans: PlansPort
@@ -75,6 +79,7 @@ const createFixtureContainer = (): Container => ({
 	events: createFixtureEvents(),
 	feedback: createFixtureFeedback(),
 	inbox: createFixtureInbox(),
+	interviews: createFixtureInterviews(),
 	knowledge: createFixtureKnowledge(),
 	links: createFixtureLinks(),
 	plans: createFixturePlans(),
@@ -89,6 +94,7 @@ const createTauriContainer = (): Container => {
 	const tickets = createTauriTickets(invoke)
 	const entries = createTauriEntries(invoke)
 	const feedback = createTauriFeedback(invoke)
+	const interviews = createTauriInterviews(invoke)
 
 	return {
 		clock: { now: () => new Date() },
@@ -97,7 +103,8 @@ const createTauriContainer = (): Container => {
 		events: createTauriEvents(invoke),
 		feedback,
 		folders: createTauriFolderPicker(options => open(options)),
-		inbox: createDerivedInbox({ projects, tickets, entries, feedback }),
+		inbox: createDerivedInbox({ projects, tickets, entries, feedback, interviews }),
+		interviews,
 		knowledge: createTauriKnowledge(invoke),
 		links: createTauriLinks({ getCurrent, onOpenUrl }),
 		plans: createTauriPlans(invoke),

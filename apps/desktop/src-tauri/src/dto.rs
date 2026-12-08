@@ -416,3 +416,132 @@ impl From<&TicketEvent> for TicketEventDto {
         }
     }
 }
+
+#[derive(Serialize)]
+pub struct InterviewTermDto {
+    pub term: String,
+    pub definition: String,
+    pub avoid: Vec<String>,
+}
+
+#[derive(Serialize)]
+pub struct InterviewOptionDto {
+    pub key: String,
+    pub text: String,
+}
+
+#[derive(Serialize)]
+pub struct InterviewRecommendationDto {
+    pub option: String,
+    pub why: String,
+}
+
+#[derive(Serialize)]
+pub struct InterviewAnswerDto {
+    pub kind: String,
+    pub option: Option<String>,
+    pub text: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct InterviewMessageDto {
+    pub role: String,
+    pub body: String,
+    pub at: DateTime<Utc>,
+}
+
+#[derive(Serialize)]
+pub struct InterviewQuestionDto {
+    pub id: String,
+    pub round: u32,
+    pub deps: Vec<String>,
+    pub title: String,
+    pub body: String,
+    pub options: Vec<InterviewOptionDto>,
+    pub recommendation: Option<InterviewRecommendationDto>,
+    pub status: String,
+    pub answer: Option<InterviewAnswerDto>,
+    pub thread: Vec<InterviewMessageDto>,
+}
+
+#[derive(Serialize)]
+pub struct InterviewDto {
+    pub id: String,
+    pub project_id: String,
+    pub slug: String,
+    pub topic: String,
+    pub status: String,
+    pub ticket_id: Option<String>,
+    pub terms: Vec<InterviewTermDto>,
+    pub questions: Vec<InterviewQuestionDto>,
+    pub created_by: String,
+    pub finished_at: Option<DateTime<Utc>>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+impl From<&folio_domain::Interview> for InterviewDto {
+    fn from(interview: &folio_domain::Interview) -> Self {
+        Self {
+            id: interview.id.to_string(),
+            project_id: interview.project_id.to_string(),
+            slug: interview.slug.to_string(),
+            topic: interview.topic.clone(),
+            status: interview.status.as_str().to_string(),
+            ticket_id: interview.issue_id.as_ref().map(ToString::to_string),
+            terms: interview
+                .terms
+                .iter()
+                .map(|term| InterviewTermDto {
+                    term: term.term.clone(),
+                    definition: term.definition.clone(),
+                    avoid: term.avoid.clone(),
+                })
+                .collect(),
+            questions: interview
+                .questions
+                .iter()
+                .map(|question| InterviewQuestionDto {
+                    id: question.id.clone(),
+                    round: question.round,
+                    deps: question.deps.clone(),
+                    title: question.title.clone(),
+                    body: question.body.clone(),
+                    options: question
+                        .options
+                        .iter()
+                        .map(|option| InterviewOptionDto {
+                            key: option.key.clone(),
+                            text: option.text.clone(),
+                        })
+                        .collect(),
+                    recommendation: question.recommendation.as_ref().map(|recommendation| {
+                        InterviewRecommendationDto {
+                            option: recommendation.option.clone(),
+                            why: recommendation.why.clone(),
+                        }
+                    }),
+                    status: question.status.as_str().to_string(),
+                    answer: question.answer.as_ref().map(|answer| InterviewAnswerDto {
+                        kind: answer.kind.as_str().to_string(),
+                        option: answer.option.clone(),
+                        text: answer.text.clone(),
+                    }),
+                    thread: question
+                        .thread
+                        .iter()
+                        .map(|message| InterviewMessageDto {
+                            role: message.role.clone(),
+                            body: message.body.clone(),
+                            at: message.at,
+                        })
+                        .collect(),
+                })
+                .collect(),
+            created_by: interview.created_by.clone(),
+            finished_at: interview.finished_at,
+            created_at: interview.created_at,
+            updated_at: interview.updated_at,
+        }
+    }
+}

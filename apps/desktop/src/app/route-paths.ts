@@ -46,6 +46,11 @@ const decisionPath = (project: string, reference?: number | string): string =>
 const knowledgePath = (note?: string): string =>
 	note === undefined ? workspacePath('knowledge') : `${workspacePath('knowledge')}/${encodeURIComponent(note)}`
 
+const interviewPath = (project: string, interview?: string): string =>
+	interview === undefined
+		? `/projects/${encodeURIComponent(project)}/interviews`
+		: `/projects/${encodeURIComponent(project)}/interviews/${encodeURIComponent(interview)}`
+
 const LINK_SCHEME = 'folio://'
 
 const APP_PATH = /^\/[\w\-.%/]*$/
@@ -65,6 +70,7 @@ export {
 	decisionPath,
 	docPath,
 	homePath,
+	interviewPath,
 	journalEntryPath,
 	knowledgePath,
 	planPath,

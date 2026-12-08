@@ -8,6 +8,12 @@ import type {
 	FeedbackMessage,
 	FeedbackStatus,
 } from '@thom/desktop-core/domain/feedback'
+import type {
+	Interview,
+	InterviewQuestion,
+	InterviewStatus,
+	QuestionStatus,
+} from '@thom/desktop-core/domain/interview'
 import type { Knowledge } from '@thom/desktop-core/domain/knowledge'
 import type { Plan, PlanStatus } from '@thom/desktop-core/domain/plan'
 import type { Project } from '@thom/desktop-core/domain/project'
@@ -373,3 +379,98 @@ export type {
 	TicketEventDto,
 	WorkspaceDto,
 }
+
+type InterviewTermDto = {
+	readonly term: string
+	readonly definition: string
+	readonly avoid: readonly string[]
+}
+
+type InterviewOptionDto = {
+	readonly key: string
+	readonly text: string
+}
+
+type InterviewRecommendationDto = {
+	readonly option: string
+	readonly why: string
+}
+
+type InterviewAnswerDto = {
+	readonly kind: string
+	readonly option: string | null
+	readonly text: string | null
+}
+
+type InterviewMessageDto = {
+	readonly role: string
+	readonly body: string
+	readonly at: string
+}
+
+type InterviewQuestionDto = {
+	readonly id: string
+	readonly round: number
+	readonly deps: readonly string[]
+	readonly title: string
+	readonly body: string
+	readonly options: readonly InterviewOptionDto[]
+	readonly recommendation: InterviewRecommendationDto | null
+	readonly status: QuestionStatus
+	readonly answer: InterviewAnswerDto | null
+	readonly thread: readonly InterviewMessageDto[]
+}
+
+type InterviewDto = {
+	readonly id: string
+	readonly project_id: string
+	readonly slug: string
+	readonly topic: string
+	readonly status: InterviewStatus
+	readonly ticket_id: string | null
+	readonly terms: readonly InterviewTermDto[]
+	readonly questions: readonly InterviewQuestionDto[]
+	readonly created_by: string
+	readonly finished_at: string | null
+	readonly created_at: string
+	readonly updated_at: string
+}
+
+const toInterviewQuestion = (dto: InterviewQuestionDto): InterviewQuestion => ({
+	id: dto.id,
+	round: dto.round,
+	deps: dto.deps,
+	title: dto.title,
+	body: dto.body,
+	options: dto.options.map(option => ({ key: option.key, text: option.text })),
+	...(dto.recommendation === null ? {} : { recommendation: { ...dto.recommendation } }),
+	status: dto.status,
+	...(dto.answer === null
+		? {}
+		: {
+				answer: {
+					kind: dto.answer.kind,
+					...(dto.answer.option === null ? {} : { option: dto.answer.option }),
+					...(dto.answer.text === null ? {} : { text: dto.answer.text }),
+				},
+			}),
+	thread: dto.thread.map(message => ({ role: message.role, body: message.body, at: new Date(message.at) })),
+})
+
+const toInterview = (dto: InterviewDto): Interview => ({
+	id: dto.id,
+	projectId: dto.project_id,
+	slug: dto.slug,
+	topic: dto.topic,
+	status: dto.status,
+	...(dto.ticket_id === null ? {} : { ticketId: dto.ticket_id }),
+	terms: dto.terms.map(term => ({ term: term.term, definition: term.definition, avoid: term.avoid })),
+	questions: dto.questions.map(toInterviewQuestion),
+	createdBy: dto.created_by,
+	...(dto.finished_at === null ? {} : { finishedAt: new Date(dto.finished_at) }),
+	createdAt: new Date(dto.created_at),
+	updatedAt: new Date(dto.updated_at),
+})
+
+export { toInterview }
+export type { InterviewDto, InterviewQuestionDto }

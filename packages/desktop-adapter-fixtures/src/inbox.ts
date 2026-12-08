@@ -31,6 +31,17 @@ const DEMO_INBOX: readonly InboxItem[] = [
 		at: hoursBefore(6),
 		unread: false,
 	},
+	{
+		id: 'interview-how-dense',
+		kind: 'interview',
+		title: 'How dense does the graph get',
+		preview: '2 open questions',
+		projectName: 'folio',
+		projectSlug: 'folio',
+		href: '/projects/folio/interviews/how-dense',
+		at: hoursBefore(2),
+		unread: false,
+	},
 ]
 
 const createFixtureInbox = (items: readonly InboxItem[] = DEMO_INBOX): InboxPort => ({

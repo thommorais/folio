@@ -1,4 +1,5 @@
 import { EntriesError } from '@thom/desktop-core/ports/entries'
+import { InterviewsError } from '@thom/desktop-core/ports/interviews'
 import { KnowledgeError } from '@thom/desktop-core/ports/knowledge'
 import { PlansError } from '@thom/desktop-core/ports/plans'
 import { describe, expect, it, vi } from 'vitest'
@@ -6,8 +7,18 @@ import { createTauriDecisions } from './decisions'
 import { createTauriEntries } from './entries'
 import { createTauriEvents } from './events'
 import { createTauriFeedback } from './feedback'
-import type { DecisionDto, EntryDto, FeedbackDto, KnowledgeDto, PlanDto, SearchHitDto, TicketEventDto } from './dto'
+import type {
+	DecisionDto,
+	EntryDto,
+	FeedbackDto,
+	InterviewDto,
+	KnowledgeDto,
+	PlanDto,
+	SearchHitDto,
+	TicketEventDto,
+} from './dto'
 import type { Invoke } from './invoke'
+import { createTauriInterviews } from './interviews'
 import { createTauriKnowledge } from './knowledge'
 import { createTauriPlans } from './plans'
 import { createTauriSearch } from './search'
@@ -277,5 +288,103 @@ describe('createTauriEntries filtering', () => {
 		)
 
 		expect(result).toEqual({ success: false, error: EntriesError.NotFound })
+	})
+})
+
+const interviewDto = (overrides: Partial<InterviewDto> = {}): InterviewDto => ({
+	id: 'i1',
+	project_id: 'p1',
+	slug: 'how-dense',
+	topic: 'How dense does the graph get',
+	status: 'active',
+	ticket_id: 't1',
+	terms: [{ term: 'barycentre', definition: 'Average of neighbours', avoid: [] }],
+	questions: [
+		{
+			id: 'q1',
+			round: 1,
+			deps: [],
+			title: 'Does it need a library?',
+			body: 'At 200 nodes?',
+			options: [{ key: 'no', text: 'No' }],
+			recommendation: { option: 'no', why: 'Forty is enough' },
+			status: 'open',
+			answer: null,
+			thread: [{ role: 'agent', body: 'Benchmarked', at: '2026-12-02T10:00:00Z' }],
+		},
+	],
+	created_by: 'demo',
+	finished_at: null,
+	created_at: '2026-12-01T10:00:00Z',
+	updated_at: '2026-12-02T10:00:00Z',
+	...overrides,
+})
+
+describe('createTauriInterviews', () => {
+	it('lists interviews with their questions and thread', async () => {
+		const invoke = fakeInvoke({ list_interviews: [interviewDto()] })
+
+		const result = await createTauriInterviews(invoke).list('folio')
+
+		expect(invoke).toHaveBeenCalledWith('list_interviews', { project: 'folio', status: null })
+		expect(result).toMatchObject({
+			success: true,
+			data: [
+				{
+					slug: 'how-dense',
+					ticketId: 't1',
+					questions: [
+						{
+							id: 'q1',
+							recommendation: { option: 'no', why: 'Forty is enough' },
+							thread: [{ role: 'agent', at: new Date('2026-12-02T10:00:00Z') }],
+						},
+					],
+				},
+			],
+		})
+	})
+
+	it('sends an answer as one field and maps the saved interview', async () => {
+		const invoke = fakeInvoke({
+			answer_interview_question: interviewDto({
+				questions: [
+					{
+						...interviewDto().questions[0]!,
+						status: 'answered',
+						answer: { kind: 'option', option: 'no', text: null },
+					},
+				],
+			}),
+		})
+
+		const result = await createTauriInterviews(invoke).answer('folio', 'how-dense', 'q1', { option: 'no' })
+
+		expect(invoke).toHaveBeenCalledWith('answer_interview_question', {
+			project: 'folio',
+			interview: 'how-dense',
+			question: 'q1',
+			option: 'no',
+			text: null,
+		})
+		expect(result.success && result.data.questions[0]?.answer?.option).toBe('no')
+	})
+
+	it('completes an interview', async () => {
+		const invoke = fakeInvoke({ complete_interview: interviewDto({ status: 'completed' }) })
+
+		const result = await createTauriInterviews(invoke).complete('folio', 'how-dense')
+
+		expect(invoke).toHaveBeenCalledWith('complete_interview', { project: 'folio', interview: 'how-dense' })
+		expect(result.success && result.data.status).toBe('completed')
+	})
+
+	it('reports a missing interview', async () => {
+		const result = await createTauriInterviews(fakeInvoke({ show_interview: new Error('not found: interview') })).get(
+			'folio',
+			'gone',
+		)
+
+		expect(result).toEqual({ success: false, error: InterviewsError.NotFound })
 	})
 })

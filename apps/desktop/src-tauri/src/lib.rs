@@ -1,11 +1,12 @@
 mod dto;
 mod edits;
+mod interviews;
 mod reads;
 mod state;
 
 use dto::{
-    DecisionDto, EntryDto, FeedbackDto, KnowledgeDto, PlanDto, ProjectDto, SearchHitDto, TicketDto,
-    TicketEventDto, WorkspaceDto,
+    DecisionDto, EntryDto, FeedbackDto, InterviewDto, KnowledgeDto, PlanDto, ProjectDto, SearchHitDto,
+    TicketDto, TicketEventDto, WorkspaceDto,
 };
 use folio_domain::TicketFilter;
 use state::{AppState, WorkspaceState};
@@ -256,6 +257,77 @@ fn list_ticket_events(
 }
 
 #[tauri::command]
+fn list_interviews(
+    project: String,
+    status: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<Vec<InterviewDto>, String> {
+    let interviews = with_workspace(&state, |workspace| {
+        interviews::list_interviews(&workspace.folio, &project, status.as_deref())
+    })?;
+    Ok(interviews.iter().map(InterviewDto::from).collect())
+}
+
+#[tauri::command]
+fn show_interview(
+    project: String,
+    interview: String,
+    state: State<'_, AppState>,
+) -> Result<InterviewDto, String> {
+    with_workspace(&state, |workspace| {
+        interviews::show_interview(&workspace.folio, &project, &interview)
+    })
+    .map(|interview| InterviewDto::from(&interview))
+}
+
+#[tauri::command]
+fn answer_interview_question(
+    project: String,
+    interview: String,
+    question: String,
+    option: Option<String>,
+    text: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<InterviewDto, String> {
+    with_workspace(&state, |workspace| {
+        interviews::answer_question(
+            &workspace.folio,
+            &project,
+            &interview,
+            &question,
+            option,
+            text,
+        )
+    })
+    .map(|interview| InterviewDto::from(&interview))
+}
+
+#[tauri::command]
+fn skip_interview_question(
+    project: String,
+    interview: String,
+    question: String,
+    state: State<'_, AppState>,
+) -> Result<InterviewDto, String> {
+    with_workspace(&state, |workspace| {
+        interviews::skip_question(&workspace.folio, &project, &interview, &question)
+    })
+    .map(|interview| InterviewDto::from(&interview))
+}
+
+#[tauri::command]
+fn complete_interview(
+    project: String,
+    interview: String,
+    state: State<'_, AppState>,
+) -> Result<InterviewDto, String> {
+    with_workspace(&state, |workspace| {
+        interviews::complete_interview(&workspace.folio, &project, &interview)
+    })
+    .map(|interview| InterviewDto::from(&interview))
+}
+
+#[tauri::command]
 fn list_decisions(
     project: String,
     status: Option<String>,
@@ -371,6 +443,11 @@ pub fn run() {
             list_plans,
             show_plan,
             list_ticket_events,
+            list_interviews,
+            show_interview,
+            answer_interview_question,
+            skip_interview_question,
+            complete_interview,
             list_decisions,
             show_decision,
             list_knowledge,

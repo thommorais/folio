@@ -19,6 +19,7 @@ tracks which designed surfaces are wired, so the next slice starts from facts.
 | Activity | `/projects/:project/activity` | entries and decisions, kind filters |
 | Journal | `/projects/:project/journal[/:entry]` | journal entries, reader with outline |
 | Decisions | `/projects/:project/decisions[/:number]` | ADRs grouped by status |
+| Interviews | `/projects/:project/interviews[/:interview]` | rooms with questions, options, thread, answer, skip and finish |
 | Command palette | `cmd+k` | workspace search across kinds |
 
 The Tauri command surface behind these screens is listed in
@@ -29,7 +30,6 @@ The Tauri command surface behind these screens is listed in
 | Surface | Gap |
 | --- | --- |
 
-| Interview | no desktop-core domain or port; all use cases exist in Rust |
 | Settings | needs member, share-link and project update commands |
 | Plan, decision, knowledge authoring | Rust use cases exist; no commands or ports |
 
