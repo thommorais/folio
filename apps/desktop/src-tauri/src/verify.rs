@@ -1,6 +1,8 @@
+use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::Command;
-use std::time::SystemTime;
+use std::process::{Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant, SystemTime};
 
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
@@ -69,6 +71,8 @@ struct VerifyReportJson {
     #[serde(default)]
     repo: Option<String>,
 }
+
+pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(120);
 
 pub fn find_binary() -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
@@ -207,21 +211,89 @@ pub fn parse_report(body: &str, root: &Path, id: &str) -> DomainResult<VerifyRun
     })
 }
 
+fn collect(
+    program: &Path,
+    arguments: &[&str],
+    root: &Path,
+    timeout: Duration,
+) -> DomainResult<(String, String)> {
+    let mut child = Command::new(program)
+        .args(arguments)
+        .current_dir(root)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| DomainError::Sync(format!("cannot run {}: {error}", program.display())))?;
+    let mut stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| DomainError::Sync("verify stdout is not captured".to_string()))?;
+    let mut stderr = child
+        .stderr
+        .take()
+        .ok_or_else(|| DomainError::Sync("verify stderr is not captured".to_string()))?;
+    let stdout_reader = thread::spawn(move || {
+        let mut buffer = Vec::new();
+        let _ = stdout.read_to_end(&mut buffer);
+        buffer
+    });
+    let stderr_reader = thread::spawn(move || {
+        let mut buffer = Vec::new();
+        let _ = stderr.read_to_end(&mut buffer);
+        buffer
+    });
+
+    let started = Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) if started.elapsed() < timeout => thread::sleep(Duration::from_millis(50)),
+            Ok(None) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                let _ = stdout_reader.join();
+                let _ = stderr_reader.join();
+                return Err(DomainError::Sync(format!(
+                    "folio-verify did not finish within {}s",
+                    timeout.as_secs()
+                )));
+            }
+            Err(error) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                let _ = stdout_reader.join();
+                let _ = stderr_reader.join();
+                return Err(DomainError::Sync(format!(
+                    "cannot wait for folio-verify: {error}"
+                )));
+            }
+        }
+    }
+
+    let stdout = stdout_reader.join().unwrap_or_default();
+    let stderr = stderr_reader.join().unwrap_or_default();
+    Ok((
+        String::from_utf8_lossy(&stdout).to_string(),
+        String::from_utf8_lossy(&stderr).to_string(),
+    ))
+}
+
 pub fn run(root: &Path) -> DomainResult<VerifyRun> {
+    run_with_timeout(root, DEFAULT_TIMEOUT)
+}
+
+pub fn run_with_timeout(root: &Path, timeout: Duration) -> DomainResult<VerifyRun> {
     let binary = find_binary()
         .ok_or_else(|| DomainError::Sync("folio-verify is not on PATH".to_string()))?;
     let started = SystemTime::now();
-    let output = Command::new(&binary)
-        .arg("--format")
-        .arg("json")
-        .arg("--no-model")
-        .arg("--no-desktop")
-        .current_dir(root)
-        .output()
-        .map_err(|error| DomainError::Sync(format!("cannot run folio-verify: {error}")))?;
-    let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let (stdout, stderr) = collect(
+        &binary,
+        &["--format", "json", "--no-model", "--no-desktop"],
+        root,
+        timeout,
+    )?;
+    let stdout = stdout.trim().to_string();
     if stdout.is_empty() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
         return Err(DomainError::Sync(format!(
             "folio-verify produced no JSON: {}",
             stderr.trim()
@@ -299,5 +371,23 @@ mod tests {
     #[test]
     fn rejects_output_that_is_not_json() {
         assert!(parse_report("make: nothing to be done", Path::new("/tmp"), "vr_4").is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn kills_a_child_that_outlives_the_timeout() {
+        let folder = tempfile::tempdir().unwrap();
+        let started = std::time::Instant::now();
+
+        let result = super::collect(
+            Path::new("/bin/sh"),
+            &["-c", "sleep 5"],
+            folder.path(),
+            std::time::Duration::from_millis(200),
+        );
+
+        assert!(result.is_err());
+        assert!(started.elapsed() < std::time::Duration::from_secs(2));
+        assert!(result.unwrap_err().to_string().contains("did not finish"));
     }
 }

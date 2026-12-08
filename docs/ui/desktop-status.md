@@ -47,8 +47,11 @@ and there is no web client.
   is external to this repository; the parser is ready for the Rust rewrite.
 - Search uses the shared `folio-search` crate: an in-process inverted index
   (title and body tokens, prefix matching, weighted ranking, snippets). The
-  desktop rebuilds it when workspace files change; the CLI builds it per
-  invocation, so both now rank the same way.
+  desktop rebuilds it when workspace files change, at most once per second;
+  the CLI builds it per invocation, so both rank the same way.
+- `folio-verify` runs are killed after 120 seconds and report a timeout.
+- Git sync and verify run on blocking tasks, so a slow operation does not hold
+  the IPC thread.
 - Ticket status history exists as `TicketEvent`s and is exposed as
   `list_ticket_events`, but no screen renders the event timeline yet.
 - `My work` only sees tickets whose assignee is set; the current ticket create

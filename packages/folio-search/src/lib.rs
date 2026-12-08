@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use folio_application::Folio;
 use folio_domain::{DomainResult, SearchHit, SearchKind};
@@ -31,10 +31,13 @@ struct Document {
     body_tokens: Vec<String>,
 }
 
+const CHECK_INTERVAL: Duration = Duration::from_secs(1);
+
 pub struct SearchIndex {
     documents: Vec<Document>,
     inverted: HashMap<String, Vec<(usize, u8)>>,
     built_at: SystemTime,
+    checked_at: SystemTime,
 }
 
 fn tokenize(text: &str) -> Vec<String> {
@@ -259,11 +262,27 @@ impl SearchIndex {
             documents,
             inverted,
             built_at,
+            checked_at: SystemTime::now(),
         })
     }
 
     pub fn is_stale(&self, root: &Path) -> bool {
         newest_mtime(root) > self.built_at
+    }
+
+    pub fn needs_rebuild(&mut self, root: &Path) -> bool {
+        self.needs_rebuild_with(root, CHECK_INTERVAL)
+    }
+
+    pub fn needs_rebuild_with(&mut self, root: &Path, interval: Duration) -> bool {
+        let now = SystemTime::now();
+        if let Ok(elapsed) = now.duration_since(self.checked_at)
+            && elapsed < interval
+        {
+            return false;
+        }
+        self.checked_at = now;
+        self.is_stale(root)
     }
 
     fn matches(&self, token: &str) -> Vec<(usize, u8)> {
@@ -446,6 +465,7 @@ mod tests {
             documents,
             inverted,
             built_at: std::time::SystemTime::now(),
+            checked_at: std::time::SystemTime::now(),
         }
     }
 
@@ -613,6 +633,24 @@ mod tests {
             .unwrap();
 
         assert!(index.is_stale(folder.path()));
+    }
+
+    #[test]
+    fn throttles_the_staleness_walk() {
+        let folder = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(folder.path().join("projects")).unwrap();
+        std::fs::write(folder.path().join("projects").join("ticket.md"), "one").unwrap();
+        let mut index = SearchIndex {
+            documents: Vec::new(),
+            inverted: std::collections::HashMap::new(),
+            built_at: super::newest_mtime(folder.path()),
+            checked_at: std::time::SystemTime::now(),
+        };
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        std::fs::write(folder.path().join("projects").join("ticket.md"), "two").unwrap();
+
+        assert!(!index.needs_rebuild_with(folder.path(), std::time::Duration::from_secs(60)));
+        assert!(index.needs_rebuild_with(folder.path(), std::time::Duration::ZERO));
     }
 
     #[test]
