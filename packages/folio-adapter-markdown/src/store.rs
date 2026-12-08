@@ -101,6 +101,12 @@ impl MarkdownStore {
             .join(format!("ADR-{number:04}.md"))
     }
 
+    fn decision_versions_dir(&self, project: &Path, number: u32) -> PathBuf {
+        project
+            .join("decision-versions")
+            .join(format!("ADR-{number:04}"))
+    }
+
     fn entry_kind_dir(&self, project: &Path, kind: EntryKind) -> PathBuf {
         self.entries_dir(project).join(kind.folder())
     }
@@ -466,6 +472,13 @@ impl DecisionStore for MarkdownStore {
     fn put(&self, decision: &Decision) -> DomainResult<()> {
         let project = self.project_dir_by_id(&decision.project_id)?;
         let path = self.decision_path(&project, decision.number);
+        if let Some(existing) = self.by_number(&decision.project_id, decision.number)?
+            && existing.version < decision.version
+        {
+            let versions = self.decision_versions_dir(&project, decision.number);
+            let snapshot = versions.join(format!("v{}.md", existing.version));
+            self.write_frontmatter(&snapshot, &Frontmatter::decision(&existing), "")?;
+        }
         self.write_frontmatter(&path, &Frontmatter::decision(decision), "")
     }
 
@@ -505,6 +518,18 @@ impl DecisionStore for MarkdownStore {
             .collect::<DomainResult<Vec<_>>>()?;
         decisions.sort_by_key(|decision| decision.number);
         Ok(decisions)
+    }
+
+    fn versions(&self, project: &Id, number: u32) -> DomainResult<Vec<Decision>> {
+        let project = self.project_dir_by_id(project)?;
+        let records = self.list_records(&self.decision_versions_dir(&project, number))?;
+        let mut versions = records
+            .into_iter()
+            .filter(|(_, frontmatter, _)| frontmatter.kind == "decision")
+            .map(|(_, frontmatter, _)| frontmatter.into_decision())
+            .collect::<DomainResult<Vec<_>>>()?;
+        versions.sort_by_key(|version| version.version);
+        Ok(versions)
     }
 }
 

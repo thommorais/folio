@@ -82,6 +82,14 @@ pub fn show_decision(folio: &Folio, project: &str, number: u32) -> DomainResult<
     folio.get_decision(project, number)
 }
 
+pub fn decision_versions(
+    folio: &Folio,
+    project: &str,
+    number: u32,
+) -> DomainResult<Vec<Decision>> {
+    folio.decision_versions(project, number)
+}
+
 pub fn list_knowledge(folio: &Folio) -> DomainResult<Vec<Knowledge>> {
     folio.list_knowledge()
 }
@@ -122,8 +130,9 @@ mod tests {
     use folio_domain::{DomainError, PlanStatus};
 
     use super::{
-        list_decisions, list_entries, list_feedback, list_knowledge, list_plans, resolve_ticket, save_entry,
-        search, show_entry, show_knowledge, ticket_events,
+        decision_versions, list_decisions, list_entries, list_feedback, list_knowledge, list_plans,
+        resolve_ticket, save_entry,
+        search, show_decision, show_entry, show_knowledge, ticket_events,
     };
     use crate::state;
 
@@ -356,6 +365,53 @@ mod tests {
         assert_eq!(proposed.len(), 1);
         assert_eq!(proposed[0].reference(), "ADR-0001");
         assert!(accepted.is_empty());
+    }
+
+    #[test]
+    fn keeps_the_previous_content_of_a_revised_decision() {
+        let workspace = workspace();
+        let content = |title: &str| {
+            folio_domain::DecisionContent::create(
+                title.to_string(),
+                "Context".to_string(),
+                Vec::new(),
+                Vec::new(),
+                String::new(),
+                String::new(),
+                String::new(),
+                Vec::new(),
+                Vec::new(),
+                Vec::new(),
+            )
+            .unwrap()
+        };
+        workspace
+            .folio
+            .create_decision(
+                "acme",
+                folio_application::input::NewDecision {
+                    content: content("First title"),
+                    issue: None,
+                    interview_id: None,
+                    question_id: String::new(),
+                    supersedes: None,
+                    created_by: "local".to_string(),
+                    slug: None,
+                },
+            )
+            .unwrap();
+        workspace
+            .folio
+            .revise_decision("acme", 1, content("Second title"))
+            .unwrap();
+
+        let versions = decision_versions(&workspace.folio, "acme", 1).unwrap();
+        let current = show_decision(&workspace.folio, "acme", 1).unwrap();
+
+        assert_eq!(current.content.title, "Second title");
+        assert_eq!(versions.len(), 1);
+        assert_eq!(versions[0].version, 1);
+        assert_eq!(versions[0].content.title, "First title");
     }
 
     #[test]

@@ -190,6 +190,9 @@ describe('Decisions', () => {
 		expect(body()).toContain('Options')
 		expect(body()).toContain('markdown')
 		expect(body()).toContain('chosen')
+		expect(body()).toContain('v1 · demo')
+		expect(body()).toContain('v2 · demo')
+		expect(body()).toContain('current')
 	})
 })
 

@@ -19,6 +19,10 @@ const createTauriDecisions = (invoke: Invoke): DecisionsPort => ({
 		const result = await call<DecisionDto>(invoke, 'show_decision', { project, number })
 		return result.success ? ok(toDecision(result.data)) : err(toDecisionsError(result.error))
 	},
+	versions: async (project, number) => {
+		const result = await call<DecisionDto[]>(invoke, 'decision_versions', { project, number })
+		return result.success ? ok(result.data.map(toDecision)) : err(toDecisionsError(result.error))
+	},
 	setStatus: async (project, number, action) => {
 		const result = await call<DecisionDto>(invoke, 'set_decision_status', { project, number, action })
 		return result.success ? ok(toDecision(result.data)) : err(toDecisionsError(result.error))

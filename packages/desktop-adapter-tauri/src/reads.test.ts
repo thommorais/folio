@@ -196,6 +196,15 @@ describe('createTauriDecisions', () => {
 		expect(refused).toEqual({ success: false, error: DecisionsError.Conflict })
 	})
 
+	it('lists the archived versions of a decision', async () => {
+		const invoke = fakeInvoke({ decision_versions: [decisionDto({ version: 1, status: 'proposed' })] })
+
+		const result = await createTauriDecisions(invoke).versions('folio', 1)
+
+		expect(invoke).toHaveBeenCalledWith('decision_versions', { project: 'folio', number: 1 })
+		expect(result.success && result.data[0]?.version).toBe(1)
+	})
+
 	it('opens a decision by number', async () => {
 		const invoke = fakeInvoke({ show_decision: decisionDto() })
 

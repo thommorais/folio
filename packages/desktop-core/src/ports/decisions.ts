@@ -23,6 +23,7 @@ type DecisionsPort = {
 		number: number,
 		action: DecisionAction,
 	) => Promise<Safe<Decision, DecisionsError>>
+	readonly versions: (project: string, number: number) => Promise<Safe<readonly Decision[], DecisionsError>>
 }
 
 export { DecisionsError }

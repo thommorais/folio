@@ -18,7 +18,7 @@ tracks which designed surfaces are wired, so the next slice starts from facts.
 | Docs | `/projects/:project/docs[/:doc]` | docs, reader with outline, body editing |
 | Activity | `/projects/:project/activity` | entries and decisions, kind filters |
 | Journal | `/projects/:project/journal[/:entry]` | journal entries, reader with outline |
-| Decisions | `/projects/:project/decisions[/:number]` | ADRs grouped by status; accept, reject and deprecate |
+| Decisions | `/projects/:project/decisions[/:number]` | ADRs grouped by status, accept/reject/deprecate, version snapshots |
 | Interviews | `/projects/:project/interviews[/:interview]` | rooms with questions, options, thread, answer, skip and finish |
 | Settings | `/projects/:project/settings` | rename, describe, archive and Git sync |
 | Command palette | `cmd+k` | workspace search across kinds |
@@ -45,7 +45,6 @@ and there is no web client.
 - Checks shell out to `folio-verify` when it is on PATH and parse a tolerant
   superset of its JSON. There is still no socket bridge, and the current Go tool
   is external to this repository; the parser is ready for the Rust rewrite.
-- Current decision version history is only a counter; the history stays in Git.
 - Search uses the shared `folio-search` crate: an in-process inverted index
   (title and body tokens, prefix matching, weighted ranking, snippets). The
   desktop rebuilds it when workspace files change; the CLI builds it per

@@ -25,6 +25,7 @@ const decisionsContent = {
 		negative: t({ en: 'Negative' }),
 		versions: t({ en: 'Versions' }),
 		version: t({ en: insert('v{{version}} · {{author}} · {{date}}') }),
+		currentVersion: t({ en: 'current' }),
 		emptySection: t({ en: 'Nothing recorded.' }),
 		meta: t({ en: insert('version {{version}}') }),
 		loadFailed: t({ en: 'Could not load the decisions.' }),

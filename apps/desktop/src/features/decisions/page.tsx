@@ -5,7 +5,7 @@ import type { DecisionAction } from '@thom/desktop-core/ports/decisions'
 import { useParams } from '@solidjs/router'
 import { useContainer } from '_/app/container'
 import { Scale } from 'lucide-static'
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { decisionPath, projectPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
@@ -40,6 +40,7 @@ const inTab = (decision: Decision, tab: Tab): boolean =>
 
 const DecisionDetail = (props: {
 	readonly decision: Decision
+	readonly versions: readonly Decision[]
 	readonly now: Date
 	readonly acting: boolean
 	readonly error?: DecisionsError
@@ -185,15 +186,36 @@ const DecisionDetail = (props: {
 
 				<section>
 					<h3 class='text-fg pb-1 text-[13px] font-medium'>{content.versions.value}</h3>
-					<p class='text-muted font-mono text-[11px]'>
-						{
-							content.version({
-								version: String(decision().version),
-								author: decision().createdBy || 'local',
-								date: decision().createdAt.toISOString().slice(0, 10),
-							}).value
-						}
-					</p>
+					<ul class='flex flex-col gap-1'>
+						<For each={props.versions}>
+							{version => (
+								<li class='text-muted flex items-center gap-2 font-mono text-[11px]'>
+									<span>
+										{
+											content.version({
+												version: String(version.version),
+												author: version.createdBy || 'local',
+												date: version.updatedAt.toISOString().slice(0, 10),
+											}).value
+										}
+									</span>
+									<span class='text-faint'>{content.statuses[version.status].value}</span>
+								</li>
+							)}
+						</For>
+						<li class='text-muted flex items-center gap-2 font-mono text-[11px]'>
+							<span>
+								{
+									content.version({
+										version: String(decision().version),
+										author: decision().createdBy || 'local',
+										date: decision().updatedAt.toISOString().slice(0, 10),
+									}).value
+								}
+							</span>
+							<span class='text-fg'>{content.currentVersion.value}</span>
+						</li>
+					</ul>
 				</section>
 			</div>
 		</section>
@@ -207,6 +229,7 @@ const DecisionsPage = () => {
 	const { snapshot, send } = useProjectData(() => params.project)
 	const [tab, setTab] = createSignal<Tab>('proposed')
 	const [overrides, setOverrides] = createSignal<ReadonlyMap<number, Decision>>(new Map())
+	const [versions, setVersions] = createSignal<ReadonlyMap<number, readonly Decision[]>>(new Map())
 	const [acting, setActing] = createSignal(false)
 	const [actionError, setActionError] = createSignal<DecisionsError>()
 	const now = () => new Date()
@@ -228,6 +251,17 @@ const DecisionsPage = () => {
 		if (!params.number) return undefined
 		return decisions().find(decision => String(decision.number) === params.number || decision.slug === params.number)
 	}
+	createEffect(
+		() => [params.project, selected()?.number] as const,
+		([project, number]) => {
+			if (number === undefined) return
+			void (async () => {
+				const result = await decisionsPort.versions(project, number)
+				if (!result.success) return
+				setVersions(next => new Map([...next, [number, result.data]]))
+			})()
+		},
+	)
 	const tabs = createMemo(
 		() =>
 			[
@@ -353,6 +387,7 @@ const DecisionsPage = () => {
 						{decision => (
 							<DecisionDetail
 								decision={decision()}
+								versions={versions().get(decision().number) ?? []}
 								now={now()}
 								acting={acting()}
 								error={actionError()}

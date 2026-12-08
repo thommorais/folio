@@ -66,6 +66,13 @@ describe('createFixtureDecisions', () => {
 		expect(await decisions.setStatus('folio', 2, 'reject')).toEqual({ success: false, error: 'conflict' })
 	})
 
+	it('keeps one archived version for a revised decision', async () => {
+		const versions = await createFixtureDecisions().versions('folio', 1)
+
+		expect(versions.success && versions.data.map(version => version.version)).toEqual([1])
+		expect(await createFixtureDecisions().versions('folio', 2)).toEqual({ success: true, data: [] })
+	})
+
 	it('opens a decision by number', async () => {
 		const decision = await createFixtureDecisions().get('folio', 1)
 

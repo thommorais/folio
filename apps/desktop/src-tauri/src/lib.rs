@@ -489,6 +489,18 @@ fn show_decision(
 }
 
 #[tauri::command]
+fn decision_versions(
+    project: String,
+    number: u32,
+    state: State<'_, AppState>,
+) -> Result<Vec<DecisionDto>, String> {
+    let versions = with_workspace(&state, |workspace| {
+        reads::decision_versions(&workspace.folio, &project, number)
+    })?;
+    Ok(versions.iter().map(DecisionDto::from).collect())
+}
+
+#[tauri::command]
 fn list_knowledge(state: State<'_, AppState>) -> Result<Vec<KnowledgeDto>, String> {
     let notes = with_workspace(&state, |workspace| reads::list_knowledge(&workspace.folio))?;
     Ok(notes.iter().map(KnowledgeDto::from).collect())
@@ -614,6 +626,7 @@ pub fn run() {
             set_decision_status,
             list_decisions,
             show_decision,
+            decision_versions,
             list_knowledge,
             show_knowledge,
             search,

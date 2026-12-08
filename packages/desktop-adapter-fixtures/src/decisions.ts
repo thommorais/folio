@@ -116,6 +116,20 @@ const createFixtureDecisions = (seed: readonly Decision[] = DEMO_DECISIONS): Dec
 			const found = decisions.find(item => item.projectId === project && item.number === number)
 			return found ? ok(found) : err(DecisionsError.NotFound)
 		},
+		versions: async (project, number) => {
+			const found = decisions.find(item => item.projectId === project && item.number === number)
+			if (!found) return err(DecisionsError.NotFound)
+			if (found.version <= 1) return ok([])
+			return ok([
+				{
+					...found,
+					version: 1,
+					status: 'proposed',
+					decidedAt: undefined,
+					updatedAt: found.createdAt,
+				},
+			])
+		},
 		setStatus: async (project, number, action) => {
 			const found = decisions.find(item => item.projectId === project && item.number === number)
 			if (!found) return err(DecisionsError.NotFound)
