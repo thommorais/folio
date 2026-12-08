@@ -122,6 +122,12 @@ const ticketsContent = {
 		rootSiblings: t({ en: 'Top-level tickets' }),
 		moreSiblings: t({ en: insert('+{{count}} more') }),
 		relations: t({ en: 'Relations' }),
+		interviews: t({ en: 'Interview' }),
+		interviewStatuses: {
+			active: t({ en: 'active' }),
+			completed: t({ en: 'completed' }),
+			abandoned: t({ en: 'abandoned' }),
+		},
 		noRelations: t({ en: 'No blockers, blocks nothing' }),
 		dependsOn: t({ en: 'Depends on' }),
 		blocks: t({ en: 'Blocks' }),

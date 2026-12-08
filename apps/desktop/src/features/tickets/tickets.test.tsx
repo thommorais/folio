@@ -457,6 +457,16 @@ describe('context rail', () => {
 		expect(named('Record the answer', block)).toBeUndefined()
 	})
 
+	it('links the interview attached to the ticket', async () => {
+		const { history } = await mountApp(tickets('how-dense-does-the-graph-get'))
+
+		const block = railBlock('Interview')
+		expect(text(block)).toContain('How dense does the graph get')
+		await click(linkTo('/projects/folio/interviews/how-dense', block))
+
+		expect(history.get()).toBe('/projects/folio/interviews/how-dense')
+	})
+
 	it('has no decision block for ordinary work', async () => {
 		await mountApp(tickets('make-the-work-legible'))
 

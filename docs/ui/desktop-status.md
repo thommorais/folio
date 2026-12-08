@@ -36,8 +36,10 @@ The Tauri command surface behind these screens is listed in
 
 ## Known backend limits
 
-- No verify runs, members, share links or interviews in the desktop command
-  surface.
+- No verify runs: `folio-verify` is a separate Go tool outside this repository,
+  so the desktop keeps its honest Checks empty state until a bridge exists.
+- No members or share links in the local workspace model.
+- Current decision version history is only a counter; the history stays in Git.
 - The desktop search builds an in-process inverted index (title and body
   tokens, prefix matching, weighted ranking, snippets). It rebuilds when the
   workspace files change on disk; the CLI's `folio search` still scans.

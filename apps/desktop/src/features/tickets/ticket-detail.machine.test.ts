@@ -11,6 +11,7 @@ const detail = (slug: string): TicketDetail => ({
 	plans: [],
 	decisions: [],
 	events: [],
+	interviews: [],
 })
 
 type Input = { project: string; ticket: string }

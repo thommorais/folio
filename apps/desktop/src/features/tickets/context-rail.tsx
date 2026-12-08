@@ -1,10 +1,11 @@
+import type { Interview } from '@thom/desktop-core/domain/interview'
 import { isDecisionTicket, isTerminal, type Ticket, ticketWindow } from '@thom/desktop-core/domain/ticket'
 import { Check, CheckCheck, Hash, Link, Plus, Terminal } from 'lucide-static'
 import { createSignal, For, type ParentProps, Show } from 'solid-js'
 import type { TicketsError } from '@thom/desktop-core/ports/tickets'
 import { useIntlayer } from 'solid-intlayer'
 import { cn } from 'tailwind-variants'
-import { ticketLink, ticketPath } from '_/app/route-paths'
+import { interviewPath, ticketLink, ticketPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
 import { StatusGlyph } from '_/components/records/status'
 import { Button } from '_/components/ui/button'
@@ -21,6 +22,7 @@ type ContextRailProps = {
 	readonly blockers: readonly Ticket[]
 	readonly blocking: readonly Ticket[]
 	readonly related: readonly Ticket[]
+	readonly interviews: readonly Interview[]
 	readonly onResolve: (answer: string, detail?: string) => Promise<TicketsError | undefined>
 }
 
@@ -234,6 +236,27 @@ const ContextRail = (props: ContextRailProps) => {
 				</Block>
 				<Show when={isDecisionTicket(props.ticket)}>
 					<DecisionBlock resolution={props.ticket.resolution} onResolve={props.onResolve} />
+				</Show>
+				<Show when={props.interviews.length > 0}>
+					<Block title={content.interviews.value}>
+						<ul class='flex flex-col'>
+							<For each={props.interviews}>
+								{interview => (
+									<li>
+										<a
+											href={interviewPath(props.project, interview.slug)}
+											class='hover:bg-dim/60 flex items-center gap-2 px-1.5 py-1 text-xs'
+										>
+											<span class='text-fg min-w-0 flex-1 truncate'>{interview.topic}</span>
+											<span class='text-muted font-mono text-[10px]'>
+												{content.interviewStatuses[interview.status].value}
+											</span>
+										</a>
+									</li>
+								)}
+							</For>
+						</ul>
+					</Block>
 				</Show>
 				<Block title={content.copy.value}>
 					<div class='flex flex-col'>

@@ -41,21 +41,28 @@ const SelectedTicket = (props: {
 	readonly onFocus: (slug: string | undefined) => void
 	readonly onSaved: (ticket: Ticket) => void
 }) => {
-	const { clock, decisions, entries, events, plans: plansPort, tickets } = useContainer()
+	const { clock, decisions, entries, events, interviews: interviewsPort, plans: plansPort, tickets } = useContainer()
 	const [railOpen, setRailOpen] = createSignal(false)
 	const [snapshot, send] = useActor(
 		ticketDetailMachine.provide({
 			actors: {
 				load: fromPromise(async ({ input }: { input: DetailInput }) => {
-					const [ticket, records, planList, decisionList, history] = await Promise.all([
+					const [ticket, records, planList, decisionList, history, interviews] = await Promise.all([
 						tickets.get(input.project, input.ticket),
 						entries.forTicket(input.project, input.ticket),
 						plansPort.list(input.project),
 						decisions.list(input.project, {}),
 						events.forTicket(input.project, input.ticket),
+						interviewsPort.list(input.project),
 					])
 					if (!ticket.success) return ticket
-					if (!records.success || !planList.success || !decisionList.success || !history.success) {
+					if (
+						!records.success ||
+						!planList.success ||
+						!decisionList.success ||
+						!history.success ||
+						!interviews.success
+					) {
 						return err(TicketsError.Unavailable)
 					}
 					return ok<TicketDetail>({
@@ -64,6 +71,7 @@ const SelectedTicket = (props: {
 						plans: planList.data.filter(plan => plan.ticketId === ticket.data.id),
 						decisions: decisionList.data.filter(decision => decision.ticketId === ticket.data.id),
 						events: history.data,
+						interviews: interviews.data.filter(interview => interview.ticketId === ticket.data.id),
 					})
 				}),
 				save: fromPromise(({ input }: { input: SaveInput }) =>
@@ -154,6 +162,7 @@ const SelectedTicket = (props: {
 							blockers={byIds(current().dependsOn)}
 							blocking={props.tickets.filter(item => item.dependsOn.includes(current().id))}
 							related={byIds(current().relatedTo)}
+							interviews={snapshot().context.data?.interviews ?? []}
 							onResolve={async (answer, detail) => {
 								const saved = await tickets.resolve(props.project, current().slug, answer, detail)
 								if (!saved.success) return saved.error
