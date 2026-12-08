@@ -187,6 +187,7 @@ const TicketsPage = () => {
 	const { focus: focusParam, setFocus } = useFocusParam()
 	const { tickets } = useContainer()
 	const [creating, setCreating] = createSignal(false)
+	const [boardError, setBoardError] = createSignal(false)
 	const [snapshot, send] = useActor(
 		ticketsMachine.provide({
 			actors: {
@@ -239,6 +240,15 @@ const TicketsPage = () => {
 		return parents.size > 0 && [...parents].every(id => snapshot().context.expanded.has(id))
 	}
 	const open = (ticket: Ticket) => navigate(ticketPath(params.project, ticket.slug, focusParam()))
+	const moveTicket = async (ticket: Ticket, status: Parameters<typeof tickets.setStatus>[2]) => {
+		const result = await tickets.setStatus(params.project, ticket.slug, status)
+		if (!result.success) {
+			setBoardError(true)
+			return
+		}
+		setBoardError(false)
+		send({ type: 'UPDATE', ticket: result.data })
+	}
 	const focus = (slug: string | undefined) => setFocus(slug)
 	const focusTrail = () => {
 		const slug = snapshot().context.focus
@@ -287,6 +297,8 @@ const TicketsPage = () => {
 					onOpen={open}
 					onNew={() => setCreating(true)}
 					onView={setView}
+					onMove={(ticket, status) => void moveTicket(ticket, status)}
+					error={boardError()}
 				/>
 			) : view() === 'map' ? (
 				<MapView

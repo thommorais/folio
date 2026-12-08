@@ -23,6 +23,7 @@ const ticketsContent = {
 		outOfScope: t({ en: 'Out of scope' }),
 		nothingHere: t({ en: 'Nothing here.' }),
 		mapNode: t({ en: 'Map node' }),
+		moveFailed: t({ en: 'The ticket did not move. Try again.' }),
 		newTicket: t({ en: 'New' }),
 		filter: t({ en: 'Filter' }),
 		archived: t({ en: 'Archived' }),

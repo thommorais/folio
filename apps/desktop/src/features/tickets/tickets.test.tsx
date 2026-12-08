@@ -516,6 +516,21 @@ describe('board view', () => {
 		expect(history.get()).toBe('/projects/folio/tickets/make-the-work-legible')
 	})
 
+	it('moves a card to another column with its status control', async () => {
+		await mountApp(`${tickets()}?view=board`)
+		const card = [...document.querySelectorAll<HTMLElement>('li[draggable="true"]')].find(element =>
+			text(element).includes('Search ranking ignores recency'),
+		)!
+		const done = document.querySelector<HTMLElement>('section[aria-label="Done"]')!
+		const select = card.querySelector<HTMLSelectElement>('select')!
+
+		select.value = 'done'
+		select.dispatchEvent(new Event('change', { bubbles: true }))
+		await settle()
+
+		expect(text(done)).toContain('Search ranking ignores recency')
+	})
+
 	it('switches back to the list', async () => {
 		const { history } = await mountApp(`${tickets()}?view=board`)
 

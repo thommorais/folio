@@ -1,5 +1,5 @@
-import type { Ticket } from '@thom/desktop-core/domain/ticket'
-import { For, Show } from 'solid-js'
+import type { Ticket, TicketStatus } from '@thom/desktop-core/domain/ticket'
+import { createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { Plus } from 'lucide-static'
 import { ticketPath } from '_/app/route-paths'
@@ -20,13 +20,30 @@ type BoardViewProps = {
 	readonly onOpen: (ticket: Ticket) => void
 	readonly onNew: () => void
 	readonly onView: (view: 'list' | 'board' | 'map') => void
+	readonly onMove: (ticket: Ticket, status: TicketStatus) => void
+	readonly error?: boolean
 }
 
-const BoardCard = (props: { readonly project: string; readonly ticket: Ticket; readonly parent?: Ticket }) => {
+const BoardCard = (props: {
+	readonly project: string
+	readonly ticket: Ticket
+	readonly parent?: Ticket
+	readonly onMove: (ticket: Ticket, status: TicketStatus) => void
+}) => {
 	const { focus } = useFocusParam()
+	const [dragging, setDragging] = createSignal(false)
+	const records = useIntlayer('records')
 
 	return (
-		<li class='border-line hover:border-fg border'>
+		<li
+			draggable='true'
+			onDragStart={event => {
+				event.dataTransfer?.setData('text/plain', props.ticket.slug)
+				setDragging(true)
+			}}
+			onDragEnd={() => setDragging(false)}
+			class={`border-line hover:border-fg border ${dragging() ? 'opacity-40' : ''}`}
+		>
 			<a href={ticketPath(props.project, props.ticket.slug, focus())} class='flex flex-col gap-1 p-2.5'>
 				<Show when={props.parent}>
 					{parent => <span class='text-faint truncate text-[11px]'>↰ {parent().title}</span>}
@@ -39,6 +56,19 @@ const BoardCard = (props: { readonly project: string; readonly ticket: Ticket; r
 					</For>
 				</span>
 			</a>
+			<select
+				aria-label={`Status for ${props.ticket.title}`}
+				class='text-muted border-line mx-2.5 mb-2 h-6 w-[calc(100%-1.25rem)] border bg-transparent px-1 font-mono text-[10px]'
+				onChange={event => props.onMove(props.ticket, event.currentTarget.value as TicketStatus)}
+			>
+				<For each={['open', 'in_progress', 'blocked', 'pending', 'done'] as const}>
+					{status => (
+						<option value={status} selected={props.ticket.status === status}>
+							{records.statuses[status].value}
+						</option>
+					)}
+				</For>
+			</select>
 		</li>
 	)
 }
@@ -46,7 +76,15 @@ const BoardCard = (props: { readonly project: string; readonly ticket: Ticket; r
 const BoardView = (props: BoardViewProps) => {
 	const content = useIntlayer('tickets')
 	const records = useIntlayer('records')
+	const [over, setOver] = createSignal<TicketStatus>()
 	const byStatus = (status: (typeof COLUMNS)[number]) => props.tickets.filter(ticket => ticket.status === status)
+	const drop = (event: DragEvent, status: TicketStatus) => {
+		event.preventDefault()
+		setOver(undefined)
+		const slug = event.dataTransfer?.getData('text/plain') ?? ''
+		const ticket = props.tickets.find(item => item.slug === slug)
+		if (ticket !== undefined && ticket.status !== status) props.onMove(ticket, status)
+	}
 	const parentOf = (ticket: Ticket) =>
 		ticket.parentId === undefined ? undefined : props.tickets.find(item => item.id === ticket.parentId)
 
@@ -75,11 +113,25 @@ const BoardView = (props: BoardViewProps) => {
 					</Button>
 				</div>
 			</header>
+			<Show when={props.error}>
+				<p role='alert' class='text-red px-4 pt-3 text-xs'>
+					{content.moveFailed.value}
+				</p>
+			</Show>
 			<div class='flex min-h-0 flex-1 gap-3 overflow-x-auto p-4'>
 				<Show when={!props.loading} fallback={<RowSkeleton class='w-full' rows={6} />}>
 					<For each={COLUMNS}>
 						{status => (
-							<section class='flex w-56 shrink-0 flex-col gap-2' aria-label={records.statuses[status].value}>
+							<section
+								class={`flex w-56 shrink-0 flex-col gap-2 border ${over() === status ? 'border-fg border-2' : 'border-transparent'}`}
+								aria-label={records.statuses[status].value}
+								onDragOver={event => {
+									event.preventDefault()
+									setOver(status)
+								}}
+								onDragLeave={() => setOver(undefined)}
+								onDrop={event => drop(event, status)}
+							>
 								<div class='flex items-center gap-2'>
 									<StatusGlyph status={status} />
 									<h2 class='text-fg text-[13px] font-medium'>{records.statuses[status].value}</h2>
@@ -87,7 +139,14 @@ const BoardView = (props: BoardViewProps) => {
 								</div>
 								<ul class='flex flex-col gap-2'>
 									<For each={byStatus(status)}>
-										{ticket => <BoardCard project={props.project} ticket={ticket} parent={parentOf(ticket)} />}
+										{ticket => (
+											<BoardCard
+												project={props.project}
+												ticket={ticket}
+												parent={parentOf(ticket)}
+												onMove={props.onMove}
+											/>
+										)}
 									</For>
 									<Show when={byStatus(status).length === 0}>
 										<li class='border-line text-faint flex h-10 items-center justify-center border border-dashed text-[11px]'>
