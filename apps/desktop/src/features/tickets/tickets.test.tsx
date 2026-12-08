@@ -477,6 +477,30 @@ describe('context rail', () => {
 	})
 })
 
+describe('board view', () => {
+	it('columns the tickets by status and opens a card', async () => {
+		const { history } = await mountApp(`${tickets()}?view=board`)
+
+		expect(text(document.body)).toContain('Nothing here.')
+		expect(named('In progress')).toBeUndefined()
+
+		for (const status of ['Open', 'In progress', 'Blocked', 'Pending', 'Done']) {
+			expect([...document.querySelectorAll('section h2')].map(element => text(element))).toContain(status)
+		}
+		await click(linkTo('/projects/folio/tickets/make-the-work-legible'))
+
+		expect(history.get()).toBe('/projects/folio/tickets/make-the-work-legible')
+	})
+
+	it('switches back to the list', async () => {
+		const { history } = await mountApp(`${tickets()}?view=board`)
+
+		await click(named('List'))
+
+		expect(history.get()).toBe('/projects/folio/tickets')
+	})
+})
+
 describe('keyboard', () => {
 	it('opens the first ticket with j and moves down and up with j and k', async () => {
 		const { history } = await mountApp(tickets())

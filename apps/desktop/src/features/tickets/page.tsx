@@ -1,13 +1,14 @@
 import { type Ticket, ticketAncestry, ticketSiblings } from '@thom/desktop-core/domain/ticket'
 import { TicketsError } from '@thom/desktop-core/ports/tickets'
 import { err, ok } from '@thom/safe-return'
-import { useNavigate, useParams } from '@solidjs/router'
+import { useLocation, useNavigate, useParams, useSearchParams } from '@solidjs/router'
 import { createEffect, createSignal, onSettled, Show } from 'solid-js'
 import { cn } from 'tailwind-variants'
 import { fromPromise } from 'xstate'
 import { useActor } from '_/app/actor/use-actor'
 import { useContainer } from '_/app/container'
 import { projectPath, ticketPath } from '_/app/route-paths'
+import { BoardView } from './board'
 import { ContextRail } from './context-rail'
 import { NoSelection, TicketDetailPane } from './ticket-detail'
 import { type DetailInput, type SaveInput, type TicketDetail, ticketDetailMachine } from './ticket-detail.machine'
@@ -164,6 +165,8 @@ const SelectedTicket = (props: {
 
 const TicketsPage = () => {
 	const params = useParams<TicketsParams>()
+	const [, setSearch] = useSearchParams()
+	const location = useLocation()
 	const navigate = useNavigate()
 	const { focus: focusParam, setFocus } = useFocusParam()
 	const { tickets } = useContainer()
@@ -208,6 +211,8 @@ const TicketsPage = () => {
 		},
 	)
 
+	const view = () => (new URLSearchParams(location.search).get('view') === 'board' ? 'board' : 'list')
+	const setView = (next: 'list' | 'board') => setSearch({ view: next === 'board' ? 'board' : undefined })
 	const rows = () => shownRows(snapshot().context)
 	const loaded = () => snapshot().context.tickets ?? []
 	const allExpanded = () => {
@@ -255,22 +260,54 @@ const TicketsPage = () => {
 
 	return (
 		<div class='flex h-full'>
-			<TreePane
-				project={params.project}
-				rows={rows()}
-				selected={params.ticket}
-				loading={snapshot().matches('loading') || snapshot().matches('idle')}
-				failed={snapshot().matches('failed')}
-				includeArchived={snapshot().context.includeArchived}
-				allExpanded={allExpanded()}
-				focusTrail={focusTrail()}
-				onFocus={focus}
-				onToggle={id => send({ type: 'TOGGLE', id })}
-				onToggleAll={() => send({ type: allExpanded() ? 'COLLAPSE_ALL' : 'EXPAND_ALL' })}
-				onArchived={shown => send({ type: 'SET_ARCHIVED', shown })}
-				onRetry={() => send({ type: 'RETRY' })}
-				onNew={() => setCreating(true)}
-			/>
+			{view() === 'board' ? (
+				<BoardView
+					project={params.project}
+					tickets={loaded()}
+					loading={snapshot().matches('loading')}
+					onOpen={open}
+					onNew={() => setCreating(true)}
+					onView={setView}
+				/>
+			) : (
+				<>
+					<TreePane
+						project={params.project}
+						rows={rows()}
+						selected={params.ticket}
+						loading={snapshot().matches('loading') || snapshot().matches('idle')}
+						failed={snapshot().matches('failed')}
+						includeArchived={snapshot().context.includeArchived}
+						allExpanded={allExpanded()}
+						focusTrail={focusTrail()}
+						onFocus={focus}
+						onToggle={id => send({ type: 'TOGGLE', id })}
+						onToggleAll={() => send({ type: allExpanded() ? 'COLLAPSE_ALL' : 'EXPAND_ALL' })}
+						onArchived={shown => send({ type: 'SET_ARCHIVED', shown })}
+						onRetry={() => send({ type: 'RETRY' })}
+						onNew={() => setCreating(true)}
+						view='list'
+						onView={setView}
+					/>
+					<Show when={params.ticket} fallback={<NoSelection />}>
+						{slug => (
+							<SelectedTicket
+								project={params.project}
+								slug={slug()}
+								tickets={loaded()}
+								focus={snapshot().context.focus}
+								onNavigate={open}
+								onFocus={focus}
+								onSaved={saved => {
+									send({ type: 'UPDATE', ticket: saved })
+									if (saved.archived && !snapshot().context.includeArchived)
+										navigate(projectPath(params.project, 'tickets'))
+								}}
+							/>
+						)}
+					</Show>
+				</>
+			)}
 			<NewTicketDialog
 				open={creating()}
 				onOpenChange={setCreating}
@@ -283,23 +320,6 @@ const TicketsPage = () => {
 					return undefined
 				}}
 			/>
-			<Show when={params.ticket} fallback={<NoSelection />}>
-				{slug => (
-					<SelectedTicket
-						project={params.project}
-						slug={slug()}
-						tickets={loaded()}
-						focus={snapshot().context.focus}
-						onNavigate={open}
-						onFocus={focus}
-						onSaved={saved => {
-							send({ type: 'UPDATE', ticket: saved })
-							if (saved.archived && !snapshot().context.includeArchived)
-								navigate(projectPath(params.project, 'tickets'))
-						}}
-					/>
-				)}
-			</Show>
 		</div>
 	)
 }

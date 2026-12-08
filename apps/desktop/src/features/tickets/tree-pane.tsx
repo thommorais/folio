@@ -34,9 +34,16 @@ type TreePaneProps = {
 	readonly onArchived: (shown: boolean) => void
 	readonly onRetry: () => void
 	readonly onNew: () => void
+	readonly view: 'list' | 'board'
+	readonly onView: (view: 'list' | 'board') => void
 }
 
-const TreeRow = (props: { readonly row: TicketRow; readonly project: string; readonly selected: boolean; readonly onToggle: () => void }) => {
+const TreeRow = (props: {
+	readonly row: TicketRow
+	readonly project: string
+	readonly selected: boolean
+	readonly onToggle: () => void
+}) => {
 	const content = useIntlayer('tickets')
 	const { focus } = useFocusParam()
 	const terminal = () => props.row.ticket.status === 'cancelled'
@@ -173,9 +180,7 @@ const TreePane = (props: TreePaneProps) => {
 					onClick={() => props.onToggleAll()}
 				>
 					<Icon svg={ChevronsUpDown} />
-					<span class='max-xl:hidden'>
-						{props.allExpanded ? content.collapseAll.value : content.expandAll.value}
-					</span>
+					<span class='max-xl:hidden'>{props.allExpanded ? content.collapseAll.value : content.expandAll.value}</span>
 					<span class='xl:hidden'>{content.all.value}</span>
 				</Button>
 			</div>

@@ -9,6 +9,7 @@ const ticketsContent = {
 		board: t({ en: 'Board' }),
 		map: t({ en: 'Map' }),
 		viewSoon: t({ en: 'This view comes in a later slice.' }),
+		emptyColumn: t({ en: 'Nothing here.' }),
 		newTicket: t({ en: 'New' }),
 		filter: t({ en: 'Filter' }),
 		archived: t({ en: 'Archived' }),
