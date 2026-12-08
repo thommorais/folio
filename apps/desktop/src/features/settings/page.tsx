@@ -1,7 +1,8 @@
+import type { SyncStatus } from '@thom/desktop-core/domain/sync'
 import type { ProjectsError } from '@thom/desktop-core/ports/projects'
 import { useNavigate, useParams } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
-import { createEffect, createSignal, Show } from 'solid-js'
+import { createEffect, createSignal, onSettled, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { homePath } from '_/app/route-paths'
 import { useContainer } from '_/app/container'
@@ -32,6 +33,40 @@ const SettingsPage = () => {
 	const [error, setError] = createSignal<ProjectsError>()
 	const [confirming, setConfirming] = createSignal(false)
 	const [archiving, setArchiving] = createSignal(false)
+	const [syncStatus, setSyncStatus] = createSignal<SyncStatus>()
+	const [syncPending, setSyncPending] = createSignal<'init' | 'pull' | 'push' | 'commit'>()
+	const [syncError, setSyncError] = createSignal(false)
+	const [syncMessage, setSyncMessage] = createSignal('')
+	const [commitMessage, setCommitMessage] = createSignal('')
+
+	const loadSync = async () => {
+		const result = await container.sync.status()
+		if (result.success) setSyncStatus(result.data)
+	}
+	onSettled(() => {
+		void loadSync()
+	})
+	const runSync = async (action: 'init' | 'pull' | 'push' | 'commit') => {
+		setSyncPending(action)
+		setSyncError(false)
+		setSyncMessage('')
+		const result =
+			action === 'commit'
+				? await container.sync.commit(commitMessage().trim() || 'folio: sync workspace')
+				: action === 'init'
+					? await container.sync.init()
+					: action === 'pull'
+						? await container.sync.pull()
+						: await container.sync.push()
+		setSyncPending(undefined)
+		if (!result.success) {
+			setSyncError(true)
+			return
+		}
+		setSyncMessage(result.data.message)
+		if (action === 'commit') setCommitMessage('')
+		void loadSync()
+	}
 
 	createEffect(
 		() => project(),
@@ -188,6 +223,101 @@ const SettingsPage = () => {
 								{content.shareLinks.value}
 							</h2>
 							<p class='text-muted max-w-140 text-[13px] text-pretty'>{content.shareLinksDetail.value}</p>
+						</section>
+
+						<section class='pt-8' aria-labelledby='settings-sync'>
+							<h2 id='settings-sync' class='text-fg pb-1 text-[15px] font-medium'>
+								{content.sync.value}
+							</h2>
+							<p class='text-muted max-w-140 pb-2 text-[13px] text-pretty'>{content.syncDetail.value}</p>
+							<div class='border-line flex flex-col gap-2 border p-3'>
+								<Show when={syncStatus()} fallback={<p class='text-muted text-[13px]'>{content.working.value}</p>}>
+									{status => (
+										<>
+											<Show
+												when={status().isRepo}
+												fallback={
+													<div class='flex items-center gap-3'>
+														<p class='text-muted flex-1 text-[13px]'>{content.notRepo.value}</p>
+														<button
+															type='button'
+															class='border-line text-fg hover:bg-dim inline-flex h-7.5 items-center border px-2.5 text-[13px] disabled:opacity-50'
+															disabled={syncPending() !== undefined}
+															onClick={() => void runSync('init')}
+														>
+															{content.initialize.value}
+														</button>
+													</div>
+												}
+											>
+												<div class='text-muted flex flex-wrap items-center gap-2 font-mono text-[11px]'>
+													<span>{content.branch({ branch: status().branch ?? '—' }).value}</span>
+													<span>·</span>
+													<span>{status().dirty ? content.dirty.value : content.clean.value}</span>
+													<Show when={status().ahead > 0}>
+														<span>·</span>
+														<span>{content.ahead({ count: String(status().ahead) }).value}</span>
+													</Show>
+													<Show when={status().behind > 0}>
+														<span>·</span>
+														<span>{content.behind({ count: String(status().behind) }).value}</span>
+													</Show>
+													<Show when={status().conflicts.length > 0}>
+														<span class='text-red'>
+															{content.conflicts({ count: String(status().conflicts.length) }).value}
+														</span>
+													</Show>
+												</div>
+												<div class='flex flex-wrap items-center gap-2'>
+													<button
+														type='button'
+														class='border-line text-fg hover:bg-dim inline-flex h-7.5 items-center border px-2.5 text-[13px] disabled:opacity-50'
+														disabled={syncPending() !== undefined}
+														onClick={() => void runSync('pull')}
+													>
+														{content.pull.value}
+													</button>
+													<button
+														type='button'
+														class='border-line text-fg hover:bg-dim inline-flex h-7.5 items-center border px-2.5 text-[13px] disabled:opacity-50'
+														disabled={syncPending() !== undefined}
+														onClick={() => void runSync('push')}
+													>
+														{content.push.value}
+													</button>
+												</div>
+												<div class='flex items-center gap-2'>
+													<input
+														aria-label={content.commitMessage.value}
+														placeholder={content.commitPlaceholder.value}
+														value={commitMessage()}
+														class='border-line text-fg h-7.5 min-w-0 flex-1 border bg-transparent px-2 text-[13px] outline-none'
+														onInput={event => setCommitMessage(event.currentTarget.value)}
+													/>
+													<button
+														type='button'
+														class='bg-fg text-canvas inline-flex h-7.5 items-center px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
+														disabled={syncPending() !== undefined}
+														onClick={() => void runSync('commit')}
+													>
+														{content.commit.value}
+													</button>
+												</div>
+											</Show>
+											<Show when={syncMessage()}>
+												<p role='status' class='text-muted font-mono text-[11px]'>
+													{syncMessage()}
+												</p>
+											</Show>
+											<Show when={syncError()}>
+												<p role='alert' class='text-red text-xs'>
+													{content.syncFailed.value}
+												</p>
+											</Show>
+										</>
+									)}
+								</Show>
+							</div>
 						</section>
 
 						<section class='pt-8' aria-labelledby='settings-danger'>

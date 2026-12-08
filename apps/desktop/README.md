@@ -70,6 +70,6 @@ pnpm --filter @thom/desktop tauri:build
 | `list_knowledge` / `show_knowledge` / `create_knowledge` | Workspace knowledge notes |
 | `search` | Search hits across tickets, entries, plans, decisions and knowledge |
 | `list_feedback` / `show_feedback` | Captured feedback items |
+| `sync_status` / `sync_init` / `sync_pull` / `sync_commit` / `sync_push` | Git status and operations |
 
-Still not exposed: entry/plan/knowledge/decision writes, interviews, claims,
-sync (git), verify runs and members/share links.
+Still not exposed: claims, verify runs and members/share links.

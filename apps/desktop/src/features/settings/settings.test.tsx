@@ -27,6 +27,19 @@ describe('Settings', () => {
 		expect(body()).toContain('Saved')
 	})
 
+	it('shows the git status and commits from the settings', async () => {
+		await mountApp('/projects/folio/settings')
+
+		expect(body()).toContain('Sync')
+		expect(body()).toContain('branch feat/desktop-finish-integration')
+		expect(body()).toContain('clean')
+
+		await type(document.querySelector<HTMLInputElement>('input[aria-label="Commit message"]'), 'docs: sync')
+		await click(named('Commit'))
+
+		expect(body()).toContain('committed: docs: sync')
+	})
+
 	it('archives the project after a confirmation', async () => {
 		const { history } = await mountApp('/projects/folio/settings')
 

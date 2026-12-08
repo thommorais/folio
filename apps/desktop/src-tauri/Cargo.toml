@@ -13,6 +13,7 @@ tauri-build = { version = "2.8.0", features = [] }
 
 [dependencies]
 chrono.workspace = true
+folio-adapter-git = { path = "../../../packages/folio-adapter-git" }
 folio-adapter-markdown = { path = "../../../packages/folio-adapter-markdown" }
 folio-application = { path = "../../../packages/folio-application" }
 folio-domain = { path = "../../../packages/folio-domain" }

@@ -1073,6 +1073,7 @@ name = "folio-desktop"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "folio-adapter-git",
  "folio-adapter-markdown",
  "folio-application",
  "folio-domain",

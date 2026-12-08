@@ -6,8 +6,9 @@ mod state;
 
 use dto::{
     DecisionDto, EntryDto, FeedbackDto, InterviewDto, KnowledgeDto, PlanDto, ProjectDto, SearchHitDto,
-    TicketDto, TicketEventDto, WorkspaceDto,
+    SyncReportDto, SyncStatusDto, TicketDto, TicketEventDto, WorkspaceDto,
 };
+use folio_application::ports::SyncPort;
 use folio_domain::TicketFilter;
 use state::{AppState, WorkspaceState};
 use tauri::State;
@@ -281,6 +282,35 @@ fn show_plan(project: String, plan: String, state: State<'_, AppState>) -> Resul
 }
 
 #[tauri::command]
+fn sync_status(state: State<'_, AppState>) -> Result<SyncStatusDto, String> {
+    with_workspace(&state, |workspace| workspace.git.status())
+        .map(|status| SyncStatusDto::from(&status))
+}
+
+#[tauri::command]
+fn sync_init(state: State<'_, AppState>) -> Result<SyncReportDto, String> {
+    with_workspace(&state, |workspace| workspace.git.init()).map(SyncReportDto::from)
+}
+
+#[tauri::command]
+fn sync_pull(state: State<'_, AppState>) -> Result<SyncReportDto, String> {
+    with_workspace(&state, |workspace| workspace.git.pull()).map(SyncReportDto::from)
+}
+
+#[tauri::command]
+fn sync_commit(
+    message: String,
+    state: State<'_, AppState>,
+) -> Result<SyncReportDto, String> {
+    with_workspace(&state, |workspace| workspace.git.commit(&message)).map(SyncReportDto::from)
+}
+
+#[tauri::command]
+fn sync_push(state: State<'_, AppState>) -> Result<SyncReportDto, String> {
+    with_workspace(&state, |workspace| workspace.git.push()).map(SyncReportDto::from)
+}
+
+#[tauri::command]
 fn create_plan(
     project: String,
     draft: edits::PlanDraft,
@@ -523,6 +553,11 @@ pub fn run() {
             answer_interview_question,
             skip_interview_question,
             complete_interview,
+            sync_status,
+            sync_init,
+            sync_pull,
+            sync_commit,
+            sync_push,
             create_plan,
             create_knowledge,
             set_decision_status,

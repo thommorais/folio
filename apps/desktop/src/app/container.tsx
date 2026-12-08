@@ -14,6 +14,7 @@ import { createFixtureLinks } from '@thom/adapter-desktop-fixtures/links'
 import { createFixturePlans } from '@thom/adapter-desktop-fixtures/plans'
 import { createFixtureProjects } from '@thom/adapter-desktop-fixtures/projects'
 import { createFixtureSearch } from '@thom/adapter-desktop-fixtures/search'
+import { createFixtureSync } from '@thom/adapter-desktop-fixtures/sync'
 import { createFixtureTickets } from '@thom/adapter-desktop-fixtures/tickets'
 import { createFixtureAccount, createFixtureWorkspace } from '@thom/adapter-desktop-fixtures/workspace'
 import { createTauriDecisions } from '@thom/adapter-desktop-tauri/decisions'
@@ -27,6 +28,7 @@ import { createTauriLinks } from '@thom/adapter-desktop-tauri/links'
 import { createTauriPlans } from '@thom/adapter-desktop-tauri/plans'
 import { createTauriProjects } from '@thom/adapter-desktop-tauri/projects'
 import { createTauriSearch } from '@thom/adapter-desktop-tauri/search'
+import { createTauriSync } from '@thom/adapter-desktop-tauri/sync'
 import { createTauriTickets } from '@thom/adapter-desktop-tauri/tickets'
 import { createTauriWorkspace } from '@thom/adapter-desktop-tauri/workspace'
 import type { ChecksPort } from '@thom/desktop-core/ports/checks'
@@ -43,6 +45,7 @@ import type { LinksPort } from '@thom/desktop-core/ports/links'
 import type { PlansPort } from '@thom/desktop-core/ports/plans'
 import type { ProjectsPort } from '@thom/desktop-core/ports/projects'
 import type { SearchPort } from '@thom/desktop-core/ports/search'
+import type { SyncPort } from '@thom/desktop-core/ports/sync'
 import type { TicketsPort } from '@thom/desktop-core/ports/tickets'
 import type { AccountPort, WorkspacePort } from '@thom/desktop-core/ports/workspace'
 import { createContext, type ParentProps, useContext } from 'solid-js'
@@ -64,6 +67,7 @@ type Container = {
 	readonly plans: PlansPort
 	readonly projects: ProjectsPort
 	readonly search: SearchPort
+	readonly sync: SyncPort
 	readonly tickets: TicketsPort
 	readonly workspace: WorkspacePort
 }
@@ -85,6 +89,7 @@ const createFixtureContainer = (): Container => ({
 	plans: createFixturePlans(),
 	projects: createFixtureProjects(),
 	search: createFixtureSearch(),
+	sync: createFixtureSync(),
 	tickets: createFixtureTickets(),
 	workspace: createFixtureWorkspace(),
 })
@@ -110,6 +115,7 @@ const createTauriContainer = (): Container => {
 		plans: createTauriPlans(invoke),
 		projects,
 		search: createTauriSearch(invoke),
+		sync: createTauriSync(invoke),
 		tickets,
 		workspace: createTauriWorkspace(invoke),
 	}
