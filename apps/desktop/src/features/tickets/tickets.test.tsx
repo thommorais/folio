@@ -614,6 +614,35 @@ describe('map view', () => {
 	})
 })
 
+describe('composer sheet', () => {
+	it('creates a child ticket under the focused ticket', async () => {
+		const { history } = await mountApp(tickets('plan-the-graph-view'))
+
+		await click(named('New'))
+		expect(text(document.querySelector('[role="dialog"]'))).toContain('Under Plan the graph view')
+		await type(document.querySelector<HTMLInputElement>('#ticket-title'), 'Child from the sheet')
+		await type(document.querySelector<HTMLInputElement>('#ticket-tags'), 'ui, spike')
+		await click(named('Create ticket'))
+
+		expect(history.get()).toBe(tickets('child-from-the-sheet'))
+		expect(text(detail())).toContain('Plan the graph view')
+		expect(text(detail())).toContain('ui')
+		expect(text(detail())).toContain('spike')
+	})
+
+	it('submits with cmd+enter', async () => {
+		const { history } = await mountApp(tickets())
+
+		await click(named('New'))
+		const title = document.querySelector<HTMLInputElement>('#ticket-title')!
+		await type(title, 'Filed from the keyboard')
+		title.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true }))
+		await settle()
+
+		expect(history.get()).toBe(tickets('filed-from-the-keyboard'))
+	})
+})
+
 describe('full page', () => {
 	it('reads the ticket with its properties', async () => {
 		await mountApp(`${tickets('how-dense-does-the-graph-get')}/full`)

@@ -41,6 +41,12 @@ pub struct TicketDraft {
     pub body: String,
     pub priority: String,
     pub size: Option<u8>,
+    #[serde(default)]
+    pub parent: Option<String>,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub note: String,
 }
 
 pub fn create_ticket(folio: &Folio, project: &str, draft: TicketDraft) -> DomainResult<Ticket> {
@@ -51,10 +57,10 @@ pub fn create_ticket(folio: &Folio, project: &str, draft: TicketDraft) -> Domain
             body: draft.body,
             priority: Priority::parse(&draft.priority)?,
             size: draft.size.map(Size::parse).transpose()?,
-            parent: None,
+            parent: draft.parent,
             plan: None,
-            tags: Vec::new(),
-            note: String::new(),
+            tags: draft.tags,
+            note: draft.note,
         },
     )
 }
@@ -394,6 +400,7 @@ mod tests {
                 body: "Every **90** days.".to_string(),
                 priority: "high".to_string(),
                 size: Some(3),
+                ..TicketDraft::default()
             },
         )
         .unwrap();

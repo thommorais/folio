@@ -24,6 +24,7 @@ tracks which designed surfaces are wired, so the next slice starts from facts.
 | Search | `/search?q=&kind=` | full results over the shared index, reachable from the palette |
 | Shortcut sheet | `?` | implemented shortcuts and `g` navigation (`?` closes) |
 | Recent | `/recent` | recent records across projects, linked to their record |
+| Composer sheet | tickets `New` | title, body, priority, size, tags, note, parent chip and ⌘↵ |
 | Settings | `/projects/:project/settings` | rename, describe, archive and Git sync |
 | Command palette | `cmd+k` | workspace search across kinds |
 

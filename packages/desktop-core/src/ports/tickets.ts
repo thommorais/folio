@@ -26,6 +26,9 @@ type TicketDraft = {
 	readonly body: string
 	readonly priority: Priority
 	readonly size?: Size
+	readonly parent?: string
+	readonly tags?: readonly string[]
+	readonly note?: string
 }
 
 type TicketsPort = {

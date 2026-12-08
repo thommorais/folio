@@ -2,6 +2,7 @@ import { type Ticket, ticketAncestry, ticketSiblings } from '@thom/desktop-core/
 import { TicketsError } from '@thom/desktop-core/ports/tickets'
 import { err, ok } from '@thom/safe-return'
 import { useLocation, useNavigate, useParams, useSearchParams } from '@solidjs/router'
+import { useShell } from '_/components/shell/shell-context'
 import { createEffect, createSignal, onSettled, Show } from 'solid-js'
 import { cn } from 'tailwind-variants'
 import { fromPromise } from 'xstate'
@@ -188,7 +189,9 @@ const TicketsPage = () => {
 	const { focus: focusParam, setFocus } = useFocusParam()
 	const { tickets } = useContainer()
 	const [creating, setCreating] = createSignal(false)
+	const [parent, setParent] = createSignal<Ticket>()
 	const [boardError, setBoardError] = createSignal(false)
+	const shell = useShell()
 	const [snapshot, send] = useActor(
 		ticketsMachine.provide({
 			actors: {
@@ -241,6 +244,11 @@ const TicketsPage = () => {
 		return parents.size > 0 && [...parents].every(id => snapshot().context.expanded.has(id))
 	}
 	const open = (ticket: Ticket) => navigate(ticketPath(params.project, ticket.slug, focusParam()))
+	const focusedTicket = () => loaded().find(ticket => ticket.slug === (snapshot().context.focus ?? params.ticket))
+	const startCreate = () => {
+		setParent(focusedTicket())
+		setCreating(true)
+	}
 	const moveTicket = async (ticket: Ticket, status: Parameters<typeof tickets.setStatus>[2]) => {
 		const result = await tickets.setStatus(params.project, ticket.slug, status)
 		if (!result.success) {
@@ -296,7 +304,7 @@ const TicketsPage = () => {
 					tickets={loaded()}
 					loading={snapshot().matches('loading')}
 					onOpen={open}
-					onNew={() => setCreating(true)}
+					onNew={startCreate}
 					onView={setView}
 					onMove={(ticket, status) => void moveTicket(ticket, status)}
 					error={boardError()}
@@ -306,7 +314,7 @@ const TicketsPage = () => {
 					project={params.project}
 					tickets={loaded()}
 					root={loaded().find(ticket => ticket.slug === params.ticket && ticket.wayfinder === 'map')}
-					onNew={() => setCreating(true)}
+					onNew={startCreate}
 					onView={setView}
 				/>
 			) : (
@@ -325,7 +333,7 @@ const TicketsPage = () => {
 						onToggleAll={() => send({ type: allExpanded() ? 'COLLAPSE_ALL' : 'EXPAND_ALL' })}
 						onArchived={shown => send({ type: 'SET_ARCHIVED', shown })}
 						onRetry={() => send({ type: 'RETRY' })}
-						onNew={() => setCreating(true)}
+						onNew={startCreate}
 						view='list'
 						onView={setView}
 					/>
@@ -350,7 +358,13 @@ const TicketsPage = () => {
 			)}
 			<NewTicketDialog
 				open={creating()}
-				onOpenChange={setCreating}
+				onOpenChange={open => {
+					setCreating(open)
+					if (!open) setParent(undefined)
+				}}
+				projectName={shell.projects().find(project => project.slug === params.project)?.name ?? params.project}
+				parent={parent()}
+				onClearParent={() => setParent(undefined)}
 				onCreate={async draft => {
 					const created = await tickets.create(params.project, draft)
 					if (!created.success) return created.error
