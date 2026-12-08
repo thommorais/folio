@@ -1,13 +1,13 @@
-import { createRouter, defineRoutes, useParams } from '@solidjs/router'
+import { createRouter, defineRoutes } from '@solidjs/router'
 import { useIntlayer } from 'solid-intlayer'
-import type { ProjectSection, WorkspaceSection } from './app/route-paths'
+import type { WorkspaceSection } from './app/route-paths'
 import { AppShell } from './components/shell/app-shell'
 import { NotFoundPage, PagePlaceholder } from './components/shell/placeholder-page'
-import { useShell } from './components/shell/shell-context'
 import { ActivityPage } from './features/activity/page'
 import { ChecksPage } from './features/checks/page'
 import { DecisionsPage } from './features/decisions/page'
 import { DocsPage } from './features/docs/page'
+import { FeedbackPage } from './features/feedback/page'
 import { HomePage } from './features/home/page'
 import { InboxPage } from './features/inbox/page'
 import { JournalPage } from './features/journal/page'
@@ -24,15 +24,6 @@ const ROUTE_PLACEHOLDERS: readonly WorkspaceSection[] = ['recent']
 const WorkspacePlaceholder = (props: { readonly section: WorkspaceSection }) => {
 	const content = useIntlayer('navigation')
 	return <PagePlaceholder title={content.workspace[props.section].value} />
-}
-
-const ProjectPlaceholder = (props: { readonly section: ProjectSection }) => {
-	const content = useIntlayer('navigation')
-	const params = useParams<{ project: string }>()
-	const shell = useShell()
-	const name = () => shell.projects().find(project => project.slug === params.project)?.name ?? params.project
-
-	return <PagePlaceholder title={`${name()} · ${content.sections[props.section].value}`} />
 }
 
 const routes = defineRoutes([
@@ -55,7 +46,7 @@ const routes = defineRoutes([
 			{ path: '/projects/:project/activity', component: ActivityPage },
 			{ path: '/projects/:project/journal/:entry?', component: JournalPage },
 			{ path: '/projects/:project/decisions/:number?', component: DecisionsPage },
-			{ path: '/projects/:project/feedback', component: () => <ProjectPlaceholder section='feedback' /> },
+			{ path: '/projects/:project/feedback', component: FeedbackPage },
 			{ path: '/projects/:project', component: OverviewPage },
 			{ path: '*404', component: NotFoundPage },
 		],

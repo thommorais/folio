@@ -141,7 +141,9 @@ describe('ticket detail', () => {
 
 	it('renders the description as markdown', async () => {
 		const written = DEMO_TICKETS.map(ticket =>
-			ticket.slug === 'prototype-the-rail' ? { ...ticket, body: 'Build it **twice**.\n\n- first pass\n- second pass' } : ticket,
+			ticket.slug === 'prototype-the-rail'
+				? { ...ticket, body: 'Build it **twice**.\n\n- first pass\n- second pass' }
+				: ticket,
 		)
 		await mountApp(tickets('prototype-the-rail'), { tickets: createFixtureTickets(written) })
 
@@ -183,6 +185,9 @@ describe('ticket detail', () => {
 			'Overview',
 			'Activity 2',
 			'Children',
+			'Docs',
+			'Plans',
+			'Decisions',
 		])
 	})
 

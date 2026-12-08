@@ -54,10 +54,10 @@ describe('app shell routes', () => {
 		expect(linkTo('/inbox')?.hasAttribute('data-active')).toBe(true)
 	})
 
-	it('names a project section placeholder after the project', async () => {
-		await mountApp('/projects/welligence-web/feedback')
+	it('shows the remaining workspace placeholder', async () => {
+		await mountApp('/recent')
 
-		expect(heading()).toBe('Welligence Web · Feedback')
+		expect(heading()).toBe('Recent')
 	})
 
 	it('shows a not found page inside the shell for an unknown URL', async () => {
@@ -294,7 +294,9 @@ describe('workspace', () => {
 			.fn<WorkspacePort['status']>()
 			.mockResolvedValueOnce(err(WorkspaceError.Unavailable))
 			.mockResolvedValue(ok(DEMO_WORKSPACE))
-		await mountApp('/', { workspace: { status, open: async () => ok(DEMO_WORKSPACE), create: async () => ok(DEMO_WORKSPACE) } })
+		await mountApp('/', {
+			workspace: { status, open: async () => ok(DEMO_WORKSPACE), create: async () => ok(DEMO_WORKSPACE) },
+		})
 
 		expect(text(alert())).toContain('Could not load the workspace.')
 

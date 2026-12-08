@@ -1,9 +1,11 @@
+import type { Decision } from '@thom/desktop-core/domain/decision'
+import type { Plan } from '@thom/desktop-core/domain/plan'
 import { isTerminal, type Ticket } from '@thom/desktop-core/domain/ticket'
 import type { TicketsError } from '@thom/desktop-core/ports/tickets'
 import { ChevronDown, ChevronRight, ChevronUp, Focus, MapPin, PanelRight } from 'lucide-static'
 import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
-import { projectPath, ticketPath } from '_/app/route-paths'
+import { decisionPath, docPath, planPath, projectPath, ticketPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
 import { Markdown } from '_/components/markdown/markdown'
 import { StatusGlyph } from '_/components/records/status'
@@ -20,7 +22,7 @@ import { useFocusParam } from './focus-param'
 import { MoreActions, PriorityMenu, StatusMenu, TitleEditor } from './ticket-controls'
 import type { TicketChange, TicketDetail } from './ticket-detail.machine'
 
-type RecordTab = 'overview' | 'activity' | 'children'
+type RecordTab = 'overview' | 'activity' | 'children' | 'docs' | 'plans' | 'decisions'
 
 type TicketDetailPaneProps = {
 	readonly project: string
@@ -38,15 +40,27 @@ type TicketDetailPaneProps = {
 	readonly onToggleRail: () => void
 	readonly saving: boolean
 	readonly saveError?: TicketsError
+	readonly plans: readonly Plan[]
+	readonly decisions: readonly Decision[]
 	readonly onChange: (change: TicketChange) => void
 }
 
-const dueOf = (date: Date) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
+const dueOf = (date: Date) =>
+	new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
 
 const AncestryStrip = (
 	props: Pick<
 		TicketDetailPaneProps,
-		'project' | 'ancestors' | 'children' | 'previous' | 'next' | 'focused' | 'onNavigate' | 'onToggleFocus' | 'onToggleRail' | 'saving'
+		| 'project'
+		| 'ancestors'
+		| 'children'
+		| 'previous'
+		| 'next'
+		| 'focused'
+		| 'onNavigate'
+		| 'onToggleFocus'
+		| 'onToggleRail'
+		| 'saving'
 	> & {
 		readonly archived: boolean
 		readonly onEditTitle: () => void
@@ -166,7 +180,10 @@ const ChildList = (props: { readonly project: string; readonly children: readonl
 			<For each={props.children} fallback={<li class='text-muted text-[13px]'>{content.noChildren.value}</li>}>
 				{child => (
 					<li class='border-line border-b'>
-						<a href={ticketPath(props.project, child.slug, focus())} class='hover:bg-dim/50 flex h-[34px] items-center gap-2 px-1'>
+						<a
+							href={ticketPath(props.project, child.slug, focus())}
+							class='hover:bg-dim/50 flex h-[34px] items-center gap-2 px-1'
+						>
 							<StatusGlyph status={child.status} />
 							<span class={`truncate text-[13px] ${isTerminal(child.status) ? 'text-muted' : 'text-fg'}`}>
 								{child.title}
@@ -188,11 +205,14 @@ const TicketBody = (props: {
 	readonly saving: boolean
 	readonly saveError?: TicketsError
 	readonly editingTitle: boolean
+	readonly plans: readonly Plan[]
+	readonly decisions: readonly Decision[]
 	readonly onEditTitle: (editing: boolean) => void
 	readonly onChange: (change: TicketChange) => void
 }) => {
 	const content = useIntlayer('tickets')
 	const slug = createMemo(() => props.ticket.slug)
+	const docs = () => props.entries.filter(entry => entry.kind === 'doc')
 	const [tab, setTab] = createSignal((): RecordTab => {
 		slug()
 		return 'overview'
@@ -232,6 +252,18 @@ const TicketBody = (props: {
 						{content.children.value}
 						<Show when={props.children.length > 0}> {props.children.length}</Show>
 					</Segmented.Trigger>
+					<Segmented.Trigger value='docs'>
+						{content.docs.value}
+						<Show when={docs().length > 0}> {docs().length}</Show>
+					</Segmented.Trigger>
+					<Segmented.Trigger value='plans'>
+						{content.plans.value}
+						<Show when={props.plans.length > 0}> {props.plans.length}</Show>
+					</Segmented.Trigger>
+					<Segmented.Trigger value='decisions'>
+						{content.decisions.value}
+						<Show when={props.decisions.length > 0}> {props.decisions.length}</Show>
+					</Segmented.Trigger>
 				</Segmented.List>
 			</Segmented.Root>
 			<Switch>
@@ -252,6 +284,57 @@ const TicketBody = (props: {
 				</Match>
 				<Match when={tab() === 'children'}>
 					<ChildList project={props.project} children={props.children} />
+				</Match>
+				<Match when={tab() === 'docs'}>
+					<ul>
+						<For each={docs()} fallback={<li class='text-muted text-[13px]'>{content.noDocs.value}</li>}>
+							{doc => (
+								<li class='border-line border-b'>
+									<a
+										href={docPath(props.project, doc.slug)}
+										class='hover:bg-dim/50 flex h-[34px] items-center gap-2 px-1'
+									>
+										<span class='text-fg truncate text-[13px]'>{doc.title}</span>
+										<span class='text-faint ms-auto font-mono text-[11px]'>{doc.slug}</span>
+									</a>
+								</li>
+							)}
+						</For>
+					</ul>
+				</Match>
+				<Match when={tab() === 'plans'}>
+					<ul>
+						<For each={props.plans} fallback={<li class='text-muted text-[13px]'>{content.noPlans.value}</li>}>
+							{plan => (
+								<li class='border-line border-b'>
+									<a
+										href={planPath(props.project, plan.slug)}
+										class='hover:bg-dim/50 flex h-[34px] items-center gap-2 px-1'
+									>
+										<span class='text-fg truncate text-[13px]'>{plan.title}</span>
+										<span class='text-muted ms-auto font-mono text-[11px]'>{plan.status}</span>
+									</a>
+								</li>
+							)}
+						</For>
+					</ul>
+				</Match>
+				<Match when={tab() === 'decisions'}>
+					<ul>
+						<For each={props.decisions} fallback={<li class='text-muted text-[13px]'>{content.noDecisions.value}</li>}>
+							{decision => (
+								<li class='border-line border-b'>
+									<a
+										href={decisionPath(props.project, decision.number)}
+										class='hover:bg-dim/50 flex h-[34px] items-center gap-2 px-1'
+									>
+										<span class='text-muted shrink-0 font-mono text-[11px]'>{decision.reference}</span>
+										<span class='text-fg truncate text-[13px]'>{decision.title}</span>
+									</a>
+								</li>
+							)}
+						</For>
+					</ul>
 				</Match>
 			</Switch>
 		</div>
@@ -309,6 +392,8 @@ const TicketDetailPane = (props: TicketDetailPaneProps) => {
 									now={props.now}
 									saving={props.saving}
 									saveError={props.saveError}
+									plans={props.plans}
+									decisions={props.decisions}
 									editingTitle={editingTitle()}
 									onEditTitle={setEditingTitle}
 									onChange={props.onChange}

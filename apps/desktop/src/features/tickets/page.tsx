@@ -10,7 +10,7 @@ import { useContainer } from '_/app/container'
 import { projectPath, ticketPath } from '_/app/route-paths'
 import { ContextRail } from './context-rail'
 import { NoSelection, TicketDetailPane } from './ticket-detail'
-import { type DetailInput, type SaveInput, ticketDetailMachine } from './ticket-detail.machine'
+import { type DetailInput, type SaveInput, type TicketDetail, ticketDetailMachine } from './ticket-detail.machine'
 import { useFocusParam } from './focus-param'
 import { focusContains, type LoadInput, shownRows, ticketsMachine } from './tickets.machine'
 import { NewTicketDialog } from './new-ticket-dialog'
@@ -39,19 +39,26 @@ const SelectedTicket = (props: {
 	readonly onFocus: (slug: string | undefined) => void
 	readonly onSaved: (ticket: Ticket) => void
 }) => {
-	const { clock, entries, tickets } = useContainer()
+	const { clock, decisions, entries, plans: plansPort, tickets } = useContainer()
 	const [railOpen, setRailOpen] = createSignal(false)
 	const [snapshot, send] = useActor(
 		ticketDetailMachine.provide({
 			actors: {
 				load: fromPromise(async ({ input }: { input: DetailInput }) => {
-					const [ticket, records] = await Promise.all([
+					const [ticket, records, planList, decisionList] = await Promise.all([
 						tickets.get(input.project, input.ticket),
 						entries.forTicket(input.project, input.ticket),
+						plansPort.list(input.project),
+						decisions.list(input.project, {}),
 					])
 					if (!ticket.success) return ticket
-					if (!records.success) return err(TicketsError.Unavailable)
-					return ok({ ticket: ticket.data, entries: records.data })
+					if (!records.success || !planList.success || !decisionList.success) return err(TicketsError.Unavailable)
+					return ok<TicketDetail>({
+						ticket: ticket.data,
+						entries: records.data,
+						plans: planList.data.filter(plan => plan.ticketId === ticket.data.id),
+						decisions: decisionList.data.filter(decision => decision.ticketId === ticket.data.id),
+					})
 				}),
 				save: fromPromise(({ input }: { input: SaveInput }) =>
 					input.change.kind === 'status'
@@ -118,6 +125,8 @@ const SelectedTicket = (props: {
 				onToggleRail={() => setRailOpen(open => !open)}
 				saving={snapshot().matches('saving')}
 				saveError={snapshot().context.saveError}
+				plans={snapshot().context.data?.plans ?? []}
+				decisions={snapshot().context.data?.decisions ?? []}
 				onChange={change => send({ type: 'CHANGE', change })}
 			/>
 			<Show when={state() === 'ready' ? ticket() : undefined}>
@@ -278,7 +287,8 @@ const TicketsPage = () => {
 						onFocus={focus}
 						onSaved={saved => {
 							send({ type: 'UPDATE', ticket: saved })
-							if (saved.archived && !snapshot().context.includeArchived) navigate(projectPath(params.project, 'tickets'))
+							if (saved.archived && !snapshot().context.includeArchived)
+								navigate(projectPath(params.project, 'tickets'))
 						}}
 					/>
 				)}

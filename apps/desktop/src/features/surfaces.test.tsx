@@ -180,6 +180,22 @@ describe('Decisions', () => {
 	})
 })
 
+describe('Feedback', () => {
+	it('groups open feedback by page and filters by status', async () => {
+		await mountApp('/projects/folio/feedback')
+
+		expect(heading()).toBe('Feedback')
+		expect(body()).toContain('The expansion state resets when I come back')
+		expect(body()).toContain('/projects/folio/tickets')
+		expect(body()).toContain('Thread')
+
+		await click(named('Resolved'))
+
+		expect(body()).toContain('The activity empty state says')
+		expect(body()).not.toContain('The expansion state resets')
+	})
+})
+
 describe('Knowledge', () => {
 	it('lists the notes', async () => {
 		await mountApp('/knowledge')
