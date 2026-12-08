@@ -37,6 +37,7 @@ pub struct WorkspaceState {
 #[derive(Default)]
 pub struct AppState {
     pub workspace: Mutex<Option<WorkspaceState>>,
+    pub index: Mutex<Option<crate::search_index::SearchIndex>>,
 }
 
 pub fn build(root: PathBuf) -> Folio {

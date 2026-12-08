@@ -21,7 +21,8 @@ Solid UI  ──invoke──►  Tauri commands  ──►  folio-application
   `packages/desktop-adapter-fixtures`. Inbox, checks and the account always
   come from fixtures until the backend serves them.
 - `src-tauri/src/lib.rs` contains thin command handlers.
-- `src-tauri/src/state.rs` is the composition root. It wires the Markdown
+- `src-tauri/src/search_index.rs` is the in-process search index behind the
+  palette; `src-tauri/src/state.rs` is the composition root. It wires the Markdown
   adapter into the application ports and holds the open workspace.
 - `src-tauri/src/dto.rs` maps domain records to UI responses.
 - The domain and application crates are unchanged by the desktop app.
@@ -68,7 +69,7 @@ pnpm --filter @thom/desktop tauri:build
 | `list_ticket_events` | The append-only history of one ticket |
 | `list_decisions` / `show_decision` / `set_decision_status` | ADRs of a project |
 | `list_knowledge` / `show_knowledge` / `create_knowledge` | Workspace knowledge notes |
-| `search` | Search hits across tickets, entries, plans, decisions and knowledge |
+| `search` | Indexed hits across tickets, entries, plans, decisions, interviews, feedback and knowledge |
 | `list_feedback` / `show_feedback` | Captured feedback items |
 | `sync_status` / `sync_init` / `sync_pull` / `sync_commit` / `sync_push` | Git status and operations |
 

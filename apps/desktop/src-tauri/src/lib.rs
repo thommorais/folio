@@ -2,6 +2,7 @@ mod dto;
 mod edits;
 mod interviews;
 mod reads;
+mod search_index;
 mod state;
 
 use dto::{
@@ -10,6 +11,7 @@ use dto::{
 };
 use folio_application::ports::SyncPort;
 use folio_domain::TicketFilter;
+use search_index::SearchIndex;
 use state::{AppState, WorkspaceState};
 use tauri::State;
 
@@ -29,6 +31,7 @@ fn open_workspace(path: String, state: State<'_, AppState>) -> Result<WorkspaceD
     let workspace = state::open(&path).map_err(|error| error.to_string())?;
     let dto = workspace_dto(&workspace).map_err(|error| error.to_string())?;
     *state.workspace.lock().map_err(|error| error.to_string())? = Some(workspace);
+    *state.index.lock().map_err(|error| error.to_string())? = None;
     Ok(dto)
 }
 
@@ -41,6 +44,7 @@ fn create_workspace(
     let workspace = state::create(&path, &name).map_err(|error| error.to_string())?;
     let dto = workspace_dto(&workspace).map_err(|error| error.to_string())?;
     *state.workspace.lock().map_err(|error| error.to_string())? = Some(workspace);
+    *state.index.lock().map_err(|error| error.to_string())? = None;
     Ok(dto)
 }
 
@@ -475,7 +479,20 @@ fn search(
     state: State<'_, AppState>,
 ) -> Result<Vec<SearchHitDto>, String> {
     let hits = with_workspace(&state, |workspace| {
-        reads::search(&workspace.folio, &text, project.as_deref(), kind.as_deref())
+        let mut cached = state
+            .index
+            .lock()
+            .map_err(|error| folio_domain::DomainError::Storage(error.to_string()))?;
+        let stale = cached
+            .as_ref()
+            .is_none_or(|index| index.is_stale(&workspace.root));
+        if stale {
+            *cached = Some(SearchIndex::build(&workspace.folio, &workspace.root)?);
+        }
+        match cached.as_ref() {
+            Some(index) => index.query(&text, project.as_deref(), kind.as_deref(), 50),
+            None => reads::search(&workspace.folio, &text, project.as_deref(), kind.as_deref()),
+        }
     })?;
     Ok(hits.iter().map(SearchHitDto::from).collect())
 }

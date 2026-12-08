@@ -38,8 +38,9 @@ The Tauri command surface behind these screens is listed in
 
 - No verify runs, members, share links or interviews in the desktop command
   surface.
-- Search is an in-memory scan, not FTS5; it is fine for local workspaces and
-  needs an index before it becomes a palette path for large ones.
+- The desktop search builds an in-process inverted index (title and body
+  tokens, prefix matching, weighted ranking, snippets). It rebuilds when the
+  workspace files change on disk; the CLI's `folio search` still scans.
 - Ticket status history exists as `TicketEvent`s and is exposed as
   `list_ticket_events`, but no screen renders the event timeline yet.
 - `My work` only sees tickets whose assignee is set; the current ticket create
