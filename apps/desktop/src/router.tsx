@@ -1,13 +1,22 @@
 import { createRouter, defineRoutes, useParams } from '@solidjs/router'
 import { useIntlayer } from 'solid-intlayer'
-import { PROJECT_SECTIONS, type ProjectSection, WORKSPACE_SECTIONS, type WorkspaceSection } from './app/route-paths'
+import type { ProjectSection, WorkspaceSection } from './app/route-paths'
 import { AppShell } from './components/shell/app-shell'
 import { NotFoundPage, PagePlaceholder } from './components/shell/placeholder-page'
 import { useShell } from './components/shell/shell-context'
+import { ActivityPage } from './features/activity/page'
+import { DecisionsPage } from './features/decisions/page'
+import { DocsPage } from './features/docs/page'
 import { HomePage } from './features/home/page'
+import { JournalPage } from './features/journal/page'
+import { KnowledgePage } from './features/knowledge/page'
+import { PlansPage } from './features/plans/page'
+import { OverviewPage } from './features/project/page'
 import { TicketsPage } from './features/tickets/page'
 
 type RouterOptions = Omit<Parameters<typeof createRouter>[0], 'routes'>
+
+const ROUTE_PLACEHOLDERS: readonly WorkspaceSection[] = ['inbox', 'my-work', 'recent', 'checks']
 
 const WorkspacePlaceholder = (props: { readonly section: WorkspaceSection }) => {
 	const content = useIntlayer('navigation')
@@ -29,16 +38,19 @@ const routes = defineRoutes([
 		component: AppShell,
 		children: [
 			{ path: '/', component: HomePage },
-			...WORKSPACE_SECTIONS.map(section => ({
+			...ROUTE_PLACEHOLDERS.map(section => ({
 				path: `/${section}`,
 				component: () => <WorkspacePlaceholder section={section} />,
 			})),
+			{ path: '/knowledge/:note?', component: KnowledgePage },
 			{ path: '/projects/:project/tickets/:ticket?', component: TicketsPage },
-			{ path: '/projects/:project', component: () => <ProjectPlaceholder section='overview' /> },
-			...PROJECT_SECTIONS.filter(section => section !== 'overview' && section !== 'tickets').map(section => ({
-				path: `/projects/:project/${section}`,
-				component: () => <ProjectPlaceholder section={section} />,
-			})),
+			{ path: '/projects/:project/plans/:plan?', component: PlansPage },
+			{ path: '/projects/:project/docs/:entry?', component: DocsPage },
+			{ path: '/projects/:project/activity', component: ActivityPage },
+			{ path: '/projects/:project/journal/:entry?', component: JournalPage },
+			{ path: '/projects/:project/decisions/:number?', component: DecisionsPage },
+			{ path: '/projects/:project/feedback', component: () => <ProjectPlaceholder section='feedback' /> },
+			{ path: '/projects/:project', component: OverviewPage },
 			{ path: '*404', component: NotFoundPage },
 		],
 	},

@@ -55,9 +55,9 @@ describe('app shell routes', () => {
 	})
 
 	it('names a project section placeholder after the project', async () => {
-		await mountApp('/projects/welligence-web/plans')
+		await mountApp('/projects/welligence-web/feedback')
 
-		expect(heading()).toBe('Welligence Web · Plans')
+		expect(heading()).toBe('Welligence Web · Feedback')
 	})
 
 	it('shows a not found page inside the shell for an unknown URL', async () => {

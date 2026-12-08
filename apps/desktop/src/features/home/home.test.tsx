@@ -62,14 +62,14 @@ describe('Home', () => {
 		await click(linkTo('/projects/welligence-web', section('Projects')))
 
 		expect(history.get()).toBe('/projects/welligence-web')
-		expect(heading()).toBe('Welligence Web · Overview')
+		expect(heading()).toBe('Welligence Web')
 	})
 
 	it('lists recent records newest first with their project and ticket', async () => {
 		await mountApp('/')
 
 		const recent = rows('Recent across projects')
-		expect(recent).toHaveLength(4)
+		expect(recent).toHaveLength(5)
 		expect(recent[0]).toContain('Real maps in this workspace top out around 12 children')
 		expect(recent[0]).toContain('folio › How dense does the graph get')
 		expect(recent[3]).toContain('Search repository landed, benchmarks pending')
@@ -96,6 +96,6 @@ describe('Home', () => {
 		await click(named('Retry'))
 
 		expect(alert()).toBeNull()
-		expect(rows('Recent across projects')).toHaveLength(4)
+		expect(rows('Recent across projects')).toHaveLength(5)
 	})
 })

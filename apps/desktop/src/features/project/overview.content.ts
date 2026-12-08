@@ -1,0 +1,40 @@
+import { type Dictionary, insert, t } from 'intlayer'
+
+const overviewContent = {
+	key: 'overview',
+	content: {
+		inFlight: t({ en: 'In flight' }),
+		blocked: t({ en: 'Blocked' }),
+		waiting: t({ en: 'Waiting on you' }),
+		lastAgent: t({ en: 'Last agent activity' }),
+		noInFlight: t({ en: 'Nothing in flight.' }),
+		noBlocked: t({ en: 'Nothing blocked.' }),
+		noWaiting: t({ en: 'Nothing waits on you.' }),
+		noAgent: t({ en: 'No logs yet.' }),
+		sinceLastVisit: t({ en: 'Since your last visit' }),
+		recentActivity: t({ en: 'Recent activity' }),
+		readMarker: t({ en: 'read marker is local to this device' }),
+		markSeen: t({ en: 'Mark all seen' }),
+		noDigest: t({ en: 'No records yet.' }),
+		inFlightHint: t({ en: 'in progress, with the status note and last log age' }),
+		waitingHint: t({ en: 'decision tickets that close only with an answer' }),
+		recordAnswer: t({ en: 'Record the answer' }),
+		recentDocs: t({ en: 'Recent docs' }),
+		noDocs: t({ en: 'No docs yet.' }),
+		progress: t({ en: 'Progress' }),
+		noPlans: t({ en: 'No plans yet.' }),
+		noStatusNote: t({ en: 'no status note' }),
+		logAge: t({ en: insert('log {{age}}') }),
+		never: t({ en: 'never' }),
+		updated: t({ en: insert('updated {{age}}') }),
+		loadFailed: t({ en: 'Could not load this project.' }),
+		projectMissing: t({ en: 'This project does not exist in the workspace.' }),
+		backHome: t({ en: 'Back to Home' }),
+		proposed: t({ en: 'proposed' }),
+		today: t({ en: 'Today' }),
+		yesterday: t({ en: 'Yesterday' }),
+		markerHint: t({ en: 'New records since the marker are dotted.' }),
+	},
+} satisfies Dictionary
+
+export default overviewContent

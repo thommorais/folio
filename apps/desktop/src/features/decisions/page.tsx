@@ -1,0 +1,282 @@
+import { formatAge } from '@thom/desktop-core/domain/age'
+import type { Decision, DecisionStatus } from '@thom/desktop-core/domain/decision'
+import { useParams } from '@solidjs/router'
+import { Scale } from 'lucide-static'
+import { createMemo, createSignal, For, Show } from 'solid-js'
+import { useIntlayer } from 'solid-intlayer'
+import { decisionPath, projectPath } from '_/app/route-paths'
+import { Icon } from '_/components/icon'
+import { Markdown } from '_/components/markdown/markdown'
+import { LoadError } from '_/components/states/load-error'
+import { RowSkeleton } from '_/components/states/row-skeleton'
+import { Gone } from '_/components/states/gone'
+import { useProjectData } from '_/features/project/use-project'
+
+type Tab = 'proposed' | 'accepted' | 'retired' | 'rejected'
+
+const WASH: Record<DecisionStatus, string> = {
+	proposed: 'bg-dim text-fg',
+	accepted: 'bg-wash-done text-text-done',
+	rejected: 'bg-wash-blocked text-text-blocked',
+	deprecated: 'bg-wash-cancelled text-muted',
+	superseded: 'bg-wash-cancelled text-muted',
+}
+
+const DecisionBadge = (props: { readonly status: DecisionStatus }) => {
+	const content = useIntlayer('decisions')
+
+	return (
+		<span class={`inline-flex items-center px-1.5 py-[2px] font-mono text-[11px]/4 ${WASH[props.status]}`}>
+			{content.statuses[props.status].value}
+		</span>
+	)
+}
+
+const inTab = (decision: Decision, tab: Tab): boolean =>
+	tab === 'retired'
+		? decision.status === 'deprecated' || decision.status === 'superseded'
+		: decision.status === tab
+
+const DecisionDetail = (props: { readonly decision: Decision; readonly now: Date }) => {
+	const content = useIntlayer('decisions')
+	const decision = () => props.decision
+
+	return (
+		<section class='min-w-0 flex-1 overflow-y-auto'>
+			<div class='mx-auto flex w-full max-w-180 flex-col gap-5 px-8 py-6'>
+				<div class='flex flex-col gap-2'>
+					<div class='flex flex-wrap items-center gap-2'>
+						<span class='text-muted font-mono text-[13px]'>{decision().reference}</span>
+						<h2 class='text-fg min-w-0 text-[20px]/7 font-medium'>{decision().title}</h2>
+						<DecisionBadge status={decision().status} />
+					</div>
+					<div class='text-muted flex flex-wrap items-center gap-2 font-mono text-[11px]'>
+						<span>{content.meta({ version: String(decision().version) }).value}</span>
+						<span>·</span>
+						<time datetime={decision().updatedAt.toISOString()}>
+							{content.updated({ age: formatAge(decision().updatedAt, props.now) }).value}
+						</time>
+						<Show when={decision().createdBy}>
+							{author => (
+								<>
+									<span>·</span>
+									<span>{author()}</span>
+								</>
+							)}
+						</Show>
+					</div>
+				</div>
+
+				<section>
+					<h3 class='text-fg pb-1 text-[13px] font-medium'>{content.context.value}</h3>
+					<Show when={decision().context} fallback={<p class='text-muted text-[13px]'>{content.emptySection.value}</p>}>
+						{context => <Markdown source={context()} class='text-[15px]/[1.6]' />}
+					</Show>
+				</section>
+
+				<Show when={decision().drivers.length > 0}>
+					<section>
+						<h3 class='text-fg pb-1 text-[13px] font-medium'>{content.drivers.value}</h3>
+						<ul class='flex list-disc flex-col gap-1 pl-5 text-[13px]'>
+							<For each={decision().drivers}>{driver => <li>{driver}</li>}</For>
+						</ul>
+					</section>
+				</Show>
+
+				<Show when={decision().options.length > 0}>
+					<section>
+						<h3 class='text-fg pb-2 text-[13px] font-medium'>{content.options.value}</h3>
+						<div class='grid grid-cols-1 gap-2 xl:grid-cols-2'>
+							<For each={decision().options}>
+								{option => (
+									<div
+										class={`flex flex-col gap-1 border p-3 ${option.key === decision().chosen ? 'border-fg border-2' : 'border-line'}`}
+									>
+										<div class='flex items-center gap-2'>
+											<span class='text-muted font-mono text-[11px] uppercase'>{option.key}</span>
+											<span class='text-fg text-[13px]'>{option.text}</span>
+											<Show when={option.key === decision().chosen}>
+												<span class='text-faint ms-auto font-mono text-[10px]'>{content.chosen.value}</span>
+											</Show>
+										</div>
+										<For each={option.pros}>
+											{pro => <span class='text-muted font-mono text-[11px]'>+ {pro}</span>}
+										</For>
+										<For each={option.cons}>
+											{con => <span class='text-muted font-mono text-[11px]'>− {con}</span>}
+										</For>
+									</div>
+								)}
+							</For>
+						</div>
+					</section>
+				</Show>
+
+				<section>
+					<h3 class='text-fg pb-1 text-[13px] font-medium'>{content.outcomeAndWhy.value}</h3>
+					<Show
+						when={decision().outcome || decision().why}
+						fallback={<p class='text-muted text-[13px]'>{content.emptySection.value}</p>}
+					>
+						<Markdown source={[decision().outcome, decision().why].filter(Boolean).join('\n\n')} class='text-[15px]/[1.6]' />
+					</Show>
+				</section>
+
+				<Show when={decision().positive.length > 0 || decision().negative.length > 0}>
+					<section>
+						<h3 class='text-fg pb-1 text-[13px] font-medium'>{content.consequences.value}</h3>
+						<div class='grid grid-cols-2 gap-4'>
+							<div>
+								<h4 class='text-muted pb-1 text-[11px]'>{content.positive.value}</h4>
+								<ul class='flex list-disc flex-col gap-1 pl-4 text-[13px]'>
+									<For each={decision().positive}>{item => <li>{item}</li>}</For>
+								</ul>
+							</div>
+							<div>
+								<h4 class='text-muted pb-1 text-[11px]'>{content.negative.value}</h4>
+								<ul class='flex list-disc flex-col gap-1 pl-4 text-[13px]'>
+									<For each={decision().negative}>{item => <li>{item}</li>}</For>
+								</ul>
+							</div>
+						</div>
+					</section>
+				</Show>
+
+				<section>
+					<h3 class='text-fg pb-1 text-[13px] font-medium'>{content.versions.value}</h3>
+					<p class='text-muted font-mono text-[11px]'>
+						{content
+							.version({
+								version: String(decision().version),
+								author: decision().createdBy || 'local',
+								date: decision().createdAt.toISOString().slice(0, 10),
+							})
+							.value}
+					</p>
+				</section>
+			</div>
+		</section>
+	)
+}
+
+const DecisionsPage = () => {
+	const content = useIntlayer('decisions')
+	const params = useParams<{ readonly project: string; readonly number?: string }>()
+	const { snapshot, send } = useProjectData(() => params.project)
+	const [tab, setTab] = createSignal<Tab>('proposed')
+	const now = () => new Date()
+	const decisions = () => snapshot().context.data?.decisions ?? []
+	const loading = () => snapshot().matches('loading') || snapshot().matches('idle')
+	const selected = () => {
+		if (!params.number) return undefined
+		return decisions().find(decision => decision.number === Number(params.number))
+	}
+	const tabs = createMemo(() =>
+		([
+			{ key: 'proposed', label: content.proposed.value, count: decisions().filter(decision => decision.status === 'proposed').length },
+			{ key: 'accepted', label: content.accepted.value, count: decisions().filter(decision => decision.status === 'accepted').length },
+			{
+				key: 'retired',
+				label: content.retired.value,
+				count: decisions().filter(decision => decision.status === 'deprecated' || decision.status === 'superseded').length,
+			},
+			{ key: 'rejected', label: content.rejected.value, count: decisions().filter(decision => decision.status === 'rejected').length },
+		] satisfies readonly { readonly key: Tab; readonly label: string; readonly count: number }[]),
+	)
+	const visible = createMemo(() => decisions().filter(decision => inTab(decision, tab())))
+
+	return (
+		<div class='flex h-full'>
+			<section class='border-line flex h-full w-130 shrink-0 flex-col border-r'>
+				<header data-tauri-drag-region class='border-line flex h-12 shrink-0 items-center border-b pr-3 pl-[calc(var(--shell-inset,0px)+1rem)]'>
+					<h1 class='text-fg text-[15px] font-medium'>{content.title.value}</h1>
+				</header>
+				<div class='bg-dim flex h-8 shrink-0 items-stretch gap-px px-1'>
+					<For each={tabs()}>
+						{entry => (
+							<button
+								type='button'
+								aria-pressed={tab() === entry.key ? 'true' : 'false'}
+								class='text-muted aria-pressed:bg-canvas aria-pressed:text-fg flex flex-1 items-center justify-center gap-1 text-[13px]'
+								onClick={() => setTab(entry.key)}
+							>
+								{entry.label}
+								<span class='font-mono text-[11px]'>{String(entry.count)}</span>
+							</button>
+						)}
+					</For>
+				</div>
+				<div class='min-h-0 flex-1 overflow-y-auto'>
+					<Show when={!loading()} fallback={<RowSkeleton class='p-3' />}>
+						<Show when={snapshot().matches('failed')}>
+							<LoadError class='m-3' message={content.loadFailed.value} onRetry={() => send({ type: 'RETRY' })} />
+						</Show>
+						<ul>
+							<For
+								each={visible()}
+								fallback={
+									<li class='flex flex-col items-center gap-2 px-8 py-10 text-center'>
+										<span class='border-line flex size-8 items-center justify-center border'>
+											<Icon svg={Scale} class='text-muted size-4' />
+										</span>
+										<span class='text-fg text-[15px] font-medium'>{content.emptyTitle.value}</span>
+										<p class='text-muted max-w-64 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
+										<code class='bg-dim text-muted mt-1 px-2 py-1 font-mono text-[12px]'>{content.emptyHint.value}</code>
+									</li>
+								}
+							>
+								{decision => (
+									<li class={`border-line border-b ${selected()?.id === decision.id ? 'bg-dim' : ''}`}>
+										<a href={decisionPath(params.project, decision.number)} class='flex flex-col gap-1 px-3 py-2.5'>
+											<span class='flex items-center gap-2'>
+												<span class='text-muted shrink-0 font-mono text-[11px]'>{decision.reference}</span>
+												<span class='text-fg min-w-0 flex-1 truncate text-[13px] font-medium'>{decision.title}</span>
+												<DecisionBadge status={decision.status} />
+											</span>
+											<span class='text-faint font-mono text-[11px]'>
+												{content.updated({ age: formatAge(decision.updatedAt, now()) }).value}
+											</span>
+										</a>
+									</li>
+								)}
+							</For>
+						</ul>
+					</Show>
+				</div>
+			</section>
+			<Show when={!snapshot().matches('failed')}>
+				<Show when={!loading()} fallback={<RowSkeleton class='m-6 flex-1' rows={6} />}>
+					<Show
+						when={selected()}
+						fallback={
+							<Show
+								when={params.number}
+								fallback={
+									<div class='flex min-w-0 flex-1 flex-col items-center justify-center gap-2 px-8 text-center'>
+										<Icon svg={Scale} class='text-muted mb-1 size-5' />
+										<p class='text-fg text-[15px] font-medium'>{content.emptyTitle.value}</p>
+										<p class='text-muted max-w-72 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
+										<a href={projectPath(params.project, 'activity')} class='text-muted mt-1 font-mono text-[11px] hover:underline'>
+											{content.emptyHint.value}
+										</a>
+									</div>
+								}
+							>
+								<Gone
+									title={content.goneTitle.value}
+									detail={content.goneDetail.value}
+									backLabel={content.backToDecisions.value}
+									backHref={decisionPath(params.project)}
+								/>
+							</Show>
+						}
+					>
+						{decision => <DecisionDetail decision={decision()} now={now()} />}
+					</Show>
+				</Show>
+			</Show>
+		</div>
+	)
+}
+
+export { DecisionsPage }

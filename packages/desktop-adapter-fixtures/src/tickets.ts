@@ -13,13 +13,21 @@ type TicketSeed = {
 	readonly hoursAgo: number
 	readonly project?: string
 	readonly wayfinder?: Wayfinder
+	readonly plan?: string
 	readonly tags?: readonly string[]
 	readonly body?: string
 	readonly archived?: boolean
 }
 
 const SEEDS: readonly TicketSeed[] = [
-	{ slug: 'make-the-work-legible', title: 'Make the work legible', status: 'in_progress', priority: 'high', hoursAgo: 3 },
+	{
+		slug: 'make-the-work-legible',
+		title: 'Make the work legible',
+		status: 'in_progress',
+		priority: 'high',
+		hoursAgo: 3,
+		plan: 'make-the-work-legible',
+	},
 	{
 		slug: 'plan-the-graph-view',
 		title: 'Plan the graph view',
@@ -27,6 +35,7 @@ const SEEDS: readonly TicketSeed[] = [
 		priority: 'high',
 		parent: 'make-the-work-legible',
 		hoursAgo: 3,
+		plan: 'make-the-work-legible',
 	},
 	{
 		slug: 'decide-what-the-view-shows',
@@ -127,7 +136,14 @@ const SEEDS: readonly TicketSeed[] = [
 		parent: 'make-the-work-legible',
 		hoursAgo: 20,
 	},
-	{ slug: 'search-ranking-ignores-recency', title: 'Search ranking ignores recency', status: 'in_progress', priority: 'high', hoursAgo: 8 },
+	{
+		slug: 'search-ranking-ignores-recency',
+		title: 'Search ranking ignores recency',
+		status: 'in_progress',
+		priority: 'high',
+		hoursAgo: 8,
+		plan: 'search-repository',
+	},
 	{
 		slug: 'ticket-with-a-handoff-note',
 		title: 'Ticket with a handoff note',
@@ -148,6 +164,7 @@ const toTicket = (seed: TicketSeed): Ticket => ({
 	priority: seed.priority,
 	...(seed.parent ? { parentId: seed.parent } : {}),
 	...(seed.wayfinder ? { wayfinder: seed.wayfinder } : {}),
+	...(seed.plan ? { planId: seed.plan } : {}),
 	dependsOn: [],
 	relatedTo: [],
 	tags: seed.tags ?? [],
