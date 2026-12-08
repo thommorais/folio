@@ -1,5 +1,5 @@
 import type { Ticket, TicketStatus } from '@thom/desktop-core/domain/ticket'
-import { createSignal, For, Show } from 'solid-js'
+import { createEffect, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { Plus } from 'lucide-static'
 import { ticketPath } from '_/app/route-paths'
@@ -77,6 +77,36 @@ const BoardView = (props: BoardViewProps) => {
 	const content = useIntlayer('tickets')
 	const records = useIntlayer('records')
 	const [over, setOver] = createSignal<TicketStatus>()
+	const storageKey = (project: string) => `folio.board.columns.${project}`
+	const readHidden = (project: string): ReadonlySet<TicketStatus> => {
+		try {
+			const stored = JSON.parse(window.localStorage.getItem(storageKey(project)) ?? '[]') as unknown
+			return new Set(
+				Array.isArray(stored)
+					? stored.filter((value): value is (typeof COLUMNS)[number] =>
+							COLUMNS.includes(value as (typeof COLUMNS)[number]),
+						)
+					: [],
+			)
+		} catch {
+			return new Set()
+		}
+	}
+	const [hidden, setHidden] = createSignal<ReadonlySet<TicketStatus>>(new Set())
+	const [columnsOpen, setColumnsOpen] = createSignal(false)
+	createEffect(
+		() => props.project,
+		project => {
+			setHidden(readHidden(project))
+		},
+	)
+	const toggleColumn = (status: TicketStatus) => {
+		const next = new Set(hidden())
+		if (next.has(status)) next.delete(status)
+		else next.add(status)
+		setHidden(next)
+		window.localStorage.setItem(storageKey(props.project), JSON.stringify([...next]))
+	}
 	const byStatus = (status: (typeof COLUMNS)[number]) => props.tickets.filter(ticket => ticket.status === status)
 	const drop = (event: DragEvent, status: TicketStatus) => {
 		event.preventDefault()
@@ -96,6 +126,32 @@ const BoardView = (props: BoardViewProps) => {
 			>
 				<h1 class='text-fg text-[15px] font-medium'>{content.title.value}</h1>
 				<div class='flex items-center gap-2'>
+					<div class='relative'>
+						<button
+							type='button'
+							aria-expanded={columnsOpen() ? 'true' : 'false'}
+							class='border-line text-muted hover:text-fg inline-flex h-7 items-center border px-2 text-[12px]'
+							onClick={() => setColumnsOpen(open => !open)}
+						>
+							{content.columns.value}
+						</button>
+						<Show when={columnsOpen()}>
+							<div
+								role='group'
+								aria-label={content.columnsHint.value}
+								class='border-line bg-canvas absolute right-0 z-20 mt-1 flex w-44 flex-col border p-1 shadow-lg'
+							>
+								<For each={COLUMNS}>
+									{status => (
+										<label class='text-fg hover:bg-dim flex items-center gap-2 px-2 py-1 text-[13px]'>
+											<input type='checkbox' checked={!hidden().has(status)} onChange={() => toggleColumn(status)} />
+											{records.statuses[status].value}
+										</label>
+									)}
+								</For>
+							</div>
+						</Show>
+					</div>
 					<Segmented.Root defaultValue='board'>
 						<Segmented.List aria-label={content.views.value}>
 							<Segmented.Trigger value='list' onClick={() => props.onView('list')}>
@@ -120,7 +176,7 @@ const BoardView = (props: BoardViewProps) => {
 			</Show>
 			<div class='flex min-h-0 flex-1 gap-3 overflow-x-auto p-4'>
 				<Show when={!props.loading} fallback={<RowSkeleton class='w-full' rows={6} />}>
-					<For each={COLUMNS}>
+					<For each={COLUMNS.filter(status => !hidden().has(status))}>
 						{status => (
 							<section
 								class={`flex w-56 shrink-0 flex-col gap-2 border ${over() === status ? 'border-fg border-2' : 'border-transparent'}`}

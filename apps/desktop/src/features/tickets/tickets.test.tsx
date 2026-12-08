@@ -531,6 +531,24 @@ describe('board view', () => {
 		expect(text(done)).toContain('Search ranking ignores recency')
 	})
 
+	it('hides and restores a column', async () => {
+		await mountApp(`${tickets()}?view=board`)
+
+		await click(named('Columns'))
+		const label = [...document.querySelectorAll('[role="group"] label')].find(
+			element => text(element).trim() === 'Pending',
+		)!
+		const checkbox = label.querySelector<HTMLInputElement>('input')!
+
+		checkbox.click()
+		await settle()
+		expect(document.querySelector('section[aria-label="Pending"]')).toBeNull()
+
+		checkbox.click()
+		await settle()
+		expect(document.querySelector('section[aria-label="Pending"]')).not.toBeNull()
+	})
+
 	it('switches back to the list', async () => {
 		const { history } = await mountApp(`${tickets()}?view=board`)
 

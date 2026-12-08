@@ -24,6 +24,8 @@ const ticketsContent = {
 		nothingHere: t({ en: 'Nothing here.' }),
 		mapNode: t({ en: 'Map node' }),
 		moveFailed: t({ en: 'The ticket did not move. Try again.' }),
+		columns: t({ en: 'Columns' }),
+		columnsHint: t({ en: 'Status columns' }),
 		newTicket: t({ en: 'New' }),
 		filter: t({ en: 'Filter' }),
 		archived: t({ en: 'Archived' }),
