@@ -35,6 +35,9 @@ const planPath = (project: string, plan?: string): string =>
 const docPath = (project: string, doc?: string): string =>
 	doc === undefined ? projectPath(project, 'docs') : `${projectPath(project, 'docs')}/${encodeURIComponent(doc)}`
 
+const logPath = (project: string, entry: string): string =>
+	`/projects/${encodeURIComponent(project)}/logs/${encodeURIComponent(entry)}`
+
 const journalEntryPath = (project: string, entry?: string): string =>
 	entry === undefined
 		? projectPath(project, 'journal')
@@ -54,6 +57,8 @@ const searchPath = (query?: string, kind?: string): string => {
 	const search = params.toString()
 	return search === '' ? '/search' : `/search?${search}`
 }
+
+const activityPath = (project: string): string => projectPath(project, 'activity')
 
 const knowledgePath = (note?: string): string =>
 	note === undefined ? workspacePath('knowledge') : `${workspacePath('knowledge')}/${encodeURIComponent(note)}`
@@ -78,6 +83,7 @@ const deepLinkPath = (url: string): string | undefined => {
 }
 
 export {
+	activityPath,
 	deepLinkPath,
 	decisionPath,
 	docPath,
@@ -85,6 +91,7 @@ export {
 	interviewPath,
 	journalEntryPath,
 	knowledgePath,
+	logPath,
 	planPath,
 	PROJECT_SECTIONS,
 	projectPath,

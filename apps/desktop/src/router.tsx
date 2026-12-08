@@ -10,6 +10,7 @@ import { HomePage } from './features/home/page'
 import { InboxPage } from './features/inbox/page'
 import { InterviewPage } from './features/interviews/page'
 import { JournalPage } from './features/journal/page'
+import { LogPage } from './features/logs/page'
 import { KnowledgePage } from './features/knowledge/page'
 import { MyWorkPage } from './features/my-work/page'
 import { RecentPage } from './features/recent/page'
@@ -39,6 +40,7 @@ const routes = defineRoutes([
 			{ path: '/projects/:project/plans/:plan?', component: PlansPage },
 			{ path: '/projects/:project/docs/:entry?', component: DocsPage },
 			{ path: '/projects/:project/activity', component: ActivityPage },
+			{ path: '/projects/:project/logs/:entry', component: LogPage },
 			{ path: '/projects/:project/journal/:entry?', component: JournalPage },
 			{ path: '/projects/:project/interviews/:interview?', component: InterviewPage },
 			{ path: '/projects/:project/decisions/:number?', component: DecisionsPage },

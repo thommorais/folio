@@ -66,6 +66,14 @@ describe('Activity', () => {
 		expect(body()).not.toContain('ADR-0001')
 	})
 
+	it('opens a log permalink', async () => {
+		const { history } = await mountApp('/projects/folio/activity')
+
+		await click(linkTo('/projects/folio/logs/log-real-maps'))
+
+		expect(history.get()).toBe('/projects/folio/logs/log-real-maps')
+	})
+
 	it('opens a doc row', async () => {
 		const { history } = await mountApp('/projects/folio/activity')
 
@@ -148,6 +156,23 @@ describe('Docs', () => {
 
 		expect(body()).toContain('This doc no longer exists')
 		expect(linkTo('/projects/folio/docs')).toBeTruthy()
+	})
+})
+
+describe('Log permalink', () => {
+	it('shows the log, its ticket and the older record', async () => {
+		await mountApp('/projects/folio/logs/log-real-maps')
+
+		expect(body()).toContain('Real maps in this workspace top out')
+		expect(body()).toContain('How dense does the graph get')
+		expect(body()).toContain('Older on this ticket')
+		expect(body()).toContain('Generated maps at 10, 50 and 200 children')
+	})
+
+	it('explains a missing record', async () => {
+		await mountApp('/projects/folio/logs/missing')
+
+		expect(body()).toContain('This record no longer exists')
 	})
 })
 

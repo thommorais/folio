@@ -17,6 +17,7 @@ tracks which designed surfaces are wired, so the next slice starts from facts.
 | Plans | `/projects/:project/plans[/:plan]` | plans, step tickets and a create form |
 | Docs | `/projects/:project/docs[/:doc]` | docs, reader with outline, body editing with a toolbar and `/` blocks |
 | Activity | `/projects/:project/activity` | entries and decisions, kind filters |
+| Log permalink | `/projects/:project/logs/:entry` | log, handoff or resolution with its ticket and neighbours |
 | Journal | `/projects/:project/journal[/:entry]` | journal entries, reader with outline |
 | Decisions | `/projects/:project/decisions[/:number]` | ADRs grouped by status, accept/reject/deprecate, version snapshots |
 | Interviews | `/projects/:project/interviews[/:interview]` | rooms with questions, options, thread, answer, skip and finish |

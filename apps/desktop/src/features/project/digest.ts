@@ -4,7 +4,7 @@ import type { Decision } from '@thom/desktop-core/domain/decision'
 import { type Entry, entryHeadline } from '@thom/desktop-core/domain/entry'
 import type { Plan } from '@thom/desktop-core/domain/plan'
 import type { Ticket } from '@thom/desktop-core/domain/ticket'
-import { decisionPath, docPath, journalEntryPath, planPath, ticketPath } from '_/app/route-paths'
+import { decisionPath, docPath, journalEntryPath, logPath, planPath, ticketPath } from '_/app/route-paths'
 
 type DigestTarget = {
 	readonly label: string
@@ -30,6 +30,9 @@ type DigestDay = {
 const entryHref = (project: string, entry: Entry): string | undefined => {
 	if (entry.kind === 'doc') return docPath(project, entry.slug ?? entry.id)
 	if (entry.kind === 'journal') return journalEntryPath(project, entry.slug ?? entry.id)
+	if (entry.kind === 'log' || entry.kind === 'handoff' || entry.kind === 'resolution') {
+		return logPath(project, entry.id)
+	}
 	return undefined
 }
 
@@ -56,7 +59,7 @@ const digestItems = (
 				: plan
 					? { target: { label: plan.title, href: planPath(project, plan.slug) } }
 					: {}),
-			...(entry.kind === 'doc' || entry.kind === 'journal' ? { href: entryHref(project, entry) } : {}),
+			...(entryHref(project, entry) === undefined ? {} : { href: entryHref(project, entry) }),
 		}
 	})
 

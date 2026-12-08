@@ -39,7 +39,8 @@ Open a folder containing `folio.toml`. The app remembers the last folder.
 
 Screens: Home, Inbox (derived from handoffs and open feedback), My work,
 Knowledge, Checks, the project Overview, Tickets (tree, board and map, detail, activity),
-Home, Inbox, My work, Recent, Knowledge, Checks, Plans, Docs, Activity, Journal,
+Home, Inbox, My work, Recent, Knowledge, Checks, Plans, Docs, Activity, Log
+permalink, Journal,
 Decisions, Interviews, Settings, Search, the
 command palette (`cmd+k`) and the shortcut sheet (`?`).
 Ticket create/edit (including the status note and a decision answer), project
