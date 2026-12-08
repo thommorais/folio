@@ -19,9 +19,7 @@ type ProjectContext = {
 	readonly data?: ProjectData
 }
 
-type ProjectEvent =
-	| { readonly type: 'LOAD'; readonly project: string }
-	| { readonly type: 'RETRY' }
+type ProjectEvent = { readonly type: 'LOAD'; readonly project: string } | { readonly type: 'RETRY' }
 
 const missing = <T>(): Promise<T> => Promise.reject(new Error('actor not provided'))
 

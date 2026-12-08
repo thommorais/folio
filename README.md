@@ -5,9 +5,9 @@ work logs and docs, scoped per project, reachable from any client.
 
 folio is local-first. A workspace is a directory of Markdown files with YAML
 frontmatter, committed to the project's own Git repository. The `folio` CLI is
-the interface; the Tauri desktop shell is a read-only view over the same files.
-There is no server, no account and no database to sync. Git is how a workspace
-moves between machines and how teammates share it.
+the interface; the Tauri desktop shell reads and writes the same files. There is
+no server, no account and no database to sync. Git is how a workspace moves
+between machines and how teammates share it.
 
 ## Layout
 
@@ -67,7 +67,10 @@ pnpm desktop:dev     # Vite dev server plus the Tauri shell
 pnpm desktop:bundle  # release bundle
 ```
 
-Open a folder that contains `folio.toml`.
+Open a folder that contains `folio.toml`. The shell covers Home, Inbox, My work,
+Knowledge, Checks, the project Overview, Tickets, Plans, Docs, Activity, Journal
+and Decisions, plus a command palette on `cmd+k`. Ticket and project writes are
+live; entry, plan, decision and knowledge authoring still belongs to the CLI.
 
 ## Development
 

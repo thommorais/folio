@@ -50,7 +50,10 @@ const PlanList = (props: {
 
 	return (
 		<section class='border-line flex h-full w-96 shrink-0 flex-col border-r'>
-			<header data-tauri-drag-region class='border-line flex h-12 shrink-0 items-center border-b pr-3 pl-[calc(var(--shell-inset,0px)+1rem)]'>
+			<header
+				data-tauri-drag-region
+				class='border-line flex h-12 shrink-0 items-center border-b pr-3 pl-[calc(var(--shell-inset,0px)+1rem)]'
+			>
 				<h1 class='text-fg text-[15px] font-medium'>{content.title.value}</h1>
 			</header>
 			<div class='min-h-0 flex-1 overflow-y-auto'>
@@ -59,10 +62,7 @@ const PlanList = (props: {
 					<span class='text-muted font-mono text-[11px]'>{String(props.plans.length)}</span>
 				</div>
 				<ul>
-					<For
-						each={props.plans}
-						fallback={<li class='text-muted px-3 py-3 text-[13px]'>{content.empty.value}</li>}
-					>
+					<For each={props.plans} fallback={<li class='text-muted px-3 py-3 text-[13px]'>{content.empty.value}</li>}>
 						{plan => (
 							<li class={`border-line border-b ${props.selected === plan.slug ? 'bg-dim' : ''}`}>
 								<a href={planPath(props.project, plan.slug)} class='flex flex-col gap-1 px-3 py-2.5'>
@@ -123,7 +123,12 @@ const PlanDetail = (props: {
 							<For each={props.plan.tags}>{tag => <span class='border-line border px-1 py-0.5'>{tag}</span>}</For>
 						</div>
 					</div>
-					<button type='button' class='border-line text-fg inline-flex h-7.5 items-center gap-1.5 border px-2.5 text-[13px]' disabled title={content.share.value}>
+					<button
+						type='button'
+						class='border-line text-fg inline-flex h-7.5 items-center gap-1.5 border px-2.5 text-[13px]'
+						disabled
+						title={content.share.value}
+					>
 						<Icon svg={Share} />
 						{content.share.value}
 					</button>
@@ -189,7 +194,8 @@ const PlansPage = () => {
 	const { snapshot, send } = useProjectData(() => params.project)
 	const data = () => snapshot().context.data
 	const plans = () => data()?.plans ?? []
-	const selected = () => (params.plan ? plans().find(plan => plan.slug === params.plan || plan.id === params.plan) : undefined)
+	const selected = () =>
+		params.plan ? plans().find(plan => plan.slug === params.plan || plan.id === params.plan) : undefined
 	const loading = () => snapshot().matches('loading') || snapshot().matches('idle')
 
 	return (

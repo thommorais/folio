@@ -34,8 +34,14 @@ pnpm --filter @thom/desktop tauri:dev
 ```
 
 Open a folder containing `folio.toml`. The app remembers the last folder.
-The UI is read-only: Home, the ticket tree, ticket detail and activity.
-Other screens are placeholders.
+
+Screens: Home, Inbox (derived from handoffs and open feedback), My work,
+Knowledge, Checks, the project Overview, Tickets (tree, detail, activity),
+Plans, Docs, Activity, Journal, Decisions and the command palette (`cmd+k`).
+Ticket create/edit and project create write in place; every other surface
+reads the Markdown files. Feedback, Interview, Settings and the board/map
+views are still placeholders. Checks have no verify bridge, so the app
+shows an honest empty state.
 
 ## Build
 
@@ -49,10 +55,18 @@ pnpm --filter @thom/desktop tauri:build
 | Command | Purpose |
 | --- | --- |
 | `open_workspace` | Validate a workspace and build the application facade |
+| `create_workspace` | Write `folio.toml` and the workspace folders |
 | `workspace_status` | Workspace name, root, project and ticket counts |
-| `list_projects` | Project list |
-| `list_tickets` | Tickets for one project |
-| `show_ticket` | One ticket with body, note and resolution |
-| `list_entries` | Entries of a project, or of one ticket |
+| `list_projects` / `create_project` | Project list and create |
+| `list_tickets` / `show_ticket` | Tickets of a project, and one ticket |
+| `create_ticket` / `edit_ticket` / `set_ticket_status` | Ticket writes |
+| `list_entries` / `show_entry` | Entries filtered by ticket, plan or kind |
+| `list_plans` / `show_plan` | Plans of a project |
+| `list_ticket_events` | The append-only history of one ticket |
+| `list_decisions` / `show_decision` | ADRs of a project |
+| `list_knowledge` / `show_knowledge` | Workspace knowledge notes |
+| `search` | Search hits across tickets, entries, plans, decisions and knowledge |
+| `list_feedback` / `show_feedback` | Captured feedback items |
 
-Editing, capture, sync and navigation are not wired into this scaffold yet.
+Still not exposed: entry/plan/knowledge/decision writes, interviews, claims,
+sync (git), verify runs and members/share links.

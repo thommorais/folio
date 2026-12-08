@@ -25,9 +25,7 @@ const DocRow = (props: { readonly project: string; readonly doc: Entry; readonly
 			</a>
 			<p class='text-muted line-clamp-2 text-xs text-pretty'>{entryHeadline(props.doc)}</p>
 			<div class='text-faint flex flex-wrap items-center gap-2 pt-1 font-mono text-[11px]'>
-				<Show when={props.doc.slug}>
-					{slug => <span class='border-line border px-1 py-0.5'>{slug()}</span>}
-				</Show>
+				<Show when={props.doc.slug}>{slug => <span class='border-line border px-1 py-0.5'>{slug()}</span>}</Show>
 				<span>{content.updated({ age: formatAge(props.doc.updatedAt, props.now) }).value}</span>
 				<Show when={props.doc.createdBy}>
 					{author => (
@@ -146,14 +144,18 @@ const DocsIndex = (props: {
 							<h2 id='docs-project' class='text-fg text-[15px] font-medium'>
 								{content.projectDocs.value}
 							</h2>
-							<span class='text-muted font-mono text-[11px]'>{content.count({ count: String(projectDocs().length) }).value}</span>
+							<span class='text-muted font-mono text-[11px]'>
+								{content.count({ count: String(projectDocs().length) }).value}
+							</span>
 						</div>
 						<ul>
 							<For
 								each={projectDocs()}
 								fallback={
 									<li class='text-muted py-3 text-[13px]'>
-										{query().trim() === '' ? `${content.empty.value} ${content.emptyHint.value}` : content.noMatch.value}
+										{query().trim() === ''
+											? `${content.empty.value} ${content.emptyHint.value}`
+											: content.noMatch.value}
 									</li>
 								}
 							>
@@ -165,7 +167,10 @@ const DocsIndex = (props: {
 						<h2 id='docs-tickets' class='text-fg pb-1 text-[15px] font-medium'>
 							{content.underTickets.value}
 						</h2>
-						<Show when={ticketDocs().length > 0} fallback={<p class='text-muted py-2 text-[13px]'>{content.noTicketDocs.value}</p>}>
+						<Show
+							when={ticketDocs().length > 0}
+							fallback={<p class='text-muted py-2 text-[13px]'>{content.noTicketDocs.value}</p>}
+						>
 							<For each={ticketDocs()}>
 								{([ticketId, docs]) => (
 									<div class='pt-3'>

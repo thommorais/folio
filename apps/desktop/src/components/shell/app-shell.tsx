@@ -15,6 +15,7 @@ import { createThemeControl } from '_/app/theme'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
 import { IconButton } from '_/components/ui/icon-button'
+import { CommandPalette } from '_/features/search/palette'
 import { CreateWorkspace } from './create-workspace'
 import { OpenWorkspace } from './open-workspace'
 import { ShellContext } from './shell-context'
@@ -50,6 +51,7 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 	const container = useContainer()
 	const themeControl = createThemeControl()
 	const [collapsed, setCollapsed] = createSignal(false)
+	const [paletteOpen, setPaletteOpen] = createSignal(false)
 	const account = container.account?.current()
 	const [snapshot, send] = useActor(
 		shellMachine.provide({
@@ -90,6 +92,17 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 			if (path) navigate(path)
 		}),
 	)
+
+	onSettled(() => {
+		const onKey = (event: KeyboardEvent) => {
+			if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+				event.preventDefault()
+				setPaletteOpen(open => !open)
+			}
+		}
+		window.addEventListener('keydown', onKey)
+		return () => window.removeEventListener('keydown', onKey)
+	})
 
 	return (
 		<Switch>
@@ -151,6 +164,7 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 									theme={themeControl.theme()}
 									onCycleTheme={themeControl.cycle}
 									onToggle={() => setCollapsed(true)}
+									onSearch={() => setPaletteOpen(true)}
 									titlebarInset={insideMacTauri()}
 									onCreateProject={async name => {
 										const created = await container.projects.create(name)
@@ -168,6 +182,7 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 								{props.children}
 							</main>
 						</div>
+						<CommandPalette open={paletteOpen()} onOpenChange={setPaletteOpen} />
 					</ShellContext>
 				)}
 			</Match>

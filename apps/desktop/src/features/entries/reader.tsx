@@ -33,11 +33,11 @@ const EntryReader = (props: EntryReaderProps) => {
 			</div>
 			<div class='mx-auto grid w-full max-w-260 grid-cols-1 gap-10 px-[max(1.5rem,var(--shell-inset,0px))] py-8 xl:grid-cols-[minmax(0,1fr)_11rem]'>
 				<article class='max-w-[46rem] min-w-0'>
-					<h1 class='text-fg text-[26px]/8 font-medium text-pretty'>{props.entry.title || entryHeadline(props.entry)}</h1>
+					<h1 class='text-fg text-[26px]/8 font-medium text-pretty'>
+						{props.entry.title || entryHeadline(props.entry)}
+					</h1>
 					<div class='text-muted flex flex-wrap items-center gap-2 pt-3 font-mono text-[11px]'>
-						<Show when={props.entry.slug}>
-							{slug => <span class='border-line border px-1 py-0.5'>{slug()}</span>}
-						</Show>
+						<Show when={props.entry.slug}>{slug => <span class='border-line border px-1 py-0.5'>{slug()}</span>}</Show>
 						<span>{props.kindLabel}</span>
 						<Show when={props.entry.createdBy}>
 							{author => (
@@ -59,19 +59,14 @@ const EntryReader = (props: EntryReaderProps) => {
 							</span>
 						</Show>
 					</div>
-					<Show
-						when={props.entry.body.trim() !== ''}
-						fallback={<p class='text-muted pt-5 text-sm'>No body.</p>}
-					>
+					<Show when={props.entry.body.trim() !== ''} fallback={<p class='text-muted pt-5 text-sm'>No body.</p>}>
 						<Markdown source={props.entry.body} class='max-w-none pt-5 text-[15px]/[1.7]' />
 					</Show>
 					<Show when={props.cli}>
 						{cli => (
 							<div class='border-line mt-8 flex flex-col gap-1 border-t pt-4'>
 								<Show when={props.entry.ticketId}>
-									{ticket => (
-										<span class='text-faint font-mono text-[11px]'>{props.underTicket(ticket())}</span>
-									)}
+									{ticket => <span class='text-faint font-mono text-[11px]'>{props.underTicket(ticket())}</span>}
 								</Show>
 								<span class='text-faint font-mono text-[11px]'>{cli()}</span>
 							</div>
@@ -82,7 +77,9 @@ const EntryReader = (props: EntryReaderProps) => {
 					<h2 class='text-muted pb-2 text-[11px] font-normal'>{props.onThisPage}</h2>
 					<Show
 						when={outline().length > 0}
-						fallback={<p class='text-faint max-w-30 text-xs text-pretty'>No headings yet. Add ## to build an outline.</p>}
+						fallback={
+							<p class='text-faint max-w-30 text-xs text-pretty'>No headings yet. Add ## to build an outline.</p>
+						}
 					>
 						<ul class='flex flex-col gap-1.5'>
 							<For each={outline()}>

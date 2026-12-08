@@ -1,0 +1,153 @@
+import { createFixtureChecks } from '@thom/adapter-desktop-fixtures/checks'
+import type { TicketsPort } from '@thom/desktop-core/ports/tickets'
+import { ok } from '@thom/safe-return'
+import { describe, expect, it } from 'vitest'
+import { click, heading, mountApp, named, press, settle, text, type, useAppTests } from '_/test/render-app'
+
+useAppTests()
+
+const body = () => text(document.querySelector('main'))
+const paletteInput = () => document.querySelector<HTMLInputElement>('[role="dialog"] input')
+
+const openPalette = async () => {
+	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true }))
+	await settle()
+}
+
+describe('Inbox', () => {
+	it('groups the unread handoffs and open feedback by project', async () => {
+		await mountApp('/inbox')
+
+		expect(heading()).toBe('Inbox')
+		expect(body()).toContain('Ticket with a handoff note')
+		expect(body()).toContain('Scenarios')
+		expect(document.querySelectorAll('[aria-label="Unread"]')).toHaveLength(1)
+	})
+
+	it('marks every item as read', async () => {
+		await mountApp('/inbox')
+
+		await click(named('Mark all read'))
+
+		expect(document.querySelectorAll('[aria-label="Unread"]')).toHaveLength(0)
+	})
+
+	it('regroups by kind', async () => {
+		await mountApp('/inbox')
+
+		await click(named('By kind'))
+
+		expect(body()).toContain('Handoff')
+		expect(body()).toContain('Log')
+		expect(body()).toContain('Journal')
+	})
+})
+
+describe('My work', () => {
+	const ticket = {
+		id: 'mine',
+		slug: 'mine',
+		projectId: 'folio',
+		title: 'Mine to finish',
+		body: '',
+		status: 'in_progress' as const,
+		priority: 'high' as const,
+		dependsOn: [],
+		relatedTo: [],
+		tags: ['ui'],
+		note: 'Waiting on the review',
+		resolution: '',
+		assignee: 'Demo User',
+		archived: false,
+		createdAt: new Date('2026-12-01T10:00:00Z'),
+		updatedAt: new Date('2026-12-02T10:00:00Z'),
+	}
+	const assigned: TicketsPort = {
+		list: async project => ok(project === 'folio' ? [ticket] : []),
+		get: async () => ok(ticket),
+		create: async () => ok(ticket),
+		edit: async () => ok(ticket),
+		setStatus: async () => ok(ticket),
+	}
+	it('explains when nothing is assigned', async () => {
+		await mountApp('/my-work')
+
+		expect(heading()).toBe('My work')
+		expect(body()).toContain('No tickets are assigned to you')
+	})
+
+	it('groups assigned tickets by status', async () => {
+		await mountApp('/my-work', { tickets: assigned })
+
+		expect(body()).toContain('Mine to finish')
+		expect(body()).toContain('Waiting on the review')
+		expect(body()).toContain('in progress')
+		expect(body()).toContain('Open 0 · In progress 1')
+	})
+})
+
+describe('Checks', () => {
+	it('lists the verify runs that reach the desktop', async () => {
+		await mountApp('/checks')
+
+		expect(heading()).toBe('Checks')
+		expect(body()).toContain('Fixture run one')
+		expect(body()).toContain('Failed')
+		expect(body()).toContain('Passed')
+	})
+
+	it('says so when there is no verify bridge', async () => {
+		await mountApp('/checks', { checks: undefined })
+
+		expect(body()).toContain('Checks run in the verify tool')
+	})
+
+	it('shows the empty list when verify has no runs', async () => {
+		await mountApp('/checks', { checks: createFixtureChecks([]) })
+
+		expect(body()).toContain('No verify runs yet.')
+	})
+})
+
+describe('Command palette', () => {
+	it('opens on cmd+k and searches the workspace', async () => {
+		await mountApp('/')
+		await openPalette()
+
+		expect(paletteInput()).not.toBeNull()
+		await type(paletteInput(), 'search repository')
+		await new Promise(resolve => setTimeout(resolve, 200))
+		await settle()
+
+		expect(text(document.querySelector('[role="dialog"]'))).toContain('Search repository landed')
+	})
+
+	it('opens the first result with enter', async () => {
+		const { history } = await mountApp('/')
+		await openPalette()
+		await type(paletteInput(), 'architecture')
+		await new Promise(resolve => setTimeout(resolve, 200))
+		await settle()
+
+		await press('Enter', paletteInput()!)
+
+		expect(history.get()).toBe('/projects/folio/docs/architecture')
+	})
+
+	it('closes on escape', async () => {
+		await mountApp('/')
+		await openPalette()
+
+		await press('Escape', paletteInput()!)
+
+		expect(paletteInput()).toBeNull()
+	})
+
+	it('opens from the sidebar search button', async () => {
+		await mountApp('/')
+
+		await click(document.querySelector<HTMLElement>('[aria-keyshortcuts="Meta+K"]'))
+
+		expect(paletteInput()).not.toBeNull()
+	})
+})

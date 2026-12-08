@@ -105,10 +105,11 @@ const OverviewPage = () => {
 			? []
 			: digestDays(digestItems(params.project, loaded.entries, loaded.decisions, loaded.tickets, loaded.plans))
 	})
-	const lastAgent = createMemo(() =>
-		entries()
-			.filter(entry => entry.kind === 'log' || entry.kind === 'handoff' || entry.kind === 'resolution')
-			.sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())[0],
+	const lastAgent = createMemo(
+		() =>
+			entries()
+				.filter(entry => entry.kind === 'log' || entry.kind === 'handoff' || entry.kind === 'resolution')
+				.sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())[0],
 	)
 	const lastAgentAge = createMemo(() => {
 		const entry = lastAgent()
@@ -121,7 +122,12 @@ const OverviewPage = () => {
 	const waitingSummary = () => {
 		if (waitingCount() === 0) return content.noWaiting.value
 		const parts = [names(waiting().map(ticket => ticket.title))]
-		if (proposed().length > 0) parts.push(proposed().map(decision => decision.reference).join(', '))
+		if (proposed().length > 0)
+			parts.push(
+				proposed()
+					.map(decision => decision.reference)
+					.join(', '),
+			)
 		return parts.filter(part => part !== '').join(' · ')
 	}
 	const lastAgentSummary = () => {
@@ -164,7 +170,14 @@ const OverviewPage = () => {
 					<Show when={snapshot().matches('failed')}>
 						<LoadError message={content.loadFailed.value} onRetry={() => send({ type: 'RETRY' })} />
 					</Show>
-					<Show when={data()} fallback={<Show when={snapshot().matches('loading')}><RowSkeleton rows={6} /></Show>}>
+					<Show
+						when={data()}
+						fallback={
+							<Show when={snapshot().matches('loading')}>
+								<RowSkeleton rows={6} />
+							</Show>
+						}
+					>
 						{loaded => (
 							<>
 								<section aria-label={content.inFlight.value} class='grid grid-cols-2 gap-2 xl:grid-cols-4'>
@@ -176,18 +189,23 @@ const OverviewPage = () => {
 									>
 										{inFlightSummary()}
 									</Stat>
-									<Stat label={content.blocked.value} icon={CircleExclamationPoint} tone='text-red' value={String(blocked().length)}>
+									<Stat
+										label={content.blocked.value}
+										icon={CircleExclamationPoint}
+										tone='text-red'
+										value={String(blocked().length)}
+									>
 										{blockedSummary()}
 									</Stat>
-									<Stat label={content.waiting.value} icon={CirclePause} tone='text-blue' value={String(waitingCount())}>
+									<Stat
+										label={content.waiting.value}
+										icon={CirclePause}
+										tone='text-blue'
+										value={String(waitingCount())}
+									>
 										{waitingSummary()}
 									</Stat>
-									<Stat
-										label={content.lastAgent.value}
-										icon={Clock}
-										tone='text-muted'
-										value={lastAgentAge()}
-									>
+									<Stat label={content.lastAgent.value} icon={Clock} tone='text-muted' value={lastAgentAge()}>
 										{lastAgentSummary()}
 									</Stat>
 								</section>
@@ -248,9 +266,16 @@ const OverviewPage = () => {
 																		</Show>
 																	</div>
 																	<Show when={isNew(item.at)}>
-																		<span class='bg-blue mt-1.5 size-1.5 shrink-0 rounded-full' role='img' aria-label='new' />
+																		<span
+																			class='bg-blue mt-1.5 size-1.5 shrink-0 rounded-full'
+																			role='img'
+																			aria-label='new'
+																		/>
 																	</Show>
-																	<time class='text-faint shrink-0 font-mono text-[11px]' datetime={item.at.toISOString()}>
+																	<time
+																		class='text-faint shrink-0 font-mono text-[11px]'
+																		datetime={item.at.toISOString()}
+																	>
 																		{formatAge(item.at, now())}
 																	</time>
 																</li>
@@ -271,11 +296,17 @@ const OverviewPage = () => {
 										<span class='text-muted font-mono text-[11px]'>{content.inFlightHint.value}</span>
 									</div>
 									<ul>
-										<For each={inFlight()} fallback={<li class='text-muted py-3 text-[13px]'>{content.noInFlight.value}</li>}>
+										<For
+											each={inFlight()}
+											fallback={<li class='text-muted py-3 text-[13px]'>{content.noInFlight.value}</li>}
+										>
 											{ticket => (
 												<li class='border-line flex h-10 items-center gap-2 border-b'>
 													<StatusGlyph status={ticket.status} />
-													<a href={ticketPath(params.project, ticket.slug)} class='text-fg min-w-0 truncate text-[13px]'>
+													<a
+														href={ticketPath(params.project, ticket.slug)}
+														class='text-fg min-w-0 truncate text-[13px]'
+													>
 														{ticket.title}
 													</a>
 													<span class='text-muted min-w-0 flex-1 truncate text-xs'>
@@ -305,11 +336,17 @@ const OverviewPage = () => {
 										<span class='text-muted font-mono text-[11px]'>{content.waitingHint.value}</span>
 									</div>
 									<ul>
-										<For each={waiting()} fallback={<li class='text-muted py-3 text-[13px]'>{content.noWaiting.value}</li>}>
+										<For
+											each={waiting()}
+											fallback={<li class='text-muted py-3 text-[13px]'>{content.noWaiting.value}</li>}
+										>
 											{ticket => (
 												<li class='border-line flex h-10 items-center gap-2 border-b'>
 													<Show when={ticket.wayfinder}>{kind => <WayfinderChip kind={kind()} />}</Show>
-													<a href={ticketPath(params.project, ticket.slug)} class='text-fg min-w-0 truncate text-[13px]'>
+													<a
+														href={ticketPath(params.project, ticket.slug)}
+														class='text-fg min-w-0 truncate text-[13px]'
+													>
 														{ticket.title}
 													</a>
 													<span class='flex-1' />
@@ -356,7 +393,10 @@ const OverviewPage = () => {
 											>
 												{doc => (
 													<li class='border-line border-b py-2.5'>
-														<a href={docPath(params.project, doc.slug)} class='text-fg block text-[13px] hover:underline'>
+														<a
+															href={docPath(params.project, doc.slug)}
+															class='text-fg block text-[13px] hover:underline'
+														>
 															{doc.title || entryHeadline(doc)}
 														</a>
 														<p class='text-muted line-clamp-2 text-xs text-pretty'>{entryHeadline(doc)}</p>
@@ -379,7 +419,10 @@ const OverviewPage = () => {
 											>
 												{plan => (
 													<li class='border-line flex h-10 items-center gap-2 border-b'>
-														<a href={planPath(params.project, plan.slug)} class='text-fg min-w-0 flex-1 truncate text-[13px]'>
+														<a
+															href={planPath(params.project, plan.slug)}
+															class='text-fg min-w-0 flex-1 truncate text-[13px]'
+														>
 															{plan.title}
 														</a>
 														<Show when={planProgress(loaded().tickets, plan)}>

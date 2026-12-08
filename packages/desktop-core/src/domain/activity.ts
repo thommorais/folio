@@ -20,6 +20,8 @@ type InboxItem = {
 	readonly projectName: string
 	readonly at: Date
 	readonly unread: boolean
+	readonly href?: string
+	readonly projectSlug?: string
 }
 
 type RecentRecord = {

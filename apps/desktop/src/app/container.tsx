@@ -43,6 +43,7 @@ import type { SearchPort } from '@thom/desktop-core/ports/search'
 import type { TicketsPort } from '@thom/desktop-core/ports/tickets'
 import type { AccountPort, WorkspacePort } from '@thom/desktop-core/ports/workspace'
 import { createContext, type ParentProps, useContext } from 'solid-js'
+import { createDerivedInbox } from './inbox'
 
 type Container = {
 	readonly account?: AccountPort
@@ -83,21 +84,29 @@ const createFixtureContainer = (): Container => ({
 	workspace: createFixtureWorkspace(),
 })
 
-const createTauriContainer = (): Container => ({
-	clock: { now: () => new Date() },
-	decisions: createTauriDecisions(invoke),
-	entries: createTauriEntries(invoke),
-	events: createTauriEvents(invoke),
-	feedback: createTauriFeedback(invoke),
-	folders: createTauriFolderPicker(options => open(options)),
-	knowledge: createTauriKnowledge(invoke),
-	links: createTauriLinks({ getCurrent, onOpenUrl }),
-	plans: createTauriPlans(invoke),
-	projects: createTauriProjects(invoke),
-	search: createTauriSearch(invoke),
-	tickets: createTauriTickets(invoke),
-	workspace: createTauriWorkspace(invoke),
-})
+const createTauriContainer = (): Container => {
+	const projects = createTauriProjects(invoke)
+	const tickets = createTauriTickets(invoke)
+	const entries = createTauriEntries(invoke)
+	const feedback = createTauriFeedback(invoke)
+
+	return {
+		clock: { now: () => new Date() },
+		decisions: createTauriDecisions(invoke),
+		entries,
+		events: createTauriEvents(invoke),
+		feedback,
+		folders: createTauriFolderPicker(options => open(options)),
+		inbox: createDerivedInbox({ projects, tickets, entries, feedback }),
+		knowledge: createTauriKnowledge(invoke),
+		links: createTauriLinks({ getCurrent, onOpenUrl }),
+		plans: createTauriPlans(invoke),
+		projects,
+		search: createTauriSearch(invoke),
+		tickets,
+		workspace: createTauriWorkspace(invoke),
+	}
+}
 
 const createContainer = (): Container => (insideTauri() ? createTauriContainer() : createFixtureContainer())
 

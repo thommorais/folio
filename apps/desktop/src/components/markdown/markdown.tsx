@@ -89,11 +89,17 @@ const render = (node: RootContent): JSX.Element => {
 		case 'heading': {
 			const id = headingId(nodeText(node))
 			return node.depth === 1 ? (
-				<h3 id={id} class='text-fg pt-2 text-base font-medium'>{each(node.children)}</h3>
+				<h3 id={id} class='text-fg pt-2 text-base font-medium'>
+					{each(node.children)}
+				</h3>
 			) : node.depth === 2 ? (
-				<h4 id={id} class='text-fg pt-2 text-[15px] font-medium'>{each(node.children)}</h4>
+				<h4 id={id} class='text-fg pt-2 text-[15px] font-medium'>
+					{each(node.children)}
+				</h4>
 			) : (
-				<h5 id={id} class='text-fg pt-1 text-sm font-medium'>{each(node.children)}</h5>
+				<h5 id={id} class='text-fg pt-1 text-sm font-medium'>
+					{each(node.children)}
+				</h5>
 			)
 		}
 		case 'blockquote':
@@ -136,7 +142,9 @@ const render = (node: RootContent): JSX.Element => {
 }
 
 const Markdown = (props: { readonly source: string; readonly class?: string }) => (
-	<div class={cn('text-fg flex flex-col gap-3 text-sm/[1.6] select-text', props.class)}>{each(parse(props.source))}</div>
+	<div class={cn('text-fg flex flex-col gap-3 text-sm/[1.6] select-text', props.class)}>
+		{each(parse(props.source))}
+	</div>
 )
 
 export { Markdown }

@@ -72,13 +72,21 @@ const ActivityPage = () => {
 				</Show>
 				<Show
 					when={snapshot().context.data}
-					fallback={<Show when={snapshot().matches('loading')}><RowSkeleton class='pt-4' /></Show>}
+					fallback={
+						<Show when={snapshot().matches('loading')}>
+							<RowSkeleton class='pt-4' />
+						</Show>
+					}
 				>
 					<Show
 						when={days().length > 0}
 						fallback={
 							<p class='text-muted py-6 text-[13px]'>
-								{snapshot().context.data === undefined ? '' : filter() === 'all' ? content.empty.value : content.emptyFiltered.value}
+								{snapshot().context.data === undefined
+									? ''
+									: filter() === 'all'
+										? content.empty.value
+										: content.emptyFiltered.value}
 							</p>
 						}
 					>
@@ -93,20 +101,23 @@ const ActivityPage = () => {
 										<For each={day.items}>
 											{item => (
 												<li class='border-line flex items-start gap-3 border-b py-2.5'>
-													<time class='text-faint w-10 shrink-0 font-mono text-[11px]/5' datetime={item.at.toISOString()}>
+													<time
+														class='text-faint w-10 shrink-0 font-mono text-[11px]/5'
+														datetime={item.at.toISOString()}
+													>
 														{timeOf(item.at)}
 													</time>
 													<KindLabel kind={item.kind} class='h-5' />
 													<div class='flex min-w-0 flex-1 flex-col gap-1'>
-														<a
-															href={item.href ?? item.target?.href}
-															class='text-fg text-[13px]/5 hover:underline'
-														>
+														<a href={item.href ?? item.target?.href} class='text-fg text-[13px]/5 hover:underline'>
 															{item.headline}
 														</a>
 														<Show when={item.target}>
 															{target => (
-																<a href={target().href} class='text-muted hover:text-fg flex items-center gap-1 text-xs'>
+																<a
+																	href={target().href}
+																	class='text-muted hover:text-fg flex items-center gap-1 text-xs'
+																>
 																	<Icon svg={CornerDownRight} class='text-faint size-3' />
 																	<span class='truncate'>{target().label}</span>
 																</a>

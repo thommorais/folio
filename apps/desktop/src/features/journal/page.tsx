@@ -16,32 +16,31 @@ const dayOf = (date: Date) =>
 	new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
 
 const JournalRow = (props: { readonly project: string; readonly entry: Entry }) => (
-
-		<li class='border-line border-b py-4'>
-			<div class='flex items-baseline gap-3'>
-				<a
-					href={journalEntryPath(props.project, props.entry.slug ?? props.entry.id)}
-					class='text-fg min-w-0 flex-1 text-[15px] font-medium hover:underline'
-				>
-					{props.entry.title || entryHeadline(props.entry)}
-				</a>
-				<time class='text-faint shrink-0 font-mono text-[11px]' datetime={props.entry.createdAt.toISOString()}>
-					{dayOf(props.entry.createdAt)}
-				</time>
-			</div>
-			<p class='text-muted line-clamp-2 pt-1 text-[13px]/5 text-pretty'>{entryHeadline(props.entry)}</p>
-			<div class='text-faint flex flex-wrap items-center gap-2 pt-1.5 font-mono text-[11px]'>
-				<For each={props.entry.tags}>{tag => <span class='border-line border px-1 py-0.5'>{tag}</span>}</For>
-				<Show when={props.entry.branch}>
-					{branch => (
-						<span class='flex items-center gap-1'>
-							<Icon svg={GitBranch} class='size-3' />
-							{branch()}
-							<Show when={props.entry.pr}> · #{props.entry.pr}</Show>
-						</span>
-					)}
-				</Show>
-			</div>
+	<li class='border-line border-b py-4'>
+		<div class='flex items-baseline gap-3'>
+			<a
+				href={journalEntryPath(props.project, props.entry.slug ?? props.entry.id)}
+				class='text-fg min-w-0 flex-1 text-[15px] font-medium hover:underline'
+			>
+				{props.entry.title || entryHeadline(props.entry)}
+			</a>
+			<time class='text-faint shrink-0 font-mono text-[11px]' datetime={props.entry.createdAt.toISOString()}>
+				{dayOf(props.entry.createdAt)}
+			</time>
+		</div>
+		<p class='text-muted line-clamp-2 pt-1 text-[13px]/5 text-pretty'>{entryHeadline(props.entry)}</p>
+		<div class='text-faint flex flex-wrap items-center gap-2 pt-1.5 font-mono text-[11px]'>
+			<For each={props.entry.tags}>{tag => <span class='border-line border px-1 py-0.5'>{tag}</span>}</For>
+			<Show when={props.entry.branch}>
+				{branch => (
+					<span class='flex items-center gap-1'>
+						<Icon svg={GitBranch} class='size-3' />
+						{branch()}
+						<Show when={props.entry.pr}> · #{props.entry.pr}</Show>
+					</span>
+				)}
+			</Show>
+		</div>
 	</li>
 )
 
@@ -51,7 +50,8 @@ const JournalPage = () => {
 	const { snapshot, send } = useProjectData(() => params.project)
 	const entries = () => (snapshot().context.data?.entries ?? []).filter(entry => entry.kind === 'journal')
 	const loading = () => snapshot().matches('loading') || snapshot().matches('idle')
-	const selected = () => (params.entry ? entries().find(item => item.slug === params.entry || item.id === params.entry) : undefined)
+	const selected = () =>
+		params.entry ? entries().find(item => item.slug === params.entry || item.id === params.entry) : undefined
 
 	return (
 		<Show

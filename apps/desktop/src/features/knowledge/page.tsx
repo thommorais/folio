@@ -18,11 +18,10 @@ import { knowledgeMachine } from './knowledge.machine'
 const Field = (props: { readonly label: string; readonly children: string; readonly mono?: boolean }) => (
 	<div class='border-line grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-3 border-b px-3 py-2.5'>
 		<span class='text-muted text-[12px]'>{props.label}</span>
-		<Show
-			when={props.children.trim() !== ''}
-			fallback={<span class='text-faint font-mono text-[12px]'>—</span>}
-		>
-			<span class={`text-fg select-text text-[13px] ${props.mono ? 'font-mono text-[12px]' : ''}`}>{props.children}</span>
+		<Show when={props.children.trim() !== ''} fallback={<span class='text-faint font-mono text-[12px]'>—</span>}>
+			<span class={`text-fg text-[13px] select-text ${props.mono ? 'font-mono text-[12px]' : ''}`}>
+				{props.children}
+			</span>
 		</Show>
 	</div>
 )
@@ -51,7 +50,10 @@ const KnowledgeDetail = (props: { readonly note: Knowledge; readonly now: Date }
 						<div class='border-line grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-3 border-b px-3 py-2.5'>
 							<span class='text-muted text-[12px]'>{content.errors.value}</span>
 							<div class='flex min-w-0 flex-col gap-1'>
-								<Show when={props.note.errors.length > 0} fallback={<span class='text-faint font-mono text-[12px]'>—</span>}>
+								<Show
+									when={props.note.errors.length > 0}
+									fallback={<span class='text-faint font-mono text-[12px]'>—</span>}
+								>
 									<For each={props.note.errors}>
 										{error => (
 											<code class='bg-dim flex items-start gap-1.5 px-1.5 py-1 font-mono text-[12px] whitespace-pre-wrap'>
@@ -73,10 +75,7 @@ const KnowledgeDetail = (props: { readonly note: Knowledge; readonly now: Date }
 				</Show>
 
 				<section aria-label={content.body.value}>
-					<Show
-						when={props.note.body.trim() !== ''}
-						fallback={<p class='text-muted text-[13px]'>No body.</p>}
-					>
+					<Show when={props.note.body.trim() !== ''} fallback={<p class='text-muted text-[13px]'>No body.</p>}>
 						<Markdown source={props.note.body} class='text-[15px]/[1.65]' />
 					</Show>
 				</section>
@@ -104,12 +103,16 @@ const KnowledgePage = () => {
 		if (needle === '') return notes()
 		return notes().filter(note => `${note.title} ${note.body} ${note.tags.join(' ')}`.toLowerCase().includes(needle))
 	})
-	const selected = () => (params.note ? notes().find(note => note.slug === params.note || note.id === params.note) : undefined)
+	const selected = () =>
+		params.note ? notes().find(note => note.slug === params.note || note.id === params.note) : undefined
 
 	return (
 		<div class='flex h-full'>
 			<section class='border-line flex h-full w-105 shrink-0 flex-col border-r'>
-				<header data-tauri-drag-region class='border-line flex h-12 shrink-0 items-center gap-2 border-b pr-3 pl-[calc(var(--shell-inset,0px)+1rem)]'>
+				<header
+					data-tauri-drag-region
+					class='border-line flex h-12 shrink-0 items-center gap-2 border-b pr-3 pl-[calc(var(--shell-inset,0px)+1rem)]'
+				>
 					<div class='flex min-w-0 flex-col'>
 						<h1 class='text-fg text-[15px] font-medium'>{content.title.value}</h1>
 						<span class='text-muted text-[11px]'>{content.hint.value}</span>
@@ -142,7 +145,9 @@ const KnowledgePage = () => {
 										</span>
 										<span class='text-fg text-[15px] font-medium'>{content.emptyTitle.value}</span>
 										<p class='text-muted max-w-64 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
-										<code class='bg-dim text-muted mt-1 px-2 py-1 font-mono text-[12px]'>{content.emptyHint.value}</code>
+										<code class='bg-dim text-muted mt-1 px-2 py-1 font-mono text-[12px]'>
+											{content.emptyHint.value}
+										</code>
 									</li>
 								}
 							>
@@ -183,7 +188,9 @@ const KnowledgePage = () => {
 										<Icon svg={BookOpen} class='text-muted mb-1 size-5' />
 										<p class='text-fg text-[15px] font-medium'>{content.emptyTitle.value}</p>
 										<p class='text-muted max-w-72 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
-										<code class='bg-dim text-muted mt-1 px-2 py-1 font-mono text-[12px]'>{content.emptyHint.value}</code>
+										<code class='bg-dim text-muted mt-1 px-2 py-1 font-mono text-[12px]'>
+											{content.emptyHint.value}
+										</code>
 									</div>
 								}
 							>

@@ -70,7 +70,12 @@ const DEMO_ENTRIES: readonly Entry[] = [
 		30,
 		'Chose SQLite FTS5 over a separate search service: one file, one query, no daemon.',
 		undefined,
-		{ title: 'Chose SQLite FTS5 over a separate search service', slug: 'fts5-over-a-service', tags: ['decision'], createdBy: 'Demo User' },
+		{
+			title: 'Chose SQLite FTS5 over a separate search service',
+			slug: 'fts5-over-a-service',
+			tags: ['decision'],
+			createdBy: 'Demo User',
+		},
 	),
 	entry(
 		'doc-architecture',
@@ -81,12 +86,20 @@ const DEMO_ENTRIES: readonly Entry[] = [
 		undefined,
 		{ title: 'Architecture', slug: 'architecture', tags: ['architecture'], createdBy: 'Demo User' },
 	),
-	entry('doc-permissions', 'doc', 'folio', 20, 'Every project has members with one of three roles: owner, editor and viewer.', undefined, {
-		title: 'Permissions',
-		slug: 'permissions',
-		tags: ['architecture'],
-		createdBy: 'Demo User',
-	}),
+	entry(
+		'doc-permissions',
+		'doc',
+		'folio',
+		20,
+		'Every project has members with one of three roles: owner, editor and viewer.',
+		undefined,
+		{
+			title: 'Permissions',
+			slug: 'permissions',
+			tags: ['architecture'],
+			createdBy: 'Demo User',
+		},
+	),
 	entry(
 		'doc-tree-expansion',
 		'doc',

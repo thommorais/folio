@@ -29,12 +29,13 @@ describe('createContainer', () => {
 		expect(projects).toEqual({ success: true, data: [] })
 	})
 
-	it('has no inbox, check runs or account inside Tauri', () => {
+	it('derives the inbox from workspace records inside Tauri', () => {
 		Reflect.set(window, '__TAURI_INTERNALS__', {})
 
 		const container = createContainer()
 
-		expect([container.inbox, container.checks, container.account]).toEqual([undefined, undefined, undefined])
+		expect(container.inbox).toBeDefined()
+		expect([container.checks, container.account]).toEqual([undefined, undefined])
 	})
 
 	it('offers a folder picker only inside Tauri', () => {

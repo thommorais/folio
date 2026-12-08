@@ -1,4 +1,13 @@
-const PROJECT_SECTIONS = ['overview', 'tickets', 'plans', 'docs', 'activity', 'journal', 'decisions', 'feedback'] as const
+const PROJECT_SECTIONS = [
+	'overview',
+	'tickets',
+	'plans',
+	'docs',
+	'activity',
+	'journal',
+	'decisions',
+	'feedback',
+] as const
 
 type ProjectSection = (typeof PROJECT_SECTIONS)[number]
 
@@ -19,9 +28,7 @@ const ticketPath = (project: string, ticket: string, focus?: string): string =>
 	`${projectPath(project, 'tickets')}/${encodeURIComponent(ticket)}${focus === undefined ? '' : `?focus=${encodeURIComponent(focus)}`}`
 
 const planPath = (project: string, plan?: string): string =>
-	plan === undefined
-		? projectPath(project, 'plans')
-		: `${projectPath(project, 'plans')}/${encodeURIComponent(plan)}`
+	plan === undefined ? projectPath(project, 'plans') : `${projectPath(project, 'plans')}/${encodeURIComponent(plan)}`
 
 const docPath = (project: string, doc?: string): string =>
 	doc === undefined ? projectPath(project, 'docs') : `${projectPath(project, 'docs')}/${encodeURIComponent(doc)}`
@@ -31,10 +38,10 @@ const journalEntryPath = (project: string, entry?: string): string =>
 		? projectPath(project, 'journal')
 		: `${projectPath(project, 'journal')}/${encodeURIComponent(entry)}`
 
-const decisionPath = (project: string, number?: number): string =>
-	number === undefined
+const decisionPath = (project: string, reference?: number | string): string =>
+	reference === undefined
 		? projectPath(project, 'decisions')
-		: `${projectPath(project, 'decisions')}/${number}`
+		: `${projectPath(project, 'decisions')}/${encodeURIComponent(String(reference))}`
 
 const knowledgePath = (note?: string): string =>
 	note === undefined ? workspacePath('knowledge') : `${workspacePath('knowledge')}/${encodeURIComponent(note)}`

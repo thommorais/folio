@@ -56,9 +56,7 @@ const digestItems = (
 				: plan
 					? { target: { label: plan.title, href: planPath(project, plan.slug) } }
 					: {}),
-			...(entry.kind === 'doc' || entry.kind === 'journal'
-				? { href: entryHref(project, entry) }
-				: {}),
+			...(entry.kind === 'doc' || entry.kind === 'journal' ? { href: entryHref(project, entry) } : {}),
 		}
 	})
 

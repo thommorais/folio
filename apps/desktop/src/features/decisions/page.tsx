@@ -33,9 +33,7 @@ const DecisionBadge = (props: { readonly status: DecisionStatus }) => {
 }
 
 const inTab = (decision: Decision, tab: Tab): boolean =>
-	tab === 'retired'
-		? decision.status === 'deprecated' || decision.status === 'superseded'
-		: decision.status === tab
+	tab === 'retired' ? decision.status === 'deprecated' || decision.status === 'superseded' : decision.status === tab
 
 const DecisionDetail = (props: { readonly decision: Decision; readonly now: Date }) => {
 	const content = useIntlayer('decisions')
@@ -99,12 +97,8 @@ const DecisionDetail = (props: { readonly decision: Decision; readonly now: Date
 												<span class='text-faint ms-auto font-mono text-[10px]'>{content.chosen.value}</span>
 											</Show>
 										</div>
-										<For each={option.pros}>
-											{pro => <span class='text-muted font-mono text-[11px]'>+ {pro}</span>}
-										</For>
-										<For each={option.cons}>
-											{con => <span class='text-muted font-mono text-[11px]'>− {con}</span>}
-										</For>
+										<For each={option.pros}>{pro => <span class='text-muted font-mono text-[11px]'>+ {pro}</span>}</For>
+										<For each={option.cons}>{con => <span class='text-muted font-mono text-[11px]'>− {con}</span>}</For>
 									</div>
 								)}
 							</For>
@@ -118,7 +112,10 @@ const DecisionDetail = (props: { readonly decision: Decision; readonly now: Date
 						when={decision().outcome || decision().why}
 						fallback={<p class='text-muted text-[13px]'>{content.emptySection.value}</p>}
 					>
-						<Markdown source={[decision().outcome, decision().why].filter(Boolean).join('\n\n')} class='text-[15px]/[1.6]' />
+						<Markdown
+							source={[decision().outcome, decision().why].filter(Boolean).join('\n\n')}
+							class='text-[15px]/[1.6]'
+						/>
 					</Show>
 				</section>
 
@@ -145,13 +142,13 @@ const DecisionDetail = (props: { readonly decision: Decision; readonly now: Date
 				<section>
 					<h3 class='text-fg pb-1 text-[13px] font-medium'>{content.versions.value}</h3>
 					<p class='text-muted font-mono text-[11px]'>
-						{content
-							.version({
+						{
+							content.version({
 								version: String(decision().version),
 								author: decision().createdBy || 'local',
 								date: decision().createdAt.toISOString().slice(0, 10),
-							})
-							.value}
+							}).value
+						}
 					</p>
 				</section>
 			</div>
@@ -169,26 +166,43 @@ const DecisionsPage = () => {
 	const loading = () => snapshot().matches('loading') || snapshot().matches('idle')
 	const selected = () => {
 		if (!params.number) return undefined
-		return decisions().find(decision => decision.number === Number(params.number))
+		return decisions().find(decision => String(decision.number) === params.number || decision.slug === params.number)
 	}
-	const tabs = createMemo(() =>
-		([
-			{ key: 'proposed', label: content.proposed.value, count: decisions().filter(decision => decision.status === 'proposed').length },
-			{ key: 'accepted', label: content.accepted.value, count: decisions().filter(decision => decision.status === 'accepted').length },
-			{
-				key: 'retired',
-				label: content.retired.value,
-				count: decisions().filter(decision => decision.status === 'deprecated' || decision.status === 'superseded').length,
-			},
-			{ key: 'rejected', label: content.rejected.value, count: decisions().filter(decision => decision.status === 'rejected').length },
-		] satisfies readonly { readonly key: Tab; readonly label: string; readonly count: number }[]),
+	const tabs = createMemo(
+		() =>
+			[
+				{
+					key: 'proposed',
+					label: content.proposed.value,
+					count: decisions().filter(decision => decision.status === 'proposed').length,
+				},
+				{
+					key: 'accepted',
+					label: content.accepted.value,
+					count: decisions().filter(decision => decision.status === 'accepted').length,
+				},
+				{
+					key: 'retired',
+					label: content.retired.value,
+					count: decisions().filter(decision => decision.status === 'deprecated' || decision.status === 'superseded')
+						.length,
+				},
+				{
+					key: 'rejected',
+					label: content.rejected.value,
+					count: decisions().filter(decision => decision.status === 'rejected').length,
+				},
+			] satisfies readonly { readonly key: Tab; readonly label: string; readonly count: number }[],
 	)
 	const visible = createMemo(() => decisions().filter(decision => inTab(decision, tab())))
 
 	return (
 		<div class='flex h-full'>
 			<section class='border-line flex h-full w-130 shrink-0 flex-col border-r'>
-				<header data-tauri-drag-region class='border-line flex h-12 shrink-0 items-center border-b pr-3 pl-[calc(var(--shell-inset,0px)+1rem)]'>
+				<header
+					data-tauri-drag-region
+					class='border-line flex h-12 shrink-0 items-center border-b pr-3 pl-[calc(var(--shell-inset,0px)+1rem)]'
+				>
 					<h1 class='text-fg text-[15px] font-medium'>{content.title.value}</h1>
 				</header>
 				<div class='bg-dim flex h-8 shrink-0 items-stretch gap-px px-1'>
@@ -221,7 +235,9 @@ const DecisionsPage = () => {
 										</span>
 										<span class='text-fg text-[15px] font-medium'>{content.emptyTitle.value}</span>
 										<p class='text-muted max-w-64 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
-										<code class='bg-dim text-muted mt-1 px-2 py-1 font-mono text-[12px]'>{content.emptyHint.value}</code>
+										<code class='bg-dim text-muted mt-1 px-2 py-1 font-mono text-[12px]'>
+											{content.emptyHint.value}
+										</code>
 									</li>
 								}
 							>
@@ -256,7 +272,10 @@ const DecisionsPage = () => {
 										<Icon svg={Scale} class='text-muted mb-1 size-5' />
 										<p class='text-fg text-[15px] font-medium'>{content.emptyTitle.value}</p>
 										<p class='text-muted max-w-72 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
-										<a href={projectPath(params.project, 'activity')} class='text-muted mt-1 font-mono text-[11px] hover:underline'>
+										<a
+											href={projectPath(params.project, 'activity')}
+											class='text-muted mt-1 font-mono text-[11px] hover:underline'
+										>
 											{content.emptyHint.value}
 										</a>
 									</div>
