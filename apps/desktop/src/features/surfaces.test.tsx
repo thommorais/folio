@@ -117,6 +117,32 @@ describe('Docs', () => {
 		expect(body()).not.toContain('Hexagonal.')
 	})
 
+	it('formats the doc body from the toolbar', async () => {
+		await mountApp('/projects/folio/docs/architecture')
+
+		await click(named('Edit'))
+		const editor = document.querySelector<HTMLTextAreaElement>('textarea')!
+		await type(editor as unknown as HTMLInputElement, '')
+
+		await click(named('Heading'))
+
+		expect(editor.value.startsWith('## ')).toBe(true)
+	})
+
+	it('inserts a block from the slash menu', async () => {
+		await mountApp('/projects/folio/docs/architecture')
+
+		await click(named('Edit'))
+		const editor = document.querySelector<HTMLTextAreaElement>('textarea')!
+		await type(editor as unknown as HTMLInputElement, '/')
+
+		expect(document.querySelector('[role="menu"]')).not.toBeNull()
+		await click(named('Code block'))
+
+		expect(editor.value).toContain('```')
+		expect(document.querySelector('[role="menu"]')).toBeNull()
+	})
+
 	it('explains a doc that does not exist', async () => {
 		await mountApp('/projects/folio/docs/missing')
 

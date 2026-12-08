@@ -15,7 +15,7 @@ tracks which designed surfaces are wired, so the next slice starts from facts.
 | Project overview | `/projects/:project` | tickets, plans, entries, decisions |
 | Tickets | `/projects/:project/tickets[/:ticket]` | tree, board and map, detail with whole-subtree children, activity, history, writes, answer and status note |
 | Plans | `/projects/:project/plans[/:plan]` | plans, step tickets and a create form |
-| Docs | `/projects/:project/docs[/:doc]` | docs, reader with outline, body editing |
+| Docs | `/projects/:project/docs[/:doc]` | docs, reader with outline, body editing with a toolbar and `/` blocks |
 | Activity | `/projects/:project/activity` | entries and decisions, kind filters |
 | Journal | `/projects/:project/journal[/:entry]` | journal entries, reader with outline |
 | Decisions | `/projects/:project/decisions[/:number]` | ADRs grouped by status, accept/reject/deprecate, version snapshots |
