@@ -2,7 +2,6 @@ mod dto;
 mod edits;
 mod interviews;
 mod reads;
-mod search_index;
 mod state;
 mod verify;
 
@@ -12,7 +11,7 @@ use dto::{
 };
 use folio_application::ports::SyncPort;
 use folio_domain::TicketFilter;
-use search_index::SearchIndex;
+use folio_search::SearchIndex;
 use state::{AppState, WorkspaceState};
 use tauri::State;
 

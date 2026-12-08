@@ -21,6 +21,7 @@ between machines and how teammates share it.
 | `packages/folio-adapter-git` | Git status, pull, commit and push implementation of the sync port. |
 | `packages/folio-adapter-claude` | Claude Code transcript discovery, parsing and tailing. |
 | `packages/folio-adapter-pocketbase` | Read-only importer for an old PocketBase SQLite database. |
+| `packages/folio-search` | In-process search index shared by the CLI and the desktop. |
 | `apps/pipelined-chrome-extension` | Separate browser extension product, built on `@thom/pipelined-ui`. |
 | `packages/workspace-tools`, `packages/typescript-config` | Nx generators and shared tooling for the monorepo. |
 

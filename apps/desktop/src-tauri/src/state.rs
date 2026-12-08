@@ -37,7 +37,7 @@ pub struct WorkspaceState {
 #[derive(Default)]
 pub struct AppState {
     pub workspace: Mutex<Option<WorkspaceState>>,
-    pub index: Mutex<Option<crate::search_index::SearchIndex>>,
+    pub index: Mutex<Option<folio_search::SearchIndex>>,
     pub verify: Mutex<Option<crate::verify::VerifyRun>>,
 }
 

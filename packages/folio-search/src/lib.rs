@@ -484,13 +484,68 @@ mod tests {
         assert!(index().query("   ", None, None, 10).unwrap().is_empty());
     }
 
+    fn folio_at(root: &std::path::Path) -> folio_application::Folio {
+        use std::sync::Arc;
+
+        use folio_adapter_markdown::MarkdownStore;
+        use folio_application::Folio;
+        use folio_application::ports::{
+            ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource,
+            InterviewEventStore, InterviewStore, KnowledgeStore, PlanStore, ProjectStore,
+            TicketEventStore, TicketStore, WorkspaceStore,
+        };
+
+        struct ClockAt;
+        impl Clock for ClockAt {
+            fn now(&self) -> chrono::DateTime<chrono::Utc> {
+                chrono::Utc::now()
+            }
+        }
+        struct Ids;
+        impl IdSource for Ids {
+            fn next(&self) -> folio_domain::Id {
+                folio_domain::Id::new(ulid::Ulid::new().to_string())
+            }
+        }
+
+        let store = Arc::new(MarkdownStore::new(root));
+        let projects: Arc<dyn ProjectStore> = store.clone();
+        let tickets: Arc<dyn TicketStore> = store.clone();
+        let ticket_events: Arc<dyn TicketEventStore> = store.clone();
+        let claims: Arc<dyn ClaimStore> = store.clone();
+        let plans: Arc<dyn PlanStore> = store.clone();
+        let entries: Arc<dyn EntryStore> = store.clone();
+        let decisions: Arc<dyn DecisionStore> = store.clone();
+        let interviews: Arc<dyn InterviewStore> = store.clone();
+        let interview_events: Arc<dyn InterviewEventStore> = store.clone();
+        let feedback: Arc<dyn FeedbackStore> = store.clone();
+        let knowledge: Arc<dyn KnowledgeStore> = store.clone();
+        let workspace: Arc<dyn WorkspaceStore> = store;
+        Folio::new(
+            projects,
+            tickets,
+            ticket_events,
+            claims,
+            plans,
+            entries,
+            decisions,
+            interviews,
+            interview_events,
+            feedback,
+            knowledge,
+            workspace,
+            Arc::new(ClockAt),
+            Arc::new(Ids),
+        )
+    }
+
     #[test]
     fn builds_from_a_real_workspace_and_goes_stale_after_a_write() {
         use folio_application::input::{NewEntry, NewKnowledge, NewTicket};
         use folio_domain::{EntryKind, Priority};
 
         let folder = tempfile::tempdir().unwrap();
-        let folio = crate::state::build(folder.path().to_path_buf());
+        let folio = folio_at(folder.path());
         folio.init_workspace("test").unwrap();
         folio.create_project("acme", "").unwrap();
         folio

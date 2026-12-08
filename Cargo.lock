@@ -1062,6 +1062,7 @@ dependencies = [
  "folio-adapter-pocketbase",
  "folio-application",
  "folio-domain",
+ "folio-search",
  "serde",
  "serde_json",
  "tempfile",
@@ -1077,6 +1078,7 @@ dependencies = [
  "folio-adapter-markdown",
  "folio-application",
  "folio-domain",
+ "folio-search",
  "serde",
  "serde_json",
  "tauri",
@@ -1094,6 +1096,18 @@ dependencies = [
  "chrono",
  "slug",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "folio-search"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "folio-adapter-markdown",
+ "folio-application",
+ "folio-domain",
+ "tempfile",
+ "ulid",
 ]
 
 [[package]]

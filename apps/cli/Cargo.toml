@@ -9,6 +9,7 @@ name = "folio"
 path = "src/main.rs"
 
 [dependencies]
+folio-search = { path = "../../packages/folio-search" }
 anyhow = "1"
 chrono.workspace = true
 clap.workspace = true

@@ -21,8 +21,9 @@ Solid UI  ──invoke──►  Tauri commands  ──►  folio-application
   `packages/desktop-adapter-fixtures`. Inbox, checks and the account always
   come from fixtures until the backend serves them.
 - `src-tauri/src/lib.rs` contains thin command handlers.
-- `src-tauri/src/search_index.rs` is the in-process search index behind the
-  palette; `src-tauri/src/state.rs` is the composition root. It wires the Markdown
+- `packages/folio-search` is the in-process search index behind the palette,
+  shared with the CLI's `folio search`; `src-tauri/src/state.rs` is the
+  composition root. It wires the Markdown
   adapter into the application ports and holds the open workspace.
 - `src-tauri/src/dto.rs` maps domain records to UI responses.
 - The domain and application crates are unchanged by the desktop app.

@@ -41,9 +41,10 @@ The Tauri command surface behind these screens is listed in
   is external to this repository; the parser is ready for the Rust rewrite.
 - No members or share links in the local workspace model.
 - Current decision version history is only a counter; the history stays in Git.
-- The desktop search builds an in-process inverted index (title and body
-  tokens, prefix matching, weighted ranking, snippets). It rebuilds when the
-  workspace files change on disk; the CLI's `folio search` still scans.
+- Search uses the shared `folio-search` crate: an in-process inverted index
+  (title and body tokens, prefix matching, weighted ranking, snippets). The
+  desktop rebuilds it when workspace files change; the CLI builds it per
+  invocation, so both now rank the same way.
 - Ticket status history exists as `TicketEvent`s and is exposed as
   `list_ticket_events`, but no screen renders the event timeline yet.
 - `My work` only sees tickets whose assignee is set; the current ticket create

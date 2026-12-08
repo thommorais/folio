@@ -19,7 +19,7 @@ use folio_application::ports::{
 use folio_application::{
     DecisionFilter, FeedbackFilter, InterviewFilter, NewAnswer, NewDecision, NewEntry, NewFeedback,
     NewFeedbackCorrection, NewFeedbackMessage, NewInterview, NewKnowledge, NewPlan, NewQuestion,
-    NewTicket, SearchQuery, TicketUpdate,
+    NewTicket, TicketUpdate,
 };
 use folio_domain::{
     DecisionContent, DecisionOption, DecisionStatus, EntryFilter, EntryKind, FeedbackAnchor,
@@ -1318,15 +1318,9 @@ fn search(
     kind: Option<String>,
 ) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
-    let folio = runtime::build(root);
-    let kind = kind
-        .map(|value| folio_domain::SearchKind::parse(&value))
-        .transpose()?;
-    let hits = folio.search(&SearchQuery {
-        text: query,
-        project,
-        kind,
-    })?;
+    let folio = runtime::build(root.clone());
+    let index = folio_search::SearchIndex::build(&folio, &root)?;
+    let hits = index.query(&query, project.as_deref(), kind.as_deref(), 100)?;
     output::search_hits(&hits);
     Ok(())
 }
