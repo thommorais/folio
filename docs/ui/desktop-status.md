@@ -32,6 +32,8 @@ The Tauri command surface behind these screens is listed in
 | Interview | no desktop-core domain or port; all use cases exist in Rust |
 | Settings | needs member, share-link and project update commands |
 | Board and map | ticket views are still disabled in the tree toolbar |
+| Ticket answer | `resolve_ticket` exists in Rust; no command, port or composer yet |
+| Status note | the detail box shows the note and a `n` hint but cannot edit it |
 | Plan, decision, knowledge authoring | Rust use cases exist; no commands or ports |
 
 | Checks | no verify bridge in Rust; fixtures only |
