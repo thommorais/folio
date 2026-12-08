@@ -34,8 +34,8 @@ type TreePaneProps = {
 	readonly onArchived: (shown: boolean) => void
 	readonly onRetry: () => void
 	readonly onNew: () => void
-	readonly view: 'list' | 'board'
-	readonly onView: (view: 'list' | 'board') => void
+	readonly view: 'list' | 'board' | 'map'
+	readonly onView: (view: 'list' | 'board' | 'map') => void
 }
 
 const TreeRow = (props: {
@@ -151,7 +151,7 @@ const TreePane = (props: TreePaneProps) => {
 						<Segmented.Trigger value='board' disabled title={content.viewSoon.value}>
 							{content.board.value}
 						</Segmented.Trigger>
-						<Segmented.Trigger value='map' disabled title={content.viewSoon.value}>
+						<Segmented.Trigger value='map' onClick={() => props.onView('map')}>
 							{content.map.value}
 						</Segmented.Trigger>
 					</Segmented.List>

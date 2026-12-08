@@ -19,7 +19,7 @@ type BoardViewProps = {
 	readonly loading: boolean
 	readonly onOpen: (ticket: Ticket) => void
 	readonly onNew: () => void
-	readonly onView: (view: 'list' | 'board') => void
+	readonly onView: (view: 'list' | 'board' | 'map') => void
 }
 
 const BoardCard = (props: { readonly project: string; readonly ticket: Ticket; readonly parent?: Ticket }) => {
@@ -64,7 +64,7 @@ const BoardView = (props: BoardViewProps) => {
 								{content.list.value}
 							</Segmented.Trigger>
 							<Segmented.Trigger value='board'>{content.board.value}</Segmented.Trigger>
-							<Segmented.Trigger value='map' disabled title={content.viewSoon.value}>
+							<Segmented.Trigger value='map' onClick={() => props.onView('map')}>
 								{content.map.value}
 							</Segmented.Trigger>
 						</Segmented.List>

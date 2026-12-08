@@ -9,6 +9,7 @@ import { useActor } from '_/app/actor/use-actor'
 import { useContainer } from '_/app/container'
 import { projectPath, ticketPath } from '_/app/route-paths'
 import { BoardView } from './board'
+import { MapView, type TicketView } from './map'
 import { ContextRail } from './context-rail'
 import { NoSelection, TicketDetailPane } from './ticket-detail'
 import { type DetailInput, type SaveInput, type TicketDetail, ticketDetailMachine } from './ticket-detail.machine'
@@ -216,8 +217,11 @@ const TicketsPage = () => {
 		},
 	)
 
-	const view = () => (new URLSearchParams(location.search).get('view') === 'board' ? 'board' : 'list')
-	const setView = (next: 'list' | 'board') => setSearch({ view: next === 'board' ? 'board' : undefined })
+	const view = (): TicketView => {
+		const requested = new URLSearchParams(location.search).get('view')
+		return requested === 'board' || requested === 'map' ? requested : 'list'
+	}
+	const setView = (next: TicketView) => setSearch({ view: next === 'list' ? undefined : next })
 	const rows = () => shownRows(snapshot().context)
 	const loaded = () => snapshot().context.tickets ?? []
 	const allExpanded = () => {
@@ -271,6 +275,14 @@ const TicketsPage = () => {
 					tickets={loaded()}
 					loading={snapshot().matches('loading')}
 					onOpen={open}
+					onNew={() => setCreating(true)}
+					onView={setView}
+				/>
+			) : view() === 'map' ? (
+				<MapView
+					project={params.project}
+					tickets={loaded()}
+					root={loaded().find(ticket => ticket.slug === params.ticket && ticket.wayfinder === 'map')}
 					onNew={() => setCreating(true)}
 					onView={setView}
 				/>

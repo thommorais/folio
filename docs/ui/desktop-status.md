@@ -13,7 +13,7 @@ tracks which designed surfaces are wired, so the next slice starts from facts.
 | Knowledge | `/knowledge`, `/knowledge/:note` | workspace notes, structured bug fields |
 | Checks | `/checks` | verify runs when a checks port exists; honest empty state otherwise |
 | Project overview | `/projects/:project` | tickets, plans, entries, decisions |
-| Tickets | `/projects/:project/tickets[/:ticket]` | tree and board views, detail, activity, history, writes, answer and status note |
+| Tickets | `/projects/:project/tickets[/:ticket]` | tree, board and map views, detail, activity, history, writes, answer and status note |
 | Plans | `/projects/:project/plans[/:plan]` | plans and their step tickets |
 | Docs | `/projects/:project/docs[/:doc]` | docs, reader with outline, body editing |
 | Activity | `/projects/:project/activity` | entries and decisions, kind filters |
@@ -31,7 +31,6 @@ The Tauri command surface behind these screens is listed in
 
 | Interview | no desktop-core domain or port; all use cases exist in Rust |
 | Settings | needs member, share-link and project update commands |
-| Map | the wayfinder graph view is still disabled in the tree toolbar |
 | Plan, decision, knowledge authoring | Rust use cases exist; no commands or ports |
 
 | Checks | no verify bridge in Rust; fixtures only |

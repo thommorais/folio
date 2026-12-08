@@ -502,6 +502,67 @@ describe('board view', () => {
 	})
 })
 
+describe('map view', () => {
+	const base = DEMO_TICKETS[0]!
+	const child = (id: string, overrides: Partial<(typeof DEMO_TICKETS)[number]>) => ({
+		...base,
+		id,
+		slug: id,
+		parentId: 'map-root',
+		dependsOn: [],
+		tags: [],
+		note: '',
+		resolution: '',
+		...overrides,
+	})
+	const mapTickets = [
+		...DEMO_TICKETS,
+		{
+			...base,
+			id: 'map-root',
+			slug: 'map-root',
+			title: 'Map the work',
+			wayfinder: 'map' as const,
+			status: 'in_progress' as const,
+		},
+		child('research-edges', { title: 'Research the edges', status: 'open' as const, wayfinder: 'research' as const }),
+		child('draw-nodes', { title: 'Draw the nodes', status: 'in_progress' as const }),
+		child('dense-graph', { title: 'How dense it gets', status: 'blocked' as const }),
+		child('pick-layout', { title: 'Pick the layout', status: 'done' as const, wayfinder: 'prototype' as const }),
+		child('graph-library', { title: 'Graph library', status: 'cancelled' as const }),
+	]
+
+	it('draws the map nodes and the frontier groups', async () => {
+		const { history } = await mountApp(`${tickets()}?view=map`, { tickets: createFixtureTickets(mapTickets) })
+
+		expect(text(document.body)).toContain('Map the work')
+		for (const group of ['Takeable', 'Blocked', 'Claimed', 'Decisions so far', 'Out of scope']) {
+			expect(text(document.body)).toContain(group)
+		}
+		expect(text(document.body)).toContain('Research the edges')
+		expect(text(document.body)).toContain('Pick the layout')
+
+		await click(linkTo('/projects/folio/tickets/research-edges'))
+
+		expect(history.get()).toBe('/projects/folio/tickets/research-edges')
+	})
+
+	it('explains how to make a map when the project has none', async () => {
+		await mountApp(`${tickets()}?view=map`)
+
+		expect(text(document.body)).toContain('No map ticket in this project')
+		expect(text(document.body)).toContain('--wayfinder map')
+	})
+
+	it('switches to the map from the tree', async () => {
+		const { history } = await mountApp(tickets())
+
+		await click(named('Map'))
+
+		expect(history.get()).toBe('/projects/folio/tickets?view=map')
+	})
+})
+
 describe('keyboard', () => {
 	it('opens the first ticket with j and moves down and up with j and k', async () => {
 		const { history } = await mountApp(tickets())
