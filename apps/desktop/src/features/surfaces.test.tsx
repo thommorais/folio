@@ -104,6 +104,19 @@ describe('Docs', () => {
 		expect(body()).toContain('folio doc get architecture --project folio')
 	})
 
+	it('edits a doc body and shows the saved text', async () => {
+		await mountApp('/projects/folio/docs/architecture')
+
+		await click(named('Edit'))
+		const editor = document.querySelector<HTMLTextAreaElement>('textarea')
+		expect(editor).not.toBeNull()
+		await type(editor as unknown as HTMLInputElement, '# Rewritten\n\nSaved by the app.')
+		await click(named('Save'))
+
+		expect(body()).toContain('Saved by the app.')
+		expect(body()).not.toContain('Hexagonal.')
+	})
+
 	it('explains a doc that does not exist', async () => {
 		await mountApp('/projects/folio/docs/missing')
 

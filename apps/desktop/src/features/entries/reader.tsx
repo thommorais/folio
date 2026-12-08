@@ -1,6 +1,7 @@
 import type { Entry } from '@thom/desktop-core/domain/entry'
 import { entryHeadline } from '@thom/desktop-core/domain/entry'
 import { formatAge } from '@thom/desktop-core/domain/age'
+import type { JSX } from '@solidjs/web'
 import { ChevronRight } from 'lucide-static'
 import { For, Show } from 'solid-js'
 import { Markdown } from '_/components/markdown/markdown'
@@ -13,6 +14,7 @@ type EntryReaderProps = {
 	readonly backHref: string
 	readonly backLabel: string
 	readonly cli?: string
+	readonly actions?: JSX.Element
 	readonly onThisPage: string
 	readonly updated: (age: string) => string
 	readonly underTicket: (id: string) => string
@@ -30,6 +32,8 @@ const EntryReader = (props: EntryReaderProps) => {
 				</a>
 				<Icon svg={ChevronRight} class='text-faint size-3 shrink-0' />
 				<span class='text-fg truncate text-[13px]'>{props.entry.title || entryHeadline(props.entry)}</span>
+				<span class='flex-1' />
+				<Show when={props.actions}>{props.actions}</Show>
 			</div>
 			<div class='mx-auto grid w-full max-w-260 grid-cols-1 gap-10 px-[max(1.5rem,var(--shell-inset,0px))] py-8 xl:grid-cols-[minmax(0,1fr)_11rem]'>
 				<article class='max-w-[46rem] min-w-0'>

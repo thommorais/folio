@@ -48,6 +48,10 @@ const createTauriEntries = (invoke: Invoke): EntriesPort => ({
 		})
 		return result.success ? ok(result.data.map(toEntry)) : err(toEntriesError(result.error))
 	},
+	save: async (project, entry, body) => {
+		const result = await call<EntryDto>(invoke, 'save_entry', { project, entry, body })
+		return result.success ? ok(toEntry(result.data)) : err(toEntriesError(result.error))
+	},
 	forTicket: async (project, ticket) => {
 		const result = await call<EntryDto[]>(invoke, 'list_entries', {
 			project,

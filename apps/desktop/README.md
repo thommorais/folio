@@ -38,9 +38,9 @@ Open a folder containing `folio.toml`. The app remembers the last folder.
 Screens: Home, Inbox (derived from handoffs and open feedback), My work,
 Knowledge, Checks, the project Overview, Tickets (tree, detail, activity),
 Plans, Docs, Activity, Journal, Decisions and the command palette (`cmd+k`).
-Ticket create/edit and project create write in place; every other surface
-reads the Markdown files. Feedback, Interview, Settings and the board/map
-views are still placeholders. Checks have no verify bridge, so the app
+Ticket create/edit, project create and doc bodies write in place; every other
+surface reads the Markdown files. Interview, Settings and the board/map views
+are still placeholders. Checks have no verify bridge, so the app
 shows an honest empty state.
 
 ## Build

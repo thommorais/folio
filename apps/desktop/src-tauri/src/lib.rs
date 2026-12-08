@@ -195,6 +195,19 @@ fn show_entry(
 }
 
 #[tauri::command]
+fn save_entry(
+    project: String,
+    entry: String,
+    body: String,
+    state: State<'_, AppState>,
+) -> Result<EntryDto, String> {
+    with_workspace(&state, |workspace| {
+        reads::save_entry(&workspace.folio, &project, &entry, body)
+    })
+    .map(|entry| EntryDto::from(&entry))
+}
+
+#[tauri::command]
 fn list_plans(project: String, state: State<'_, AppState>) -> Result<Vec<PlanDto>, String> {
     let plans = with_workspace(&state, |workspace| {
         reads::list_plans(&workspace.folio, &project)
@@ -333,6 +346,7 @@ pub fn run() {
             set_ticket_status,
             list_entries,
             show_entry,
+            save_entry,
             list_plans,
             show_plan,
             list_ticket_events,

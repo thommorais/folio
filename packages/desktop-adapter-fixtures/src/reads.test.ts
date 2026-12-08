@@ -56,6 +56,18 @@ describe('createFixtureEntries list', () => {
 	})
 })
 
+describe('createFixtureEntries save', () => {
+	it('replaces the body and keeps the entry listed', async () => {
+		const entries = createFixtureEntries()
+
+		const saved = await entries.save('folio', 'architecture', 'Rewritten')
+		const listed = await entries.list('folio', { kind: 'doc' })
+
+		expect(saved.success && saved.data.body).toBe('Rewritten')
+		expect(listed.success && listed.data.find(entry => entry.slug === 'architecture')?.body).toBe('Rewritten')
+	})
+})
+
 describe('createFixtureSearch', () => {
 	it('finds entries and scopes by kind', async () => {
 		const search = createFixtureSearch()

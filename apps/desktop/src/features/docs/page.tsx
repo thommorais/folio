@@ -2,7 +2,7 @@ import { formatAge } from '@thom/desktop-core/domain/age'
 import { type Entry, entryHeadline } from '@thom/desktop-core/domain/entry'
 import type { Ticket } from '@thom/desktop-core/domain/ticket'
 import { useParams } from '@solidjs/router'
-import { Search } from 'lucide-static'
+import { ChevronRight, Search } from 'lucide-static'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { docPath, ticketPath } from '_/app/route-paths'
@@ -13,6 +13,7 @@ import { Gone } from '_/components/states/gone'
 import { EntryReader } from '_/features/entries/reader'
 import { PageHeader, PageScroll } from '_/features/project/page-header'
 import { useProjectData } from '_/features/project/use-project'
+import { useContainer } from '_/app/container'
 
 const DocRow = (props: { readonly project: string; readonly doc: Entry; readonly now: Date }) => {
 	const content = useIntlayer('docs')
@@ -50,13 +51,40 @@ const DocDetail = (props: {
 	readonly onRetry: () => void
 }) => {
 	const content = useIntlayer('docs')
+	const { entries } = useContainer()
+	const [editing, setEditing] = createSignal(false)
+	const [draft, setDraft] = createSignal('')
+	const [override, setOverride] = createSignal<Entry>()
+	const [saving, setSaving] = createSignal(false)
+	const [saveError, setSaveError] = createSignal(false)
 	const doc = () => props.docs.find(entry => entry.slug === props.reference || entry.id === props.reference)
+	const current = () => override() ?? doc()
+	const startEdit = () => {
+		const entry = current()
+		if (!entry) return
+		setDraft(entry.body)
+		setSaveError(false)
+		setEditing(true)
+	}
+	const save = async () => {
+		const entry = current()
+		if (!entry) return
+		setSaving(true)
+		const result = await entries.save(props.project, entry.id, draft())
+		setSaving(false)
+		if (!result.success) {
+			setSaveError(true)
+			return
+		}
+		setOverride(result.data)
+		setEditing(false)
+	}
 
 	return (
 		<Show when={!props.loading} fallback={<RowSkeleton class='p-6' rows={6} />}>
 			<Show when={!props.failed}>
 				<Show
-					when={doc()}
+					when={current()}
 					fallback={
 						<Gone
 							title={content.goneTitle.value}
@@ -67,17 +95,72 @@ const DocDetail = (props: {
 					}
 				>
 					{entry => (
-						<EntryReader
-							entry={entry()}
-							kindLabel={content.kind.value}
-							backHref={docPath(props.project)}
-							backLabel={content.backToDocs.value}
-							cli={`folio doc get ${entry().slug ?? entry().id} --project ${props.project}`}
-							onThisPage={content.onThisPage.value}
-							updated={age => content.updated({ age }).value}
-							underTicket={id => content.underTicket({ id }).value}
-							now={new Date()}
-						/>
+						<Show
+							when={editing()}
+							fallback={
+								<EntryReader
+									entry={entry()}
+									kindLabel={content.kind.value}
+									backHref={docPath(props.project)}
+									backLabel={content.backToDocs.value}
+									cli={`folio doc get ${entry().slug ?? entry().id} --project ${props.project}`}
+									onThisPage={content.onThisPage.value}
+									updated={age => content.updated({ age }).value}
+									underTicket={id => content.underTicket({ id }).value}
+									now={new Date()}
+									actions={
+										<button
+											type='button'
+											class='border-line text-fg hover:bg-dim inline-flex h-7 items-center border px-2 text-[13px]'
+											onClick={startEdit}
+										>
+											{content.edit.value}
+										</button>
+									}
+								/>
+							}
+						>
+							<div class='h-full overflow-y-auto'>
+								<div class='border-line flex h-11 items-center gap-2 border-b pr-3 pl-[calc(var(--shell-inset,0px)+1.5rem)]'>
+									<a href={docPath(props.project)} class='text-muted hover:text-fg text-[13px]'>
+										{content.backToDocs.value}
+									</a>
+									<Icon svg={ChevronRight} class='text-faint size-3' />
+									<span class='text-fg truncate text-[13px]'>{entry().title || entryHeadline(entry())}</span>
+									<span class='flex-1' />
+									<button
+										type='button'
+										class='text-muted hover:text-fg h-7 px-2 text-[13px]'
+										disabled={saving()}
+										onClick={() => setEditing(false)}
+									>
+										{content.cancel.value}
+									</button>
+									<button
+										type='button'
+										class='bg-fg text-canvas inline-flex h-7 items-center px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
+										disabled={saving()}
+										onClick={() => void save()}
+									>
+										{saving() ? content.saving.value : content.save.value}
+									</button>
+								</div>
+								<div class='mx-auto flex w-full max-w-200 flex-col gap-3 px-[max(1.5rem,var(--shell-inset,0px))] py-6'>
+									<h1 class='text-fg text-[26px]/8 font-medium'>{entry().title || entryHeadline(entry())}</h1>
+									<textarea
+										aria-label={content.editorLabel.value}
+										class='border-line text-fg min-h-120 w-full resize-y border bg-transparent p-3 font-mono text-[13px]/6 outline-none select-text'
+										value={draft()}
+										onInput={event => setDraft(event.currentTarget.value)}
+									/>
+									<Show when={saveError()}>
+										<p role='alert' class='text-red text-xs'>
+											{content.saveFailed.value}
+										</p>
+									</Show>
+								</div>
+							</div>
+						</Show>
 					)}
 				</Show>
 			</Show>

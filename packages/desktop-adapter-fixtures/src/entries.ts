@@ -1,7 +1,7 @@
 import type { RecentRecord } from '@thom/desktop-core/domain/activity'
 import type { Entry } from '@thom/desktop-core/domain/entry'
-import type { EntriesPort } from '@thom/desktop-core/ports/entries'
-import { ok } from '@thom/safe-return'
+import { EntriesError, type EntriesPort } from '@thom/desktop-core/ports/entries'
+import { err, ok } from '@thom/safe-return'
 import { hoursBefore } from './clock'
 import { DEMO_PROJECTS } from './projects'
 import { DEMO_TICKETS } from './tickets'
@@ -123,26 +123,40 @@ const toRecent = (item: Entry): RecentRecord => ({
 	at: item.createdAt,
 })
 
-const createFixtureEntries = (entries: readonly Entry[] = DEMO_ENTRIES): EntriesPort => ({
-	list: async (project, { kind, ticket, plan }) =>
-		ok(
-			entries.filter(
-				item =>
-					item.projectId === project &&
-					(kind === undefined || item.kind === kind) &&
-					(ticket === undefined || item.ticketId === ticket) &&
-					(plan === undefined || item.planId === plan),
+const createFixtureEntries = (seed: readonly Entry[] = DEMO_ENTRIES): EntriesPort => {
+	let entries = seed
+	const save = (next: Entry): Entry => {
+		entries = entries.map(entry => (entry.id === next.id ? next : entry))
+		return next
+	}
+
+	return {
+		list: async (project, { kind, ticket, plan }) =>
+			ok(
+				entries.filter(
+					item =>
+						item.projectId === project &&
+						(kind === undefined || item.kind === kind) &&
+						(ticket === undefined || item.ticketId === ticket) &&
+						(plan === undefined || item.planId === plan),
+				),
 			),
-		),
-	forTicket: async (project, ticket) =>
-		ok(entries.filter(item => item.projectId === project && item.ticketId === ticket)),
-	recent: async limit =>
-		ok(
-			[...entries]
-				.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-				.slice(0, limit)
-				.map(toRecent),
-		),
-})
+		forTicket: async (project, ticket) =>
+			ok(entries.filter(item => item.projectId === project && item.ticketId === ticket)),
+		save: async (project, reference, body) => {
+			const found = entries.find(
+				entry => entry.projectId === project && (entry.id === reference || entry.slug === reference),
+			)
+			return found ? ok(save({ ...found, body, updatedAt: new Date() })) : err(EntriesError.NotFound)
+		},
+		recent: async limit =>
+			ok(
+				[...entries]
+					.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+					.slice(0, limit)
+					.map(toRecent),
+			),
+	}
+}
 
 export { createFixtureEntries, DEMO_ENTRIES }

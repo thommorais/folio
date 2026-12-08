@@ -45,6 +45,16 @@ pub fn show_entry(folio: &Folio, project: &str, reference: &str) -> DomainResult
     folio.get_entry(project, reference)
 }
 
+pub fn save_entry(
+    folio: &Folio,
+    project: &str,
+    reference: &str,
+    body: String,
+) -> DomainResult<Entry> {
+    let current = folio.get_entry(project, reference)?;
+    folio.replace_entry(project, reference, body, current.meta)
+}
+
 pub fn ticket_events(folio: &Folio, project: &str, ticket: &str) -> DomainResult<Vec<TicketEvent>> {
     folio.ticket_events(project, ticket)
 }
@@ -102,8 +112,8 @@ mod tests {
     use folio_domain::{DomainError, PlanStatus};
 
     use super::{
-        list_decisions, list_entries, list_feedback, list_knowledge, list_plans, search,
-        show_entry, show_knowledge, ticket_events,
+        list_decisions, list_entries, list_feedback, list_knowledge, list_plans, save_entry,
+        search, show_entry, show_knowledge, ticket_events,
     };
     use crate::state;
 
@@ -205,6 +215,27 @@ mod tests {
 
         assert_eq!(by_slug.id, entry.id);
         assert_eq!(by_id.title, "Architecture");
+    }
+
+    #[test]
+    fn saves_a_new_entry_body_and_keeps_its_meta() {
+        let workspace = workspace();
+        let entry = workspace
+            .folio
+            .write_entry(draft(folio_domain::EntryKind::Doc, "Architecture", "Old body"))
+            .unwrap();
+
+        let saved = save_entry(
+            &workspace.folio,
+            "acme",
+            "architecture",
+            "New body".to_string(),
+        )
+        .unwrap();
+
+        assert_eq!(saved.id, entry.id);
+        assert_eq!(saved.body, "New body");
+        assert_eq!(show_entry(&workspace.folio, "acme", "architecture").unwrap().body, "New body");
     }
 
     #[test]

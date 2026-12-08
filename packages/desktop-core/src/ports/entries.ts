@@ -17,6 +17,7 @@ type EntryQuery = {
 
 type EntriesPort = {
 	readonly list: (project: string, query: EntryQuery) => Promise<Safe<readonly Entry[], EntriesError>>
+	readonly save: (project: string, entry: string, body: string) => Promise<Safe<Entry, EntriesError>>
 	readonly forTicket: (project: string, ticket: string) => Promise<Safe<readonly Entry[], EntriesError>>
 	readonly recent: (limit: number) => Promise<Safe<readonly RecentRecord[], EntriesError>>
 }

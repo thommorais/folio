@@ -69,8 +69,8 @@ pnpm desktop:bundle  # release bundle
 
 Open a folder that contains `folio.toml`. The shell covers Home, Inbox, My work,
 Knowledge, Checks, the project Overview, Tickets, Plans, Docs, Activity, Journal
-and Decisions, plus a command palette on `cmd+k`. Ticket and project writes are
-live; entry, plan, decision and knowledge authoring still belongs to the CLI.
+and Decisions, plus a command palette on `cmd+k`. Ticket, project and doc-body writes are
+live; plan, decision and knowledge authoring still belongs to the CLI.
 
 ## Development
 

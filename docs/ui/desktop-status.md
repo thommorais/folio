@@ -15,7 +15,7 @@ tracks which designed surfaces are wired, so the next slice starts from facts.
 | Project overview | `/projects/:project` | tickets, plans, entries, decisions |
 | Tickets | `/projects/:project/tickets[/:ticket]` | tree, detail, activity, ticket writes |
 | Plans | `/projects/:project/plans[/:plan]` | plans and their step tickets |
-| Docs | `/projects/:project/docs[/:doc]` | docs, reader with outline |
+| Docs | `/projects/:project/docs[/:doc]` | docs, reader with outline, body editing |
 | Activity | `/projects/:project/activity` | entries and decisions, kind filters |
 | Journal | `/projects/:project/journal[/:entry]` | journal entries, reader with outline |
 | Decisions | `/projects/:project/decisions[/:number]` | ADRs grouped by status |
@@ -28,13 +28,12 @@ The Tauri command surface behind these screens is listed in
 
 | Surface | Gap |
 | --- | --- |
-| Feedback | read port exists; the screen is still a placeholder |
+
 | Interview | no desktop-core domain or port; all use cases exist in Rust |
 | Settings | needs member, share-link and project update commands |
 | Board and map | ticket views are still disabled in the tree toolbar |
-| Doc editor | reads docs; `replace_entry` needs a command and an editor |
 | Plan, decision, knowledge authoring | Rust use cases exist; no commands or ports |
-| Ticket detail tabs | Docs, Plans and Decisions tabs are missing |
+
 | Checks | no verify bridge in Rust; fixtures only |
 | Sync | `folio-adapter-git` is not in the desktop composition root |
 

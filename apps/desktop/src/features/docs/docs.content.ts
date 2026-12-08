@@ -22,6 +22,12 @@ const docsContent = {
 		loadFailed: t({ en: 'Could not load the docs.' }),
 		open: t({ en: 'Open doc' }),
 		count: t({ en: insert('{{count}} docs') }),
+		edit: t({ en: 'Edit' }),
+		save: t({ en: 'Save' }),
+		cancel: t({ en: 'Cancel' }),
+		saving: t({ en: 'Saving…' }),
+		saveFailed: t({ en: 'The doc was not saved. Try again.' }),
+		editorLabel: t({ en: 'Doc body in markdown' }),
 	},
 } satisfies Dictionary
 
