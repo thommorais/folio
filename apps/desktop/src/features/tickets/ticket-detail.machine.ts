@@ -1,5 +1,6 @@
 import type { Decision } from '@thom/desktop-core/domain/decision'
 import type { Entry } from '@thom/desktop-core/domain/entry'
+import type { TicketEvent } from '@thom/desktop-core/domain/event'
 import type { Plan } from '@thom/desktop-core/domain/plan'
 import type { Ticket, TicketStatus } from '@thom/desktop-core/domain/ticket'
 import type { TicketEdit, TicketsError } from '@thom/desktop-core/ports/tickets'
@@ -11,6 +12,7 @@ type TicketDetail = {
 	readonly entries: readonly Entry[]
 	readonly plans: readonly Plan[]
 	readonly decisions: readonly Decision[]
+	readonly events: readonly TicketEvent[]
 }
 
 type DetailInput = {

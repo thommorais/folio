@@ -1,4 +1,5 @@
 import type { Decision } from '@thom/desktop-core/domain/decision'
+import type { TicketEvent } from '@thom/desktop-core/domain/event'
 import type { Plan } from '@thom/desktop-core/domain/plan'
 import { isTerminal, type Ticket } from '@thom/desktop-core/domain/ticket'
 import type { TicketsError } from '@thom/desktop-core/ports/tickets'
@@ -42,6 +43,7 @@ type TicketDetailPaneProps = {
 	readonly saveError?: TicketsError
 	readonly plans: readonly Plan[]
 	readonly decisions: readonly Decision[]
+	readonly events: readonly TicketEvent[]
 	readonly onChange: (change: TicketChange) => void
 }
 
@@ -269,6 +271,7 @@ const TicketBody = (props: {
 	readonly editingTitle: boolean
 	readonly plans: readonly Plan[]
 	readonly decisions: readonly Decision[]
+	readonly events: readonly TicketEvent[]
 	readonly onEditTitle: (editing: boolean) => void
 	readonly onChange: (change: TicketChange) => void
 }) => {
@@ -343,6 +346,32 @@ const TicketBody = (props: {
 				</Match>
 				<Match when={tab() === 'activity'}>
 					<ActivityFeed entries={props.entries} now={props.now} />
+					<section class='pt-6' aria-labelledby='ticket-history'>
+						<div class='flex items-baseline gap-2 pb-2'>
+							<h3 id='ticket-history' class='text-fg text-[13px] font-medium'>
+								{content.history.value}
+							</h3>
+							<span class='text-muted font-mono text-[11px]'>{String(props.events.length)}</span>
+						</div>
+						<ul>
+							<For each={props.events} fallback={<li class='text-muted text-[13px]'>{content.noHistory.value}</li>}>
+								{event => (
+									<li class='border-line flex items-center gap-3 border-b py-2 text-[12px]'>
+										<time class='text-faint w-12 shrink-0 font-mono text-[11px]' datetime={event.at.toISOString()}>
+											{new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }).format(event.at)}
+										</time>
+										<span class='text-fg w-20 shrink-0 font-mono text-[11px]'>{event.kind}</span>
+										<Show when={event.from || event.to}>
+											<span class='text-muted font-mono text-[11px]'>
+												{event.from || '—'} → {event.to || '—'}
+											</span>
+										</Show>
+										<span class='text-faint ms-auto font-mono text-[11px]'>{event.source}</span>
+									</li>
+								)}
+							</For>
+						</ul>
+					</section>
 				</Match>
 				<Match when={tab() === 'children'}>
 					<ChildList project={props.project} children={props.children} />
@@ -456,6 +485,7 @@ const TicketDetailPane = (props: TicketDetailPaneProps) => {
 									saveError={props.saveError}
 									plans={props.plans}
 									decisions={props.decisions}
+									events={props.events}
 									editingTitle={editingTitle()}
 									onEditTitle={setEditingTitle}
 									onChange={props.onChange}

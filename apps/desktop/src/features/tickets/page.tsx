@@ -40,25 +40,29 @@ const SelectedTicket = (props: {
 	readonly onFocus: (slug: string | undefined) => void
 	readonly onSaved: (ticket: Ticket) => void
 }) => {
-	const { clock, decisions, entries, plans: plansPort, tickets } = useContainer()
+	const { clock, decisions, entries, events, plans: plansPort, tickets } = useContainer()
 	const [railOpen, setRailOpen] = createSignal(false)
 	const [snapshot, send] = useActor(
 		ticketDetailMachine.provide({
 			actors: {
 				load: fromPromise(async ({ input }: { input: DetailInput }) => {
-					const [ticket, records, planList, decisionList] = await Promise.all([
+					const [ticket, records, planList, decisionList, history] = await Promise.all([
 						tickets.get(input.project, input.ticket),
 						entries.forTicket(input.project, input.ticket),
 						plansPort.list(input.project),
 						decisions.list(input.project, {}),
+						events.forTicket(input.project, input.ticket),
 					])
 					if (!ticket.success) return ticket
-					if (!records.success || !planList.success || !decisionList.success) return err(TicketsError.Unavailable)
+					if (!records.success || !planList.success || !decisionList.success || !history.success) {
+						return err(TicketsError.Unavailable)
+					}
 					return ok<TicketDetail>({
 						ticket: ticket.data,
 						entries: records.data,
 						plans: planList.data.filter(plan => plan.ticketId === ticket.data.id),
 						decisions: decisionList.data.filter(decision => decision.ticketId === ticket.data.id),
+						events: history.data,
 					})
 				}),
 				save: fromPromise(({ input }: { input: SaveInput }) =>
@@ -128,6 +132,7 @@ const SelectedTicket = (props: {
 				saveError={snapshot().context.saveError}
 				plans={snapshot().context.data?.plans ?? []}
 				decisions={snapshot().context.data?.decisions ?? []}
+				events={snapshot().context.data?.events ?? []}
 				onChange={change => send({ type: 'CHANGE', change })}
 			/>
 			<Show when={state() === 'ready' ? ticket() : undefined}>

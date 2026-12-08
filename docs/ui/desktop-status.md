@@ -13,7 +13,7 @@ tracks which designed surfaces are wired, so the next slice starts from facts.
 | Knowledge | `/knowledge`, `/knowledge/:note` | workspace notes, structured bug fields |
 | Checks | `/checks` | verify runs when a checks port exists; honest empty state otherwise |
 | Project overview | `/projects/:project` | tickets, plans, entries, decisions |
-| Tickets | `/projects/:project/tickets[/:ticket]` | tree and board views, detail, activity, writes, answer and status note |
+| Tickets | `/projects/:project/tickets[/:ticket]` | tree and board views, detail, activity, history, writes, answer and status note |
 | Plans | `/projects/:project/plans[/:plan]` | plans and their step tickets |
 | Docs | `/projects/:project/docs[/:doc]` | docs, reader with outline, body editing |
 | Activity | `/projects/:project/activity` | entries and decisions, kind filters |

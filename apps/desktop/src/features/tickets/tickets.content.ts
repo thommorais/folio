@@ -91,6 +91,8 @@ const ticketsContent = {
 		activityHint: t({ en: 'logs, handoffs, resolutions, child changes' }),
 		noActivity: t({ en: 'No activity yet.' }),
 		noChildren: t({ en: 'No children.' }),
+		history: t({ en: 'History' }),
+		noHistory: t({ en: 'No recorded history.' }),
 		docs: t({ en: 'Docs' }),
 		plans: t({ en: 'Plans' }),
 		decisions: t({ en: 'Decisions' }),

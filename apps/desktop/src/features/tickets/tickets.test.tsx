@@ -181,9 +181,10 @@ describe('ticket detail', () => {
 
 		const entries = [...(detail()?.querySelectorAll('li') ?? [])].map(entry => text(entry))
 		expect(text(detail()?.querySelector('h3'))).toBe('Today')
-		expect(entries).toHaveLength(2)
+		expect(entries).toHaveLength(4)
 		expect(entries[0]).toContain('13:00')
 		expect(entries[0]).toContain('Real maps in this workspace top out around 12 children')
+		expect(text(detail())).toContain('History')
 		expect(entries[1]).toContain('11:00')
 		expect(entries[1]).toContain('Generated maps at 10, 50 and 200 children.')
 	})
