@@ -1,16 +1,27 @@
-import { type Dictionary, t } from 'intlayer'
+import { type Dictionary, insert, t } from 'intlayer'
 
 const checksContent = {
 	key: 'checks',
 	content: {
 		title: t({ en: 'Checks' }),
 		hint: t({ en: 'live from folio-verify' }),
-		emptyTitle: t({ en: 'Checks run in the verify tool' }),
+		emptyTitle: t({ en: 'folio-verify is not installed' }),
 		emptyDetail: t({
-			en: 'Verify runs arrive from folio-verify over the local socket. This build has no verify bridge, so there is nothing to list.',
+			en: 'Checks run by shelling out to folio-verify --format json. Put the binary on PATH, then run checks here.',
 		}),
 		noRuns: t({ en: 'No verify runs yet.' }),
 		loadFailed: t({ en: 'Could not load the checks.' }),
+		run: t({ en: 'Run checks' }),
+		running: t({ en: 'Running…' }),
+		runFailed: t({ en: 'The verify run did not produce a report.' }),
+		checks: t({ en: 'Measured checks' }),
+		judgments: t({ en: 'Judgments' }),
+		noJudgments: t({ en: 'No judgments recorded.' }),
+		notConfigured: t({ en: insert('Not configured: {{names}}') }),
+		skipped: t({ en: insert('Skipped: {{names}}') }),
+		started: t({ en: insert('started {{age}}') }),
+		output: t({ en: 'Output' }),
+		selectHint: t({ en: 'Select a run to read its checks.' }),
 		statuses: {
 			running: t({ en: 'Running' }),
 			passed: t({ en: 'Passed' }),

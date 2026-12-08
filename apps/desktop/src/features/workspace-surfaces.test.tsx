@@ -100,7 +100,16 @@ describe('Checks', () => {
 	it('says so when there is no verify bridge', async () => {
 		await mountApp('/checks', { checks: undefined })
 
-		expect(body()).toContain('Checks run in the verify tool')
+		expect(body()).toContain('folio-verify is not installed')
+	})
+
+	it('runs verify and shows the measured checks', async () => {
+		await mountApp('/checks')
+
+		await click(named('Run checks'))
+
+		expect(body()).toContain('make test')
+		expect(body()).toContain('All measured checks passed.')
 	})
 
 	it('shows the empty list when verify has no runs', async () => {

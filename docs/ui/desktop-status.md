@@ -11,7 +11,7 @@ tracks which designed surfaces are wired, so the next slice starts from facts.
 | Inbox | `/inbox` | derived handoffs + open feedback, local read marks |
 | My work | `/my-work` | tickets whose `assignee` matches the account |
 | Knowledge | `/knowledge`, `/knowledge/:note` | notes, structured bug fields, create form |
-| Checks | `/checks` | verify runs when a checks port exists; honest empty state otherwise |
+| Checks | `/checks` | runs `folio-verify --format json` on demand and reads the cached run |
 | Project overview | `/projects/:project` | tickets, plans, entries, decisions |
 | Tickets | `/projects/:project/tickets[/:ticket]` | tree, board and map views, detail, activity, history, writes, answer and status note |
 | Plans | `/projects/:project/plans[/:plan]` | plans, step tickets and a create form |
@@ -36,8 +36,9 @@ The Tauri command surface behind these screens is listed in
 
 ## Known backend limits
 
-- No verify runs: `folio-verify` is a separate Go tool outside this repository,
-  so the desktop keeps its honest Checks empty state until a bridge exists.
+- Checks shell out to `folio-verify` when it is on PATH and parse a tolerant
+  superset of its JSON. There is still no socket bridge, and the current Go tool
+  is external to this repository; the parser is ready for the Rust rewrite.
 - No members or share links in the local workspace model.
 - Current decision version history is only a counter; the history stays in Git.
 - The desktop search builds an in-process inverted index (title and body

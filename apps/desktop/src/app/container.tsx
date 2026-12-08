@@ -17,6 +17,7 @@ import { createFixtureSearch } from '@thom/adapter-desktop-fixtures/search'
 import { createFixtureSync } from '@thom/adapter-desktop-fixtures/sync'
 import { createFixtureTickets } from '@thom/adapter-desktop-fixtures/tickets'
 import { createFixtureAccount, createFixtureWorkspace } from '@thom/adapter-desktop-fixtures/workspace'
+import { createTauriChecks } from '@thom/adapter-desktop-tauri/checks'
 import { createTauriDecisions } from '@thom/adapter-desktop-tauri/decisions'
 import { createTauriEntries } from '@thom/adapter-desktop-tauri/entries'
 import { createTauriEvents } from '@thom/adapter-desktop-tauri/events'
@@ -102,6 +103,7 @@ const createTauriContainer = (): Container => {
 	const interviews = createTauriInterviews(invoke)
 
 	return {
+		checks: createTauriChecks(invoke),
 		clock: { now: () => new Date() },
 		decisions: createTauriDecisions(invoke),
 		entries,

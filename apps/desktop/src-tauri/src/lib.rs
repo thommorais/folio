@@ -4,10 +4,11 @@ mod interviews;
 mod reads;
 mod search_index;
 mod state;
+mod verify;
 
 use dto::{
     DecisionDto, EntryDto, FeedbackDto, InterviewDto, KnowledgeDto, PlanDto, ProjectDto, SearchHitDto,
-    SyncReportDto, SyncStatusDto, TicketDto, TicketEventDto, WorkspaceDto,
+    SyncReportDto, SyncStatusDto, TicketDto, TicketEventDto, VerifyRunDto, WorkspaceDto,
 };
 use folio_application::ports::SyncPort;
 use folio_domain::TicketFilter;
@@ -32,6 +33,7 @@ fn open_workspace(path: String, state: State<'_, AppState>) -> Result<WorkspaceD
     let dto = workspace_dto(&workspace).map_err(|error| error.to_string())?;
     *state.workspace.lock().map_err(|error| error.to_string())? = Some(workspace);
     *state.index.lock().map_err(|error| error.to_string())? = None;
+    *state.verify.lock().map_err(|error| error.to_string())? = None;
     Ok(dto)
 }
 
@@ -45,6 +47,7 @@ fn create_workspace(
     let dto = workspace_dto(&workspace).map_err(|error| error.to_string())?;
     *state.workspace.lock().map_err(|error| error.to_string())? = Some(workspace);
     *state.index.lock().map_err(|error| error.to_string())? = None;
+    *state.verify.lock().map_err(|error| error.to_string())? = None;
     Ok(dto)
 }
 
@@ -283,6 +286,35 @@ fn show_plan(project: String, plan: String, state: State<'_, AppState>) -> Resul
         reads::show_plan(&workspace.folio, &project, &plan)
     })
     .map(|plan| PlanDto::from(&plan))
+}
+
+#[tauri::command]
+fn verify_available() -> bool {
+    verify::find_binary().is_some()
+}
+
+#[tauri::command]
+fn last_verify(state: State<'_, AppState>) -> Result<Option<VerifyRunDto>, String> {
+    let cached = state.verify.lock().map_err(|error| error.to_string())?;
+    Ok(cached.as_ref().map(VerifyRunDto::from))
+}
+
+#[tauri::command]
+async fn run_verify(state: State<'_, AppState>) -> Result<VerifyRunDto, String> {
+    let root = {
+        let guard = state.workspace.lock().map_err(|error| error.to_string())?;
+        guard
+            .as_ref()
+            .ok_or_else(|| "open a workspace first".to_string())?
+            .root
+            .clone()
+    };
+    let run = tauri::async_runtime::spawn_blocking(move || verify::run(&root))
+        .await
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())?;
+    *state.verify.lock().map_err(|error| error.to_string())? = Some(run.clone());
+    Ok(VerifyRunDto::from(&run))
 }
 
 #[tauri::command]
@@ -570,6 +602,9 @@ pub fn run() {
             answer_interview_question,
             skip_interview_question,
             complete_interview,
+            verify_available,
+            last_verify,
+            run_verify,
             sync_status,
             sync_init,
             sync_pull,

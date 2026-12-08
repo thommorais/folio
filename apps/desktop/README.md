@@ -72,5 +72,6 @@ pnpm --filter @thom/desktop tauri:build
 | `search` | Indexed hits across tickets, entries, plans, decisions, interviews, feedback and knowledge |
 | `list_feedback` / `show_feedback` | Captured feedback items |
 | `sync_status` / `sync_init` / `sync_pull` / `sync_commit` / `sync_push` | Git status and operations |
+| `verify_available` / `last_verify` / `run_verify` | Run folio-verify and read the cached run |
 
-Still not exposed: claims, verify runs and members/share links.
+Still not exposed: claims, members and share links.

@@ -38,6 +38,7 @@ pub struct WorkspaceState {
 pub struct AppState {
     pub workspace: Mutex<Option<WorkspaceState>>,
     pub index: Mutex<Option<crate::search_index::SearchIndex>>,
+    pub verify: Mutex<Option<crate::verify::VerifyRun>>,
 }
 
 pub fn build(root: PathBuf) -> Folio {

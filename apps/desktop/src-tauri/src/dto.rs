@@ -583,3 +583,55 @@ impl From<folio_application::ports::SyncReport> for SyncReportDto {
         }
     }
 }
+
+#[derive(Serialize)]
+pub struct VerifyCheckDto {
+    pub name: String,
+    pub command: String,
+    pub source: String,
+    pub status: String,
+    pub output: String,
+    pub duration_ms: Option<u64>,
+}
+
+#[derive(Serialize)]
+pub struct VerifyRunDto {
+    pub id: String,
+    pub goal: String,
+    pub repo: String,
+    pub status: String,
+    pub started_at: DateTime<Utc>,
+    pub finished_at: Option<DateTime<Utc>>,
+    pub checks: Vec<VerifyCheckDto>,
+    pub judgments: Vec<String>,
+    pub not_configured: Vec<String>,
+    pub skipped: Vec<String>,
+}
+
+impl From<&crate::verify::VerifyRun> for VerifyRunDto {
+    fn from(run: &crate::verify::VerifyRun) -> Self {
+        Self {
+            id: run.id.clone(),
+            goal: run.goal.clone(),
+            repo: run.repo.clone(),
+            status: run.status.clone(),
+            started_at: run.started_at,
+            finished_at: run.finished_at,
+            checks: run
+                .checks
+                .iter()
+                .map(|check| VerifyCheckDto {
+                    name: check.name.clone(),
+                    command: check.command.clone(),
+                    source: check.source.clone(),
+                    status: check.status.clone(),
+                    output: check.output.clone(),
+                    duration_ms: check.duration_ms,
+                })
+                .collect(),
+            judgments: run.judgments.clone(),
+            not_configured: run.not_configured.clone(),
+            skipped: run.skipped.clone(),
+        }
+    }
+}
