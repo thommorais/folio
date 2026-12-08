@@ -11,10 +11,9 @@ describe('Settings', () => {
 
 		expect(heading()).toBe('folio')
 		expect(body()).toContain('General')
-		expect(body()).toContain('Members')
-		expect(body()).toContain('A local workspace has no member list')
-		expect(body()).toContain('Share links')
+		expect(body()).toContain('Sync')
 		expect(body()).toContain('Danger zone')
+		expect(body()).not.toContain('Members')
 	})
 
 	it('renames the project and reloads the shell', async () => {

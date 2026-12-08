@@ -12,14 +12,6 @@ const settingsContent = {
 		save: t({ en: 'Save changes' }),
 		saving: t({ en: 'Saving…' }),
 		saved: t({ en: 'Saved' }),
-		members: t({ en: 'Members' }),
-		membersDetail: t({
-			en: 'A local workspace has no member list. Everyone who can clone the Git repository can read it, and writes follow the files.',
-		}),
-		shareLinks: t({ en: 'Share links' }),
-		shareLinksDetail: t({
-			en: 'Public share links are not available in the local workspace. Git is how this project is shared today.',
-		}),
 		dangerZone: t({ en: 'Danger zone' }),
 		sync: t({ en: 'Sync' }),
 		syncDetail: t({
@@ -54,7 +46,6 @@ const settingsContent = {
 			'not-found': t({ en: 'This project no longer exists.' }),
 			unavailable: t({ en: 'The change was not saved. Try again.' }),
 		},
-		localAccount: t({ en: insert('Local account: {{name}}') }),
 		goneTitle: t({ en: 'This project no longer exists' }),
 		goneDetail: t({ en: 'It may have been archived or removed from the workspace.' }),
 		backHome: t({ en: 'Back to Home' }),

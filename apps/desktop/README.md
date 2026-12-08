@@ -75,4 +75,7 @@ pnpm --filter @thom/desktop tauri:build
 | `sync_status` / `sync_init` / `sync_pull` / `sync_commit` / `sync_push` | Git status and operations |
 | `verify_available` / `last_verify` / `run_verify` | Run folio-verify and read the cached run |
 
-Still not exposed: claims, members and share links.
+Still not exposed: claims.
+
+Out of scope: authentication, members and share links. This is a local
+Git-backed workspace with no web client.

@@ -20,11 +20,17 @@ tracks which designed surfaces are wired, so the next slice starts from facts.
 | Journal | `/projects/:project/journal[/:entry]` | journal entries, reader with outline |
 | Decisions | `/projects/:project/decisions[/:number]` | ADRs grouped by status; accept, reject and deprecate |
 | Interviews | `/projects/:project/interviews[/:interview]` | rooms with questions, options, thread, answer, skip and finish |
-| Settings | `/projects/:project/settings` | rename, describe, archive, Git sync; local member and share-link notes |
+| Settings | `/projects/:project/settings` | rename, describe, archive and Git sync |
 | Command palette | `cmd+k` | workspace search across kinds |
 
 The Tauri command surface behind these screens is listed in
 `apps/desktop/README.md`.
+
+## Out of scope
+
+There is no authentication, no member list and no public share links. This is a
+local app over a Git-backed workspace; the repository is the only sharing path,
+and there is no web client.
 
 ## Not wired yet
 
@@ -39,7 +45,6 @@ The Tauri command surface behind these screens is listed in
 - Checks shell out to `folio-verify` when it is on PATH and parse a tolerant
   superset of its JSON. There is still no socket bridge, and the current Go tool
   is external to this repository; the parser is ready for the Rust rewrite.
-- No members or share links in the local workspace model.
 - Current decision version history is only a counter; the history stays in Git.
 - Search uses the shared `folio-search` crate: an in-process inverted index
   (title and body tokens, prefix matching, weighted ranking, snippets). The

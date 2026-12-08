@@ -204,27 +204,6 @@ const SettingsPage = () => {
 							</div>
 						</section>
 
-						<section class='pt-8' aria-labelledby='settings-members'>
-							<h2 id='settings-members' class='text-fg pb-1 text-[15px] font-medium'>
-								{content.members.value}
-							</h2>
-							<p class='text-muted max-w-140 text-[13px] text-pretty'>{content.membersDetail.value}</p>
-							<Show when={container.account}>
-								{account => (
-									<p class='text-muted pt-1 font-mono text-[11px]'>
-										{content.localAccount({ name: account().current().name }).value}
-									</p>
-								)}
-							</Show>
-						</section>
-
-						<section class='pt-8' aria-labelledby='settings-shares'>
-							<h2 id='settings-shares' class='text-fg pb-1 text-[15px] font-medium'>
-								{content.shareLinks.value}
-							</h2>
-							<p class='text-muted max-w-140 text-[13px] text-pretty'>{content.shareLinksDetail.value}</p>
-						</section>
-
 						<section class='pt-8' aria-labelledby='settings-sync'>
 							<h2 id='settings-sync' class='text-fg pb-1 text-[15px] font-medium'>
 								{content.sync.value}
