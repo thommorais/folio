@@ -94,3 +94,4 @@ CLI and bundles the desktop app in one step.
 - [Agent value and proposed solutions](docs/product/agent-value-and-solutions.md)
 - [Automatic capture](docs/product/automatic-capture.md)
 - [UI redesign brief](docs/ui/redesign-brief.md)
+- [Desktop implementation status](docs/ui/desktop-status.md)
