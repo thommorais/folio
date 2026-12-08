@@ -17,6 +17,7 @@ import { PlansPage } from './features/plans/page'
 import { SearchPage } from './features/search/page'
 import { SettingsPage } from './features/settings/page'
 import { OverviewPage } from './features/project/page'
+import { TicketFullPage } from './features/tickets/full-page'
 import { TicketsPage } from './features/tickets/page'
 
 type RouterOptions = Omit<Parameters<typeof createRouter>[0], 'routes'>
@@ -33,6 +34,7 @@ const routes = defineRoutes([
 			{ path: '/recent', component: RecentPage },
 			{ path: '/my-work', component: MyWorkPage },
 			{ path: '/checks', component: ChecksPage },
+			{ path: '/projects/:project/tickets/:ticket/full', component: TicketFullPage },
 			{ path: '/projects/:project/tickets/:ticket?', component: TicketsPage },
 			{ path: '/projects/:project/plans/:plan?', component: PlansPage },
 			{ path: '/projects/:project/docs/:entry?', component: DocsPage },

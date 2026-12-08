@@ -27,6 +27,8 @@ const projectPath = (project: string, section: ProjectSection = 'overview'): str
 const ticketPath = (project: string, ticket: string, focus?: string): string =>
 	`${projectPath(project, 'tickets')}/${encodeURIComponent(ticket)}${focus === undefined ? '' : `?focus=${encodeURIComponent(focus)}`}`
 
+const ticketFullPath = (project: string, ticket: string): string => `${ticketPath(project, ticket)}/full`
+
 const planPath = (project: string, plan?: string): string =>
 	plan === undefined ? projectPath(project, 'plans') : `${projectPath(project, 'plans')}/${encodeURIComponent(plan)}`
 
@@ -88,6 +90,7 @@ export {
 	projectPath,
 	searchPath,
 	settingsPath,
+	ticketFullPath,
 	ticketLink,
 	ticketPath,
 	WORKSPACE_SECTIONS,

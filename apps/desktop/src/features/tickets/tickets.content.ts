@@ -52,6 +52,7 @@ const ticketsContent = {
 		focusedSubtree: t({ en: 'Focused subtree' }),
 		allTickets: t({ en: 'All tickets' }),
 		more: t({ en: 'More actions' }),
+		fullPage: t({ en: 'Full page' }),
 		newTicketTitle: t({ en: 'New ticket' }),
 		draft: {
 			title: t({ en: 'Title' }),

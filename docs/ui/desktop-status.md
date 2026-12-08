@@ -13,7 +13,7 @@ tracks which designed surfaces are wired, so the next slice starts from facts.
 | Knowledge | `/knowledge`, `/knowledge/:note` | notes, structured bug fields, create form |
 | Checks | `/checks` | runs `folio-verify --format json` on demand and reads the cached run |
 | Project overview | `/projects/:project` | tickets, plans, entries, decisions |
-| Tickets | `/projects/:project/tickets[/:ticket]` | tree, board (drag or status control) and map (with path dimming), detail with whole-subtree children, activity, history, writes, answer and status note |
+| Tickets | `/projects/:project/tickets[/:ticket]` | tree, board (drag or status control), map (with path dimming), a read-only full page, detail with whole-subtree children, activity, history, writes, answer and status note |
 | Plans | `/projects/:project/plans[/:plan]` | plans, step tickets and a create form |
 | Docs | `/projects/:project/docs[/:doc]` | docs, reader with outline, body editing with a toolbar and `/` blocks |
 | Activity | `/projects/:project/activity` | entries and decisions, kind filters |

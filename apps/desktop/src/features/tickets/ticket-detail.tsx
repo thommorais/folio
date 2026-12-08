@@ -3,10 +3,10 @@ import type { TicketEvent } from '@thom/desktop-core/domain/event'
 import type { Plan } from '@thom/desktop-core/domain/plan'
 import { isTerminal, type Progress, type Ticket, ticketDescendants } from '@thom/desktop-core/domain/ticket'
 import type { TicketsError } from '@thom/desktop-core/ports/tickets'
-import { ChevronDown, ChevronRight, ChevronUp, Focus, MapPin, PanelRight } from 'lucide-static'
+import { ChevronDown, ChevronRight, ChevronUp, Focus, MapPin, Maximize2, PanelRight } from 'lucide-static'
 import { createMemo, createSignal, For, Match, onSettled, Show, Switch } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
-import { decisionPath, docPath, planPath, projectPath, ticketPath } from '_/app/route-paths'
+import { decisionPath, docPath, planPath, projectPath, ticketFullPath, ticketPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
 import { Markdown } from '_/components/markdown/markdown'
 import { ProgressMeter } from '_/components/records/progress'
@@ -47,6 +47,7 @@ type TicketDetailPaneProps = {
 	readonly plans: readonly Plan[]
 	readonly decisions: readonly Decision[]
 	readonly events: readonly TicketEvent[]
+	readonly ticketSlug: string
 	readonly onChange: (change: TicketChange) => void
 }
 
@@ -66,6 +67,7 @@ const AncestryStrip = (
 		| 'onToggleFocus'
 		| 'onToggleRail'
 		| 'saving'
+		| 'ticketSlug'
 	> & {
 		readonly archived: boolean
 		readonly onEditTitle: () => void
@@ -114,6 +116,14 @@ const AncestryStrip = (
 				disabled={!props.focused && props.children.length === 0}
 				onClick={() => props.onToggleFocus()}
 			/>
+			<a
+				href={ticketFullPath(props.project, props.ticketSlug)}
+				aria-label={content.fullPage.value}
+				title={content.fullPage.value}
+				class='text-muted hover:text-fg hover:bg-dim inline-flex size-7 shrink-0 items-center justify-center'
+			>
+				<Icon svg={Maximize2} class='size-[15px]' />
+			</a>
 			<MoreActions
 				archived={props.archived}
 				pending={props.saving}
@@ -526,6 +536,7 @@ const TicketDetailPane = (props: TicketDetailPaneProps) => {
 								onToggleFocus={props.onToggleFocus}
 								onToggleRail={props.onToggleRail}
 								saving={props.saving}
+								ticketSlug={detail().ticket.slug}
 								archived={detail().ticket.archived}
 								onEditTitle={() => setEditingTitle(true)}
 								onArchive={archived => props.onChange({ kind: 'edit', edit: { archived } })}

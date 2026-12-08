@@ -122,6 +122,7 @@ const SelectedTicket = (props: {
 		<div class='relative flex h-full min-w-0 flex-1'>
 			<TicketDetailPane
 				project={props.project}
+				ticketSlug={props.slug}
 				state={state()}
 				detail={snapshot().context.data}
 				ancestors={ticket() ? ticketAncestry(props.tickets, ticket()!.id) : []}

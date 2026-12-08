@@ -614,6 +614,34 @@ describe('map view', () => {
 	})
 })
 
+describe('full page', () => {
+	it('reads the ticket with its properties', async () => {
+		await mountApp(`${tickets('how-dense-does-the-graph-get')}/full`)
+
+		expect(text(document.querySelector('main h1'))).toBe('How dense does the graph get')
+		expect(text(document.querySelector('main'))).toContain('Read-only view')
+		expect(text(document.querySelector('main'))).toContain('Properties')
+		expect(text(document.querySelector('main'))).toContain('research')
+		expect(text(document.querySelector('main'))).toContain('A hand-rolled layout is fine')
+	})
+
+	it('returns to the ticket in the list', async () => {
+		const { history } = await mountApp(`${tickets('how-dense-does-the-graph-get')}/full`)
+
+		await click(named('Open in the list'))
+
+		expect(history.get()).toBe(tickets('how-dense-does-the-graph-get'))
+	})
+
+	it('opens from the ticket header', async () => {
+		const { history } = await mountApp(tickets('how-dense-does-the-graph-get'))
+
+		await click(named('Full page'))
+
+		expect(history.get()).toBe(`${tickets('how-dense-does-the-graph-get')}/full`)
+	})
+})
+
 describe('keyboard', () => {
 	it('opens the first ticket with j and moves down and up with j and k', async () => {
 		const { history } = await mountApp(tickets())
