@@ -1,0 +1,20 @@
+import { PlansError, type PlansPort } from '@thom/desktop-core/ports/plans'
+import { err, ok } from '@thom/safe-return'
+import { type PlanDto, toPlan } from './dto'
+import { type CallFailure, call, type Invoke } from './invoke'
+
+const toPlansError = (failure: CallFailure): PlansError =>
+	failure === 'not-found' ? PlansError.NotFound : PlansError.Unavailable
+
+const createTauriPlans = (invoke: Invoke): PlansPort => ({
+	list: async project => {
+		const result = await call<PlanDto[]>(invoke, 'list_plans', { project })
+		return result.success ? ok(result.data.map(toPlan)) : err(toPlansError(result.error))
+	},
+	get: async (project, plan) => {
+		const result = await call<PlanDto>(invoke, 'show_plan', { project, plan })
+		return result.success ? ok(toPlan(result.data)) : err(toPlansError(result.error))
+	},
+})
+
+export { createTauriPlans }

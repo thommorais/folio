@@ -56,6 +56,8 @@ const entryDto = (id: string, createdAt: string, ticket: string | null): EntryDt
 	body: `# ${id}\nmore`,
 	branch: 'feat/search',
 	pr: '',
+	external_ref: '',
+	outcome: null,
 	created_by: '',
 	tags: [],
 	created_at: createdAt,
@@ -230,7 +232,7 @@ describe('createTauriEntries', () => {
 				},
 			],
 		})
-		expect(invoke).not.toHaveBeenCalledWith('list_entries', { project: 'old', ticket: null })
+		expect(invoke).not.toHaveBeenCalledWith('list_entries', { project: 'old', ticket: null, plan: null, kind: null })
 	})
 
 	it('fails when one project cannot load', async () => {

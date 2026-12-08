@@ -1,5 +1,9 @@
+use std::collections::BTreeMap;
+
 use chrono::{DateTime, Utc};
-use folio_domain::{Entry, Project, Ticket};
+use folio_domain::{
+    Decision, Entry, Feedback, Knowledge, Plan, Project, SearchHit, Ticket, TicketEvent,
+};
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -100,6 +104,8 @@ pub struct EntryDto {
     pub body: String,
     pub branch: String,
     pub pr: String,
+    pub external_ref: String,
+    pub outcome: Option<String>,
     pub created_by: String,
     pub tags: Vec<String>,
     pub created_at: DateTime<Utc>,
@@ -119,10 +125,294 @@ impl From<&Entry> for EntryDto {
             body: entry.body.clone(),
             branch: entry.branch.clone(),
             pr: entry.pr.clone(),
+            external_ref: entry.external_ref.clone(),
+            outcome: entry.meta.get("outcome").cloned(),
             created_by: entry.created_by.clone(),
             tags: entry.tags.clone(),
             created_at: entry.created_at,
             updated_at: entry.updated_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct PlanDto {
+    pub id: String,
+    pub project_id: String,
+    pub ticket_id: Option<String>,
+    pub slug: String,
+    pub title: String,
+    pub goal: String,
+    pub status: String,
+    pub tags: Vec<String>,
+    pub created_by: String,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+impl From<&Plan> for PlanDto {
+    fn from(plan: &Plan) -> Self {
+        Self {
+            id: plan.id.to_string(),
+            project_id: plan.project_id.to_string(),
+            ticket_id: plan.ticket_id.as_ref().map(ToString::to_string),
+            slug: plan.slug.to_string(),
+            title: plan.title.clone(),
+            goal: plan.goal.clone(),
+            status: plan.status.as_str().to_string(),
+            tags: plan.tags.clone(),
+            created_by: plan.created_by.clone(),
+            created_at: plan.created_at,
+            updated_at: plan.updated_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct DecisionOptionDto {
+    pub key: String,
+    pub text: String,
+    pub pros: Vec<String>,
+    pub cons: Vec<String>,
+}
+
+#[derive(Serialize)]
+pub struct DecisionDto {
+    pub id: String,
+    pub project_id: String,
+    pub number: u32,
+    pub reference: String,
+    pub slug: String,
+    pub title: String,
+    pub context: String,
+    pub drivers: Vec<String>,
+    pub options: Vec<DecisionOptionDto>,
+    pub chosen: String,
+    pub outcome: String,
+    pub why: String,
+    pub positive: Vec<String>,
+    pub negative: Vec<String>,
+    pub links: Vec<String>,
+    pub status: String,
+    pub version: u32,
+    pub ticket_id: Option<String>,
+    pub interview_id: Option<String>,
+    pub question_id: String,
+    pub supersedes: Option<String>,
+    pub superseded_by: Option<String>,
+    pub decided_at: Option<DateTime<Utc>>,
+    pub created_by: String,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+impl From<&Decision> for DecisionDto {
+    fn from(decision: &Decision) -> Self {
+        let content = &decision.content;
+        Self {
+            id: decision.id.to_string(),
+            project_id: decision.project_id.to_string(),
+            number: decision.number,
+            reference: decision.reference(),
+            slug: decision.slug.to_string(),
+            title: content.title.clone(),
+            context: content.context.clone(),
+            drivers: content.drivers.clone(),
+            options: content
+                .options
+                .iter()
+                .map(|option| DecisionOptionDto {
+                    key: option.key.clone(),
+                    text: option.text.clone(),
+                    pros: option.pros.clone(),
+                    cons: option.cons.clone(),
+                })
+                .collect(),
+            chosen: content.chosen.clone(),
+            outcome: content.outcome.clone(),
+            why: content.why.clone(),
+            positive: content.positive.clone(),
+            negative: content.negative.clone(),
+            links: content.links.clone(),
+            status: decision.status.as_str().to_string(),
+            version: decision.version,
+            ticket_id: decision.issue_id.as_ref().map(ToString::to_string),
+            interview_id: decision.interview_id.clone(),
+            question_id: decision.question_id.clone(),
+            supersedes: decision.supersedes.as_ref().map(ToString::to_string),
+            superseded_by: decision.superseded_by.as_ref().map(ToString::to_string),
+            decided_at: decision.decided_at,
+            created_by: decision.created_by.clone(),
+            created_at: decision.created_at,
+            updated_at: decision.updated_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct KnowledgeDto {
+    pub id: String,
+    pub slug: String,
+    pub title: String,
+    pub body: String,
+    pub symptom: String,
+    pub errors: Vec<String>,
+    pub cause: String,
+    pub fix: String,
+    pub verification: String,
+    pub source: String,
+    pub created_by: String,
+    pub tags: Vec<String>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+impl From<&Knowledge> for KnowledgeDto {
+    fn from(note: &Knowledge) -> Self {
+        Self {
+            id: note.id.to_string(),
+            slug: note.slug.to_string(),
+            title: note.title.clone(),
+            body: note.body.clone(),
+            symptom: note.symptom.clone(),
+            errors: note.errors.clone(),
+            cause: note.cause.clone(),
+            fix: note.fix.clone(),
+            verification: note.verification.clone(),
+            source: note.source.clone(),
+            created_by: note.created_by.clone(),
+            tags: note.tags.clone(),
+            created_at: note.created_at,
+            updated_at: note.updated_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct FeedbackMessageDto {
+    pub id: String,
+    pub author: String,
+    pub content: String,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Serialize)]
+pub struct FeedbackCorrectionDto {
+    pub id: String,
+    pub author: String,
+    pub content: String,
+    pub resolved: bool,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Serialize)]
+pub struct FeedbackDto {
+    pub id: String,
+    pub project_id: String,
+    pub ticket_id: Option<String>,
+    pub kind: String,
+    pub page: String,
+    pub host: String,
+    pub author: String,
+    pub content: String,
+    pub status: String,
+    pub messages: Vec<FeedbackMessageDto>,
+    pub corrections: Vec<FeedbackCorrectionDto>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+impl From<&Feedback> for FeedbackDto {
+    fn from(item: &Feedback) -> Self {
+        Self {
+            id: item.id.to_string(),
+            project_id: item.project_id.to_string(),
+            ticket_id: item.issue_id.as_ref().map(ToString::to_string),
+            kind: item.kind.as_str().to_string(),
+            page: item.page.clone(),
+            host: item.host.clone(),
+            author: item.author.clone(),
+            content: item.content.clone(),
+            status: item.status.as_str().to_string(),
+            messages: item
+                .messages
+                .iter()
+                .map(|message| FeedbackMessageDto {
+                    id: message.id.clone(),
+                    author: message.author.clone(),
+                    content: message.content.clone(),
+                    created_at: message.created_at,
+                })
+                .collect(),
+            corrections: item
+                .corrections
+                .iter()
+                .map(|correction| FeedbackCorrectionDto {
+                    id: correction.id.clone(),
+                    author: correction.author.clone(),
+                    content: correction.content.clone(),
+                    resolved: correction.resolved,
+                    created_at: correction.created_at,
+                })
+                .collect(),
+            created_at: item.created_at,
+            updated_at: item.updated_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct SearchHitDto {
+    pub kind: String,
+    pub id: String,
+    pub project_slug: Option<String>,
+    pub slug: Option<String>,
+    pub title: String,
+    pub snippet: String,
+}
+
+impl From<&SearchHit> for SearchHitDto {
+    fn from(hit: &SearchHit) -> Self {
+        Self {
+            kind: hit.kind.as_str().to_string(),
+            id: hit.id.to_string(),
+            project_slug: hit.project_slug.clone(),
+            slug: hit.slug.clone(),
+            title: hit.title.clone(),
+            snippet: hit.snippet.clone(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct TicketEventDto {
+    pub id: String,
+    pub project_id: String,
+    pub ticket_id: String,
+    pub kind: String,
+    pub from: String,
+    pub to: String,
+    pub actor: String,
+    pub source: String,
+    pub agent: String,
+    pub at: DateTime<Utc>,
+    pub meta: BTreeMap<String, String>,
+}
+
+impl From<&TicketEvent> for TicketEventDto {
+    fn from(event: &TicketEvent) -> Self {
+        Self {
+            id: event.id.to_string(),
+            project_id: event.project_id.to_string(),
+            ticket_id: event.ticket_id.to_string(),
+            kind: event.kind.as_str().to_string(),
+            from: event.from.clone(),
+            to: event.to.clone(),
+            actor: event.actor.clone(),
+            source: event.source.clone(),
+            agent: event.agent.clone(),
+            at: event.at,
+            meta: event.meta.clone(),
         }
     }
 }

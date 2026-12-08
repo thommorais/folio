@@ -39,8 +39,22 @@ const toRecords = ({ project, entries, tickets }: ProjectRecords): readonly Rece
 	})
 
 const createTauriEntries = (invoke: Invoke): EntriesPort => ({
+	list: async (project, { kind, ticket, plan }) => {
+		const result = await call<EntryDto[]>(invoke, 'list_entries', {
+			project,
+			ticket: ticket ?? null,
+			plan: plan ?? null,
+			kind: kind ?? null,
+		})
+		return result.success ? ok(result.data.map(toEntry)) : err(toEntriesError(result.error))
+	},
 	forTicket: async (project, ticket) => {
-		const result = await call<EntryDto[]>(invoke, 'list_entries', { project, ticket })
+		const result = await call<EntryDto[]>(invoke, 'list_entries', {
+			project,
+			ticket,
+			plan: null,
+			kind: null,
+		})
 		return result.success ? ok(result.data.map(toEntry)) : err(toEntriesError(result.error))
 	},
 	recent: async limit => {

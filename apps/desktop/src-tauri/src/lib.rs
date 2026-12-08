@@ -1,11 +1,26 @@
 mod dto;
 mod edits;
+mod reads;
 mod state;
 
-use dto::{EntryDto, ProjectDto, TicketDto, WorkspaceDto};
-use folio_domain::{EntryFilter, TicketFilter};
+use dto::{
+    DecisionDto, EntryDto, FeedbackDto, KnowledgeDto, PlanDto, ProjectDto, SearchHitDto, TicketDto,
+    TicketEventDto, WorkspaceDto,
+};
+use folio_domain::TicketFilter;
 use state::{AppState, WorkspaceState};
 use tauri::State;
+
+fn with_workspace<T>(
+    state: &State<'_, AppState>,
+    read: impl FnOnce(&WorkspaceState) -> folio_domain::DomainResult<T>,
+) -> Result<T, String> {
+    let guard = state.workspace.lock().map_err(|error| error.to_string())?;
+    let workspace = guard
+        .as_ref()
+        .ok_or_else(|| "open a workspace first".to_string())?;
+    read(workspace).map_err(|error| error.to_string())
+}
 
 #[tauri::command]
 fn open_workspace(path: String, state: State<'_, AppState>) -> Result<WorkspaceDto, String> {
@@ -151,33 +166,135 @@ fn set_ticket_status(
 fn list_entries(
     project: String,
     ticket: Option<String>,
+    plan: Option<String>,
+    kind: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<Vec<EntryDto>, String> {
-    let guard = state.workspace.lock().map_err(|error| error.to_string())?;
-    let workspace = guard
-        .as_ref()
-        .ok_or_else(|| "open a workspace first".to_string())?;
-    let ticket_id = match ticket {
-        Some(reference) => Some(
-            workspace
-                .folio
-                .get_ticket(&project, &reference)
-                .map_err(|error| error.to_string())?
-                .id,
-        ),
-        None => None,
-    };
-    let entries = workspace
-        .folio
-        .list_entries(
+    let entries = with_workspace(&state, |workspace| {
+        reads::list_entries(
+            &workspace.folio,
             &project,
-            &EntryFilter {
-                ticket_id,
-                ..EntryFilter::default()
-            },
+            ticket.as_deref(),
+            plan.as_deref(),
+            kind.as_deref(),
         )
-        .map_err(|error| error.to_string())?;
+    })?;
     Ok(entries.iter().map(EntryDto::from).collect())
+}
+
+#[tauri::command]
+fn show_entry(
+    project: String,
+    entry: String,
+    state: State<'_, AppState>,
+) -> Result<EntryDto, String> {
+    with_workspace(&state, |workspace| {
+        reads::show_entry(&workspace.folio, &project, &entry)
+    })
+    .map(|entry| EntryDto::from(&entry))
+}
+
+#[tauri::command]
+fn list_plans(project: String, state: State<'_, AppState>) -> Result<Vec<PlanDto>, String> {
+    let plans = with_workspace(&state, |workspace| {
+        reads::list_plans(&workspace.folio, &project)
+    })?;
+    Ok(plans.iter().map(PlanDto::from).collect())
+}
+
+#[tauri::command]
+fn show_plan(project: String, plan: String, state: State<'_, AppState>) -> Result<PlanDto, String> {
+    with_workspace(&state, |workspace| {
+        reads::show_plan(&workspace.folio, &project, &plan)
+    })
+    .map(|plan| PlanDto::from(&plan))
+}
+
+#[tauri::command]
+fn list_ticket_events(
+    project: String,
+    ticket: String,
+    state: State<'_, AppState>,
+) -> Result<Vec<TicketEventDto>, String> {
+    let events = with_workspace(&state, |workspace| {
+        reads::ticket_events(&workspace.folio, &project, &ticket)
+    })?;
+    Ok(events.iter().map(TicketEventDto::from).collect())
+}
+
+#[tauri::command]
+fn list_decisions(
+    project: String,
+    status: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<Vec<DecisionDto>, String> {
+    let decisions = with_workspace(&state, |workspace| {
+        reads::list_decisions(&workspace.folio, &project, status.as_deref())
+    })?;
+    Ok(decisions.iter().map(DecisionDto::from).collect())
+}
+
+#[tauri::command]
+fn show_decision(
+    project: String,
+    number: u32,
+    state: State<'_, AppState>,
+) -> Result<DecisionDto, String> {
+    with_workspace(&state, |workspace| {
+        reads::show_decision(&workspace.folio, &project, number)
+    })
+    .map(|decision| DecisionDto::from(&decision))
+}
+
+#[tauri::command]
+fn list_knowledge(state: State<'_, AppState>) -> Result<Vec<KnowledgeDto>, String> {
+    let notes = with_workspace(&state, |workspace| reads::list_knowledge(&workspace.folio))?;
+    Ok(notes.iter().map(KnowledgeDto::from).collect())
+}
+
+#[tauri::command]
+fn show_knowledge(reference: String, state: State<'_, AppState>) -> Result<KnowledgeDto, String> {
+    with_workspace(&state, |workspace| {
+        reads::show_knowledge(&workspace.folio, &reference)
+    })
+    .map(|note| KnowledgeDto::from(&note))
+}
+
+#[tauri::command]
+fn search(
+    text: String,
+    project: Option<String>,
+    kind: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<Vec<SearchHitDto>, String> {
+    let hits = with_workspace(&state, |workspace| {
+        reads::search(&workspace.folio, &text, project.as_deref(), kind.as_deref())
+    })?;
+    Ok(hits.iter().map(SearchHitDto::from).collect())
+}
+
+#[tauri::command]
+fn list_feedback(
+    project: String,
+    status: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<Vec<FeedbackDto>, String> {
+    let items = with_workspace(&state, |workspace| {
+        reads::list_feedback(&workspace.folio, &project, status.as_deref())
+    })?;
+    Ok(items.iter().map(FeedbackDto::from).collect())
+}
+
+#[tauri::command]
+fn show_feedback(
+    project: String,
+    feedback: String,
+    state: State<'_, AppState>,
+) -> Result<FeedbackDto, String> {
+    with_workspace(&state, |workspace| {
+        reads::show_feedback(&workspace.folio, &project, &feedback)
+    })
+    .map(|item| FeedbackDto::from(&item))
 }
 
 fn workspace_dto(workspace: &WorkspaceState) -> folio_domain::DomainResult<WorkspaceDto> {
@@ -214,7 +331,18 @@ pub fn run() {
             create_ticket,
             edit_ticket,
             set_ticket_status,
-            list_entries
+            list_entries,
+            show_entry,
+            list_plans,
+            show_plan,
+            list_ticket_events,
+            list_decisions,
+            show_decision,
+            list_knowledge,
+            show_knowledge,
+            search,
+            list_feedback,
+            show_feedback
         ])
         .run(tauri::generate_context!())
         .expect("error while running folio");

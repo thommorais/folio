@@ -1,0 +1,66 @@
+import type { Feedback } from '@thom/desktop-core/domain/feedback'
+import { FeedbackError, type FeedbackPort } from '@thom/desktop-core/ports/feedback'
+import { err, ok } from '@thom/safe-return'
+import { hoursBefore } from './clock'
+
+const item = (seed: {
+	readonly id: string
+	readonly page: string
+	readonly host?: string
+	readonly content: string
+	readonly author: string
+	readonly status: Feedback['status']
+	readonly kind?: Feedback['kind']
+	readonly hoursAgo: number
+	readonly messages?: Feedback['messages']
+}): Feedback => ({
+	id: seed.id,
+	projectId: 'folio',
+	kind: seed.kind ?? 'thread',
+	page: seed.page,
+	host: seed.host ?? 'folio.local',
+	author: seed.author,
+	content: seed.content,
+	status: seed.status,
+	messages: seed.messages ?? [],
+	corrections: [],
+	createdAt: hoursBefore(seed.hoursAgo + 24),
+	updatedAt: hoursBefore(seed.hoursAgo),
+})
+
+const DEMO_FEEDBACK: readonly Feedback[] = [
+	item({
+		id: 'fb-tree',
+		page: '/projects/folio/tickets',
+		content: 'The expansion state resets when I come back from a ticket. Keep it open.',
+		author: 'demo',
+		status: 'open',
+		hoursAgo: 9,
+		messages: [
+			{
+				id: 'fb-tree-1',
+				author: 'demo',
+				content: 'Reproduced with two levels expanded, then cmd+[ back to the list.',
+				createdAt: hoursBefore(8),
+			},
+		],
+	}),
+	item({
+		id: 'fb-empty',
+		page: '/projects/folio/activity',
+		content: 'The activity empty state says "No activity yet" but the seed has logs.',
+		author: 'demo',
+		status: 'resolved',
+		hoursAgo: 50,
+	}),
+]
+
+const createFixtureFeedback = (seed: readonly Feedback[] = DEMO_FEEDBACK): FeedbackPort => ({
+	list: async (_project, { status }) => ok(seed.filter(entry => status === undefined || entry.status === status)),
+	get: async (_project, id) => {
+		const found = seed.find(entry => entry.id === id)
+		return found ? ok(found) : err(FeedbackError.NotFound)
+	},
+})
+
+export { createFixtureFeedback, DEMO_FEEDBACK }

@@ -69,6 +69,16 @@ const toRecent = (item: Entry): RecentRecord => ({
 })
 
 const createFixtureEntries = (entries: readonly Entry[] = DEMO_ENTRIES): EntriesPort => ({
+	list: async (project, { kind, ticket, plan }) =>
+		ok(
+			entries.filter(
+				item =>
+					item.projectId === project &&
+					(kind === undefined || item.kind === kind) &&
+					(ticket === undefined || item.ticketId === ticket) &&
+					(plan === undefined || item.planId === plan),
+			),
+		),
 	forTicket: async (project, ticket) =>
 		ok(entries.filter(item => item.projectId === project && item.ticketId === ticket)),
 	recent: async limit =>

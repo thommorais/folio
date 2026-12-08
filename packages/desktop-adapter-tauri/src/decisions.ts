@@ -1,0 +1,20 @@
+import { DecisionsError, type DecisionsPort } from '@thom/desktop-core/ports/decisions'
+import { err, ok } from '@thom/safe-return'
+import { type DecisionDto, toDecision } from './dto'
+import { type CallFailure, call, type Invoke } from './invoke'
+
+const toDecisionsError = (failure: CallFailure): DecisionsError =>
+	failure === 'not-found' ? DecisionsError.NotFound : DecisionsError.Unavailable
+
+const createTauriDecisions = (invoke: Invoke): DecisionsPort => ({
+	list: async (project, { status }) => {
+		const result = await call<DecisionDto[]>(invoke, 'list_decisions', { project, status: status ?? null })
+		return result.success ? ok(result.data.map(toDecision)) : err(toDecisionsError(result.error))
+	},
+	get: async (project, number) => {
+		const result = await call<DecisionDto>(invoke, 'show_decision', { project, number })
+		return result.success ? ok(toDecision(result.data)) : err(toDecisionsError(result.error))
+	},
+})
+
+export { createTauriDecisions }

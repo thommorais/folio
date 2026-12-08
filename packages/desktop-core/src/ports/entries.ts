@@ -1,6 +1,6 @@
 import type { Safe } from '@thom/safe-return'
 import type { RecentRecord } from '../domain/activity'
-import type { Entry } from '../domain/entry'
+import type { Entry, EntryKind } from '../domain/entry'
 
 const EntriesError = {
 	NotFound: 'not-found',
@@ -9,10 +9,17 @@ const EntriesError = {
 
 type EntriesError = (typeof EntriesError)[keyof typeof EntriesError]
 
+type EntryQuery = {
+	readonly kind?: EntryKind
+	readonly ticket?: string
+	readonly plan?: string
+}
+
 type EntriesPort = {
+	readonly list: (project: string, query: EntryQuery) => Promise<Safe<readonly Entry[], EntriesError>>
 	readonly forTicket: (project: string, ticket: string) => Promise<Safe<readonly Entry[], EntriesError>>
 	readonly recent: (limit: number) => Promise<Safe<readonly RecentRecord[], EntriesError>>
 }
 
 export { EntriesError }
-export type { EntriesPort }
+export type { EntriesPort, EntryQuery }

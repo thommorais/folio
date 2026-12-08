@@ -3,25 +3,43 @@ import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link'
 import { open } from '@tauri-apps/plugin-dialog'
 import { createFixtureChecks } from '@thom/adapter-desktop-fixtures/checks'
 import { createDemoClock } from '@thom/adapter-desktop-fixtures/clock'
+import { createFixtureDecisions } from '@thom/adapter-desktop-fixtures/decisions'
 import { createFixtureEntries } from '@thom/adapter-desktop-fixtures/entries'
+import { createFixtureEvents } from '@thom/adapter-desktop-fixtures/events'
+import { createFixtureFeedback } from '@thom/adapter-desktop-fixtures/feedback'
 import { createFixtureInbox } from '@thom/adapter-desktop-fixtures/inbox'
+import { createFixtureKnowledge } from '@thom/adapter-desktop-fixtures/knowledge'
 import { createFixtureLinks } from '@thom/adapter-desktop-fixtures/links'
+import { createFixturePlans } from '@thom/adapter-desktop-fixtures/plans'
 import { createFixtureProjects } from '@thom/adapter-desktop-fixtures/projects'
+import { createFixtureSearch } from '@thom/adapter-desktop-fixtures/search'
 import { createFixtureTickets } from '@thom/adapter-desktop-fixtures/tickets'
 import { createFixtureAccount, createFixtureWorkspace } from '@thom/adapter-desktop-fixtures/workspace'
+import { createTauriDecisions } from '@thom/adapter-desktop-tauri/decisions'
 import { createTauriEntries } from '@thom/adapter-desktop-tauri/entries'
+import { createTauriEvents } from '@thom/adapter-desktop-tauri/events'
+import { createTauriFeedback } from '@thom/adapter-desktop-tauri/feedback'
 import { createTauriFolderPicker } from '@thom/adapter-desktop-tauri/folders'
+import { createTauriKnowledge } from '@thom/adapter-desktop-tauri/knowledge'
 import { createTauriLinks } from '@thom/adapter-desktop-tauri/links'
+import { createTauriPlans } from '@thom/adapter-desktop-tauri/plans'
 import { createTauriProjects } from '@thom/adapter-desktop-tauri/projects'
+import { createTauriSearch } from '@thom/adapter-desktop-tauri/search'
 import { createTauriTickets } from '@thom/adapter-desktop-tauri/tickets'
 import { createTauriWorkspace } from '@thom/adapter-desktop-tauri/workspace'
 import type { ChecksPort } from '@thom/desktop-core/ports/checks'
 import type { Clock } from '@thom/desktop-core/ports/clock'
+import type { DecisionsPort } from '@thom/desktop-core/ports/decisions'
 import type { EntriesPort } from '@thom/desktop-core/ports/entries'
+import type { EventsPort } from '@thom/desktop-core/ports/events'
+import type { FeedbackPort } from '@thom/desktop-core/ports/feedback'
 import type { FolderPickerPort } from '@thom/desktop-core/ports/folders'
 import type { InboxPort } from '@thom/desktop-core/ports/inbox'
+import type { KnowledgePort } from '@thom/desktop-core/ports/knowledge'
 import type { LinksPort } from '@thom/desktop-core/ports/links'
+import type { PlansPort } from '@thom/desktop-core/ports/plans'
 import type { ProjectsPort } from '@thom/desktop-core/ports/projects'
+import type { SearchPort } from '@thom/desktop-core/ports/search'
 import type { TicketsPort } from '@thom/desktop-core/ports/tickets'
 import type { AccountPort, WorkspacePort } from '@thom/desktop-core/ports/workspace'
 import { createContext, type ParentProps, useContext } from 'solid-js'
@@ -30,11 +48,17 @@ type Container = {
 	readonly account?: AccountPort
 	readonly checks?: ChecksPort
 	readonly clock: Clock
+	readonly decisions: DecisionsPort
 	readonly entries: EntriesPort
+	readonly events: EventsPort
+	readonly feedback: FeedbackPort
 	readonly folders?: FolderPickerPort
 	readonly inbox?: InboxPort
+	readonly knowledge: KnowledgePort
 	readonly links: LinksPort
+	readonly plans: PlansPort
 	readonly projects: ProjectsPort
+	readonly search: SearchPort
 	readonly tickets: TicketsPort
 	readonly workspace: WorkspacePort
 }
@@ -45,20 +69,32 @@ const createFixtureContainer = (): Container => ({
 	account: createFixtureAccount(),
 	checks: createFixtureChecks(),
 	clock: createDemoClock(),
+	decisions: createFixtureDecisions(),
 	entries: createFixtureEntries(),
+	events: createFixtureEvents(),
+	feedback: createFixtureFeedback(),
 	inbox: createFixtureInbox(),
+	knowledge: createFixtureKnowledge(),
 	links: createFixtureLinks(),
+	plans: createFixturePlans(),
 	projects: createFixtureProjects(),
+	search: createFixtureSearch(),
 	tickets: createFixtureTickets(),
 	workspace: createFixtureWorkspace(),
 })
 
 const createTauriContainer = (): Container => ({
 	clock: { now: () => new Date() },
+	decisions: createTauriDecisions(invoke),
 	entries: createTauriEntries(invoke),
+	events: createTauriEvents(invoke),
+	feedback: createTauriFeedback(invoke),
 	folders: createTauriFolderPicker(options => open(options)),
+	knowledge: createTauriKnowledge(invoke),
 	links: createTauriLinks({ getCurrent, onOpenUrl }),
+	plans: createTauriPlans(invoke),
 	projects: createTauriProjects(invoke),
+	search: createTauriSearch(invoke),
 	tickets: createTauriTickets(invoke),
 	workspace: createTauriWorkspace(invoke),
 })
