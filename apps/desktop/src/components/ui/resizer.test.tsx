@@ -7,8 +7,8 @@ const STORAGE_KEY = 'folio.panel.test'
 
 let dispose: (() => void) | undefined
 
-const mount = (edge: 'left' | 'right' = 'right') => {
-	const panel = createPanelWidth({ key: 'test', min: 200, max: 400 })
+const mount = (edge: 'left' | 'right' = 'right', inset?: string) => {
+	const panel = createPanelWidth({ key: 'test', min: 200, max: 400, ...(inset ? { inset } : {}) })
 	dispose = render(
 		() => (
 			<div class='flex'>
@@ -152,6 +152,24 @@ describe('resize handle', () => {
 		expect(aside.style.width).toBe('')
 		expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull()
 		expect(handle.getAttribute('aria-valuenow')).toBeNull()
+	})
+
+	it('adds the inset to a chosen width', () => {
+		stored(300)
+		const { aside } = mount('right', '--shell-inset')
+
+		expect(aside.style.width).toBe('calc(300px + var(--shell-inset, 0px))')
+	})
+
+	it('leaves the inset out of the width it measures on the first drag', () => {
+		const { aside, handle } = mount('right', '--shell-inset')
+		aside.style.setProperty('--shell-inset', '116px')
+		aside.getBoundingClientRect = () => ({ width: 436 }) as DOMRect
+
+		drag(handle, 200, 220)
+
+		expect(window.localStorage.getItem(STORAGE_KEY)).toBe('340')
+		expect(aside.style.width).toBe('calc(340px + var(--shell-inset, 0px))')
 	})
 
 	it('describes the panel bounds to assistive technology', () => {

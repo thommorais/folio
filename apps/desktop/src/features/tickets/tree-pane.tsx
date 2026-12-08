@@ -1,4 +1,4 @@
-import type { TicketRow } from '@thom/desktop-core/domain/ticket'
+import type { Ticket, TicketRow } from '@thom/desktop-core/domain/ticket'
 import { ChevronDown, ChevronRight, ChevronsUpDown, ListFilter, Plus } from 'lucide-static'
 import { For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
@@ -15,8 +15,9 @@ import { FilterChip } from '_/components/ui/filter-chip'
 import { Hint } from '_/components/ui/keycap'
 import { createPanelWidth, ResizeHandle } from '_/components/ui/resizer'
 import { Segmented } from '_/components/ui/segmented'
+import { useFocusParam } from './focus-param'
 
-const TREE_PANEL = { key: 'tree', min: 240, max: 560 } as const
+const TREE_PANEL = { key: 'tree', min: 240, max: 560, inset: '--shell-inset' } as const
 
 type TreePaneProps = {
 	readonly project: string
@@ -26,14 +27,18 @@ type TreePaneProps = {
 	readonly failed: boolean
 	readonly includeArchived: boolean
 	readonly allExpanded: boolean
+	readonly focusTrail?: { readonly ticket: Ticket; readonly ancestors: readonly Ticket[] }
+	readonly onFocus: (slug: string | undefined) => void
 	readonly onToggle: (id: string) => void
 	readonly onToggleAll: () => void
 	readonly onArchived: (shown: boolean) => void
 	readonly onRetry: () => void
+	readonly onNew: () => void
 }
 
 const TreeRow = (props: { readonly row: TicketRow; readonly project: string; readonly selected: boolean; readonly onToggle: () => void }) => {
 	const content = useIntlayer('tickets')
+	const { focus } = useFocusParam()
 	const terminal = () => props.row.ticket.status === 'cancelled'
 
 	return (
@@ -57,7 +62,7 @@ const TreeRow = (props: { readonly row: TicketRow; readonly project: string; rea
 			<PriorityGlyph priority={props.row.ticket.priority} />
 			<StatusGlyph status={props.row.ticket.status} />
 			<a
-				href={ticketPath(props.project, props.row.ticket.slug)}
+				href={ticketPath(props.project, props.row.ticket.slug, focus())}
 				tabindex={props.selected ? 0 : -1}
 				class={cn(
 					'flex min-w-0 flex-1 items-center gap-2 text-[13px] outline-none',
@@ -80,17 +85,56 @@ const TreeRow = (props: { readonly row: TicketRow; readonly project: string; rea
 	)
 }
 
+const TRAIL_LINK = 'text-muted hover:text-fg shrink-0 truncate text-[13px]'
+
+const FocusTrail = (props: {
+	readonly ticket: Ticket
+	readonly ancestors: readonly Ticket[]
+	readonly onFocus: (slug: string | undefined) => void
+}) => {
+	const content = useIntlayer('tickets')
+	const separator = () => <Icon svg={ChevronRight} class='text-faint size-3 shrink-0' />
+
+	return (
+		<nav
+			aria-label={content.focusedSubtree.value}
+			class='border-line flex h-9 shrink-0 items-center gap-1.5 overflow-hidden border-b pr-3 pl-4'
+		>
+			<button type='button' class={TRAIL_LINK} onClick={() => props.onFocus(undefined)}>
+				{content.allTickets.value}
+			</button>
+			<For each={props.ancestors}>
+				{ancestor => (
+					<>
+						{separator()}
+						<button type='button' class={cn(TRAIL_LINK, 'min-w-0 shrink')} onClick={() => props.onFocus(ancestor.slug)}>
+							{ancestor.title}
+						</button>
+					</>
+				)}
+			</For>
+			{separator()}
+			<span class='text-fg min-w-0 truncate text-[13px]' aria-current='location'>
+				{props.ticket.title}
+			</span>
+		</nav>
+	)
+}
+
 const TreePane = (props: TreePaneProps) => {
 	const content = useIntlayer('tickets')
 	const panel = createPanelWidth(TREE_PANEL)
 
 	return (
 		<section
-			class='border-line relative flex h-full w-80 shrink-0 flex-col border-r xl:w-96'
+			class='border-line relative flex h-full w-[calc(20rem+var(--shell-inset,0px))] shrink-0 flex-col border-r xl:w-[calc(24rem+var(--shell-inset,0px))]'
 			aria-labelledby='tickets-title'
 			style={panel.style()}
 		>
-			<header data-tauri-drag-region class='border-line flex h-12 shrink-0 items-center justify-between border-b pr-3 pl-4'>
+			<header
+				data-tauri-drag-region
+				class='border-line flex h-12 shrink-0 items-center justify-between border-b pr-3 pl-[calc(var(--shell-inset,0px)+1rem)]'
+			>
 				<h1 id='tickets-title' class='text-fg text-[15px] font-medium'>
 					{content.title.value}
 				</h1>
@@ -105,7 +149,7 @@ const TreePane = (props: TreePaneProps) => {
 						</Segmented.Trigger>
 					</Segmented.List>
 				</Segmented.Root>
-				<Button tone='primary' disabled title={content.viewSoon.value}>
+				<Button tone='primary' onClick={() => props.onNew()}>
 					<Icon svg={Plus} />
 					{content.newTicket.value}
 				</Button>
@@ -135,6 +179,9 @@ const TreePane = (props: TreePaneProps) => {
 					<span class='xl:hidden'>{content.all.value}</span>
 				</Button>
 			</div>
+			<Show when={props.focusTrail}>
+				{trail => <FocusTrail ticket={trail().ticket} ancestors={trail().ancestors} onFocus={props.onFocus} />}
+			</Show>
 			<div class='min-h-0 flex-1 overflow-y-auto'>
 				<Show when={props.failed}>
 					<LoadError class='m-3' message={content.loadFailed.value} onRetry={() => props.onRetry()} />

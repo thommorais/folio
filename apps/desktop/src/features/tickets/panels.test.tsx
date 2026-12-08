@@ -36,11 +36,11 @@ describe('panel resizing', () => {
 		window.localStorage.setItem('folio.panel.tree', '320')
 		await mountApp(tickets())
 
-		expect(treePane()?.style.width).toBe('320px')
+		expect(treePane()?.style.width).toBe('calc(320px + var(--shell-inset, 0px))')
 
 		await drag(handle('Resize ticket list')!, 200, 160)
 
-		expect(treePane()?.style.width).toBe('280px')
+		expect(treePane()?.style.width).toBe('calc(280px + var(--shell-inset, 0px))')
 		expect(window.localStorage.getItem('folio.panel.tree')).toBe('280')
 	})
 

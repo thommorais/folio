@@ -1,6 +1,7 @@
 import type { Project } from '@thom/desktop-core/domain/project'
-import type { ProjectsPort } from '@thom/desktop-core/ports/projects'
-import { ok } from '@thom/safe-return'
+import { ProjectsError, type ProjectsPort } from '@thom/desktop-core/ports/projects'
+import { err, ok } from '@thom/safe-return'
+import { freeSlug, slugOf } from './slug'
 
 const project = (slug: string, name: string, description: string): Project => ({
 	id: slug,
@@ -26,8 +27,20 @@ const DEMO_PROJECTS: readonly Project[] = [
 	),
 ]
 
-const createFixtureProjects = (): ProjectsPort => ({
-	list: async () => ok(DEMO_PROJECTS),
-})
+const createFixtureProjects = (): ProjectsPort => {
+	let projects = DEMO_PROJECTS
+
+	return {
+		list: async () => ok(projects),
+		create: async input => {
+			const name = input.trim()
+			const base = slugOf(name)
+			if (base === '') return err(ProjectsError.Invalid)
+			const created = project(freeSlug(base, new Set(projects.map(item => item.slug))), name, '')
+			projects = [...projects, created]
+			return ok(created)
+		},
+	}
+}
 
 export { createFixtureProjects, DEMO_PROJECTS }

@@ -1,10 +1,12 @@
 import { EntriesError } from '@thom/desktop-core/ports/entries'
+import { ProjectsError } from '@thom/desktop-core/ports/projects'
 import { TicketsError } from '@thom/desktop-core/ports/tickets'
 import { WorkspaceError } from '@thom/desktop-core/ports/workspace'
 import { describe, expect, it, vi } from 'vitest'
 import type { EntryDto, ProjectDto, TicketDto } from './dto'
 import { createTauriEntries } from './entries'
 import type { Invoke } from './invoke'
+import { createTauriProjects } from './projects'
 import { createTauriTickets } from './tickets'
 import { createTauriWorkspace } from './workspace'
 
@@ -88,6 +90,80 @@ describe('createTauriTickets', () => {
 		)
 
 		expect(result).toEqual({ success: false, error: TicketsError.NotFound })
+	})
+})
+
+describe('createTauriProjects', () => {
+	it('creates a project by name', async () => {
+		const invoke = vi.fn(async () => ({ ...project, slug: 'acme', name: 'Acme' })) as unknown as Invoke
+
+		const result = await createTauriProjects(invoke).create('Acme')
+
+		expect(invoke).toHaveBeenCalledWith('create_project', { name: 'Acme' })
+		expect(result.success && result.data.slug).toBe('acme')
+	})
+
+	it('reports a name the domain rejects as invalid', async () => {
+		const result = await createTauriProjects(fakeInvoke({ create_project: new Error('name is required') })).create(' ')
+
+		expect(result).toEqual({ success: false, error: ProjectsError.Invalid })
+	})
+})
+
+describe('createTauriTickets writes', () => {
+	it('creates a ticket from a draft', async () => {
+		const invoke = vi.fn(async () => ticketDto({ slug: 'rotate-keys', title: 'Rotate keys' })) as unknown as Invoke
+
+		const result = await createTauriTickets(invoke).create('folio', {
+			title: 'Rotate keys',
+			body: '',
+			priority: 'high',
+			size: 3,
+		})
+
+		expect(invoke).toHaveBeenCalledWith('create_ticket', {
+			project: 'folio',
+			draft: { title: 'Rotate keys', body: '', priority: 'high', size: 3 },
+		})
+		expect(result.success && result.data.slug).toBe('rotate-keys')
+	})
+
+	it('sends a ticket edit and maps the saved ticket', async () => {
+		const invoke = vi.fn(async () => ticketDto({ title: 'Renamed', priority: 'high' })) as unknown as Invoke
+
+		const result = await createTauriTickets(invoke).edit('folio', 'how-dense', { title: 'Renamed', priority: 'high' })
+
+		expect(invoke).toHaveBeenCalledWith('edit_ticket', {
+			project: 'folio',
+			ticket: 'how-dense',
+			edit: { title: 'Renamed', priority: 'high' },
+		})
+		expect(result.success && [result.data.title, result.data.priority]).toEqual(['Renamed', 'high'])
+	})
+
+	it('sends a status change', async () => {
+		const invoke = vi.fn(async () => ticketDto({ status: 'done' })) as unknown as Invoke
+
+		const result = await createTauriTickets(invoke).setStatus('folio', 'how-dense', 'done')
+
+		expect(invoke).toHaveBeenCalledWith('set_ticket_status', { project: 'folio', ticket: 'how-dense', status: 'done' })
+		expect(result.success && result.data.status).toBe('done')
+	})
+
+	it('reports a refused status change as a conflict', async () => {
+		const result = await createTauriTickets(
+			fakeInvoke({ set_ticket_status: new Error('conflict: a cancelled ticket cannot be reopened') }),
+		).setStatus('folio', 'how-dense', 'open')
+
+		expect(result).toEqual({ success: false, error: TicketsError.Conflict })
+	})
+
+	it('reports a title the domain rejects as invalid', async () => {
+		const edit = (message: string) =>
+			createTauriTickets(fakeInvoke({ edit_ticket: new Error(message) })).edit('folio', 'how-dense', { title: '' })
+
+		expect(await edit('title is required')).toEqual({ success: false, error: TicketsError.Invalid })
+		expect(await edit('title must be at most 200 characters')).toEqual({ success: false, error: TicketsError.Invalid })
 	})
 })
 

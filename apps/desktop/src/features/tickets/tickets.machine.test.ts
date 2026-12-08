@@ -3,7 +3,7 @@ import { TicketsError } from '@thom/desktop-core/ports/tickets'
 import { err, ok, type Safe } from '@thom/safe-return'
 import { describe, expect, it, vi } from 'vitest'
 import { createActor, fromPromise, waitFor } from 'xstate'
-import { shownRows, ticketsMachine } from './tickets.machine'
+import { focusContains, shownRows, ticketsMachine } from './tickets.machine'
 
 const ticket = (id: string, parentId?: string, archived = false): Ticket => ({
 	id,
@@ -115,6 +115,53 @@ describe('ticketsMachine', () => {
 		expect(actor.getSnapshot().context.expanded.size).toBe(0)
 	})
 
+	it('shows only the focused subtree, with its children open', async () => {
+		const { actor } = run()
+		await waitFor(actor, state => state.matches('ready'))
+
+		actor.send({ type: 'FOCUS', slug: 'child' })
+
+		expect(ids(actor)).toEqual(['child', 'leaf'])
+		expect(shownRows(actor.getSnapshot().context)[0]?.depth).toBe(0)
+
+		actor.send({ type: 'UNFOCUS' })
+
+		expect(actor.getSnapshot().context.focus).toBeUndefined()
+		expect(ids(actor)).toEqual(['root', 'child', 'leaf', 'other'])
+	})
+
+	it('opens the focused ticket once the tickets load', async () => {
+		const { actor } = run()
+		actor.send({ type: 'FOCUS', slug: 'child' })
+
+		await waitFor(actor, state => state.matches('ready'))
+
+		expect(ids(actor)).toEqual(['child', 'leaf'])
+	})
+
+	it('tells whether a ticket is inside the focused subtree', () => {
+		expect(focusContains(TICKETS, 'root', 'root')).toBe(true)
+		expect(focusContains(TICKETS, 'root', 'leaf')).toBe(true)
+		expect(focusContains(TICKETS, 'root', 'other')).toBe(false)
+		expect(focusContains(TICKETS, 'gone', 'other')).toBe(true)
+	})
+
+	it('drops the focus for another project', async () => {
+		const { actor } = run()
+		await waitFor(actor, state => state.matches('ready'))
+		actor.send({ type: 'FOCUS', slug: 'root' })
+
+		actor.send({ type: 'SET_PROJECT', project: 'scenarios' })
+
+		expect(actor.getSnapshot().context.focus).toBeUndefined()
+	})
+
+	it('shows the whole tree when the focused ticket is not loaded', () => {
+		const rows = shownRows({ tickets: TICKETS, expanded: new Set(), focus: 'gone' })
+
+		expect(rows.map(row => row.ticket.id)).toEqual(['root', 'other'])
+	})
+
 	it('waits for a retry when loading fails', async () => {
 		const load = vi.fn<Load>().mockResolvedValueOnce(err(TicketsError.Unavailable)).mockResolvedValueOnce(ok(TICKETS))
 		const { actor } = run(load)
@@ -124,4 +171,35 @@ describe('ticketsMachine', () => {
 
 		await waitFor(actor, state => state.matches('ready'))
 	})
+
+	it('shows a saved ticket without reloading the list', async () => {
+		const { actor, load } = run()
+		await waitFor(actor, state => state.matches('ready'))
+
+		actor.send({ type: 'UPDATE', ticket: { ...ticket('other'), title: 'Renamed', status: 'done' } })
+
+		const saved = actor.getSnapshot().context.tickets?.find(item => item.id === 'other')
+		expect([saved?.title, saved?.status]).toEqual(['Renamed', 'done'])
+		expect(actor.getSnapshot().matches('ready')).toBe(true)
+		expect(load).toHaveBeenCalledTimes(1)
+	})
+
+	it('drops a ticket archived while archived tickets are hidden', async () => {
+		const { actor } = run()
+		await waitFor(actor, state => state.matches('ready'))
+
+		actor.send({ type: 'UPDATE', ticket: ticket('other', undefined, true) })
+
+		expect(ids(actor)).not.toContain('other')
+	})
+
+	it('adds a ticket it does not know yet', async () => {
+		const { actor } = run()
+		await waitFor(actor, state => state.matches('ready'))
+
+		actor.send({ type: 'UPDATE', ticket: ticket('new') })
+
+		expect(ids(actor)).toContain('new')
+	})
 })
+

@@ -7,11 +7,13 @@ import { cn } from 'tailwind-variants'
 import { fromPromise } from 'xstate'
 import { useActor } from '_/app/actor/use-actor'
 import { useContainer } from '_/app/container'
-import { ticketPath } from '_/app/route-paths'
+import { projectPath, ticketPath } from '_/app/route-paths'
 import { ContextRail } from './context-rail'
 import { NoSelection, TicketDetailPane } from './ticket-detail'
-import { type DetailInput, ticketDetailMachine } from './ticket-detail.machine'
-import { type LoadInput, shownRows, ticketsMachine } from './tickets.machine'
+import { type DetailInput, type SaveInput, ticketDetailMachine } from './ticket-detail.machine'
+import { useFocusParam } from './focus-param'
+import { focusContains, type LoadInput, shownRows, ticketsMachine } from './tickets.machine'
+import { NewTicketDialog } from './new-ticket-dialog'
 import { TreePane } from './tree-pane'
 
 type TicketsParams = {
@@ -32,7 +34,10 @@ const SelectedTicket = (props: {
 	readonly project: string
 	readonly slug: string
 	readonly tickets: readonly Ticket[]
+	readonly focus?: string
 	readonly onNavigate: (ticket: Ticket) => void
+	readonly onFocus: (slug: string | undefined) => void
+	readonly onSaved: (ticket: Ticket) => void
 }) => {
 	const { clock, entries, tickets } = useContainer()
 	const [railOpen, setRailOpen] = createSignal(false)
@@ -48,6 +53,17 @@ const SelectedTicket = (props: {
 					if (!records.success) return err(TicketsError.Unavailable)
 					return ok({ ticket: ticket.data, entries: records.data })
 				}),
+				save: fromPromise(({ input }: { input: SaveInput }) =>
+					input.change.kind === 'status'
+						? tickets.setStatus(input.project, input.ticket, input.change.status)
+						: tickets.edit(input.project, input.ticket, input.change.edit),
+				),
+			},
+			actions: {
+				saved: ({ event }) => {
+					const output = (event as { output?: { success: boolean; data?: Ticket } }).output
+					if (output?.success && output.data) props.onSaved(output.data)
+				},
 			},
 		}),
 	)
@@ -65,6 +81,7 @@ const SelectedTicket = (props: {
 		if (current.matches('gone')) return 'gone'
 		if (current.matches('failed')) return 'failed'
 		if (current.matches('loading') || current.matches('idle')) return 'loading'
+		if (current.matches('saving')) return 'ready'
 		return 'ready'
 	}
 	const ticket = () => snapshot().context.data?.ticket
@@ -90,10 +107,18 @@ const SelectedTicket = (props: {
 				children={props.tickets.filter(item => item.parentId !== undefined && item.parentId === ticket()?.id)}
 				previous={siblingAt(-1)}
 				next={siblingAt(1)}
+				focused={ticket() !== undefined && ticket()?.slug === props.focus}
 				now={clock.now()}
 				onRetry={() => send({ type: 'RETRY' })}
 				onNavigate={props.onNavigate}
+				onToggleFocus={() => {
+					const current = ticket()
+					if (current) props.onFocus(current.slug === props.focus ? undefined : current.slug)
+				}}
 				onToggleRail={() => setRailOpen(open => !open)}
+				saving={snapshot().matches('saving')}
+				saveError={snapshot().context.saveError}
+				onChange={change => send({ type: 'CHANGE', change })}
 			/>
 			<Show when={state() === 'ready' ? ticket() : undefined}>
 				{current => (
@@ -124,7 +149,9 @@ const SelectedTicket = (props: {
 const TicketsPage = () => {
 	const params = useParams<TicketsParams>()
 	const navigate = useNavigate()
+	const { focus: focusParam, setFocus } = useFocusParam()
 	const { tickets } = useContainer()
+	const [creating, setCreating] = createSignal(false)
 	const [snapshot, send] = useActor(
 		ticketsMachine.provide({
 			actors: {
@@ -147,13 +174,37 @@ const TicketsPage = () => {
 		project => send({ type: 'SET_PROJECT', project }),
 	)
 
+	createEffect(
+		() => focusParam(),
+		slug => send(slug === undefined ? { type: 'UNFOCUS' } : { type: 'FOCUS', slug }),
+	)
+
+	createEffect(
+		() => {
+			const list = snapshot().context.tickets
+			const focused = focusParam()
+			return list !== undefined && focused !== undefined && params.ticket !== undefined
+				? !focusContains(list, focused, params.ticket)
+				: false
+		},
+		outside => {
+			if (outside) setFocus(undefined, { replace: true })
+		},
+	)
+
 	const rows = () => shownRows(snapshot().context)
 	const loaded = () => snapshot().context.tickets ?? []
 	const allExpanded = () => {
 		const parents = parentIds(loaded())
 		return parents.size > 0 && [...parents].every(id => snapshot().context.expanded.has(id))
 	}
-	const open = (ticket: Ticket) => navigate(ticketPath(params.project, ticket.slug))
+	const open = (ticket: Ticket) => navigate(ticketPath(params.project, ticket.slug, focusParam()))
+	const focus = (slug: string | undefined) => setFocus(slug)
+	const focusTrail = () => {
+		const slug = snapshot().context.focus
+		const focused = loaded().find(item => item.slug === slug)
+		return focused ? { ticket: focused, ancestors: ticketAncestry(loaded(), focused.id) } : undefined
+	}
 
 	onSettled(() => {
 		const onKey = (event: KeyboardEvent) => {
@@ -196,13 +247,41 @@ const TicketsPage = () => {
 				failed={snapshot().matches('failed')}
 				includeArchived={snapshot().context.includeArchived}
 				allExpanded={allExpanded()}
+				focusTrail={focusTrail()}
+				onFocus={focus}
 				onToggle={id => send({ type: 'TOGGLE', id })}
 				onToggleAll={() => send({ type: allExpanded() ? 'COLLAPSE_ALL' : 'EXPAND_ALL' })}
 				onArchived={shown => send({ type: 'SET_ARCHIVED', shown })}
 				onRetry={() => send({ type: 'RETRY' })}
+				onNew={() => setCreating(true)}
+			/>
+			<NewTicketDialog
+				open={creating()}
+				onOpenChange={setCreating}
+				onCreate={async draft => {
+					const created = await tickets.create(params.project, draft)
+					if (!created.success) return created.error
+					send({ type: 'UPDATE', ticket: created.data })
+					setCreating(false)
+					navigate(ticketPath(params.project, created.data.slug, focusParam()))
+					return undefined
+				}}
 			/>
 			<Show when={params.ticket} fallback={<NoSelection />}>
-				{slug => <SelectedTicket project={params.project} slug={slug()} tickets={loaded()} onNavigate={open} />}
+				{slug => (
+					<SelectedTicket
+						project={params.project}
+						slug={slug()}
+						tickets={loaded()}
+						focus={snapshot().context.focus}
+						onNavigate={open}
+						onFocus={focus}
+						onSaved={saved => {
+							send({ type: 'UPDATE', ticket: saved })
+							if (saved.archived && !snapshot().context.includeArchived) navigate(projectPath(params.project, 'tickets'))
+						}}
+					/>
+				)}
 			</Show>
 		</div>
 	)

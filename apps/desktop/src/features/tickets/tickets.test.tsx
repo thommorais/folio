@@ -4,7 +4,7 @@ import { EntriesError, type EntriesPort } from '@thom/desktop-core/ports/entries
 import { TicketsError, type TicketsPort } from '@thom/desktop-core/ports/tickets'
 import { err } from '@thom/safe-return'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { alert, click, linkTo, mountApp, named, press, text, useAppTests } from '_/test/render-app'
+import { alert, click, linkTo, mountApp, named, press, settle, text, useAppTests } from '_/test/render-app'
 
 useAppTests()
 
@@ -200,6 +200,22 @@ describe('ticket detail', () => {
 		expect(detailTitle()).toBe('Prototype the rail')
 	})
 
+	it('opens another ticket on its overview', async () => {
+		await mountApp(tickets('plan-the-graph-view'))
+
+		await click(tab('Children'))
+		await click(linkTo(tickets('prototype-the-rail'), detail() ?? undefined))
+
+		expect(tab('Overview')?.getAttribute('aria-selected')).toBe('true')
+		expect(tab('Children')?.getAttribute('aria-selected')).toBe('false')
+		expect(text(detail())).not.toContain('No children.')
+
+		await click(tab('Activity'))
+		await click(linkTo(tickets('decide-what-the-view-shows'), rail() ?? undefined))
+
+		expect(tab('Overview')?.getAttribute('aria-selected')).toBe('true')
+	})
+
 	it('moves to the previous and next sibling', async () => {
 		const { history } = await mountApp(tickets('how-dense-does-the-graph-get'))
 
@@ -235,6 +251,102 @@ describe('ticket detail', () => {
 
 		expect(alert()).toBeNull()
 		expect(detailTitle()).toBe('How dense does the graph get')
+	})
+})
+
+describe('subtree focus', () => {
+	const focusButton = () => named<HTMLButtonElement>('Focus subtree')
+	const trail = () => document.querySelector('nav[aria-label="Focused subtree"]')
+
+	it('shows only the subtree of the ticket and leaves a trail to exit', async () => {
+		await mountApp(tickets('plan-the-graph-view'))
+
+		await click(focusButton())
+
+		expect(focusButton()?.getAttribute('aria-pressed')).toBe('true')
+		expect(treeTitles()).toEqual(['Plan the graph view', ...PLAN_CHILDREN])
+		expect([...(trail()?.querySelectorAll('button') ?? [])].map(button => text(button))).toEqual([
+			'All tickets',
+			'Make the work legible',
+		])
+
+		await click(named('Make the work legible', trail() ?? undefined))
+
+		expect(treeTitles()[0]).toBe('Make the work legible')
+		expect(treeTitles()).not.toContain('Search ranking ignores recency')
+
+		await click(named('All tickets', trail() ?? undefined))
+
+		expect(trail()).toBeNull()
+		expect(treeTitles()).toContain('Search ranking ignores recency')
+		expect(treeTitles()).toContain('Plan the graph view')
+	})
+
+	it('exits the focus from the same button', async () => {
+		await mountApp(tickets('plan-the-graph-view'))
+
+		await click(focusButton())
+		await click(focusButton())
+
+		expect(focusButton()?.getAttribute('aria-pressed')).toBe('false')
+		expect(trail()).toBeNull()
+		expect(treeTitles()).toContain('Search ranking ignores recency')
+	})
+
+	it('exits the focus when a ticket outside the subtree opens', async () => {
+		const { history } = await mountApp(tickets('plan-the-graph-view'))
+
+		await click(focusButton())
+		await click(named('Next sibling'))
+
+		expect(history.get()).toBe(tickets('rank-the-graph-by-longest-path'))
+		expect(trail()).toBeNull()
+		expect(treeTitles()).toContain('Search ranking ignores recency')
+	})
+
+	it('keeps the focus in the URL, and Back leaves it', async () => {
+		const { history } = await mountApp(tickets('plan-the-graph-view'))
+
+		await click(focusButton())
+		expect(history.get()).toBe(`${tickets('plan-the-graph-view')}?focus=plan-the-graph-view`)
+
+		await click(named('Make the work legible', trail() ?? undefined))
+		expect(history.get()).toBe(`${tickets('plan-the-graph-view')}?focus=make-the-work-legible`)
+
+		history.back()
+		history.back()
+		await settle()
+
+		expect(history.get()).toBe(tickets('plan-the-graph-view'))
+		expect(trail()).toBeNull()
+		expect(focusButton()?.getAttribute('aria-pressed')).toBe('false')
+	})
+
+	it('opens a focused URL with the subtree in focus', async () => {
+		await mountApp(`${tickets('how-dense-does-the-graph-get')}?focus=plan-the-graph-view`)
+
+		expect(treeTitles()).toEqual(['Plan the graph view', ...PLAN_CHILDREN])
+		expect(trail()).not.toBeNull()
+	})
+
+	it('keeps the focus while moving inside the subtree', async () => {
+		const { history } = await mountApp(tickets('plan-the-graph-view'))
+
+		await click(focusButton())
+		await click(treeRow('Prototype the rail')?.querySelector('a'))
+
+		expect(history.get()).toBe(`${tickets('prototype-the-rail')}?focus=plan-the-graph-view`)
+		expect(treeTitles()).toEqual(['Plan the graph view', ...PLAN_CHILDREN])
+
+		await press('k')
+
+		expect(history.get()).toBe(`${tickets('how-dense-does-the-graph-get')}?focus=plan-the-graph-view`)
+	})
+
+	it('offers no focus for a ticket without children', async () => {
+		await mountApp(tickets('prototype-the-rail'))
+
+		expect(focusButton()?.disabled).toBe(true)
 	})
 })
 

@@ -141,7 +141,7 @@ const HomePage = () => {
 	const data = () => snapshot().context.data
 
 	return (
-		<div class='h-full overflow-y-auto px-8'>
+		<div class='h-full overflow-y-auto px-[max(2rem,var(--shell-inset,0px))]'>
 			<div class='mx-auto flex w-full max-w-220 flex-col gap-5 pb-12'>
 				<header data-tauri-drag-region class='border-line flex h-16 items-center gap-3 border-b'>
 					<h1 class='text-fg text-lg font-medium'>{content.title.value}</h1>

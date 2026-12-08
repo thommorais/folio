@@ -7,6 +7,7 @@ import {
 	type Ticket,
 	ticketAncestry,
 	ticketSiblings,
+	ticketSubtree,
 	ticketWindow,
 	visibleTicketRows,
 } from './ticket'
@@ -116,6 +117,19 @@ describe('visibleTicketRows', () => {
 			'0:search',
 		])
 		expect(rows[0]?.progress).toEqual({ done: 1, total: 2 })
+	})
+})
+
+describe('ticketSubtree', () => {
+	it('finds a nested ticket with its descendants', () => {
+		const node = ticketSubtree(buildTicketTree(tickets), 'graph')
+
+		expect(node?.ticket.id).toBe('graph')
+		expect(node?.children.map(child => child.ticket.id)).toEqual(['decide', 'dense', 'embed'])
+	})
+
+	it('finds nothing for an unknown ticket', () => {
+		expect(ticketSubtree(buildTicketTree(tickets), 'nowhere')).toBeUndefined()
 	})
 })
 

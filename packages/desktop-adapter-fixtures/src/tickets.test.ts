@@ -23,4 +23,62 @@ describe('createFixtureTickets', () => {
 
 		expect(tickets.filter(ticket => ticket.parentId && !ids.has(ticket.parentId))).toEqual([])
 	})
+
+	it('keeps an edit for the next read', async () => {
+		const tickets = createFixtureTickets()
+
+		await tickets.edit('folio', 'plan-the-graph-view', { title: 'Plan the map', priority: 'low' })
+		const result = await tickets.get('folio', 'plan-the-graph-view')
+
+		expect(result.success && [result.data.title, result.data.priority]).toEqual(['Plan the map', 'low'])
+	})
+
+	it('hides an archived ticket from the default list', async () => {
+		const tickets = createFixtureTickets()
+
+		await tickets.edit('folio', 'plan-the-graph-view', { archived: true })
+		const result = await tickets.list('folio', { includeArchived: false })
+
+		expect(result.success && result.data.some(ticket => ticket.slug === 'plan-the-graph-view')).toBe(false)
+	})
+
+	it('refuses an empty title', async () => {
+		expect(await createFixtureTickets().edit('folio', 'plan-the-graph-view', { title: '  ' })).toEqual({
+			success: false,
+			error: TicketsError.Invalid,
+		})
+	})
+
+	it('changes the status but never reopens a cancelled ticket', async () => {
+		const tickets = createFixtureTickets()
+
+		const done = await tickets.setStatus('folio', 'plan-the-graph-view', 'cancelled')
+		const reopened = await tickets.setStatus('folio', 'plan-the-graph-view', 'open')
+
+		expect(done.success && done.data.status).toBe('cancelled')
+		expect(reopened).toEqual({ success: false, error: TicketsError.Conflict })
+	})
+
+	it('creates an open ticket with a free slug', async () => {
+		const tickets = createFixtureTickets()
+
+		const created = await tickets.create('folio', { title: ' Plan the graph view ', body: 'Why', priority: 'low', size: 2 })
+		const listed = await tickets.list('folio', { includeArchived: false })
+
+		expect(created.success && [created.data.slug, created.data.title, created.data.status, created.data.size]).toEqual([
+			'plan-the-graph-view-2',
+			'Plan the graph view',
+			'open',
+			2,
+		])
+		expect(listed.success && listed.data.some(ticket => ticket.slug === 'plan-the-graph-view-2')).toBe(true)
+	})
+
+	it('refuses a draft without a title', async () => {
+		expect(await createFixtureTickets().create('folio', { title: ' ', body: '', priority: 'medium' })).toEqual({
+			success: false,
+			error: TicketsError.Invalid,
+		})
+	})
 })
+

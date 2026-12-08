@@ -19,6 +19,14 @@ const navigationContent = {
 		},
 		projects: t({ en: 'Projects' }),
 		addProject: t({ en: 'New project' }),
+		newProject: {
+			name: t({ en: 'Project name' }),
+			placeholder: t({ en: 'Project name, then Enter' }),
+			errors: {
+				invalid: t({ en: 'The name needs a letter or a digit.' }),
+				unavailable: t({ en: 'The project was not created. Try again.' }),
+			},
+		},
 		expandProject: t({ en: 'Show sections' }),
 		collapseProject: t({ en: 'Hide sections' }),
 		sections: {

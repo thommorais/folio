@@ -1,6 +1,6 @@
 import type { Entry } from '@thom/desktop-core/domain/entry'
-import type { Ticket } from '@thom/desktop-core/domain/ticket'
-import type { TicketsError } from '@thom/desktop-core/ports/tickets'
+import type { Ticket, TicketStatus } from '@thom/desktop-core/domain/ticket'
+import type { TicketEdit, TicketsError } from '@thom/desktop-core/ports/tickets'
 import type { Safe } from '@thom/safe-return'
 import { assign, fromPromise, setup } from 'xstate'
 
@@ -14,13 +14,26 @@ type DetailInput = {
 	readonly ticket: string
 }
 
+type TicketChange =
+	| { readonly kind: 'edit'; readonly edit: TicketEdit }
+	| { readonly kind: 'status'; readonly status: TicketStatus }
+
+type SaveInput = DetailInput & {
+	readonly change: TicketChange
+}
+
 type DetailContext = {
 	readonly project?: string
 	readonly ticket?: string
 	readonly data?: TicketDetail
+	readonly change?: TicketChange
+	readonly saveError?: TicketsError
 }
 
-type DetailEvent = { readonly type: 'RETRY' } | ({ readonly type: 'SELECT' } & DetailInput)
+type DetailEvent =
+	| { readonly type: 'RETRY' }
+	| ({ readonly type: 'SELECT' } & DetailInput)
+	| { readonly type: 'CHANGE'; readonly change: TicketChange }
 
 const missing = <T>(): Promise<T> => Promise.reject(new Error('actor not provided'))
 
@@ -31,6 +44,10 @@ const ticketDetailMachine = setup({
 	},
 	actors: {
 		load: fromPromise<Safe<TicketDetail, TicketsError>, DetailInput>(missing),
+		save: fromPromise<Safe<Ticket, TicketsError>, SaveInput>(missing),
+	},
+	actions: {
+		saved: () => {},
 	},
 }).createMachine({
 	id: 'ticketDetail',
@@ -67,9 +84,44 @@ const ticketDetailMachine = setup({
 		},
 		gone: {},
 		failed: { on: { RETRY: { target: 'loading' } } },
-		ready: {},
+		ready: {
+			on: {
+				CHANGE: {
+					target: 'saving',
+					actions: assign({ change: ({ event }) => event.change, saveError: undefined }),
+				},
+			},
+		},
+		saving: {
+			invoke: {
+				src: 'save',
+				input: ({ context }) => ({
+					project: context.project ?? '',
+					ticket: context.ticket ?? '',
+					change: context.change ?? { kind: 'edit', edit: {} },
+				}),
+				onDone: [
+					{
+						guard: ({ event }) => event.output.success,
+						target: 'ready',
+						actions: [
+							assign({
+								data: ({ context, event }) =>
+									event.output.success && context.data ? { ...context.data, ticket: event.output.data } : context.data,
+							}),
+							'saved',
+						],
+					},
+					{
+						target: 'ready',
+						actions: assign({ saveError: ({ event }) => (event.output.success ? undefined : event.output.error) }),
+					},
+				],
+				onError: { target: 'ready', actions: assign({ saveError: 'unavailable' }) },
+			},
+		},
 	},
 })
 
 export { ticketDetailMachine }
-export type { DetailInput, TicketDetail }
+export type { DetailInput, SaveInput, TicketChange, TicketDetail }

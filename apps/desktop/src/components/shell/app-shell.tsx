@@ -10,7 +10,7 @@ import { useIntlayer } from 'solid-intlayer'
 import { fromPromise } from 'xstate'
 import { useActor } from '_/app/actor/use-actor'
 import { type Container, useContainer } from '_/app/container'
-import { deepLinkPath } from '_/app/route-paths'
+import { deepLinkPath, projectPath } from '_/app/route-paths'
 import { createThemeControl } from '_/app/theme'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
@@ -42,6 +42,8 @@ const loadShellData = async (container: Container): Promise<Safe<ShellData, Work
 }
 
 const insideMacTauri = (): boolean => '__TAURI_INTERNALS__' in window && navigator.userAgent.includes('Mac')
+
+const collapsedInset = (): string => (insideMacTauri() ? '116px' : '44px')
 
 const AppShell = (props: { readonly children?: JSX.Element }) => {
 	const content = useIntlayer('navigation')
@@ -150,9 +152,21 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 									onCycleTheme={themeControl.cycle}
 									onToggle={() => setCollapsed(true)}
 									titlebarInset={insideMacTauri()}
+									onCreateProject={async name => {
+										const created = await container.projects.create(name)
+										if (!created.success) return created.error
+										send({ type: 'RETRY' })
+										navigate(projectPath(created.data.slug, 'tickets'))
+										return undefined
+									}}
 								/>
 							</Show>
-							<main class='min-w-0 flex-1 overflow-hidden'>{props.children}</main>
+							<main
+								class='min-w-0 flex-1 overflow-hidden'
+								style={{ '--shell-inset': collapsed() ? collapsedInset() : '0px' }}
+							>
+								{props.children}
+							</main>
 						</div>
 					</ShellContext>
 				)}
