@@ -45,6 +45,14 @@ const decisionPath = (project: string, reference?: number | string): string =>
 
 const settingsPath = (project: string): string => `${projectPath(project)}/settings`
 
+const searchPath = (query?: string, kind?: string): string => {
+	const params = new URLSearchParams()
+	if (query !== undefined && query.trim() !== '') params.set('q', query.trim())
+	if (kind !== undefined) params.set('kind', kind)
+	const search = params.toString()
+	return search === '' ? '/search' : `/search?${search}`
+}
+
 const knowledgePath = (note?: string): string =>
 	note === undefined ? workspacePath('knowledge') : `${workspacePath('knowledge')}/${encodeURIComponent(note)}`
 
@@ -78,6 +86,7 @@ export {
 	planPath,
 	PROJECT_SECTIONS,
 	projectPath,
+	searchPath,
 	settingsPath,
 	ticketLink,
 	ticketPath,

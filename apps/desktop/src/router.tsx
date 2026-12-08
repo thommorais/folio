@@ -15,6 +15,7 @@ import { JournalPage } from './features/journal/page'
 import { KnowledgePage } from './features/knowledge/page'
 import { MyWorkPage } from './features/my-work/page'
 import { PlansPage } from './features/plans/page'
+import { SearchPage } from './features/search/page'
 import { SettingsPage } from './features/settings/page'
 import { OverviewPage } from './features/project/page'
 import { TicketsPage } from './features/tickets/page'
@@ -38,6 +39,7 @@ const routes = defineRoutes([
 				path: `/${section}`,
 				component: () => <WorkspacePlaceholder section={section} />,
 			})),
+			{ path: '/search', component: SearchPage },
 			{ path: '/knowledge/:note?', component: KnowledgePage },
 			{ path: '/inbox', component: InboxPage },
 			{ path: '/my-work', component: MyWorkPage },

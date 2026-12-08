@@ -11,6 +11,7 @@ import {
 	knowledgePath,
 	planPath,
 	projectPath,
+	searchPath,
 	ticketPath,
 } from '_/app/route-paths'
 import { useContainer } from '_/app/container'
@@ -210,6 +211,19 @@ const CommandPalette = (props: { readonly open: boolean; readonly onOpenChange: 
 						<span>↑↓ {content.move.value}</span>
 						<span>↵ {content.navigate.value}</span>
 						<span>esc {content.close.value}</span>
+						<Show when={query().trim() !== ''}>
+							<a
+								href={searchPath(query())}
+								class='text-fg ms-auto hover:underline'
+								onClick={event => {
+									event.preventDefault()
+									props.onOpenChange(false)
+									navigate(searchPath(query()))
+								}}
+							>
+								{content.viewAll.value}
+							</a>
+						</Show>
 					</footer>
 				</div>
 			</div>

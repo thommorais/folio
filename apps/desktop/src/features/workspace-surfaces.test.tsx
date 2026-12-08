@@ -144,6 +144,18 @@ describe('Command palette', () => {
 		expect(history.get()).toBe('/projects/folio/docs/architecture')
 	})
 
+	it('offers every result on the search page', async () => {
+		const { history } = await mountApp('/')
+		await openPalette()
+		await type(paletteInput(), 'architecture')
+		await new Promise(resolve => setTimeout(resolve, 200))
+		await settle()
+
+		await click(named('View all results'))
+
+		expect(history.get()).toContain('/search?q=architecture')
+	})
+
 	it('closes on escape', async () => {
 		await mountApp('/')
 		await openPalette()

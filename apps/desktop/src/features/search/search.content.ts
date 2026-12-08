@@ -13,6 +13,7 @@ const searchContent = {
 		actions: t({ en: 'Actions' }),
 		close: t({ en: 'Close' }),
 		navigate: t({ en: 'Open' }),
+		viewAll: t({ en: 'View all results' }),
 		move: t({ en: 'Move' }),
 		kinds: {
 			ticket: t({ en: 'Tickets' }),
