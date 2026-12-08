@@ -15,6 +15,8 @@ type FeedbackListOptions = {
 type FeedbackPort = {
 	readonly list: (project: string, options: FeedbackListOptions) => Promise<Safe<readonly Feedback[], FeedbackError>>
 	readonly get: (project: string, id: string) => Promise<Safe<Feedback, FeedbackError>>
+	readonly resolve: (project: string, id: string) => Promise<Safe<Feedback, FeedbackError>>
+	readonly dismiss: (project: string, id: string) => Promise<Safe<Feedback, FeedbackError>>
 }
 
 export { FeedbackError }

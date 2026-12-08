@@ -10,6 +10,9 @@ const feedbackContent = {
 		items: t({ en: insert('{{count}} items') }),
 		replies: t({ en: insert('{{count}} replies') }),
 		openTicket: t({ en: 'Open ticket' }),
+		resolve: t({ en: 'Resolve' }),
+		dismiss: t({ en: 'Dismiss' }),
+		actionFailed: t({ en: 'The item was not updated. Try again.' }),
 		emptyTitle: t({ en: 'No feedback captured' }),
 		emptyDetail: t({
 			en: 'Feedback is captured from the pages of a registered site. This project has no captured items in this state.',

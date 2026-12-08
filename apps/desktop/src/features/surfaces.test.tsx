@@ -261,6 +261,19 @@ describe('Feedback', () => {
 		expect(body()).toContain('The activity empty state says')
 		expect(body()).not.toContain('The expansion state resets')
 	})
+
+	it('resolves an open item', async () => {
+		await mountApp('/projects/folio/feedback')
+		const row = [...document.querySelectorAll('main li')].find(item =>
+			text(item).includes('The expansion state resets'),
+		)!
+
+		await click(named('Resolve', row))
+
+		expect(body()).not.toContain('The expansion state resets')
+		await click(named('Resolved'))
+		expect(body()).toContain('The expansion state resets')
+	})
 })
 
 describe('Knowledge', () => {

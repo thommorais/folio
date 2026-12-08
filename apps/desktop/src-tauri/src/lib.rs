@@ -586,6 +586,30 @@ fn list_feedback(
 }
 
 #[tauri::command]
+fn resolve_feedback(
+    project: String,
+    feedback: String,
+    state: State<'_, AppState>,
+) -> Result<FeedbackDto, String> {
+    with_workspace(&state, |workspace| {
+        workspace.folio.resolve_feedback(&project, &feedback)
+    })
+    .map(|item| FeedbackDto::from(&item))
+}
+
+#[tauri::command]
+fn dismiss_feedback(
+    project: String,
+    feedback: String,
+    state: State<'_, AppState>,
+) -> Result<FeedbackDto, String> {
+    with_workspace(&state, |workspace| {
+        workspace.folio.dismiss_feedback(&project, &feedback)
+    })
+    .map(|item| FeedbackDto::from(&item))
+}
+
+#[tauri::command]
 fn show_feedback(
     project: String,
     feedback: String,
@@ -664,7 +688,9 @@ pub fn run() {
             show_knowledge,
             search,
             list_feedback,
-            show_feedback
+            show_feedback,
+            resolve_feedback,
+            dismiss_feedback
         ])
         .run(tauri::generate_context!())
         .expect("error while running folio");

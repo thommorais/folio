@@ -283,6 +283,22 @@ describe('createTauriFeedback', () => {
 			data: [{ status: 'open', messages: [{ id: 'm1', content: 'Reproduced' }], corrections: [] }],
 		})
 	})
+
+	it('resolves and dismisses items', async () => {
+		const invoke = fakeInvoke({
+			resolve_feedback: feedbackDto({ status: 'resolved' }),
+			dismiss_feedback: feedbackDto({ status: 'dismissed' }),
+		})
+		const feedback = createTauriFeedback(invoke)
+
+		const resolved = await feedback.resolve('folio', 'fb1')
+		expect(invoke).toHaveBeenCalledWith('resolve_feedback', { project: 'folio', feedback: 'fb1' })
+		expect(resolved.success && resolved.data.status).toBe('resolved')
+
+		const dismissed = await feedback.dismiss('folio', 'fb1')
+		expect(invoke).toHaveBeenCalledWith('dismiss_feedback', { project: 'folio', feedback: 'fb1' })
+		expect(dismissed.success && dismissed.data.status).toBe('dismissed')
+	})
 })
 
 describe('createTauriEvents', () => {

@@ -1,6 +1,7 @@
 import type { Feedback, FeedbackStatus } from '@thom/desktop-core/domain/feedback'
 import { groupFeedbackByPage } from '@thom/desktop-core/domain/feedback'
 import { useParams } from '@solidjs/router'
+import { useContainer } from '_/app/container'
 import { Globe, MessageSquare, MessageSquareText } from 'lucide-static'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
@@ -17,7 +18,24 @@ const dayOf = (date: Date) =>
 const FeedbackPage = () => {
 	const content = useIntlayer('feedback')
 	const params = useParams<{ readonly project: string }>()
+	const { feedback } = useContainer()
 	const { snapshot, send } = useProjectData(() => params.project)
+	const [pendingId, setPendingId] = createSignal<string>()
+	const [actionError, setActionError] = createSignal(false)
+	const act = async (item: Feedback, action: 'resolve' | 'dismiss') => {
+		setPendingId(item.id)
+		setActionError(false)
+		const result =
+			action === 'resolve'
+				? await feedback.resolve(params.project, item.id)
+				: await feedback.dismiss(params.project, item.id)
+		setPendingId(undefined)
+		if (!result.success) {
+			setActionError(true)
+			return
+		}
+		send({ type: 'RETRY' })
+	}
 	const [status, setStatus] = createSignal<FeedbackStatus>('open')
 	const all = () => snapshot().context.data?.feedback ?? []
 	const items = createMemo(() => all().filter(item => item.status === status()))
@@ -58,6 +76,11 @@ const FeedbackPage = () => {
 			/>
 			<div class='h-full overflow-y-auto'>
 				<div class='mx-auto flex w-full max-w-220 flex-col px-[max(1.5rem,var(--shell-inset,0px))] pb-16'>
+					<Show when={actionError()}>
+						<p role='alert' class='text-red pt-3 text-xs'>
+							{content.actionFailed.value}
+						</p>
+					</Show>
 					<Show when={snapshot().matches('failed')}>
 						<LoadError class='mt-5' message={content.loadFailed.value} onRetry={() => send({ type: 'RETRY' })} />
 					</Show>
@@ -108,6 +131,24 @@ const FeedbackPage = () => {
 																	{content.openTicket.value}
 																</a>
 															)}
+														</Show>
+														<Show when={item.status === 'open'}>
+															<button
+																type='button'
+																class='border-line text-fg hover:bg-dim inline-flex h-7 shrink-0 items-center border px-2 text-[12px] disabled:opacity-50'
+																disabled={pendingId() !== undefined}
+																onClick={() => void act(item, 'resolve')}
+															>
+																{content.resolve.value}
+															</button>
+															<button
+																type='button'
+																class='text-muted hover:text-fg h-7 shrink-0 px-1.5 text-[12px] disabled:opacity-50'
+																disabled={pendingId() !== undefined}
+																onClick={() => void act(item, 'dismiss')}
+															>
+																{content.dismiss.value}
+															</button>
 														</Show>
 													</li>
 												)}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createFixtureDecisions, DEMO_DECISIONS } from './decisions'
 import { createFixtureEntries, DEMO_ENTRIES } from './entries'
+import { createFixtureFeedback } from './feedback'
 import { createFixtureInterviews } from './interviews'
 import { settledCount } from '@thom/desktop-core/domain/interview'
 import { createFixtureKnowledge, DEMO_KNOWLEDGE } from './knowledge'
@@ -128,6 +129,18 @@ describe('createFixtureSearch', () => {
 
 	it('is empty for a blank query', async () => {
 		expect(await createFixtureSearch().query('  ', {})).toEqual({ success: true, data: [] })
+	})
+})
+
+describe('createFixtureFeedback actions', () => {
+	it('resolves and dismisses an item', async () => {
+		const feedback = createFixtureFeedback()
+
+		const resolved = await feedback.resolve('folio', 'fb-tree')
+		expect(resolved.success && resolved.data.status).toBe('resolved')
+
+		const dismissed = await feedback.dismiss('folio', 'fb-empty')
+		expect(dismissed.success && dismissed.data.status).toBe('dismissed')
 	})
 })
 

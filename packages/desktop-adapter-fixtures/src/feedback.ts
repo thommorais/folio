@@ -55,12 +55,29 @@ const DEMO_FEEDBACK: readonly Feedback[] = [
 	}),
 ]
 
-const createFixtureFeedback = (seed: readonly Feedback[] = DEMO_FEEDBACK): FeedbackPort => ({
-	list: async (_project, { status }) => ok(seed.filter(entry => status === undefined || entry.status === status)),
-	get: async (_project, id) => {
-		const found = seed.find(entry => entry.id === id)
-		return found ? ok(found) : err(FeedbackError.NotFound)
-	},
-})
+const createFixtureFeedback = (seed: readonly Feedback[] = DEMO_FEEDBACK): FeedbackPort => {
+	let items = seed
+	const find = (id: string) => items.find(entry => entry.id === id)
+	const save = (next: Feedback): Feedback => {
+		items = items.map(entry => (entry.id === next.id ? next : entry))
+		return next
+	}
+
+	return {
+		list: async (_project, { status }) => ok(items.filter(entry => status === undefined || entry.status === status)),
+		get: async (_project, id) => {
+			const found = find(id)
+			return found ? ok(found) : err(FeedbackError.NotFound)
+		},
+		resolve: async (_project, id) => {
+			const found = find(id)
+			return found ? ok(save({ ...found, status: 'resolved', updatedAt: new Date() })) : err(FeedbackError.NotFound)
+		},
+		dismiss: async (_project, id) => {
+			const found = find(id)
+			return found ? ok(save({ ...found, status: 'dismissed', updatedAt: new Date() })) : err(FeedbackError.NotFound)
+		},
+	}
+}
 
 export { createFixtureFeedback, DEMO_FEEDBACK }
