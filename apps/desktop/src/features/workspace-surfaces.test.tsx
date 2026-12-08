@@ -119,6 +119,20 @@ describe('Checks', () => {
 	})
 })
 
+describe('Recent', () => {
+	it('lists recent records and opens a doc', async () => {
+		const { history } = await mountApp('/recent')
+
+		expect(heading()).toBe('Recent')
+		expect(body()).toContain('Real maps in this workspace top out')
+		expect(body()).toContain('Architecture')
+
+		await click(named('Architecture'))
+
+		expect(history.get()).toBe('/projects/folio/docs/architecture')
+	})
+})
+
 describe('Command palette', () => {
 	it('opens on cmd+k and searches the workspace', async () => {
 		await mountApp('/')

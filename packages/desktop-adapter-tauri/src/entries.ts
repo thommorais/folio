@@ -32,7 +32,9 @@ const toRecords = ({ project, entries, tickets }: ProjectRecords): readonly Rece
 			kind: entry.kind,
 			headline: entryHeadline(entry),
 			projectName: project.name,
-			...(ticket ? { ticketTitle: ticket.title } : {}),
+			projectSlug: project.slug,
+			...(ticket ? { ticketTitle: ticket.title, ticketSlug: ticket.slug } : {}),
+			...(entry.slug === undefined ? {} : { slug: entry.slug }),
 			branch: entry.branch,
 			at: entry.createdAt,
 		}

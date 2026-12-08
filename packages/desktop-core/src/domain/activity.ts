@@ -30,6 +30,9 @@ type RecentRecord = {
 	readonly headline: string
 	readonly projectName: string
 	readonly ticketTitle?: string
+	readonly projectSlug?: string
+	readonly ticketSlug?: string
+	readonly slug?: string
 	readonly branch: string
 	readonly at: Date
 }

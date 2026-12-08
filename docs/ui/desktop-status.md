@@ -22,6 +22,7 @@ tracks which designed surfaces are wired, so the next slice starts from facts.
 | Interviews | `/projects/:project/interviews[/:interview]` | rooms with questions, options, thread, answer, skip and finish |
 | Search | `/search?q=&kind=` | full results over the shared index, reachable from the palette |
 | Shortcut sheet | `?` | implemented shortcuts and `g` navigation (`?` closes) |
+| Recent | `/recent` | recent records across projects, linked to their record |
 | Settings | `/projects/:project/settings` | rename, describe, archive and Git sync |
 | Command palette | `cmd+k` | workspace search across kinds |
 

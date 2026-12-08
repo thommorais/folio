@@ -1,5 +1,5 @@
 import type { RecentRecord } from '@thom/desktop-core/domain/activity'
-import type { Entry } from '@thom/desktop-core/domain/entry'
+import { type Entry, entryHeadline } from '@thom/desktop-core/domain/entry'
 import { EntriesError, type EntriesPort } from '@thom/desktop-core/ports/entries'
 import { err, ok } from '@thom/safe-return'
 import { hoursBefore } from './clock'
@@ -111,17 +111,21 @@ const DEMO_ENTRIES: readonly Entry[] = [
 	),
 ]
 
-const toRecent = (item: Entry): RecentRecord => ({
-	id: item.id,
-	kind: item.kind,
-	headline: item.body.split('\n')[0] ?? '',
-	projectName: DEMO_PROJECTS.find(project => project.id === item.projectId)?.name ?? item.projectId,
-	...(item.ticketId
-		? { ticketTitle: DEMO_TICKETS.find(ticket => ticket.id === item.ticketId)?.title ?? item.ticketId }
-		: {}),
-	branch: item.branch,
-	at: item.createdAt,
-})
+const toRecent = (item: Entry): RecentRecord => {
+	const project = DEMO_PROJECTS.find(candidate => candidate.id === item.projectId)
+	const ticket = item.ticketId ? DEMO_TICKETS.find(candidate => candidate.id === item.ticketId) : undefined
+	return {
+		id: item.id,
+		kind: item.kind,
+		headline: entryHeadline(item),
+		projectName: project?.name ?? item.projectId,
+		...(project ? { projectSlug: project.slug } : {}),
+		...(ticket ? { ticketTitle: ticket.title, ticketSlug: ticket.slug } : {}),
+		...(item.slug === undefined ? {} : { slug: item.slug }),
+		branch: item.branch,
+		at: item.createdAt,
+	}
+}
 
 const createFixtureEntries = (seed: readonly Entry[] = DEMO_ENTRIES): EntriesPort => {
 	let entries = seed
