@@ -95,6 +95,31 @@ const rowsOf = (node: TicketNode, depth: number, expanded: ReadonlySet<string>):
 const visibleTicketRows = (tree: readonly TicketNode[], expanded: ReadonlySet<string>): readonly TicketRow[] =>
 	tree.flatMap(node => rowsOf(node, 0, expanded))
 
+type TicketDescendant = {
+	readonly ticket: Ticket
+	readonly depth: number
+}
+
+const ticketDescendants = (tickets: readonly Ticket[], id: string): readonly TicketDescendant[] => {
+	const childrenOf = new Map<string, Ticket[]>()
+	for (const ticket of tickets) {
+		if (ticket.parentId === undefined) continue
+		childrenOf.set(ticket.parentId, [...(childrenOf.get(ticket.parentId) ?? []), ticket])
+	}
+
+	const rows: TicketDescendant[] = []
+	const walk = (parent: string, depth: number, seen: ReadonlySet<string>) => {
+		for (const ticket of childrenOf.get(parent) ?? []) {
+			if (seen.has(ticket.id)) continue
+			rows.push({ ticket, depth })
+			walk(ticket.id, depth + 1, new Set([...seen, ticket.id]))
+		}
+	}
+	walk(id, 1, new Set([id]))
+
+	return rows
+}
+
 const ticketSubtree = (tree: readonly TicketNode[], id: string): TicketNode | undefined => {
 	for (const node of tree) {
 		if (node.ticket.id === id) return node
@@ -139,7 +164,10 @@ type TicketWindow = {
 
 const ticketWindow = (tickets: readonly Ticket[], currentId: string, radius: number): TicketWindow => {
 	const size = radius * 2 + 1
-	const index = Math.max(0, tickets.findIndex(ticket => ticket.id === currentId))
+	const index = Math.max(
+		0,
+		tickets.findIndex(ticket => ticket.id === currentId),
+	)
 	const start = Math.max(0, Math.min(index - radius, tickets.length - size))
 	const end = Math.min(tickets.length, start + size)
 
@@ -155,10 +183,22 @@ export {
 	SIZES,
 	TICKET_STATUSES,
 	ticketAncestry,
+	ticketDescendants,
 	ticketSiblings,
 	ticketSubtree,
 	ticketWindow,
 	visibleTicketRows,
 	WAYFINDERS,
 }
-export type { Priority, Progress, Size, Ticket, TicketNode, TicketRow, TicketStatus, TicketWindow, Wayfinder }
+export type {
+	Priority,
+	Progress,
+	Size,
+	Ticket,
+	TicketDescendant,
+	TicketNode,
+	TicketRow,
+	TicketStatus,
+	TicketWindow,
+	Wayfinder,
+}

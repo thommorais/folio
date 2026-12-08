@@ -217,6 +217,19 @@ describe('ticket detail', () => {
 		expect(detailTitle()).toBe('Prototype the rail')
 	})
 
+	it('shows the whole subtree and focuses it', async () => {
+		const { history } = await mountApp(tickets('make-the-work-legible'))
+
+		await click(tab('Children'))
+
+		expect(text(detail())).toContain('Whole subtree')
+		expect(detail()?.querySelectorAll('li a').length).toBeGreaterThan(9)
+
+		await click(named('Focus subtree'))
+
+		expect(history.get()).toContain('focus=make-the-work-legible')
+	})
+
 	it('opens another ticket on its overview', async () => {
 		await mountApp(tickets('plan-the-graph-view'))
 

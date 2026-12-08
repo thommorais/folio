@@ -126,6 +126,7 @@ const SelectedTicket = (props: {
 				detail={snapshot().context.data}
 				ancestors={ticket() ? ticketAncestry(props.tickets, ticket()!.id) : []}
 				children={props.tickets.filter(item => item.parentId !== undefined && item.parentId === ticket()?.id)}
+				tickets={props.tickets}
 				previous={siblingAt(-1)}
 				next={siblingAt(1)}
 				focused={ticket() !== undefined && ticket()?.slug === props.focus}

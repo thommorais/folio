@@ -1,7 +1,7 @@
 import type { Decision } from '@thom/desktop-core/domain/decision'
 import type { TicketEvent } from '@thom/desktop-core/domain/event'
 import type { Plan } from '@thom/desktop-core/domain/plan'
-import { isTerminal, type Ticket } from '@thom/desktop-core/domain/ticket'
+import { isTerminal, type Progress, type Ticket, ticketDescendants } from '@thom/desktop-core/domain/ticket'
 import type { TicketsError } from '@thom/desktop-core/ports/tickets'
 import { ChevronDown, ChevronRight, ChevronUp, Focus, MapPin, PanelRight } from 'lucide-static'
 import { createMemo, createSignal, For, Match, onSettled, Show, Switch } from 'solid-js'
@@ -9,11 +9,13 @@ import { useIntlayer } from 'solid-intlayer'
 import { decisionPath, docPath, planPath, projectPath, ticketPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
 import { Markdown } from '_/components/markdown/markdown'
+import { ProgressMeter } from '_/components/records/progress'
 import { StatusGlyph } from '_/components/records/status'
 import { WayfinderChip } from '_/components/records/wayfinder'
 import { Gone } from '_/components/states/gone'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
+import { Button } from '_/components/ui/button'
 import { IconButton } from '_/components/ui/icon-button'
 import { Keycap } from '_/components/ui/keycap'
 import { Segmented } from '_/components/ui/segmented'
@@ -31,6 +33,7 @@ type TicketDetailPaneProps = {
 	readonly detail?: TicketDetail
 	readonly ancestors: readonly Ticket[]
 	readonly children: readonly Ticket[]
+	readonly tickets: readonly Ticket[]
 	readonly previous?: Ticket
 	readonly next?: Ticket
 	readonly focused: boolean
@@ -235,28 +238,72 @@ const Properties = (props: {
 	)
 }
 
-const ChildList = (props: { readonly project: string; readonly children: readonly Ticket[] }) => {
+const SubtreeList = (props: {
+	readonly project: string
+	readonly ticket: Ticket
+	readonly tickets: readonly Ticket[]
+	readonly focused: boolean
+	readonly onToggleFocus: () => void
+}) => {
 	const content = useIntlayer('tickets')
 	const { focus } = useFocusParam()
+	const rows = () => ticketDescendants(props.tickets, props.ticket.id)
+	const subtreeProgress = (): Progress | undefined => {
+		const counted = rows().filter(row => row.ticket.status !== 'cancelled')
+		if (counted.length === 0) return undefined
+		return { done: counted.filter(row => row.ticket.status === 'done').length, total: counted.length }
+	}
+	const childProgress = (ticket: Ticket): Progress | undefined => {
+		const children = props.tickets.filter(child => child.parentId === ticket.id && child.status !== 'cancelled')
+		if (children.length === 0) return undefined
+		return { done: children.filter(child => child.status === 'done').length, total: children.length }
+	}
 
 	return (
-		<ul>
-			<For each={props.children} fallback={<li class='text-muted text-[13px]'>{content.noChildren.value}</li>}>
-				{child => (
-					<li class='border-line border-b'>
-						<a
-							href={ticketPath(props.project, child.slug, focus())}
-							class='hover:bg-dim/50 flex h-[34px] items-center gap-2 px-1'
-						>
-							<StatusGlyph status={child.status} />
-							<span class={`truncate text-[13px] ${isTerminal(child.status) ? 'text-muted' : 'text-fg'}`}>
-								{child.title}
+		<>
+			<div class='flex items-center gap-2 pb-2'>
+				<h3 class='text-fg text-[13px] font-medium'>{content.wholeSubtree.value}</h3>
+				<Show when={subtreeProgress()}>
+					{progress => (
+						<>
+							<ProgressMeter progress={progress()} />
+							<span class='text-muted font-mono text-[11px]'>
+								{content.inSubtree({ count: String(progress().total) }).value}
 							</span>
-						</a>
-					</li>
-				)}
-			</For>
-		</ul>
+						</>
+					)}
+				</Show>
+				<span class='flex-1' />
+				<Button tone='outline' disabled={rows().length === 0} onClick={() => props.onToggleFocus()}>
+					{props.focused ? content.focusedSubtree.value : content.focusSubtree.value}
+				</Button>
+			</div>
+			<ul>
+				<For each={rows()} fallback={<li class='text-muted text-[13px]'>{content.noChildren.value}</li>}>
+					{row => (
+						<li class='border-line border-b'>
+							<a
+								href={ticketPath(props.project, row.ticket.slug, focus())}
+								style={{ 'padding-left': `${row.depth * 15}px` }}
+								class='hover:bg-dim/50 flex h-[34px] items-center gap-2 px-1'
+							>
+								<StatusGlyph status={row.ticket.status} />
+								<span class={`truncate text-[13px] ${isTerminal(row.ticket.status) ? 'text-muted' : 'text-fg'}`}>
+									{row.ticket.title}
+								</span>
+								<Show when={childProgress(row.ticket)}>
+									{progress => (
+										<span class='ms-auto'>
+											<ProgressMeter progress={progress()} />
+										</span>
+									)}
+								</Show>
+							</a>
+						</li>
+					)}
+				</For>
+			</ul>
+		</>
 	)
 }
 
@@ -272,6 +319,9 @@ const TicketBody = (props: {
 	readonly plans: readonly Plan[]
 	readonly decisions: readonly Decision[]
 	readonly events: readonly TicketEvent[]
+	readonly tickets: readonly Ticket[]
+	readonly focused: boolean
+	readonly onToggleFocus: () => void
 	readonly onEditTitle: (editing: boolean) => void
 	readonly onChange: (change: TicketChange) => void
 }) => {
@@ -374,7 +424,13 @@ const TicketBody = (props: {
 					</section>
 				</Match>
 				<Match when={tab() === 'children'}>
-					<ChildList project={props.project} children={props.children} />
+					<SubtreeList
+						project={props.project}
+						ticket={props.ticket}
+						tickets={props.tickets}
+						focused={props.focused}
+						onToggleFocus={props.onToggleFocus}
+					/>
 				</Match>
 				<Match when={tab() === 'docs'}>
 					<ul>
@@ -486,6 +542,9 @@ const TicketDetailPane = (props: TicketDetailPaneProps) => {
 									plans={props.plans}
 									decisions={props.decisions}
 									events={props.events}
+									tickets={props.tickets}
+									focused={props.focused}
+									onToggleFocus={props.onToggleFocus}
 									editingTitle={editingTitle()}
 									onEditTitle={setEditingTitle}
 									onChange={props.onChange}

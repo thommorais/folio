@@ -104,6 +104,8 @@ const ticketsContent = {
 		activityHint: t({ en: 'logs, handoffs, resolutions, child changes' }),
 		noActivity: t({ en: 'No activity yet.' }),
 		noChildren: t({ en: 'No children.' }),
+		wholeSubtree: t({ en: 'Whole subtree' }),
+		inSubtree: t({ en: insert('{{count}} in the subtree') }),
 		history: t({ en: 'History' }),
 		noHistory: t({ en: 'No recorded history.' }),
 		docs: t({ en: 'Docs' }),
