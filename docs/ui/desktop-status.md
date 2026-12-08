@@ -20,6 +20,7 @@ tracks which designed surfaces are wired, so the next slice starts from facts.
 | Journal | `/projects/:project/journal[/:entry]` | journal entries, reader with outline |
 | Decisions | `/projects/:project/decisions[/:number]` | ADRs grouped by status |
 | Interviews | `/projects/:project/interviews[/:interview]` | rooms with questions, options, thread, answer, skip and finish |
+| Settings | `/projects/:project/settings` | rename, describe, archive; local members and share-link notes |
 | Command palette | `cmd+k` | workspace search across kinds |
 
 The Tauri command surface behind these screens is listed in
@@ -30,7 +31,6 @@ The Tauri command surface behind these screens is listed in
 | Surface | Gap |
 | --- | --- |
 
-| Settings | needs member, share-link and project update commands |
 | Plan, decision, knowledge authoring | Rust use cases exist; no commands or ports |
 
 | Checks | no verify bridge in Rust; fixtures only |

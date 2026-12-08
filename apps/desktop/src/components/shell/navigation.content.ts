@@ -19,11 +19,13 @@ const navigationContent = {
 		},
 		projects: t({ en: 'Projects' }),
 		addProject: t({ en: 'New project' }),
+		projectSettings: t({ en: 'Project settings' }),
 		newProject: {
 			name: t({ en: 'Project name' }),
 			placeholder: t({ en: 'Project name, then Enter' }),
 			errors: {
 				invalid: t({ en: 'The name needs a letter or a digit.' }),
+				'not-found': t({ en: 'This project no longer exists.' }),
 				unavailable: t({ en: 'The project was not created. Try again.' }),
 			},
 		},
@@ -66,7 +68,9 @@ const navigationContent = {
 		},
 		create: {
 			title: t({ en: 'Create a workspace' }),
-			description: t({ en: 'This folder has no folio workspace yet. folio adds folio.toml and two folders, projects and knowledge.' }),
+			description: t({
+				en: 'This folder has no folio workspace yet. folio adds folio.toml and two folders, projects and knowledge.',
+			}),
 			folder: t({ en: 'Folder' }),
 			name: t({ en: 'Workspace name' }),
 			submit: t({ en: 'Create workspace' }),

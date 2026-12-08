@@ -37,7 +37,8 @@ Open a folder containing `folio.toml`. The app remembers the last folder.
 
 Screens: Home, Inbox (derived from handoffs and open feedback), My work,
 Knowledge, Checks, the project Overview, Tickets (tree, board and map, detail, activity),
-Plans, Docs, Activity, Journal, Decisions, Interviews and the command palette (`cmd+k`).
+Plans, Docs, Activity, Journal, Decisions, Interviews, Settings and the command
+palette (`cmd+k`).
 Ticket create/edit (including the status note and a decision answer), project
 create and doc bodies write in place; every other
 surface reads the Markdown files. Interview, Settings and the board/map views

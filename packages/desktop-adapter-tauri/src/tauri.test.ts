@@ -110,6 +110,36 @@ describe('createTauriProjects', () => {
 
 		expect(result).toEqual({ success: false, error: ProjectsError.Invalid })
 	})
+
+	it('renames, describes and archives a project', async () => {
+		const invoke = fakeInvoke({
+			rename_project: { ...project, name: 'Acme Web' },
+			describe_project: { ...project, description: 'The web client.' },
+			archive_project: { ...project, archived: true },
+		})
+		const projects = createTauriProjects(invoke)
+
+		expect(await projects.rename('folio', 'Acme Web')).toMatchObject({ success: true, data: { name: 'Acme Web' } })
+		expect(invoke).toHaveBeenCalledWith('rename_project', { project: 'folio', name: 'Acme Web' })
+
+		expect(await projects.describe('folio', 'The web client.')).toMatchObject({
+			success: true,
+			data: { description: 'The web client.' },
+		})
+		expect(invoke).toHaveBeenCalledWith('describe_project', { project: 'folio', description: 'The web client.' })
+
+		expect(await projects.setArchived('folio', true)).toMatchObject({ success: true, data: { archived: true } })
+		expect(invoke).toHaveBeenCalledWith('archive_project', { project: 'folio', archived: true })
+	})
+
+	it('reports a missing project on rename', async () => {
+		const result = await createTauriProjects(fakeInvoke({ rename_project: new Error('not found: project') })).rename(
+			'gone',
+			'Name',
+		)
+
+		expect(result).toEqual({ success: false, error: ProjectsError.NotFound })
+	})
 })
 
 describe('createTauriTickets writes', () => {

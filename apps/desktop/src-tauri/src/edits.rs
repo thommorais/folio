@@ -63,12 +63,31 @@ pub fn create_project(folio: &Folio, name: &str) -> DomainResult<Project> {
     folio.create_project(name.trim(), "")
 }
 
+pub fn rename_project(folio: &Folio, project: &str, name: &str) -> DomainResult<Project> {
+    folio.rename_project(project, name.trim())
+}
+
+pub fn describe_project(
+    folio: &Folio,
+    project: &str,
+    description: &str,
+) -> DomainResult<Project> {
+    folio.set_project_description(project, description)
+}
+
+pub fn archive_project(folio: &Folio, project: &str, archived: bool) -> DomainResult<Project> {
+    folio.set_project_archived(project, archived)
+}
+
 #[cfg(test)]
 mod tests {
     use folio_application::input::NewTicket;
     use folio_domain::{DomainError, Priority, Size, Status};
 
-    use super::{TicketDraft, TicketEdit, create_project, create_ticket, edit_ticket, set_status};
+    use super::{
+        TicketDraft, TicketEdit, archive_project, create_project, create_ticket, describe_project,
+        edit_ticket, rename_project, set_status,
+    };
     use crate::state;
 
     struct Workspace {
@@ -201,6 +220,20 @@ mod tests {
 
         assert_eq!(project.name, "Acme");
         assert_eq!(project.slug.as_str(), "acme-2");
+    }
+
+    #[test]
+    fn renames_describes_and_archives_a_project() {
+        let workspace = workspace();
+
+        let renamed = rename_project(&workspace.folio, "acme", "  Acme Web  ").unwrap();
+        assert_eq!(renamed.name, "Acme Web");
+
+        let described = describe_project(&workspace.folio, "acme", "The web client.").unwrap();
+        assert_eq!(described.description, "The web client.");
+
+        let archived = archive_project(&workspace.folio, "acme", true).unwrap();
+        assert!(archived.archived);
     }
 
     #[test]

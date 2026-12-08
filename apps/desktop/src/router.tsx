@@ -15,6 +15,7 @@ import { JournalPage } from './features/journal/page'
 import { KnowledgePage } from './features/knowledge/page'
 import { MyWorkPage } from './features/my-work/page'
 import { PlansPage } from './features/plans/page'
+import { SettingsPage } from './features/settings/page'
 import { OverviewPage } from './features/project/page'
 import { TicketsPage } from './features/tickets/page'
 
@@ -49,6 +50,7 @@ const routes = defineRoutes([
 			{ path: '/projects/:project/interviews/:interview?', component: InterviewPage },
 			{ path: '/projects/:project/decisions/:number?', component: DecisionsPage },
 			{ path: '/projects/:project/feedback', component: FeedbackPage },
+			{ path: '/projects/:project/settings', component: SettingsPage },
 			{ path: '/projects/:project', component: OverviewPage },
 			{ path: '*404', component: NotFoundPage },
 		],

@@ -43,6 +43,8 @@ const decisionPath = (project: string, reference?: number | string): string =>
 		? projectPath(project, 'decisions')
 		: `${projectPath(project, 'decisions')}/${encodeURIComponent(String(reference))}`
 
+const settingsPath = (project: string): string => `${projectPath(project)}/settings`
+
 const knowledgePath = (note?: string): string =>
 	note === undefined ? workspacePath('knowledge') : `${workspacePath('knowledge')}/${encodeURIComponent(note)}`
 
@@ -76,6 +78,7 @@ export {
 	planPath,
 	PROJECT_SECTIONS,
 	projectPath,
+	settingsPath,
 	ticketLink,
 	ticketPath,
 	WORKSPACE_SECTIONS,

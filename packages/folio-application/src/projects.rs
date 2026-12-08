@@ -29,6 +29,17 @@ impl Folio {
         Ok(project)
     }
 
+    pub fn set_project_description(
+        &self,
+        reference: &str,
+        description: &str,
+    ) -> DomainResult<Project> {
+        let mut project = self.project(reference)?;
+        project.set_description(description.to_string(), self.clock.now())?;
+        self.projects.put(&project)?;
+        Ok(project)
+    }
+
     pub fn set_project_archived(&self, reference: &str, archived: bool) -> DomainResult<Project> {
         let mut project = self.project(reference)?;
         project.set_archived(archived, self.clock.now());

@@ -22,6 +22,7 @@ import {
 	RotateCcwClock,
 	Scale,
 	Search,
+	Settings,
 	ShieldCheck,
 	Sun,
 	SunMoon,
@@ -29,7 +30,7 @@ import {
 } from 'lucide-static'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
-import { type ProjectSection, projectPath, workspacePath } from '_/app/route-paths'
+import { type ProjectSection, projectPath, settingsPath, workspacePath } from '_/app/route-paths'
 import type { Theme } from '_/app/theme'
 import { Icon } from '_/components/icon'
 import { Avatar } from '_/components/ui/avatar'
@@ -154,6 +155,13 @@ const ProjectBranch = (props: ProjectBranchProps) => {
 					<Icon svg={props.open ? ChevronDown : ChevronRight} class='text-muted size-[13px]' />
 					<span class={`truncate ${props.open ? 'font-medium' : ''}`}>{props.project.name}</span>
 				</button>
+				<a
+					href={settingsPath(props.project.slug)}
+					aria-label={`${content.projectSettings.value}: ${props.project.name}`}
+					class='text-muted hover:text-fg hover:bg-dim flex size-6 shrink-0 items-center justify-center'
+				>
+					<Icon svg={Settings} class='size-3.5' />
+				</a>
 			</div>
 			<Show when={props.open}>
 				<ul class='flex flex-col gap-px pl-5'>

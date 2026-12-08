@@ -117,6 +117,42 @@ fn create_project(name: String, state: State<'_, AppState>) -> Result<ProjectDto
 }
 
 #[tauri::command]
+fn rename_project(
+    project: String,
+    name: String,
+    state: State<'_, AppState>,
+) -> Result<ProjectDto, String> {
+    with_workspace(&state, |workspace| {
+        edits::rename_project(&workspace.folio, &project, &name)
+    })
+    .map(|project| ProjectDto::from(&project))
+}
+
+#[tauri::command]
+fn describe_project(
+    project: String,
+    description: String,
+    state: State<'_, AppState>,
+) -> Result<ProjectDto, String> {
+    with_workspace(&state, |workspace| {
+        edits::describe_project(&workspace.folio, &project, &description)
+    })
+    .map(|project| ProjectDto::from(&project))
+}
+
+#[tauri::command]
+fn archive_project(
+    project: String,
+    archived: bool,
+    state: State<'_, AppState>,
+) -> Result<ProjectDto, String> {
+    with_workspace(&state, |workspace| {
+        edits::archive_project(&workspace.folio, &project, archived)
+    })
+    .map(|project| ProjectDto::from(&project))
+}
+
+#[tauri::command]
 fn create_ticket(
     project: String,
     draft: edits::TicketDraft,
@@ -431,6 +467,9 @@ pub fn run() {
             workspace_status,
             list_projects,
             create_project,
+            rename_project,
+            describe_project,
+            archive_project,
             list_tickets,
             show_ticket,
             create_ticket,
