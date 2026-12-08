@@ -2,7 +2,7 @@ import { failedRuns } from '@thom/desktop-core/domain/check'
 import { initials } from '@thom/desktop-core/domain/workspace'
 import { WorkspaceError } from '@thom/desktop-core/ports/workspace'
 import { err, ok, type Safe } from '@thom/safe-return'
-import { useNavigate } from '@solidjs/router'
+import { useLocation, useNavigate } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
 import { PanelLeft } from 'lucide-static'
 import { createSignal, Match, onSettled, Show, Switch } from 'solid-js'
@@ -10,12 +10,13 @@ import { useIntlayer } from 'solid-intlayer'
 import { fromPromise } from 'xstate'
 import { useActor } from '_/app/actor/use-actor'
 import { type Container, useContainer } from '_/app/container'
-import { deepLinkPath, projectPath } from '_/app/route-paths'
+import { deepLinkPath, homePath, projectPath, workspacePath } from '_/app/route-paths'
 import { createThemeControl } from '_/app/theme'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
 import { IconButton } from '_/components/ui/icon-button'
 import { CommandPalette } from '_/features/search/palette'
+import { ShortcutSheet } from './shortcut-sheet'
 import { CreateWorkspace } from './create-workspace'
 import { OpenWorkspace } from './open-workspace'
 import { ShellContext } from './shell-context'
@@ -52,6 +53,7 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 	const themeControl = createThemeControl()
 	const [collapsed, setCollapsed] = createSignal(false)
 	const [paletteOpen, setPaletteOpen] = createSignal(false)
+	const [sheetOpen, setSheetOpen] = createSignal(false)
 	const account = container.account?.current()
 	const [snapshot, send] = useActor(
 		shellMachine.provide({
@@ -85,6 +87,7 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 		if (path) send({ type: 'OPEN', path })
 	}
 	const navigate = useNavigate()
+	const location = useLocation()
 
 	onSettled(() =>
 		container.links.onOpen(url => {
@@ -94,14 +97,77 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 	)
 
 	onSettled(() => {
+		let goPending = false
+		let goTimer: ReturnType<typeof setTimeout> | undefined
+		const isTyping = (target: EventTarget | null) =>
+			target instanceof HTMLElement &&
+			(target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+		const projectSlug = () => {
+			const match = /^\/projects\/([^/]+)/.exec(location.pathname)
+			if (match?.[1]) return decodeURIComponent(match[1])
+			return snapshot().context.data?.projects[0]?.slug
+		}
+		const goTo = (key: string) => {
+			const project = projectSlug()
+			const target =
+				key === 'i'
+					? workspacePath('inbox')
+					: key === 'h'
+						? homePath()
+						: key === 't' && project !== undefined
+							? projectPath(project, 'tickets')
+							: key === 'd' && project !== undefined
+								? projectPath(project, 'docs')
+								: key === 'p' && project !== undefined
+									? projectPath(project, 'plans')
+									: key === 'a' && project !== undefined
+										? projectPath(project, 'activity')
+										: undefined
+			if (target !== undefined) navigate(target)
+		}
 		const onKey = (event: KeyboardEvent) => {
 			if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
 				event.preventDefault()
+				setSheetOpen(false)
 				setPaletteOpen(open => !open)
+				return
+			}
+			if (event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target)) return
+			if (event.key === 'Escape') {
+				if (sheetOpen()) {
+					event.preventDefault()
+					setSheetOpen(false)
+				}
+				return
+			}
+			if (goPending) {
+				goPending = false
+				clearTimeout(goTimer)
+				if (event.key !== 'g') {
+					event.preventDefault()
+					goTo(event.key)
+					return
+				}
+			}
+			if (event.key === 'g') {
+				goPending = true
+				clearTimeout(goTimer)
+				goTimer = setTimeout(() => {
+					goPending = false
+				}, 1000)
+				return
+			}
+			if (event.key === '?') {
+				event.preventDefault()
+				setPaletteOpen(false)
+				setSheetOpen(open => !open)
 			}
 		}
 		window.addEventListener('keydown', onKey)
-		return () => window.removeEventListener('keydown', onKey)
+		return () => {
+			window.removeEventListener('keydown', onKey)
+			clearTimeout(goTimer)
+		}
 	})
 
 	return (
@@ -183,6 +249,7 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 							</main>
 						</div>
 						<CommandPalette open={paletteOpen()} onOpenChange={setPaletteOpen} />
+						<ShortcutSheet open={sheetOpen()} onClose={() => setSheetOpen(false)} />
 					</ShellContext>
 				)}
 			</Match>
