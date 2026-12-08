@@ -37,14 +37,6 @@ There is no authentication, no member list and no public share links. This is a
 local app over a Git-backed workspace; the repository is the only sharing path,
 and there is no web client.
 
-## Not wired yet
-
-| Surface | Gap |
-| --- | --- |
-
-
-| Checks | no verify bridge in Rust; fixtures only |
-
 ## Known backend limits
 
 - Checks shell out to `folio-verify` when it is on PATH and parse a tolerant
@@ -57,7 +49,5 @@ and there is no web client.
 - `folio-verify` runs are killed after 120 seconds and report a timeout.
 - Git sync and verify run on blocking tasks, so a slow operation does not hold
   the IPC thread.
-- Ticket status history exists as `TicketEvent`s and is exposed as
-  `list_ticket_events`, but no screen renders the event timeline yet.
-- `My work` only sees tickets whose assignee is set; the current ticket create
-  and edit use cases cannot set an assignee.
+- `My work` only sees tickets whose assignee is set; neither ticket create nor
+  edit can set an assignee yet.
