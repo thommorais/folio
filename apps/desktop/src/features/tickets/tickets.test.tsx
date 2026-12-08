@@ -616,6 +616,14 @@ describe('map view', () => {
 		expect(node('research-edges').className).not.toContain('opacity-40')
 	})
 
+	it('draws the connectors from the root to its children', async () => {
+		await mountApp(`${tickets()}?view=map`, { tickets: createFixtureTickets(mapTickets) })
+
+		expect(document.querySelector('[data-connector="stem"]')).not.toBeNull()
+		expect(document.querySelector('[data-connector="bus"]')).not.toBeNull()
+		expect(document.querySelectorAll('[data-connector="stub"]')).toHaveLength(5)
+	})
+
 	it('explains how to make a map when the project has none', async () => {
 		await mountApp(`${tickets()}?view=map`)
 

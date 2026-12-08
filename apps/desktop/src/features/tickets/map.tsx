@@ -161,22 +161,28 @@ const MapView = (props: MapViewProps) => {
 								dimmed={dimmed(ticket())}
 								onHover={() => setHovered(ticket().id)}
 							/>
-							<div class='bg-line h-6 w-px' />
 							<Show
 								when={children().length > 0}
 								fallback={<p class='text-muted text-[13px]'>{content.noChildren.value}</p>}
 							>
-								<div class='grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3'>
-									<For each={children()}>
-										{child => (
-											<Node
-												project={props.project}
-												ticket={child}
-												dimmed={dimmed(child)}
-												onHover={() => setHovered(child.id)}
-											/>
-										)}
-									</For>
+								<div class='flex w-full max-w-3xl flex-col items-center'>
+									<span data-connector='stem' aria-hidden='true' class='bg-line h-6 w-px' />
+									<span data-connector='bus' aria-hidden='true' class='bg-line h-px w-full' />
+									<div class='grid w-full grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3'>
+										<For each={children()}>
+											{child => (
+												<div class='flex flex-col items-center'>
+													<span data-connector='stub' aria-hidden='true' class='bg-line h-4 w-px' />
+													<Node
+														project={props.project}
+														ticket={child}
+														dimmed={dimmed(child)}
+														onHover={() => setHovered(child.id)}
+													/>
+												</div>
+											)}
+										</For>
+									</div>
 								</div>
 							</Show>
 							<p class='text-faint pt-4 font-mono text-[11px]'>
