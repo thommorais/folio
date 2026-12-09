@@ -1,4 +1,8 @@
+import type { Decision } from '@thom/desktop-core/domain/decision'
 import type { Entry } from '@thom/desktop-core/domain/entry'
+import type { Interview } from '@thom/desktop-core/domain/interview'
+import type { TicketEvent } from '@thom/desktop-core/domain/event'
+import type { Plan } from '@thom/desktop-core/domain/plan'
 import type { Ticket, TicketStatus } from '@thom/desktop-core/domain/ticket'
 import type { TicketEdit, TicketsError } from '@thom/desktop-core/ports/tickets'
 import type { Safe } from '@thom/safe-return'
@@ -7,6 +11,10 @@ import { assign, fromPromise, setup } from 'xstate'
 type TicketDetail = {
 	readonly ticket: Ticket
 	readonly entries: readonly Entry[]
+	readonly plans: readonly Plan[]
+	readonly decisions: readonly Decision[]
+	readonly events: readonly TicketEvent[]
+	readonly interviews: readonly Interview[]
 }
 
 type DetailInput = {
@@ -34,6 +42,7 @@ type DetailEvent =
 	| { readonly type: 'RETRY' }
 	| ({ readonly type: 'SELECT' } & DetailInput)
 	| { readonly type: 'CHANGE'; readonly change: TicketChange }
+	| { readonly type: 'REPLACE'; readonly ticket: Ticket }
 
 const missing = <T>(): Promise<T> => Promise.reject(new Error('actor not provided'))
 
@@ -58,6 +67,11 @@ const ticketDetailMachine = setup({
 			guard: ({ context, event }) => context.project !== event.project || context.ticket !== event.ticket,
 			target: '.loading',
 			actions: assign({ project: ({ event }) => event.project, ticket: ({ event }) => event.ticket }),
+		},
+		REPLACE: {
+			actions: assign({
+				data: ({ context, event }) => (context.data ? { ...context.data, ticket: event.ticket } : undefined),
+			}),
 		},
 	},
 	states: {

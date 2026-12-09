@@ -5,22 +5,23 @@ work logs and docs, scoped per project, reachable from any client.
 
 folio is local-first. A workspace is a directory of Markdown files with YAML
 frontmatter, committed to the project's own Git repository. The `folio` CLI is
-the interface; the Tauri desktop shell is a read-only view over the same files.
-There is no server, no account and no database to sync. Git is how a workspace
-moves between machines and how teammates share it.
+the interface; the Tauri desktop shell reads and writes the same files. There is
+no server, no account and no database to sync. Git is how a workspace moves
+between machines and how teammates share it.
 
 ## Layout
 
 | Path | What it is |
 | --- | --- |
 | `apps/cli` | Rust CLI (`folio`): composition root, terminal interface and agent guide. |
-| `apps/desktop` | Tauri 2 desktop shell: React UI over the Rust application layer. |
+| `apps/desktop` | Tauri 2 desktop shell: SolidJS UI over the Rust application layer. |
 | `packages/folio-domain` | Entities, value objects, validation and domain errors. |
 | `packages/folio-application` | Ports and use cases. |
 | `packages/folio-adapter-markdown` | Markdown, filesystem and workspace lock implementation of the ports. |
 | `packages/folio-adapter-git` | Git status, pull, commit and push implementation of the sync port. |
 | `packages/folio-adapter-claude` | Claude Code transcript discovery, parsing and tailing. |
 | `packages/folio-adapter-pocketbase` | Read-only importer for an old PocketBase SQLite database. |
+| `packages/folio-search` | In-process search index shared by the CLI and the desktop. |
 | `apps/pipelined-chrome-extension` | Separate browser extension product, built on `@thom/pipelined-ui`. |
 | `packages/workspace-tools`, `packages/typescript-config` | Nx generators and shared tooling for the monorepo. |
 
@@ -67,7 +68,11 @@ pnpm desktop:dev     # Vite dev server plus the Tauri shell
 pnpm desktop:bundle  # release bundle
 ```
 
-Open a folder that contains `folio.toml`.
+Open a folder that contains `folio.toml`. The shell covers Home, Inbox, My work,
+Knowledge, Checks, the project Overview, Tickets, Plans, Docs, Activity, Journal
+and Decisions, plus a command palette on `cmd+k`. Ticket, project, ticket-answer
+and doc-body writes are live; plan, decision and knowledge authoring still
+belongs to the CLI.
 
 ## Development
 
@@ -90,3 +95,4 @@ CLI and bundles the desktop app in one step.
 - [Agent value and proposed solutions](docs/product/agent-value-and-solutions.md)
 - [Automatic capture](docs/product/automatic-capture.md)
 - [UI redesign brief](docs/ui/redesign-brief.md)
+- [Desktop implementation status](docs/ui/desktop-status.md)

@@ -1,4 +1,13 @@
-const PROJECT_SECTIONS = ['overview', 'tickets', 'plans', 'docs', 'activity', 'journal', 'decisions', 'feedback'] as const
+const PROJECT_SECTIONS = [
+	'overview',
+	'tickets',
+	'plans',
+	'docs',
+	'activity',
+	'journal',
+	'decisions',
+	'feedback',
+] as const
 
 type ProjectSection = (typeof PROJECT_SECTIONS)[number]
 
@@ -18,6 +27,47 @@ const projectPath = (project: string, section: ProjectSection = 'overview'): str
 const ticketPath = (project: string, ticket: string, focus?: string): string =>
 	`${projectPath(project, 'tickets')}/${encodeURIComponent(ticket)}${focus === undefined ? '' : `?focus=${encodeURIComponent(focus)}`}`
 
+const ticketFullPath = (project: string, ticket: string): string => `${ticketPath(project, ticket)}/full`
+
+const planPath = (project: string, plan?: string): string =>
+	plan === undefined ? projectPath(project, 'plans') : `${projectPath(project, 'plans')}/${encodeURIComponent(plan)}`
+
+const docPath = (project: string, doc?: string): string =>
+	doc === undefined ? projectPath(project, 'docs') : `${projectPath(project, 'docs')}/${encodeURIComponent(doc)}`
+
+const logPath = (project: string, entry: string): string =>
+	`/projects/${encodeURIComponent(project)}/logs/${encodeURIComponent(entry)}`
+
+const journalEntryPath = (project: string, entry?: string): string =>
+	entry === undefined
+		? projectPath(project, 'journal')
+		: `${projectPath(project, 'journal')}/${encodeURIComponent(entry)}`
+
+const decisionPath = (project: string, reference?: number | string): string =>
+	reference === undefined
+		? projectPath(project, 'decisions')
+		: `${projectPath(project, 'decisions')}/${encodeURIComponent(String(reference))}`
+
+const settingsPath = (project: string): string => `${projectPath(project)}/settings`
+
+const searchPath = (query?: string, kind?: string): string => {
+	const params = new URLSearchParams()
+	if (query !== undefined && query.trim() !== '') params.set('q', query.trim())
+	if (kind !== undefined) params.set('kind', kind)
+	const search = params.toString()
+	return search === '' ? '/search' : `/search?${search}`
+}
+
+const activityPath = (project: string): string => projectPath(project, 'activity')
+
+const knowledgePath = (note?: string): string =>
+	note === undefined ? workspacePath('knowledge') : `${workspacePath('knowledge')}/${encodeURIComponent(note)}`
+
+const interviewPath = (project: string, interview?: string): string =>
+	interview === undefined
+		? `/projects/${encodeURIComponent(project)}/interviews`
+		: `/projects/${encodeURIComponent(project)}/interviews/${encodeURIComponent(interview)}`
+
 const LINK_SCHEME = 'folio://'
 
 const APP_PATH = /^\/[\w\-.%/]*$/
@@ -33,10 +83,21 @@ const deepLinkPath = (url: string): string | undefined => {
 }
 
 export {
+	activityPath,
 	deepLinkPath,
+	decisionPath,
+	docPath,
 	homePath,
+	interviewPath,
+	journalEntryPath,
+	knowledgePath,
+	logPath,
+	planPath,
 	PROJECT_SECTIONS,
 	projectPath,
+	searchPath,
+	settingsPath,
+	ticketFullPath,
 	ticketLink,
 	ticketPath,
 	WORKSPACE_SECTIONS,

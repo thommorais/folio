@@ -1,0 +1,15 @@
+[package]
+name = "folio-search"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+folio-application = { path = "../folio-application" }
+folio-domain = { path = "../folio-domain" }
+
+[dev-dependencies]
+chrono.workspace = true
+folio-adapter-markdown = { path = "../folio-adapter-markdown" }
+tempfile.workspace = true
+ulid.workspace = true

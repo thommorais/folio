@@ -20,6 +20,8 @@ type InboxItem = {
 	readonly projectName: string
 	readonly at: Date
 	readonly unread: boolean
+	readonly href?: string
+	readonly projectSlug?: string
 }
 
 type RecentRecord = {
@@ -28,6 +30,9 @@ type RecentRecord = {
 	readonly headline: string
 	readonly projectName: string
 	readonly ticketTitle?: string
+	readonly projectSlug?: string
+	readonly ticketSlug?: string
+	readonly slug?: string
 	readonly branch: string
 	readonly at: Date
 }

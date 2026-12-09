@@ -8,6 +8,10 @@ import { type SaveInput, type TicketDetail, ticketDetailMachine } from './ticket
 const detail = (slug: string): TicketDetail => ({
 	ticket: { slug } as Ticket,
 	entries: [],
+	plans: [],
+	decisions: [],
+	events: [],
+	interviews: [],
 })
 
 type Input = { project: string; ticket: string }
@@ -66,7 +70,10 @@ describe('ticketDetailMachine', () => {
 	})
 
 	it('waits for a retry when loading fails', async () => {
-		const load = vi.fn<Load>().mockResolvedValueOnce(err(TicketsError.Unavailable)).mockResolvedValueOnce(ok(detail('a')))
+		const load = vi
+			.fn<Load>()
+			.mockResolvedValueOnce(err(TicketsError.Unavailable))
+			.mockResolvedValueOnce(ok(detail('a')))
 		const { actor } = run(load)
 		await waitFor(actor, state => state.matches('failed'))
 
@@ -81,8 +88,15 @@ describe('ticketDetailMachine', () => {
 
 		actor.send({ type: 'CHANGE', change: { kind: 'edit', edit: { title: 'Renamed' } } })
 
-		const snapshot = await waitFor(actor, state => state.matches('ready') && state.context.data?.ticket.title === 'Renamed')
-		expect(save).toHaveBeenCalledWith({ project: 'folio', ticket: 'a', change: { kind: 'edit', edit: { title: 'Renamed' } } })
+		const snapshot = await waitFor(
+			actor,
+			state => state.matches('ready') && state.context.data?.ticket.title === 'Renamed',
+		)
+		expect(save).toHaveBeenCalledWith({
+			project: 'folio',
+			ticket: 'a',
+			change: { kind: 'edit', edit: { title: 'Renamed' } },
+		})
 		expect(saved).toHaveBeenCalledWith({ slug: 'a', title: 'Renamed' })
 		expect(snapshot.context.saveError).toBeUndefined()
 	})

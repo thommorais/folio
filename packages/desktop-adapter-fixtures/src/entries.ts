@@ -1,7 +1,7 @@
 import type { RecentRecord } from '@thom/desktop-core/domain/activity'
-import type { Entry } from '@thom/desktop-core/domain/entry'
-import type { EntriesPort } from '@thom/desktop-core/ports/entries'
-import { ok } from '@thom/safe-return'
+import { type Entry, entryHeadline } from '@thom/desktop-core/domain/entry'
+import { EntriesError, type EntriesPort } from '@thom/desktop-core/ports/entries'
+import { err, ok } from '@thom/safe-return'
 import { hoursBefore } from './clock'
 import { DEMO_PROJECTS } from './projects'
 import { DEMO_TICKETS } from './tickets'
@@ -13,6 +13,7 @@ const entry = (
 	hoursAgo: number,
 	body: string,
 	ticket?: string,
+	extra: Partial<Entry> = {},
 ): Entry => ({
 	id,
 	projectId: project,
@@ -26,6 +27,7 @@ const entry = (
 	tags: [],
 	createdAt: hoursBefore(hoursAgo),
 	updatedAt: hoursBefore(hoursAgo),
+	...extra,
 })
 
 const DEMO_ENTRIES: readonly Entry[] = [
@@ -53,31 +55,112 @@ const DEMO_ENTRIES: readonly Entry[] = [
 		'Generated maps at 10, 50 and 200 children. Up to ~40 the barycentre pass keeps edges nearly vertical. Past that the crossings win and it wants a proper Sugiyama ordering sweep.',
 		'how-dense-does-the-graph-get',
 	),
-	entry('journal-search', 'journal', 'folio', 6, 'Search repository landed, benchmarks pending'),
+	entry('journal-search', 'journal', 'folio', 6, 'Search repository landed, benchmarks pending', undefined, {
+		title: 'Search repository landed, benchmarks pending',
+		slug: 'search-repository-landed',
+		tags: ['search'],
+		branch: 'feat/search',
+		pr: '14',
+		createdBy: 'Demo User',
+	}),
+	entry(
+		'journal-fts5',
+		'journal',
+		'folio',
+		30,
+		'Chose SQLite FTS5 over a separate search service: one file, one query, no daemon.',
+		undefined,
+		{
+			title: 'Chose SQLite FTS5 over a separate search service',
+			slug: 'fts5-over-a-service',
+			tags: ['decision'],
+			createdBy: 'Demo User',
+		},
+	),
+	entry(
+		'doc-architecture',
+		'doc',
+		'folio',
+		12,
+		'Hexagonal. The domain has no dependencies, ports declare the contracts, and adapters implement them.\n\n## Ports and adapters\n\nThe application layer owns the use cases; adapters only translate.\n\n## Rules\n\nTwo rules keep it honest: adapters map infrastructure types at the boundary, and every use case authorises the call itself.',
+		undefined,
+		{ title: 'Architecture', slug: 'architecture', tags: ['architecture'], createdBy: 'Demo User' },
+	),
+	entry(
+		'doc-permissions',
+		'doc',
+		'folio',
+		20,
+		'Every project has members with one of three roles: owner, editor and viewer.',
+		undefined,
+		{
+			title: 'Permissions',
+			slug: 'permissions',
+			tags: ['architecture'],
+			createdBy: 'Demo User',
+		},
+	),
+	entry(
+		'doc-tree-expansion',
+		'doc',
+		'folio',
+		18,
+		'Expansion is per project and keyed by ticket id, so a rename keeps the tree open.',
+		'make-the-work-legible',
+		{ title: 'Tree expansion state', slug: 'tree-expansion-state', tags: ['tree'], createdBy: 'Demo User' },
+	),
 ]
 
-const toRecent = (item: Entry): RecentRecord => ({
-	id: item.id,
-	kind: item.kind,
-	headline: item.body.split('\n')[0] ?? '',
-	projectName: DEMO_PROJECTS.find(project => project.id === item.projectId)?.name ?? item.projectId,
-	...(item.ticketId
-		? { ticketTitle: DEMO_TICKETS.find(ticket => ticket.id === item.ticketId)?.title ?? item.ticketId }
-		: {}),
-	branch: item.branch,
-	at: item.createdAt,
-})
+const toRecent = (item: Entry): RecentRecord => {
+	const project = DEMO_PROJECTS.find(candidate => candidate.id === item.projectId)
+	const ticket = item.ticketId ? DEMO_TICKETS.find(candidate => candidate.id === item.ticketId) : undefined
+	return {
+		id: item.id,
+		kind: item.kind,
+		headline: entryHeadline(item),
+		projectName: project?.name ?? item.projectId,
+		...(project ? { projectSlug: project.slug } : {}),
+		...(ticket ? { ticketTitle: ticket.title, ticketSlug: ticket.slug } : {}),
+		...(item.slug === undefined ? {} : { slug: item.slug }),
+		branch: item.branch,
+		at: item.createdAt,
+	}
+}
 
-const createFixtureEntries = (entries: readonly Entry[] = DEMO_ENTRIES): EntriesPort => ({
-	forTicket: async (project, ticket) =>
-		ok(entries.filter(item => item.projectId === project && item.ticketId === ticket)),
-	recent: async limit =>
-		ok(
-			[...entries]
-				.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-				.slice(0, limit)
-				.map(toRecent),
-		),
-})
+const createFixtureEntries = (seed: readonly Entry[] = DEMO_ENTRIES): EntriesPort => {
+	let entries = seed
+	const save = (next: Entry): Entry => {
+		entries = entries.map(entry => (entry.id === next.id ? next : entry))
+		return next
+	}
+
+	return {
+		list: async (project, { kind, ticket, plan }) =>
+			ok(
+				entries.filter(
+					item =>
+						item.projectId === project &&
+						(kind === undefined || item.kind === kind) &&
+						(ticket === undefined || item.ticketId === ticket) &&
+						(plan === undefined || item.planId === plan),
+				),
+			),
+		forTicket: async (project, ticket) =>
+			ok(entries.filter(item => item.projectId === project && item.ticketId === ticket)),
+		save: async (project, reference, body) => {
+			const found = entries.find(
+				entry => entry.projectId === project && (entry.id === reference || entry.slug === reference),
+			)
+			return found ? ok(save({ ...found, body, updatedAt: new Date() })) : err(EntriesError.NotFound)
+		},
+		recent: async limit =>
+			ok(
+				[...entries]
+					.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+					.slice(0, limit)
+					.map(toRecent),
+			),
+	}
+}
 
 export { createFixtureEntries, DEMO_ENTRIES }

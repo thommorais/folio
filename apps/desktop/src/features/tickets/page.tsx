@@ -1,16 +1,19 @@
 import { type Ticket, ticketAncestry, ticketSiblings } from '@thom/desktop-core/domain/ticket'
 import { TicketsError } from '@thom/desktop-core/ports/tickets'
 import { err, ok } from '@thom/safe-return'
-import { useNavigate, useParams } from '@solidjs/router'
+import { useLocation, useNavigate, useParams, useSearchParams } from '@solidjs/router'
+import { useShell } from '_/components/shell/shell-context'
 import { createEffect, createSignal, onSettled, Show } from 'solid-js'
 import { cn } from 'tailwind-variants'
 import { fromPromise } from 'xstate'
 import { useActor } from '_/app/actor/use-actor'
 import { useContainer } from '_/app/container'
 import { projectPath, ticketPath } from '_/app/route-paths'
+import { BoardView } from './board'
+import { MapView, type TicketView } from './map'
 import { ContextRail } from './context-rail'
 import { NoSelection, TicketDetailPane } from './ticket-detail'
-import { type DetailInput, type SaveInput, ticketDetailMachine } from './ticket-detail.machine'
+import { type DetailInput, type SaveInput, type TicketDetail, ticketDetailMachine } from './ticket-detail.machine'
 import { useFocusParam } from './focus-param'
 import { focusContains, type LoadInput, shownRows, ticketsMachine } from './tickets.machine'
 import { NewTicketDialog } from './new-ticket-dialog'
@@ -39,19 +42,38 @@ const SelectedTicket = (props: {
 	readonly onFocus: (slug: string | undefined) => void
 	readonly onSaved: (ticket: Ticket) => void
 }) => {
-	const { clock, entries, tickets } = useContainer()
+	const { clock, decisions, entries, events, interviews: interviewsPort, plans: plansPort, tickets } = useContainer()
 	const [railOpen, setRailOpen] = createSignal(false)
 	const [snapshot, send] = useActor(
 		ticketDetailMachine.provide({
 			actors: {
 				load: fromPromise(async ({ input }: { input: DetailInput }) => {
-					const [ticket, records] = await Promise.all([
+					const [ticket, records, planList, decisionList, history, interviews] = await Promise.all([
 						tickets.get(input.project, input.ticket),
 						entries.forTicket(input.project, input.ticket),
+						plansPort.list(input.project),
+						decisions.list(input.project, {}),
+						events.forTicket(input.project, input.ticket),
+						interviewsPort.list(input.project),
 					])
 					if (!ticket.success) return ticket
-					if (!records.success) return err(TicketsError.Unavailable)
-					return ok({ ticket: ticket.data, entries: records.data })
+					if (
+						!records.success ||
+						!planList.success ||
+						!decisionList.success ||
+						!history.success ||
+						!interviews.success
+					) {
+						return err(TicketsError.Unavailable)
+					}
+					return ok<TicketDetail>({
+						ticket: ticket.data,
+						entries: records.data,
+						plans: planList.data.filter(plan => plan.ticketId === ticket.data.id),
+						decisions: decisionList.data.filter(decision => decision.ticketId === ticket.data.id),
+						events: history.data,
+						interviews: interviews.data.filter(interview => interview.ticketId === ticket.data.id),
+					})
 				}),
 				save: fromPromise(({ input }: { input: SaveInput }) =>
 					input.change.kind === 'status'
@@ -101,10 +123,12 @@ const SelectedTicket = (props: {
 		<div class='relative flex h-full min-w-0 flex-1'>
 			<TicketDetailPane
 				project={props.project}
+				ticketSlug={props.slug}
 				state={state()}
 				detail={snapshot().context.data}
 				ancestors={ticket() ? ticketAncestry(props.tickets, ticket()!.id) : []}
 				children={props.tickets.filter(item => item.parentId !== undefined && item.parentId === ticket()?.id)}
+				tickets={props.tickets}
 				previous={siblingAt(-1)}
 				next={siblingAt(1)}
 				focused={ticket() !== undefined && ticket()?.slug === props.focus}
@@ -118,6 +142,9 @@ const SelectedTicket = (props: {
 				onToggleRail={() => setRailOpen(open => !open)}
 				saving={snapshot().matches('saving')}
 				saveError={snapshot().context.saveError}
+				plans={snapshot().context.data?.plans ?? []}
+				decisions={snapshot().context.data?.decisions ?? []}
+				events={snapshot().context.data?.events ?? []}
 				onChange={change => send({ type: 'CHANGE', change })}
 			/>
 			<Show when={state() === 'ready' ? ticket() : undefined}>
@@ -138,6 +165,14 @@ const SelectedTicket = (props: {
 							blockers={byIds(current().dependsOn)}
 							blocking={props.tickets.filter(item => item.dependsOn.includes(current().id))}
 							related={byIds(current().relatedTo)}
+							interviews={snapshot().context.data?.interviews ?? []}
+							onResolve={async (answer, detail) => {
+								const saved = await tickets.resolve(props.project, current().slug, answer, detail)
+								if (!saved.success) return saved.error
+								send({ type: 'REPLACE', ticket: saved.data })
+								props.onSaved(saved.data)
+								return undefined
+							}}
 						/>
 					</div>
 				)}
@@ -148,10 +183,15 @@ const SelectedTicket = (props: {
 
 const TicketsPage = () => {
 	const params = useParams<TicketsParams>()
+	const [, setSearch] = useSearchParams()
+	const location = useLocation()
 	const navigate = useNavigate()
 	const { focus: focusParam, setFocus } = useFocusParam()
 	const { tickets } = useContainer()
 	const [creating, setCreating] = createSignal(false)
+	const [parent, setParent] = createSignal<Ticket>()
+	const [boardError, setBoardError] = createSignal(false)
+	const shell = useShell()
 	const [snapshot, send] = useActor(
 		ticketsMachine.provide({
 			actors: {
@@ -192,6 +232,11 @@ const TicketsPage = () => {
 		},
 	)
 
+	const view = (): TicketView => {
+		const requested = new URLSearchParams(location.search).get('view')
+		return requested === 'board' || requested === 'map' ? requested : 'list'
+	}
+	const setView = (next: TicketView) => setSearch({ view: next === 'list' ? undefined : next })
 	const rows = () => shownRows(snapshot().context)
 	const loaded = () => snapshot().context.tickets ?? []
 	const allExpanded = () => {
@@ -199,6 +244,20 @@ const TicketsPage = () => {
 		return parents.size > 0 && [...parents].every(id => snapshot().context.expanded.has(id))
 	}
 	const open = (ticket: Ticket) => navigate(ticketPath(params.project, ticket.slug, focusParam()))
+	const focusedTicket = () => loaded().find(ticket => ticket.slug === (snapshot().context.focus ?? params.ticket))
+	const startCreate = () => {
+		setParent(focusedTicket())
+		setCreating(true)
+	}
+	const moveTicket = async (ticket: Ticket, status: Parameters<typeof tickets.setStatus>[2]) => {
+		const result = await tickets.setStatus(params.project, ticket.slug, status)
+		if (!result.success) {
+			setBoardError(true)
+			return
+		}
+		setBoardError(false)
+		send({ type: 'UPDATE', ticket: result.data })
+	}
 	const focus = (slug: string | undefined) => setFocus(slug)
 	const focusTrail = () => {
 		const slug = snapshot().context.focus
@@ -239,25 +298,73 @@ const TicketsPage = () => {
 
 	return (
 		<div class='flex h-full'>
-			<TreePane
-				project={params.project}
-				rows={rows()}
-				selected={params.ticket}
-				loading={snapshot().matches('loading') || snapshot().matches('idle')}
-				failed={snapshot().matches('failed')}
-				includeArchived={snapshot().context.includeArchived}
-				allExpanded={allExpanded()}
-				focusTrail={focusTrail()}
-				onFocus={focus}
-				onToggle={id => send({ type: 'TOGGLE', id })}
-				onToggleAll={() => send({ type: allExpanded() ? 'COLLAPSE_ALL' : 'EXPAND_ALL' })}
-				onArchived={shown => send({ type: 'SET_ARCHIVED', shown })}
-				onRetry={() => send({ type: 'RETRY' })}
-				onNew={() => setCreating(true)}
-			/>
+			{view() === 'board' ? (
+				<BoardView
+					project={params.project}
+					tickets={loaded()}
+					loading={snapshot().matches('loading')}
+					onOpen={open}
+					onNew={startCreate}
+					onView={setView}
+					onMove={(ticket, status) => void moveTicket(ticket, status)}
+					error={boardError()}
+				/>
+			) : view() === 'map' ? (
+				<MapView
+					project={params.project}
+					tickets={loaded()}
+					root={loaded().find(ticket => ticket.slug === params.ticket && ticket.wayfinder === 'map')}
+					onNew={startCreate}
+					onView={setView}
+				/>
+			) : (
+				<>
+					<TreePane
+						project={params.project}
+						rows={rows()}
+						selected={params.ticket}
+						loading={snapshot().matches('loading') || snapshot().matches('idle')}
+						failed={snapshot().matches('failed')}
+						includeArchived={snapshot().context.includeArchived}
+						allExpanded={allExpanded()}
+						focusTrail={focusTrail()}
+						onFocus={focus}
+						onToggle={id => send({ type: 'TOGGLE', id })}
+						onToggleAll={() => send({ type: allExpanded() ? 'COLLAPSE_ALL' : 'EXPAND_ALL' })}
+						onArchived={shown => send({ type: 'SET_ARCHIVED', shown })}
+						onRetry={() => send({ type: 'RETRY' })}
+						onNew={startCreate}
+						view='list'
+						onView={setView}
+					/>
+					<Show when={params.ticket} fallback={<NoSelection />}>
+						{slug => (
+							<SelectedTicket
+								project={params.project}
+								slug={slug()}
+								tickets={loaded()}
+								focus={snapshot().context.focus}
+								onNavigate={open}
+								onFocus={focus}
+								onSaved={saved => {
+									send({ type: 'UPDATE', ticket: saved })
+									if (saved.archived && !snapshot().context.includeArchived)
+										navigate(projectPath(params.project, 'tickets'))
+								}}
+							/>
+						)}
+					</Show>
+				</>
+			)}
 			<NewTicketDialog
 				open={creating()}
-				onOpenChange={setCreating}
+				onOpenChange={open => {
+					setCreating(open)
+					if (!open) setParent(undefined)
+				}}
+				projectName={shell.projects().find(project => project.slug === params.project)?.name ?? params.project}
+				parent={parent()}
+				onClearParent={() => setParent(undefined)}
 				onCreate={async draft => {
 					const created = await tickets.create(params.project, draft)
 					if (!created.success) return created.error
@@ -267,22 +374,6 @@ const TicketsPage = () => {
 					return undefined
 				}}
 			/>
-			<Show when={params.ticket} fallback={<NoSelection />}>
-				{slug => (
-					<SelectedTicket
-						project={params.project}
-						slug={slug()}
-						tickets={loaded()}
-						focus={snapshot().context.focus}
-						onNavigate={open}
-						onFocus={focus}
-						onSaved={saved => {
-							send({ type: 'UPDATE', ticket: saved })
-							if (saved.archived && !snapshot().context.includeArchived) navigate(projectPath(params.project, 'tickets'))
-						}}
-					/>
-				)}
-			</Show>
 		</div>
 	)
 }

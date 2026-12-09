@@ -17,6 +17,7 @@ type TicketListOptions = {
 type TicketEdit = {
 	readonly title?: string
 	readonly priority?: Priority
+	readonly note?: string
 	readonly archived?: boolean
 }
 
@@ -25,6 +26,9 @@ type TicketDraft = {
 	readonly body: string
 	readonly priority: Priority
 	readonly size?: Size
+	readonly parent?: string
+	readonly tags?: readonly string[]
+	readonly note?: string
 }
 
 type TicketsPort = {
@@ -33,6 +37,12 @@ type TicketsPort = {
 	readonly create: (project: string, draft: TicketDraft) => Promise<Safe<Ticket, TicketsError>>
 	readonly edit: (project: string, ticket: string, edit: TicketEdit) => Promise<Safe<Ticket, TicketsError>>
 	readonly setStatus: (project: string, ticket: string, status: TicketStatus) => Promise<Safe<Ticket, TicketsError>>
+	readonly resolve: (
+		project: string,
+		ticket: string,
+		answer: string,
+		detail?: string,
+	) => Promise<Safe<Ticket, TicketsError>>
 }
 
 export { TicketsError }

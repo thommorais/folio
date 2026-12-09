@@ -73,6 +73,9 @@ pub trait DecisionStore: Send + Sync {
     fn get(&self, id: &Id) -> DomainResult<Decision>;
     fn by_number(&self, project: &Id, number: u32) -> DomainResult<Option<Decision>>;
     fn list(&self, project: &Id) -> DomainResult<Vec<Decision>>;
+    fn versions(&self, _project: &Id, _number: u32) -> DomainResult<Vec<Decision>> {
+        Ok(Vec::new())
+    }
 }
 
 pub trait SessionStore: Send + Sync {

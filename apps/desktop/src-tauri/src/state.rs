@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use chrono::{DateTime, Utc};
+use folio_adapter_git::GitSync;
 use folio_adapter_markdown::MarkdownStore;
 use folio_application::Folio;
 use folio_application::ports::{
@@ -30,11 +31,14 @@ impl IdSource for UlidSource {
 pub struct WorkspaceState {
     pub root: PathBuf,
     pub folio: Folio,
+    pub git: GitSync,
 }
 
 #[derive(Default)]
 pub struct AppState {
     pub workspace: Mutex<Option<WorkspaceState>>,
+    pub index: Mutex<Option<folio_search::SearchIndex>>,
+    pub verify: Mutex<Option<crate::verify::VerifyRun>>,
 }
 
 pub fn build(root: PathBuf) -> Folio {
@@ -87,7 +91,11 @@ pub fn create(path: &str, name: &str) -> Result<WorkspaceState, DomainError> {
     let root = resolve(path)?;
     let folio = build(root.clone());
     folio.init_workspace(name)?;
-    Ok(WorkspaceState { root, folio })
+    Ok(WorkspaceState {
+        git: GitSync::new(root.clone()),
+        root,
+        folio,
+    })
 }
 
 pub fn open(path: &str) -> Result<WorkspaceState, DomainError> {
@@ -97,12 +105,18 @@ pub fn open(path: &str) -> Result<WorkspaceState, DomainError> {
     }
     let folio = build(root.clone());
     folio.workspace_info()?;
-    Ok(WorkspaceState { root, folio })
+    Ok(WorkspaceState {
+        git: GitSync::new(root.clone()),
+        root,
+        folio,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use std::path::{Path, PathBuf};
+
+    use folio_application::ports::SyncPort;
 
     use super::{create, open, workspace_path};
 
@@ -159,6 +173,17 @@ mod tests {
         let workspace = create(path, "second").unwrap();
 
         assert_eq!(workspace.folio.workspace_info().unwrap().name, "first");
+    }
+
+    #[test]
+    fn reports_a_folder_that_is_not_a_git_repository() {
+        let folder = tempfile::tempdir().unwrap();
+        let workspace = create(folder.path().to_str().unwrap(), "acme").unwrap();
+
+        let status = workspace.git.status().unwrap();
+
+        assert!(!status.is_repo);
+        assert!(!status.dirty);
     }
 
     #[test]

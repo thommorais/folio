@@ -6,6 +6,7 @@ import {
 	isTerminal,
 	type Ticket,
 	ticketAncestry,
+	ticketDescendants,
 	ticketSiblings,
 	ticketSubtree,
 	ticketWindow,
@@ -146,6 +147,27 @@ describe('ticketAncestry', () => {
 		const looped = [ticket('a', { parentId: 'b' }), ticket('b', { parentId: 'a' })]
 
 		expect(ticketAncestry(looped, 'a').map(item => item.id)).toEqual(['b'])
+	})
+})
+
+describe('ticketDescendants', () => {
+	it('lists the whole subtree in depth-first order with depths', () => {
+		expect(ticketDescendants(tickets, 'legible').map(row => `${row.depth}:${row.ticket.id}`)).toEqual([
+			'1:graph',
+			'2:decide',
+			'2:dense',
+			'2:embed',
+			'1:rank',
+		])
+	})
+
+	it('stops at a cycle', () => {
+		const looped = [ticket('a'), ticket('b', { parentId: 'a' }), ticket('c', { parentId: 'b' })]
+
+		expect(ticketDescendants([...looped, ticket('a', { parentId: 'c' })], 'a').map(row => row.ticket.id)).toEqual([
+			'b',
+			'c',
+		])
 	})
 })
 

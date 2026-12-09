@@ -5,6 +5,7 @@ import { gfmFromMarkdown } from 'mdast-util-gfm'
 import { gfm } from 'micromark-extension-gfm'
 import { For, Show } from 'solid-js'
 import { cn } from 'tailwind-variants'
+import { headingId, nodeText } from './heading'
 import { markdownHref } from './href'
 
 const parse = (source: string) =>
@@ -85,14 +86,22 @@ const render = (node: RootContent): JSX.Element => {
 	switch (node.type) {
 		case 'paragraph':
 			return <p>{each(node.children)}</p>
-		case 'heading':
+		case 'heading': {
+			const id = headingId(nodeText(node))
 			return node.depth === 1 ? (
-				<h3 class='text-fg pt-2 text-base font-medium'>{each(node.children)}</h3>
+				<h3 id={id} class='text-fg pt-2 text-base font-medium'>
+					{each(node.children)}
+				</h3>
 			) : node.depth === 2 ? (
-				<h4 class='text-fg pt-2 text-[15px] font-medium'>{each(node.children)}</h4>
+				<h4 id={id} class='text-fg pt-2 text-[15px] font-medium'>
+					{each(node.children)}
+				</h4>
 			) : (
-				<h5 class='text-fg pt-1 text-sm font-medium'>{each(node.children)}</h5>
+				<h5 id={id} class='text-fg pt-1 text-sm font-medium'>
+					{each(node.children)}
+				</h5>
 			)
+		}
 		case 'blockquote':
 			return <blockquote class='border-line text-muted border-l-2 pl-3'>{each(node.children)}</blockquote>
 		case 'list':
@@ -133,7 +142,9 @@ const render = (node: RootContent): JSX.Element => {
 }
 
 const Markdown = (props: { readonly source: string; readonly class?: string }) => (
-	<div class={cn('text-fg flex flex-col gap-3 text-sm/[1.6] select-text', props.class)}>{each(parse(props.source))}</div>
+	<div class={cn('text-fg flex flex-col gap-3 text-sm/[1.6] select-text', props.class)}>
+		{each(parse(props.source))}
+	</div>
 )
 
 export { Markdown }

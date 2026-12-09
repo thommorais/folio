@@ -1,27 +1,27 @@
-import { createRouter, defineRoutes, useParams } from '@solidjs/router'
-import { useIntlayer } from 'solid-intlayer'
-import { PROJECT_SECTIONS, type ProjectSection, WORKSPACE_SECTIONS, type WorkspaceSection } from './app/route-paths'
+import { createRouter, defineRoutes } from '@solidjs/router'
 import { AppShell } from './components/shell/app-shell'
-import { NotFoundPage, PagePlaceholder } from './components/shell/placeholder-page'
-import { useShell } from './components/shell/shell-context'
+import { NotFoundPage } from './components/shell/placeholder-page'
+import { ActivityPage } from './features/activity/page'
+import { ChecksPage } from './features/checks/page'
+import { DecisionsPage } from './features/decisions/page'
+import { DocsPage } from './features/docs/page'
+import { FeedbackPage } from './features/feedback/page'
 import { HomePage } from './features/home/page'
+import { InboxPage } from './features/inbox/page'
+import { InterviewPage } from './features/interviews/page'
+import { JournalPage } from './features/journal/page'
+import { LogPage } from './features/logs/page'
+import { KnowledgePage } from './features/knowledge/page'
+import { MyWorkPage } from './features/my-work/page'
+import { RecentPage } from './features/recent/page'
+import { PlansPage } from './features/plans/page'
+import { SearchPage } from './features/search/page'
+import { SettingsPage } from './features/settings/page'
+import { OverviewPage } from './features/project/page'
+import { TicketFullPage } from './features/tickets/full-page'
 import { TicketsPage } from './features/tickets/page'
 
 type RouterOptions = Omit<Parameters<typeof createRouter>[0], 'routes'>
-
-const WorkspacePlaceholder = (props: { readonly section: WorkspaceSection }) => {
-	const content = useIntlayer('navigation')
-	return <PagePlaceholder title={content.workspace[props.section].value} />
-}
-
-const ProjectPlaceholder = (props: { readonly section: ProjectSection }) => {
-	const content = useIntlayer('navigation')
-	const params = useParams<{ project: string }>()
-	const shell = useShell()
-	const name = () => shell.projects().find(project => project.slug === params.project)?.name ?? params.project
-
-	return <PagePlaceholder title={`${name()} · ${content.sections[props.section].value}`} />
-}
 
 const routes = defineRoutes([
 	{
@@ -29,16 +29,24 @@ const routes = defineRoutes([
 		component: AppShell,
 		children: [
 			{ path: '/', component: HomePage },
-			...WORKSPACE_SECTIONS.map(section => ({
-				path: `/${section}`,
-				component: () => <WorkspacePlaceholder section={section} />,
-			})),
+			{ path: '/search', component: SearchPage },
+			{ path: '/knowledge/:note?', component: KnowledgePage },
+			{ path: '/inbox', component: InboxPage },
+			{ path: '/recent', component: RecentPage },
+			{ path: '/my-work', component: MyWorkPage },
+			{ path: '/checks', component: ChecksPage },
+			{ path: '/projects/:project/tickets/:ticket/full', component: TicketFullPage },
 			{ path: '/projects/:project/tickets/:ticket?', component: TicketsPage },
-			{ path: '/projects/:project', component: () => <ProjectPlaceholder section='overview' /> },
-			...PROJECT_SECTIONS.filter(section => section !== 'overview' && section !== 'tickets').map(section => ({
-				path: `/projects/:project/${section}`,
-				component: () => <ProjectPlaceholder section={section} />,
-			})),
+			{ path: '/projects/:project/plans/:plan?', component: PlansPage },
+			{ path: '/projects/:project/docs/:entry?', component: DocsPage },
+			{ path: '/projects/:project/activity', component: ActivityPage },
+			{ path: '/projects/:project/logs/:entry', component: LogPage },
+			{ path: '/projects/:project/journal/:entry?', component: JournalPage },
+			{ path: '/projects/:project/interviews/:interview?', component: InterviewPage },
+			{ path: '/projects/:project/decisions/:number?', component: DecisionsPage },
+			{ path: '/projects/:project/feedback', component: FeedbackPage },
+			{ path: '/projects/:project/settings', component: SettingsPage },
+			{ path: '/projects/:project', component: OverviewPage },
 			{ path: '*404', component: NotFoundPage },
 		],
 	},

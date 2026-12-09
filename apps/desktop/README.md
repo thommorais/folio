@@ -21,7 +21,9 @@ Solid UI  ──invoke──►  Tauri commands  ──►  folio-application
   `packages/desktop-adapter-fixtures`. Inbox, checks and the account always
   come from fixtures until the backend serves them.
 - `src-tauri/src/lib.rs` contains thin command handlers.
-- `src-tauri/src/state.rs` is the composition root. It wires the Markdown
+- `packages/folio-search` is the in-process search index behind the palette,
+  shared with the CLI's `folio search`; `src-tauri/src/state.rs` is the
+  composition root. It wires the Markdown
   adapter into the application ports and holds the open workspace.
 - `src-tauri/src/dto.rs` maps domain records to UI responses.
 - The domain and application crates are unchanged by the desktop app.
@@ -34,8 +36,19 @@ pnpm --filter @thom/desktop tauri:dev
 ```
 
 Open a folder containing `folio.toml`. The app remembers the last folder.
-The UI is read-only: Home, the ticket tree, ticket detail and activity.
-Other screens are placeholders.
+
+Screens: Home, Inbox (derived from handoffs and open feedback), My work,
+Knowledge, Checks, the project Overview, Tickets (tree, board and map, detail, activity),
+Home, Inbox, My work, Recent, Knowledge, Checks, Plans, Docs, Activity, Log
+permalink, Journal,
+Decisions, Interviews, Settings, Search, the
+command palette (`cmd+k`) and the shortcut sheet (`?`).
+Ticket create/edit (including the status note and a decision answer), project
+create, plan and knowledge creation, decision status changes and doc bodies
+write in place; every other
+surface reads the Markdown files. Interview, Settings and the board/map views
+are still placeholders. Checks have no verify bridge, so the app
+shows an honest empty state.
 
 ## Build
 
@@ -49,10 +62,22 @@ pnpm --filter @thom/desktop tauri:build
 | Command | Purpose |
 | --- | --- |
 | `open_workspace` | Validate a workspace and build the application facade |
+| `create_workspace` | Write `folio.toml` and the workspace folders |
 | `workspace_status` | Workspace name, root, project and ticket counts |
-| `list_projects` | Project list |
-| `list_tickets` | Tickets for one project |
-| `show_ticket` | One ticket with body, note and resolution |
-| `list_entries` | Entries of a project, or of one ticket |
+| `list_projects` / `create_project` | Project list and create |
+| `list_tickets` / `show_ticket` | Tickets of a project, and one ticket |
+| `create_ticket` / `edit_ticket` / `set_ticket_status` / `resolve_ticket` | Ticket writes, note edits and answers |
+| `list_entries` / `show_entry` | Entries filtered by ticket, plan or kind |
+| `list_plans` / `show_plan` / `create_plan` | Plans of a project |
+| `list_ticket_events` | The append-only history of one ticket |
+| `list_decisions` / `show_decision` / `decision_versions` / `set_decision_status` | ADRs, their archived versions and status |
+| `list_knowledge` / `show_knowledge` / `create_knowledge` | Workspace knowledge notes |
+| `search` | Indexed hits across tickets, entries, plans, decisions, interviews, feedback and knowledge |
+| `list_feedback` / `show_feedback` | Captured feedback items |
+| `sync_status` / `sync_init` / `sync_pull` / `sync_commit` / `sync_push` | Git status and operations |
+| `verify_available` / `last_verify` / `run_verify` | Run folio-verify and read the cached run |
 
-Editing, capture, sync and navigation are not wired into this scaffold yet.
+Still not exposed: claims.
+
+Out of scope: authentication, members and share links. This is a local
+Git-backed workspace with no web client.

@@ -3,7 +3,19 @@ import type { LinksPort } from '@thom/desktop-core/ports/links'
 import { WorkspaceError, type WorkspacePort } from '@thom/desktop-core/ports/workspace'
 import { err, ok } from '@thom/safe-return'
 import { describe, expect, it, vi } from 'vitest'
-import { alert, click, heading, linkTo, mountApp, named, settle, text, type, useAppTests } from '_/test/render-app'
+import {
+	alert,
+	click,
+	heading,
+	linkTo,
+	mountApp,
+	named,
+	press,
+	settle,
+	text,
+	type,
+	useAppTests,
+} from '_/test/render-app'
 import { MARKDOWN_ONLY } from '_/test/test-container'
 
 useAppTests()
@@ -39,6 +51,33 @@ const closedWorkspace = (open: WorkspacePort['open'] = async () => ok(DEMO_WORKS
 	return workspace
 }
 
+describe('shortcuts', () => {
+	it('opens and closes the shortcut sheet with ?', async () => {
+		await mountApp('/')
+
+		await press('?')
+
+		expect(document.querySelector('[role="dialog"]')).not.toBeNull()
+		expect(text(document.querySelector('[role="dialog"]'))).toContain('Keyboard shortcuts')
+
+		await press('Escape')
+
+		expect(document.querySelector('[role="dialog"]')).toBeNull()
+	})
+
+	it('navigates with g then a key', async () => {
+		const { history } = await mountApp('/')
+
+		await press('g')
+		await press('i')
+		expect(history.get()).toBe('/inbox')
+
+		await press('g')
+		await press('t')
+		expect(history.get()).toBe('/projects/folio/tickets')
+	})
+})
+
 describe('app shell routes', () => {
 	it('shows Home inside the shell at the root', async () => {
 		await mountApp('/')
@@ -54,10 +93,10 @@ describe('app shell routes', () => {
 		expect(linkTo('/inbox')?.hasAttribute('data-active')).toBe(true)
 	})
 
-	it('names a project section placeholder after the project', async () => {
-		await mountApp('/projects/welligence-web/plans')
+	it('shows the remaining workspace placeholder', async () => {
+		await mountApp('/recent')
 
-		expect(heading()).toBe('Welligence Web · Plans')
+		expect(heading()).toBe('Recent')
 	})
 
 	it('shows a not found page inside the shell for an unknown URL', async () => {
@@ -294,7 +333,9 @@ describe('workspace', () => {
 			.fn<WorkspacePort['status']>()
 			.mockResolvedValueOnce(err(WorkspaceError.Unavailable))
 			.mockResolvedValue(ok(DEMO_WORKSPACE))
-		await mountApp('/', { workspace: { status, open: async () => ok(DEMO_WORKSPACE), create: async () => ok(DEMO_WORKSPACE) } })
+		await mountApp('/', {
+			workspace: { status, open: async () => ok(DEMO_WORKSPACE), create: async () => ok(DEMO_WORKSPACE) },
+		})
 
 		expect(text(alert())).toContain('Could not load the workspace.')
 

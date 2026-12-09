@@ -4,7 +4,7 @@ import { EntriesError, type EntriesPort } from '@thom/desktop-core/ports/entries
 import { TicketsError, type TicketsPort } from '@thom/desktop-core/ports/tickets'
 import { err } from '@thom/safe-return'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { alert, click, linkTo, mountApp, named, press, settle, text, useAppTests } from '_/test/render-app'
+import { alert, click, linkTo, mountApp, named, press, settle, text, type, useAppTests } from '_/test/render-app'
 
 useAppTests()
 
@@ -141,7 +141,9 @@ describe('ticket detail', () => {
 
 	it('renders the description as markdown', async () => {
 		const written = DEMO_TICKETS.map(ticket =>
-			ticket.slug === 'prototype-the-rail' ? { ...ticket, body: 'Build it **twice**.\n\n- first pass\n- second pass' } : ticket,
+			ticket.slug === 'prototype-the-rail'
+				? { ...ticket, body: 'Build it **twice**.\n\n- first pass\n- second pass' }
+				: ticket,
 		)
 		await mountApp(tickets('prototype-the-rail'), { tickets: createFixtureTickets(written) })
 
@@ -160,6 +162,17 @@ describe('ticket detail', () => {
 		expect(text(detail())).toContain('depth 1')
 	})
 
+	it('edits the status note from the note box', async () => {
+		await mountApp(tickets('make-the-work-legible'))
+
+		await press('n')
+		const input = document.querySelector<HTMLInputElement>('input[aria-label="Status note"]')
+		await type(input, 'Blocked on the review')
+		await press('Enter', input!)
+
+		expect(text(detail())).toContain('Blocked on the review')
+	})
+
 	it('lists the activity of the ticket by day', async () => {
 		await mountApp(tickets('how-dense-does-the-graph-get'))
 
@@ -168,9 +181,10 @@ describe('ticket detail', () => {
 
 		const entries = [...(detail()?.querySelectorAll('li') ?? [])].map(entry => text(entry))
 		expect(text(detail()?.querySelector('h3'))).toBe('Today')
-		expect(entries).toHaveLength(2)
+		expect(entries).toHaveLength(4)
 		expect(entries[0]).toContain('13:00')
 		expect(entries[0]).toContain('Real maps in this workspace top out around 12 children')
+		expect(text(detail())).toContain('History')
 		expect(entries[1]).toContain('11:00')
 		expect(entries[1]).toContain('Generated maps at 10, 50 and 200 children.')
 	})
@@ -183,6 +197,9 @@ describe('ticket detail', () => {
 			'Overview',
 			'Activity 2',
 			'Children',
+			'Docs',
+			'Plans',
+			'Decisions',
 		])
 	})
 
@@ -198,6 +215,19 @@ describe('ticket detail', () => {
 		await click(linkTo(tickets('prototype-the-rail'), detail() ?? undefined))
 		expect(history.get()).toBe(tickets('prototype-the-rail'))
 		expect(detailTitle()).toBe('Prototype the rail')
+	})
+
+	it('shows the whole subtree and focuses it', async () => {
+		const { history } = await mountApp(tickets('make-the-work-legible'))
+
+		await click(tab('Children'))
+
+		expect(text(detail())).toContain('Whole subtree')
+		expect(detail()?.querySelectorAll('li a').length).toBeGreaterThan(9)
+
+		await click(named('Focus subtree'))
+
+		expect(history.get()).toContain('focus=make-the-work-legible')
 	})
 
 	it('opens another ticket on its overview', async () => {
@@ -403,12 +433,27 @@ describe('context rail', () => {
 		expect(text(rail())).toContain('No blockers, blocks nothing')
 	})
 
-	it('marks a decision ticket and keeps Record the answer disabled', async () => {
+	it('offers Record the answer on a decision ticket', async () => {
 		await mountApp(tickets('how-dense-does-the-graph-get'))
 
 		const block = railBlock('Decision ticket')
 		expect(text(block?.querySelector('p'))).toBe('Closes only with an answer. Status alone cannot close it.')
-		expect(named<HTMLButtonElement>('Record the answer', block)?.disabled).toBe(true)
+		expect(named<HTMLButtonElement>('Record the answer', block)?.disabled).toBe(false)
+	})
+
+	it('records an answer and closes the decision ticket', async () => {
+		await mountApp(tickets('how-dense-does-the-graph-get'))
+		const block = railBlock('Decision ticket')
+
+		await click(named('Record the answer', block))
+		await type(
+			document.querySelector<HTMLInputElement>('textarea[aria-label="Answer"]'),
+			'Stay hand-rolled up to 40 children.',
+		)
+		await click(named('Save answer', block))
+
+		expect(text(railBlock('Decision ticket')?.querySelector('p'))).toContain('Stay hand-rolled up to 40 children.')
+		expect(text(detail())).toContain('Done')
 	})
 
 	it('shows the answer of a resolved decision ticket', async () => {
@@ -423,6 +468,16 @@ describe('context rail', () => {
 		expect(text(block?.querySelector('h3'))).toBe('Answer')
 		expect(text(block?.querySelector('p'))).toBe('Stay hand-rolled up to 40 children.')
 		expect(named('Record the answer', block)).toBeUndefined()
+	})
+
+	it('links the interview attached to the ticket', async () => {
+		const { history } = await mountApp(tickets('how-dense-does-the-graph-get'))
+
+		const block = railBlock('Interview')
+		expect(text(block)).toContain('How dense does the graph get')
+		await click(linkTo('/projects/folio/interviews/how-dense', block))
+
+		expect(history.get()).toBe('/projects/folio/interviews/how-dense')
 	})
 
 	it('has no decision block for ordinary work', async () => {
@@ -443,6 +498,202 @@ describe('context rail', () => {
 		await click(named('Resume command'))
 		expect(writeText).toHaveBeenLastCalledWith('folio resume folio how-dense-does-the-graph-get')
 		expect(text(rail()?.querySelector('[role="status"]'))).toBe('Copied')
+	})
+})
+
+describe('board view', () => {
+	it('columns the tickets by status and opens a card', async () => {
+		const { history } = await mountApp(`${tickets()}?view=board`)
+
+		expect(text(document.body)).toContain('Nothing here.')
+		expect(named('In progress')).toBeUndefined()
+
+		for (const status of ['Open', 'In progress', 'Blocked', 'Pending', 'Done']) {
+			expect([...document.querySelectorAll('section h2')].map(element => text(element))).toContain(status)
+		}
+		await click(linkTo('/projects/folio/tickets/make-the-work-legible'))
+
+		expect(history.get()).toBe('/projects/folio/tickets/make-the-work-legible')
+	})
+
+	it('moves a card to another column with its status control', async () => {
+		await mountApp(`${tickets()}?view=board`)
+		const card = [...document.querySelectorAll<HTMLElement>('li[draggable="true"]')].find(element =>
+			text(element).includes('Search ranking ignores recency'),
+		)!
+		const done = document.querySelector<HTMLElement>('section[aria-label="Done"]')!
+		const select = card.querySelector<HTMLSelectElement>('select')!
+
+		select.value = 'done'
+		select.dispatchEvent(new Event('change', { bubbles: true }))
+		await settle()
+
+		expect(text(done)).toContain('Search ranking ignores recency')
+	})
+
+	it('hides and restores a column', async () => {
+		await mountApp(`${tickets()}?view=board`)
+
+		await click(named('Columns'))
+		const label = [...document.querySelectorAll('[role="group"] label')].find(
+			element => text(element).trim() === 'Pending',
+		)!
+		const checkbox = label.querySelector<HTMLInputElement>('input')!
+
+		checkbox.click()
+		await settle()
+		expect(document.querySelector('section[aria-label="Pending"]')).toBeNull()
+
+		checkbox.click()
+		await settle()
+		expect(document.querySelector('section[aria-label="Pending"]')).not.toBeNull()
+	})
+
+	it('switches back to the list', async () => {
+		const { history } = await mountApp(`${tickets()}?view=board`)
+
+		await click(named('List'))
+
+		expect(history.get()).toBe('/projects/folio/tickets')
+	})
+})
+
+describe('map view', () => {
+	const base = DEMO_TICKETS[0]!
+	const child = (id: string, overrides: Partial<(typeof DEMO_TICKETS)[number]>) => ({
+		...base,
+		id,
+		slug: id,
+		parentId: 'map-root',
+		dependsOn: [],
+		tags: [],
+		note: '',
+		resolution: '',
+		...overrides,
+	})
+	const mapTickets = [
+		...DEMO_TICKETS,
+		{
+			...base,
+			id: 'map-root',
+			slug: 'map-root',
+			title: 'Map the work',
+			wayfinder: 'map' as const,
+			status: 'in_progress' as const,
+		},
+		child('research-edges', { title: 'Research the edges', status: 'open' as const, wayfinder: 'research' as const }),
+		child('draw-nodes', { title: 'Draw the nodes', status: 'in_progress' as const }),
+		child('dense-graph', { title: 'How dense it gets', status: 'blocked' as const }),
+		child('pick-layout', { title: 'Pick the layout', status: 'done' as const, wayfinder: 'prototype' as const }),
+		child('graph-library', { title: 'Graph library', status: 'cancelled' as const }),
+	]
+
+	it('draws the map nodes and the frontier groups', async () => {
+		const { history } = await mountApp(`${tickets()}?view=map`, { tickets: createFixtureTickets(mapTickets) })
+
+		expect(text(document.body)).toContain('Map the work')
+		for (const group of ['Takeable', 'Blocked', 'Claimed', 'Decisions so far', 'Out of scope']) {
+			expect(text(document.body)).toContain(group)
+		}
+		expect(text(document.body)).toContain('Research the edges')
+		expect(text(document.body)).toContain('Pick the layout')
+
+		await click(linkTo('/projects/folio/tickets/research-edges'))
+
+		expect(history.get()).toBe('/projects/folio/tickets/research-edges')
+	})
+
+	it('dims the nodes off the hovered path', async () => {
+		await mountApp(`${tickets()}?view=map`, { tickets: createFixtureTickets(mapTickets) })
+		const node = (id: string) => document.querySelector<HTMLElement>(`[data-node="${id}"]`)!
+
+		node('research-edges').dispatchEvent(new MouseEvent('mouseenter'))
+		await settle()
+
+		expect(node('draw-nodes').className).toContain('opacity-40')
+		expect(node('dense-graph').className).toContain('opacity-40')
+		expect(node('map-root').className).not.toContain('opacity-40')
+		expect(node('research-edges').className).not.toContain('opacity-40')
+	})
+
+	it('draws the connectors from the root to its children', async () => {
+		await mountApp(`${tickets()}?view=map`, { tickets: createFixtureTickets(mapTickets) })
+
+		expect(document.querySelector('[data-connector="stem"]')).not.toBeNull()
+		expect(document.querySelector('[data-connector="bus"]')).not.toBeNull()
+		expect(document.querySelectorAll('[data-connector="stub"]')).toHaveLength(5)
+	})
+
+	it('explains how to make a map when the project has none', async () => {
+		await mountApp(`${tickets()}?view=map`)
+
+		expect(text(document.body)).toContain('No map ticket in this project')
+		expect(text(document.body)).toContain('--wayfinder map')
+	})
+
+	it('switches to the map from the tree', async () => {
+		const { history } = await mountApp(tickets())
+
+		await click(named('Map'))
+
+		expect(history.get()).toBe('/projects/folio/tickets?view=map')
+	})
+})
+
+describe('composer sheet', () => {
+	it('creates a child ticket under the focused ticket', async () => {
+		const { history } = await mountApp(tickets('plan-the-graph-view'))
+
+		await click(named('New'))
+		expect(text(document.querySelector('[role="dialog"]'))).toContain('Under Plan the graph view')
+		await type(document.querySelector<HTMLInputElement>('#ticket-title'), 'Child from the sheet')
+		await type(document.querySelector<HTMLInputElement>('#ticket-tags'), 'ui, spike')
+		await click(named('Create ticket'))
+
+		expect(history.get()).toBe(tickets('child-from-the-sheet'))
+		expect(text(detail())).toContain('Plan the graph view')
+		expect(text(detail())).toContain('ui')
+		expect(text(detail())).toContain('spike')
+	})
+
+	it('submits with cmd+enter', async () => {
+		const { history } = await mountApp(tickets())
+
+		await click(named('New'))
+		const title = document.querySelector<HTMLInputElement>('#ticket-title')!
+		await type(title, 'Filed from the keyboard')
+		title.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true }))
+		await settle()
+
+		expect(history.get()).toBe(tickets('filed-from-the-keyboard'))
+	})
+})
+
+describe('full page', () => {
+	it('reads the ticket with its properties', async () => {
+		await mountApp(`${tickets('how-dense-does-the-graph-get')}/full`)
+
+		expect(text(document.querySelector('main h1'))).toBe('How dense does the graph get')
+		expect(text(document.querySelector('main'))).toContain('Read-only view')
+		expect(text(document.querySelector('main'))).toContain('Properties')
+		expect(text(document.querySelector('main'))).toContain('research')
+		expect(text(document.querySelector('main'))).toContain('A hand-rolled layout is fine')
+	})
+
+	it('returns to the ticket in the list', async () => {
+		const { history } = await mountApp(`${tickets('how-dense-does-the-graph-get')}/full`)
+
+		await click(named('Open in the list'))
+
+		expect(history.get()).toBe(tickets('how-dense-does-the-graph-get'))
+	})
+
+	it('opens from the ticket header', async () => {
+		const { history } = await mountApp(tickets('how-dense-does-the-graph-get'))
+
+		await click(named('Full page'))
+
+		expect(history.get()).toBe(`${tickets('how-dense-does-the-graph-get')}/full`)
 	})
 })
 

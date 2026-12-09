@@ -1,13 +1,16 @@
-import { Dialog } from '@journ/bloom-solid/dialog'
-import { PRIORITIES, type Priority, SIZES, type Size } from '@thom/desktop-core/domain/ticket'
+import { PRIORITIES, type Priority, SIZES, type Size, type Ticket } from '@thom/desktop-core/domain/ticket'
 import type { TicketDraft, TicketsError } from '@thom/desktop-core/ports/tickets'
+import { CornerDownRight, Plus, X } from 'lucide-static'
 import { createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
-import { Button } from '_/components/ui/button'
+import { Icon } from '_/components/icon'
 
 type NewTicketDialogProps = {
 	readonly open: boolean
 	readonly onOpenChange: (open: boolean) => void
+	readonly projectName: string
+	readonly parent?: Ticket
+	readonly onClearParent: () => void
 	readonly onCreate: (draft: TicketDraft) => Promise<TicketsError | undefined>
 }
 
@@ -21,6 +24,8 @@ const NewTicketForm = (props: Omit<NewTicketDialogProps, 'open'>) => {
 	const [body, setBody] = createSignal('')
 	const [priority, setPriority] = createSignal<Priority>('medium')
 	const [size, setSize] = createSignal<Size>()
+	const [tags, setTags] = createSignal('')
+	const [note, setNote] = createSignal('')
 	const [missingTitle, setMissingTitle] = createSignal(false)
 	const [error, setError] = createSignal<TicketsError>()
 	const [pending, setPending] = createSignal(false)
@@ -38,7 +43,13 @@ const NewTicketForm = (props: Omit<NewTicketDialogProps, 'open'>) => {
 			title: title().trim(),
 			body: body(),
 			priority: priority(),
-			...(size() ? { size: size() } : {}),
+			...(size() === undefined ? {} : { size: size() }),
+			...(props.parent === undefined ? {} : { parent: props.parent.slug }),
+			tags: tags()
+				.split(',')
+				.map(tag => tag.trim())
+				.filter(tag => tag !== ''),
+			note: note().trim(),
 		})
 		setPending(false)
 		if (failure) setError(failure)
@@ -47,13 +58,18 @@ const NewTicketForm = (props: Omit<NewTicketDialogProps, 'open'>) => {
 	return (
 		<form
 			novalidate
-			class='flex flex-col gap-4'
+			class='flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4'
 			onSubmit={event => {
 				event.preventDefault()
 				void submit()
 			}}
+			onKeyDown={event => {
+				if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+					event.preventDefault()
+					void submit()
+				}
+			}}
 		>
-			<Dialog.Title class='text-fg text-base font-medium'>{content.newTicketTitle.value}</Dialog.Title>
 			<div class='flex flex-col gap-1.5'>
 				<label class={LABEL} for='ticket-title'>
 					{content.draft.title.value}
@@ -69,22 +85,14 @@ const NewTicketForm = (props: Omit<NewTicketDialogProps, 'open'>) => {
 					autocomplete='off'
 					spellcheck={false}
 					aria-invalid={missingTitle() ? 'true' : undefined}
-					aria-describedby={missingTitle() ? 'ticket-title-error' : 'ticket-title-hint'}
-					class={`${FIELD} h-8`}
+					class={`${FIELD} h-9 text-[15px]`}
 					onInput={(event: InputEvent & { readonly currentTarget: HTMLInputElement }) => {
 						setTitle(event.currentTarget.value)
 						setMissingTitle(false)
 					}}
 				/>
-				<Show
-					when={missingTitle()}
-					fallback={
-						<p id='ticket-title-hint' class='text-faint text-[11px]'>
-							{content.draft.titleHint.value}
-						</p>
-					}
-				>
-					<p id='ticket-title-error' class='text-red text-[11px]'>
+				<Show when={missingTitle()} fallback={<p class='text-faint text-[11px]'>{content.draft.titleHint.value}</p>}>
+					<p role='alert' class='text-red text-[11px]'>
 						{content.draft.titleMissing.value}
 					</p>
 				</Show>
@@ -95,15 +103,17 @@ const NewTicketForm = (props: Omit<NewTicketDialogProps, 'open'>) => {
 				</label>
 				<textarea
 					id='ticket-body'
-					rows={7}
+					rows={8}
 					value={body()}
-					class={`${FIELD} resize-none py-1.5 font-mono text-xs`}
-					onInput={(event: InputEvent & { readonly currentTarget: HTMLTextAreaElement }) => setBody(event.currentTarget.value)}
+					class={`${FIELD} resize-y py-1.5 font-mono text-xs`}
+					onInput={(event: InputEvent & { readonly currentTarget: HTMLTextAreaElement }) =>
+						setBody(event.currentTarget.value)
+					}
 				/>
 				<p class='text-faint text-[11px]'>{content.draft.bodyHint.value}</p>
 			</div>
-			<div class='flex gap-3'>
-				<div class='flex flex-1 flex-col gap-1.5'>
+			<div class='grid grid-cols-2 gap-3'>
+				<div class='flex flex-col gap-1.5'>
 					<label class={LABEL} for='ticket-priority'>
 						{content.draft.priority.value}
 					</label>
@@ -120,7 +130,7 @@ const NewTicketForm = (props: Omit<NewTicketDialogProps, 'open'>) => {
 						</For>
 					</select>
 				</div>
-				<div class='flex flex-1 flex-col gap-1.5'>
+				<div class='flex flex-col gap-1.5'>
 					<label class={LABEL} for='ticket-size'>
 						{content.draft.size.value}
 					</label>
@@ -137,6 +147,31 @@ const NewTicketForm = (props: Omit<NewTicketDialogProps, 'open'>) => {
 						<For each={SIZES}>{value => <option value={String(value)}>{String(value)}</option>}</For>
 					</select>
 				</div>
+				<div class='flex flex-col gap-1.5'>
+					<label class={LABEL} for='ticket-tags'>
+						{content.tags.value}
+					</label>
+					<input
+						id='ticket-tags'
+						value={tags()}
+						placeholder={content.tagsPlaceholder.value}
+						class={`${FIELD} h-8 font-mono`}
+						onInput={event => setTags(event.currentTarget.value)}
+					/>
+				</div>
+				<div class='flex flex-col gap-1.5'>
+					<label class={LABEL} for='ticket-note'>
+						{content.note.value}
+					</label>
+					<input
+						id='ticket-note'
+						value={note()}
+						placeholder={content.notePlaceholder.value}
+						maxlength={200}
+						class={`${FIELD} h-8`}
+						onInput={event => setNote(event.currentTarget.value)}
+					/>
+				</div>
 			</div>
 			<Show when={error()}>
 				{failure => (
@@ -145,26 +180,82 @@ const NewTicketForm = (props: Omit<NewTicketDialogProps, 'open'>) => {
 					</p>
 				)}
 			</Show>
-			<div class='flex items-center justify-end gap-2'>
-				<Button tone='ghost' type='button' disabled={pending()} onClick={() => props.onOpenChange(false)}>
+			<div class='flex items-center justify-end gap-2 pt-2'>
+				<span class='text-faint me-auto font-mono text-[11px]'>{content.createHint.value}</span>
+				<button
+					type='button'
+					class='text-muted hover:text-fg h-7.5 px-2 text-[13px]'
+					onClick={() => props.onOpenChange(false)}
+				>
 					{content.draft.cancel.value}
-				</Button>
-				<Button tone='primary' type='submit' pending={pending()}>
+				</button>
+				<button
+					type='submit'
+					class='bg-fg text-canvas inline-flex h-7.5 items-center gap-1.5 px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
+					disabled={pending()}
+				>
+					<Icon svg={Plus} />
 					{content.draft.submit.value}
-				</Button>
+				</button>
 			</div>
 		</form>
 	)
 }
 
-const NewTicketDialog = (props: NewTicketDialogProps) => (
-	<Dialog.Root open={props.open} onOpenChange={props.onOpenChange}>
-		<Dialog.Content class='bg-canvas border-line rounded-none border'>
-			<Show when={props.open}>
-				<NewTicketForm onOpenChange={props.onOpenChange} onCreate={props.onCreate} />
-			</Show>
-		</Dialog.Content>
-	</Dialog.Root>
-)
+const NewTicketDialog = (props: NewTicketDialogProps) => {
+	const content = useIntlayer('tickets')
+
+	return (
+		<Show when={props.open}>
+			<div class='bg-scrim fixed inset-0 z-40' onClick={() => props.onOpenChange(false)}>
+				<aside
+					role='dialog'
+					aria-modal='true'
+					aria-label={content.newTicketTitle.value}
+					class='border-line bg-canvas ms-auto flex h-full w-136 max-w-full flex-col border-l shadow-2xl'
+					onClick={event => event.stopPropagation()}
+				>
+					<header class='border-line flex h-14 shrink-0 items-center gap-3 border-b pr-3 pl-4'>
+						<div class='flex min-w-0 flex-1 flex-col'>
+							<h2 class='text-fg text-[15px] font-medium'>{content.newTicketTitle.value}</h2>
+							<span class='text-muted text-[11px]'>{content.newTicketIn({ project: props.projectName }).value}</span>
+						</div>
+						<button
+							type='button'
+							aria-label={content.draft.cancel.value}
+							class='text-muted hover:text-fg flex size-6 items-center justify-center'
+							onClick={() => props.onOpenChange(false)}
+						>
+							<Icon svg={X} class='size-3.5' />
+						</button>
+					</header>
+					<Show when={props.parent}>
+						{parent => (
+							<div class='border-line flex items-center gap-2 border-b px-4 py-2'>
+								<Icon svg={CornerDownRight} class='text-faint size-3.5' />
+								<span class='text-muted text-[11px]'>{content.underParent({ title: parent().title }).value}</span>
+								<button
+									type='button'
+									aria-label={content.removeParent.value}
+									class='text-faint hover:text-fg'
+									onClick={() => props.onClearParent()}
+								>
+									<Icon svg={X} class='size-3' />
+								</button>
+							</div>
+						)}
+					</Show>
+					<NewTicketForm
+						projectName={props.projectName}
+						parent={props.parent}
+						onClearParent={props.onClearParent}
+						onOpenChange={props.onOpenChange}
+						onCreate={props.onCreate}
+					/>
+				</aside>
+			</div>
+		</Show>
+	)
+}
 
 export { NewTicketDialog }

@@ -1,16 +1,21 @@
-import { isTerminal, type Ticket } from '@thom/desktop-core/domain/ticket'
+import type { Decision } from '@thom/desktop-core/domain/decision'
+import type { TicketEvent } from '@thom/desktop-core/domain/event'
+import type { Plan } from '@thom/desktop-core/domain/plan'
+import { isTerminal, type Progress, type Ticket, ticketDescendants } from '@thom/desktop-core/domain/ticket'
 import type { TicketsError } from '@thom/desktop-core/ports/tickets'
-import { ChevronDown, ChevronRight, ChevronUp, Focus, MapPin, PanelRight } from 'lucide-static'
-import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js'
+import { ChevronDown, ChevronRight, ChevronUp, Focus, MapPin, Maximize2, PanelRight } from 'lucide-static'
+import { createMemo, createSignal, For, Match, onSettled, Show, Switch } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
-import { projectPath, ticketPath } from '_/app/route-paths'
+import { decisionPath, docPath, planPath, projectPath, ticketFullPath, ticketPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
 import { Markdown } from '_/components/markdown/markdown'
+import { ProgressMeter } from '_/components/records/progress'
 import { StatusGlyph } from '_/components/records/status'
 import { WayfinderChip } from '_/components/records/wayfinder'
 import { Gone } from '_/components/states/gone'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
+import { Button } from '_/components/ui/button'
 import { IconButton } from '_/components/ui/icon-button'
 import { Keycap } from '_/components/ui/keycap'
 import { Segmented } from '_/components/ui/segmented'
@@ -20,7 +25,7 @@ import { useFocusParam } from './focus-param'
 import { MoreActions, PriorityMenu, StatusMenu, TitleEditor } from './ticket-controls'
 import type { TicketChange, TicketDetail } from './ticket-detail.machine'
 
-type RecordTab = 'overview' | 'activity' | 'children'
+type RecordTab = 'overview' | 'activity' | 'children' | 'docs' | 'plans' | 'decisions'
 
 type TicketDetailPaneProps = {
 	readonly project: string
@@ -28,6 +33,7 @@ type TicketDetailPaneProps = {
 	readonly detail?: TicketDetail
 	readonly ancestors: readonly Ticket[]
 	readonly children: readonly Ticket[]
+	readonly tickets: readonly Ticket[]
 	readonly previous?: Ticket
 	readonly next?: Ticket
 	readonly focused: boolean
@@ -38,15 +44,30 @@ type TicketDetailPaneProps = {
 	readonly onToggleRail: () => void
 	readonly saving: boolean
 	readonly saveError?: TicketsError
+	readonly plans: readonly Plan[]
+	readonly decisions: readonly Decision[]
+	readonly events: readonly TicketEvent[]
+	readonly ticketSlug: string
 	readonly onChange: (change: TicketChange) => void
 }
 
-const dueOf = (date: Date) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
+const dueOf = (date: Date) =>
+	new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
 
 const AncestryStrip = (
 	props: Pick<
 		TicketDetailPaneProps,
-		'project' | 'ancestors' | 'children' | 'previous' | 'next' | 'focused' | 'onNavigate' | 'onToggleFocus' | 'onToggleRail' | 'saving'
+		| 'project'
+		| 'ancestors'
+		| 'children'
+		| 'previous'
+		| 'next'
+		| 'focused'
+		| 'onNavigate'
+		| 'onToggleFocus'
+		| 'onToggleRail'
+		| 'saving'
+		| 'ticketSlug'
 	> & {
 		readonly archived: boolean
 		readonly onEditTitle: () => void
@@ -95,6 +116,14 @@ const AncestryStrip = (
 				disabled={!props.focused && props.children.length === 0}
 				onClick={() => props.onToggleFocus()}
 			/>
+			<a
+				href={ticketFullPath(props.project, props.ticketSlug)}
+				aria-label={content.fullPage.value}
+				title={content.fullPage.value}
+				class='text-muted hover:text-fg hover:bg-dim inline-flex size-7 shrink-0 items-center justify-center'
+			>
+				<Icon svg={Maximize2} class='size-[15px]' />
+			</a>
 			<MoreActions
 				archived={props.archived}
 				pending={props.saving}
@@ -117,6 +146,34 @@ const Properties = (props: {
 	readonly onChange: (change: TicketChange) => void
 }) => {
 	const content = useIntlayer('tickets')
+	const [editingNote, setEditingNote] = createSignal(false)
+	const [noteDraft, setNoteDraft] = createSignal('')
+	const startNote = () => {
+		setNoteDraft(props.ticket.note)
+		setEditingNote(true)
+	}
+	const finishNote = (value: string, save: boolean) => {
+		setEditingNote(false)
+		if (!save) return
+		const note = value.trim()
+		if (note !== props.ticket.note) props.onChange({ kind: 'edit', edit: { note } })
+	}
+	onSettled(() => {
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key !== 'n' || event.metaKey || event.ctrlKey || event.altKey) return
+			const target = event.target
+			if (
+				target instanceof HTMLElement &&
+				(target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+			) {
+				return
+			}
+			event.preventDefault()
+			startNote()
+		}
+		window.addEventListener('keydown', onKey)
+		return () => window.removeEventListener('keydown', onKey)
+	})
 	const unset = () =>
 		[
 			`${content.size.value} ${props.ticket.size ?? '—'}`,
@@ -146,36 +203,117 @@ const Properties = (props: {
 				<For each={props.ticket.tags}>{tag => <TagChip>{tag}</TagChip>}</For>
 				<span class='text-muted font-mono text-[11px] whitespace-pre'>{unset()}</span>
 			</div>
-			<div class='border-line flex items-center gap-2.5 border px-3 py-2.5' aria-label={content.statusNote.value}>
-				<Icon svg={MapPin} class='text-faint size-3.5' />
-				<p class={`flex-1 text-[13px] ${props.ticket.note ? 'text-fg' : 'text-muted'}`}>
-					{props.ticket.note || content.noNote.value}
-				</p>
-				<Keycap>n</Keycap>
-			</div>
+			<Show
+				when={editingNote()}
+				fallback={
+					<button
+						type='button'
+						aria-label={content.statusNote.value}
+						class='border-line flex items-center gap-2.5 border px-3 py-2.5 text-left'
+						onClick={startNote}
+					>
+						<Icon svg={MapPin} class='text-faint size-3.5' />
+						<p class={`flex-1 text-[13px] ${props.ticket.note ? 'text-fg' : 'text-muted'}`}>
+							{props.ticket.note || content.noNote.value}
+						</p>
+						<Keycap>n</Keycap>
+					</button>
+				}
+			>
+				<div class='border-line flex items-center gap-2.5 border px-3 py-1.5'>
+					<Icon svg={MapPin} class='text-faint size-3.5' />
+					<input
+						ref={element => queueMicrotask(() => element.select())}
+						aria-label={content.statusNote.value}
+						maxlength={200}
+						spellcheck={false}
+						value={noteDraft()}
+						class='text-fg flex-1 bg-transparent text-[13px] outline-none'
+						onInput={event => setNoteDraft(event.currentTarget.value)}
+						onKeyDown={event => {
+							if (event.key === 'Enter') {
+								event.preventDefault()
+								finishNote(event.currentTarget.value, true)
+							}
+							if (event.key === 'Escape') {
+								event.preventDefault()
+								finishNote(event.currentTarget.value, false)
+							}
+						}}
+						onBlur={event => finishNote(event.currentTarget.value, true)}
+					/>
+				</div>
+			</Show>
 		</>
 	)
 }
 
-const ChildList = (props: { readonly project: string; readonly children: readonly Ticket[] }) => {
+const SubtreeList = (props: {
+	readonly project: string
+	readonly ticket: Ticket
+	readonly tickets: readonly Ticket[]
+	readonly focused: boolean
+	readonly onToggleFocus: () => void
+}) => {
 	const content = useIntlayer('tickets')
 	const { focus } = useFocusParam()
+	const rows = () => ticketDescendants(props.tickets, props.ticket.id)
+	const subtreeProgress = (): Progress | undefined => {
+		const counted = rows().filter(row => row.ticket.status !== 'cancelled')
+		if (counted.length === 0) return undefined
+		return { done: counted.filter(row => row.ticket.status === 'done').length, total: counted.length }
+	}
+	const childProgress = (ticket: Ticket): Progress | undefined => {
+		const children = props.tickets.filter(child => child.parentId === ticket.id && child.status !== 'cancelled')
+		if (children.length === 0) return undefined
+		return { done: children.filter(child => child.status === 'done').length, total: children.length }
+	}
 
 	return (
-		<ul>
-			<For each={props.children} fallback={<li class='text-muted text-[13px]'>{content.noChildren.value}</li>}>
-				{child => (
-					<li class='border-line border-b'>
-						<a href={ticketPath(props.project, child.slug, focus())} class='hover:bg-dim/50 flex h-[34px] items-center gap-2 px-1'>
-							<StatusGlyph status={child.status} />
-							<span class={`truncate text-[13px] ${isTerminal(child.status) ? 'text-muted' : 'text-fg'}`}>
-								{child.title}
+		<>
+			<div class='flex items-center gap-2 pb-2'>
+				<h3 class='text-fg text-[13px] font-medium'>{content.wholeSubtree.value}</h3>
+				<Show when={subtreeProgress()}>
+					{progress => (
+						<>
+							<ProgressMeter progress={progress()} />
+							<span class='text-muted font-mono text-[11px]'>
+								{content.inSubtree({ count: String(progress().total) }).value}
 							</span>
-						</a>
-					</li>
-				)}
-			</For>
-		</ul>
+						</>
+					)}
+				</Show>
+				<span class='flex-1' />
+				<Button tone='outline' disabled={rows().length === 0} onClick={() => props.onToggleFocus()}>
+					{props.focused ? content.focusedSubtree.value : content.focusSubtree.value}
+				</Button>
+			</div>
+			<ul>
+				<For each={rows()} fallback={<li class='text-muted text-[13px]'>{content.noChildren.value}</li>}>
+					{row => (
+						<li class='border-line border-b'>
+							<a
+								href={ticketPath(props.project, row.ticket.slug, focus())}
+								style={{ 'padding-left': `${row.depth * 15}px` }}
+								class='hover:bg-dim/50 flex h-[34px] items-center gap-2 px-1'
+							>
+								<StatusGlyph status={row.ticket.status} />
+								<span class={`truncate text-[13px] ${isTerminal(row.ticket.status) ? 'text-muted' : 'text-fg'}`}>
+									{row.ticket.title}
+								</span>
+								<Show when={childProgress(row.ticket)}>
+									{progress => (
+										<span class='ms-auto'>
+											<ProgressMeter progress={progress()} />
+										</span>
+									)}
+								</Show>
+							</a>
+						</li>
+					)}
+				</For>
+			</ul>
+		</>
 	)
 }
 
@@ -188,11 +326,18 @@ const TicketBody = (props: {
 	readonly saving: boolean
 	readonly saveError?: TicketsError
 	readonly editingTitle: boolean
+	readonly plans: readonly Plan[]
+	readonly decisions: readonly Decision[]
+	readonly events: readonly TicketEvent[]
+	readonly tickets: readonly Ticket[]
+	readonly focused: boolean
+	readonly onToggleFocus: () => void
 	readonly onEditTitle: (editing: boolean) => void
 	readonly onChange: (change: TicketChange) => void
 }) => {
 	const content = useIntlayer('tickets')
 	const slug = createMemo(() => props.ticket.slug)
+	const docs = () => props.entries.filter(entry => entry.kind === 'doc')
 	const [tab, setTab] = createSignal((): RecordTab => {
 		slug()
 		return 'overview'
@@ -232,6 +377,18 @@ const TicketBody = (props: {
 						{content.children.value}
 						<Show when={props.children.length > 0}> {props.children.length}</Show>
 					</Segmented.Trigger>
+					<Segmented.Trigger value='docs'>
+						{content.docs.value}
+						<Show when={docs().length > 0}> {docs().length}</Show>
+					</Segmented.Trigger>
+					<Segmented.Trigger value='plans'>
+						{content.plans.value}
+						<Show when={props.plans.length > 0}> {props.plans.length}</Show>
+					</Segmented.Trigger>
+					<Segmented.Trigger value='decisions'>
+						{content.decisions.value}
+						<Show when={props.decisions.length > 0}> {props.decisions.length}</Show>
+					</Segmented.Trigger>
 				</Segmented.List>
 			</Segmented.Root>
 			<Switch>
@@ -249,9 +406,92 @@ const TicketBody = (props: {
 				</Match>
 				<Match when={tab() === 'activity'}>
 					<ActivityFeed entries={props.entries} now={props.now} />
+					<section class='pt-6' aria-labelledby='ticket-history'>
+						<div class='flex items-baseline gap-2 pb-2'>
+							<h3 id='ticket-history' class='text-fg text-[13px] font-medium'>
+								{content.history.value}
+							</h3>
+							<span class='text-muted font-mono text-[11px]'>{String(props.events.length)}</span>
+						</div>
+						<ul>
+							<For each={props.events} fallback={<li class='text-muted text-[13px]'>{content.noHistory.value}</li>}>
+								{event => (
+									<li class='border-line flex items-center gap-3 border-b py-2 text-[12px]'>
+										<time class='text-faint w-12 shrink-0 font-mono text-[11px]' datetime={event.at.toISOString()}>
+											{new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }).format(event.at)}
+										</time>
+										<span class='text-fg w-20 shrink-0 font-mono text-[11px]'>{event.kind}</span>
+										<Show when={event.from || event.to}>
+											<span class='text-muted font-mono text-[11px]'>
+												{event.from || '—'} → {event.to || '—'}
+											</span>
+										</Show>
+										<span class='text-faint ms-auto font-mono text-[11px]'>{event.source}</span>
+									</li>
+								)}
+							</For>
+						</ul>
+					</section>
 				</Match>
 				<Match when={tab() === 'children'}>
-					<ChildList project={props.project} children={props.children} />
+					<SubtreeList
+						project={props.project}
+						ticket={props.ticket}
+						tickets={props.tickets}
+						focused={props.focused}
+						onToggleFocus={props.onToggleFocus}
+					/>
+				</Match>
+				<Match when={tab() === 'docs'}>
+					<ul>
+						<For each={docs()} fallback={<li class='text-muted text-[13px]'>{content.noDocs.value}</li>}>
+							{doc => (
+								<li class='border-line border-b'>
+									<a
+										href={docPath(props.project, doc.slug)}
+										class='hover:bg-dim/50 flex h-[34px] items-center gap-2 px-1'
+									>
+										<span class='text-fg truncate text-[13px]'>{doc.title}</span>
+										<span class='text-faint ms-auto font-mono text-[11px]'>{doc.slug}</span>
+									</a>
+								</li>
+							)}
+						</For>
+					</ul>
+				</Match>
+				<Match when={tab() === 'plans'}>
+					<ul>
+						<For each={props.plans} fallback={<li class='text-muted text-[13px]'>{content.noPlans.value}</li>}>
+							{plan => (
+								<li class='border-line border-b'>
+									<a
+										href={planPath(props.project, plan.slug)}
+										class='hover:bg-dim/50 flex h-[34px] items-center gap-2 px-1'
+									>
+										<span class='text-fg truncate text-[13px]'>{plan.title}</span>
+										<span class='text-muted ms-auto font-mono text-[11px]'>{plan.status}</span>
+									</a>
+								</li>
+							)}
+						</For>
+					</ul>
+				</Match>
+				<Match when={tab() === 'decisions'}>
+					<ul>
+						<For each={props.decisions} fallback={<li class='text-muted text-[13px]'>{content.noDecisions.value}</li>}>
+							{decision => (
+								<li class='border-line border-b'>
+									<a
+										href={decisionPath(props.project, decision.number)}
+										class='hover:bg-dim/50 flex h-[34px] items-center gap-2 px-1'
+									>
+										<span class='text-muted shrink-0 font-mono text-[11px]'>{decision.reference}</span>
+										<span class='text-fg truncate text-[13px]'>{decision.title}</span>
+									</a>
+								</li>
+							)}
+						</For>
+					</ul>
 				</Match>
 			</Switch>
 		</div>
@@ -296,6 +536,7 @@ const TicketDetailPane = (props: TicketDetailPaneProps) => {
 								onToggleFocus={props.onToggleFocus}
 								onToggleRail={props.onToggleRail}
 								saving={props.saving}
+								ticketSlug={detail().ticket.slug}
 								archived={detail().ticket.archived}
 								onEditTitle={() => setEditingTitle(true)}
 								onArchive={archived => props.onChange({ kind: 'edit', edit: { archived } })}
@@ -309,6 +550,12 @@ const TicketDetailPane = (props: TicketDetailPaneProps) => {
 									now={props.now}
 									saving={props.saving}
 									saveError={props.saveError}
+									plans={props.plans}
+									decisions={props.decisions}
+									events={props.events}
+									tickets={props.tickets}
+									focused={props.focused}
+									onToggleFocus={props.onToggleFocus}
 									editingTitle={editingTitle()}
 									onEditTitle={setEditingTitle}
 									onChange={props.onChange}

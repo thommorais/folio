@@ -22,6 +22,7 @@ import {
 	RotateCcwClock,
 	Scale,
 	Search,
+	Settings,
 	ShieldCheck,
 	Sun,
 	SunMoon,
@@ -29,7 +30,7 @@ import {
 } from 'lucide-static'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
-import { type ProjectSection, projectPath, workspacePath } from '_/app/route-paths'
+import { type ProjectSection, projectPath, settingsPath, workspacePath } from '_/app/route-paths'
 import type { Theme } from '_/app/theme'
 import { Icon } from '_/components/icon'
 import { Avatar } from '_/components/ui/avatar'
@@ -62,6 +63,7 @@ type SidebarProps = {
 	readonly theme: Theme
 	readonly onCycleTheme: () => void
 	readonly onToggle: () => void
+	readonly onSearch: () => void
 	readonly titlebarInset: boolean
 	readonly onCreateProject: (name: string) => Promise<ProjectsError | undefined>
 }
@@ -153,6 +155,13 @@ const ProjectBranch = (props: ProjectBranchProps) => {
 					<Icon svg={props.open ? ChevronDown : ChevronRight} class='text-muted size-[13px]' />
 					<span class={`truncate ${props.open ? 'font-medium' : ''}`}>{props.project.name}</span>
 				</button>
+				<a
+					href={settingsPath(props.project.slug)}
+					aria-label={`${content.projectSettings.value}: ${props.project.name}`}
+					class='text-muted hover:text-fg hover:bg-dim flex size-6 shrink-0 items-center justify-center'
+				>
+					<Icon svg={Settings} class='size-3.5' />
+				</a>
 			</div>
 			<Show when={props.open}>
 				<ul class='flex flex-col gap-px pl-5'>
@@ -199,9 +208,19 @@ const Sidebar = (props: SidebarProps) => {
 		>
 			<div data-tauri-drag-region class='flex h-9 shrink-0 items-center gap-0.5 pr-1 pl-1.5'>
 				<div data-tauri-drag-region class={`h-full flex-1 ${props.titlebarInset ? 'min-w-[68px]' : ''}`} />
-				<IconButton icon={PanelLeft} label={content.toggleSidebar.value} class='size-6.5' onClick={() => props.onToggle()} />
+				<IconButton
+					icon={PanelLeft}
+					label={content.toggleSidebar.value}
+					class='size-6.5'
+					onClick={() => props.onToggle()}
+				/>
 				<IconButton icon={ArrowLeft} label={content.back.value} class='size-6.5' onClick={() => history.back()} />
-				<IconButton icon={ArrowRight} label={content.forward.value} class='size-6.5' onClick={() => history.forward()} />
+				<IconButton
+					icon={ArrowRight}
+					label={content.forward.value}
+					class='size-6.5'
+					onClick={() => history.forward()}
+				/>
 			</div>
 			<button
 				type='button'
@@ -216,6 +235,7 @@ const Sidebar = (props: SidebarProps) => {
 				type='button'
 				class='border-line text-muted hover:text-fg flex items-center justify-between gap-2 border px-2 py-[7px] text-[13px]/4'
 				aria-keyshortcuts='Meta+K'
+				onClick={() => props.onSearch()}
 			>
 				<span class='flex items-center gap-2'>
 					<Icon svg={Search} class='size-3.5' />

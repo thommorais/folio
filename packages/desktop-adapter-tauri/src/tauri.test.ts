@@ -56,6 +56,8 @@ const entryDto = (id: string, createdAt: string, ticket: string | null): EntryDt
 	body: `# ${id}\nmore`,
 	branch: 'feat/search',
 	pr: '',
+	external_ref: '',
+	outcome: null,
 	created_by: '',
 	tags: [],
 	created_at: createdAt,
@@ -108,6 +110,36 @@ describe('createTauriProjects', () => {
 
 		expect(result).toEqual({ success: false, error: ProjectsError.Invalid })
 	})
+
+	it('renames, describes and archives a project', async () => {
+		const invoke = fakeInvoke({
+			rename_project: { ...project, name: 'Acme Web' },
+			describe_project: { ...project, description: 'The web client.' },
+			archive_project: { ...project, archived: true },
+		})
+		const projects = createTauriProjects(invoke)
+
+		expect(await projects.rename('folio', 'Acme Web')).toMatchObject({ success: true, data: { name: 'Acme Web' } })
+		expect(invoke).toHaveBeenCalledWith('rename_project', { project: 'folio', name: 'Acme Web' })
+
+		expect(await projects.describe('folio', 'The web client.')).toMatchObject({
+			success: true,
+			data: { description: 'The web client.' },
+		})
+		expect(invoke).toHaveBeenCalledWith('describe_project', { project: 'folio', description: 'The web client.' })
+
+		expect(await projects.setArchived('folio', true)).toMatchObject({ success: true, data: { archived: true } })
+		expect(invoke).toHaveBeenCalledWith('archive_project', { project: 'folio', archived: true })
+	})
+
+	it('reports a missing project on rename', async () => {
+		const result = await createTauriProjects(fakeInvoke({ rename_project: new Error('not found: project') })).rename(
+			'gone',
+			'Name',
+		)
+
+		expect(result).toEqual({ success: false, error: ProjectsError.NotFound })
+	})
 })
 
 describe('createTauriTickets writes', () => {
@@ -148,6 +180,22 @@ describe('createTauriTickets writes', () => {
 
 		expect(invoke).toHaveBeenCalledWith('set_ticket_status', { project: 'folio', ticket: 'how-dense', status: 'done' })
 		expect(result.success && result.data.status).toBe('done')
+	})
+
+	it('sends a resolved answer and maps the closed ticket', async () => {
+		const invoke = vi.fn(async () =>
+			ticketDto({ status: 'done', resolution: 'No layout library' }),
+		) as unknown as Invoke
+
+		const result = await createTauriTickets(invoke).resolve('folio', 'how-dense', 'No layout library', 'Detail')
+
+		expect(invoke).toHaveBeenCalledWith('resolve_ticket', {
+			project: 'folio',
+			ticket: 'how-dense',
+			answer: 'No layout library',
+			detail: 'Detail',
+		})
+		expect(result.success && [result.data.status, result.data.resolution]).toEqual(['done', 'No layout library'])
 	})
 
 	it('reports a refused status change as a conflict', async () => {
@@ -224,13 +272,15 @@ describe('createTauriEntries', () => {
 					kind: 'log',
 					headline: 'newer',
 					projectName: 'folio',
+					projectSlug: 'folio',
 					ticketTitle: 'How dense does the graph get',
+					ticketSlug: 'how-dense',
 					branch: 'feat/search',
 					at: new Date('2026-12-03T10:00:00Z'),
 				},
 			],
 		})
-		expect(invoke).not.toHaveBeenCalledWith('list_entries', { project: 'old', ticket: null })
+		expect(invoke).not.toHaveBeenCalledWith('list_entries', { project: 'old', ticket: null, plan: null, kind: null })
 	})
 
 	it('fails when one project cannot load', async () => {

@@ -4,6 +4,8 @@ const ENTRY_KINDS = ['journal', 'doc', 'log', 'handoff', 'resolution'] as const
 
 type EntryKind = (typeof ENTRY_KINDS)[number]
 
+type HandoffOutcome = 'succeeded' | 'failed'
+
 type Entry = {
 	readonly id: string
 	readonly projectId: string
@@ -15,6 +17,8 @@ type Entry = {
 	readonly body: string
 	readonly branch: string
 	readonly pr: string
+	readonly externalRef?: string
+	readonly outcome?: HandoffOutcome
 	readonly createdBy: string
 	readonly tags: readonly string[]
 	readonly createdAt: Date
@@ -43,4 +47,4 @@ const groupEntriesByDay = (entries: readonly Entry[]): readonly EntryDay[] =>
 	}, [])
 
 export { ENTRY_KINDS, entryHeadline, groupEntriesByDay }
-export type { Entry, EntryDay, EntryKind }
+export type { Entry, EntryDay, EntryKind, HandoffOutcome }

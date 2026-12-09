@@ -139,6 +139,18 @@ impl Folio {
         Ok(decisions)
     }
 
+    pub fn decision_versions(
+        &self,
+        project_ref: &str,
+        number: u32,
+    ) -> DomainResult<Vec<Decision>> {
+        let project = self.project(project_ref)?;
+        let decision = self.decision(&project, number)?;
+        let mut versions = self.decisions.versions(&project.id, decision.number)?;
+        versions.sort_by_key(|version| version.version);
+        Ok(versions)
+    }
+
     pub fn get_decision(&self, project_ref: &str, number: u32) -> DomainResult<Decision> {
         let project = self.project(project_ref)?;
         self.decision(&project, number)

@@ -1,0 +1,257 @@
+import { formatAge } from '@thom/desktop-core/domain/age'
+import type { CheckResult, CheckRun } from '@thom/desktop-core/domain/check'
+import { ShieldCheck } from 'lucide-static'
+import { createSignal, For, onSettled, Show } from 'solid-js'
+import { useIntlayer } from 'solid-intlayer'
+import { fromPromise } from 'xstate'
+import { useActor } from '_/app/actor/use-actor'
+import { useContainer } from '_/app/container'
+import { Icon } from '_/components/icon'
+import { LoadError } from '_/components/states/load-error'
+import { RowSkeleton } from '_/components/states/row-skeleton'
+import { PageHeader } from '_/features/project/page-header'
+import { checksMachine } from './checks.machine'
+
+const TONE: Record<CheckRun['status'], string> = {
+	running: 'text-amber',
+	passed: 'text-muted',
+	failed: 'text-red',
+	lost: 'text-faint',
+}
+
+const RESULT_TONE: Record<CheckResult['status'], string> = {
+	pass: 'text-muted',
+	fail: 'text-red',
+	running: 'text-amber',
+	pending: 'text-muted',
+	unfinished: 'text-amber',
+	skipped: 'text-faint',
+	not_configured: 'text-faint',
+}
+
+const RunRow = (props: { readonly run: CheckRun; readonly selected: boolean; readonly onSelect: () => void }) => {
+	const content = useIntlayer('checks')
+	const now = () => new Date()
+
+	return (
+		<li class={`border-line border-b ${props.selected ? 'bg-dim' : ''}`}>
+			<button
+				type='button'
+				class='flex w-full items-start gap-2 px-3 py-2.5 text-left'
+				onClick={() => props.onSelect()}
+			>
+				<Icon svg={ShieldCheck} class={`mt-0.5 size-4 shrink-0 ${TONE[props.run.status]}`} />
+				<span class='flex min-w-0 flex-1 flex-col'>
+					<span class='text-fg truncate text-[13px]'>{props.run.goal || props.run.id}</span>
+					<span class='text-muted font-mono text-[11px]'>
+						{props.run.repo} · {formatAge(props.run.startedAt, now())}
+					</span>
+				</span>
+				<span class={`shrink-0 font-mono text-[11px] ${TONE[props.run.status]}`}>
+					{content.statuses[props.run.status].value}
+				</span>
+			</button>
+		</li>
+	)
+}
+
+const ChecksPage = () => {
+	const content = useIntlayer('checks')
+	const container = useContainer()
+	const [snapshot, send] = useActor(
+		checksMachine.provide({
+			actors: {
+				load: fromPromise(() =>
+					container.checks === undefined
+						? Promise.resolve({ success: true as const, data: [] })
+						: container.checks.list(),
+				),
+			},
+		}),
+	)
+	const [extra, setExtra] = createSignal<readonly CheckRun[]>([])
+	const [selectedId, setSelectedId] = createSignal<string>()
+	const [pending, setPending] = createSignal(false)
+	const [runError, setRunError] = createSignal(false)
+	const [available, setAvailable] = createSignal(false)
+	const now = () => new Date()
+
+	onSettled(() => {
+		void (async () => {
+			if (container.checks === undefined) return
+			const result = await container.checks.available()
+			setAvailable(result.success && result.data)
+		})()
+	})
+
+	const runs = () => [...extra(), ...(snapshot().context.runs ?? [])]
+	const selected = () => runs().find(run => run.id === selectedId()) ?? runs()[0]
+	const runChecks = async () => {
+		if (container.checks === undefined) return
+		setPending(true)
+		setRunError(false)
+		const result = await container.checks.run()
+		setPending(false)
+		if (!result.success) {
+			setRunError(true)
+			return
+		}
+		setExtra([result.data, ...extra()])
+		setSelectedId(result.data.id)
+	}
+
+	return (
+		<div class='flex h-full flex-col'>
+			<PageHeader
+				title={content.title.value}
+				hint={content.hint.value}
+				actions={
+					<Show when={container.checks}>
+						<button
+							type='button'
+							class='bg-fg text-canvas inline-flex h-7.5 items-center gap-1.5 px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
+							disabled={pending() || !available()}
+							title={available() ? undefined : content.emptyTitle.value}
+							onClick={() => void runChecks()}
+						>
+							<Icon svg={ShieldCheck} />
+							{pending() ? content.running.value : content.run.value}
+						</button>
+					</Show>
+				}
+			/>
+			<Show when={container.checks === undefined}>
+				<div class='flex flex-col items-start gap-2 px-8 pt-10'>
+					<Icon svg={ShieldCheck} class='text-muted size-5' />
+					<h2 class='text-fg text-[15px] font-medium'>{content.emptyTitle.value}</h2>
+					<p class='text-muted max-w-96 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
+				</div>
+			</Show>
+			<Show when={container.checks !== undefined}>
+				<Show when={snapshot().matches('failed')}>
+					<LoadError class='m-5' message={content.loadFailed.value} onRetry={() => send({ type: 'RETRY' })} />
+				</Show>
+				<Show when={!snapshot().matches('loading')} fallback={<RowSkeleton class='p-5' rows={4} />}>
+					<Show when={runError()}>
+						<p role='alert' class='text-red px-4 pt-3 text-xs'>
+							{content.runFailed.value}
+						</p>
+					</Show>
+					<div class='flex min-h-0 flex-1'>
+						<section class='border-line flex w-90 shrink-0 flex-col overflow-y-auto border-r'>
+							<Show
+								when={runs().length > 0}
+								fallback={<p class='text-muted px-4 py-4 text-[13px]'>{content.noRuns.value}</p>}
+							>
+								<ul>
+									<For each={runs()}>
+										{run => (
+											<RunRow run={run} selected={selected()?.id === run.id} onSelect={() => setSelectedId(run.id)} />
+										)}
+									</For>
+								</ul>
+							</Show>
+						</section>
+						<section class='min-w-0 flex-1 overflow-y-auto px-8 py-6'>
+							<Show
+								when={selected()}
+								fallback={
+									<Show
+										when={available()}
+										fallback={
+											<div class='flex flex-col items-start gap-2'>
+												<h2 class='text-fg text-[15px] font-medium'>{content.emptyTitle.value}</h2>
+												<p class='text-muted max-w-96 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
+											</div>
+										}
+									>
+										<p class='text-muted text-[13px]'>{content.selectHint.value}</p>
+									</Show>
+								}
+							>
+								{run => (
+									<div class='flex flex-col gap-5'>
+										<div class='flex flex-col gap-1'>
+											<div class='flex flex-wrap items-center gap-2'>
+												<span class={`font-mono text-[12px] ${TONE[run().status]}`}>
+													{content.statuses[run().status].value}
+												</span>
+												<h2 class='text-fg text-[20px]/7 font-medium'>{run().goal || run().id}</h2>
+											</div>
+											<span class='text-muted font-mono text-[11px]'>
+												{run().repo} · {content.started({ age: formatAge(run().startedAt, now()) }).value}
+											</span>
+										</div>
+										<section aria-labelledby='checks-measured'>
+											<h3 id='checks-measured' class='text-fg pb-1 text-[13px] font-medium'>
+												{content.checks.value}
+											</h3>
+											<Show
+												when={(run().checks ?? []).length > 0}
+												fallback={<p class='text-muted text-xs'>{content.noRuns.value}</p>}
+											>
+												<ul class='border-line border-t border-b'>
+													<For each={run().checks ?? []}>
+														{check => (
+															<li class='border-line flex flex-col gap-1 border-b py-2'>
+																<div class='flex items-center gap-2'>
+																	<span class={`w-24 shrink-0 font-mono text-[11px] ${RESULT_TONE[check.status]}`}>
+																		{check.status}
+																	</span>
+																	<span class='text-fg min-w-0 flex-1 truncate text-[13px]'>{check.name}</span>
+																	<span class='text-muted font-mono text-[11px]'>{check.source}</span>
+																	<Show when={check.durationMs !== undefined}>
+																		<span class='text-faint font-mono text-[11px]'>{String(check.durationMs)}ms</span>
+																	</Show>
+																</div>
+																<Show when={check.command}>
+																	{command => <code class='text-muted font-mono text-[11px]'>{command()}</code>}
+																</Show>
+																<Show when={check.status === 'fail' && check.output}>
+																	{output => (
+																		<pre class='bg-dim/50 max-h-48 overflow-auto p-2 font-mono text-[11px]/5 whitespace-pre-wrap select-text'>
+																			{output()}
+																		</pre>
+																	)}
+																</Show>
+															</li>
+														)}
+													</For>
+												</ul>
+											</Show>
+											<Show when={(run().notConfigured ?? []).length > 0}>
+												<p class='text-faint pt-2 font-mono text-[11px]'>
+													{content.notConfigured({ names: (run().notConfigured ?? []).join(', ') }).value}
+												</p>
+											</Show>
+											<Show when={(run().skipped ?? []).length > 0}>
+												<p class='text-faint font-mono text-[11px]'>
+													{content.skipped({ names: (run().skipped ?? []).join(', ') }).value}
+												</p>
+											</Show>
+										</section>
+										<section aria-labelledby='checks-judgments'>
+											<h3 id='checks-judgments' class='text-fg pb-1 text-[13px] font-medium'>
+												{content.judgments.value}
+											</h3>
+											<Show
+												when={(run().judgments ?? []).length > 0}
+												fallback={<p class='text-muted text-xs'>{content.noJudgments.value}</p>}
+											>
+												<ul class='flex list-disc flex-col gap-1 pl-5 text-[13px]'>
+													<For each={run().judgments ?? []}>{judgment => <li>{judgment}</li>}</For>
+												</ul>
+											</Show>
+										</section>
+									</div>
+								)}
+							</Show>
+						</section>
+					</div>
+				</Show>
+			</Show>
+		</div>
+	)
+}
+
+export { ChecksPage }

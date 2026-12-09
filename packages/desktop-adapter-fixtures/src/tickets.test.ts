@@ -62,7 +62,12 @@ describe('createFixtureTickets', () => {
 	it('creates an open ticket with a free slug', async () => {
 		const tickets = createFixtureTickets()
 
-		const created = await tickets.create('folio', { title: ' Plan the graph view ', body: 'Why', priority: 'low', size: 2 })
+		const created = await tickets.create('folio', {
+			title: ' Plan the graph view ',
+			body: 'Why',
+			priority: 'low',
+			size: 2,
+		})
 		const listed = await tickets.list('folio', { includeArchived: false })
 
 		expect(created.success && [created.data.slug, created.data.title, created.data.status, created.data.size]).toEqual([
@@ -81,4 +86,3 @@ describe('createFixtureTickets', () => {
 		})
 	})
 })
-

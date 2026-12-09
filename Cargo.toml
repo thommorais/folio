@@ -9,6 +9,7 @@ members = [
   "packages/folio-adapter-git",
   "packages/folio-adapter-markdown",
   "packages/folio-adapter-pocketbase",
+  "packages/folio-search",
 ]
 
 [workspace.package]

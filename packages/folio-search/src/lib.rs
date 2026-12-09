@@ -1,0 +1,668 @@
+use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::path::Path;
+use std::time::{Duration, SystemTime};
+
+use folio_application::Folio;
+use folio_domain::{DomainResult, SearchHit, SearchKind};
+
+const KIND_ORDER: [SearchKind; 11] = [
+    SearchKind::Ticket,
+    SearchKind::Decision,
+    SearchKind::Interview,
+    SearchKind::Feedback,
+    SearchKind::Plan,
+    SearchKind::Doc,
+    SearchKind::Journal,
+    SearchKind::Handoff,
+    SearchKind::Log,
+    SearchKind::Resolution,
+    SearchKind::Knowledge,
+];
+
+struct Document {
+    kind: SearchKind,
+    id: String,
+    project_slug: Option<String>,
+    slug: Option<String>,
+    title: String,
+    text: String,
+    title_tokens: Vec<String>,
+    body_tokens: Vec<String>,
+}
+
+const CHECK_INTERVAL: Duration = Duration::from_secs(1);
+
+pub struct SearchIndex {
+    documents: Vec<Document>,
+    inverted: HashMap<String, Vec<(usize, u8)>>,
+    built_at: SystemTime,
+    checked_at: SystemTime,
+}
+
+fn tokenize(text: &str) -> Vec<String> {
+    text.split(|character: char| !character.is_alphanumeric())
+        .filter(|token| !token.is_empty())
+        .map(str::to_lowercase)
+        .collect()
+}
+
+fn kind_order(kind: SearchKind) -> usize {
+    KIND_ORDER
+        .iter()
+        .position(|item| *item == kind)
+        .unwrap_or(99)
+}
+
+fn newest_mtime(root: &Path) -> SystemTime {
+    fn walk(directory: &Path, newest: &mut SystemTime) {
+        let Ok(entries) = fs::read_dir(directory) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if matches!(
+                name.as_ref(),
+                ".git" | ".folio" | "target" | "node_modules" | ".DS_Store"
+            ) {
+                continue;
+            }
+            let Ok(metadata) = entry.metadata() else {
+                continue;
+            };
+            if metadata.is_dir() {
+                walk(&entry.path(), newest);
+            } else if let Ok(modified) = metadata.modified()
+                && modified > *newest
+            {
+                *newest = modified;
+            }
+        }
+    }
+
+    let mut newest = SystemTime::UNIX_EPOCH;
+    let project_root = root.join("projects");
+    if project_root.exists() {
+        walk(&project_root, &mut newest);
+    }
+    let knowledge_root = root.join("knowledge");
+    if knowledge_root.exists() {
+        walk(&knowledge_root, &mut newest);
+    }
+    if let Ok(metadata) = fs::metadata(root.join("folio.toml"))
+        && let Ok(modified) = metadata.modified()
+        && modified > newest
+    {
+        newest = modified;
+    }
+    newest
+}
+
+impl SearchIndex {
+    pub fn build(folio: &Folio, root: &Path) -> DomainResult<Self> {
+        let built_at = newest_mtime(root);
+        let mut documents = Vec::new();
+
+        for project in folio.list_projects()? {
+            let project_slug = Some(project.slug.to_string());
+            for ticket in folio.list_tickets(project.slug.as_str(), &Default::default())? {
+                documents.push(Document {
+                    kind: SearchKind::Ticket,
+                    id: ticket.id.to_string(),
+                    project_slug: project_slug.clone(),
+                    slug: Some(ticket.slug.to_string()),
+                    title: ticket.title.clone(),
+                    text: format!("{} {} {}", ticket.title, ticket.body, ticket.note),
+                    title_tokens: tokenize(&ticket.title),
+                    body_tokens: tokenize(&format!("{} {}", ticket.body, ticket.note)),
+                });
+            }
+            for plan in folio.list_plans(project.slug.as_str())? {
+                documents.push(Document {
+                    kind: SearchKind::Plan,
+                    id: plan.id.to_string(),
+                    project_slug: project_slug.clone(),
+                    slug: Some(plan.slug.to_string()),
+                    title: plan.title.clone(),
+                    text: format!("{} {}", plan.title, plan.goal),
+                    title_tokens: tokenize(&plan.title),
+                    body_tokens: tokenize(&plan.goal),
+                });
+            }
+            for decision in folio.list_decisions(project.slug.as_str(), &Default::default())? {
+                let content = &decision.content;
+                let mut text = format!(
+                    "{} {} {} {} {}",
+                    content.title, content.context, content.chosen, content.outcome, content.why
+                );
+                for option in &content.options {
+                    text.push(' ');
+                    text.push_str(&option.text);
+                }
+                documents.push(Document {
+                    kind: SearchKind::Decision,
+                    id: decision.id.to_string(),
+                    project_slug: project_slug.clone(),
+                    slug: Some(decision.slug.to_string()),
+                    title: content.title.clone(),
+                    text,
+                    title_tokens: tokenize(&content.title),
+                    body_tokens: tokenize(&format!(
+                        "{} {} {} {}",
+                        content.context, content.chosen, content.outcome, content.why
+                    )),
+                });
+            }
+            for interview in folio.list_interviews(project.slug.as_str(), &Default::default())? {
+                let mut text = interview.topic.clone();
+                for question in &interview.questions {
+                    text.push(' ');
+                    text.push_str(&question.title);
+                    text.push(' ');
+                    text.push_str(&question.body);
+                }
+                documents.push(Document {
+                    kind: SearchKind::Interview,
+                    id: interview.id.to_string(),
+                    project_slug: project_slug.clone(),
+                    slug: Some(interview.slug.to_string()),
+                    title: interview.topic.clone(),
+                    text,
+                    title_tokens: tokenize(&interview.topic),
+                    body_tokens: interview
+                        .questions
+                        .iter()
+                        .flat_map(|question| {
+                            tokenize(&format!("{} {}", question.title, question.body))
+                        })
+                        .collect(),
+                });
+            }
+            for item in folio.list_feedback(project.slug.as_str(), &Default::default())? {
+                let title = if item.content.trim().is_empty() {
+                    item.page.clone()
+                } else {
+                    item.content
+                        .lines()
+                        .next()
+                        .unwrap_or_default()
+                        .trim()
+                        .to_string()
+                };
+                documents.push(Document {
+                    kind: SearchKind::Feedback,
+                    id: item.id.to_string(),
+                    project_slug: project_slug.clone(),
+                    slug: None,
+                    title: title.clone(),
+                    text: format!("{} {} {}", item.page, item.author, item.content),
+                    title_tokens: tokenize(&title),
+                    body_tokens: tokenize(&format!(
+                        "{} {} {}",
+                        item.page, item.author, item.content
+                    )),
+                });
+            }
+            for entry in folio.list_entries(project.slug.as_str(), &Default::default())? {
+                let kind = SearchKind::from_entry(entry.kind);
+                let title = if entry.title.is_empty() {
+                    entry
+                        .body
+                        .lines()
+                        .next()
+                        .unwrap_or_default()
+                        .trim()
+                        .to_string()
+                } else {
+                    entry.title.clone()
+                };
+                documents.push(Document {
+                    kind,
+                    id: entry.id.to_string(),
+                    project_slug: project_slug.clone(),
+                    slug: entry.slug.as_ref().map(ToString::to_string),
+                    title: title.clone(),
+                    text: format!("{} {}", entry.title, entry.body),
+                    title_tokens: tokenize(&title),
+                    body_tokens: tokenize(&format!("{} {}", entry.title, entry.body)),
+                });
+            }
+        }
+
+        for note in folio.list_knowledge()? {
+            documents.push(Document {
+                kind: SearchKind::Knowledge,
+                id: note.id.to_string(),
+                project_slug: None,
+                slug: Some(note.slug.to_string()),
+                title: note.title.clone(),
+                text: format!("{} {}", note.title, note.body),
+                title_tokens: tokenize(&note.title),
+                body_tokens: tokenize(&note.body),
+            });
+        }
+
+        let mut inverted: HashMap<String, Vec<(usize, u8)>> = HashMap::new();
+        for (index, document) in documents.iter().enumerate() {
+            let mut seen = HashSet::new();
+            for token in &document.title_tokens {
+                if seen.insert((token.clone(), 2)) {
+                    inverted.entry(token.clone()).or_default().push((index, 2));
+                }
+            }
+            for token in &document.body_tokens {
+                if seen.insert((token.clone(), 1)) {
+                    inverted.entry(token.clone()).or_default().push((index, 1));
+                }
+            }
+        }
+
+        Ok(Self {
+            documents,
+            inverted,
+            built_at,
+            checked_at: SystemTime::now(),
+        })
+    }
+
+    pub fn is_stale(&self, root: &Path) -> bool {
+        newest_mtime(root) > self.built_at
+    }
+
+    pub fn needs_rebuild(&mut self, root: &Path) -> bool {
+        self.needs_rebuild_with(root, CHECK_INTERVAL)
+    }
+
+    pub fn needs_rebuild_with(&mut self, root: &Path, interval: Duration) -> bool {
+        let now = SystemTime::now();
+        if let Ok(elapsed) = now.duration_since(self.checked_at)
+            && elapsed < interval
+        {
+            return false;
+        }
+        self.checked_at = now;
+        self.is_stale(root)
+    }
+
+    fn matches(&self, token: &str) -> Vec<(usize, u8)> {
+        let prefix = token.len() >= 2;
+        let mut hits = Vec::new();
+        for (indexed, postings) in &self.inverted {
+            if indexed == token {
+                hits.extend(postings.iter().map(|(document, field)| (*document, *field)));
+            } else if prefix && indexed.starts_with(token) {
+                hits.extend(postings.iter().map(|(document, _)| (*document, 1)));
+            }
+        }
+        hits
+    }
+
+    pub fn query(
+        &self,
+        text: &str,
+        project: Option<&str>,
+        kind: Option<&str>,
+        limit: usize,
+    ) -> DomainResult<Vec<SearchHit>> {
+        let tokens = tokenize(text);
+        if tokens.is_empty() {
+            return Ok(Vec::new());
+        }
+        let filter = kind.map(SearchKind::parse).transpose()?;
+
+        let mut candidates: Option<HashSet<usize>> = None;
+        for token in &tokens {
+            let found: HashSet<usize> = self
+                .matches(token)
+                .into_iter()
+                .map(|(index, _)| index)
+                .collect();
+            candidates = Some(match candidates {
+                Some(current) => current.intersection(&found).copied().collect(),
+                None => found,
+            });
+        }
+
+        let mut scored: Vec<(usize, u32)> = candidates
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|index| {
+                let document = &self.documents[*index];
+                project.is_none_or(|slug| document.project_slug.as_deref() == Some(slug))
+                    && filter.is_none_or(|wanted| document.kind == wanted)
+            })
+            .map(|index| {
+                let document = &self.documents[index];
+                let mut score = 0u32;
+                for token in &tokens {
+                    if document.title_tokens.iter().any(|item| item == token) {
+                        score += 20;
+                    } else if document
+                        .title_tokens
+                        .iter()
+                        .any(|item| item.starts_with(token))
+                    {
+                        score += 12;
+                    }
+                    if document.body_tokens.iter().any(|item| item == token) {
+                        score += 4;
+                    } else if document
+                        .body_tokens
+                        .iter()
+                        .any(|item| item.starts_with(token))
+                    {
+                        score += 2;
+                    }
+                }
+                (index, score)
+            })
+            .collect();
+
+        scored.sort_by(|(left, left_score), (right, right_score)| {
+            right_score.cmp(left_score).then_with(|| {
+                let left = &self.documents[*left];
+                let right = &self.documents[*right];
+                kind_order(left.kind)
+                    .cmp(&kind_order(right.kind))
+                    .then_with(|| left.title.to_lowercase().cmp(&right.title.to_lowercase()))
+            })
+        });
+
+        Ok(scored
+            .into_iter()
+            .take(limit)
+            .map(|(index, _)| {
+                let document = &self.documents[index];
+                SearchHit {
+                    kind: document.kind,
+                    id: folio_domain::Id::new(document.id.clone()),
+                    project_slug: document.project_slug.clone(),
+                    slug: document.slug.clone(),
+                    title: document.title.clone(),
+                    snippet: snippet(&document.text, &tokens),
+                }
+            })
+            .collect())
+    }
+}
+
+fn snippet(text: &str, tokens: &[String]) -> String {
+    let lower = text.to_lowercase();
+    let position = tokens.iter().filter_map(|token| lower.find(token)).min();
+    let Some(position) = position else {
+        return text.chars().take(160).collect();
+    };
+    let before = lower[..position].chars().count().saturating_sub(60);
+    text.chars()
+        .skip(before)
+        .take(160)
+        .collect::<String>()
+        .trim()
+        .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{SearchIndex, newest_mtime};
+    use folio_domain::SearchKind;
+
+    fn index() -> SearchIndex {
+        let seed = [
+            (
+                "ticket",
+                "t1",
+                "How dense does the graph get",
+                "A hand-rolled layout works up to forty children.",
+            ),
+            (
+                "ticket",
+                "t2",
+                "Search ranking ignores recency",
+                "Titles lose to older bodies.",
+            ),
+            (
+                "doc",
+                "d1",
+                "Architecture",
+                "The domain has no dependencies; ports declare contracts.",
+            ),
+        ];
+        let mut inverted = std::collections::HashMap::new();
+        let mut documents = Vec::new();
+        for (kind, id, title, body) in seed {
+            let kind = match kind {
+                "doc" => SearchKind::Doc,
+                _ => SearchKind::Ticket,
+            };
+            let title_tokens = super::tokenize(title);
+            let body_tokens = super::tokenize(body);
+            let index = documents.len();
+            for token in &title_tokens {
+                inverted
+                    .entry(token.clone())
+                    .or_insert_with(Vec::new)
+                    .push((index, 2u8));
+            }
+            for token in &body_tokens {
+                inverted
+                    .entry(token.clone())
+                    .or_insert_with(Vec::new)
+                    .push((index, 1u8));
+            }
+            documents.push(super::Document {
+                kind,
+                id: id.to_string(),
+                project_slug: Some("folio".to_string()),
+                slug: Some(id.to_string()),
+                title: title.to_string(),
+                text: format!("{title} {body}"),
+                title_tokens,
+                body_tokens,
+            });
+        }
+        SearchIndex {
+            documents,
+            inverted,
+            built_at: std::time::SystemTime::now(),
+            checked_at: std::time::SystemTime::now(),
+        }
+    }
+
+    #[test]
+    fn ranks_title_matches_over_body_matches() {
+        let hits = index().query("graph", None, None, 10).unwrap();
+
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].title, "How dense does the graph get");
+    }
+
+    #[test]
+    fn matches_prefixes_while_typing() {
+        let hits = index().query("arch", None, None, 10).unwrap();
+
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].kind, SearchKind::Doc);
+    }
+
+    #[test]
+    fn requires_every_token_and_filters_by_kind() {
+        let hits = index()
+            .query("ranking recency", Some("folio"), Some("ticket"), 10)
+            .unwrap();
+        let none = index()
+            .query("ranking recency", None, Some("doc"), 10)
+            .unwrap();
+
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].slug.as_deref(), Some("t2"));
+        assert!(none.is_empty());
+    }
+
+    #[test]
+    fn returns_no_hits_for_an_empty_query() {
+        assert!(index().query("   ", None, None, 10).unwrap().is_empty());
+    }
+
+    fn folio_at(root: &std::path::Path) -> folio_application::Folio {
+        use std::sync::Arc;
+
+        use folio_adapter_markdown::MarkdownStore;
+        use folio_application::Folio;
+        use folio_application::ports::{
+            ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource,
+            InterviewEventStore, InterviewStore, KnowledgeStore, PlanStore, ProjectStore,
+            TicketEventStore, TicketStore, WorkspaceStore,
+        };
+
+        struct ClockAt;
+        impl Clock for ClockAt {
+            fn now(&self) -> chrono::DateTime<chrono::Utc> {
+                chrono::Utc::now()
+            }
+        }
+        struct Ids;
+        impl IdSource for Ids {
+            fn next(&self) -> folio_domain::Id {
+                folio_domain::Id::new(ulid::Ulid::new().to_string())
+            }
+        }
+
+        let store = Arc::new(MarkdownStore::new(root));
+        let projects: Arc<dyn ProjectStore> = store.clone();
+        let tickets: Arc<dyn TicketStore> = store.clone();
+        let ticket_events: Arc<dyn TicketEventStore> = store.clone();
+        let claims: Arc<dyn ClaimStore> = store.clone();
+        let plans: Arc<dyn PlanStore> = store.clone();
+        let entries: Arc<dyn EntryStore> = store.clone();
+        let decisions: Arc<dyn DecisionStore> = store.clone();
+        let interviews: Arc<dyn InterviewStore> = store.clone();
+        let interview_events: Arc<dyn InterviewEventStore> = store.clone();
+        let feedback: Arc<dyn FeedbackStore> = store.clone();
+        let knowledge: Arc<dyn KnowledgeStore> = store.clone();
+        let workspace: Arc<dyn WorkspaceStore> = store;
+        Folio::new(
+            projects,
+            tickets,
+            ticket_events,
+            claims,
+            plans,
+            entries,
+            decisions,
+            interviews,
+            interview_events,
+            feedback,
+            knowledge,
+            workspace,
+            Arc::new(ClockAt),
+            Arc::new(Ids),
+        )
+    }
+
+    #[test]
+    fn builds_from_a_real_workspace_and_goes_stale_after_a_write() {
+        use folio_application::input::{NewEntry, NewKnowledge, NewTicket};
+        use folio_domain::{EntryKind, Priority};
+
+        let folder = tempfile::tempdir().unwrap();
+        let folio = folio_at(folder.path());
+        folio.init_workspace("test").unwrap();
+        folio.create_project("acme", "").unwrap();
+        folio
+            .create_ticket(
+                "acme",
+                NewTicket {
+                    title: "Wire the OAuth callback".to_string(),
+                    body: "Callback edge cases.".to_string(),
+                    priority: Priority::Medium,
+                    size: None,
+                    parent: None,
+                    plan: None,
+                    tags: Vec::new(),
+                    note: String::new(),
+                },
+            )
+            .unwrap();
+        folio
+            .write_entry(NewEntry {
+                project: "acme".to_string(),
+                kind: EntryKind::Doc,
+                ticket: None,
+                plan: None,
+                title: Some("Architecture".to_string()),
+                slug: None,
+                body: "Ports and adapters.".to_string(),
+                tags: Vec::new(),
+                outcome: None,
+                meta: Default::default(),
+            })
+            .unwrap();
+        folio
+            .create_knowledge(NewKnowledge {
+                title: "Lock contention".to_string(),
+                body: "One writer at a time.".to_string(),
+                tags: Vec::new(),
+                meta: Default::default(),
+            })
+            .unwrap();
+
+        let index = SearchIndex::build(&folio, folder.path()).unwrap();
+        let hits = index.query("callback", Some("acme"), None, 10).unwrap();
+        let knowledge = index.query("lock", None, Some("knowledge"), 10).unwrap();
+
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].slug.as_deref(), Some("wire-the-oauth-callback"));
+        assert_eq!(knowledge.len(), 1);
+        assert!(!index.is_stale(folder.path()));
+
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        folio
+            .create_ticket(
+                "acme",
+                NewTicket {
+                    title: "Rotate the keys".to_string(),
+                    body: String::new(),
+                    priority: Priority::Low,
+                    size: None,
+                    parent: None,
+                    plan: None,
+                    tags: Vec::new(),
+                    note: String::new(),
+                },
+            )
+            .unwrap();
+
+        assert!(index.is_stale(folder.path()));
+    }
+
+    #[test]
+    fn throttles_the_staleness_walk() {
+        let folder = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(folder.path().join("projects")).unwrap();
+        std::fs::write(folder.path().join("projects").join("ticket.md"), "one").unwrap();
+        let mut index = SearchIndex {
+            documents: Vec::new(),
+            inverted: std::collections::HashMap::new(),
+            built_at: super::newest_mtime(folder.path()),
+            checked_at: std::time::SystemTime::now(),
+        };
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        std::fs::write(folder.path().join("projects").join("ticket.md"), "two").unwrap();
+
+        assert!(!index.needs_rebuild_with(folder.path(), std::time::Duration::from_secs(60)));
+        assert!(index.needs_rebuild_with(folder.path(), std::time::Duration::ZERO));
+    }
+
+    #[test]
+    fn indexes_staleness_from_the_workspace_mtime() {
+        let folder = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(folder.path().join("projects")).unwrap();
+        std::fs::write(folder.path().join("projects").join("ticket.md"), "one").unwrap();
+        let first = newest_mtime(folder.path());
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        std::fs::write(folder.path().join("projects").join("ticket.md"), "two").unwrap();
+        let second = newest_mtime(folder.path());
+
+        assert!(second > first);
+    }
+}
