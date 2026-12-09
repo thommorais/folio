@@ -1,12 +1,12 @@
-import { type Ticket, ticketAncestry, ticketSiblings } from '@thom/desktop-core/domain/ticket'
+import { buildTicketTree, type Ticket, ticketAncestry, ticketSiblings } from '@thom/desktop-core/domain/ticket'
 import { TicketsError } from '@thom/desktop-core/ports/tickets'
 import { err, ok } from '@thom/safe-return'
 import { useLocation, useNavigate, useParams, useSearchParams } from '@solidjs/router'
 import { useShell } from '_/components/shell/shell-context'
-import { createEffect, createSignal, onSettled, Show } from 'solid-js'
+import { createEffect, createMemo, createSignal, onSettled, Show } from 'solid-js'
 import { cn } from 'tailwind-variants'
 import { fromPromise } from 'xstate'
-import { useActor } from '_/app/actor/use-actor'
+import { useActor, useSelector } from '_/app/actor/use-actor'
 import { useContainer } from '_/app/container'
 import { projectPath, ticketPath } from '_/app/route-paths'
 import { BoardView } from './board'
@@ -192,7 +192,7 @@ const TicketsPage = () => {
 	const [parent, setParent] = createSignal<Ticket>()
 	const [boardError, setBoardError] = createSignal(false)
 	const shell = useShell()
-	const [snapshot, send] = useActor(
+	const [snapshot, send, actor] = useActor(
 		ticketsMachine.provide({
 			actors: {
 				load: fromPromise(({ input }: { input: LoadInput }) =>
@@ -201,6 +201,15 @@ const TicketsPage = () => {
 			},
 		}),
 	)
+
+	const ticketList = useSelector(actor, state => state.context.tickets)
+	const expanded = useSelector(actor, state => state.context.expanded)
+	const focusedSlug = useSelector(actor, state => state.context.focus)
+	const loaded = createMemo(() => ticketList() ?? [])
+	const tree = createMemo(() => buildTicketTree(loaded()))
+	const rows = createMemo(() => shownRows({ tickets: loaded(), expanded: expanded(), focus: focusedSlug() }, tree()))
+	const parents = createMemo(() => [...parentIds(loaded())])
+	const allExpanded = createMemo(() => parents().length > 0 && parents().every(id => expanded().has(id)))
 
 	createEffect(
 		() => params.ticket,
@@ -221,7 +230,7 @@ const TicketsPage = () => {
 
 	createEffect(
 		() => {
-			const list = snapshot().context.tickets
+			const list = ticketList()
 			const focused = focusParam()
 			return list !== undefined && focused !== undefined && params.ticket !== undefined
 				? !focusContains(list, focused, params.ticket)
@@ -237,14 +246,8 @@ const TicketsPage = () => {
 		return requested === 'board' || requested === 'map' ? requested : 'list'
 	}
 	const setView = (next: TicketView) => setSearch({ view: next === 'list' ? undefined : next })
-	const rows = () => shownRows(snapshot().context)
-	const loaded = () => snapshot().context.tickets ?? []
-	const allExpanded = () => {
-		const parents = parentIds(loaded())
-		return parents.size > 0 && [...parents].every(id => snapshot().context.expanded.has(id))
-	}
 	const open = (ticket: Ticket) => navigate(ticketPath(params.project, ticket.slug, focusParam()))
-	const focusedTicket = () => loaded().find(ticket => ticket.slug === (snapshot().context.focus ?? params.ticket))
+	const focusedTicket = () => loaded().find(ticket => ticket.slug === (focusedSlug() ?? params.ticket))
 	const startCreate = () => {
 		setParent(focusedTicket())
 		setCreating(true)
@@ -260,7 +263,7 @@ const TicketsPage = () => {
 	}
 	const focus = (slug: string | undefined) => setFocus(slug)
 	const focusTrail = () => {
-		const slug = snapshot().context.focus
+		const slug = focusedSlug()
 		const focused = loaded().find(item => item.slug === slug)
 		return focused ? { ticket: focused, ancestors: ticketAncestry(loaded(), focused.id) } : undefined
 	}
@@ -268,6 +271,7 @@ const TicketsPage = () => {
 	onSettled(() => {
 		const onKey = (event: KeyboardEvent) => {
 			if (isTyping(event.target) || event.metaKey || event.ctrlKey || event.altKey) return
+			if (!['j', 'k', 'ArrowRight', 'ArrowLeft'].includes(event.key)) return
 			const list = rows()
 			const index = list.findIndex(row => row.ticket.slug === params.ticket)
 			const row = list[index]
@@ -343,7 +347,7 @@ const TicketsPage = () => {
 								project={params.project}
 								slug={slug()}
 								tickets={loaded()}
-								focus={snapshot().context.focus}
+								focus={focusedSlug()}
 								onNavigate={open}
 								onFocus={focus}
 								onSaved={saved => {

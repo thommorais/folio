@@ -1,3 +1,4 @@
+import * as ticketDomain from '@thom/desktop-core/domain/ticket'
 import { createFixtureEntries } from '@thom/adapter-desktop-fixtures/entries'
 import { createFixtureTickets, DEMO_TICKETS } from '@thom/adapter-desktop-fixtures/tickets'
 import { EntriesError, type EntriesPort } from '@thom/desktop-core/ports/entries'
@@ -601,6 +602,18 @@ describe('map view', () => {
 		await click(linkTo('/projects/folio/tickets/research-edges'))
 
 		expect(history.get()).toBe('/projects/folio/tickets/research-edges')
+	})
+
+	it('computes the hovered ancestry once for a 51-node map', async () => {
+		const root = { ...base, id: 'map-root', slug: 'map-root', wayfinder: 'map' as const }
+		const children = Array.from({ length: 50 }, (_, index) => child('child-' + index, {}))
+		await mountApp(`${tickets()}?view=map`, { tickets: createFixtureTickets([root, ...children]) })
+		expect(document.querySelectorAll('[data-node]')).toHaveLength(51)
+		const ancestry = vi.spyOn(ticketDomain, 'ticketAncestry')
+		document.querySelector('[data-node="child-0"]')!.dispatchEvent(new MouseEvent('mouseenter'))
+		await settle()
+		expect(ancestry).toHaveBeenCalledTimes(1)
+		expect(document.querySelector('[data-node="child-1"]')?.className).toContain('opacity-40')
 	})
 
 	it('dims the nodes off the hovered path', async () => {

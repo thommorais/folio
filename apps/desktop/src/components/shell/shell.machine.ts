@@ -7,7 +7,6 @@ import { assign, fromPromise, setup } from 'xstate'
 type ShellData = {
 	readonly workspace: WorkspaceInfo
 	readonly projects: readonly Project[]
-	readonly unread: number
 	readonly failedChecks: number
 }
 
@@ -16,6 +15,7 @@ type ShellEvent =
 	| { readonly type: 'OPEN'; readonly path: string }
 	| { readonly type: 'CREATE'; readonly name: string }
 	| { readonly type: 'BACK' }
+	| { readonly type: 'PROJECT_CHANGED'; readonly project: Project }
 
 type CreateInput = {
 	readonly path: string
@@ -29,7 +29,6 @@ type ShellContext = {
 	readonly path?: string
 	readonly name?: string
 }
-
 
 const missing = <T>(): Promise<T> => Promise.reject(new Error('actor not provided'))
 
@@ -124,7 +123,22 @@ const shellMachine = setup({
 			},
 		},
 		failed: { on: { RETRY: { target: 'loading' } } },
-		ready: { on: { RETRY: { target: 'loading' } } },
+		ready: {
+			on: {
+				RETRY: { target: 'loading' },
+				PROJECT_CHANGED: {
+					actions: assign({
+						data: ({ context, event }) =>
+							context.data && {
+								...context.data,
+								projects: context.data.projects
+									.map(project => (project.slug === event.project.slug ? event.project : project))
+									.filter(project => !project.archived),
+							},
+					}),
+				},
+			},
+		},
 	},
 })
 

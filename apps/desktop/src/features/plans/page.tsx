@@ -307,12 +307,10 @@ const PlansPage = () => {
 	const content = useIntlayer('plans')
 	const params = useParams<{ readonly project: string; readonly plan?: string }>()
 	const navigate = useNavigate()
-	const { snapshot, send } = useProjectData(() => params.project)
-	const data = () => snapshot().context.data
+	const { data, loading, failed, retry } = useProjectData(() => params.project, ['plans', 'tickets', 'entries'])
 	const plans = () => data()?.plans ?? []
 	const selected = () =>
 		params.plan ? plans().find(plan => plan.slug === params.plan || plan.id === params.plan) : undefined
-	const loading = () => snapshot().matches('loading') || snapshot().matches('idle')
 
 	return (
 		<div class='flex h-full'>
@@ -322,16 +320,16 @@ const PlansPage = () => {
 				tickets={data()?.tickets ?? []}
 				selected={selected()?.slug ?? params.plan}
 				onCreate={plan => {
-					send({ type: 'RETRY' })
+					retry()
 					navigate(planPath(params.project, plan.slug))
 				}}
 			/>
-			<Show when={snapshot().matches('failed')}>
+			<Show when={failed()}>
 				<div class='flex-1 p-6'>
-					<LoadError message={content.loadFailed.value} onRetry={() => send({ type: 'RETRY' })} />
+					<LoadError message={content.loadFailed.value} onRetry={retry} />
 				</div>
 			</Show>
-			<Show when={!snapshot().matches('failed')}>
+			<Show when={!failed()}>
 				<Show when={!loading()} fallback={<RowSkeleton class='m-6 flex-1' rows={5} />}>
 					<Show
 						when={selected()}

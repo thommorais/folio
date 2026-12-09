@@ -1,4 +1,4 @@
-import { type Accessor, createSignal, onSettled } from 'solid-js'
+import { type Accessor, createSignal, onCleanup } from 'solid-js'
 import {
 	type Actor,
 	type ActorOptions,
@@ -30,12 +30,17 @@ const useActor = <TLogic extends AnyActorLogic>(
 	const [snapshot, setSnapshot] = createSignal<SnapshotFrom<TLogic>>(actorRef.getSnapshot())
 	const subscription = actorRef.subscribe(next => setSnapshot(() => next))
 
-	onSettled(() => () => {
+	let disposed = false
+	onCleanup(() => {
+		disposed = true
 		subscription.unsubscribe()
 		actorRef.stop()
 	})
 
-	return [snapshot, event => actorRef.send(event), actorRef]
+	const send: Actor<TLogic>['send'] = event => {
+		if (!disposed) actorRef.send(event)
+	}
+	return [snapshot, send, actorRef]
 }
 
 const useSelector = <TActor extends AnyActorRef, TSelected>(
@@ -45,11 +50,8 @@ const useSelector = <TActor extends AnyActorRef, TSelected>(
 ): Accessor<TSelected> => {
 	const [selected, setSelected] = createSignal<TSelected>(() => selector(actorRef.getSnapshot()), { equals: compare })
 
-	onSettled(() => {
-		const subscription = actorRef.subscribe(next => setSelected(() => selector(next)))
-
-		return () => subscription.unsubscribe()
-	})
+	const subscription = actorRef.subscribe(next => setSelected(() => selector(next)))
+	onCleanup(() => subscription.unsubscribe())
 
 	return selected
 }

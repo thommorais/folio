@@ -1,6 +1,6 @@
 import { createFixtureChecks } from '@thom/adapter-desktop-fixtures/checks'
 import type { TicketsPort } from '@thom/desktop-core/ports/tickets'
-import { ok } from '@thom/safe-return'
+import { err, ok } from '@thom/safe-return'
 import { describe, expect, it } from 'vitest'
 import { click, heading, mountApp, named, press, settle, text, type, useAppTests } from '_/test/render-app'
 
@@ -24,12 +24,24 @@ describe('Inbox', () => {
 		expect(document.querySelectorAll('[aria-label="Unread"]')).toHaveLength(1)
 	})
 
-	it('marks every item as read', async () => {
-		await mountApp('/inbox')
+	it('shares read status with the sidebar and Home after navigating', async () => {
+		const { history } = await mountApp('/inbox')
 
 		await click(named('Mark all read'))
 
 		expect(document.querySelectorAll('[aria-label="Unread"]')).toHaveLength(0)
+		expect(document.querySelector('a[href="/inbox"] [aria-label$="unread"]')).toBeNull()
+		history.set({ value: '/' })
+		await settle()
+		expect(body()).toContain('Nothing waits on you.')
+	})
+
+	it('keeps the item and badge unread if persistence fails', async () => {
+		await mountApp('/inbox', { inboxRead: { readIds: () => new Set(), markRead: () => err('unavailable') } })
+		await click(named('Mark all read'))
+		expect(document.querySelectorAll('[aria-label="Unread"]')).toHaveLength(1)
+		expect(document.querySelector('a[href="/inbox"] [aria-label="1 unread"]')).not.toBeNull()
+		expect(text(document.querySelector('[role="alert"]'))).toContain('Could not save the read status')
 	})
 
 	it('regroups by kind', async () => {

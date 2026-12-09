@@ -7,7 +7,6 @@ import { type ShellData, shellMachine } from './shell.machine'
 const data: ShellData = {
 	workspace: { name: 'demo', root: '/demo', projects: 0, tickets: 0 },
 	projects: [],
-	unread: 2,
 	failedChecks: 1,
 }
 

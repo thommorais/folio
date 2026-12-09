@@ -1,11 +1,9 @@
 import { formatAge } from '@thom/desktop-core/domain/age'
 import type { Decision, DecisionStatus } from '@thom/desktop-core/domain/decision'
-import type { DecisionsError } from '@thom/desktop-core/ports/decisions'
-import type { DecisionAction } from '@thom/desktop-core/ports/decisions'
 import { useParams } from '@solidjs/router'
-import { useContainer } from '_/app/container'
+import { useDecision } from './use-decision'
 import { Scale } from 'lucide-static'
-import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
+import { untrack, createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { decisionPath, projectPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
@@ -40,12 +38,11 @@ const inTab = (decision: Decision, tab: Tab): boolean =>
 
 const DecisionDetail = (props: {
 	readonly decision: Decision
-	readonly versions: readonly Decision[]
+	readonly project: string
 	readonly now: Date
-	readonly acting: boolean
-	readonly error?: DecisionsError
-	readonly onAction: (action: DecisionAction) => void
+	readonly onSaved: (project: string, decision: Decision) => void
 }) => {
+	const { versions, acting, error, act } = useDecision(untrack(() => props.project), untrack(() => props.decision.number), props.onSaved)
 	const content = useIntlayer('decisions')
 	const decision = () => props.decision
 
@@ -61,16 +58,16 @@ const DecisionDetail = (props: {
 							<button
 								type='button'
 								class='border-line text-fg hover:bg-dim inline-flex h-7 items-center border px-2 text-[12px] disabled:opacity-50'
-								disabled={props.acting}
-								onClick={() => props.onAction('reject')}
+								disabled={acting()}
+								onClick={() => act('reject')}
 							>
 								{content.reject.value}
 							</button>
 							<button
 								type='button'
 								class='bg-fg text-canvas inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
-								disabled={props.acting}
-								onClick={() => props.onAction('accept')}
+								disabled={acting()}
+								onClick={() => act('accept')}
 							>
 								{content.accept.value}
 							</button>
@@ -79,14 +76,14 @@ const DecisionDetail = (props: {
 							<button
 								type='button'
 								class='border-line text-muted hover:text-fg inline-flex h-7 items-center border px-2 text-[12px] disabled:opacity-50'
-								disabled={props.acting}
-								onClick={() => props.onAction('deprecate')}
+								disabled={acting()}
+								onClick={() => act('deprecate')}
 							>
 								{content.deprecate.value}
 							</button>
 						</Show>
 					</div>
-					<Show when={props.error}>
+					<Show when={error()}>
 						{failure => (
 							<p role='alert' class='text-red text-xs'>
 								{content.actionErrors[failure()].value}
@@ -187,7 +184,7 @@ const DecisionDetail = (props: {
 				<section>
 					<h3 class='text-fg pb-1 text-[13px] font-medium'>{content.versions.value}</h3>
 					<ul class='flex flex-col gap-1'>
-						<For each={props.versions}>
+						<For each={versions() ?? []}>
 							{version => (
 								<li class='text-muted flex items-center gap-2 font-mono text-[11px]'>
 									<span>
@@ -225,43 +222,14 @@ const DecisionDetail = (props: {
 const DecisionsPage = () => {
 	const content = useIntlayer('decisions')
 	const params = useParams<{ readonly project: string; readonly number?: string }>()
-	const { decisions: decisionsPort } = useContainer()
-	const { snapshot, send } = useProjectData(() => params.project)
+	const { data, loading, failed, retry, send } = useProjectData(() => params.project, ['decisions'])
 	const [tab, setTab] = createSignal<Tab>('proposed')
-	const [overrides, setOverrides] = createSignal<ReadonlyMap<number, Decision>>(new Map())
-	const [versions, setVersions] = createSignal<ReadonlyMap<number, readonly Decision[]>>(new Map())
-	const [acting, setActing] = createSignal(false)
-	const [actionError, setActionError] = createSignal<DecisionsError>()
 	const now = () => new Date()
-	const decisions = () =>
-		(snapshot().context.data?.decisions ?? []).map(decision => overrides().get(decision.number) ?? decision)
-	const act = async (decision: Decision, action: DecisionAction) => {
-		setActing(true)
-		setActionError(undefined)
-		const result = await decisionsPort.setStatus(params.project, decision.number, action)
-		setActing(false)
-		if (!result.success) {
-			setActionError(result.error)
-			return
-		}
-		setOverrides(next => new Map([...next, [result.data.number, result.data]]))
-	}
-	const loading = () => snapshot().matches('loading') || snapshot().matches('idle')
+	const decisions = () => data()?.decisions ?? []
 	const selected = () => {
 		if (!params.number) return undefined
 		return decisions().find(decision => String(decision.number) === params.number || decision.slug === params.number)
 	}
-	createEffect(
-		() => [params.project, selected()?.number] as const,
-		([project, number]) => {
-			if (number === undefined) return
-			void (async () => {
-				const result = await decisionsPort.versions(project, number)
-				if (!result.success) return
-				setVersions(next => new Map([...next, [number, result.data]]))
-			})()
-		},
-	)
 	const tabs = createMemo(
 		() =>
 			[
@@ -316,8 +284,8 @@ const DecisionsPage = () => {
 				</div>
 				<div class='min-h-0 flex-1 overflow-y-auto'>
 					<Show when={!loading()} fallback={<RowSkeleton class='p-3' />}>
-						<Show when={snapshot().matches('failed')}>
-							<LoadError class='m-3' message={content.loadFailed.value} onRetry={() => send({ type: 'RETRY' })} />
+						<Show when={failed()}>
+							<LoadError class='m-3' message={content.loadFailed.value} onRetry={retry} />
 						</Show>
 						<ul>
 							<For
@@ -354,9 +322,10 @@ const DecisionsPage = () => {
 					</Show>
 				</div>
 			</section>
-			<Show when={!snapshot().matches('failed')}>
+			<Show when={!failed()}>
 				<Show when={!loading()} fallback={<RowSkeleton class='m-6 flex-1' rows={6} />}>
 					<Show
+						keyed
 						when={selected()}
 						fallback={
 							<Show
@@ -386,12 +355,10 @@ const DecisionsPage = () => {
 					>
 						{decision => (
 							<DecisionDetail
-								decision={decision()}
-								versions={versions().get(decision().number) ?? []}
+								decision={decision}
+								project={params.project}
 								now={now()}
-								acting={acting()}
-								error={actionError()}
-								onAction={action => void act(decision(), action)}
+								onSaved={(project, saved) => send({ type: 'DECISION_SAVED', project, decision: saved })}
 							/>
 						)}
 					</Show>

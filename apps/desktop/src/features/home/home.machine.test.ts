@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createActor, fromPromise, waitFor } from 'xstate'
 import { type HomeData, homeMachine } from './home.machine'
 
-const data: HomeData = { needsYou: [], projects: [], recent: [] }
+const data: HomeData = { projects: [], recent: [] }
 
 type Load = () => Promise<Safe<HomeData, string>>
 

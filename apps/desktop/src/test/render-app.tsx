@@ -75,7 +75,7 @@ const press = async (key: string, target: EventTarget = window) => {
 	await settle()
 }
 
-const type = async (input: HTMLInputElement | null, value: string) => {
+const type = async (input: HTMLInputElement | HTMLTextAreaElement | null, value: string) => {
 	if (!input) throw new Error('input not found')
 	input.value = value
 	input.dispatchEvent(new InputEvent('input', { bubbles: true }))

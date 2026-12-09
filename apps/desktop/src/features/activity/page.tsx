@@ -21,7 +21,7 @@ const dayOf = (date: Date) =>
 const ActivityPage = () => {
 	const content = useIntlayer('activity')
 	const params = useParams<{ readonly project: string }>()
-	const { snapshot, send } = useProjectData(() => params.project)
+	const { data, loading, failed, retry } = useProjectData(() => params.project, ['entries', 'decisions', 'tickets', 'plans'])
 	const [filter, setFilter] = createSignal<Filter>('all')
 	const now = () => new Date()
 
@@ -36,7 +36,7 @@ const ActivityPage = () => {
 	]
 
 	const items = createMemo(() => {
-		const loaded = snapshot().context.data
+		const loaded = data()
 		if (!loaded) return []
 		const all = digestItems(params.project, loaded.entries, loaded.decisions, loaded.tickets, loaded.plans)
 		return filter() === 'all' ? all : all.filter(item => item.kind === filter())
@@ -67,13 +67,13 @@ const ActivityPage = () => {
 						)}
 					</For>
 				</div>
-				<Show when={snapshot().matches('failed')}>
-					<LoadError class='mt-4' message={content.loadFailed.value} onRetry={() => send({ type: 'RETRY' })} />
+				<Show when={failed()}>
+					<LoadError class='mt-4' message={content.loadFailed.value} onRetry={retry} />
 				</Show>
 				<Show
-					when={snapshot().context.data}
+					when={data()}
 					fallback={
-						<Show when={snapshot().matches('loading')}>
+						<Show when={loading()}>
 							<RowSkeleton class='pt-4' />
 						</Show>
 					}
@@ -82,7 +82,7 @@ const ActivityPage = () => {
 						when={days().length > 0}
 						fallback={
 							<p class='text-muted py-6 text-[13px]'>
-								{snapshot().context.data === undefined
+								{data() === undefined
 									? ''
 									: filter() === 'all'
 										? content.empty.value

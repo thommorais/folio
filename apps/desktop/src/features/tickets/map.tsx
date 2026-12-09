@@ -1,6 +1,6 @@
 import { isDecisionTicket, isTerminal, type Ticket, ticketAncestry } from '@thom/desktop-core/domain/ticket'
 import { Plus } from 'lucide-static'
-import { createSignal, For, Show } from 'solid-js'
+import { createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { ticketPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
@@ -52,11 +52,11 @@ const MapView = (props: MapViewProps) => {
 	const content = useIntlayer('tickets')
 	const records = useIntlayer('records')
 	const [hovered, setHovered] = createSignal<string>()
-	const path = (id: string) => new Set([...ticketAncestry(props.tickets, id).map(ticket => ticket.id), id])
-	const dimmed = (ticket: Ticket) => {
-		const current = hovered()
-		return current !== undefined && !path(current).has(ticket.id)
-	}
+	const hoveredPath = createMemo(() => {
+		const id = hovered()
+		return id === undefined ? undefined : new Set([id, ...ticketAncestry(props.tickets, id).map(ticket => ticket.id)])
+	})
+	const dimmed = (ticket: Ticket) => hoveredPath()?.has(ticket.id) === false
 	const root = () => props.root ?? props.tickets.find(ticket => ticket.wayfinder === 'map')
 	const children = () => {
 		const current = root()

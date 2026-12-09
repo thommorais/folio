@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { createFixtureProjects } from '@thom/adapter-desktop-fixtures/projects'
+import { err } from '@thom/safe-return'
+import { describe, expect, it, vi } from 'vitest'
 import { click, heading, mountApp, named, text, type, useAppTests } from '_/test/render-app'
 
 useAppTests()
@@ -23,6 +25,22 @@ describe('Settings', () => {
 		await click(named('Save changes'))
 
 		expect(heading()).toBe('Folio App')
+		expect(body()).toContain('Saved')
+	})
+
+	it('updates the shell after a partial save and retries only the failed field', async () => {
+		const projects = createFixtureProjects()
+		const rename = vi.fn(projects.rename)
+		const describe = vi.fn(projects.describe).mockResolvedValueOnce(err('unavailable'))
+		await mountApp('/projects/folio/settings', { projects: { ...projects, rename, describe } })
+		await type(document.querySelector('#settings-name'), 'New name')
+		await type(document.querySelector('#settings-description'), 'New description')
+		await click(named('Save changes'))
+		expect(heading()).toBe('New name')
+		expect(document.querySelector('[role="alert"]')).not.toBeNull()
+		await click(named('Save changes'))
+		expect(rename).toHaveBeenCalledTimes(1)
+		expect(describe).toHaveBeenCalledTimes(2)
 		expect(body()).toContain('Saved')
 	})
 

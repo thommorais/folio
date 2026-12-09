@@ -2,7 +2,7 @@ import type { SearchHit } from '@thom/desktop-core/domain/search'
 import { groupHits } from '@thom/desktop-core/domain/search'
 import { useNavigate } from '@solidjs/router'
 import { Search } from 'lucide-static'
-import { createEffect, createSignal, For, onCleanup, Show } from 'solid-js'
+import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import {
 	decisionPath,
@@ -14,7 +14,7 @@ import {
 	searchPath,
 	ticketPath,
 } from '_/app/route-paths'
-import { useContainer } from '_/app/container'
+import { useSearch } from './use-search'
 import { Icon } from '_/components/icon'
 
 const hrefOf = (hit: SearchHit): string | undefined => {
@@ -31,14 +31,10 @@ const hrefOf = (hit: SearchHit): string | undefined => {
 
 const CommandPalette = (props: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void }) => {
 	const content = useIntlayer('search')
-	const container = useContainer()
+	const { search, hits, pending, failed } = useSearch()
 	const navigate = useNavigate()
 	const [query, setQuery] = createSignal('')
-	const [hits, setHits] = createSignal<readonly SearchHit[]>([])
 	const [active, setActive] = createSignal(0)
-	const [pending, setPending] = createSignal(false)
-	const [failed, setFailed] = createSignal(false)
-	let timer: ReturnType<typeof setTimeout> | undefined
 	let input: HTMLInputElement | undefined
 
 	createEffect(
@@ -46,47 +42,19 @@ const CommandPalette = (props: { readonly open: boolean; readonly onOpenChange: 
 		open => {
 			if (open) {
 				setQuery('')
-				setHits([])
 				setActive(0)
-				setFailed(false)
 				queueMicrotask(() => input?.focus())
 			}
 		},
 	)
 
 	createEffect(
-		() => query(),
-		(text, _previous) => {
-			clearTimeout(timer)
-			setFailed(false)
-			const needle = text.trim()
-			if (needle === '') {
-				setHits([])
-				setPending(false)
-				setActive(0)
-				return
-			}
-			setPending(true)
-			timer = setTimeout(async () => {
-				const result = await container.search.query(needle, {})
-				if (query().trim() !== needle) return
-				setPending(false)
-				if (!result.success) {
-					setFailed(true)
-					setHits([])
-					return
-				}
-				setHits(result.data)
-				setActive(0)
-			}, 120)
-			return () => clearTimeout(timer)
-		},
+		() => props.open ? query() : '',
+		text => { setActive(0); search(text) },
 	)
+	const flat = createMemo(() => hits().filter(hit => hrefOf(hit) !== undefined))
+	const activeHit = createMemo(() => flat()[active()])
 
-	onCleanup(() => clearTimeout(timer))
-
-	const flat = () => hits().filter(hit => hrefOf(hit) !== undefined)
-	const activeHit = () => flat()[active()]
 	const open = (hit: SearchHit | undefined) => {
 		const href = hit === undefined ? undefined : hrefOf(hit)
 		if (href === undefined) return

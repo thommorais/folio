@@ -1,5 +1,6 @@
+import { createFixtureDecisions, DEMO_DECISIONS } from '@thom/adapter-desktop-fixtures/decisions'
 import { describe, expect, it } from 'vitest'
-import { click, mountApp, named, text, type, useAppTests } from '_/test/render-app'
+import { click, mountApp, named, settle, text, type, useAppTests } from '_/test/render-app'
 
 useAppTests()
 
@@ -45,6 +46,20 @@ describe('Knowledge authoring', () => {
 })
 
 describe('Decision actions', () => {
+	it('keeps status and version history scoped to the project', async () => {
+		const first = DEMO_DECISIONS.find(item => item.number === 2)!
+		const other = { ...first, projectId: 'scenarios', id: 'other', title: 'Another proposal' }
+		const { history } = await mountApp('/projects/folio/decisions/2', {
+			decisions: createFixtureDecisions([first, other]),
+		})
+		await click(named('Accept'))
+		history.set({ value: '/projects/scenarios/decisions/2' })
+		await settle()
+		expect(body()).toContain(other.title)
+		expect(body()).not.toContain(first.title)
+		expect(named('Accept')).toBeDefined()
+	})
+
 	it('accepts a proposed decision', async () => {
 		await mountApp('/projects/folio/decisions/2')
 

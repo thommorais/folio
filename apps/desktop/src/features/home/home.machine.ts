@@ -1,4 +1,4 @@
-import type { InboxItem, RecentRecord } from '@thom/desktop-core/domain/activity'
+import type { RecentRecord } from '@thom/desktop-core/domain/activity'
 import type { Project, ProjectPulse } from '@thom/desktop-core/domain/project'
 import type { Safe } from '@thom/safe-return'
 import { assign, fromPromise, setup } from 'xstate'
@@ -9,7 +9,6 @@ type ProjectSummary = {
 }
 
 type HomeData = {
-	readonly needsYou?: readonly InboxItem[]
 	readonly projects: readonly ProjectSummary[]
 	readonly recent: readonly RecentRecord[]
 }

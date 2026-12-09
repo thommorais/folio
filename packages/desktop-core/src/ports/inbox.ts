@@ -11,5 +11,10 @@ type InboxPort = {
 	readonly list: () => Promise<Safe<readonly InboxItem[], InboxError>>
 }
 
+type InboxReadPort = {
+	readonly readIds: () => ReadonlySet<string>
+	readonly markRead: (ids: readonly string[]) => Safe<void, InboxError>
+}
+
 export { InboxError }
-export type { InboxPort }
+export type { InboxPort, InboxReadPort }

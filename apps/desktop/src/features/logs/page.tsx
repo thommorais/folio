@@ -26,8 +26,7 @@ const timeOf = (date: Date) =>
 const LogPage = () => {
 	const content = useIntlayer('log')
 	const params = useParams<{ readonly project: string; readonly entry: string }>()
-	const { snapshot, send } = useProjectData(() => params.project)
-	const data = () => snapshot().context.data
+	const { data, loading, failed, ready, retry } = useProjectData(() => params.project, ['entries', 'tickets'])
 	const entries = () => data()?.entries ?? []
 	const entry = () => entries().find(item => item.id === params.entry || item.slug === params.entry)
 	const ticket = () => {
@@ -51,9 +50,9 @@ const LogPage = () => {
 				<Icon svg={ChevronRight} class='text-faint size-3' />
 				<span class='text-fg text-[13px]'>{content.log.value}</span>
 			</div>
-			<Show when={!snapshot().matches('loading')} fallback={<RowSkeleton class='p-6' rows={6} />}>
-				<Show when={snapshot().matches('failed')}>
-					<LoadError class='m-6' message={content.loadFailed.value} onRetry={() => send({ type: 'RETRY' })} />
+			<Show when={!loading()} fallback={<RowSkeleton class='p-6' rows={6} />}>
+				<Show when={failed()}>
+					<LoadError class='m-6' message={content.loadFailed.value} onRetry={retry} />
 				</Show>
 				<Show when={entry()}>
 					{current => (
@@ -113,7 +112,7 @@ const LogPage = () => {
 						</PageScroll>
 					)}
 				</Show>
-				<Show when={snapshot().matches('ready') && entry() === undefined}>
+				<Show when={ready() && entry() === undefined}>
 					<Gone
 						title={content.goneTitle.value}
 						detail={content.goneDetail.value}

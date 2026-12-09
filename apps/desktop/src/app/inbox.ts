@@ -11,24 +11,6 @@ import type { TicketsPort } from '@thom/desktop-core/ports/tickets'
 import { err, ok, type Safe } from '@thom/safe-return'
 import { interviewPath, projectPath, ticketPath } from './route-paths'
 
-const READ_KEY = 'folio.inbox.read'
-
-const readIds = (): ReadonlySet<string> => {
-	try {
-		const stored = JSON.parse(window.localStorage.getItem(READ_KEY) ?? '[]') as unknown
-		return new Set(Array.isArray(stored) ? stored.filter((id): id is string => typeof id === 'string') : [])
-	} catch {
-		return new Set()
-	}
-}
-
-const markRead = (ids: readonly string[]): void => {
-	const next = new Set([...readIds(), ...ids])
-	window.localStorage.setItem(READ_KEY, JSON.stringify([...next]))
-}
-
-const markAllRead = (items: readonly InboxItem[]): void => markRead(items.map(item => item.id))
-
 type InboxSources = {
 	readonly projects: ProjectsPort
 	readonly tickets: TicketsPort
@@ -41,7 +23,6 @@ const createDerivedInbox = (sources: InboxSources): InboxPort => ({
 	list: async (): Promise<Safe<readonly InboxItem[], 'unavailable'>> => {
 		const projects = await sources.projects.list()
 		if (!projects.success) return err('unavailable')
-		const read = readIds()
 		const items: InboxItem[] = []
 		const active = projects.data.filter(project => !project.archived)
 
@@ -69,7 +50,7 @@ const createDerivedInbox = (sources: InboxSources): InboxPort => ({
 					projectSlug: project.slug,
 					href: ticketPath(project.slug, ticket.slug),
 					at: entry.createdAt,
-					unread: !read.has(`entry:${entry.id}`),
+					unread: true,
 				})
 			}
 
@@ -85,7 +66,7 @@ const createDerivedInbox = (sources: InboxSources): InboxPort => ({
 					projectSlug: project.slug,
 					href: interviewPath(project.slug, interview.slug),
 					at: interview.updatedAt,
-					unread: !read.has(`interview:${interview.id}`),
+					unread: true,
 				})
 			}
 
@@ -99,7 +80,7 @@ const createDerivedInbox = (sources: InboxSources): InboxPort => ({
 					projectSlug: project.slug,
 					href: projectPath(project.slug, 'feedback'),
 					at: item.updatedAt,
-					unread: !read.has(`feedback:${item.id}`),
+					unread: true,
 				})
 			}
 		}
@@ -108,4 +89,4 @@ const createDerivedInbox = (sources: InboxSources): InboxPort => ({
 	},
 })
 
-export { createDerivedInbox, markAllRead, markRead, readIds }
+export { createDerivedInbox }

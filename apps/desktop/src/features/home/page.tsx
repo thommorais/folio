@@ -3,7 +3,7 @@ import type { InboxItem, RecentRecord } from '@thom/desktop-core/domain/activity
 import { projectMark, projectPulse } from '@thom/desktop-core/domain/project'
 import { ok, type Safe } from '@thom/safe-return'
 import { CornerDownRight, GitBranch } from 'lucide-static'
-import { For, Show } from 'solid-js'
+import { onSettled, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { fromPromise } from 'xstate'
 import { useActor } from '_/app/actor/use-actor'
@@ -108,7 +108,8 @@ const RecentRow = (props: { readonly record: RecentRecord; readonly now: Date })
 const HomePage = () => {
 	const content = useIntlayer('home')
 	const shell = useShell()
-	const { clock, entries, inbox, projects, tickets } = useContainer()
+	onSettled(shell.inbox.refresh)
+	const { clock, entries, projects, tickets } = useContainer()
 	const [snapshot, send] = useActor(
 		homeMachine.provide({
 			actors: {
@@ -116,8 +117,7 @@ const HomePage = () => {
 					const listed = await projects.list()
 					if (!listed.success) return listed
 					const active = listed.data.filter(project => !project.archived)
-					const [items, recent, ticketLists] = await Promise.all([
-						inbox?.list(),
+					const [recent, ticketLists] = await Promise.all([
 						entries.recent(RECENT_LIMIT),
 						Promise.all(active.map(project => tickets.list(project.slug, { includeArchived: false }))),
 					])
@@ -126,7 +126,6 @@ const HomePage = () => {
 					if (failedList && !failedList.success) return failedList
 
 					return ok({
-						...(items ? { needsYou: items.success ? items.data.filter(item => item.unread) : [] } : {}),
 						projects: active.map((project, index) => {
 							const list = ticketLists[index]
 							return { project, pulse: projectPulse(list?.success ? list.data : []) }
@@ -153,7 +152,7 @@ const HomePage = () => {
 				<Show when={data()} fallback={<Show when={snapshot().matches('loading')}><RowSkeleton /></Show>}>
 					{loaded => (
 						<>
-							<Show when={loaded().needsYou}>
+							<Show when={shell.inbox.available && shell.inbox.unread()}>
 								{needsYou => (
 									<section aria-labelledby='home-needs-you'>
 										<SectionHeading

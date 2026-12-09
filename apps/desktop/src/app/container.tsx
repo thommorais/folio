@@ -39,7 +39,7 @@ import type { EntriesPort } from '@thom/desktop-core/ports/entries'
 import type { EventsPort } from '@thom/desktop-core/ports/events'
 import type { FeedbackPort } from '@thom/desktop-core/ports/feedback'
 import type { FolderPickerPort } from '@thom/desktop-core/ports/folders'
-import type { InboxPort } from '@thom/desktop-core/ports/inbox'
+import type { InboxPort, InboxReadPort } from '@thom/desktop-core/ports/inbox'
 import type { InterviewsPort } from '@thom/desktop-core/ports/interviews'
 import type { KnowledgePort } from '@thom/desktop-core/ports/knowledge'
 import type { LinksPort } from '@thom/desktop-core/ports/links'
@@ -50,6 +50,7 @@ import type { SyncPort } from '@thom/desktop-core/ports/sync'
 import type { TicketsPort } from '@thom/desktop-core/ports/tickets'
 import type { AccountPort, WorkspacePort } from '@thom/desktop-core/ports/workspace'
 import { createContext, type ParentProps, useContext } from 'solid-js'
+import { inboxReadStorage } from './inbox-storage'
 import { createDerivedInbox } from './inbox'
 
 type Container = {
@@ -61,6 +62,7 @@ type Container = {
 	readonly events: EventsPort
 	readonly feedback: FeedbackPort
 	readonly folders?: FolderPickerPort
+	readonly inboxRead: InboxReadPort
 	readonly inbox?: InboxPort
 	readonly interviews: InterviewsPort
 	readonly knowledge: KnowledgePort
@@ -84,6 +86,7 @@ const createFixtureContainer = (): Container => ({
 	events: createFixtureEvents(),
 	feedback: createFixtureFeedback(),
 	inbox: createFixtureInbox(),
+	inboxRead: inboxReadStorage,
 	interviews: createFixtureInterviews(),
 	knowledge: createFixtureKnowledge(),
 	links: createFixtureLinks(),
@@ -110,6 +113,7 @@ const createTauriContainer = (): Container => {
 		events: createTauriEvents(invoke),
 		feedback,
 		folders: createTauriFolderPicker(options => open(options)),
+		inboxRead: inboxReadStorage,
 		inbox: createDerivedInbox({ projects, tickets, entries, feedback, interviews }),
 		interviews,
 		knowledge: createTauriKnowledge(invoke),

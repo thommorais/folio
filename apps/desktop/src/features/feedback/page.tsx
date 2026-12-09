@@ -19,7 +19,7 @@ const FeedbackPage = () => {
 	const content = useIntlayer('feedback')
 	const params = useParams<{ readonly project: string }>()
 	const { feedback } = useContainer()
-	const { snapshot, send } = useProjectData(() => params.project)
+	const { data, loading, failed, retry } = useProjectData(() => params.project, ['feedback', 'tickets'])
 	const [pendingId, setPendingId] = createSignal<string>()
 	const [actionError, setActionError] = createSignal(false)
 	const act = async (item: Feedback, action: 'resolve' | 'dismiss') => {
@@ -34,13 +34,13 @@ const FeedbackPage = () => {
 			setActionError(true)
 			return
 		}
-		send({ type: 'RETRY' })
+		retry()
 	}
 	const [status, setStatus] = createSignal<FeedbackStatus>('open')
-	const all = () => snapshot().context.data?.feedback ?? []
+	const all = () => data()?.feedback ?? []
 	const items = createMemo(() => all().filter(item => item.status === status()))
 	const groups = createMemo(() => groupFeedbackByPage(items()))
-	const tickets = () => snapshot().context.data?.tickets ?? []
+	const tickets = () => data()?.tickets ?? []
 	const ticketTitle = (feedback: Feedback) =>
 		feedback.ticketId === undefined ? undefined : tickets().find(ticket => ticket.id === feedback.ticketId)
 	const statuses = () => [
@@ -81,10 +81,10 @@ const FeedbackPage = () => {
 							{content.actionFailed.value}
 						</p>
 					</Show>
-					<Show when={snapshot().matches('failed')}>
-						<LoadError class='mt-5' message={content.loadFailed.value} onRetry={() => send({ type: 'RETRY' })} />
+					<Show when={failed()}>
+						<LoadError class='mt-5' message={content.loadFailed.value} onRetry={retry} />
 					</Show>
-					<Show when={!snapshot().matches('loading')} fallback={<RowSkeleton class='pt-5' rows={4} />}>
+					<Show when={!loading()} fallback={<RowSkeleton class='pt-5' rows={4} />}>
 						<Show
 							when={groups().length > 0}
 							fallback={

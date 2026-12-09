@@ -47,9 +47,8 @@ const JournalRow = (props: { readonly project: string; readonly entry: Entry }) 
 const JournalPage = () => {
 	const content = useIntlayer('journal')
 	const params = useParams<{ readonly project: string; readonly entry?: string }>()
-	const { snapshot, send } = useProjectData(() => params.project)
-	const entries = () => (snapshot().context.data?.entries ?? []).filter(entry => entry.kind === 'journal')
-	const loading = () => snapshot().matches('loading') || snapshot().matches('idle')
+	const { data, loading, failed, retry } = useProjectData(() => params.project, ['entries'])
+	const entries = () => (data()?.entries ?? []).filter(entry => entry.kind === 'journal')
 	const selected = () =>
 		params.entry ? entries().find(item => item.slug === params.entry || item.id === params.entry) : undefined
 
@@ -60,8 +59,8 @@ const JournalPage = () => {
 				<div class='flex h-full flex-col'>
 					<PageHeader title={content.title.value} hint={content.hint.value} />
 					<PageScroll class='max-w-190 pt-4'>
-						<Show when={snapshot().matches('failed')}>
-							<LoadError message={content.loadFailed.value} onRetry={() => send({ type: 'RETRY' })} />
+						<Show when={failed()}>
+							<LoadError message={content.loadFailed.value} onRetry={retry} />
 						</Show>
 						<Show when={!loading()} fallback={<RowSkeleton rows={5} />}>
 							<ul>

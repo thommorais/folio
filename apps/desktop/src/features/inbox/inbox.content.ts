@@ -14,6 +14,7 @@ const inboxContent = {
 		check: t({ en: 'A failed verify run (desktop only)' }),
 		empty: t({ en: 'Nothing waits on you.' }),
 		emptyDetail: t({ en: 'Handoffs and open feedback land here. Read marks are local to this device.' }),
+		readFailed: t({ en: 'Could not save the read status on this device. Try again.' }),
 		loadFailed: t({ en: 'Could not load the inbox.' }),
 		unread: t({ en: 'Unread' }),
 		open: t({ en: 'Open' }),

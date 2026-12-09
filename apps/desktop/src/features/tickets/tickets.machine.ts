@@ -43,8 +43,10 @@ const missing = <T>(): Promise<T> => Promise.reject(new Error('actor not provide
 const idOf = (tickets: readonly Ticket[] | undefined, slug: string | undefined): string | undefined =>
 	slug === undefined ? undefined : tickets?.find(ticket => ticket.slug === slug)?.id
 
-const shownRows = (context: Pick<TicketsContext, 'tickets' | 'expanded' | 'focus'>): readonly TicketRow[] => {
-	const tree = buildTicketTree(context.tickets ?? [])
+const shownRows = (
+	context: Pick<TicketsContext, 'tickets' | 'expanded' | 'focus'>,
+	tree = buildTicketTree(context.tickets ?? []),
+): readonly TicketRow[] => {
 	const focusId = idOf(context.tickets, context.focus)
 	const focused = focusId === undefined ? undefined : ticketSubtree(tree, focusId)
 	return visibleTicketRows(focused ? [focused] : tree, context.expanded)
@@ -65,7 +67,9 @@ const withFocus = (context: TicketsContext, expanded: ReadonlySet<string>): Read
 const withAncestors = (context: TicketsContext, slug: string | undefined): ReadonlySet<string> => {
 	const target = context.tickets?.find(ticket => ticket.slug === slug)
 	if (!target || !context.tickets) return context.expanded
-	return new Set([...context.expanded, ...ticketAncestry(context.tickets, target.id).map(ticket => ticket.id)])
+	const ancestors = ticketAncestry(context.tickets, target.id)
+	if (ancestors.every(ticket => context.expanded.has(ticket.id))) return context.expanded
+	return new Set([...context.expanded, ...ancestors.map(ticket => ticket.id)])
 }
 
 const toggled = (expanded: ReadonlySet<string>, id: string, open: boolean): ReadonlySet<string> => {

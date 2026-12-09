@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import type { SearchPort } from '@thom/desktop-core/ports/search'
+import { ok } from '@thom/safe-return'
+import { describe, expect, it, vi } from 'vitest'
 import { click, heading, linkTo, mountApp, named, settle, text, type, useAppTests } from '_/test/render-app'
 
 useAppTests()
@@ -26,6 +28,24 @@ describe('Search page', () => {
 		await click(linkTo('/projects/folio/docs/architecture'))
 
 		expect(history.get()).toBe('/projects/folio/docs/architecture')
+	})
+
+	it('ignores results that arrive after the kind changes', async () => {
+		let finish!: () => void
+		const delay = new Promise<void>(resolve => { finish = resolve })
+		const query = vi.fn<SearchPort['query']>(async (_, { kind }) => {
+			if (kind) return ok([])
+			await delay
+			return ok([{ id: 'old', projectSlug: 'folio', slug: 'old', kind: 'doc', title: 'Older result', snippet: '' }])
+		})
+		await mountApp('/search?q=same', { search: { query } })
+		await vi.waitFor(() => expect(query).toHaveBeenCalledWith('same', {}))
+		await click(named('Tickets'))
+		await vi.waitFor(() => expect(query).toHaveBeenCalledWith('same', { kind: 'ticket' }))
+		finish()
+		await settle()
+		expect(body()).toContain('No results match that search.')
+		expect(body()).not.toContain('Older result')
 	})
 
 	it('filters by kind', async () => {

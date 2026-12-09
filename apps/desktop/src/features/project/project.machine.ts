@@ -19,7 +19,11 @@ type ProjectContext = {
 	readonly data?: ProjectData
 }
 
-type ProjectEvent = { readonly type: 'LOAD'; readonly project: string } | { readonly type: 'RETRY' }
+type ProjectEvent =
+	| { readonly type: 'LOAD'; readonly project: string }
+	| { readonly type: 'RETRY' }
+	| { readonly type: 'ENTRY_SAVED'; readonly project: string; readonly entry: Entry }
+	| { readonly type: 'DECISION_SAVED'; readonly project: string; readonly decision: Decision }
 
 const missing = <T>(): Promise<T> => Promise.reject(new Error('actor not provided'))
 
@@ -36,6 +40,28 @@ const projectMachine = setup({
 	initial: 'idle',
 	context: {},
 	on: {
+		ENTRY_SAVED: {
+			guard: ({ context, event }) => context.project === event.project,
+			actions: assign({
+				data: ({ context, event }) =>
+					context.data && {
+						...context.data,
+						entries: context.data.entries.map(entry => (entry.id === event.entry.id ? event.entry : entry)),
+					},
+			}),
+		},
+		DECISION_SAVED: {
+			guard: ({ context, event }) => context.project === event.project,
+			actions: assign({
+				data: ({ context, event }) =>
+					context.data && {
+						...context.data,
+						decisions: context.data.decisions.map(decision =>
+							decision.number === event.decision.number ? event.decision : decision,
+						),
+					},
+			}),
+		},
 		LOAD: {
 			guard: ({ context, event }) => context.project !== event.project || context.data === undefined,
 			target: '.loading',

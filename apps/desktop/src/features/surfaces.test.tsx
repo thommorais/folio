@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest'
-import { click, heading, linkTo, mountApp, named, text, type, useAppTests } from '_/test/render-app'
+import { createFixtureEntries } from '@thom/adapter-desktop-fixtures/entries'
+import { createFixtureFeedback } from '@thom/adapter-desktop-fixtures/feedback'
+import { err } from '@thom/safe-return'
+import { describe, expect, it, vi } from 'vitest'
+import { click, heading, linkTo, settle, mountApp, named, text, type, useAppTests } from '_/test/render-app'
 
 useAppTests()
 
@@ -125,6 +128,52 @@ describe('Docs', () => {
 		expect(body()).not.toContain('Hexagonal.')
 	})
 
+	it('binds saves to the document being edited across detail route changes', async () => {
+		const entries = createFixtureEntries()
+		const save = vi.spyOn(entries, 'save')
+		const { history } = await mountApp('/projects/folio/docs/architecture', { entries })
+		await click(named('Edit'))
+		await click(named('Save'))
+
+		history.set({ value: '/projects/folio/docs/permissions' })
+		await settle()
+		expect(heading()).toBe('Permissions')
+		await click(named('Edit'))
+		await type(document.querySelector('textarea'), 'Updated permissions')
+		await click(named('Save'))
+		expect(save.mock.lastCall).toEqual(['folio', 'doc-permissions', 'Updated permissions'])
+
+		history.set({ value: '/projects/folio/docs/architecture' })
+		await settle()
+		expect(body()).toContain('Hexagonal.')
+		expect(body()).not.toContain('Updated permissions')
+	})
+
+	it('preserves the next document and its draft when a previous save finishes', async () => {
+		const entries = createFixtureEntries()
+		let finish!: () => void
+		const delay = new Promise<void>(resolve => { finish = resolve })
+		const save: typeof entries.save = async (...args) => {
+			await delay
+			return entries.save(...args)
+		}
+		const { history } = await mountApp('/projects/folio/docs/architecture', { entries: { ...entries, save } })
+		await click(named('Edit'))
+		await type(document.querySelector('textarea'), 'Updated architecture')
+		await click(named('Save'))
+		history.set({ value: '/projects/folio/docs/permissions' })
+		await settle()
+		await click(named('Edit'))
+		await type(document.querySelector('textarea'), 'Permissions draft')
+		finish()
+		await settle()
+		expect(document.querySelector('textarea')?.value).toBe('Permissions draft')
+
+		history.set({ value: '/projects/folio/docs/architecture' })
+		await settle()
+		expect(body()).toContain('Updated architecture')
+	})
+
 	it('formats the doc body from the toolbar', async () => {
 		await mountApp('/projects/folio/docs/architecture')
 
@@ -177,6 +226,14 @@ describe('Log permalink', () => {
 })
 
 describe('Journal', () => {
+	it('loads journal entries independently of the feedback port', async () => {
+		const feedback = createFixtureFeedback()
+		const list = vi.fn<typeof feedback.list>(async () => err('unavailable'))
+		await mountApp('/projects/folio/journal', { feedback: { ...feedback, list } })
+		expect(body()).toContain('Search repository landed')
+		expect(list).not.toHaveBeenCalled()
+	})
+
 	it('lists journal entries', async () => {
 		await mountApp('/projects/folio/journal')
 

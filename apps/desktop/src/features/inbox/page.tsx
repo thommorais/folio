@@ -1,17 +1,14 @@
+import { useShell } from '_/components/shell/shell-context'
 import { formatAge } from '@thom/desktop-core/domain/age'
 import type { ActivityKind, InboxItem } from '@thom/desktop-core/domain/activity'
-import { createSignal, For, Show } from 'solid-js'
+import { onSettled, createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
-import { fromPromise } from 'xstate'
-import { useActor } from '_/app/actor/use-actor'
 import { useContainer } from '_/app/container'
-import { markAllRead, markRead, readIds } from '_/app/inbox'
 import { KindLabel } from '_/components/records/kind'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
 import { Hint } from '_/components/ui/keycap'
 import { PageHeader } from '_/features/project/page-header'
-import { inboxMachine } from './inbox.machine'
 
 type GroupBy = 'project' | 'kind'
 
@@ -29,39 +26,22 @@ const kindDescription = (kind: ActivityKind, content: ReturnType<typeof useIntla
 
 const InboxPage = () => {
 	const content = useIntlayer('inbox')
-	const container = useContainer()
+	const { clock } = useContainer()
+	const { inbox } = useShell()
+	onSettled(inbox.refresh)
 	const [groupBy, setGroupBy] = createSignal<GroupBy>('project')
-	const [read, setRead] = createSignal<ReadonlySet<string>>(readIds())
-	const [snapshot, send] = useActor(
-		inboxMachine.provide({
-			actors: {
-				load: fromPromise(() =>
-					container.inbox === undefined
-						? Promise.resolve({ success: true as const, data: [] })
-						: container.inbox.list(),
-				),
-			},
-		}),
-	)
-	const now = () => new Date()
-	const items = () => snapshot().context.items ?? []
-	const isUnread = (item: InboxItem) => item.unread && !read().has(item.id)
-	const groups = () => {
+	const { items } = inbox
+	const groups = createMemo(() => {
 		const map = new Map<string, InboxItem[]>()
 		for (const item of items()) {
 			const key = groupKey(item, groupBy())
-			map.set(key, [...(map.get(key) ?? []), item])
+			const group = map.get(key)
+			if (group) group.push(item)
+			else map.set(key, [item])
 		}
 		return [...map.entries()]
-	}
-	const markAll = () => {
-		markAllRead(items())
-		setRead(new Set([...read(), ...items().map(item => item.id)]))
-	}
-	const markOne = (item: InboxItem) => {
-		markRead([item.id])
-		setRead(new Set([...read(), item.id]))
-	}
+	})
+	const markAll = () => inbox.markRead(inbox.unread().map(item => item.id))
 
 	return (
 		<div class='flex h-full flex-col'>
@@ -95,10 +75,13 @@ const InboxPage = () => {
 			/>
 			<div class='h-full overflow-y-auto'>
 				<div class='mx-auto flex w-full max-w-220 flex-col px-[max(1.5rem,var(--shell-inset,0px))] pb-16'>
-					<Show when={snapshot().matches('failed')}>
-						<LoadError class='mt-5' message={content.loadFailed.value} onRetry={() => send({ type: 'RETRY' })} />
+					<Show when={inbox.readFailed()}>
+						<p role='alert' class='text-red mt-5 text-xs'>{content.readFailed.value}</p>
 					</Show>
-					<Show when={!snapshot().matches('loading')} fallback={<RowSkeleton class='pt-5' rows={4} />}>
+					<Show when={inbox.failed()}>
+						<LoadError class='mt-5' message={content.loadFailed.value} onRetry={inbox.refresh} />
+					</Show>
+					<Show when={!inbox.loading()} fallback={<RowSkeleton class='pt-5' rows={4} />}>
 						<Show
 							when={items().length > 0}
 							fallback={
@@ -118,50 +101,50 @@ const InboxPage = () => {
 								</div>
 							}
 						>
-							<For each={groups()}>
-								{([name, group]) => (
+							<For each={groups()} keyed={group => group[0]}>
+								{group => (
 									<section class='pt-4'>
 										<div class='flex items-center gap-2 pb-1'>
-											<h2 class='text-fg text-[13px] font-medium'>{name}</h2>
-											<span class='text-muted font-mono text-[11px]'>{String(group.length)}</span>
+											<h2 class='text-fg text-[13px] font-medium'>{group()[0]}</h2>
+											<span class='text-muted font-mono text-[11px]'>{String(group()[1].length)}</span>
 											<span class='bg-line h-px flex-1' />
 										</div>
 										<ul>
-											<For each={group}>
+											<For each={group()[1]} keyed={item => item.id}>
 												{item => (
 													<li class='border-line flex h-12 items-center gap-3 border-b'>
 														<span
-															class={`size-1.5 shrink-0 rounded-full ${isUnread(item) ? 'bg-blue' : ''}`}
-															role={isUnread(item) ? 'img' : undefined}
-															aria-label={isUnread(item) ? content.unread.value : undefined}
+															class={`size-1.5 shrink-0 rounded-full ${item().unread ? 'bg-blue' : ''}`}
+															role={item().unread ? 'img' : undefined}
+															aria-label={item().unread ? content.unread.value : undefined}
 														/>
-														<KindLabel kind={item.kind} class='h-5' />
+														<KindLabel kind={item().kind} class='h-5' />
 														<Show
-															when={item.href}
+															when={item().href}
 															fallback={
 																<span class='flex min-w-0 flex-1 flex-col'>
 																	<span class='text-fg truncate text-[13px]'>
-																		{item.title} · {item.projectName}
+																		{item().title} · {item().projectName}
 																	</span>
-																	<Show when={item.preview}>
-																		<span class='text-muted truncate text-xs'>{item.preview}</span>
+																	<Show when={item().preview}>
+																		<span class='text-muted truncate text-xs'>{item().preview}</span>
 																	</Show>
 																</span>
 															}
 														>
 															{href => (
-																<a href={href()} class='flex min-w-0 flex-1 flex-col' onClick={() => markOne(item)}>
+																<a href={href()} class='flex min-w-0 flex-1 flex-col' onClick={() => inbox.markRead([item().id])}>
 																	<span class='text-fg truncate text-[13px]'>
-																		{item.title} · {item.projectName}
+																		{item().title} · {item().projectName}
 																	</span>
-																	<Show when={item.preview}>
-																		<span class='text-muted truncate text-xs'>{item.preview}</span>
+																	<Show when={item().preview}>
+																		<span class='text-muted truncate text-xs'>{item().preview}</span>
 																	</Show>
 																</a>
 															)}
 														</Show>
-														<time class='text-muted shrink-0 font-mono text-[11px]' datetime={item.at.toISOString()}>
-															{formatAge(item.at, now())}
+														<time class='text-muted shrink-0 font-mono text-[11px]' datetime={item().at.toISOString()}>
+															{formatAge(item().at, clock.now())}
 														</time>
 													</li>
 												)}

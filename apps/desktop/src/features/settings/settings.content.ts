@@ -32,6 +32,7 @@ const settingsContent = {
 		commitMessage: t({ en: 'Commit message' }),
 		commitPlaceholder: t({ en: 'Describe the workspace change' }),
 		working: t({ en: 'Working…' }),
+		retry: t({ en: 'Retry' }),
 		syncFailed: t({ en: 'The Git operation failed. Check the repository and try again.' }),
 		archiveTitle: t({ en: 'Archive this project' }),
 		archiveDetail: t({

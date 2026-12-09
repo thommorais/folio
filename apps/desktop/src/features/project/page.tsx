@@ -61,7 +61,7 @@ const OverviewPage = () => {
 	const content = useIntlayer('overview')
 	const params = useParams<{ readonly project: string }>()
 	const shell = useShell()
-	const { snapshot, send } = useProjectData(() => params.project)
+	const { data, loading, failed, retry } = useProjectData(() => params.project, ['tickets', 'entries', 'decisions', 'plans'])
 	const project = () => shell.projects().find(item => item.slug === params.project)
 	const now = () => new Date()
 	const [marker, setMarker] = createSignal<Date>()
@@ -90,7 +90,6 @@ const OverviewPage = () => {
 		return dayOf(date)
 	}
 
-	const data = () => snapshot().context.data
 	const tickets = () => data()?.tickets ?? []
 	const entries = () => data()?.entries ?? []
 	const decisions = () => data()?.decisions ?? []
@@ -167,13 +166,13 @@ const OverviewPage = () => {
 				}
 			>
 				<PageScroll class='pt-5'>
-					<Show when={snapshot().matches('failed')}>
-						<LoadError message={content.loadFailed.value} onRetry={() => send({ type: 'RETRY' })} />
+					<Show when={failed()}>
+						<LoadError message={content.loadFailed.value} onRetry={retry} />
 					</Show>
 					<Show
 						when={data()}
 						fallback={
-							<Show when={snapshot().matches('loading')}>
+							<Show when={loading()}>
 								<RowSkeleton rows={6} />
 							</Show>
 						}

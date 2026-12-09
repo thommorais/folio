@@ -1,18 +1,22 @@
 import type { Safe } from '@thom/safe-return'
 import { err, ok } from '@thom/safe-return'
-import { type Accessor, createEffect } from 'solid-js'
+import { type Accessor, createEffect, createMemo } from 'solid-js'
 import { fromPromise } from 'xstate'
 import { type Container, useContainer } from '_/app/container'
 import { useActor } from '_/app/actor/use-actor'
 import { type ProjectData, projectMachine } from './project.machine'
 
-const loadProject = async (container: Container, project: string): Promise<Safe<ProjectData, string>> => {
+const loadProject = async (
+	container: Container,
+	project: string,
+	fields: readonly (keyof ProjectData)[],
+): Promise<Safe<ProjectData, string>> => {
 	const [tickets, entries, plans, decisions, feedback] = await Promise.all([
-		container.tickets.list(project, { includeArchived: true }),
-		container.entries.list(project, {}),
-		container.plans.list(project),
-		container.decisions.list(project, {}),
-		container.feedback.list(project, {}),
+		fields.includes('tickets') ? container.tickets.list(project, { includeArchived: true }) : ok([]),
+		fields.includes('entries') ? container.entries.list(project, {}) : ok([]),
+		fields.includes('plans') ? container.plans.list(project) : ok([]),
+		fields.includes('decisions') ? container.decisions.list(project, {}) : ok([]),
+		fields.includes('feedback') ? container.feedback.list(project, {}) : ok([]),
 	])
 	if (!tickets.success) return err(tickets.error)
 	if (!entries.success) return err(entries.error)
@@ -29,12 +33,12 @@ const loadProject = async (container: Container, project: string): Promise<Safe<
 	})
 }
 
-const useProjectData = (project: Accessor<string>) => {
+const useProjectData = <Field extends keyof ProjectData>(project: Accessor<string>, fields: readonly Field[]) => {
 	const container = useContainer()
 	const [snapshot, send] = useActor(
 		projectMachine.provide({
 			actors: {
-				load: fromPromise(({ input }: { input: string }) => loadProject(container, input)),
+				load: fromPromise(({ input }: { input: string }) => loadProject(container, input, fields)),
 			},
 		}),
 	)
@@ -44,7 +48,16 @@ const useProjectData = (project: Accessor<string>) => {
 		slug => send({ type: 'LOAD', project: slug }),
 	)
 
-	return { snapshot, send }
+	const data = createMemo((): Pick<ProjectData, Field> | undefined => snapshot().context.data)
+	const status = createMemo(() => snapshot().value)
+	return {
+		data,
+		loading: () => status() === 'loading' || status() === 'idle',
+		failed: () => status() === 'failed',
+		ready: () => status() === 'ready',
+		retry: () => send({ type: 'RETRY' }),
+		send,
+	}
 }
 
-export { loadProject, useProjectData }
+export { useProjectData }

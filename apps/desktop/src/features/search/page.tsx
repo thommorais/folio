@@ -1,10 +1,10 @@
-import type { SearchHit, SearchKind } from '@thom/desktop-core/domain/search'
+import type { SearchKind } from '@thom/desktop-core/domain/search'
 import { groupHits } from '@thom/desktop-core/domain/search'
 import { useLocation, useNavigate } from '@solidjs/router'
 import { Search } from 'lucide-static'
-import { createEffect, createSignal, For, onCleanup, Show, untrack } from 'solid-js'
+import { createEffect, createSignal, For, Show, untrack } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
-import { useContainer } from '_/app/container'
+import { useSearch } from './use-search'
 import { searchPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
 import { PageHeader, PageScroll } from '_/features/project/page-header'
@@ -15,7 +15,7 @@ const FILTERS: readonly SearchKind[] = ['ticket', 'plan', 'doc', 'journal', 'dec
 const SearchPage = () => {
 	const page = useIntlayer('search-page')
 	const labels = useIntlayer('search')
-	const container = useContainer()
+	const { search, hits, pending, failed } = useSearch()
 	const location = useLocation()
 	const navigate = useNavigate()
 	const initial = new URLSearchParams(untrack(() => location.search))
@@ -23,10 +23,6 @@ const SearchPage = () => {
 	const [query, setQuery] = createSignal(initial.get('q') ?? '')
 	const [kind, setKind] = createSignal<SearchKind | undefined>(initialKind)
 	let synced = false
-	const [hits, setHits] = createSignal<readonly SearchHit[]>([])
-	const [pending, setPending] = createSignal(false)
-	const [failed, setFailed] = createSignal(false)
-	let timer: ReturnType<typeof setTimeout> | undefined
 
 	createEffect(
 		() => location.search,
@@ -44,32 +40,10 @@ const SearchPage = () => {
 	createEffect(
 		() => [query(), kind()] as const,
 		([text, selected]) => {
-			clearTimeout(timer)
 			navigate(searchPath(text, selected), { replace: true })
-			const needle = text.trim()
-			if (needle === '') {
-				setHits([])
-				setPending(false)
-				setFailed(false)
-				return
-			}
-			setPending(true)
-			setFailed(false)
-			timer = setTimeout(async () => {
-				const result = await container.search.query(needle, selected === undefined ? {} : { kind: selected })
-				if (query().trim() !== needle) return
-				setPending(false)
-				if (!result.success) {
-					setFailed(true)
-					setHits([])
-					return
-				}
-				setHits(result.data)
-			}, 120)
-			return () => clearTimeout(timer)
+			search(text, selected)
 		},
 	)
-	onCleanup(() => clearTimeout(timer))
 
 	const groups = () => groupHits(hits())
 
