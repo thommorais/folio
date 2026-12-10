@@ -1,4 +1,4 @@
-import { PlansError, type PlansPort } from '@thom/desktop-core/ports/plans'
+import { PlansError, type PlanDraft, type PlansPort } from '@thom/desktop-core/ports/plans'
 import { err, ok } from '@thom/safe-return'
 import { type PlanDto, toPlan } from './dto'
 import { type CallFailure, call, type Invoke } from './invoke'
@@ -13,6 +13,10 @@ const createTauriPlans = (invoke: Invoke): PlansPort => ({
 	},
 	get: async (project, plan) => {
 		const result = await call<PlanDto>(invoke, 'show_plan', { project, plan })
+		return result.success ? ok(toPlan(result.data)) : err(toPlansError(result.error))
+	},
+	update: async (project, plan, draft: PlanDraft) => {
+		const result = await call<PlanDto>(invoke, 'update_plan', { project, plan, draft })
 		return result.success ? ok(toPlan(result.data)) : err(toPlansError(result.error))
 	},
 	create: async (project, draft) => {

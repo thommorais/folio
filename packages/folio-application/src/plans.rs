@@ -27,6 +27,23 @@ impl Folio {
         Ok(plan)
     }
 
+    pub fn update_plan(
+        &self,
+        project_ref: &str,
+        reference: &str,
+        input: NewPlan,
+    ) -> DomainResult<Plan> {
+        let project = self.project(project_ref)?;
+        let mut plan = self.plan(&project, reference)?;
+        let now = self.clock.now();
+        plan.set_title(input.title, now)?;
+        plan.set_goal(input.goal, now)?;
+        plan.set_tags(input.tags, now)?;
+        plan.set_status(input.status, now);
+        self.plans.put(&plan)?;
+        Ok(plan)
+    }
+
     pub fn list_plans(&self, project_ref: &str) -> DomainResult<Vec<Plan>> {
         let project = self.project(project_ref)?;
         let mut plans = self.plans.list(&project.id)?;

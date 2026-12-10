@@ -159,6 +159,21 @@ describe('createFixtureKnowledge update', () => {
 	})
 })
 
+describe('createFixturePlans update', () => {
+	it('updates title, goal and status', async () => {
+		const plans = createFixturePlans()
+
+		const result = await plans.update('folio', 'make-the-work-legible', {
+			title: 'Legibility',
+			goal: 'Readable',
+			status: 'done',
+		})
+
+		expect(result.success && result.data.title).toBe('Legibility')
+		expect(result.success && result.data.status).toBe('done')
+	})
+})
+
 describe('createFixtureDecisions revise', () => {
 	it('revises content and bumps the version', async () => {
 		const decisions = createFixtureDecisions()

@@ -22,6 +22,17 @@ describe('Plan authoring', () => {
 		expect(body()).toContain('Ship the app')
 		expect(body()).toContain('Everything reads')
 	})
+
+	it('edits a plan in place', async () => {
+		await mountApp('/projects/folio/plans/make-the-work-legible')
+
+		await click(named('Edit'))
+		await type(document.querySelector<HTMLInputElement>('input[aria-label="Plan title"]')!, 'Legibility plan')
+		await click(named('Save'))
+		await settle()
+
+		expect(body()).toContain('Legibility plan')
+	})
 })
 
 describe('Knowledge authoring', () => {

@@ -402,6 +402,19 @@ fn create_plan(
 }
 
 #[tauri::command]
+fn update_plan(
+    project: String,
+    plan: String,
+    draft: edits::PlanDraft,
+    state: State<'_, AppState>,
+) -> Result<PlanDto, String> {
+    with_workspace(&state, |workspace| {
+        edits::update_plan(&workspace.folio, &project, &plan, draft)
+    })
+    .map(|plan| PlanDto::from(&plan))
+}
+
+#[tauri::command]
 fn create_knowledge(
     draft: edits::KnowledgeDraft,
     state: State<'_, AppState>,
@@ -722,6 +735,7 @@ pub fn run() {
             sync_commit,
             sync_push,
             create_plan,
+            update_plan,
             create_knowledge,
             update_knowledge,
             set_decision_status,

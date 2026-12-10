@@ -98,6 +98,30 @@ pub struct KnowledgeDraft {
     pub tags: Vec<String>,
 }
 
+pub fn update_plan(
+    folio: &Folio,
+    project: &str,
+    reference: &str,
+    draft: PlanDraft,
+) -> DomainResult<Plan> {
+    let status = if draft.status.trim().is_empty() {
+        PlanStatus::Active
+    } else {
+        PlanStatus::parse(&draft.status)?
+    };
+    folio.update_plan(
+        project,
+        reference,
+        NewPlan {
+            title: draft.title,
+            goal: draft.goal,
+            ticket: None,
+            status,
+            tags: Vec::new(),
+        },
+    )
+}
+
 pub fn create_knowledge(folio: &Folio, draft: KnowledgeDraft) -> DomainResult<Knowledge> {
     folio.create_knowledge(NewKnowledge {
         title: draft.title,

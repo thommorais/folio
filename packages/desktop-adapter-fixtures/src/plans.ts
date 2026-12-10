@@ -78,6 +78,21 @@ const createFixturePlans = (seed: readonly Plan[] = DEMO_PLANS): PlansPort => {
 			const found = plans.find(item => item.projectId === project && (item.slug === reference || item.id === reference))
 			return found ? ok(found) : err(PlansError.NotFound)
 		},
+		update: async (project, reference, draft) => {
+			const found = plans.find(item => item.projectId === project && (item.slug === reference || item.id === reference))
+			if (found === undefined) return err(PlansError.NotFound)
+			const title = draft.title.trim()
+			if (title === '') return err(PlansError.Invalid)
+			const next = {
+				...found,
+				title,
+				goal: draft.goal.trim(),
+				status: draft.status,
+				updatedAt: new Date(),
+			}
+			plans = plans.map(item => (item.id === found.id ? next : item))
+			return ok(next)
+		},
 		create: async (project, draft) => {
 			const title = draft.title.trim()
 			const base = slugOf(title)

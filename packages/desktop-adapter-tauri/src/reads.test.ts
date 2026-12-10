@@ -165,6 +165,19 @@ describe('createTauriPlans', () => {
 		expect(result.success && result.data.title).toBe('Ship the app')
 	})
 
+	it('updates through update_plan', async () => {
+		const invoke = fakeInvoke({ update_plan: planDto() })
+		const plans = createTauriPlans(invoke)
+
+		await plans.update('folio', 'work', { title: 'Work', goal: '', status: 'active' })
+
+		expect(invoke).toHaveBeenCalledWith('update_plan', {
+			project: 'folio',
+			plan: 'work',
+			draft: { title: 'Work', goal: '', status: 'active' },
+		})
+	})
+
 	it('reports a missing plan', async () => {
 		const result = await createTauriPlans(fakeInvoke({ show_plan: new Error('not found: plan') })).get('folio', 'gone')
 
