@@ -130,6 +130,32 @@ const createFixtureDecisions = (seed: readonly Decision[] = DEMO_DECISIONS): Dec
 				},
 			])
 		},
+		revise: async (project, number, draft) => {
+			const found = decisions.find(item => item.projectId === project && item.number === number)
+			if (!found) return err(DecisionsError.NotFound)
+			const next = {
+				...found,
+				title: draft.title,
+				context: draft.context,
+				drivers: draft.drivers ?? found.drivers,
+				options: (draft.options ?? found.options).map(option => ({
+					key: option.key,
+					text: option.text,
+					pros: option.pros ?? [],
+					cons: option.cons ?? [],
+				})),
+				chosen: draft.chosen,
+				outcome: draft.outcome,
+				why: draft.why,
+				positive: draft.positive ?? found.positive,
+				negative: draft.negative ?? found.negative,
+				links: draft.links ?? found.links,
+				version: found.version + 1,
+				updatedAt: new Date(),
+			}
+			decisions = decisions.map(item => (item.id === found.id ? next : item))
+			return ok(next)
+		},
 		setStatus: async (project, number, action) => {
 			const found = decisions.find(item => item.projectId === project && item.number === number)
 			if (!found) return err(DecisionsError.NotFound)

@@ -1,4 +1,4 @@
-import { DecisionsError, type DecisionsPort } from '@thom/desktop-core/ports/decisions'
+import { DecisionsError, type DecisionDraft, type DecisionsPort } from '@thom/desktop-core/ports/decisions'
 import { err, ok } from '@thom/safe-return'
 import { type DecisionDto, toDecision } from './dto'
 import { type CallFailure, call, type Invoke } from './invoke'
@@ -17,6 +17,10 @@ const createTauriDecisions = (invoke: Invoke): DecisionsPort => ({
 	},
 	get: async (project, number) => {
 		const result = await call<DecisionDto>(invoke, 'show_decision', { project, number })
+		return result.success ? ok(toDecision(result.data)) : err(toDecisionsError(result.error))
+	},
+	revise: async (project, number, draft: DecisionDraft) => {
+		const result = await call<DecisionDto>(invoke, 'revise_decision', { project, number, draft })
 		return result.success ? ok(toDecision(result.data)) : err(toDecisionsError(result.error))
 	},
 	versions: async (project, number) => {

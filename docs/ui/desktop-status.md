@@ -19,7 +19,7 @@ tracks which designed surfaces are wired, so the next slice starts from facts.
 | Activity | `/projects/:project/activity` | entries and decisions, kind filters |
 | Log permalink | `/projects/:project/logs/:entry` | log, handoff or resolution with its ticket and neighbours |
 | Journal | `/projects/:project/journal[/:entry]` | journal entries, reader with outline, new entry |
-| Decisions | `/projects/:project/decisions[/:number]` | ADRs grouped by status, accept/reject/deprecate, version snapshots |
+| Decisions | `/projects/:project/decisions[/:number]` | ADRs grouped by status, accept/reject/deprecate, revise with version snapshots |
 | Interviews | `/projects/:project/interviews[/:interview]` | rooms with questions, options, thread, answer, skip and finish |
 | Search | `/search?q=&kind=` | full results over the shared index, reachable from the palette |
 | Shortcut sheet | `?` | implemented shortcuts and `g` navigation (`?` closes) |

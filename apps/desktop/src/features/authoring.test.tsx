@@ -56,6 +56,20 @@ describe('Knowledge authoring', () => {
 	})
 })
 
+describe('Decision revisions', () => {
+	it('revises a decision and bumps its version', async () => {
+		await mountApp('/projects/folio/decisions/2')
+
+		await click(named('Revise'))
+		await type(document.querySelector<HTMLInputElement>('input[aria-label="Decision title"]')!, 'Revised title')
+		await click(named('Save revision'))
+		await settle()
+
+		expect(body()).toContain('Revised title')
+		expect(body()).toContain('version 2')
+	})
+})
+
 describe('Decision actions', () => {
 	it('keeps status and version history scoped to the project', async () => {
 		const first = DEMO_DECISIONS.find(item => item.number === 2)!

@@ -425,6 +425,19 @@ fn update_knowledge(
 }
 
 #[tauri::command]
+fn revise_decision(
+    project: String,
+    number: u32,
+    draft: edits::DecisionDraft,
+    state: State<'_, AppState>,
+) -> Result<DecisionDto, String> {
+    with_workspace(&state, |workspace| {
+        edits::revise_decision(&workspace.folio, &project, number, draft)
+    })
+    .map(|decision| DecisionDto::from(&decision))
+}
+
+#[tauri::command]
 fn set_decision_status(
     project: String,
     number: u32,
@@ -712,6 +725,7 @@ pub fn run() {
             create_knowledge,
             update_knowledge,
             set_decision_status,
+            revise_decision,
             list_decisions,
             show_decision,
             decision_versions,

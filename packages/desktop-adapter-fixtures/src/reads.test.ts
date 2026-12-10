@@ -159,6 +159,25 @@ describe('createFixtureKnowledge update', () => {
 	})
 })
 
+describe('createFixtureDecisions revise', () => {
+	it('revises content and bumps the version', async () => {
+		const decisions = createFixtureDecisions()
+		const before = await decisions.get('folio', 2)
+		const version = before.success ? before.data.version : 0
+
+		const result = await decisions.revise('folio', 2, {
+			title: 'Revised',
+			context: 'New context',
+			chosen: 'a',
+			outcome: '',
+			why: '',
+		})
+
+		expect(result.success && result.data.title).toBe('Revised')
+		expect(result.success && result.data.version).toBe(version + 1)
+	})
+})
+
 describe('createFixtureFeedback actions', () => {
 	it('resolves and dismisses an item', async () => {
 		const feedback = createFixtureFeedback()
