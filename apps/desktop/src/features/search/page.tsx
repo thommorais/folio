@@ -5,6 +5,7 @@ import { Search } from 'lucide-static'
 import { createEffect, createSignal, For, Show, untrack } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { useSearch } from './use-search'
+import { dataRevision } from '_/app/refresh'
 import { searchPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
 import { PageHeader, PageScroll } from '_/features/project/page-header'
@@ -38,7 +39,7 @@ const SearchPage = () => {
 	)
 
 	createEffect(
-		() => [query(), kind()] as const,
+		() => [query(), kind(), dataRevision()] as const,
 		([text, selected]) => {
 			navigate(searchPath(text, selected), { replace: true })
 			search(text, selected)

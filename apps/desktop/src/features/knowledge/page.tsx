@@ -6,6 +6,7 @@ import { createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { fromPromise } from 'xstate'
 import { useActor } from '_/app/actor/use-actor'
+import { useDataRefresh } from '_/app/refresh'
 import { useContainer } from '_/app/container'
 import { knowledgePath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
@@ -139,6 +140,7 @@ const KnowledgePage = () => {
 		send({ type: 'RETRY' })
 		navigate(knowledgePath(result.data.slug))
 	}
+	useDataRefresh(() => send({ type: 'RETRY' }))
 
 	return (
 		<div class='flex h-full'>

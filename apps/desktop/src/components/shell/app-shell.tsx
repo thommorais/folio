@@ -15,6 +15,7 @@ import { createThemeControl } from '_/app/theme'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
 import { IconButton } from '_/components/ui/icon-button'
+import { installRefreshListener } from '_/app/refresh'
 import { useWorkspaceInbox } from '_/features/inbox/use-inbox'
 import { CommandPalette } from '_/features/search/palette'
 import { ShortcutSheet } from './shortcut-sheet'
@@ -195,6 +196,7 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 			<Match when={data()}>
 				{loaded => {
 					const inbox = useWorkspaceInbox()
+					onSettled(() => installRefreshListener(() => inbox.refresh()))
 					return (
 						<ShellContext
 							value={{

@@ -14,6 +14,7 @@ import type { Safe } from '@thom/safe-return'
 import { useIntlayer } from 'solid-intlayer'
 import { fromPromise } from 'xstate'
 import { useActor } from '_/app/actor/use-actor'
+import { useDataRefresh } from '_/app/refresh'
 import { useContainer } from '_/app/container'
 import { interviewPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
@@ -362,6 +363,7 @@ const InterviewPage = () => {
 			},
 		}),
 	)
+	useDataRefresh(() => send({ type: 'RETRY' }))
 	createEffect(
 		() => [params.project, params.interview] as const,
 		([project, interview]) => send({ type: 'LOAD', project, interview }),

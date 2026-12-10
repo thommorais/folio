@@ -4,6 +4,7 @@ import { createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { fromPromise } from 'xstate'
 import { useActor } from '_/app/actor/use-actor'
+import { useDataRefresh } from '_/app/refresh'
 import { useContainer } from '_/app/container'
 import { ticketPath } from '_/app/route-paths'
 import { useShell } from '_/components/shell/shell-context'
@@ -74,6 +75,7 @@ const MyWorkPage = () => {
 	const titleOf = (item: WorkTicket) => item.ticket.title
 	const linkOf = (item: WorkTicket) => ticketPath(item.project.slug, item.ticket.slug)
 	const statusName = (status: TicketStatus) => status.replace('_', ' ')
+	useDataRefresh(() => send({ type: 'RETRY' }))
 
 	return (
 		<div class='flex h-full flex-col'>

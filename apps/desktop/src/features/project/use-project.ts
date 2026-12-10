@@ -4,6 +4,7 @@ import { type Accessor, createEffect, createMemo } from 'solid-js'
 import { fromPromise } from 'xstate'
 import { type Container, useContainer } from '_/app/container'
 import { useActor } from '_/app/actor/use-actor'
+import { useDataRefresh } from '_/app/refresh'
 import { type ProjectData, projectMachine } from './project.machine'
 
 const loadProject = async (
@@ -47,6 +48,7 @@ const useProjectData = <Field extends keyof ProjectData>(project: Accessor<strin
 		() => project(),
 		slug => send({ type: 'LOAD', project: slug }),
 	)
+	useDataRefresh(() => send({ type: 'RETRY' }))
 
 	const data = createMemo((): Pick<ProjectData, Field> | undefined => snapshot().context.data)
 	const status = createMemo(() => snapshot().value)
