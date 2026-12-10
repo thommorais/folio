@@ -312,6 +312,44 @@ describe('createTauriEvents', () => {
 	})
 })
 
+describe('createTauriEntries creation', () => {
+	it('creates an entry through the create_entry command', async () => {
+		const dto = {
+			id: 'new-doc',
+			project_id: 'folio',
+			ticket_id: null,
+			plan_id: null,
+			kind: 'doc' as const,
+			slug: 'runbook',
+			title: 'Runbook',
+			body: 'Restart it.',
+			branch: '',
+			pr: '',
+			external_ref: '',
+			outcome: null,
+			created_by: '',
+			tags: ['ops'],
+			created_at: '2026-12-03T10:00:00Z',
+			updated_at: '2026-12-03T10:00:00Z',
+		}
+		const invoke = fakeInvoke({ create_entry: dto })
+		const entries = createTauriEntries(invoke)
+
+		const created = await entries.create('folio', {
+			kind: 'doc',
+			title: 'Runbook',
+			body: 'Restart it.',
+			tags: ['ops'],
+		})
+
+		expect(invoke).toHaveBeenCalledWith('create_entry', {
+			project: 'folio',
+			draft: { kind: 'doc', title: 'Runbook', body: 'Restart it.', tags: ['ops'] },
+		})
+		expect(created.success && created.data.slug).toBe('runbook')
+	})
+})
+
 describe('createTauriEntries filtering', () => {
 	const entry = (overrides: Partial<EntryDto> = {}): EntryDto => ({
 		id: 'e1',

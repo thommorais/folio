@@ -132,6 +132,18 @@ describe('createFixtureSearch', () => {
 	})
 })
 
+describe('createFixtureEntries creation', () => {
+	it('creates a doc with a slug and lists it', async () => {
+		const entries = createFixtureEntries()
+
+		const created = await entries.create('folio', { kind: 'doc', title: 'Run book', body: 'Restart it.' })
+
+		expect(created.success && created.data.slug).toBe('run-book')
+		const listed = await entries.list('folio', { kind: 'doc' })
+		expect(listed.success && listed.data.some(entry => entry.slug === 'run-book')).toBe(true)
+	})
+})
+
 describe('createFixtureFeedback actions', () => {
 	it('resolves and dismisses an item', async () => {
 		const feedback = createFixtureFeedback()

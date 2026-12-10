@@ -1,7 +1,7 @@
 import { type Entry, entryHeadline } from '@thom/desktop-core/domain/entry'
-import { useParams } from '@solidjs/router'
+import { useNavigate, useParams } from '@solidjs/router'
 import { GitBranch } from 'lucide-static'
-import { For, Show } from 'solid-js'
+import { createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { journalEntryPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
@@ -10,6 +10,7 @@ import { RowSkeleton } from '_/components/states/row-skeleton'
 import { Gone } from '_/components/states/gone'
 import { EntryReader } from '_/features/entries/reader'
 import { PageHeader, PageScroll } from '_/features/project/page-header'
+import { NewEntryForm } from '_/features/entries/new-entry-form'
 import { useProjectData } from '_/features/project/use-project'
 
 const dayOf = (date: Date) =>
@@ -47,6 +48,8 @@ const JournalRow = (props: { readonly project: string; readonly entry: Entry }) 
 const JournalPage = () => {
 	const content = useIntlayer('journal')
 	const params = useParams<{ readonly project: string; readonly entry?: string }>()
+	const navigate = useNavigate()
+	const [creating, setCreating] = createSignal(false)
 	const { data, loading, failed, retry } = useProjectData(() => params.project, ['entries'])
 	const entries = () => (data()?.entries ?? []).filter(entry => entry.kind === 'journal')
 	const selected = () =>
@@ -57,8 +60,33 @@ const JournalPage = () => {
 			when={params.entry}
 			fallback={
 				<div class='flex h-full flex-col'>
-					<PageHeader title={content.title.value} hint={content.hint.value} />
+					<PageHeader
+						title={content.title.value}
+						hint={content.hint.value}
+						actions={
+							<button
+								type='button'
+								class='border-line text-fg hover:bg-dim inline-flex h-7.5 items-center border px-2 text-[13px]'
+								onClick={() => setCreating(true)}
+							>
+								{content.newEntry.value}
+							</button>
+						}
+					/>
 					<PageScroll class='max-w-190 pt-4'>
+						<Show when={creating()}>
+							<NewEntryForm
+								project={params.project}
+								kind='journal'
+								heading={content.newEntry.value}
+								onCancel={() => setCreating(false)}
+								onCreated={entry => {
+									setCreating(false)
+									retry()
+									navigate(journalEntryPath(params.project, entry.slug ?? entry.id))
+								}}
+							/>
+						</Show>
 						<Show when={failed()}>
 							<LoadError message={content.loadFailed.value} onRetry={retry} />
 						</Show>

@@ -1,6 +1,6 @@
 use folio_application::Folio;
-use folio_application::input::{NewKnowledge, NewPlan, NewTicket, TicketUpdate};
-use folio_domain::{Decision, DomainError, DomainResult, Knowledge, Plan, PlanStatus, Priority, Project, Size, Status, Ticket};
+use folio_application::input::{NewEntry, NewKnowledge, NewPlan, NewTicket, TicketUpdate};
+use folio_domain::{Decision, DomainError, DomainResult, Entry, EntryKind, Knowledge, Plan, PlanStatus, Priority, Project, Size, Status, Ticket};
 use serde::Deserialize;
 
 #[derive(Debug, Default, Deserialize)]
@@ -429,4 +429,37 @@ mod tests {
 
         assert!(matches!(result, Err(DomainError::Invalid { .. })));
     }
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct EntryDraft {
+    pub kind: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub body: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub ticket: Option<String>,
+    #[serde(default)]
+    pub plan: Option<String>,
+    #[serde(default)]
+    pub slug: Option<String>,
+}
+
+pub fn create_entry(folio: &Folio, project: &str, draft: EntryDraft) -> DomainResult<Entry> {
+    let title = draft.title.trim();
+    folio.write_entry(NewEntry {
+        project: project.to_string(),
+        kind: EntryKind::parse(&draft.kind)?,
+        ticket: draft.ticket,
+        plan: draft.plan,
+        title: (!title.is_empty()).then(|| title.to_string()),
+        slug: draft.slug,
+        body: draft.body,
+        tags: draft.tags,
+        outcome: None,
+        meta: std::collections::BTreeMap::new(),
+    })
 }

@@ -1,7 +1,7 @@
 import { formatAge } from '@thom/desktop-core/domain/age'
 import { type Entry, entryHeadline } from '@thom/desktop-core/domain/entry'
 import type { Ticket } from '@thom/desktop-core/domain/ticket'
-import { useParams } from '@solidjs/router'
+import { useNavigate, useParams } from '@solidjs/router'
 import { Search } from 'lucide-static'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
@@ -10,6 +10,7 @@ import { Icon } from '_/components/icon'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
 import { Gone } from '_/components/states/gone'
+import { NewEntryForm } from '_/features/entries/new-entry-form'
 import { EntryReader } from '_/features/entries/reader'
 import { PageHeader, PageScroll } from '_/features/project/page-header'
 import { useProjectData } from '_/features/project/use-project'
@@ -117,7 +118,9 @@ const DocsIndex = (props: {
 	readonly onRetry: () => void
 }) => {
 	const content = useIntlayer('docs')
+	const navigate = useNavigate()
 	const [query, setQuery] = createSignal('')
+	const [creating, setCreating] = createSignal(false)
 	const now = () => new Date()
 	const matches = (doc: Entry) => {
 		const needle = query().trim().toLowerCase()
@@ -142,19 +145,41 @@ const DocsIndex = (props: {
 				title={content.title.value}
 				hint={content.hint.value}
 				actions={
-					<label class='border-line text-muted flex h-7.5 w-56 items-center gap-1.5 border px-2'>
-						<Icon svg={Search} class='size-3.5' />
-						<input
-							type='search'
-							aria-label={content.search.value}
-							placeholder={content.search.value}
-							class='text-fg placeholder:text-faint w-full bg-transparent text-[13px] outline-none'
-							onInput={event => setQuery(event.currentTarget.value)}
-						/>
-					</label>
+					<div class='flex items-center gap-2'>
+						<label class='border-line text-muted flex h-7.5 w-56 items-center gap-1.5 border px-2'>
+							<Icon svg={Search} class='size-3.5' />
+							<input
+								type='search'
+								aria-label={content.search.value}
+								placeholder={content.search.value}
+								class='text-fg placeholder:text-faint w-full bg-transparent text-[13px] outline-none'
+								onInput={event => setQuery(event.currentTarget.value)}
+							/>
+						</label>
+						<button
+							type='button'
+							class='border-line text-fg hover:bg-dim inline-flex h-7.5 items-center border px-2 text-[13px]'
+							onClick={() => setCreating(true)}
+						>
+							{content.newDoc.value}
+						</button>
+					</div>
 				}
 			/>
 			<PageScroll class='pt-5'>
+				<Show when={creating()}>
+					<NewEntryForm
+						project={props.project}
+						kind='doc'
+						heading={content.newDoc.value}
+						onCancel={() => setCreating(false)}
+						onCreated={entry => {
+							setCreating(false)
+							props.onRetry()
+							navigate(docPath(props.project, entry.slug ?? entry.id))
+						}}
+					/>
+				</Show>
 				<Show when={props.failed}>
 					<LoadError message={content.loadFailed.value} onRetry={() => props.onRetry()} />
 				</Show>
@@ -215,7 +240,7 @@ const DocsPage = () => {
 	const params = useParams<{ readonly project: string; readonly entry?: string }>()
 	const { data, loading, failed, retry, send } = useProjectData(() => params.project, ['entries', 'tickets'])
 	const docs = () => (data()?.entries ?? []).filter(entry => entry.kind === 'doc')
-	const selection = createMemo(() => params.entry ? { project: params.project, reference: params.entry } : undefined)
+	const selection = createMemo(() => (params.entry ? { project: params.project, reference: params.entry } : undefined))
 
 	return (
 		<Show

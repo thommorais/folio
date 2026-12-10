@@ -259,6 +259,18 @@ fn show_entry(
 }
 
 #[tauri::command]
+fn create_entry(
+    project: String,
+    draft: edits::EntryDraft,
+    state: State<'_, AppState>,
+) -> Result<EntryDto, String> {
+    with_workspace(&state, |workspace| {
+        edits::create_entry(&workspace.folio, &project, draft)
+    })
+    .map(|entry| EntryDto::from(&entry))
+}
+
+#[tauri::command]
 fn save_entry(
     project: String,
     entry: String,
@@ -666,6 +678,7 @@ pub fn run() {
             resolve_ticket,
             list_entries,
             show_entry,
+            create_entry,
             save_entry,
             list_plans,
             show_plan,

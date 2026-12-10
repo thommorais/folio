@@ -15,10 +15,10 @@ tracks which designed surfaces are wired, so the next slice starts from facts.
 | Project overview | `/projects/:project` | tickets, plans, entries, decisions |
 | Tickets | `/projects/:project/tickets[/:ticket]` | tree, board (drag or status control), map (with connectors and path dimming), a read-only full page, detail with whole-subtree children, activity, history, writes, answer and status note |
 | Plans | `/projects/:project/plans[/:plan]` | plans, step tickets and a create form |
-| Docs | `/projects/:project/docs[/:doc]` | docs, reader with outline, body editing with a toolbar and `/` blocks |
+| Docs | `/projects/:project/docs[/:doc]` | docs, reader with outline, body editing with a toolbar and `/` blocks, new doc |
 | Activity | `/projects/:project/activity` | entries and decisions, kind filters |
 | Log permalink | `/projects/:project/logs/:entry` | log, handoff or resolution with its ticket and neighbours |
-| Journal | `/projects/:project/journal[/:entry]` | journal entries, reader with outline |
+| Journal | `/projects/:project/journal[/:entry]` | journal entries, reader with outline, new entry |
 | Decisions | `/projects/:project/decisions[/:number]` | ADRs grouped by status, accept/reject/deprecate, version snapshots |
 | Interviews | `/projects/:project/interviews[/:interview]` | rooms with questions, options, thread, answer, skip and finish |
 | Search | `/search?q=&kind=` | full results over the shared index, reachable from the palette |

@@ -4,6 +4,7 @@ const journalContent = {
 	key: 'journal',
 	content: {
 		title: t({ en: 'Journal' }),
+		newEntry: t({ en: 'New entry' }),
 		hint: t({ en: 'the project narrative, newest first' }),
 		empty: t({ en: 'No journal entries yet.' }),
 		emptyHint: t({ en: 'Write one from the CLI: folio journal write "<title>" --project <project>' }),

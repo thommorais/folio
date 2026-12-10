@@ -152,7 +152,9 @@ describe('Docs', () => {
 	it('preserves the next document and its draft when a previous save finishes', async () => {
 		const entries = createFixtureEntries()
 		let finish!: () => void
-		const delay = new Promise<void>(resolve => { finish = resolve })
+		const delay = new Promise<void>(resolve => {
+			finish = resolve
+		})
 		const save: typeof entries.save = async (...args) => {
 			await delay
 			return entries.save(...args)
@@ -200,6 +202,20 @@ describe('Docs', () => {
 		expect(document.querySelector('[role="menu"]')).toBeNull()
 	})
 
+	it('creates a doc and opens it', async () => {
+		const { history } = await mountApp('/projects/folio/docs')
+
+		await click(named('New doc'))
+		await type(document.querySelector<HTMLInputElement>('#new-entry-title')!, 'Runbook')
+		await type(document.querySelector<HTMLTextAreaElement>('#new-entry-body')!, 'Restart the worker.')
+		await click(named('Create'))
+		await settle()
+
+		expect(history.get()).toBe('/projects/folio/docs/runbook')
+		expect(body()).toContain('Runbook')
+		expect(body()).toContain('Restart the worker.')
+	})
+
 	it('explains a doc that does not exist', async () => {
 		await mountApp('/projects/folio/docs/missing')
 
@@ -226,6 +242,19 @@ describe('Log permalink', () => {
 })
 
 describe('Journal', () => {
+	it('creates an entry and opens it', async () => {
+		const { history } = await mountApp('/projects/folio/journal')
+
+		await click(named('New entry'))
+		await type(document.querySelector<HTMLInputElement>('#new-entry-title')!, 'Week notes')
+		await type(document.querySelector<HTMLTextAreaElement>('#new-entry-body')!, 'Shipped the P0 fixes.')
+		await click(named('Create'))
+		await settle()
+
+		expect(history.get()).toBe('/projects/folio/journal/week-notes')
+		expect(body()).toContain('Shipped the P0 fixes.')
+	})
+
 	it('loads journal entries independently of the feedback port', async () => {
 		const feedback = createFixtureFeedback()
 		const list = vi.fn<typeof feedback.list>(async () => err('unavailable'))
