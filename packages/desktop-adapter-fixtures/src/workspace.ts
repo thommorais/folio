@@ -8,6 +8,7 @@ const DEMO_WORKSPACE = {
 	root: '~/demo',
 	projects: DEMO_PROJECTS.length,
 	tickets: DEMO_TICKETS.length,
+	user: 'Demo User',
 }
 
 const createFixtureWorkspace = (): WorkspacePort => ({

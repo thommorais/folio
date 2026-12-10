@@ -1,7 +1,8 @@
 import { useShell } from '_/components/shell/shell-context'
 import { formatAge } from '@thom/desktop-core/domain/age'
 import type { ActivityKind, InboxItem } from '@thom/desktop-core/domain/activity'
-import { onSettled, createMemo, createSignal, For, Show } from 'solid-js'
+import { onSettled, createEffect, createMemo, createSignal, For, Show } from 'solid-js'
+import { useNavigate } from '@solidjs/router'
 import { useIntlayer } from 'solid-intlayer'
 import { useContainer } from '_/app/container'
 import { KindLabel } from '_/components/records/kind'
@@ -30,6 +31,8 @@ const InboxPage = () => {
 	const { inbox } = useShell()
 	onSettled(inbox.refresh)
 	const [groupBy, setGroupBy] = createSignal<GroupBy>('project')
+	const [selectedId, setSelectedId] = createSignal<string>()
+	const navigate = useNavigate()
 	const { items } = inbox
 	const groups = createMemo(() => {
 		const map = new Map<string, InboxItem[]>()
@@ -40,6 +43,46 @@ const InboxPage = () => {
 			else map.set(key, [item])
 		}
 		return [...map.entries()]
+	})
+	const ordered = () => groups().flatMap(([, groupItems]) => groupItems)
+	createEffect(
+		() => ordered().map(item => item.id),
+		ids => {
+			setSelectedId(current => (current !== undefined && ids.includes(current) ? current : ids[0]))
+		},
+	)
+	onSettled(() => {
+		const onKey = (event: KeyboardEvent) => {
+			if (event.metaKey || event.ctrlKey || event.altKey) return
+			const target = event.target
+			if (
+				target instanceof HTMLElement &&
+				(target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+			) {
+				return
+			}
+			const list = ordered()
+			if (list.length === 0) return
+			const index = list.findIndex(item => item.id === selectedId())
+			if (event.key === 'j' || event.key === 'k') {
+				event.preventDefault()
+				const next = index < 0 ? 0 : Math.min(Math.max(index + (event.key === 'j' ? 1 : -1), 0), list.length - 1)
+				setSelectedId(list[next]?.id)
+				return
+			}
+			const item = index < 0 ? undefined : list[index]
+			if (event.key === 'Enter' && item?.href !== undefined) {
+				event.preventDefault()
+				navigate(item.href)
+				return
+			}
+			if (event.key === 'e' && item !== undefined && item.unread) {
+				event.preventDefault()
+				inbox.markRead([item.id])
+			}
+		}
+		window.addEventListener('keydown', onKey)
+		return () => window.removeEventListener('keydown', onKey)
 	})
 	const markAll = () => inbox.markRead(inbox.unread().map(item => item.id))
 
@@ -76,7 +119,9 @@ const InboxPage = () => {
 			<div class='h-full overflow-y-auto'>
 				<div class='mx-auto flex w-full max-w-220 flex-col px-[max(1.5rem,var(--shell-inset,0px))] pb-16'>
 					<Show when={inbox.readFailed()}>
-						<p role='alert' class='text-red mt-5 text-xs'>{content.readFailed.value}</p>
+						<p role='alert' class='text-red mt-5 text-xs'>
+							{content.readFailed.value}
+						</p>
 					</Show>
 					<Show when={inbox.failed()}>
 						<LoadError class='mt-5' message={content.loadFailed.value} onRetry={inbox.refresh} />
@@ -112,7 +157,11 @@ const InboxPage = () => {
 										<ul>
 											<For each={group()[1]} keyed={item => item.id}>
 												{item => (
-													<li class='border-line flex h-12 items-center gap-3 border-b'>
+													<li
+														data-selected={selectedId() === item().id ? 'true' : undefined}
+														class={`border-line flex h-12 items-center gap-3 border-b ${selectedId() === item().id ? 'bg-dim/60' : ''}`}
+														onClick={() => setSelectedId(item().id)}
+													>
 														<span
 															class={`size-1.5 shrink-0 rounded-full ${item().unread ? 'bg-blue' : ''}`}
 															role={item().unread ? 'img' : undefined}
@@ -133,7 +182,11 @@ const InboxPage = () => {
 															}
 														>
 															{href => (
-																<a href={href()} class='flex min-w-0 flex-1 flex-col' onClick={() => inbox.markRead([item().id])}>
+																<a
+																	href={href()}
+																	class='flex min-w-0 flex-1 flex-col'
+																	onClick={() => inbox.markRead([item().id])}
+																>
 																	<span class='text-fg truncate text-[13px]'>
 																		{item().title} · {item().projectName}
 																	</span>

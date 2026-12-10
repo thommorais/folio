@@ -3,6 +3,7 @@ type WorkspaceInfo = {
 	readonly root: string
 	readonly projects: number
 	readonly tickets: number
+	readonly user?: string
 }
 
 type Account = {

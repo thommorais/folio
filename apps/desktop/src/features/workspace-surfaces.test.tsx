@@ -44,6 +44,30 @@ describe('Inbox', () => {
 		expect(text(document.querySelector('[role="alert"]'))).toContain('Could not save the read status')
 	})
 
+	it('moves, marks read and opens with the keyboard', async () => {
+		const { history } = await mountApp('/inbox')
+
+		for (let step = 0; step < 10; step += 1) {
+			if (document.querySelector('[data-selected="true"] [aria-label="Unread"]') !== null) break
+			await press('j')
+		}
+		expect(document.querySelector('[data-selected="true"] [aria-label="Unread"]')).not.toBeNull()
+
+		await press('e')
+		await settle()
+		expect(document.querySelectorAll('[aria-label="Unread"]')).toHaveLength(0)
+
+		for (let step = 0; step < 10; step += 1) {
+			if (document.querySelector('[data-selected="true"] a') !== null) break
+			await press('j')
+		}
+		expect(document.querySelector('[data-selected="true"] a')).not.toBeNull()
+
+		await press('Enter')
+		await settle()
+		expect(history.get()).not.toBe('/inbox')
+	})
+
 	it('regroups by kind', async () => {
 		await mountApp('/inbox')
 
@@ -87,6 +111,12 @@ describe('My work', () => {
 
 		expect(heading()).toBe('My work')
 		expect(body()).toContain('No tickets are assigned to you')
+	})
+
+	it('falls back to the workspace user without an account port', async () => {
+		await mountApp('/my-work', { tickets: assigned, account: undefined })
+
+		expect(body()).toContain('Mine to finish')
 	})
 
 	it('groups assigned tickets by status', async () => {

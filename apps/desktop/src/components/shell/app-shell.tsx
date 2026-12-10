@@ -226,7 +226,7 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 										unread={inbox.unread().length}
 										failedChecks={loaded().failedChecks}
 										accountName={account?.name}
-										accountInitials={account ? initials(account.name) : undefined}
+										accountInitials={account ? initials(account.name) : initials(loaded().workspace.user ?? 'you')}
 										theme={themeControl.theme()}
 										onCycleTheme={themeControl.cycle}
 										onToggle={() => setCollapsed(true)}

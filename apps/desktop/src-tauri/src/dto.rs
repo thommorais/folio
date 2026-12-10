@@ -12,6 +12,7 @@ pub struct WorkspaceDto {
     pub root: String,
     pub projects: usize,
     pub tickets: usize,
+    pub user: String,
 }
 
 #[derive(Serialize)]

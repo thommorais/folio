@@ -6,6 +6,7 @@ import { fromPromise } from 'xstate'
 import { useActor } from '_/app/actor/use-actor'
 import { useContainer } from '_/app/container'
 import { ticketPath } from '_/app/route-paths'
+import { useShell } from '_/components/shell/shell-context'
 import { StatusGlyph } from '_/components/records/status'
 import { TagChip } from '_/components/ui/tag-chip'
 import { LoadError } from '_/components/states/load-error'
@@ -36,7 +37,9 @@ const loadWork = async (container: ReturnType<typeof useContainer>): Promise<Saf
 const MyWorkPage = () => {
 	const content = useIntlayer('my-work')
 	const container = useContainer()
+	const shell = useShell()
 	const account = container.account?.current()
+	const user = createMemo(() => account?.name ?? shell.workspace().user ?? '')
 	const [groupBy, setGroupBy] = createSignal<GroupBy>('status')
 	const [snapshot, send] = useActor(
 		workMachine.provide({
@@ -46,7 +49,7 @@ const MyWorkPage = () => {
 		}),
 	)
 	const mine = createMemo(() => {
-		const name = account?.name.trim().toLowerCase() ?? ''
+		const name = user().trim().toLowerCase()
 		if (name === '') return []
 		return (snapshot().context.items ?? []).filter(item => item.ticket.assignee.trim().toLowerCase() === name)
 	})
@@ -76,7 +79,7 @@ const MyWorkPage = () => {
 		<div class='flex h-full flex-col'>
 			<PageHeader
 				title={content.title.value}
-				hint={content.hint({ name: account?.name ?? 'you' }).value}
+				hint={content.hint({ name: user() || 'you' }).value}
 				actions={
 					<div class='bg-dim flex h-7 items-center'>
 						<For each={['status', 'project'] as const}>

@@ -631,11 +631,16 @@ fn workspace_dto(workspace: &WorkspaceState) -> folio_domain::DomainResult<Works
             .list_tickets(project.slug.as_str(), &TicketFilter::default())?
             .len();
     }
+    let user = std::env::var("USER")
+        .or_else(|_| std::env::var("USERNAME"))
+        .or_else(|_| std::env::var("LOGNAME"))
+        .unwrap_or_else(|_| "local".to_string());
     Ok(WorkspaceDto {
         name: info.name,
         root: workspace.root.display().to_string(),
         projects: projects.len(),
         tickets,
+        user,
     })
 }
 

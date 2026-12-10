@@ -532,6 +532,14 @@ describe('board view', () => {
 		expect(text(done)).toContain('Search ranking ignores recency')
 	})
 
+	it('opens the board from the list header', async () => {
+		const { history } = await mountApp(tickets())
+
+		await click(named('Board'))
+
+		expect(history.get()).toBe(`${tickets()}?view=board`)
+	})
+
 	it('hides and restores a column', async () => {
 		await mountApp(`${tickets()}?view=board`)
 

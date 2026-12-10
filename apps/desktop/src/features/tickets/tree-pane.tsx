@@ -148,7 +148,7 @@ const TreePane = (props: TreePaneProps) => {
 				<Segmented.Root defaultValue='list'>
 					<Segmented.List aria-label={content.views.value}>
 						<Segmented.Trigger value='list'>{content.list.value}</Segmented.Trigger>
-						<Segmented.Trigger value='board' disabled title={content.viewSoon.value}>
+						<Segmented.Trigger value='board' onClick={() => props.onView('board')}>
 							{content.board.value}
 						</Segmented.Trigger>
 						<Segmented.Trigger value='map' onClick={() => props.onView('map')}>
