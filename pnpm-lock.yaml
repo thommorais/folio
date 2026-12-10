@@ -251,8 +251,8 @@ importers:
         specifier: ^5.3.2
         version: 5.3.2
       '@journ/bloom-solid':
-        specifier: 0.1.6
-        version: 0.1.6(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)(tailwind-merge@3.7.0)(tailwindcss@4.3.3)
+        specifier: 0.1.7
+        version: 0.1.7(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)(tailwind-merge@3.7.0)(tailwindcss@4.3.3)
       '@journ/nude-solid':
         specifier: 0.1.6
         version: 0.1.6(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)
@@ -1062,14 +1062,20 @@ packages:
     resolution: {integrity: sha512-n5H8QLDJ47QqbCNn5SuFjCRDrOLEZ0h8vAHCK5RL9Ls7Xa8AQLa/YxAc9UjFqoEDM48muwtBGjtMY5cr0PLDCw==}
     engines: {node: ^18.14.0 || ^20.0.0 || ^22.0.0 || >=24.0.0}
 
-  '@journ/bloom-solid@0.1.6':
-    resolution: {integrity: sha512-zrUMagWyJvHsl+B62t0+9anHPdw9/CoyvSa14VAZcn4UyYZ5rKu4lRi7VuPV8XLU3ksyjdZGlPGgfsNbNH8x8Q==}
+  '@journ/bloom-solid@0.1.7':
+    resolution: {integrity: sha512-JKUX8p8ZgfSr5BZZdfRpm20iz0ViKOkkHQw5kJ82O5oPbMh2qYAfF9fVGmJ5LkKUPuholnuYPQwKsrlHwUZ7QQ==}
     peerDependencies:
       '@solidjs/web': ^2.0.4
       solid-js: ^2.0.4
 
   '@journ/nude-solid@0.1.6':
     resolution: {integrity: sha512-cIdgAy50ypAuPtMvoOVekZEZsesGFIs4PWRQ9e7dJydaSLDfWU5ms9XwdEIoxOp1rW164Aeg7EPPcepN5NBuXg==}
+    peerDependencies:
+      '@solidjs/web': ^2.0.4
+      solid-js: ^2.0.4
+
+  '@journ/nude-solid@0.1.7':
+    resolution: {integrity: sha512-rxauueU9AcCAWf3bMyLdJPoAqR1+Thrw41VrziKPNXYOhp+a6CF+lGvlyDv9e5Mz2JT5SRwW+2JU8b2n472hsw==}
     peerDependencies:
       '@solidjs/web': ^2.0.4
       solid-js: ^2.0.4
@@ -2330,6 +2336,17 @@ packages:
 
   animejs@4.5.0:
     resolution: {integrity: sha512-NQimYX+lz8WaXonGS9zVVoviCIAjONeJayxacUditaivYLqyXgGjFKjuyl0aUUhFKm5MriX9ty1TGovNzoJQWA==}
+    peerDependencies:
+      '@types/three': '>=0.150.0'
+      three: '>=0.150.0'
+    peerDependenciesMeta:
+      '@types/three':
+        optional: true
+      three:
+        optional: true
+
+  animejs@5.0.1:
+    resolution: {integrity: sha512-GHtCu9uDUcVxDjGFiZ5VGN5OZSt3KExdMrtITnRXYQIZXt8GmHeImjI5uno6lDXhdEQ0SIoWbqX73m1kFaDYhw==}
     peerDependencies:
       '@types/three': '>=0.150.0'
       three: '>=0.150.0'
@@ -4955,10 +4972,11 @@ snapshots:
 
   '@jest/diff-sequences@30.0.1': {}
 
-  '@journ/bloom-solid@0.1.6(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)(tailwind-merge@3.7.0)(tailwindcss@4.3.3)':
+  '@journ/bloom-solid@0.1.7(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)(tailwind-merge@3.7.0)(tailwindcss@4.3.3)':
     dependencies:
-      '@journ/nude-solid': 0.1.6(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)
+      '@journ/nude-solid': 0.1.7(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)
       '@solidjs/web': 2.0.5(solid-js@2.0.5)
+      animejs: 5.0.1
       solid-js: 2.0.5
       tailwind-variants: 3.3.1(tailwind-merge@3.7.0)(tailwindcss@4.3.3)
     transitivePeerDependencies:
@@ -4974,6 +4992,27 @@ snapshots:
       '@types/hast': 3.0.5
       '@types/mdast': 4.0.4
       animejs: 4.5.0
+      comma-separated-tokens: 2.0.3
+      html-url-attributes: 3.0.1
+      property-information: 7.2.0
+      remark-parse: 11.0.0(supports-color@7.2.0)
+      remark-rehype: 11.1.2
+      solid-js: 2.0.5
+      space-separated-tokens: 2.0.2
+      unified: 11.0.5
+      unist-util-visit: 5.2.0
+      vfile: 6.0.3
+    transitivePeerDependencies:
+      - '@types/three'
+      - supports-color
+      - three
+
+  '@journ/nude-solid@0.1.7(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)':
+    dependencies:
+      '@solidjs/web': 2.0.5(solid-js@2.0.5)
+      '@types/hast': 3.0.5
+      '@types/mdast': 4.0.4
+      animejs: 5.0.1
       comma-separated-tokens: 2.0.3
       html-url-attributes: 3.0.1
       property-information: 7.2.0
@@ -5847,6 +5886,8 @@ snapshots:
       - supports-color
 
   animejs@4.5.0: {}
+
+  animejs@5.0.1: {}
 
   ansi-colors@4.1.3: {}
 

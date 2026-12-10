@@ -26,8 +26,8 @@ allowBuilds:
   nx: true
   sharp: true
 minimumReleaseAgeExclude:
-  - '@journ/bloom-solid@0.1.6'
-  - '@journ/nude-solid@0.1.6'
+  - '@journ/bloom-solid@0.1.6 || 0.1.7'
+  - '@journ/nude-solid@0.1.6 || 0.1.7'
   - '@vitest/mocker@5.0.0'
   - '@vitest/spy@5.0.0'
   - vitest@5.0.0

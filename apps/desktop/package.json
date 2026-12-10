@@ -20,7 +20,7 @@
 	"dependencies": {
 		"@fontsource-variable/jetbrains-mono": "^5.3.1",
 		"@fontsource/hedvig-letters-sans": "^5.3.2",
-		"@journ/bloom-solid": "0.1.6",
+		"@journ/bloom-solid": "0.1.7",
 		"@journ/nude-solid": "0.1.6",
 		"@solidjs/router": "^2.0.1",
 		"@solidjs/web": "^2.0.4",
