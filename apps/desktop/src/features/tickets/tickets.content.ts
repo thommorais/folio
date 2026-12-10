@@ -9,6 +9,8 @@ const ticketsContent = {
 		board: t({ en: 'Board' }),
 		map: t({ en: 'Map' }),
 		viewSoon: t({ en: 'This view comes in a later slice.' }),
+		filterPlaceholder: t({ en: 'Filter by title or tag' }),
+		clearFilter: t({ en: 'Clear filters' }),
 		emptyColumn: t({ en: 'Nothing here.' }),
 		mapEmptyTitle: t({ en: 'No map ticket in this project' }),
 		mapEmptyDetail: t({

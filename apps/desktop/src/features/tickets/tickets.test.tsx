@@ -532,6 +532,22 @@ describe('board view', () => {
 		expect(text(done)).toContain('Search ranking ignores recency')
 	})
 
+	it('filters the tree by text and clears', async () => {
+		await mountApp(tickets())
+
+		await click(named('Filter'))
+		await type(document.querySelector<HTMLInputElement>('input[aria-label="Filter"]')!, 'ranking')
+		await settle()
+
+		expect(text(document.querySelector('main'))).toContain('Search ranking ignores recency')
+		expect(text(document.querySelector('main'))).not.toContain('Make the work legible')
+
+		await click(named('Clear filters'))
+		await settle()
+
+		expect(text(document.querySelector('main'))).toContain('Make the work legible')
+	})
+
 	it('opens the board from the list header', async () => {
 		const { history } = await mountApp(tickets())
 
