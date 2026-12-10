@@ -175,6 +175,33 @@ describe('Recent', () => {
 	})
 })
 
+describe('Command palette actions', () => {
+	const openPalette = async () => {
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true }))
+		await settle()
+	}
+
+	it('navigates with an action', async () => {
+		const { history } = await mountApp('/')
+		await openPalette()
+
+		const action = document.querySelector<HTMLAnchorElement>('[role="dialog"] a[href="/inbox"]')!
+		action.click()
+		await settle()
+
+		expect(history.get()).toBe('/inbox')
+	})
+
+	it('filters the actions by the query', async () => {
+		await mountApp('/')
+		await openPalette()
+		await type(document.querySelector<HTMLInputElement>('[role="dialog"] input')!, 'settings')
+
+		expect(document.querySelector('[role="dialog"] a[href="/projects/folio/settings"]')).not.toBeNull()
+		expect(document.querySelector('[role="dialog"] a[href="/inbox"]')).toBeNull()
+	})
+})
+
 describe('Command palette', () => {
 	it('opens on cmd+k and searches the workspace', async () => {
 		await mountApp('/')

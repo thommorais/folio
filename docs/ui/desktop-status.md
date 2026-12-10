@@ -26,7 +26,7 @@ tracks which designed surfaces are wired, so the next slice starts from facts.
 | Recent | `/recent` | recent records across projects, linked to their record |
 | Composer sheet | tickets `New` | title, body, priority, size, tags, note, parent chip and ⌘↵ |
 | Settings | `/projects/:project/settings` | rename, describe, archive and Git sync |
-| Command palette | `cmd+k` | workspace search across kinds |
+| Command palette | `cmd+k` | workspace search across kinds plus navigation actions |
 
 The Tauri command surface behind these screens is listed in
 `apps/desktop/README.md`.

@@ -11,6 +11,7 @@ const searchContent = {
 		loadFailed: t({ en: 'Search failed.' }),
 		results: t({ en: 'Results' }),
 		actions: t({ en: 'Actions' }),
+		goHome: t({ en: 'Go to Home' }),
 		close: t({ en: 'Close' }),
 		navigate: t({ en: 'Open' }),
 		viewAll: t({ en: 'View all results' }),

@@ -1,21 +1,25 @@
 import type { SearchHit } from '@thom/desktop-core/domain/search'
 import { groupHits } from '@thom/desktop-core/domain/search'
-import { useNavigate } from '@solidjs/router'
+import { useLocation, useNavigate } from '@solidjs/router'
 import { Search } from 'lucide-static'
 import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import {
 	decisionPath,
 	docPath,
+	homePath,
 	journalEntryPath,
 	knowledgePath,
 	planPath,
 	projectPath,
 	searchPath,
+	settingsPath,
 	ticketPath,
+	workspacePath,
 } from '_/app/route-paths'
 import { useSearch } from './use-search'
 import { Icon } from '_/components/icon'
+import { useShell } from '_/components/shell/shell-context'
 
 const hrefOf = (hit: SearchHit): string | undefined => {
 	const project = hit.projectSlug
@@ -31,6 +35,9 @@ const hrefOf = (hit: SearchHit): string | undefined => {
 
 const CommandPalette = (props: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void }) => {
 	const content = useIntlayer('search')
+	const navigation = useIntlayer('navigation')
+	const shell = useShell()
+	const location = useLocation()
 	const { search, hits, pending, failed } = useSearch()
 	const navigate = useNavigate()
 	const [query, setQuery] = createSignal('')
@@ -49,9 +56,37 @@ const CommandPalette = (props: { readonly open: boolean; readonly onOpenChange: 
 	)
 
 	createEffect(
-		() => props.open ? query() : '',
-		text => { setActive(0); search(text) },
+		() => (props.open ? query() : ''),
+		text => {
+			setActive(0)
+			search(text)
+		},
 	)
+	const project = () => /^\/projects\/([^/]+)/.exec(location.pathname)?.[1] ?? shell.projects()[0]?.slug
+	const actions = createMemo(() => {
+		const list: { label: string; href: string }[] = [
+			{ label: content.goHome.value, href: homePath() },
+			{ label: navigation.workspace.inbox.value, href: workspacePath('inbox') },
+			{ label: navigation.workspace['my-work'].value, href: workspacePath('my-work') },
+			{ label: navigation.workspace.recent.value, href: workspacePath('recent') },
+			{ label: navigation.workspace.knowledge.value, href: knowledgePath() },
+			{ label: navigation.workspace.checks.value, href: workspacePath('checks') },
+		]
+		const slug = project()
+		if (slug !== undefined) {
+			list.push(
+				{ label: navigation.sections.tickets.value, href: projectPath(slug, 'tickets') },
+				{ label: navigation.sections.plans.value, href: projectPath(slug, 'plans') },
+				{ label: navigation.sections.docs.value, href: projectPath(slug, 'docs') },
+				{ label: navigation.sections.activity.value, href: projectPath(slug, 'activity') },
+				{ label: navigation.sections.journal.value, href: projectPath(slug, 'journal') },
+				{ label: navigation.sections.decisions.value, href: projectPath(slug, 'decisions') },
+				{ label: navigation.projectSettings.value, href: settingsPath(slug) },
+			)
+		}
+		const needle = query().trim().toLowerCase()
+		return needle === '' ? list : list.filter(action => action.label.toLowerCase().includes(needle))
+	})
 	const flat = createMemo(() => hits().filter(hit => hrefOf(hit) !== undefined))
 	const activeHit = createMemo(() => flat()[active()])
 
@@ -112,6 +147,32 @@ const CommandPalette = (props: { readonly open: boolean; readonly onOpenChange: 
 						<kbd class='border-line text-faint border px-1 font-mono text-[10px]'>esc</kbd>
 					</div>
 					<div class='max-h-96 min-h-24 overflow-y-auto p-2'>
+						<Show when={actions().length > 0}>
+							<section>
+								<h2 class='text-muted px-2 pt-2 pb-1 font-mono text-[11px]'>{content.actions.value}</h2>
+								<ul>
+									<For each={actions()}>
+										{action => (
+											<li>
+												<a
+													href={action.href}
+													class='hover:bg-dim/50 flex items-center gap-3 px-2 py-2'
+													onClick={event => {
+														event.preventDefault()
+														props.onOpenChange(false)
+														navigate(action.href)
+													}}
+												>
+													<span class='text-muted w-24 shrink-0 font-mono text-[11px]'>{content.actions.value}</span>
+													<span class='text-fg min-w-0 flex-1 truncate text-[13px]'>{action.label}</span>
+													<span class='text-faint shrink-0 font-mono text-[10px]'>↵</span>
+												</a>
+											</li>
+										)}
+									</For>
+								</ul>
+							</section>
+						</Show>
 						<Show
 							when={query().trim() !== ''}
 							fallback={
