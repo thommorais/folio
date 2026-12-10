@@ -33,6 +33,16 @@ describe('Plan authoring', () => {
 
 		expect(body()).toContain('Legibility plan')
 	})
+
+	it('adds a step ticket from the plan', async () => {
+		const { history } = await mountApp('/projects/folio/plans/make-the-work-legible')
+
+		await click(named('Add a step'))
+		await type(document.querySelector<HTMLInputElement>('input[aria-label="Step title"]')!, 'Write the step')
+		await click(named('Create step'))
+
+		expect(history.get()).toBe('/projects/folio/tickets/write-the-step')
+	})
 })
 
 describe('Knowledge authoring', () => {

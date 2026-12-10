@@ -14,7 +14,7 @@ tracks which designed surfaces are wired, so the next slice starts from facts.
 | Checks | `/checks` | runs `folio-verify --format json` on demand and reads the cached run |
 | Project overview | `/projects/:project` | tickets, plans, entries, decisions |
 | Tickets | `/projects/:project/tickets[/:ticket]` | tree, board (drag or status control), map (with connectors and path dimming), a read-only full page, detail with whole-subtree children, activity, history, writes, answer and status note |
-| Plans | `/projects/:project/plans[/:plan]` | plans, step tickets, create and edit |
+| Plans | `/projects/:project/plans[/:plan]` | plans, create and edit, add step tickets |
 | Docs | `/projects/:project/docs[/:doc]` | docs, reader with outline, body editing with a toolbar and `/` blocks, new doc |
 | Activity | `/projects/:project/activity` | entries and decisions, kind, ticket and since filters |
 | Log permalink | `/projects/:project/logs/:entry` | log, handoff or resolution with its ticket and neighbours |

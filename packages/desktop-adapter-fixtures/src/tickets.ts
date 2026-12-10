@@ -212,6 +212,7 @@ const createFixtureTickets = (seed: readonly Ticket[] = DEMO_TICKETS): TicketsPo
 				priority: draft.priority,
 				...(draft.size ? { size: draft.size } : {}),
 				...(draft.parent ? { parentId: draft.parent } : {}),
+				...(draft.plan ? { planId: draft.plan } : {}),
 				dependsOn: [],
 				relatedTo: [],
 				tags: draft.tags ?? [],

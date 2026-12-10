@@ -47,6 +47,8 @@ pub struct TicketDraft {
     pub tags: Vec<String>,
     #[serde(default)]
     pub note: String,
+    #[serde(default)]
+    pub plan: Option<String>,
 }
 
 pub fn create_ticket(folio: &Folio, project: &str, draft: TicketDraft) -> DomainResult<Ticket> {
@@ -58,7 +60,7 @@ pub fn create_ticket(folio: &Folio, project: &str, draft: TicketDraft) -> Domain
             priority: Priority::parse(&draft.priority)?,
             size: draft.size.map(Size::parse).transpose()?,
             parent: draft.parent,
-            plan: None,
+            plan: draft.plan,
             tags: draft.tags,
             note: draft.note,
         },

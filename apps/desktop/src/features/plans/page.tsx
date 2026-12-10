@@ -210,13 +210,38 @@ const PlanDetail = (props: {
 	readonly onUpdated: () => void
 }) => {
 	const content = useIntlayer('plans')
-	const { plans } = useContainer()
+	const { plans, tickets } = useContainer()
+	const navigate = useNavigate()
 	const [editing, setEditing] = createSignal(false)
 	const [title, setTitle] = createSignal('')
 	const [goal, setGoal] = createSignal('')
 	const [status, setStatus] = createSignal<PlanStatus>('active')
 	const [pending, setPending] = createSignal(false)
 	const [failed, setFailed] = createSignal(false)
+	const [adding, setAdding] = createSignal(false)
+	const [stepTitle, setStepTitle] = createSignal('')
+	const [stepPending, setStepPending] = createSignal(false)
+	const [stepFailed, setStepFailed] = createSignal(false)
+	const addStep = async () => {
+		if (stepTitle().trim() === '') return
+		setStepPending(true)
+		setStepFailed(false)
+		const result = await tickets.create(props.project, {
+			title: stepTitle().trim(),
+			body: '',
+			priority: 'medium',
+			plan: props.plan.slug,
+		})
+		setStepPending(false)
+		if (!result.success) {
+			setStepFailed(true)
+			return
+		}
+		setAdding(false)
+		setStepTitle('')
+		props.onUpdated()
+		navigate(ticketPath(props.project, result.data.slug))
+	}
 	const start = () => {
 		setTitle(props.plan.title)
 		setGoal(props.plan.goal)
@@ -341,7 +366,44 @@ const PlanDetail = (props: {
 						<Show when={progressOf(props.plan, props.tickets)}>
 							{progress => <ProgressMeter progress={progress()} />}
 						</Show>
+						<span class='flex-1' />
+						<button
+							type='button'
+							class='border-line text-fg hover:bg-dim inline-flex h-7 items-center border px-2 text-[12px]'
+							onClick={() => setAdding(true)}
+						>
+							{content.addStep.value}
+						</button>
 					</div>
+					<Show when={adding()}>
+						<div class='border-line mb-2 flex flex-col gap-2 border p-2'>
+							<input
+								aria-label={content.stepTitle.value}
+								value={stepTitle()}
+								placeholder={content.stepPlaceholder.value}
+								class='border-line text-fg h-8 border bg-transparent px-2 text-[13px] outline-none'
+								onInput={event => setStepTitle(event.currentTarget.value)}
+							/>
+							<Show when={stepFailed()}>
+								<p role='alert' class='text-red text-[11px]'>
+									{content.stepFailed.value}
+								</p>
+							</Show>
+							<div class='flex gap-2'>
+								<button
+									type='button'
+									disabled={stepPending()}
+									class='bg-fg text-canvas inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
+									onClick={() => void addStep()}
+								>
+									{content.createStep.value}
+								</button>
+								<button type='button' class='text-muted h-7 px-2 text-[12px]' onClick={() => setAdding(false)}>
+									{content.cancel.value}
+								</button>
+							</div>
+						</div>
+					</Show>
 					<ul>
 						<For each={steps()} fallback={<li class='text-muted py-2 text-[13px]'>{content.noSteps.value}</li>}>
 							{step => (
