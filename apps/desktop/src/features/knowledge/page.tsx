@@ -27,14 +27,56 @@ const Field = (props: { readonly label: string; readonly children: string; reado
 	</div>
 )
 
-const KnowledgeDetail = (props: { readonly note: Knowledge; readonly now: Date }) => {
+const KnowledgeDetail = (props: { readonly note: Knowledge; readonly now: Date; readonly onUpdated: () => void }) => {
 	const content = useIntlayer('knowledge')
+	const { knowledge } = useContainer()
+	const [editing, setEditing] = createSignal(false)
+	const [title, setTitle] = createSignal('')
+	const [body, setBody] = createSignal('')
+	const [tags, setTags] = createSignal('')
+	const [pending, setPending] = createSignal(false)
+	const [failed, setFailed] = createSignal(false)
+	const start = () => {
+		setTitle(props.note.title)
+		setBody(props.note.body)
+		setTags(props.note.tags.join(', '))
+		setFailed(false)
+		setEditing(true)
+	}
+	const save = async () => {
+		setPending(true)
+		setFailed(false)
+		const result = await knowledge.update(props.note.slug, {
+			title: title().trim(),
+			body: body(),
+			tags: tags()
+				.split(',')
+				.map(tag => tag.trim())
+				.filter(tag => tag !== ''),
+		})
+		setPending(false)
+		if (!result.success) {
+			setFailed(true)
+			return
+		}
+		setEditing(false)
+		props.onUpdated()
+	}
 
 	return (
 		<section class='min-w-0 flex-1 overflow-y-auto'>
 			<div class='mx-auto flex w-full max-w-180 flex-col gap-5 px-8 py-6'>
 				<div class='flex flex-col gap-2'>
-					<h2 class='text-fg text-[22px]/7 font-medium'>{props.note.title}</h2>
+					<div class='flex items-start gap-3'>
+						<h2 class='text-fg min-w-0 flex-1 text-[22px]/7 font-medium'>{props.note.title}</h2>
+						<button
+							type='button'
+							class='border-line text-fg hover:bg-dim inline-flex h-7 shrink-0 items-center border px-2 text-[12px]'
+							onClick={() => start()}
+						>
+							{content.edit.value}
+						</button>
+					</div>
 					<div class='text-muted flex flex-wrap items-center gap-2 font-mono text-[11px]'>
 						<For each={props.note.tags}>{tag => <span class='border-line border px-1 py-0.5'>{tag}</span>}</For>
 						<span>{hasBugWriteup(props.note) ? content.bugWriteup.value : content.snippet.value}</span>
@@ -73,6 +115,48 @@ const KnowledgeDetail = (props: { readonly note: Knowledge; readonly now: Date }
 						<Field label={content.verification.value} children={props.note.verification} />
 						<Field label={content.source.value} children={props.note.source} />
 					</section>
+				</Show>
+
+				<Show when={editing()}>
+					<div class='border-line flex flex-col gap-2 border p-3'>
+						<input
+							aria-label={content.draftTitle.value}
+							value={title()}
+							class='border-line text-fg h-8 border bg-transparent px-2 text-[14px] outline-none'
+							onInput={event => setTitle(event.currentTarget.value)}
+						/>
+						<textarea
+							aria-label={content.draftBody.value}
+							rows={10}
+							value={body()}
+							class='border-line text-fg w-full resize-y border bg-transparent p-2 font-mono text-xs outline-none'
+							onInput={event => setBody(event.currentTarget.value)}
+						/>
+						<input
+							aria-label={content.tagsLabel.value}
+							value={tags()}
+							class='border-line text-fg h-8 border bg-transparent px-2 font-mono text-xs outline-none'
+							onInput={event => setTags(event.currentTarget.value)}
+						/>
+						<Show when={failed()}>
+							<p role='alert' class='text-red text-[11px]'>
+								{content.editFailed.value}
+							</p>
+						</Show>
+						<div class='flex gap-2'>
+							<button
+								type='button'
+								disabled={pending()}
+								class='bg-fg text-canvas inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
+								onClick={() => void save()}
+							>
+								{pending() ? content.saving.value : content.save.value}
+							</button>
+							<button type='button' class='text-muted h-7 px-2 text-[12px]' onClick={() => setEditing(false)}>
+								{content.cancel.value}
+							</button>
+						</div>
+					</div>
 				</Show>
 
 				<section aria-label={content.body.value}>
@@ -292,7 +376,7 @@ const KnowledgePage = () => {
 							</Show>
 						}
 					>
-						{note => <KnowledgeDetail note={note()} now={new Date()} />}
+						{note => <KnowledgeDetail note={note()} now={new Date()} onUpdated={() => send({ type: 'RETRY' })} />}
 					</Show>
 				</Show>
 			</Show>

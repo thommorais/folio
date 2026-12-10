@@ -107,6 +107,22 @@ pub fn create_knowledge(folio: &Folio, draft: KnowledgeDraft) -> DomainResult<Kn
     })
 }
 
+pub fn update_knowledge(
+    folio: &Folio,
+    reference: &str,
+    draft: KnowledgeDraft,
+) -> DomainResult<Knowledge> {
+    folio.update_knowledge(
+        reference,
+        NewKnowledge {
+            title: draft.title,
+            body: draft.body,
+            tags: draft.tags,
+            meta: std::collections::BTreeMap::new(),
+        },
+    )
+}
+
 pub fn set_decision_status(
     folio: &Folio,
     project: &str,

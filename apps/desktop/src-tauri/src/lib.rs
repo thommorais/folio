@@ -413,6 +413,18 @@ fn create_knowledge(
 }
 
 #[tauri::command]
+fn update_knowledge(
+    reference: String,
+    draft: edits::KnowledgeDraft,
+    state: State<'_, AppState>,
+) -> Result<KnowledgeDto, String> {
+    with_workspace(&state, |workspace| {
+        edits::update_knowledge(&workspace.folio, &reference, draft)
+    })
+    .map(|note| KnowledgeDto::from(&note))
+}
+
+#[tauri::command]
 fn set_decision_status(
     project: String,
     number: u32,
@@ -698,6 +710,7 @@ pub fn run() {
             sync_push,
             create_plan,
             create_knowledge,
+            update_knowledge,
             set_decision_status,
             list_decisions,
             show_decision,

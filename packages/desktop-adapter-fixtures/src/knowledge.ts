@@ -90,6 +90,21 @@ const createFixtureKnowledge = (seed: readonly Knowledge[] = DEMO_KNOWLEDGE): Kn
 			notes = [created, ...notes]
 			return ok(created)
 		},
+		update: async (reference, draft) => {
+			const found = notes.find(item => item.slug === reference || item.id === reference)
+			if (found === undefined) return err(KnowledgeError.NotFound)
+			const title = draft.title.trim()
+			if (title === '') return err(KnowledgeError.Invalid)
+			const next: Knowledge = {
+				...found,
+				title,
+				body: draft.body.trim(),
+				tags: draft.tags,
+				updatedAt: new Date(),
+			}
+			notes = notes.map(item => (item.id === found.id ? next : item))
+			return ok(next)
+		},
 	}
 }
 

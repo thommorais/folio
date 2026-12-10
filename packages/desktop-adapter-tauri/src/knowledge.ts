@@ -23,6 +23,10 @@ const createTauriKnowledge = (invoke: Invoke): KnowledgePort => ({
 		const result = await call<KnowledgeDto>(invoke, 'create_knowledge', { draft })
 		return result.success ? ok(toKnowledge(result.data)) : err(toKnowledgeError(result.error))
 	},
+	update: async (reference, draft) => {
+		const result = await call<KnowledgeDto>(invoke, 'update_knowledge', { reference, draft })
+		return result.success ? ok(toKnowledge(result.data)) : err(toKnowledgeError(result.error))
+	},
 })
 
 export { createTauriKnowledge }

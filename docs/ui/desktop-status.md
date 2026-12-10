@@ -10,7 +10,7 @@ tracks which designed surfaces are wired, so the next slice starts from facts.
 | Workspace home | `/` | projects, entries, tickets, derived inbox |
 | Inbox | `/inbox` | derived handoffs + open feedback, local read marks |
 | My work | `/my-work` | tickets whose `assignee` matches the account, else the workspace user |
-| Knowledge | `/knowledge`, `/knowledge/:note` | notes, structured bug fields, create form |
+| Knowledge | `/knowledge`, `/knowledge/:note` | notes, structured bug fields, create and inline edit |
 | Checks | `/checks` | runs `folio-verify --format json` on demand and reads the cached run |
 | Project overview | `/projects/:project` | tickets, plans, entries, decisions |
 | Tickets | `/projects/:project/tickets[/:ticket]` | tree, board (drag or status control), map (with connectors and path dimming), a read-only full page, detail with whole-subtree children, activity, history, writes, answer and status note |

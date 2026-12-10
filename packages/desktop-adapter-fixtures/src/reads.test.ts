@@ -144,6 +144,21 @@ describe('createFixtureEntries creation', () => {
 	})
 })
 
+describe('createFixtureKnowledge update', () => {
+	it('updates the title and tags', async () => {
+		const knowledge = createFixtureKnowledge()
+
+		const result = await knowledge.update('stitch-branch-conflicts', {
+			title: 'Merging branches',
+			body: 'Body',
+			tags: ['git'],
+		})
+
+		expect(result.success && result.data.title).toBe('Merging branches')
+		expect(result.success && result.data.tags).toEqual(['git'])
+	})
+})
+
 describe('createFixtureFeedback actions', () => {
 	it('resolves and dismisses an item', async () => {
 		const feedback = createFixtureFeedback()

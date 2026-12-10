@@ -43,6 +43,17 @@ describe('Knowledge authoring', () => {
 		expect(body()).toContain('Lock contention')
 		expect(body()).toContain('bug')
 	})
+
+	it('edits a note in place', async () => {
+		await mountApp('/knowledge/stitch-branch-conflicts')
+
+		await click(named('Edit'))
+		await type(document.querySelector<HTMLInputElement>('input[aria-label="Note title"]')!, 'Merging branches')
+		await click(named('Save'))
+		await settle()
+
+		expect(body()).toContain('Merging branches')
+	})
 })
 
 describe('Decision actions', () => {

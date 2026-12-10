@@ -26,6 +26,20 @@ impl Folio {
         Ok(notes)
     }
 
+    pub fn update_knowledge(
+        &self,
+        reference: &str,
+        input: NewKnowledge,
+    ) -> DomainResult<Knowledge> {
+        let mut note = self.knowledge_by_ref(reference)?;
+        let now = self.clock.now();
+        note.set_title(input.title, now)?;
+        note.set_body(input.body, now)?;
+        note.set_tags(input.tags, now)?;
+        self.knowledge.put(&note)?;
+        Ok(note)
+    }
+
     pub fn get_knowledge(&self, reference: &str) -> DomainResult<Knowledge> {
         self.knowledge_by_ref(reference)
     }
