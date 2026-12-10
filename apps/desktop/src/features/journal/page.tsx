@@ -50,8 +50,23 @@ const JournalPage = () => {
 	const params = useParams<{ readonly project: string; readonly entry?: string }>()
 	const navigate = useNavigate()
 	const [creating, setCreating] = createSignal(false)
+	const [tag, setTag] = createSignal('')
+	const [branch, setBranch] = createSignal('')
 	const { data, loading, failed, retry } = useProjectData(() => params.project, ['entries'])
 	const entries = () => (data()?.entries ?? []).filter(entry => entry.kind === 'journal')
+	const tags = () => [...new Set(entries().flatMap(entry => entry.tags))].sort()
+	const branches = () =>
+		[
+			...new Set(
+				entries()
+					.map(entry => entry.branch)
+					.filter(value => value !== ''),
+			),
+		].sort()
+	const filtered = () =>
+		entries().filter(
+			entry => (tag() === '' || entry.tags.includes(tag())) && (branch() === '' || entry.branch === branch()),
+		)
 	const selected = () =>
 		params.entry ? entries().find(item => item.slug === params.entry || item.id === params.entry) : undefined
 
@@ -91,9 +106,29 @@ const JournalPage = () => {
 							<LoadError message={content.loadFailed.value} onRetry={retry} />
 						</Show>
 						<Show when={!loading()} fallback={<RowSkeleton rows={5} />}>
+							<div class='border-line flex items-center gap-2 border-b pb-2'>
+								<select
+									aria-label={content.filterTag.value}
+									value={tag()}
+									class='border-line text-muted h-7 border bg-transparent px-1 text-[12px]'
+									onChange={event => setTag(event.currentTarget.value)}
+								>
+									<option value=''>{content.allTags.value}</option>
+									<For each={tags()}>{value => <option value={value}>{value}</option>}</For>
+								</select>
+								<select
+									aria-label={content.filterBranch.value}
+									value={branch()}
+									class='border-line text-muted h-7 border bg-transparent px-1 text-[12px]'
+									onChange={event => setBranch(event.currentTarget.value)}
+								>
+									<option value=''>{content.allBranches.value}</option>
+									<For each={branches()}>{value => <option value={value}>{value}</option>}</For>
+								</select>
+							</div>
 							<ul>
 								<For
-									each={entries()}
+									each={filtered()}
 									fallback={
 										<li class='text-muted py-3 text-[13px]'>
 											{content.empty.value} {content.emptyHint.value}

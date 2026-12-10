@@ -69,6 +69,18 @@ describe('Activity', () => {
 		expect(body()).not.toContain('ADR-0001')
 	})
 
+	it('filters by ticket', async () => {
+		await mountApp('/projects/folio/activity')
+		const select = document.querySelector<HTMLSelectElement>('select[aria-label="Ticket"]')!
+
+		select.value = 'how-dense-does-the-graph-get'
+		select.dispatchEvent(new Event('change', { bubbles: true }))
+		await settle()
+
+		expect(body()).toContain('Real maps in this workspace top out')
+		expect(body()).not.toContain('Search repository landed')
+	})
+
 	it('opens a log permalink', async () => {
 		const { history } = await mountApp('/projects/folio/activity')
 
@@ -242,6 +254,18 @@ describe('Log permalink', () => {
 })
 
 describe('Journal', () => {
+	it('filters by tag', async () => {
+		await mountApp('/projects/folio/journal')
+		const select = document.querySelector<HTMLSelectElement>('select[aria-label="Tag"]')!
+
+		select.value = 'search'
+		select.dispatchEvent(new Event('change', { bubbles: true }))
+		await settle()
+
+		expect(body()).toContain('Search repository landed')
+		expect(body()).not.toContain('Chose SQLite FTS5')
+	})
+
 	it('creates an entry and opens it', async () => {
 		const { history } = await mountApp('/projects/folio/journal')
 
