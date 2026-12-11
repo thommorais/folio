@@ -17,6 +17,7 @@ type FeedbackPort = {
 	readonly get: (project: string, id: string) => Promise<Safe<Feedback, FeedbackError>>
 	readonly resolve: (project: string, id: string) => Promise<Safe<Feedback, FeedbackError>>
 	readonly dismiss: (project: string, id: string) => Promise<Safe<Feedback, FeedbackError>>
+	readonly linkIssue: (project: string, id: string, ticket?: string) => Promise<Safe<Feedback, FeedbackError>>
 }
 
 export { FeedbackError }

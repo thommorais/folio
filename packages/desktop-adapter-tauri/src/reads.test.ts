@@ -288,6 +288,19 @@ describe('createTauriSearch', () => {
 })
 
 describe('createTauriFeedback', () => {
+	it('links an issue through link_feedback', async () => {
+		const invoke = fakeInvoke({ link_feedback: feedbackDto() })
+		const feedback = createTauriFeedback(invoke)
+
+		await feedback.linkIssue('folio', 'fb1', 't1')
+
+		expect(invoke).toHaveBeenCalledWith('link_feedback', {
+			project: 'folio',
+			feedback: 'fb1',
+			ticket: 't1',
+		})
+	})
+
 	it('maps messages and corrections', async () => {
 		const result = await createTauriFeedback(fakeInvoke({ list_feedback: [feedbackDto()] })).list('folio', {})
 

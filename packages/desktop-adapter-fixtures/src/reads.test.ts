@@ -194,6 +194,14 @@ describe('createFixtureDecisions revise', () => {
 })
 
 describe('createFixtureFeedback actions', () => {
+	it('links an issue', async () => {
+		const feedback = createFixtureFeedback()
+
+		const linked = await feedback.linkIssue('folio', 'fb-tree', 'tree-ticket')
+
+		expect(linked.success && linked.data.ticketId).toBe('tree-ticket')
+	})
+
 	it('resolves and dismisses an item', async () => {
 		const feedback = createFixtureFeedback()
 

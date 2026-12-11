@@ -636,6 +636,21 @@ fn list_feedback(
 }
 
 #[tauri::command]
+fn link_feedback(
+    project: String,
+    feedback: String,
+    ticket: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<FeedbackDto, String> {
+    with_workspace(&state, |workspace| {
+        workspace
+            .folio
+            .link_feedback(&project, &feedback, ticket.as_deref())
+    })
+    .map(|item| FeedbackDto::from(&item))
+}
+
+#[tauri::command]
 fn resolve_feedback(
     project: String,
     feedback: String,
@@ -749,6 +764,7 @@ pub fn run() {
             list_feedback,
             show_feedback,
             resolve_feedback,
+            link_feedback,
             dismiss_feedback
         ])
         .run(tauri::generate_context!())

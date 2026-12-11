@@ -106,6 +106,25 @@ impl Folio {
         Ok(feedback)
     }
 
+    pub fn link_feedback(
+        &self,
+        project_ref: &str,
+        feedback_ref: &str,
+        ticket_ref: Option<&str>,
+    ) -> DomainResult<Feedback> {
+        let ticket_id = match ticket_ref {
+            Some(reference) => {
+                let project = self.project(project_ref)?;
+                Some(self.ticket(&project, reference)?.id)
+            }
+            None => None,
+        };
+        let mut feedback = self.get_feedback(project_ref, feedback_ref)?;
+        feedback.set_issue(ticket_id, self.clock.now());
+        self.feedback.put(&feedback)?;
+        Ok(feedback)
+    }
+
     pub fn dismiss_feedback(
         &self,
         project_ref: &str,

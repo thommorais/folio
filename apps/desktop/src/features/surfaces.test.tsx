@@ -372,6 +372,18 @@ describe('Feedback', () => {
 		expect(body()).not.toContain('The expansion state resets')
 	})
 
+	it('creates a ticket from an item', async () => {
+		const { history } = await mountApp('/projects/folio/feedback')
+		const row = [...document.querySelectorAll('main li')].find(item =>
+			text(item).includes('The expansion state resets'),
+		)!
+
+		await click(named('Create ticket', row))
+		await settle()
+
+		expect(history.get()).toContain('/projects/folio/tickets/')
+	})
+
 	it('resolves an open item', async () => {
 		await mountApp('/projects/folio/feedback')
 		const row = [...document.querySelectorAll('main li')].find(item =>
