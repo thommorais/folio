@@ -6,14 +6,16 @@ mod state;
 mod verify;
 
 use dto::{
-    DecisionDto, EntryDto, FeedbackDto, InterviewDto, KnowledgeDto, PlanDto, ProjectDto, SearchHitDto,
-    SyncReportDto, SyncStatusDto, TicketDto, TicketEventDto, VerifyRunDto, WorkspaceDto,
+    DecisionDto, EntryDto, FeedbackDto, InterviewDto, KnowledgeDto, PlanDto, ProjectDto,
+    SearchHitDto, SyncReportDto, SyncStatusDto, TicketDto, TicketEventDto, VerifyRunDto,
+    WorkspaceDto,
 };
 use folio_application::ports::SyncPort;
 use folio_domain::TicketFilter;
 use folio_search::SearchIndex;
 use state::{AppState, WorkspaceState};
-use tauri::State;
+use tauri::menu::{Menu, PredefinedMenuItem, Submenu};
+use tauri::{Manager, State};
 
 fn with_workspace<T>(
     state: &State<'_, AppState>,
@@ -259,6 +261,18 @@ fn show_entry(
 }
 
 #[tauri::command]
+fn create_entry(
+    project: String,
+    draft: edits::EntryDraft,
+    state: State<'_, AppState>,
+) -> Result<EntryDto, String> {
+    with_workspace(&state, |workspace| {
+        edits::create_entry(&workspace.folio, &project, draft)
+    })
+    .map(|entry| EntryDto::from(&entry))
+}
+
+#[tauri::command]
 fn save_entry(
     project: String,
     entry: String,
@@ -355,10 +369,7 @@ async fn sync_pull(state: State<'_, AppState>) -> Result<SyncReportDto, String> 
 }
 
 #[tauri::command]
-async fn sync_commit(
-    message: String,
-    state: State<'_, AppState>,
-) -> Result<SyncReportDto, String> {
+async fn sync_commit(message: String, state: State<'_, AppState>) -> Result<SyncReportDto, String> {
     let git = workspace_git(&state)?;
     tauri::async_runtime::spawn_blocking(move || git.commit(&message))
         .await
@@ -390,6 +401,19 @@ fn create_plan(
 }
 
 #[tauri::command]
+fn update_plan(
+    project: String,
+    plan: String,
+    draft: edits::PlanDraft,
+    state: State<'_, AppState>,
+) -> Result<PlanDto, String> {
+    with_workspace(&state, |workspace| {
+        edits::update_plan(&workspace.folio, &project, &plan, draft)
+    })
+    .map(|plan| PlanDto::from(&plan))
+}
+
+#[tauri::command]
 fn create_knowledge(
     draft: edits::KnowledgeDraft,
     state: State<'_, AppState>,
@@ -398,6 +422,31 @@ fn create_knowledge(
         edits::create_knowledge(&workspace.folio, draft)
     })
     .map(|note| KnowledgeDto::from(&note))
+}
+
+#[tauri::command]
+fn update_knowledge(
+    reference: String,
+    draft: edits::KnowledgeDraft,
+    state: State<'_, AppState>,
+) -> Result<KnowledgeDto, String> {
+    with_workspace(&state, |workspace| {
+        edits::update_knowledge(&workspace.folio, &reference, draft)
+    })
+    .map(|note| KnowledgeDto::from(&note))
+}
+
+#[tauri::command]
+fn revise_decision(
+    project: String,
+    number: u32,
+    draft: edits::DecisionDraft,
+    state: State<'_, AppState>,
+) -> Result<DecisionDto, String> {
+    with_workspace(&state, |workspace| {
+        edits::revise_decision(&workspace.folio, &project, number, draft)
+    })
+    .map(|decision| DecisionDto::from(&decision))
 }
 
 #[tauri::command]
@@ -586,6 +635,21 @@ fn list_feedback(
 }
 
 #[tauri::command]
+fn link_feedback(
+    project: String,
+    feedback: String,
+    ticket: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<FeedbackDto, String> {
+    with_workspace(&state, |workspace| {
+        workspace
+            .folio
+            .link_feedback(&project, &feedback, ticket.as_deref())
+    })
+    .map(|item| FeedbackDto::from(&item))
+}
+
+#[tauri::command]
 fn resolve_feedback(
     project: String,
     feedback: String,
@@ -631,18 +695,73 @@ fn workspace_dto(workspace: &WorkspaceState) -> folio_domain::DomainResult<Works
             .list_tickets(project.slug.as_str(), &TicketFilter::default())?
             .len();
     }
+    let user = std::env::var("USER")
+        .or_else(|_| std::env::var("USERNAME"))
+        .or_else(|_| std::env::var("LOGNAME"))
+        .unwrap_or_else(|_| "local".to_string());
     Ok(WorkspaceDto {
         name: info.name,
         root: workspace.root.display().to_string(),
         projects: projects.len(),
         tickets,
+        user,
     })
 }
 
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let handle = app.handle();
+            let app_menu = Submenu::with_items(
+                handle,
+                "Folio",
+                true,
+                &[
+                    &PredefinedMenuItem::about(handle, None, None)?,
+                    &PredefinedMenuItem::separator(handle)?,
+                    &PredefinedMenuItem::hide(handle, None)?,
+                    &PredefinedMenuItem::hide_others(handle, None)?,
+                    &PredefinedMenuItem::separator(handle)?,
+                    &PredefinedMenuItem::quit(handle, None)?,
+                ],
+            )?;
+            let edit_menu = Submenu::with_items(
+                handle,
+                "Edit",
+                true,
+                &[
+                    &PredefinedMenuItem::undo(handle, None)?,
+                    &PredefinedMenuItem::redo(handle, None)?,
+                    &PredefinedMenuItem::separator(handle)?,
+                    &PredefinedMenuItem::cut(handle, None)?,
+                    &PredefinedMenuItem::copy(handle, None)?,
+                    &PredefinedMenuItem::paste(handle, None)?,
+                    &PredefinedMenuItem::select_all(handle, None)?,
+                ],
+            )?;
+            let window_menu = Submenu::with_items(
+                handle,
+                "Window",
+                true,
+                &[
+                    &PredefinedMenuItem::minimize(handle, None)?,
+                    &PredefinedMenuItem::close_window(handle, None)?,
+                ],
+            )?;
+            app.set_menu(Menu::with_items(
+                handle,
+                &[&app_menu, &edit_menu, &window_menu],
+            )?)?;
+            Ok(())
+        })
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             open_workspace,
@@ -661,6 +780,7 @@ pub fn run() {
             resolve_ticket,
             list_entries,
             show_entry,
+            create_entry,
             save_entry,
             list_plans,
             show_plan,
@@ -679,8 +799,11 @@ pub fn run() {
             sync_commit,
             sync_push,
             create_plan,
+            update_plan,
             create_knowledge,
+            update_knowledge,
             set_decision_status,
+            revise_decision,
             list_decisions,
             show_decision,
             decision_versions,
@@ -690,6 +813,7 @@ pub fn run() {
             list_feedback,
             show_feedback,
             resolve_feedback,
+            link_feedback,
             dismiss_feedback
         ])
         .run(tauri::generate_context!())

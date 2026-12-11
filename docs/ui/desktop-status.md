@@ -9,24 +9,24 @@ tracks which designed surfaces are wired, so the next slice starts from facts.
 | --- | --- | --- |
 | Workspace home | `/` | projects, entries, tickets, derived inbox |
 | Inbox | `/inbox` | derived handoffs + open feedback, local read marks |
-| My work | `/my-work` | tickets whose `assignee` matches the account |
-| Knowledge | `/knowledge`, `/knowledge/:note` | notes, structured bug fields, create form |
+| My work | `/my-work` | tickets whose `assignee` matches the account, else the workspace user |
+| Knowledge | `/knowledge`, `/knowledge/:note` | notes, structured bug fields, create and inline edit |
 | Checks | `/checks` | runs `folio-verify --format json` on demand and reads the cached run |
 | Project overview | `/projects/:project` | tickets, plans, entries, decisions |
 | Tickets | `/projects/:project/tickets[/:ticket]` | tree, board (drag or status control), map (with connectors and path dimming), a read-only full page, detail with whole-subtree children, activity, history, writes, answer and status note |
-| Plans | `/projects/:project/plans[/:plan]` | plans, step tickets and a create form |
-| Docs | `/projects/:project/docs[/:doc]` | docs, reader with outline, body editing with a toolbar and `/` blocks |
-| Activity | `/projects/:project/activity` | entries and decisions, kind filters |
+| Plans | `/projects/:project/plans[/:plan]` | plans, create and edit, add step tickets |
+| Docs | `/projects/:project/docs[/:doc]` | docs, reader with outline, body editing with a toolbar and `/` blocks, new doc |
+| Activity | `/projects/:project/activity` | entries and decisions, kind, ticket and since filters |
 | Log permalink | `/projects/:project/logs/:entry` | log, handoff or resolution with its ticket and neighbours |
-| Journal | `/projects/:project/journal[/:entry]` | journal entries, reader with outline |
-| Decisions | `/projects/:project/decisions[/:number]` | ADRs grouped by status, accept/reject/deprecate, version snapshots |
+| Journal | `/projects/:project/journal[/:entry]` | journal entries, reader with outline, new entry, tag and branch filters |
+| Decisions | `/projects/:project/decisions[/:number]` | ADRs grouped by status, accept/reject/deprecate, revise with version snapshots |
 | Interviews | `/projects/:project/interviews[/:interview]` | rooms with questions, options, thread, answer, skip and finish |
 | Search | `/search?q=&kind=` | full results over the shared index, reachable from the palette |
 | Shortcut sheet | `?` | implemented shortcuts and `g` navigation (`?` closes) |
 | Recent | `/recent` | recent records across projects, linked to their record |
 | Composer sheet | tickets `New` | title, body, priority, size, tags, note, parent chip and ⌘↵ |
 | Settings | `/projects/:project/settings` | rename, describe, archive and Git sync |
-| Command palette | `cmd+k` | workspace search across kinds |
+| Command palette | `cmd+k` | workspace search across kinds plus navigation actions |
 
 The Tauri command surface behind these screens is listed in
 `apps/desktop/README.md`.

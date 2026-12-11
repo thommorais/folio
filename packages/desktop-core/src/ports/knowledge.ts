@@ -19,6 +19,7 @@ type KnowledgePort = {
 	readonly list: () => Promise<Safe<readonly Knowledge[], KnowledgeError>>
 	readonly get: (reference: string) => Promise<Safe<Knowledge, KnowledgeError>>
 	readonly create: (draft: KnowledgeDraft) => Promise<Safe<Knowledge, KnowledgeError>>
+	readonly update: (reference: string, draft: KnowledgeDraft) => Promise<Safe<Knowledge, KnowledgeError>>
 }
 
 export { KnowledgeError }

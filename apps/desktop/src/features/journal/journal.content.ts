@@ -4,6 +4,11 @@ const journalContent = {
 	key: 'journal',
 	content: {
 		title: t({ en: 'Journal' }),
+		newEntry: t({ en: 'New entry' }),
+		filterTag: t({ en: 'Tag' }),
+		allTags: t({ en: 'All tags' }),
+		filterBranch: t({ en: 'Branch' }),
+		allBranches: t({ en: 'All branches' }),
 		hint: t({ en: 'the project narrative, newest first' }),
 		empty: t({ en: 'No journal entries yet.' }),
 		emptyHint: t({ en: 'Write one from the CLI: folio journal write "<title>" --project <project>' }),

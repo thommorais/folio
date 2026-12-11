@@ -20,6 +20,7 @@ type PlansPort = {
 	readonly list: (project: string) => Promise<Safe<readonly Plan[], PlansError>>
 	readonly get: (project: string, plan: string) => Promise<Safe<Plan, PlansError>>
 	readonly create: (project: string, draft: PlanDraft) => Promise<Safe<Plan, PlansError>>
+	readonly update: (project: string, plan: string, draft: PlanDraft) => Promise<Safe<Plan, PlansError>>
 }
 
 export { PlansError }

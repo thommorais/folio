@@ -33,6 +33,10 @@ const knowledgeContent = {
 		create: t({ en: 'Create note' }),
 		creating: t({ en: 'Creating…' }),
 		cancel: t({ en: 'Cancel' }),
+		edit: t({ en: 'Edit' }),
+		save: t({ en: 'Save' }),
+		saving: t({ en: 'Saving…' }),
+		editFailed: t({ en: 'The note was not saved. Try again.' }),
 		createErrors: {
 			invalid: t({ en: 'The title needs a letter or a digit.' }),
 			'not-found': t({ en: 'This note could not be created.' }),

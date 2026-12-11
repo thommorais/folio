@@ -21,9 +21,18 @@ const dayOf = (date: Date) =>
 const ActivityPage = () => {
 	const content = useIntlayer('activity')
 	const params = useParams<{ readonly project: string }>()
-	const { data, loading, failed, retry } = useProjectData(() => params.project, ['entries', 'decisions', 'tickets', 'plans'])
+	const { data, loading, failed, retry } = useProjectData(
+		() => params.project,
+		['entries', 'decisions', 'tickets', 'plans'],
+	)
 	const [filter, setFilter] = createSignal<Filter>('all')
+	const [ticket, setTicket] = createSignal('')
+	const [since, setSince] = createSignal<'any' | '24h' | '7d' | '30d'>('any')
 	const now = () => new Date()
+	const cutoff = () => {
+		const days = since() === '24h' ? 1 : since() === '7d' ? 7 : since() === '30d' ? 30 : 0
+		return days === 0 ? undefined : now().getTime() - days * 24 * 60 * 60 * 1000
+	}
 
 	const filters = () => [
 		{ key: 'all' as const, label: content.all.value },
@@ -39,7 +48,13 @@ const ActivityPage = () => {
 		const loaded = data()
 		if (!loaded) return []
 		const all = digestItems(params.project, loaded.entries, loaded.decisions, loaded.tickets, loaded.plans)
-		return filter() === 'all' ? all : all.filter(item => item.kind === filter())
+		const limit = cutoff()
+		return all.filter(
+			item =>
+				(filter() === 'all' || item.kind === filter()) &&
+				(ticket() === '' || item.ticketId === ticket()) &&
+				(limit === undefined || item.at.getTime() >= limit),
+		)
 	})
 	const days = createMemo(() => digestDays(items()))
 	const dayLabel = (date: Date) => {
@@ -66,6 +81,27 @@ const ActivityPage = () => {
 							</button>
 						)}
 					</For>
+					<span class='flex-1' />
+					<select
+						aria-label={content.ticketFilter.value}
+						value={ticket()}
+						class='border-line text-muted h-7 border bg-transparent px-1 text-[12px]'
+						onChange={event => setTicket(event.currentTarget.value)}
+					>
+						<option value=''>{content.allTickets.value}</option>
+						<For each={data()?.tickets ?? []}>{item => <option value={item.id}>{item.title}</option>}</For>
+					</select>
+					<select
+						aria-label={content.sinceFilter.value}
+						value={since()}
+						class='border-line text-muted h-7 border bg-transparent px-1 text-[12px]'
+						onChange={event => setSince(event.currentTarget.value as 'any' | '24h' | '7d' | '30d')}
+					>
+						<option value='any'>{content.anyTime.value}</option>
+						<option value='24h'>{content.last24h.value}</option>
+						<option value='7d'>{content.last7d.value}</option>
+						<option value='30d'>{content.last30d.value}</option>
+					</select>
 				</div>
 				<Show when={failed()}>
 					<LoadError class='mt-4' message={content.loadFailed.value} onRetry={retry} />
@@ -82,11 +118,7 @@ const ActivityPage = () => {
 						when={days().length > 0}
 						fallback={
 							<p class='text-muted py-6 text-[13px]'>
-								{data() === undefined
-									? ''
-									: filter() === 'all'
-										? content.empty.value
-										: content.emptyFiltered.value}
+								{data() === undefined ? '' : filter() === 'all' ? content.empty.value : content.emptyFiltered.value}
 							</p>
 						}
 					>

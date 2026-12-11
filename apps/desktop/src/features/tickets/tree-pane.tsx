@@ -1,6 +1,6 @@
-import type { Ticket, TicketRow } from '@thom/desktop-core/domain/ticket'
+import type { Ticket, TicketRow, TicketStatus } from '@thom/desktop-core/domain/ticket'
 import { ChevronDown, ChevronRight, ChevronsUpDown, ListFilter, Plus } from 'lucide-static'
-import { For, Show } from 'solid-js'
+import { createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { cn } from 'tailwind-variants'
 import { ticketPath } from '_/app/route-paths'
@@ -19,6 +19,13 @@ import { useFocusParam } from './focus-param'
 
 const TREE_PANEL = { key: 'tree', min: 240, max: 560, inset: '--shell-inset' } as const
 
+type TicketFilter = {
+	readonly statuses: readonly TicketStatus[]
+	readonly text: string
+}
+
+const FILTER_STATUSES: readonly TicketStatus[] = ['open', 'in_progress', 'blocked', 'pending', 'done']
+
 type TreePaneProps = {
 	readonly project: string
 	readonly rows: readonly TicketRow[]
@@ -34,6 +41,8 @@ type TreePaneProps = {
 	readonly onArchived: (shown: boolean) => void
 	readonly onRetry: () => void
 	readonly onNew: () => void
+	readonly filter: TicketFilter
+	readonly onFilter: (filter: TicketFilter) => void
 	readonly view: 'list' | 'board' | 'map'
 	readonly onView: (view: 'list' | 'board' | 'map') => void
 }
@@ -130,7 +139,15 @@ const FocusTrail = (props: {
 
 const TreePane = (props: TreePaneProps) => {
 	const content = useIntlayer('tickets')
+	const records = useIntlayer('records')
 	const panel = createPanelWidth(TREE_PANEL)
+	const [filterOpen, setFilterOpen] = createSignal(false)
+	const activeStatuses = () => (props.filter.statuses.length === 0 ? FILTER_STATUSES : props.filter.statuses)
+	const toggleStatus = (status: TicketStatus) => {
+		const current = activeStatuses()
+		const next = current.includes(status) ? current.filter(item => item !== status) : [...current, status]
+		props.onFilter({ ...props.filter, statuses: next.length === FILTER_STATUSES.length ? [] : next })
+	}
 
 	return (
 		<section
@@ -148,7 +165,7 @@ const TreePane = (props: TreePaneProps) => {
 				<Segmented.Root defaultValue='list'>
 					<Segmented.List aria-label={content.views.value}>
 						<Segmented.Trigger value='list'>{content.list.value}</Segmented.Trigger>
-						<Segmented.Trigger value='board' disabled title={content.viewSoon.value}>
+						<Segmented.Trigger value='board' onClick={() => props.onView('board')}>
 							{content.board.value}
 						</Segmented.Trigger>
 						<Segmented.Trigger value='map' onClick={() => props.onView('map')}>
@@ -168,10 +185,51 @@ const TreePane = (props: TreePaneProps) => {
 					removeLabel={props.includeArchived ? content.hideArchived.value : content.showArchived.value}
 					onRemove={() => props.onArchived(!props.includeArchived)}
 				/>
-				<Button tone='ghost' disabled title={content.viewSoon.value}>
-					<Icon svg={ListFilter} />
-					{content.filter.value}
-				</Button>
+				<div class='relative'>
+					<Button
+						tone='ghost'
+						aria-expanded={filterOpen() ? 'true' : 'false'}
+						onClick={() => setFilterOpen(open => !open)}
+					>
+						<Icon svg={ListFilter} />
+						{content.filter.value}
+					</Button>
+					<Show when={filterOpen()}>
+						<div
+							role='group'
+							aria-label={content.filter.value}
+							class='border-line bg-canvas absolute top-8 left-0 z-20 flex w-60 flex-col gap-2 border p-2 shadow-lg'
+						>
+							<input
+								type='search'
+								aria-label={content.filter.value}
+								value={props.filter.text}
+								placeholder={content.filterPlaceholder.value}
+								class='border-line text-fg h-7 w-full border bg-transparent px-2 text-[12px] outline-none'
+								onInput={event => props.onFilter({ ...props.filter, text: event.currentTarget.value })}
+							/>
+							<For each={FILTER_STATUSES}>
+								{status => (
+									<label class='text-fg hover:bg-dim flex items-center gap-2 px-1 py-0.5 text-[12px]'>
+										<input
+											type='checkbox'
+											checked={activeStatuses().includes(status)}
+											onChange={() => toggleStatus(status)}
+										/>
+										{records.statuses[status].value}
+									</label>
+								)}
+							</For>
+							<button
+								type='button'
+								class='text-muted hover:text-fg self-start text-[11px]'
+								onClick={() => props.onFilter({ statuses: [], text: '' })}
+							>
+								{content.clearFilter.value}
+							</button>
+						</div>
+					</Show>
+				</div>
 				<span class='flex-1' />
 				<Button
 					tone='ghost'
@@ -223,3 +281,4 @@ const TreePane = (props: TreePaneProps) => {
 }
 
 export { TreePane }
+export type { TicketFilter }

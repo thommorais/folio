@@ -198,6 +198,11 @@ impl Feedback {
         Ok(())
     }
 
+    pub fn set_issue(&mut self, issue_id: Option<Id>, now: DateTime<Utc>) {
+        self.issue_id = issue_id;
+        self.updated_at = now;
+    }
+
     pub fn resolve(&mut self, now: DateTime<Utc>) -> DomainResult<()> {
         if self.status != FeedbackStatus::Open {
             return Err(DomainError::Conflict(

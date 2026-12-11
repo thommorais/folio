@@ -165,6 +165,19 @@ describe('createTauriPlans', () => {
 		expect(result.success && result.data.title).toBe('Ship the app')
 	})
 
+	it('updates through update_plan', async () => {
+		const invoke = fakeInvoke({ update_plan: planDto() })
+		const plans = createTauriPlans(invoke)
+
+		await plans.update('folio', 'work', { title: 'Work', goal: '', status: 'active' })
+
+		expect(invoke).toHaveBeenCalledWith('update_plan', {
+			project: 'folio',
+			plan: 'work',
+			draft: { title: 'Work', goal: '', status: 'active' },
+		})
+	})
+
 	it('reports a missing plan', async () => {
 		const result = await createTauriPlans(fakeInvoke({ show_plan: new Error('not found: plan') })).get('folio', 'gone')
 
@@ -275,6 +288,19 @@ describe('createTauriSearch', () => {
 })
 
 describe('createTauriFeedback', () => {
+	it('links an issue through link_feedback', async () => {
+		const invoke = fakeInvoke({ link_feedback: feedbackDto() })
+		const feedback = createTauriFeedback(invoke)
+
+		await feedback.linkIssue('folio', 'fb1', 't1')
+
+		expect(invoke).toHaveBeenCalledWith('link_feedback', {
+			project: 'folio',
+			feedback: 'fb1',
+			ticket: 't1',
+		})
+	})
+
 	it('maps messages and corrections', async () => {
 		const result = await createTauriFeedback(fakeInvoke({ list_feedback: [feedbackDto()] })).list('folio', {})
 
@@ -309,6 +335,44 @@ describe('createTauriEvents', () => {
 			success: true,
 			data: [{ kind: 'status', from: 'open', to: 'in_progress', at: new Date('2026-12-02T10:00:00Z') }],
 		})
+	})
+})
+
+describe('createTauriEntries creation', () => {
+	it('creates an entry through the create_entry command', async () => {
+		const dto = {
+			id: 'new-doc',
+			project_id: 'folio',
+			ticket_id: null,
+			plan_id: null,
+			kind: 'doc' as const,
+			slug: 'runbook',
+			title: 'Runbook',
+			body: 'Restart it.',
+			branch: '',
+			pr: '',
+			external_ref: '',
+			outcome: null,
+			created_by: '',
+			tags: ['ops'],
+			created_at: '2026-12-03T10:00:00Z',
+			updated_at: '2026-12-03T10:00:00Z',
+		}
+		const invoke = fakeInvoke({ create_entry: dto })
+		const entries = createTauriEntries(invoke)
+
+		const created = await entries.create('folio', {
+			kind: 'doc',
+			title: 'Runbook',
+			body: 'Restart it.',
+			tags: ['ops'],
+		})
+
+		expect(invoke).toHaveBeenCalledWith('create_entry', {
+			project: 'folio',
+			draft: { kind: 'doc', title: 'Runbook', body: 'Restart it.', tags: ['ops'] },
+		})
+		expect(created.success && created.data.slug).toBe('runbook')
 	})
 })
 

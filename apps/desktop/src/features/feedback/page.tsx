@@ -1,6 +1,6 @@
 import type { Feedback, FeedbackStatus } from '@thom/desktop-core/domain/feedback'
 import { groupFeedbackByPage } from '@thom/desktop-core/domain/feedback'
-import { useParams } from '@solidjs/router'
+import { useNavigate, useParams } from '@solidjs/router'
 import { useContainer } from '_/app/container'
 import { Globe, MessageSquare, MessageSquareText } from 'lucide-static'
 import { createMemo, createSignal, For, Show } from 'solid-js'
@@ -18,7 +18,8 @@ const dayOf = (date: Date) =>
 const FeedbackPage = () => {
 	const content = useIntlayer('feedback')
 	const params = useParams<{ readonly project: string }>()
-	const { feedback } = useContainer()
+	const { feedback, tickets: ticketPort } = useContainer()
+	const navigate = useNavigate()
 	const { data, loading, failed, retry } = useProjectData(() => params.project, ['feedback', 'tickets'])
 	const [pendingId, setPendingId] = createSignal<string>()
 	const [actionError, setActionError] = createSignal(false)
@@ -35,6 +36,28 @@ const FeedbackPage = () => {
 			return
 		}
 		retry()
+	}
+	const createTicket = async (item: Feedback) => {
+		setPendingId(item.id)
+		setActionError(false)
+		const created = await ticketPort.create(params.project, {
+			title: item.content.slice(0, 80),
+			body: `${item.content}\n\nPage: ${item.page}`,
+			priority: 'medium',
+		})
+		if (!created.success) {
+			setPendingId(undefined)
+			setActionError(true)
+			return
+		}
+		const linked = await feedback.linkIssue(params.project, item.id, created.data.slug)
+		setPendingId(undefined)
+		if (!linked.success) {
+			setActionError(true)
+			return
+		}
+		retry()
+		navigate(ticketPath(params.project, created.data.slug))
 	}
 	const [status, setStatus] = createSignal<FeedbackStatus>('open')
 	const all = () => data()?.feedback ?? []
@@ -133,6 +156,16 @@ const FeedbackPage = () => {
 															)}
 														</Show>
 														<Show when={item.status === 'open'}>
+															<Show when={ticketTitle(item) === undefined}>
+																<button
+																	type='button'
+																	class='border-line text-fg hover:bg-dim inline-flex h-7 shrink-0 items-center border px-2 text-[12px] disabled:opacity-50'
+																	disabled={pendingId() !== undefined}
+																	onClick={() => void createTicket(item)}
+																>
+																	{content.createTicket.value}
+																</button>
+															</Show>
 															<button
 																type='button'
 																class='border-line text-fg hover:bg-dim inline-flex h-7 shrink-0 items-center border px-2 text-[12px] disabled:opacity-50'

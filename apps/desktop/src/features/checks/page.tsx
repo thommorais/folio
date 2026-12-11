@@ -5,6 +5,7 @@ import { createSignal, For, onSettled, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { fromPromise } from 'xstate'
 import { useActor } from '_/app/actor/use-actor'
+import { useDataRefresh } from '_/app/refresh'
 import { useContainer } from '_/app/container'
 import { Icon } from '_/components/icon'
 import { LoadError } from '_/components/states/load-error'
@@ -75,6 +76,7 @@ const ChecksPage = () => {
 	const [runError, setRunError] = createSignal(false)
 	const [available, setAvailable] = createSignal(false)
 	const now = () => new Date()
+	useDataRefresh(() => send({ type: 'RETRY' }))
 
 	onSettled(() => {
 		void (async () => {

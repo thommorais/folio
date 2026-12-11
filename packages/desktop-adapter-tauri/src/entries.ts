@@ -1,6 +1,6 @@
 import type { RecentRecord } from '@thom/desktop-core/domain/activity'
 import { type Entry, entryHeadline } from '@thom/desktop-core/domain/entry'
-import { EntriesError, type EntriesPort } from '@thom/desktop-core/ports/entries'
+import { EntriesError, type EntryDraft, type EntriesPort } from '@thom/desktop-core/ports/entries'
 import { err, ok, type Safe } from '@thom/safe-return'
 import { type EntryDto, type ProjectDto, type TicketDto, toEntry } from './dto'
 import { type CallFailure, call, type Invoke } from './invoke'
@@ -52,6 +52,10 @@ const createTauriEntries = (invoke: Invoke): EntriesPort => ({
 	},
 	save: async (project, entry, body) => {
 		const result = await call<EntryDto>(invoke, 'save_entry', { project, entry, body })
+		return result.success ? ok(toEntry(result.data)) : err(toEntriesError(result.error))
+	},
+	create: async (project, draft: EntryDraft) => {
+		const result = await call<EntryDto>(invoke, 'create_entry', { project, draft })
 		return result.success ? ok(toEntry(result.data)) : err(toEntriesError(result.error))
 	},
 	forTicket: async (project, ticket) => {

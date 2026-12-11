@@ -1,6 +1,9 @@
 use folio_application::Folio;
-use folio_application::input::{NewKnowledge, NewPlan, NewTicket, TicketUpdate};
-use folio_domain::{Decision, DomainError, DomainResult, Knowledge, Plan, PlanStatus, Priority, Project, Size, Status, Ticket};
+use folio_application::input::{NewEntry, NewKnowledge, NewPlan, NewTicket, TicketUpdate};
+use folio_domain::{
+    Decision, DecisionContent, DecisionOption, DomainError, DomainResult, Entry, EntryKind,
+    Knowledge, Plan, PlanStatus, Priority, Project, Size, Status, Ticket,
+};
 use serde::Deserialize;
 
 #[derive(Debug, Default, Deserialize)]
@@ -31,7 +34,12 @@ pub fn edit_ticket(
     )
 }
 
-pub fn set_status(folio: &Folio, project: &str, ticket: &str, status: &str) -> DomainResult<Ticket> {
+pub fn set_status(
+    folio: &Folio,
+    project: &str,
+    ticket: &str,
+    status: &str,
+) -> DomainResult<Ticket> {
     folio.set_ticket_status(project, ticket, Status::parse(status)?)
 }
 
@@ -47,6 +55,8 @@ pub struct TicketDraft {
     pub tags: Vec<String>,
     #[serde(default)]
     pub note: String,
+    #[serde(default)]
+    pub plan: Option<String>,
 }
 
 pub fn create_ticket(folio: &Folio, project: &str, draft: TicketDraft) -> DomainResult<Ticket> {
@@ -58,7 +68,7 @@ pub fn create_ticket(folio: &Folio, project: &str, draft: TicketDraft) -> Domain
             priority: Priority::parse(&draft.priority)?,
             size: draft.size.map(Size::parse).transpose()?,
             parent: draft.parent,
-            plan: None,
+            plan: draft.plan,
             tags: draft.tags,
             note: draft.note,
         },
@@ -98,6 +108,30 @@ pub struct KnowledgeDraft {
     pub tags: Vec<String>,
 }
 
+pub fn update_plan(
+    folio: &Folio,
+    project: &str,
+    reference: &str,
+    draft: PlanDraft,
+) -> DomainResult<Plan> {
+    let status = if draft.status.trim().is_empty() {
+        PlanStatus::Active
+    } else {
+        PlanStatus::parse(&draft.status)?
+    };
+    folio.update_plan(
+        project,
+        reference,
+        NewPlan {
+            title: draft.title,
+            goal: draft.goal,
+            ticket: None,
+            status,
+            tags: Vec::new(),
+        },
+    )
+}
+
 pub fn create_knowledge(folio: &Folio, draft: KnowledgeDraft) -> DomainResult<Knowledge> {
     folio.create_knowledge(NewKnowledge {
         title: draft.title,
@@ -105,6 +139,22 @@ pub fn create_knowledge(folio: &Folio, draft: KnowledgeDraft) -> DomainResult<Kn
         tags: draft.tags,
         meta: std::collections::BTreeMap::new(),
     })
+}
+
+pub fn update_knowledge(
+    folio: &Folio,
+    reference: &str,
+    draft: KnowledgeDraft,
+) -> DomainResult<Knowledge> {
+    folio.update_knowledge(
+        reference,
+        NewKnowledge {
+            title: draft.title,
+            body: draft.body,
+            tags: draft.tags,
+            meta: std::collections::BTreeMap::new(),
+        },
+    )
 }
 
 pub fn set_decision_status(
@@ -132,11 +182,7 @@ pub fn rename_project(folio: &Folio, project: &str, name: &str) -> DomainResult<
     folio.rename_project(project, name.trim())
 }
 
-pub fn describe_project(
-    folio: &Folio,
-    project: &str,
-    description: &str,
-) -> DomainResult<Project> {
+pub fn describe_project(folio: &Folio, project: &str, description: &str) -> DomainResult<Project> {
     folio.set_project_description(project, description)
 }
 
@@ -263,7 +309,8 @@ mod tests {
     fn sets_the_status() {
         let workspace = workspace();
 
-        let ticket = set_status(&workspace.folio, "acme", "wire-the-callback", "in_progress").unwrap();
+        let ticket =
+            set_status(&workspace.folio, "acme", "wire-the-callback", "in_progress").unwrap();
 
         assert_eq!(ticket.status, Status::InProgress);
     }
@@ -429,4 +476,96 @@ mod tests {
 
         assert!(matches!(result, Err(DomainError::Invalid { .. })));
     }
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct EntryDraft {
+    pub kind: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub body: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub ticket: Option<String>,
+    #[serde(default)]
+    pub plan: Option<String>,
+    #[serde(default)]
+    pub slug: Option<String>,
+}
+
+pub fn create_entry(folio: &Folio, project: &str, draft: EntryDraft) -> DomainResult<Entry> {
+    let title = draft.title.trim();
+    folio.write_entry(NewEntry {
+        project: project.to_string(),
+        kind: EntryKind::parse(&draft.kind)?,
+        ticket: draft.ticket,
+        plan: draft.plan,
+        title: (!title.is_empty()).then(|| title.to_string()),
+        slug: draft.slug,
+        body: draft.body,
+        tags: draft.tags,
+        outcome: None,
+        meta: std::collections::BTreeMap::new(),
+    })
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct DecisionOptionDraft {
+    pub key: String,
+    pub text: String,
+    #[serde(default)]
+    pub pros: Vec<String>,
+    #[serde(default)]
+    pub cons: Vec<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct DecisionDraft {
+    pub title: String,
+    #[serde(default)]
+    pub context: String,
+    #[serde(default)]
+    pub drivers: Vec<String>,
+    #[serde(default)]
+    pub options: Vec<DecisionOptionDraft>,
+    #[serde(default)]
+    pub chosen: String,
+    #[serde(default)]
+    pub outcome: String,
+    #[serde(default)]
+    pub why: String,
+    #[serde(default)]
+    pub positive: Vec<String>,
+    #[serde(default)]
+    pub negative: Vec<String>,
+    #[serde(default)]
+    pub links: Vec<String>,
+}
+
+pub fn revise_decision(
+    folio: &Folio,
+    project: &str,
+    number: u32,
+    draft: DecisionDraft,
+) -> DomainResult<Decision> {
+    let options = draft
+        .options
+        .into_iter()
+        .map(|option| DecisionOption::create(option.key, option.text, option.pros, option.cons))
+        .collect::<DomainResult<Vec<_>>>()?;
+    let content = DecisionContent::create(
+        draft.title,
+        draft.context,
+        draft.drivers,
+        options,
+        draft.chosen,
+        draft.outcome,
+        draft.why,
+        draft.positive,
+        draft.negative,
+        draft.links,
+    )?;
+    folio.revise_decision(project, number, content)
 }

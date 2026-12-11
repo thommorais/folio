@@ -19,6 +19,8 @@ type DigestItem = {
 	readonly detail?: string
 	readonly target?: DigestTarget
 	readonly href?: string
+	readonly ticketId?: string
+	readonly planId?: string
 }
 
 type DigestDay = {
@@ -60,6 +62,8 @@ const digestItems = (
 					? { target: { label: plan.title, href: planPath(project, plan.slug) } }
 					: {}),
 			...(entryHref(project, entry) === undefined ? {} : { href: entryHref(project, entry) }),
+			...(entry.ticketId === undefined ? {} : { ticketId: entry.ticketId }),
+			...(entry.planId === undefined ? {} : { planId: entry.planId }),
 		}
 	})
 
@@ -71,6 +75,7 @@ const digestItems = (
 			headline: `${decision.reference} · ${decision.title}`,
 			detail: decision.chosen === '' ? decision.status : `${decision.status} · chose ${decision.chosen}`,
 			href: decisionPath(project, decision.number),
+			...(decision.ticketId === undefined ? {} : { ticketId: decision.ticketId }),
 		})
 	}
 

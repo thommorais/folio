@@ -1,6 +1,6 @@
 import type { RecentRecord } from '@thom/desktop-core/domain/activity'
 import { type Entry, entryHeadline } from '@thom/desktop-core/domain/entry'
-import { EntriesError, type EntriesPort } from '@thom/desktop-core/ports/entries'
+import { EntriesError, type EntriesPort, type EntryDraft } from '@thom/desktop-core/ports/entries'
 import { err, ok } from '@thom/safe-return'
 import { hoursBefore } from './clock'
 import { DEMO_PROJECTS } from './projects'
@@ -135,6 +135,38 @@ const createFixtureEntries = (seed: readonly Entry[] = DEMO_ENTRIES): EntriesPor
 	}
 
 	return {
+		create: async (project, draft: EntryDraft) => {
+			const title = draft.title.trim()
+			if (title === '') return err(EntriesError.Unavailable)
+			const base =
+				draft.slug ??
+				title
+					.toLowerCase()
+					.replace(/[^a-z0-9]+/g, '-')
+					.replace(/^-|-$/g, '')
+			const slug = entries.some(item => item.projectId === project && item.kind === draft.kind && item.slug === base)
+				? `${base}-2`
+				: base
+			const now = new Date()
+			const created: Entry = {
+				id: `${draft.kind}-${slug}`,
+				projectId: project,
+				kind: draft.kind,
+				slug,
+				title,
+				body: draft.body,
+				branch: '',
+				pr: '',
+				createdBy: 'Demo User',
+				tags: [...(draft.tags ?? [])],
+				createdAt: now,
+				updatedAt: now,
+				...(draft.ticket === undefined ? {} : { ticketId: draft.ticket }),
+				...(draft.plan === undefined ? {} : { planId: draft.plan }),
+			}
+			entries = [created, ...entries]
+			return ok(created)
+		},
 		list: async (project, { kind, ticket, plan }) =>
 			ok(
 				entries.filter(

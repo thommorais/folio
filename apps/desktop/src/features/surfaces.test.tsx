@@ -69,6 +69,18 @@ describe('Activity', () => {
 		expect(body()).not.toContain('ADR-0001')
 	})
 
+	it('filters by ticket', async () => {
+		await mountApp('/projects/folio/activity')
+		const select = document.querySelector<HTMLSelectElement>('select[aria-label="Ticket"]')!
+
+		select.value = 'how-dense-does-the-graph-get'
+		select.dispatchEvent(new Event('change', { bubbles: true }))
+		await settle()
+
+		expect(body()).toContain('Real maps in this workspace top out')
+		expect(body()).not.toContain('Search repository landed')
+	})
+
 	it('opens a log permalink', async () => {
 		const { history } = await mountApp('/projects/folio/activity')
 
@@ -152,7 +164,9 @@ describe('Docs', () => {
 	it('preserves the next document and its draft when a previous save finishes', async () => {
 		const entries = createFixtureEntries()
 		let finish!: () => void
-		const delay = new Promise<void>(resolve => { finish = resolve })
+		const delay = new Promise<void>(resolve => {
+			finish = resolve
+		})
 		const save: typeof entries.save = async (...args) => {
 			await delay
 			return entries.save(...args)
@@ -200,6 +214,20 @@ describe('Docs', () => {
 		expect(document.querySelector('[role="menu"]')).toBeNull()
 	})
 
+	it('creates a doc and opens it', async () => {
+		const { history } = await mountApp('/projects/folio/docs')
+
+		await click(named('New doc'))
+		await type(document.querySelector<HTMLInputElement>('#new-entry-title')!, 'Runbook')
+		await type(document.querySelector<HTMLTextAreaElement>('#new-entry-body')!, 'Restart the worker.')
+		await click(named('Create'))
+		await settle()
+
+		expect(history.get()).toBe('/projects/folio/docs/runbook')
+		expect(body()).toContain('Runbook')
+		expect(body()).toContain('Restart the worker.')
+	})
+
 	it('explains a doc that does not exist', async () => {
 		await mountApp('/projects/folio/docs/missing')
 
@@ -226,6 +254,31 @@ describe('Log permalink', () => {
 })
 
 describe('Journal', () => {
+	it('filters by tag', async () => {
+		await mountApp('/projects/folio/journal')
+		const select = document.querySelector<HTMLSelectElement>('select[aria-label="Tag"]')!
+
+		select.value = 'search'
+		select.dispatchEvent(new Event('change', { bubbles: true }))
+		await settle()
+
+		expect(body()).toContain('Search repository landed')
+		expect(body()).not.toContain('Chose SQLite FTS5')
+	})
+
+	it('creates an entry and opens it', async () => {
+		const { history } = await mountApp('/projects/folio/journal')
+
+		await click(named('New entry'))
+		await type(document.querySelector<HTMLInputElement>('#new-entry-title')!, 'Week notes')
+		await type(document.querySelector<HTMLTextAreaElement>('#new-entry-body')!, 'Shipped the P0 fixes.')
+		await click(named('Create'))
+		await settle()
+
+		expect(history.get()).toBe('/projects/folio/journal/week-notes')
+		expect(body()).toContain('Shipped the P0 fixes.')
+	})
+
 	it('loads journal entries independently of the feedback port', async () => {
 		const feedback = createFixtureFeedback()
 		const list = vi.fn<typeof feedback.list>(async () => err('unavailable'))
@@ -317,6 +370,18 @@ describe('Feedback', () => {
 
 		expect(body()).toContain('The activity empty state says')
 		expect(body()).not.toContain('The expansion state resets')
+	})
+
+	it('creates a ticket from an item', async () => {
+		const { history } = await mountApp('/projects/folio/feedback')
+		const row = [...document.querySelectorAll('main li')].find(item =>
+			text(item).includes('The expansion state resets'),
+		)!
+
+		await click(named('Create ticket', row))
+		await settle()
+
+		expect(history.get()).toContain('/projects/folio/tickets/')
 	})
 
 	it('resolves an open item', async () => {

@@ -6,6 +6,7 @@ import { createEffect, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { fromPromise } from 'xstate'
 import { useActor } from '_/app/actor/use-actor'
+import { useDataRefresh } from '_/app/refresh'
 import { useContainer } from '_/app/container'
 import { projectPath, ticketPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
@@ -52,6 +53,7 @@ const TicketFullPage = () => {
 		}),
 	)
 
+	useDataRefresh(() => send({ type: 'RETRY' }))
 	createEffect(
 		() => [params.project, params.ticket] as const,
 		([project, ticket]) => send({ type: 'LOAD', project, ticket }),

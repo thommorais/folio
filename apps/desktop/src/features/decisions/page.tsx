@@ -3,7 +3,7 @@ import type { Decision, DecisionStatus } from '@thom/desktop-core/domain/decisio
 import { useParams } from '@solidjs/router'
 import { useDecision } from './use-decision'
 import { Scale } from 'lucide-static'
-import { untrack, createMemo, createSignal, For, Show } from 'solid-js'
+import { untrack, createEffect, createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { decisionPath, projectPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
@@ -42,7 +42,45 @@ const DecisionDetail = (props: {
 	readonly now: Date
 	readonly onSaved: (project: string, decision: Decision) => void
 }) => {
-	const { versions, acting, error, act } = useDecision(untrack(() => props.project), untrack(() => props.decision.number), props.onSaved)
+	const { versions, acting, error, act, revise, revising, reviseError, revised } = useDecision(
+		untrack(() => props.project),
+		untrack(() => props.decision.number),
+		props.onSaved,
+	)
+	const [editing, setEditing] = createSignal(false)
+	const [title, setTitle] = createSignal('')
+	const [context, setContext] = createSignal('')
+	const [chosen, setChosen] = createSignal('')
+	const [outcome, setOutcome] = createSignal('')
+	const [why, setWhy] = createSignal('')
+	const startRevision = () => {
+		setTitle(props.decision.title)
+		setContext(props.decision.context)
+		setChosen(props.decision.chosen)
+		setOutcome(props.decision.outcome)
+		setWhy(props.decision.why)
+		setEditing(true)
+	}
+	createEffect(
+		() => revised(),
+		done => {
+			if (done) setEditing(false)
+		},
+	)
+	const saveRevision = () => {
+		revise({
+			title: title().trim(),
+			context: context(),
+			drivers: props.decision.drivers,
+			options: props.decision.options,
+			chosen: chosen(),
+			outcome: outcome(),
+			why: why(),
+			positive: props.decision.positive,
+			negative: props.decision.negative,
+			links: props.decision.links,
+		})
+	}
 	const content = useIntlayer('decisions')
 	const decision = () => props.decision
 
@@ -72,6 +110,13 @@ const DecisionDetail = (props: {
 								{content.accept.value}
 							</button>
 						</Show>
+						<button
+							type='button'
+							class='border-line text-fg hover:bg-dim inline-flex h-7 items-center border px-2 text-[12px]'
+							onClick={() => startRevision()}
+						>
+							{content.revise.value}
+						</button>
 						<Show when={decision().status === 'accepted'}>
 							<button
 								type='button'
@@ -106,6 +151,62 @@ const DecisionDetail = (props: {
 						</Show>
 					</div>
 				</div>
+
+				<Show when={editing()}>
+					<div class='border-line flex flex-col gap-2 border p-3'>
+						<input
+							aria-label='Decision title'
+							value={title()}
+							class='border-line text-fg h-8 border bg-transparent px-2 text-[14px] outline-none'
+							onInput={event => setTitle(event.currentTarget.value)}
+						/>
+						<textarea
+							aria-label={content.context.value}
+							rows={4}
+							value={context()}
+							class='border-line text-fg w-full resize-y border bg-transparent p-2 text-[13px] outline-none'
+							onInput={event => setContext(event.currentTarget.value)}
+						/>
+						<input
+							aria-label={content.chosen.value}
+							value={chosen()}
+							class='border-line text-fg h-8 border bg-transparent px-2 font-mono text-xs outline-none'
+							onInput={event => setChosen(event.currentTarget.value)}
+						/>
+						<textarea
+							aria-label={content.outcomeAndWhy.value}
+							rows={4}
+							value={outcome()}
+							class='border-line text-fg w-full resize-y border bg-transparent p-2 text-[13px] outline-none'
+							onInput={event => setOutcome(event.currentTarget.value)}
+						/>
+						<textarea
+							aria-label={content.why.value}
+							rows={3}
+							value={why()}
+							class='border-line text-fg w-full resize-y border bg-transparent p-2 text-[13px] outline-none'
+							onInput={event => setWhy(event.currentTarget.value)}
+						/>
+						<Show when={reviseError()}>
+							<p role='alert' class='text-red text-[11px]'>
+								{content.reviseFailed.value}
+							</p>
+						</Show>
+						<div class='flex gap-2'>
+							<button
+								type='button'
+								disabled={revising()}
+								class='bg-fg text-canvas inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
+								onClick={() => saveRevision()}
+							>
+								{revising() ? content.saving.value : content.saveRevision.value}
+							</button>
+							<button type='button' class='text-muted h-7 px-2 text-[12px]' onClick={() => setEditing(false)}>
+								{content.cancel.value}
+							</button>
+						</div>
+					</div>
+				</Show>
 
 				<section>
 					<h3 class='text-fg pb-1 text-[13px] font-medium'>{content.context.value}</h3>

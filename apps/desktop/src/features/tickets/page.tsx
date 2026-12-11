@@ -17,7 +17,7 @@ import { type DetailInput, type SaveInput, type TicketDetail, ticketDetailMachin
 import { useFocusParam } from './focus-param'
 import { focusContains, type LoadInput, shownRows, ticketsMachine } from './tickets.machine'
 import { NewTicketDialog } from './new-ticket-dialog'
-import { TreePane } from './tree-pane'
+import { type TicketFilter, TreePane } from './tree-pane'
 
 type TicketsParams = {
 	readonly project: string
@@ -206,9 +206,25 @@ const TicketsPage = () => {
 	const expanded = useSelector(actor, state => state.context.expanded)
 	const focusedSlug = useSelector(actor, state => state.context.focus)
 	const loaded = createMemo(() => ticketList() ?? [])
-	const tree = createMemo(() => buildTicketTree(loaded()))
-	const rows = createMemo(() => shownRows({ tickets: loaded(), expanded: expanded(), focus: focusedSlug() }, tree()))
-	const parents = createMemo(() => [...parentIds(loaded())])
+	const [filter, setFilter] = createSignal<TicketFilter>({ statuses: [], text: '' })
+	const filtered = createMemo(() => {
+		const active = filter()
+		const list = loaded()
+		const needle = active.text.trim().toLowerCase()
+		if (active.statuses.length === 0 && needle === '') return list
+		const matches = (ticket: Ticket) =>
+			(active.statuses.length === 0 || active.statuses.includes(ticket.status)) &&
+			(needle === '' || `${ticket.title} ${ticket.tags.join(' ')} ${ticket.note}`.toLowerCase().includes(needle))
+		const ids = new Set<string>()
+		for (const ticket of list.filter(matches)) {
+			ids.add(ticket.id)
+			for (const ancestor of ticketAncestry(list, ticket.id)) ids.add(ancestor.id)
+		}
+		return list.filter(ticket => ids.has(ticket.id))
+	})
+	const tree = createMemo(() => buildTicketTree(filtered()))
+	const rows = createMemo(() => shownRows({ tickets: filtered(), expanded: expanded(), focus: focusedSlug() }, tree()))
+	const parents = createMemo(() => [...parentIds(filtered())])
 	const allExpanded = createMemo(() => parents().length > 0 && parents().every(id => expanded().has(id)))
 
 	createEffect(
@@ -338,6 +354,8 @@ const TicketsPage = () => {
 						onArchived={shown => send({ type: 'SET_ARCHIVED', shown })}
 						onRetry={() => send({ type: 'RETRY' })}
 						onNew={startCreate}
+						filter={filter()}
+						onFilter={setFilter}
 						view='list'
 						onView={setView}
 					/>

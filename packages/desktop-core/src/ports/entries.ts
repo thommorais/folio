@@ -15,7 +15,18 @@ type EntryQuery = {
 	readonly plan?: string
 }
 
+type EntryDraft = {
+	readonly kind: 'journal' | 'doc'
+	readonly title: string
+	readonly body: string
+	readonly tags?: readonly string[]
+	readonly ticket?: string
+	readonly plan?: string
+	readonly slug?: string
+}
+
 type EntriesPort = {
+	readonly create: (project: string, draft: EntryDraft) => Promise<Safe<Entry, EntriesError>>
 	readonly list: (project: string, query: EntryQuery) => Promise<Safe<readonly Entry[], EntriesError>>
 	readonly save: (project: string, entry: string, body: string) => Promise<Safe<Entry, EntriesError>>
 	readonly forTicket: (project: string, ticket: string) => Promise<Safe<readonly Entry[], EntriesError>>
@@ -23,4 +34,4 @@ type EntriesPort = {
 }
 
 export { EntriesError }
-export type { EntriesPort, EntryQuery }
+export type { EntriesPort, EntryDraft, EntryQuery }

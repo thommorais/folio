@@ -6,6 +6,7 @@ const docsContent = {
 		title: t({ en: 'Docs' }),
 		hint: t({ en: 'project docs and the docs attached to tickets' }),
 		search: t({ en: 'Search docs' }),
+		newDoc: t({ en: 'New doc' }),
 		projectDocs: t({ en: 'Project docs' }),
 		underTickets: t({ en: 'Under tickets' }),
 		empty: t({ en: 'No docs yet.' }),

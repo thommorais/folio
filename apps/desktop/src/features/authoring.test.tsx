@@ -22,6 +22,27 @@ describe('Plan authoring', () => {
 		expect(body()).toContain('Ship the app')
 		expect(body()).toContain('Everything reads')
 	})
+
+	it('edits a plan in place', async () => {
+		await mountApp('/projects/folio/plans/make-the-work-legible')
+
+		await click(named('Edit'))
+		await type(document.querySelector<HTMLInputElement>('input[aria-label="Plan title"]')!, 'Legibility plan')
+		await click(named('Save'))
+		await settle()
+
+		expect(body()).toContain('Legibility plan')
+	})
+
+	it('adds a step ticket from the plan', async () => {
+		const { history } = await mountApp('/projects/folio/plans/make-the-work-legible')
+
+		await click(named('Add a step'))
+		await type(document.querySelector<HTMLInputElement>('input[aria-label="Step title"]')!, 'Write the step')
+		await click(named('Create step'))
+
+		expect(history.get()).toBe('/projects/folio/tickets/write-the-step')
+	})
 })
 
 describe('Knowledge authoring', () => {
@@ -42,6 +63,31 @@ describe('Knowledge authoring', () => {
 		expect(history.get()).toBe('/knowledge/lock-contention')
 		expect(body()).toContain('Lock contention')
 		expect(body()).toContain('bug')
+	})
+
+	it('edits a note in place', async () => {
+		await mountApp('/knowledge/stitch-branch-conflicts')
+
+		await click(named('Edit'))
+		await type(document.querySelector<HTMLInputElement>('input[aria-label="Note title"]')!, 'Merging branches')
+		await click(named('Save'))
+		await settle()
+
+		expect(body()).toContain('Merging branches')
+	})
+})
+
+describe('Decision revisions', () => {
+	it('revises a decision and bumps its version', async () => {
+		await mountApp('/projects/folio/decisions/2')
+
+		await click(named('Revise'))
+		await type(document.querySelector<HTMLInputElement>('input[aria-label="Decision title"]')!, 'Revised title')
+		await click(named('Save revision'))
+		await settle()
+
+		expect(body()).toContain('Revised title')
+		expect(body()).toContain('version 2')
 	})
 })
 

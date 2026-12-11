@@ -132,7 +132,76 @@ describe('createFixtureSearch', () => {
 	})
 })
 
+describe('createFixtureEntries creation', () => {
+	it('creates a doc with a slug and lists it', async () => {
+		const entries = createFixtureEntries()
+
+		const created = await entries.create('folio', { kind: 'doc', title: 'Run book', body: 'Restart it.' })
+
+		expect(created.success && created.data.slug).toBe('run-book')
+		const listed = await entries.list('folio', { kind: 'doc' })
+		expect(listed.success && listed.data.some(entry => entry.slug === 'run-book')).toBe(true)
+	})
+})
+
+describe('createFixtureKnowledge update', () => {
+	it('updates the title and tags', async () => {
+		const knowledge = createFixtureKnowledge()
+
+		const result = await knowledge.update('stitch-branch-conflicts', {
+			title: 'Merging branches',
+			body: 'Body',
+			tags: ['git'],
+		})
+
+		expect(result.success && result.data.title).toBe('Merging branches')
+		expect(result.success && result.data.tags).toEqual(['git'])
+	})
+})
+
+describe('createFixturePlans update', () => {
+	it('updates title, goal and status', async () => {
+		const plans = createFixturePlans()
+
+		const result = await plans.update('folio', 'make-the-work-legible', {
+			title: 'Legibility',
+			goal: 'Readable',
+			status: 'done',
+		})
+
+		expect(result.success && result.data.title).toBe('Legibility')
+		expect(result.success && result.data.status).toBe('done')
+	})
+})
+
+describe('createFixtureDecisions revise', () => {
+	it('revises content and bumps the version', async () => {
+		const decisions = createFixtureDecisions()
+		const before = await decisions.get('folio', 2)
+		const version = before.success ? before.data.version : 0
+
+		const result = await decisions.revise('folio', 2, {
+			title: 'Revised',
+			context: 'New context',
+			chosen: 'a',
+			outcome: '',
+			why: '',
+		})
+
+		expect(result.success && result.data.title).toBe('Revised')
+		expect(result.success && result.data.version).toBe(version + 1)
+	})
+})
+
 describe('createFixtureFeedback actions', () => {
+	it('links an issue', async () => {
+		const feedback = createFixtureFeedback()
+
+		const linked = await feedback.linkIssue('folio', 'fb-tree', 'tree-ticket')
+
+		expect(linked.success && linked.data.ticketId).toBe('tree-ticket')
+	})
+
 	it('resolves and dismisses an item', async () => {
 		const feedback = createFixtureFeedback()
 
