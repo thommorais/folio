@@ -6,14 +6,16 @@ mod state;
 mod verify;
 
 use dto::{
-    DecisionDto, EntryDto, FeedbackDto, InterviewDto, KnowledgeDto, PlanDto, ProjectDto, SearchHitDto,
-    SyncReportDto, SyncStatusDto, TicketDto, TicketEventDto, VerifyRunDto, WorkspaceDto,
+    DecisionDto, EntryDto, FeedbackDto, InterviewDto, KnowledgeDto, PlanDto, ProjectDto,
+    SearchHitDto, SyncReportDto, SyncStatusDto, TicketDto, TicketEventDto, VerifyRunDto,
+    WorkspaceDto,
 };
 use folio_application::ports::SyncPort;
 use folio_domain::TicketFilter;
 use folio_search::SearchIndex;
 use state::{AppState, WorkspaceState};
-use tauri::State;
+use tauri::menu::{Menu, PredefinedMenuItem, Submenu};
+use tauri::{Manager, State};
 
 fn with_workspace<T>(
     state: &State<'_, AppState>,
@@ -367,10 +369,7 @@ async fn sync_pull(state: State<'_, AppState>) -> Result<SyncReportDto, String> 
 }
 
 #[tauri::command]
-async fn sync_commit(
-    message: String,
-    state: State<'_, AppState>,
-) -> Result<SyncReportDto, String> {
+async fn sync_commit(message: String, state: State<'_, AppState>) -> Result<SyncReportDto, String> {
     let git = workspace_git(&state)?;
     tauri::async_runtime::spawn_blocking(move || git.commit(&message))
         .await
@@ -711,8 +710,58 @@ fn workspace_dto(workspace: &WorkspaceState) -> folio_domain::DomainResult<Works
 
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let handle = app.handle();
+            let app_menu = Submenu::with_items(
+                handle,
+                "Folio",
+                true,
+                &[
+                    &PredefinedMenuItem::about(handle, None, None)?,
+                    &PredefinedMenuItem::separator(handle)?,
+                    &PredefinedMenuItem::hide(handle, None)?,
+                    &PredefinedMenuItem::hide_others(handle, None)?,
+                    &PredefinedMenuItem::separator(handle)?,
+                    &PredefinedMenuItem::quit(handle, None)?,
+                ],
+            )?;
+            let edit_menu = Submenu::with_items(
+                handle,
+                "Edit",
+                true,
+                &[
+                    &PredefinedMenuItem::undo(handle, None)?,
+                    &PredefinedMenuItem::redo(handle, None)?,
+                    &PredefinedMenuItem::separator(handle)?,
+                    &PredefinedMenuItem::cut(handle, None)?,
+                    &PredefinedMenuItem::copy(handle, None)?,
+                    &PredefinedMenuItem::paste(handle, None)?,
+                    &PredefinedMenuItem::select_all(handle, None)?,
+                ],
+            )?;
+            let window_menu = Submenu::with_items(
+                handle,
+                "Window",
+                true,
+                &[
+                    &PredefinedMenuItem::minimize(handle, None)?,
+                    &PredefinedMenuItem::close_window(handle, None)?,
+                ],
+            )?;
+            app.set_menu(Menu::with_items(
+                handle,
+                &[&app_menu, &edit_menu, &window_menu],
+            )?)?;
+            Ok(())
+        })
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             open_workspace,

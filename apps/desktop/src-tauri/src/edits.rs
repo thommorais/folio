@@ -1,6 +1,9 @@
 use folio_application::Folio;
 use folio_application::input::{NewEntry, NewKnowledge, NewPlan, NewTicket, TicketUpdate};
-use folio_domain::{Decision, DecisionContent, DecisionOption, DomainError, DomainResult, Entry, EntryKind, Knowledge, Plan, PlanStatus, Priority, Project, Size, Status, Ticket};
+use folio_domain::{
+    Decision, DecisionContent, DecisionOption, DomainError, DomainResult, Entry, EntryKind,
+    Knowledge, Plan, PlanStatus, Priority, Project, Size, Status, Ticket,
+};
 use serde::Deserialize;
 
 #[derive(Debug, Default, Deserialize)]
@@ -31,7 +34,12 @@ pub fn edit_ticket(
     )
 }
 
-pub fn set_status(folio: &Folio, project: &str, ticket: &str, status: &str) -> DomainResult<Ticket> {
+pub fn set_status(
+    folio: &Folio,
+    project: &str,
+    ticket: &str,
+    status: &str,
+) -> DomainResult<Ticket> {
     folio.set_ticket_status(project, ticket, Status::parse(status)?)
 }
 
@@ -174,11 +182,7 @@ pub fn rename_project(folio: &Folio, project: &str, name: &str) -> DomainResult<
     folio.rename_project(project, name.trim())
 }
 
-pub fn describe_project(
-    folio: &Folio,
-    project: &str,
-    description: &str,
-) -> DomainResult<Project> {
+pub fn describe_project(folio: &Folio, project: &str, description: &str) -> DomainResult<Project> {
     folio.set_project_description(project, description)
 }
 
@@ -305,7 +309,8 @@ mod tests {
     fn sets_the_status() {
         let workspace = workspace();
 
-        let ticket = set_status(&workspace.folio, "acme", "wire-the-callback", "in_progress").unwrap();
+        let ticket =
+            set_status(&workspace.folio, "acme", "wire-the-callback", "in_progress").unwrap();
 
         assert_eq!(ticket.status, Status::InProgress);
     }

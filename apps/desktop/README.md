@@ -40,15 +40,18 @@ Open a folder containing `folio.toml`. The app remembers the last folder.
 Screens: Home, Inbox (derived from handoffs and open feedback), My work,
 Knowledge, Checks, the project Overview, Tickets (tree, board and map, detail, activity),
 Home, Inbox, My work, Recent, Knowledge, Checks, Plans, Docs, Activity, Log
-permalink, Journal,
-Decisions, Interviews, Settings, Search, the
-command palette (`cmd+k`) and the shortcut sheet (`?`).
-Ticket create/edit (including the status note and a decision answer), project
-create, plan and knowledge creation, decision status changes and doc bodies
-write in place; every other
-surface reads the Markdown files. Interview, Settings and the board/map views
-are still placeholders. Checks have no verify bridge, so the app
-shows an honest empty state.
+permalink, Journal, Decisions, Interviews, Settings, Search, the command palette
+(`cmd+k`) and the shortcut sheet (`?`).
+Ticket create/edit (including parent, tags, note and a decision answer), project
+create/rename/describe/archive, plan and knowledge create/edit, plan steps,
+decision revisions and status changes, feedback create-ticket/resolve/dismiss,
+interview answers, doc and journal entries, and Git sync write in place.
+Checks shell out to `folio-verify` when it is on PATH. Every other surface reads
+the Markdown files.
+
+The app runs as a single instance and focuses its window when launched again.
+The native menu covers the app, edit and window actions. Dock badges and release
+signing are not implemented.
 
 ## Build
 
@@ -67,13 +70,15 @@ pnpm --filter @thom/desktop tauri:build
 | `list_projects` / `create_project` | Project list and create |
 | `list_tickets` / `show_ticket` | Tickets of a project, and one ticket |
 | `create_ticket` / `edit_ticket` / `set_ticket_status` / `resolve_ticket` | Ticket writes, note edits and answers |
-| `list_entries` / `show_entry` | Entries filtered by ticket, plan or kind |
-| `list_plans` / `show_plan` / `create_plan` | Plans of a project |
+| `list_entries` / `show_entry` / `create_entry` / `save_entry` | Entries filtered by ticket, plan or kind, and their writes |
+| `list_plans` / `show_plan` / `create_plan` / `update_plan` | Plans of a project and their writes |
 | `list_ticket_events` | The append-only history of one ticket |
-| `list_decisions` / `show_decision` / `decision_versions` / `set_decision_status` | ADRs, their archived versions and status |
-| `list_knowledge` / `show_knowledge` / `create_knowledge` | Workspace knowledge notes |
+| `list_decisions` / `show_decision` / `decision_versions` / `set_decision_status` / `revise_decision` | ADRs, their archived versions, status and revisions |
+| `list_interviews` / `show_interview` / `answer_interview_question` / `skip_interview_question` / `complete_interview` | Interview rooms and answers |
+| `list_knowledge` / `show_knowledge` / `create_knowledge` / `update_knowledge` | Workspace knowledge notes |
 | `search` | Indexed hits across tickets, entries, plans, decisions, interviews, feedback and knowledge |
-| `list_feedback` / `show_feedback` | Captured feedback items |
+| `list_feedback` / `show_feedback` / `resolve_feedback` / `dismiss_feedback` / `link_feedback` | Captured feedback items and their writes |
+| `rename_project` / `describe_project` / `archive_project` | Project writes |
 | `sync_status` / `sync_init` / `sync_pull` / `sync_commit` / `sync_push` | Git status and operations |
 | `verify_available` / `last_verify` / `run_verify` | Run folio-verify and read the cached run |
 
