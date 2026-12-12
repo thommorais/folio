@@ -251,8 +251,8 @@ importers:
         specifier: ^5.3.2
         version: 5.3.2
       '@journ/bloom-solid':
-        specifier: 0.1.7
-        version: 0.1.7(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)(tailwind-merge@3.7.0)(tailwindcss@4.3.3)
+        specifier: 0.1.8
+        version: 0.1.8(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)(tailwind-merge@3.7.0)(tailwindcss@4.3.3)
       '@journ/nude-solid':
         specifier: 0.1.6
         version: 0.1.6(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)
@@ -1062,8 +1062,8 @@ packages:
     resolution: {integrity: sha512-n5H8QLDJ47QqbCNn5SuFjCRDrOLEZ0h8vAHCK5RL9Ls7Xa8AQLa/YxAc9UjFqoEDM48muwtBGjtMY5cr0PLDCw==}
     engines: {node: ^18.14.0 || ^20.0.0 || ^22.0.0 || >=24.0.0}
 
-  '@journ/bloom-solid@0.1.7':
-    resolution: {integrity: sha512-JKUX8p8ZgfSr5BZZdfRpm20iz0ViKOkkHQw5kJ82O5oPbMh2qYAfF9fVGmJ5LkKUPuholnuYPQwKsrlHwUZ7QQ==}
+  '@journ/bloom-solid@0.1.8':
+    resolution: {integrity: sha512-SId2rlNFULIkeusDDxuebDvqRLYjoV7s0YRhDJKMdpzojrhAQtF+yT+J8L08g5ZsOLgCOvwFq2jyJ+HX4Ca5fA==}
     peerDependencies:
       '@solidjs/web': ^2.0.4
       solid-js: ^2.0.4
@@ -1074,8 +1074,8 @@ packages:
       '@solidjs/web': ^2.0.4
       solid-js: ^2.0.4
 
-  '@journ/nude-solid@0.1.7':
-    resolution: {integrity: sha512-rxauueU9AcCAWf3bMyLdJPoAqR1+Thrw41VrziKPNXYOhp+a6CF+lGvlyDv9e5Mz2JT5SRwW+2JU8b2n472hsw==}
+  '@journ/nude-solid@0.1.8':
+    resolution: {integrity: sha512-jo5MRLWQ30WcCQlt6Zd8ZiP3+wl7xEbZEiMGnlzjHygChmqFyaaB7wE11irqYxs7eq//laYWpIdv5f6C0kgTlA==}
     peerDependencies:
       '@solidjs/web': ^2.0.4
       solid-js: ^2.0.4
@@ -4972,9 +4972,9 @@ snapshots:
 
   '@jest/diff-sequences@30.0.1': {}
 
-  '@journ/bloom-solid@0.1.7(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)(tailwind-merge@3.7.0)(tailwindcss@4.3.3)':
+  '@journ/bloom-solid@0.1.8(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)(tailwind-merge@3.7.0)(tailwindcss@4.3.3)':
     dependencies:
-      '@journ/nude-solid': 0.1.7(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)
+      '@journ/nude-solid': 0.1.8(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)
       '@solidjs/web': 2.0.5(solid-js@2.0.5)
       animejs: 5.0.1
       solid-js: 2.0.5
@@ -5007,7 +5007,7 @@ snapshots:
       - supports-color
       - three
 
-  '@journ/nude-solid@0.1.7(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)':
+  '@journ/nude-solid@0.1.8(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)':
     dependencies:
       '@solidjs/web': 2.0.5(solid-js@2.0.5)
       '@types/hast': 3.0.5
