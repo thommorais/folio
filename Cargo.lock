@@ -1271,8 +1271,11 @@ dependencies = [
 name = "folio-review"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "chrono",
+ "clap",
  "glob",
+ "regex",
  "serde",
  "serde_json",
  "sha2 0.10.9",
