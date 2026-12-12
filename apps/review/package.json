@@ -1,0 +1,14 @@
+{
+	"name": "@thom/review",
+	"version": "0.0.0",
+	"private": true,
+	"scripts": {
+		"build": "cargo build -p folio-review --release",
+		"dev": "cargo run -p folio-review --",
+		"typecheck": "cargo check -p folio-review",
+		"test": "cargo test -p folio-review",
+		"lint": "cargo clippy -p folio-review --all-targets -- -D warnings",
+		"format": "cargo fmt -p folio-review",
+		"clean": "cargo clean -p folio-review"
+	}
+}

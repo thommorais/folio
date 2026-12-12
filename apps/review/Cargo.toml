@@ -1,0 +1,19 @@
+[package]
+name = "folio-review"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "folio-review"
+path = "src/main.rs"
+
+[dependencies]
+chrono.workspace = true
+serde.workspace = true
+serde_json = { version = "1", features = ["raw_value"] }
+thiserror.workspace = true
+verify-events = { path = "../../packages/verify-events" }
+
+[dev-dependencies]
+tempfile.workspace = true
