@@ -147,8 +147,11 @@ impl Log {
     }
 
     fn signoffs(&mut self) -> &mut Self {
-        self.add(AGENT_A, SIGNED_OFF, snapshot("snap_1"))
-            .add(AGENT_B, SIGNED_OFF, snapshot("snap_1"))
+        self.add(AGENT_A, SIGNED_OFF, snapshot("snap_1")).add(
+            AGENT_B,
+            SIGNED_OFF,
+            snapshot("snap_1"),
+        )
     }
 
     fn accept(&mut self, reason: &str) -> &mut Self {
@@ -165,7 +168,10 @@ fn a_new_review_is_incomplete_until_verified() {
     let (status, reasons) = started().status();
 
     assert_eq!(status, Status::Incomplete);
-    assert!(has(&reasons, "no verification run on snap_1"), "{reasons:?}");
+    assert!(
+        has(&reasons, "no verification run on snap_1"),
+        "{reasons:?}"
+    );
 }
 
 #[test]
@@ -177,13 +183,19 @@ fn a_required_check_that_did_not_pass_blocks_consensus() {
 
         let (status, reasons) = log.status();
         assert_eq!(status, Status::Incomplete, "{state}");
-        assert!(has(&reasons, &format!("required check test is {state}")), "{reasons:?}");
+        assert!(
+            has(&reasons, &format!("required check test is {state}")),
+            "{reasons:?}"
+        );
 
         log.refused(HUMAN, DECIDED, decision(Outcome::Accept, "", vec![]));
         log.accept("ship it, test is flaky");
         let (status, reasons) = log.status();
         assert_eq!(status, Status::AcceptedOverride, "{state}");
-        assert!(has(&reasons, &format!("required check test is {state}")), "{reasons:?}");
+        assert!(
+            has(&reasons, &format!("required check test is {state}")),
+            "{reasons:?}"
+        );
     }
 }
 
@@ -194,7 +206,10 @@ fn a_missing_required_check_is_reported_as_missing() {
 
     let (_, reasons) = log.status();
 
-    assert!(has(&reasons, "required check test is missing"), "{reasons:?}");
+    assert!(
+        has(&reasons, "required check test is missing"),
+        "{reasons:?}"
+    );
 }
 
 #[test]
@@ -268,7 +283,9 @@ fn a_human_acceptance_over_a_dispute_is_an_override_and_keeps_both_stances() {
 #[test]
 fn a_decision_on_an_older_snapshot_is_refused() {
     let mut log = started();
-    log.passing().signoffs().add(TOOL, REPLACED, snapshot("snap_2"));
+    log.passing()
+        .signoffs()
+        .add(TOOL, REPLACED, snapshot("snap_2"));
 
     let err = log.refused(HUMAN, DECIDED, decision(Outcome::Accept, "", vec![]));
 
@@ -286,7 +303,10 @@ fn a_new_snapshot_drops_sign_offs_decisions_and_verification() {
     let (status, reasons) = log.fold().status("snap_2");
 
     assert_eq!(status, Status::Incomplete);
-    assert!(has(&reasons, "no verification run on snap_2"), "{reasons:?}");
+    assert!(
+        has(&reasons, "no verification run on snap_2"),
+        "{reasons:?}"
+    );
 }
 
 #[test]
@@ -340,9 +360,15 @@ fn an_agent_cannot_mark_a_finding_fixed_without_evidence() {
     log.refused(AGENT_A, DISPOSED, fixed_by(&[]));
     log.refused(AGENT_A, DISPOSED, fixed_by(&["ev_missing"]));
 
-    log.add(TOOL, EVIDENCED, evidence("ev_1", "snap_1"))
-        .add(AGENT_A, DISPOSED, fixed_by(&["ev_1"]));
-    assert_eq!(log.fold().finding("f1").unwrap().disposition, Disposition::Fixed);
+    log.add(TOOL, EVIDENCED, evidence("ev_1", "snap_1")).add(
+        AGENT_A,
+        DISPOSED,
+        fixed_by(&["ev_1"]),
+    );
+    assert_eq!(
+        log.fold().finding("f1").unwrap().disposition,
+        Disposition::Fixed
+    );
 }
 
 #[test]
@@ -368,7 +394,11 @@ fn only_the_human_can_dismiss_or_accept_a_risk() {
 
     log.refused(AGENT_B, DISPOSED, disposition(Disposition::Dismissed, ""));
     log.refused(HUMAN, DISPOSED, disposition(Disposition::AcceptedRisk, ""));
-    log.add(HUMAN, DISPOSED, disposition(Disposition::AcceptedRisk, "internal tool"));
+    log.add(
+        HUMAN,
+        DISPOSED,
+        disposition(Disposition::AcceptedRisk, "internal tool"),
+    );
 }
 
 #[test]
@@ -415,7 +445,11 @@ fn a_rejection_carries_line_comments_in_place_of_a_reason() {
         ..comment("a.go", 3, "new", "Add a test.")
     }];
     let mut log = started();
-    log.add(HUMAN, DECIDED, decision(Outcome::Reject, "", comments.clone()));
+    log.add(
+        HUMAN,
+        DECIDED,
+        decision(Outcome::Reject, "", comments.clone()),
+    );
 
     let (status, reasons) = log.status();
     assert_eq!(status, Status::Rejected);
@@ -446,13 +480,23 @@ fn a_rejection_needs_a_reason_or_a_comment() {
 
 #[test]
 fn a_rejection_with_a_reason_and_comments_lists_both() {
-    let comments = vec![comment("a.go", 3, "new", "x"), comment("b.go", 1, "old", "y")];
+    let comments = vec![
+        comment("a.go", 3, "new", "x"),
+        comment("b.go", 1, "old", "y"),
+    ];
     let mut log = started();
-    log.add(HUMAN, DECIDED, decision(Outcome::Reject, "wrong approach", comments));
+    log.add(
+        HUMAN,
+        DECIDED,
+        decision(Outcome::Reject, "wrong approach", comments),
+    );
 
     let (_, reasons) = log.status();
 
-    assert_eq!(reasons, vec!["wrong approach", "2 line comments from the human"]);
+    assert_eq!(
+        reasons,
+        vec!["wrong approach", "2 line comments from the human"]
+    );
 }
 
 #[test]

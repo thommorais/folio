@@ -216,7 +216,9 @@ pub struct Finding {
 
 impl Finding {
     pub fn is_disputed(&self) -> bool {
-        self.stances.values().any(|stance| *stance != Stance::Confirmed)
+        self.stances
+            .values()
+            .any(|stance| *stance != Stance::Confirmed)
     }
 
     pub fn state(&self) -> &'static str {
@@ -427,7 +429,9 @@ impl Review {
                     || payload.impact.is_empty()
                     || payload.location.file.is_empty()
                 {
-                    return rule!("a finding needs an id, a claim, a trigger, an impact and a file");
+                    return rule!(
+                        "a finding needs an id, a claim, a trigger, an impact and a file"
+                    );
                 }
                 if self.finding(&payload.id).is_some() {
                     return rule!("finding {} already exists", payload.id);
@@ -489,8 +493,14 @@ impl Review {
                     }
                     return Ok(());
                 }
-                if !matches!(payload.disposition, Disposition::Fixed | Disposition::Obsolete) {
-                    return rule!("only the human can set a finding to {}", payload.disposition);
+                if !matches!(
+                    payload.disposition,
+                    Disposition::Fixed | Disposition::Obsolete
+                ) {
+                    return rule!(
+                        "only the human can set a finding to {}",
+                        payload.disposition
+                    );
                 }
                 self.proven(&payload.evidence)
             }
@@ -586,7 +596,9 @@ impl Review {
                 if let Ok(assessment) = decode::<Assessment>(event)
                     && let Some(finding) = self.finding_mut(&assessment.finding)
                 {
-                    finding.stances.insert(event.actor.clone(), assessment.stance);
+                    finding
+                        .stances
+                        .insert(event.actor.clone(), assessment.stance);
                 }
             }
             DISPOSED => {
@@ -682,7 +694,11 @@ impl Review {
             if finding.disposition != Disposition::Open {
                 continue;
             }
-            let state = if finding.is_disputed() { "disputed" } else { "open" };
+            let state = if finding.is_disputed() {
+                "disputed"
+            } else {
+                "open"
+            };
             gaps.push(format!("finding {} is {state}", finding.id));
         }
         for agent in AGENTS {

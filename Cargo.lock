@@ -1272,11 +1272,14 @@ name = "folio-review"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "glob",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tempfile",
  "thiserror 2.0.21",
  "verify-events",
+ "walkdir",
 ]
 
 [[package]]

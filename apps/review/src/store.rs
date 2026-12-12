@@ -113,7 +113,10 @@ impl Store {
 
     pub fn append(&self, mut event: Event) -> Result<Event, StoreError> {
         if let Some(dir) = self.path.parent() {
-            fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
+            fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o700)
+                .create(dir)?;
         }
         let mut file = OpenOptions::new()
             .read(true)

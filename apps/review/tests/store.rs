@@ -90,7 +90,16 @@ fn append_with_a_stale_revision_is_refused_and_the_file_does_not_change() {
 
     let err = store.append(event("k3", 1)).unwrap_err();
 
-    assert!(matches!(err, StoreError::Stale { expected: 1, current: 2 }), "{err}");
+    assert!(
+        matches!(
+            err,
+            StoreError::Stale {
+                expected: 1,
+                current: 2
+            }
+        ),
+        "{err}"
+    );
     assert_eq!(
         err.to_string(),
         "the review is at revision 2, not 1. Read it again and resubmit"
@@ -170,7 +179,11 @@ fn read_refuses_a_corrupt_line_before_the_end() {
 
     let err = store.read().unwrap_err();
 
-    assert!(err.to_string().starts_with("event 1 of the review file is not valid"), "{err}");
+    assert!(
+        err.to_string()
+            .starts_with("event 1 of the review file is not valid"),
+        "{err}"
+    );
 }
 
 #[test]
