@@ -6,6 +6,11 @@ use std::process::Command;
 use std::rc::Rc;
 
 use folio_review::cli::{Env, VerifyError, run};
+use folio_review::llm::{
+    Backend, Citation, DiscoverRequest, Finding as LlmFinding, LlmError, Location, ValidateRequest,
+    Verdict,
+};
+use folio_review::review::Run;
 use serde::Deserialize;
 use tempfile::TempDir;
 use verify_events::{Event, EventType, Review};
@@ -52,6 +57,57 @@ struct Fixture {
     edit: Option<Edit>,
     seen: Rc<RefCell<String>>,
     inner: bool,
+    agent: Rc<RefCell<Agent>>,
+    copies: TempDir,
+    config: TempDir,
+}
+
+#[derive(Default)]
+struct Agent {
+    discover: Vec<DiscoverRequest>,
+    validate: Vec<ValidateRequest>,
+    seen: String,
+    copy: Option<PathBuf>,
+    findings: Vec<LlmFinding>,
+    verdicts: Vec<Verdict>,
+}
+
+struct FakeBackend(Rc<RefCell<Agent>>);
+
+fn tree(dir: &Path) -> String {
+    walkdir::WalkDir::new(dir)
+        .into_iter()
+        .map(Result::unwrap)
+        .filter(|entry| entry.file_type().is_file())
+        .map(|entry| {
+            let body = fs::read_to_string(entry.path()).unwrap_or_default();
+            format!("{}\n{body}\n", entry.path().display())
+        })
+        .collect()
+}
+
+fn fake_run(prompt: &str) -> Run {
+    Run {
+        model: "fake".into(),
+        prompt: prompt.into(),
+        schema: "1".into(),
+    }
+}
+
+impl Backend for FakeBackend {
+    fn discover(&mut self, req: &DiscoverRequest) -> Result<(Vec<LlmFinding>, Run), LlmError> {
+        let mut agent = self.0.borrow_mut();
+        agent.discover.push(req.clone());
+        agent.seen = tree(&req.dir);
+        agent.copy = Some(req.dir.clone());
+        Ok((agent.findings.clone(), fake_run("sha256:p")))
+    }
+
+    fn validate(&mut self, req: &ValidateRequest) -> Result<(Vec<Verdict>, Run), LlmError> {
+        let mut agent = self.0.borrow_mut();
+        agent.validate.push(req.clone());
+        Ok((agent.verdicts.clone(), fake_run("sha256:v")))
+    }
 }
 
 fn setup(verify_out: &str, verify_code: i32) -> Fixture {
@@ -73,6 +129,28 @@ fn setup(verify_out: &str, verify_code: i32) -> Fixture {
         edit: None,
         seen: Rc::default(),
         inner: false,
+        agent: Rc::new(RefCell::new(Agent {
+            findings: vec![LlmFinding {
+                category: "correctness".into(),
+                severity: "high".into(),
+                claim: "A has no test".into(),
+                trigger: "go test".into(),
+                impact: "a regression is not caught".into(),
+                location: Location {
+                    file: "a.go".into(),
+                    symbol: "A".into(),
+                    line: 3,
+                },
+                citations: vec![Citation {
+                    file: "a.go".into(),
+                    line: 3,
+                    text: "func A() {}".into(),
+                }],
+            }],
+            ..Agent::default()
+        })),
+        copies: tempfile::tempdir().unwrap(),
+        config: tempfile::tempdir().unwrap(),
     }
 }
 
@@ -128,6 +206,10 @@ impl Fixture {
                 *seen.borrow_mut() = buffer.clone();
                 fs::write(path, edit(&buffer))
             }),
+            backend: Box::new(FakeBackend(Rc::clone(&self.agent))),
+            copies: Some(self.copies.path().to_path_buf()),
+            plugin_dir: Some(self.config.path().join("folio-review").join("plugin")),
+            settings: Some(self.config.path().join("claude").join("settings.json")),
         }
     }
 
@@ -793,4 +875,252 @@ fn an_unknown_format_exits_two() {
 
     assert_eq!(code, 2);
     assert!(err.contains("--format must be text or json"), "{err}");
+}
+
+const SECRET_CLAIM: &str = r#"{"action":"finding_submitted","payload":{"id":"f1","snapshot":"%s","category":"correctness","severity":"high","claim":"ZEBRA-CLAIM","trigger":"ZEBRA-TRIGGER","impact":"ZEBRA-IMPACT","location":{"file":"a.go","line":3}}}"#;
+
+impl Fixture {
+    fn submit_a(&self, id: &str) {
+        let (_, s) = self.status(id);
+        let body = SECRET_CLAIM.replacen("%s", &s.snapshot, 1);
+        let (code, out, err) = self.run(&[
+            "submit",
+            id,
+            "--as",
+            "a",
+            "--file",
+            &self.file("f.json", &body),
+            "--expected-revision",
+            "3",
+        ]);
+        assert_eq!(code, 0, "submit: {out}{err}");
+    }
+}
+
+#[test]
+fn discover_gives_b_no_text_from_the_findings_of_a() {
+    let f = setup(REPORT, 1);
+    let id = f.start();
+    f.submit_a(&id);
+
+    let (code, out, err) = f.run(&["discover", &id, "--as", "b"]);
+
+    assert_eq!(code, 0, "{out}{err}");
+    let agent = f.agent.borrow();
+    assert_eq!(agent.discover.len(), 1);
+    let sent = serde_json::to_string(&agent.discover[0]).unwrap();
+    for secret in ["ZEBRA-CLAIM", "ZEBRA-TRIGGER", "ZEBRA-IMPACT"] {
+        assert!(
+            !sent.contains(secret) && !agent.seen.contains(secret),
+            "agent B saw {secret}"
+        );
+    }
+    let req = &agent.discover[0];
+    assert!(req.diff.contains("+func A() {}"), "{}", req.diff);
+    assert!(req.verification.contains(r#""failed":true"#));
+    assert!(!req.snapshot.is_empty());
+    assert!(agent.seen.contains("func A() {}"), "{}", agent.seen);
+    assert!(!agent.seen.contains("/.git/"), "{}", agent.seen);
+}
+
+#[test]
+fn discover_stores_the_findings_of_b_and_the_run() {
+    let f = setup(REPORT, 1);
+    let id = f.start();
+    f.sent.borrow_mut().clear();
+
+    let (code, out, err) = f.run(&["discover", &id, "--as", "b"]);
+
+    assert_eq!(code, 0, "{out}{err}");
+    assert!(
+        out.starts_with("agent_b found 1 findings on snap_"),
+        "{out}"
+    );
+    let got = f.last_review();
+    assert_eq!(got.id, id);
+    assert_eq!(got.status, "incomplete");
+    let (code, out, _) = f.run(&["findings", &id, "--format", "json"]);
+    assert_eq!(code, 0);
+    let rows: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(rows.as_array().unwrap().len(), 1, "{out}");
+    assert_eq!(rows[0]["author"], "agent_b");
+    assert_eq!(rows[0]["claim"], "A has no test");
+    assert_eq!(rows[0]["state"], "open");
+    assert!(rows[0]["id"].as_str().unwrap().starts_with("b_"));
+    let events = f.events(&id);
+    for want in [
+        r#""action":"discovery_completed""#,
+        r#""model":"fake""#,
+        r#""text":"func A() {}""#,
+    ] {
+        assert!(events.contains(want), "{want} not in {events}");
+    }
+}
+
+#[test]
+fn discover_runs_once_per_snapshot() {
+    let f = setup(REPORT, 1);
+    let id = f.start();
+    f.run(&["discover", &id, "--as", "b"]);
+
+    let (code, _, err) = f.run(&["discover", &id, "--as", "b"]);
+
+    assert_eq!(code, 2);
+    assert!(err.contains("already"), "{err}");
+    assert_eq!(f.agent.borrow().discover.len(), 1);
+}
+
+#[test]
+fn discover_on_stale_code_does_not_call_the_model() {
+    let f = setup(REPORT, 1);
+    let id = f.start();
+    write(f.root(), "a.go", "package a\n\nfunc Later() {}\n");
+
+    let (code, _, err) = f.run(&["discover", &id, "--as", "b"]);
+
+    assert_eq!(code, 2);
+    assert!(err.contains("changed"), "{err}");
+    assert!(f.agent.borrow().discover.is_empty());
+}
+
+#[test]
+fn discover_and_validate_run_only_as_b() {
+    let f = setup(REPORT, 1);
+    let id = f.start();
+
+    for command in ["discover", "validate"] {
+        let (code, _, err) = f.run(&[command, &id, "--as", "a"]);
+        assert_eq!(code, 2, "{command}");
+        assert!(err.contains("--as b"), "{command}: {err}");
+    }
+    let agent = f.agent.borrow();
+    assert!(agent.discover.is_empty() && agent.validate.is_empty());
+}
+
+#[test]
+fn validate_is_refused_until_the_findings_of_b_are_stored() {
+    let f = setup(REPORT, 1);
+    let id = f.start();
+    f.submit_a(&id);
+    let before = f.events(&id);
+
+    let (code, _, err) = f.run(&["validate", &id, "--as", "b"]);
+
+    assert_eq!(code, 2);
+    assert!(err.contains("discover"), "{err}");
+    assert!(f.agent.borrow().validate.is_empty());
+    assert_eq!(f.events(&id), before);
+}
+
+#[test]
+fn validate_records_the_stance_of_b_on_each_finding_of_a() {
+    let f = setup(REPORT, 1);
+    f.agent.borrow_mut().verdicts = vec![Verdict {
+        finding: "f1".into(),
+        stance: "disputed".into(),
+        rationale: "A has a guard".into(),
+        citations: vec![Citation {
+            file: "a.go".into(),
+            line: 3,
+            text: "func A() {}".into(),
+        }],
+    }];
+    let id = f.start();
+    f.submit_a(&id);
+    f.run(&["discover", &id, "--as", "b"]);
+    f.sent.borrow_mut().clear();
+
+    let (code, out, err) = f.run(&["validate", &id, "--as", "b"]);
+
+    assert_eq!(code, 0, "{out}{err}");
+    assert_eq!(out, "- f1  disputed  A has a guard\n");
+    let got = f.last_review();
+    assert_eq!(got.id, id);
+    assert_eq!(got.status, "incomplete");
+    {
+        let agent = f.agent.borrow();
+        assert_eq!(agent.validate.len(), 1);
+        let req = &agent.validate[0];
+        assert_eq!(req.findings.len(), 1);
+        assert_eq!(req.findings[0].claim, "ZEBRA-CLAIM");
+        assert_eq!(req.own.len(), 1);
+        assert_eq!(req.own[0].claim, "A has no test");
+    }
+    let (_, list, _) = f.run(&["findings", &id, "--state", "disputed", "--format", "json"]);
+    assert!(list.contains(r#""id":"f1""#), "{list}");
+    assert!(list.contains(r#""agent_b":"disputed""#), "{list}");
+    let (_, s) = f.status(&id);
+    assert_eq!(s.status, "incomplete");
+    assert!(
+        contains(&s.reasons, "finding f1 is disputed"),
+        "{:?}",
+        s.reasons
+    );
+}
+
+#[test]
+fn validate_names_a_finding_without_a_verdict() {
+    let f = setup(REPORT, 1);
+    let id = f.start();
+    f.submit_a(&id);
+    f.run(&["discover", &id, "--as", "b"]);
+
+    let (code, out, _) = f.run(&["validate", &id, "--as", "b"]);
+
+    assert_eq!(code, 0);
+    assert_eq!(out, "- f1  no verdict from agent_b\n");
+}
+
+#[test]
+fn validate_with_nothing_to_assess_does_not_call_the_model() {
+    let f = setup(REPORT, 1);
+    let id = f.start();
+    f.run(&["discover", &id, "--as", "b"]);
+
+    let (code, out, _) = f.run(&["validate", &id, "--as", "b"]);
+
+    assert_eq!(code, 0);
+    assert!(out.contains("no findings of agent_a"), "{out}");
+    assert!(f.agent.borrow().validate.is_empty());
+}
+
+#[test]
+fn the_copy_is_removed_after_the_run() {
+    let f = setup(REPORT, 1);
+    let id = f.start();
+
+    f.run(&["discover", &id, "--as", "b"]);
+
+    let copy = f.agent.borrow().copy.clone().expect("no copy was made");
+    assert!(copy.starts_with(f.copies.path()), "{}", copy.display());
+    assert!(!copy.exists(), "{} still exists", copy.display());
+}
+
+#[test]
+fn plugin_install_writes_the_plugin_and_registers_it() {
+    let f = setup(REPORT, 1);
+
+    for _ in 0..2 {
+        let (code, _, err) = f.run(&["plugin", "install"]);
+        assert_eq!(code, 0, "{err}");
+    }
+
+    let dest = f.config.path().join("folio-review").join("plugin");
+    for name in [
+        ".claude-plugin/plugin.json",
+        "hooks/hooks.json",
+        "hooks/reminder.sh",
+        "hooks/guard.sh",
+        "skills/folio-review/SKILL.md",
+    ] {
+        assert!(dest.join(name).is_file(), "{name}");
+    }
+    let settings: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(f.config.path().join("claude").join("settings.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        settings["env"]["CLAUDE_CODE_PLUGIN_DIRS"],
+        dest.display().to_string()
+    );
 }

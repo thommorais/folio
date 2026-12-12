@@ -78,6 +78,10 @@ fn main() {
         new_id: Box::new(new_id),
         notify: Box::new(notify),
         edit: Box::new(edit),
+        backend: Box::new(folio_review::llm::Claude::default()),
+        copies: dirs::cache_dir().map(|dir| dir.join("folio-review")),
+        plugin_dir: dirs::config_dir().map(|dir| dir.join("folio-review").join("plugin")),
+        settings: folio_review::setup::settings_path().ok(),
     };
     let code = run(&args, &mut env, &mut io::stdout(), &mut io::stderr());
     std::process::exit(code);

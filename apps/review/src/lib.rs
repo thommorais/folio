@@ -1,6 +1,9 @@
 pub mod cli;
 pub mod comments;
 pub mod gojson;
+pub mod llm;
+pub mod plugin;
 pub mod review;
+pub mod setup;
 pub mod snapshot;
 pub mod store;

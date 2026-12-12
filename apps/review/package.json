@@ -9,6 +9,7 @@
 		"test": "cargo test -p folio-review",
 		"lint": "cargo clippy -p folio-review --all-targets -- -D warnings",
 		"format": "cargo fmt -p folio-review",
-		"clean": "cargo clean -p folio-review"
+		"clean": "cargo clean -p folio-review",
+		"install:review": "./scripts/install.sh"
 	}
 }

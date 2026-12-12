@@ -16,6 +16,7 @@ use serde_json::value::RawValue;
 use sha2::{Digest, Sha256};
 
 use crate::comments::{self, NewFile};
+use crate::llm::{self, Backend};
 use crate::review::{self, Comment, DecisionPayload, Outcome, Review, Status};
 use crate::snapshot::{self, DEFAULT_EXCLUDE};
 use crate::store::{Event, Log, Store, StoreError};
@@ -46,6 +47,10 @@ pub struct Env<'a> {
     pub new_id: Box<dyn FnMut() -> String + 'a>,
     pub notify: Box<dyn FnMut(&verify_events::Event) + 'a>,
     pub edit: EditFn<'a>,
+    pub backend: Box<dyn Backend + 'a>,
+    pub copies: Option<PathBuf>,
+    pub plugin_dir: Option<PathBuf>,
+    pub settings: Option<PathBuf>,
 }
 
 #[derive(Debug)]
@@ -91,11 +96,38 @@ enum Commands {
         long_about = "Record the human decision on the current snapshot of a review.\ndecide refuses to run without a terminal on stdin and stdout, and when\nFOLIO_REVIEW_INNER is 1. It shows what the review still needs, then asks\nyou to type the outcome to confirm.\n\nWith --comment and --outcome reject, it opens the diff in $VISUAL or\n$EDITOR first. Write a comment under a line, starting with \"> \". Every\ncomment is sent with the reject at once, and the agent reads them all with\nfolio-review comments."
     )]
     Decide(DecideArgs),
+    #[command(about = "Run Agent B on a copy of the snapshot. B does not see the findings of A")]
+    Discover(AgentArgs),
+    #[command(
+        about = "Show the findings of A to Agent B and record its stance on each. Needs discover first"
+    )]
+    Validate(AgentArgs),
     #[command(about = "Claude Code hooks of the folio-review plugin")]
     Hook {
         #[command(subcommand)]
         hook: HookCommands,
     },
+    #[command(about = "Manage the folio-review Claude Code plugin")]
+    Plugin {
+        #[command(subcommand)]
+        plugin: PluginCommands,
+    },
+}
+
+#[derive(Subcommand)]
+enum PluginCommands {
+    #[command(
+        about = "Write the Claude Code plugin and load it in every new session",
+        long_about = "Write the Claude Code plugin that ships with this binary to the user config\nfolder, and add that folder to CLAUDE_CODE_PLUGIN_DIRS in the env block of the\nClaude Code settings ($CLAUDE_CONFIG_DIR/settings.json, else\n~/.claude/settings.json). Run it again after you update folio-review."
+    )]
+    Install,
+}
+
+#[derive(Args)]
+struct AgentArgs {
+    review: String,
+    #[arg(long = "as", help = "the agent that runs: b")]
+    actor: String,
 }
 
 #[derive(Subcommand)]
@@ -221,9 +253,14 @@ fn dispatch(cli: Cli, env: &mut Env, out: &mut dyn Write) -> anyhow::Result<()> 
         Commands::Findings(args) => findings(repo, args, out),
         Commands::Comments(args) => comments_command(repo, args, out),
         Commands::Decide(args) => decide(repo, args, env, out),
+        Commands::Discover(args) => discover(repo, args, env, out),
+        Commands::Validate(args) => validate(repo, args, env, out),
         Commands::Hook {
             hook: HookCommands::PreToolUse,
         } => pre_tool_use(env, out),
+        Commands::Plugin {
+            plugin: PluginCommands::Install,
+        } => plugin_install(env, out),
     }
 }
 
@@ -292,25 +329,9 @@ fn raw<T: Serialize>(payload: &T) -> anyhow::Result<Box<RawValue>> {
 }
 
 fn compact(payload: &RawValue) -> anyhow::Result<Box<RawValue>> {
-    let mut out = String::with_capacity(payload.get().len());
-    let (mut in_string, mut escaped) = (false, false);
-    for c in payload.get().chars() {
-        if in_string {
-            out.push(c);
-            match (escaped, c) {
-                (true, _) => escaped = false,
-                (false, '\\') => escaped = true,
-                (false, '"') => in_string = false,
-                _ => {}
-            }
-        } else if c == '"' {
-            in_string = true;
-            out.push(c);
-        } else if !c.is_ascii_whitespace() {
-            out.push(c);
-        }
-    }
-    Ok(RawValue::from_string(out)?)
+    Ok(RawValue::from_string(crate::gojson::compact(
+        payload.get(),
+    ))?)
 }
 
 #[derive(Deserialize, Default)]
@@ -903,4 +924,296 @@ fn announce(repo: &Path, id: &str, env: &mut Env) {
         status: status.as_str().into(),
     });
     (env.notify)(&event);
+}
+
+struct Workspace {
+    copy: tempfile::TempDir,
+    diff: String,
+    untracked: Vec<String>,
+}
+
+fn prepare(repo: &Path, id: &str, current: &Review, env: &Env) -> anyhow::Result<Workspace> {
+    let live = snapshot::capture(repo, &current.start.base, DEFAULT_EXCLUDE)?;
+    if live.id() != current.snapshot {
+        bail!(
+            "the code changed since snapshot {} (now {}). Start a new review",
+            current.snapshot,
+            live.id()
+        );
+    }
+    let diff = snapshot::diff(repo, &current.start.base, DEFAULT_EXCLUDE)?;
+    let root = env
+        .copies
+        .as_deref()
+        .ok_or_else(|| anyhow!("cannot find the user cache folder for the reviewer copy"))?;
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(root)?;
+    let copy = tempfile::Builder::new()
+        .prefix(&format!("{id}-"))
+        .tempdir_in(root)?;
+    snapshot::copy(repo, &live, copy.path(), DEFAULT_EXCLUDE)?;
+    Ok(Workspace {
+        copy,
+        diff: String::from_utf8_lossy(&diff).into_owned(),
+        untracked: live.untracked.iter().map(|f| f.path.clone()).collect(),
+    })
+}
+
+fn only_b(stage: &str, actor: &str) -> anyhow::Result<()> {
+    if actor != "b" {
+        bail!(
+            "{stage} runs only with --as b in this version. Agent A records its findings with folio-review submit"
+        );
+    }
+    Ok(())
+}
+
+fn commit<T: Serialize>(
+    store: &Store,
+    key: &str,
+    actor: &str,
+    action: &str,
+    payload: &T,
+) -> anyhow::Result<()> {
+    let log = store.read()?;
+    if log.find(key).is_some() {
+        return Ok(());
+    }
+    let current = Review::fold(&log.events)?;
+    record(store, &current, key, actor, action, raw(payload)?)?;
+    Ok(())
+}
+
+fn citations(found: &[llm::Citation]) -> Vec<review::Citation> {
+    found
+        .iter()
+        .map(|c| review::Citation {
+            file: c.file.clone(),
+            line: c.line,
+            text: c.text.clone(),
+        })
+        .collect()
+}
+
+fn claim(finding: &review::Finding) -> llm::Claim {
+    llm::Claim {
+        id: finding.id.clone(),
+        claim: finding.claim.clone(),
+        trigger: finding.trigger.clone(),
+        impact: finding.impact.clone(),
+        file: finding.location.file.clone(),
+        line: finding.location.line,
+    }
+}
+
+fn discovered_on(current: &Review, actor: &str) -> bool {
+    current
+        .discoveries
+        .get(actor)
+        .is_some_and(|discovery| discovery.snapshot == current.snapshot)
+}
+
+fn discover(
+    repo: &Path,
+    args: AgentArgs,
+    env: &mut Env,
+    out: &mut dyn Write,
+) -> anyhow::Result<()> {
+    only_b("discover", &args.actor)?;
+    let (store, _, current) = load(repo, &args.review)?;
+    if discovered_on(&current, review::AGENT_B) {
+        bail!(
+            "{} already ran discover on {}",
+            review::AGENT_B,
+            current.snapshot
+        );
+    }
+    let workspace = prepare(repo, &args.review, &current, env)?;
+    let mut verification = String::new();
+    for evidence in current.evidence.values() {
+        if evidence.kind == "verify_run" && evidence.snapshot == current.snapshot {
+            verification = fs::read_to_string(&evidence.reference)
+                .with_context(|| format!("the folio-verify report of {}", current.snapshot))?;
+        }
+    }
+
+    let (found, run) = env.backend.discover(&llm::DiscoverRequest {
+        dir: workspace.copy.path().to_path_buf(),
+        goal: current.start.goal.clone(),
+        snapshot: current.snapshot.clone(),
+        base: current.start.base.clone(),
+        head: current.start.head.clone(),
+        diff: workspace.diff.clone(),
+        verification,
+        untracked: workspace.untracked.clone(),
+        excluded: current.start.excluded.clone(),
+    })?;
+    for finding in &found {
+        let sum = Sha256::digest(format!(
+            "{}\0{}\0{}",
+            finding.claim, finding.location.file, finding.location.line
+        ));
+        let id = format!("b_{}", hex(&sum[..4]));
+        let payload = review::Finding {
+            id: id.clone(),
+            snapshot: current.snapshot.clone(),
+            category: finding.category.clone(),
+            severity: finding.severity.clone(),
+            claim: finding.claim.clone(),
+            trigger: finding.trigger.clone(),
+            impact: finding.impact.clone(),
+            location: review::Location {
+                file: finding.location.file.clone(),
+                symbol: finding.location.symbol.clone(),
+                line: finding.location.line,
+            },
+            citations: citations(&finding.citations),
+            ..review::Finding::default()
+        };
+        let key = format!("discover:{}:{id}", current.snapshot);
+        commit(&store, &key, review::AGENT_B, review::SUBMITTED, &payload)?;
+    }
+    drop(workspace);
+
+    let (_, _, current) = load(repo, &args.review)?;
+    let ids: Vec<String> = current
+        .findings
+        .iter()
+        .filter(|f| f.author == review::AGENT_B && f.snapshot == current.snapshot)
+        .map(|f| f.id.clone())
+        .collect();
+    let payload = review::DiscoveryPayload {
+        snapshot: current.snapshot.clone(),
+        findings: ids.clone(),
+        run,
+    };
+    let key = format!("discovered:{}", current.snapshot);
+    commit(&store, &key, review::AGENT_B, review::DISCOVERED, &payload)?;
+    announce(repo, &args.review, env);
+    writeln!(
+        out,
+        "{} found {} findings on {}",
+        review::AGENT_B,
+        ids.len(),
+        current.snapshot
+    )?;
+    for id in &ids {
+        if let Some(f) = current.finding(id) {
+            writeln!(
+                out,
+                "- {}  {}  {}:{}  {}",
+                f.id, f.severity, f.location.file, f.location.line, f.claim
+            )?;
+        }
+    }
+    Ok(())
+}
+
+fn validate(
+    repo: &Path,
+    args: AgentArgs,
+    env: &mut Env,
+    out: &mut dyn Write,
+) -> anyhow::Result<()> {
+    only_b("validate", &args.actor)?;
+    let (store, _, current) = load(repo, &args.review)?;
+    if !discovered_on(&current, review::AGENT_B) {
+        bail!(
+            "{} has not run discover on {}. Run folio-review discover {} --as b first",
+            review::AGENT_B,
+            current.snapshot,
+            args.review
+        );
+    }
+    let mut pending = Vec::new();
+    let mut own = Vec::new();
+    for finding in &current.findings {
+        if finding.author == review::AGENT_B {
+            own.push(claim(finding));
+        } else if finding.author == review::AGENT_A
+            && finding.disposition == review::Disposition::Open
+            && !finding.stances.contains_key(review::AGENT_B)
+        {
+            pending.push(claim(finding));
+        }
+    }
+    if pending.is_empty() {
+        writeln!(
+            out,
+            "no findings of {} to assess on {}",
+            review::AGENT_A,
+            current.snapshot
+        )?;
+        return Ok(());
+    }
+    let workspace = prepare(repo, &args.review, &current, env)?;
+    let (verdicts, run) = env.backend.validate(&llm::ValidateRequest {
+        dir: workspace.copy.path().to_path_buf(),
+        goal: current.start.goal.clone(),
+        snapshot: current.snapshot.clone(),
+        diff: workspace.diff.clone(),
+        findings: pending.clone(),
+        own,
+    })?;
+    drop(workspace);
+
+    for verdict in &verdicts {
+        let stance: review::Stance =
+            serde_json::from_value(serde_json::Value::String(verdict.stance.clone()))
+                .map_err(|_| anyhow!("stance {:?} is not known", verdict.stance))?;
+        let payload = review::Assessment {
+            finding: verdict.finding.clone(),
+            snapshot: current.snapshot.clone(),
+            stance,
+            rationale: verdict.rationale.clone(),
+            citations: citations(&verdict.citations),
+            run: Some(run.clone()),
+            ..review::Assessment::default()
+        };
+        let key = format!("validate:{}:{}", current.snapshot, verdict.finding);
+        commit(&store, &key, review::AGENT_B, review::ASSESSED, &payload)?;
+        writeln!(
+            out,
+            "- {}  {}  {}",
+            verdict.finding, verdict.stance, verdict.rationale
+        )?;
+    }
+    if !verdicts.is_empty() {
+        announce(repo, &args.review, env);
+    }
+    for claim in &pending {
+        if !verdicts.iter().any(|v| v.finding == claim.id) {
+            writeln!(out, "- {}  no verdict from {}", claim.id, review::AGENT_B)?;
+        }
+    }
+    Ok(())
+}
+
+fn plugin_install(env: &mut Env, out: &mut dyn Write) -> anyhow::Result<()> {
+    let dest = env
+        .plugin_dir
+        .clone()
+        .ok_or_else(|| anyhow!("cannot find the user config folder"))?;
+    crate::setup::write(crate::plugin::FILES, &dest)?;
+    writeln!(out, "Wrote the folio-review plugin to {}.", dest.display())?;
+    let settings = env
+        .settings
+        .clone()
+        .ok_or_else(|| anyhow!("cannot find the Claude Code settings file"))?;
+    if crate::setup::register(&settings, &dest.display().to_string())? {
+        writeln!(
+            out,
+            "Added it to CLAUDE_CODE_PLUGIN_DIRS in {}. New Claude Code sessions load it.",
+            settings.display()
+        )?;
+    } else {
+        writeln!(
+            out,
+            "CLAUDE_CODE_PLUGIN_DIRS in {} already names it.",
+            settings.display()
+        )?;
+    }
+    Ok(())
 }
