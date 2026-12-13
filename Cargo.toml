@@ -3,6 +3,7 @@ resolver = "2"
 members = [
   "apps/cli",
   "apps/review",
+  "apps/verify",
   "apps/desktop/src-tauri",
   "packages/folio-domain",
   "packages/folio-application",

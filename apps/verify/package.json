@@ -1,0 +1,14 @@
+{
+	"name": "@thom/verify",
+	"version": "0.0.0",
+	"private": true,
+	"scripts": {
+		"build": "cargo build -p folio-verify --release",
+		"dev": "cargo run -p folio-verify --",
+		"typecheck": "cargo check -p folio-verify",
+		"test": "cargo test -p folio-verify",
+		"lint": "cargo clippy -p folio-verify --all-targets -- -D warnings",
+		"format": "cargo fmt -p folio-verify",
+		"clean": "cargo clean -p folio-verify"
+	}
+}
