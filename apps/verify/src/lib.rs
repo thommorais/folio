@@ -1,5 +1,8 @@
 pub mod check;
 pub mod detect;
+pub mod folio;
+pub mod guard;
+pub mod live;
 pub mod plan;
 pub mod profile;
 pub mod report;
