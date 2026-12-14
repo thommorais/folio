@@ -9,6 +9,7 @@
 		"test": "cargo test -p folio-verify",
 		"lint": "cargo clippy -p folio-verify --all-targets -- -D warnings",
 		"format": "cargo fmt -p folio-verify",
-		"clean": "cargo clean -p folio-verify"
+		"clean": "cargo clean -p folio-verify",
+		"install:verify": "./scripts/install.sh"
 	}
 }

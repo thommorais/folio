@@ -1,0 +1,940 @@
+use std::collections::BTreeMap;
+use std::io::{self, Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::thread;
+use std::time::Duration;
+
+use clap::error::ErrorKind;
+use clap::{Args, Parser, Subcommand};
+use serde::Deserialize;
+use verify_events::{Check, Judgment, Status};
+
+use crate::check::{self, Observer};
+use crate::detect;
+use crate::folio::{self, Ran, Target};
+use crate::guard;
+use crate::live::Session;
+use crate::llm::{Backend, ExcerptRequest, JudgeRequest, ProposeRequest};
+use crate::plan::{self, Options, Step};
+use crate::plugin::FILES;
+use crate::profile::{self, Check as Kind, OVERRIDE_FILE};
+use crate::propose;
+use crate::report::{Desktop, Report};
+use crate::runner::Cancel;
+use crate::setup;
+use crate::ui::{self, Browser};
+use crate::workspace::Workspace;
+
+pub type BackendFactory = Box<dyn Fn(&Path) -> Box<dyn Backend> + Send + Sync>;
+pub type BrowserFactory = Box<dyn Fn(&Path) -> Box<dyn Browser> + Send + Sync>;
+pub type FolioRunner = Box<dyn Fn(&[String], &str) -> io::Result<Ran> + Send + Sync>;
+
+pub struct Env {
+    pub tty: bool,
+    pub inner: bool,
+    pub stdin: Box<dyn Read>,
+    pub backend: BackendFactory,
+    pub browser: BrowserFactory,
+    pub cache_dir: Option<PathBuf>,
+    pub folio: FolioRunner,
+    pub socket: Result<PathBuf, String>,
+    pub plugin_dir: Option<PathBuf>,
+    pub settings: Option<PathBuf>,
+    pub cancel: Cancel,
+}
+
+const LONG: &str = "Verify a change with the repo's own tooling and report measured results.
+
+Checks come only from what the repo declares: package.json scripts, Makefile
+and justfile targets, and tool configs. A check the repo does not configure is
+reported as not_configured.
+
+Model calls are disabled by default. --interpret adds failure explanations,
+--judge-ui adds a visual judgment when --goal is set, and --propose asks for
+commands for checks that are not configured. None changes the measured verdict.
+
+At the root of a pnpm or npm workspace, folio-verify also checks each
+workspace package that holds a changed file, and each package that depends
+on one of them through package.json or a local go.mod replace. Each package
+uses its own scripts, configs and .verify.yaml, and its checks carry its
+path in package.
+
+A .verify.yaml in the repo overrides what is discovered. A string command runs
+through sh -c; a list runs as given. paths: true lets --changed-only pass the
+changed files to a list command. skip: true turns a check off.
+
+  checks:
+    lint:
+      run: make check
+    types:
+      run: [pnpm, exec, tsc, --noEmit]
+    test:
+      skip: true
+  ui:
+    dev_server: pnpm dev
+    url: http://localhost:5173
+
+The ui block turns on the UI check. If nothing answers at url, folio-verify
+starts dev_server, waits for url, and opens it in Chrome through Playwright:
+the repo's own Playwright, or playwright-core installed once into the user
+cache. The check fails when url does not answer, answers 4xx or 5xx, or the
+page throws an uncaught error. With --judge-ui and --goal, the installed Claude
+Code reads the screenshot and writes what it sees in judgment.
+
+--propose asks the installed Claude Code to read the repo with read-only tools
+and propose a command for each check that is not configured. Each proposal
+cites the files and lines it is based on, and goes in judgment with a
+.verify.yaml snippet. Nothing runs or is written until you confirm it.
+--write-proposals also adds the proposals to .verify.yaml, and keeps every
+check the file already configures.
+
+--test <file> runs only the test check, on one test file, in the workspace
+package that holds the file. A _test.go file runs go test on its Go package.
+Other files go to the test command of the package when it takes a file: a
+vitest or jest script or config, or a .verify.yaml test check with paths: true.
+
+--ticket or --plan writes a summary of the run as a work log on that folio
+record, through the installed folio CLI and its login. --folio-project picks
+the project; without it the folio CLI uses its own selection. A folio failure
+becomes a note and never changes the exit code.
+
+The JSON report is compact: the passed, not configured and skipped checks by
+name, and every field only for a failed check. --full gives the full report.
+
+Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.";
+
+const PLUGIN_INSTALL_LONG: &str =
+    "Write the Claude Code plugin that ships with this binary to the user config
+folder, and add that folder to CLAUDE_CODE_PLUGIN_DIRS in the env block of the
+Claude Code settings ($CLAUDE_CONFIG_DIR/settings.json, else
+~/.claude/settings.json). Run it again after you update folio-verify.";
+
+const HOOK_LONG: &str =
+    "Read a Claude Code PreToolUse event on stdin. When the event is a Bash call
+that runs a lint, type, test or security check, print a deny decision that names
+the folio-verify command to run. Print nothing for every other event, and when
+FOLIO_VERIFY_INNER is 1.";
+
+#[derive(Parser)]
+#[command(
+    name = "folio-verify",
+    about = "Verify a change with the repo's own tooling",
+    long_about = LONG,
+    args_conflicts_with_subcommands = true,
+    disable_help_subcommand = true
+)]
+struct Cli {
+    #[command(subcommand)]
+    command: Option<Commands>,
+    #[command(flatten)]
+    verify: VerifyArgs,
+}
+
+#[derive(Subcommand)]
+enum Commands {
+    #[command(about = "Manage the folio-verify Claude Code plugin")]
+    Plugin {
+        #[command(subcommand)]
+        action: PluginAction,
+    },
+    #[command(about = "Claude Code hooks of the folio-verify plugin")]
+    Hook {
+        #[command(subcommand)]
+        hook: HookKind,
+    },
+}
+
+#[derive(Subcommand)]
+enum PluginAction {
+    #[command(
+        about = "Write the Claude Code plugin and load it in every new session",
+        long_about = PLUGIN_INSTALL_LONG
+    )]
+    Install,
+}
+
+#[derive(Subcommand)]
+enum HookKind {
+    #[command(
+        about = "Deny a Bash call that runs a check, and name the folio-verify command to run",
+        long_about = HOOK_LONG
+    )]
+    PreToolUse,
+}
+
+#[derive(Args)]
+struct VerifyArgs {
+    #[arg(long, default_value = ".", help = "path to the repo")]
+    repo: PathBuf,
+    #[arg(long, default_value = "", help = "short description of what was built")]
+    goal: String,
+    #[arg(
+        long,
+        default_value = "",
+        help = "comma list of checks to run: types, lint, test, ui, security"
+    )]
+    scope: String,
+    #[arg(long, default_value = "", help = "comma list of checks to leave out")]
+    skip: String,
+    #[arg(
+        long,
+        help = "limit checks to changed files where the repo's tool takes file paths"
+    )]
+    changed_only: bool,
+    #[arg(
+        long = "test",
+        default_value = "",
+        help = "run only the test check, on this one test file"
+    )]
+    test_file: String,
+    #[arg(long, default_value = "10m", value_parser = parse_duration, help = "timeout for each check")]
+    timeout: Duration,
+    #[arg(
+        long,
+        help = "json or text (default text on a terminal, json otherwise)"
+    )]
+    format: Option<String>,
+    #[arg(
+        long,
+        help = "with --format json, give every field of every check, not only the failures"
+    )]
+    full: bool,
+    #[arg(long, help = "do not stream progress to the folio desktop app")]
+    no_desktop: bool,
+    #[arg(long, help = "reject options that request model calls")]
+    no_model: bool,
+    #[arg(long, help = "ask the model to explain failed checks")]
+    interpret: bool,
+    #[arg(long, help = "ask the model to judge the UI screenshot against --goal")]
+    judge_ui: bool,
+    #[arg(
+        long,
+        help = "ask the model to read the repo and propose commands for checks that are not configured"
+    )]
+    propose: bool,
+    #[arg(
+        long,
+        default_value = "",
+        help = "write the run log to this folio ticket"
+    )]
+    ticket: String,
+    #[arg(
+        long,
+        default_value = "",
+        help = "write the run log to this folio plan"
+    )]
+    plan: String,
+    #[arg(
+        long,
+        default_value = "",
+        help = "folio project for --ticket or --plan (default: the folio CLI's selection)"
+    )]
+    folio_project: String,
+    #[arg(
+        long,
+        help = "like --propose, and also write the proposals to .verify.yaml"
+    )]
+    write_proposals: bool,
+}
+
+pub fn parse_duration(text: &str) -> Result<Duration, String> {
+    let invalid = || format!("invalid duration {text:?}");
+    if text == "0" {
+        return Ok(Duration::ZERO);
+    }
+    let mut rest = text;
+    let mut total = 0f64;
+    if rest.is_empty() {
+        return Err(invalid());
+    }
+    while !rest.is_empty() {
+        let number_len = rest
+            .find(|c: char| !(c.is_ascii_digit() || c == '.'))
+            .ok_or_else(invalid)?;
+        let number: f64 = rest[..number_len].parse().map_err(|_| invalid())?;
+        rest = &rest[number_len..];
+        let unit_len = rest
+            .find(|c: char| c.is_ascii_digit() || c == '.')
+            .unwrap_or(rest.len());
+        let nanos = match &rest[..unit_len] {
+            "ns" => 1.0,
+            "us" | "µs" | "μs" => 1e3,
+            "ms" => 1e6,
+            "s" => 1e9,
+            "m" => 60e9,
+            "h" => 3600e9,
+            _ => return Err(invalid()),
+        };
+        total += number * nanos;
+        rest = &rest[unit_len..];
+    }
+    Ok(Duration::from_nanos(total as u64))
+}
+
+pub fn run(args: &[String], env: &mut Env, stdout: &mut dyn Write, stderr: &mut dyn Write) -> i32 {
+    let argv = std::iter::once("folio-verify".to_string()).chain(args.iter().cloned());
+    let cli = match Cli::try_parse_from(argv) {
+        Ok(cli) => cli,
+        Err(err)
+            if matches!(
+                err.kind(),
+                ErrorKind::DisplayHelp | ErrorKind::DisplayVersion
+            ) =>
+        {
+            let _ = write!(stdout, "{}", err.render());
+            return 0;
+        }
+        Err(err) => {
+            let text = err.render().to_string();
+            let text = text.strip_prefix("error: ").unwrap_or(&text);
+            let _ = writeln!(stderr, "folio-verify: {}", text.trim_end());
+            return 2;
+        }
+    };
+    let result = match cli.command {
+        Some(Commands::Plugin {
+            action: PluginAction::Install,
+        }) => plugin_install(env, stdout).map(|()| false),
+        Some(Commands::Hook {
+            hook: HookKind::PreToolUse,
+        }) => hook(env, stdout).map(|()| false),
+        None => verify(cli.verify, env, stdout),
+    };
+    match result {
+        Ok(false) => 0,
+        Ok(true) => 1,
+        Err(message) => {
+            let _ = writeln!(stderr, "folio-verify: {message}");
+            2
+        }
+    }
+}
+
+fn hook(env: &mut Env, stdout: &mut dyn Write) -> Result<(), String> {
+    if env.inner {
+        return Ok(());
+    }
+    #[derive(Deserialize, Default)]
+    #[serde(default)]
+    struct Input {
+        command: String,
+    }
+    #[derive(Deserialize)]
+    struct Event {
+        #[serde(default)]
+        tool_name: String,
+        #[serde(default)]
+        tool_input: Input,
+    }
+    let mut raw = Vec::new();
+    if env.stdin.read_to_end(&mut raw).is_err() {
+        return Ok(());
+    }
+    let Ok(event) = serde_json::from_slice::<Event>(&raw) else {
+        return Ok(());
+    };
+    if event.tool_name != "Bash" {
+        return Ok(());
+    }
+    let Some(reason) = guard::check(&event.tool_input.command) else {
+        return Ok(());
+    };
+    let decision = serde_json::json!({
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": reason,
+        }
+    });
+    writeln!(stdout, "{decision}").map_err(|err| err.to_string())
+}
+
+fn plugin_install(env: &Env, stdout: &mut dyn Write) -> Result<(), String> {
+    let dest = env
+        .plugin_dir
+        .clone()
+        .ok_or("cannot find the user config directory")?;
+    setup::write(FILES, &dest).map_err(|err| err.to_string())?;
+    let say = |stdout: &mut dyn Write, line: String| {
+        writeln!(stdout, "{line}").map_err(|err| err.to_string())
+    };
+    say(
+        stdout,
+        format!("Wrote the folio-verify plugin to {}.", dest.display()),
+    )?;
+    let path = env
+        .settings
+        .clone()
+        .ok_or("cannot find the home directory")?;
+    let dir = dest.display().to_string();
+    let changed = setup::register(&path, &dir).map_err(|err| err.to_string())?;
+    if changed {
+        say(
+            stdout,
+            format!(
+                "Added it to CLAUDE_CODE_PLUGIN_DIRS in {}. New Claude Code sessions load it.",
+                path.display()
+            ),
+        )
+    } else {
+        say(
+            stdout,
+            format!(
+                "CLAUDE_CODE_PLUGIN_DIRS in {} already names it.",
+                path.display()
+            ),
+        )
+    }
+}
+
+struct Unit {
+    pkg: String,
+    dir: PathBuf,
+    steps: Vec<Step>,
+    page: Mutex<Option<(PathBuf, String)>>,
+}
+
+impl Unit {
+    fn new(pkg: String, dir: PathBuf, steps: Vec<Step>) -> Unit {
+        Unit {
+            pkg,
+            dir,
+            steps,
+            page: Mutex::new(None),
+        }
+    }
+}
+
+fn named(pkg: &str, err: impl std::fmt::Display) -> String {
+    if pkg.is_empty() {
+        err.to_string()
+    } else {
+        format!("{pkg}: {err}")
+    }
+}
+
+fn within(pkg: &str, files: &[String]) -> Vec<String> {
+    if pkg.is_empty() {
+        return files.to_vec();
+    }
+    let prefix = format!("{pkg}/");
+    files
+        .iter()
+        .filter_map(|file| file.strip_prefix(&prefix).map(String::from))
+        .collect()
+}
+
+fn units(dir: &Path, changed: &[String], options: &Options) -> Result<Vec<Unit>, String> {
+    let ws = Workspace::load(dir).map_err(|err| format!("workspace: {err}"))?;
+    let mut pkgs = vec![String::new()];
+    if !ws.dirs().is_empty() {
+        pkgs.extend(ws.select(changed));
+    }
+    pkgs.into_iter()
+        .map(|pkg| {
+            let unit_dir = dir.join(&pkg);
+            let profile = profile::load(&unit_dir).map_err(|err| named(&pkg, err))?;
+            let options = Options {
+                changed: within(&pkg, changed),
+                ..options.clone()
+            };
+            let steps = plan::build(&profile, &options);
+            Ok(Unit::new(pkg, unit_dir, steps))
+        })
+        .collect()
+}
+
+fn test_unit(dir: &Path, file: &str) -> Result<Unit, String> {
+    let absolute = std::path::absolute(file).map_err(|err| err.to_string())?;
+    let rel = absolute
+        .strip_prefix(dir)
+        .map_err(|_| format!("--test: {file} is outside the repo"))?;
+    let meta = std::fs::metadata(&absolute).map_err(|_| format!("--test: no such file: {file}"))?;
+    if meta.is_dir() {
+        return Err(format!("--test: {file} is a directory. Give one test file"));
+    }
+    let rel = rel.to_string_lossy().replace('\\', "/");
+    let ws = Workspace::load(dir).map_err(|err| format!("workspace: {err}"))?;
+    let pkg = if ws.dirs().is_empty() {
+        String::new()
+    } else {
+        ws.owner(&rel).unwrap_or_default()
+    };
+    let unit_dir = dir.join(&pkg);
+    let profile = profile::load(&unit_dir).map_err(|err| named(&pkg, err))?;
+    let inside = within(&pkg, std::slice::from_ref(&rel))
+        .into_iter()
+        .next()
+        .unwrap_or(rel);
+    let step = plan::test_file(&profile, &unit_dir, &inside).map_err(|err| named(&pkg, err))?;
+    Ok(Unit::new(pkg, unit_dir, vec![step]))
+}
+
+struct Packaged<'a> {
+    session: &'a Session,
+    pkg: &'a str,
+}
+
+impl Observer for Packaged<'_> {
+    fn check_started(&self, check: &Check) {
+        self.session.check_started(&Check {
+            package: self.pkg.to_string(),
+            ..check.clone()
+        });
+    }
+
+    fn check_finished(&self, check: &Check) {
+        self.session.check_finished(&Check {
+            package: self.pkg.to_string(),
+            ..check.clone()
+        });
+    }
+}
+
+fn connect(off: bool, socket: &Result<PathBuf, String>) -> (Session, Desktop) {
+    let desktop = |reason: String| Desktop {
+        connected: false,
+        reason,
+    };
+    if off {
+        return (Session::off(), desktop("--no-desktop".into()));
+    }
+    let path = match socket {
+        Ok(path) => path,
+        Err(err) => return (Session::off(), desktop(err.clone())),
+    };
+    let session = Session::dial(path);
+    if session.connected() {
+        (session, desktop(String::new()))
+    } else {
+        let reason = format!("no desktop listening at {}", path.display());
+        (session, desktop(reason))
+    }
+}
+
+fn stacks(dir: &Path) -> Vec<String> {
+    detect::stacks(dir)
+        .into_iter()
+        .filter_map(|stack| {
+            serde_json::to_value(stack)
+                .ok()
+                .and_then(|value| value.as_str().map(String::from))
+        })
+        .collect()
+}
+
+fn label(pkg: &str, name: &str) -> String {
+    if pkg.is_empty() {
+        name.to_string()
+    } else {
+        format!("{pkg} {name}")
+    }
+}
+
+fn excerpts(backend: &dyn Backend, checks: &[Check]) -> (Vec<Judgment>, Vec<String>) {
+    let results: Vec<Result<Judgment, String>> = thread::scope(|scope| {
+        let handles: Vec<_> = checks
+            .iter()
+            .filter(|c| c.status == Status::Fail)
+            .map(|c| {
+                scope.spawn(move || {
+                    let request = ExcerptRequest {
+                        check: c.name.clone(),
+                        command: c.command.clone(),
+                        output: c.output.clone(),
+                    };
+                    backend
+                        .excerpt(&request)
+                        .map(|excerpt| Judgment {
+                            kind: "failure".into(),
+                            check: c.name.clone(),
+                            package: c.package.clone(),
+                            verdict: excerpt.summary,
+                            lines: excerpt.lines,
+                            ..Judgment::default()
+                        })
+                        .map_err(|err| {
+                            format!(
+                                "The failure excerpt for {} is not available: {err}",
+                                label(&c.package, &c.name)
+                            )
+                        })
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .map(|handle| handle.join().expect("an excerpt thread panicked"))
+            .collect()
+    });
+    let mut judgments = Vec::new();
+    let mut notes = Vec::new();
+    for result in results {
+        match result {
+            Ok(judgment) => judgments.push(judgment),
+            Err(note) => notes.push(note),
+        }
+    }
+    (judgments, notes)
+}
+
+fn judge_page(
+    unit: &Unit,
+    backend: &dyn Backend,
+    goal: &str,
+    checks: &[&Check],
+) -> (Option<Judgment>, Option<String>) {
+    let Some((screenshot, url)) = unit.page.lock().unwrap().clone() else {
+        return (None, None);
+    };
+    if goal.is_empty() {
+        return (None, None);
+    }
+    let unsettled = checks.iter().any(|c| {
+        c.name == Kind::Ui.as_str() && c.status != Status::Pass && c.status != Status::Fail
+    });
+    if unsettled || !screenshot.exists() {
+        return (None, None);
+    }
+    let request = JudgeRequest {
+        goal: goal.to_string(),
+        url,
+        screenshot: screenshot.clone(),
+    };
+    match backend.judge(&request) {
+        Ok(verdict) => (
+            Some(Judgment {
+                kind: "ui".into(),
+                check: Kind::Ui.to_string(),
+                verdict,
+                evidence: screenshot.display().to_string(),
+                ..Judgment::default()
+            }),
+            None,
+        ),
+        Err(err) => (
+            None,
+            Some(format!("The UI judgment is not available: {err}")),
+        ),
+    }
+}
+
+fn gap_note(missing: &[(String, String)], packaged: bool) -> String {
+    let verb = if missing.len() == 1 {
+        "check is"
+    } else {
+        "checks are"
+    };
+    let mut by_check: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for (check, pkg) in missing {
+        let pkg = if pkg.is_empty() { "." } else { pkg.as_str() };
+        by_check.entry(check).or_default().push(pkg);
+    }
+    let parts: Vec<String> = by_check
+        .into_iter()
+        .map(|(name, pkgs)| {
+            if packaged {
+                format!("{name} ({})", pkgs.join(", "))
+            } else {
+                name.to_string()
+            }
+        })
+        .collect();
+    format!(
+        "{} {verb} not configured: {}. Run folio-verify with --propose to get proposed commands.",
+        missing.len(),
+        parts.join(", ")
+    )
+}
+
+fn proposals(
+    backend: &dyn Backend,
+    dir: &Path,
+    wanted: Vec<String>,
+    stacks: Vec<String>,
+    write: bool,
+) -> (Vec<Judgment>, Vec<String>) {
+    let request = ProposeRequest {
+        checks: wanted.clone(),
+        stacks,
+    };
+    let raw = match backend.propose(&request) {
+        Ok(raw) => raw,
+        Err(err) => {
+            return (
+                Vec::new(),
+                vec![format!("Proposals are not available: {err}")],
+            );
+        }
+    };
+    let (kept, mut notes) = propose::ground(dir, &wanted, raw);
+    let judgments: Vec<Judgment> = kept.iter().map(propose::judgment).collect();
+    if !write || kept.is_empty() {
+        return (judgments, notes);
+    }
+    match propose::write(dir, &kept) {
+        Err(err) => notes.push(err.to_string()),
+        Ok((written, skipped)) => {
+            notes.extend(skipped);
+            match written.len() {
+                0 => {}
+                1 => notes.push(format!(
+                    "Wrote the proposal for {} to {OVERRIDE_FILE}. Run folio-verify again to run it.",
+                    written[0]
+                )),
+                _ => notes.push(format!(
+                    "Wrote the proposals for {} to {OVERRIDE_FILE}. Run folio-verify again to run them.",
+                    written.join(", ")
+                )),
+            }
+        }
+    }
+    (judgments, notes)
+}
+
+fn verify(args: VerifyArgs, env: &mut Env, stdout: &mut dyn Write) -> Result<bool, String> {
+    let env: &Env = env;
+    let format = args
+        .format
+        .clone()
+        .unwrap_or_else(|| if env.tty { "text" } else { "json" }.into());
+    let target = Target {
+        ticket: args.ticket.clone(),
+        plan: args.plan.clone(),
+        project: args.folio_project.clone(),
+    };
+    if !target.ticket.is_empty() && !target.plan.is_empty() {
+        return Err("--ticket and --plan: give one of them, not both".into());
+    }
+    if !target.project.is_empty() && !target.is_set() {
+        return Err("--folio-project needs --ticket or --plan".into());
+    }
+    let propose_on = args.propose || args.write_proposals;
+    if propose_on && args.no_model {
+        return Err(
+            "--propose and --write-proposals need the model, so they do not work with --no-model"
+                .into(),
+        );
+    }
+    if args.no_model && (args.interpret || args.judge_ui) {
+        return Err("--interpret and --judge-ui do not work with --no-model".into());
+    }
+    if format != "json" && format != "text" {
+        return Err("--format must be json or text".into());
+    }
+    if !args.test_file.is_empty() {
+        if !args.scope.is_empty() {
+            return Err("--test runs only the test check. Do not use it with --scope".into());
+        }
+        if !args.skip.is_empty() {
+            return Err(
+                "--test and --skip: --test runs only the test check, so do not give --skip".into(),
+            );
+        }
+        if args.changed_only {
+            return Err("--test and --changed-only: give one of them, not both".into());
+        }
+    }
+    let scoped = plan::parse_checks(&args.scope).map_err(|err| err.to_string())?;
+    let skipped = plan::parse_checks(&args.skip).map_err(|err| err.to_string())?;
+    let dir = std::path::absolute(&args.repo).map_err(|err| err.to_string())?;
+    if !dir.is_dir() {
+        return Err(format!("no such directory: {}", dir.display()));
+    }
+
+    let mut report = Report {
+        repo: detect::repo_key(&dir),
+        path: detect::repo_path(&dir),
+        goal: args.goal.clone(),
+        stacks: stacks(&dir),
+        ..Report::default()
+    };
+    let changed = match detect::changed_files(&dir) {
+        Ok(changed) => changed,
+        Err(err) if args.changed_only => {
+            return Err(format!("--changed-only needs a git repository: {err}"));
+        }
+        Err(err) => {
+            report.notes.push(err.to_string());
+            Vec::new()
+        }
+    };
+    report.changed_files = changed.clone();
+
+    let all = if args.test_file.is_empty() {
+        units(
+            &dir,
+            &changed,
+            &Options {
+                scope: scoped,
+                skip: skipped,
+                changed_only: args.changed_only,
+                changed: Vec::new(),
+            },
+        )?
+    } else {
+        vec![test_unit(&dir, &args.test_file)?]
+    };
+
+    let initial: Vec<Check> = all
+        .iter()
+        .flat_map(|unit| {
+            check::initial(&unit.steps).into_iter().map(|c| Check {
+                package: unit.pkg.clone(),
+                ..c
+            })
+        })
+        .collect();
+    let (session, mut desktop) = connect(args.no_desktop, &env.socket);
+    session.start(&report, &initial);
+
+    let cache_dir = env.cache_dir.as_ref();
+    let new_browser = &env.browser;
+    let timeout = args.timeout;
+    for unit in &all {
+        let observer = Packaged {
+            session: &session,
+            pkg: &unit.pkg,
+        };
+        let page_runner = |step: &Step, cancel: &Cancel| -> Check {
+            let Some(cache) = cache_dir else {
+                return Check {
+                    name: step.check.to_string(),
+                    status: Status::Skipped,
+                    reason: "no cache folder for screenshots".into(),
+                    ..Check::default()
+                };
+            };
+            let screenshot =
+                ui::screenshot_path(cache, &unit.dir.display().to_string(), chrono::Utc::now());
+            *unit.page.lock().unwrap() = Some((screenshot.clone(), step.url.clone()));
+            let browser = new_browser(&cache.join("folio-verify").join("node"));
+            ui::run(
+                &ui::Options {
+                    repo: unit.dir.clone(),
+                    dev_server: step.argv.clone(),
+                    url: step.url.clone(),
+                    screenshot,
+                    timeout,
+                    browser: browser.as_ref(),
+                },
+                cancel,
+            )
+        };
+        let checks = check::run(
+            &unit.dir,
+            &unit.steps,
+            args.timeout,
+            &env.cancel,
+            Some(&observer),
+            Some(&page_runner),
+        );
+        report
+            .measured
+            .checks
+            .extend(checks.into_iter().map(|c| Check {
+                package: unit.pkg.clone(),
+                ..c
+            }));
+    }
+    let failed = report.failed();
+    let judged = |report: &mut Report, judgments: Vec<Judgment>, notes: Vec<String>| {
+        for judgment in &judgments {
+            session.judged(judgment);
+        }
+        report.judgment.extend(judgments);
+        report.notes.extend(notes);
+    };
+    if failed && args.interpret {
+        let backend = (env.backend)(&dir);
+        let (judgments, notes) = excerpts(backend.as_ref(), &report.measured.checks);
+        judged(&mut report, judgments, notes);
+    }
+    if args.judge_ui {
+        for unit in &all {
+            let own: Vec<&Check> = report
+                .measured
+                .checks
+                .iter()
+                .filter(|c| c.package == unit.pkg)
+                .collect();
+            let backend = (env.backend)(&unit.dir);
+            let (judgment, note) = judge_page(unit, backend.as_ref(), &args.goal, &own);
+            if let Some(judgment) = judgment {
+                let judgment = Judgment {
+                    package: unit.pkg.clone(),
+                    ..judgment
+                };
+                judged(&mut report, vec![judgment], Vec::new());
+            }
+            report.notes.extend(note);
+        }
+    }
+    let missing: Vec<(String, String)> = report
+        .measured
+        .checks
+        .iter()
+        .filter(|c| c.status == Status::NotConfigured && c.name != Kind::Ui.as_str())
+        .map(|c| (c.name.clone(), c.package.clone()))
+        .collect();
+    if !missing.is_empty() {
+        if propose_on {
+            for unit in &all {
+                let wanted: Vec<String> = missing
+                    .iter()
+                    .filter(|(_, pkg)| *pkg == unit.pkg)
+                    .map(|(check, _)| check.clone())
+                    .collect();
+                if wanted.is_empty() {
+                    continue;
+                }
+                let backend = (env.backend)(&unit.dir);
+                let (judgments, notes) = proposals(
+                    backend.as_ref(),
+                    &unit.dir,
+                    wanted,
+                    stacks(&unit.dir),
+                    args.write_proposals,
+                );
+                let judgments = judgments
+                    .into_iter()
+                    .map(|j| Judgment {
+                        package: unit.pkg.clone(),
+                        ..j
+                    })
+                    .collect();
+                let notes = notes
+                    .into_iter()
+                    .map(|note| named(&unit.pkg, note))
+                    .collect();
+                judged(&mut report, judgments, notes);
+            }
+        } else {
+            report.notes.push(gap_note(&missing, all.len() > 1));
+        }
+    }
+    session.finish(failed);
+    if desktop.reason.is_empty() && !session.connected() {
+        desktop.reason = "the desktop stopped receiving during the run".into();
+    }
+    desktop.connected = session.connected();
+    report.desktop = Some(desktop);
+    if target.is_set() {
+        let body = folio::body(&report);
+        let note = folio::log(&target, &body, &|argv, stdin| (env.folio)(argv, stdin));
+        report.notes.push(note);
+    }
+
+    let out = if format == "text" {
+        report.text()
+    } else if args.full {
+        format!("{}\n", report.json())
+    } else {
+        format!("{}\n", report.compact())
+    };
+    stdout
+        .write_all(out.as_bytes())
+        .map_err(|err| err.to_string())?;
+    Ok(failed)
+}
