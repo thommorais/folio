@@ -1,0 +1,13 @@
+{
+	"name": "@thom/plugin-setup",
+	"version": "0.0.0",
+	"private": true,
+	"scripts": {
+		"build": "cargo build -p plugin-setup",
+		"typecheck": "cargo check -p plugin-setup",
+		"test": "cargo test -p plugin-setup",
+		"lint": "cargo clippy -p plugin-setup --all-targets -- -D warnings",
+		"format": "cargo fmt -p plugin-setup",
+		"clean": "cargo clean -p plugin-setup"
+	}
+}

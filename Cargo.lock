@@ -1276,6 +1276,7 @@ dependencies = [
  "clap",
  "dirs 6.0.0",
  "glob",
+ "plugin-setup",
  "regex",
  "serde",
  "serde_json",
@@ -1307,6 +1308,7 @@ dependencies = [
  "dirs 6.0.0",
  "glob",
  "libc",
+ "plugin-setup",
  "regex",
  "serde",
  "serde_json",
@@ -2927,6 +2929,17 @@ dependencies = [
  "quick-xml",
  "serde",
  "time",
+]
+
+[[package]]
+name = "plugin-setup"
+version = "0.1.0"
+dependencies = [
+ "dirs 6.0.0",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

@@ -19,6 +19,7 @@ serde.workspace = true
 serde_json = { version = "1", features = ["raw_value"] }
 serde_yaml_ng.workspace = true
 sha2 = "0.10"
+plugin-setup = { path = "../../packages/plugin-setup" }
 verify-events = { path = "../../packages/verify-events" }
 walkdir.workspace = true
 thiserror.workspace = true

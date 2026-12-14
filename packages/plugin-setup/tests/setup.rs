@@ -2,7 +2,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use folio_review::setup::{register, settings_path_from, write};
+use plugin_setup::setup::{register, settings_path_from, write};
 
 #[test]
 fn write_replaces_the_plugin_folder() {

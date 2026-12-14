@@ -20,5 +20,6 @@ serde_json = { version = "1", features = ["raw_value"] }
 sha2 = "0.10"
 tempfile.workspace = true
 thiserror.workspace = true
+plugin-setup = { path = "../../packages/plugin-setup" }
 verify-events = { path = "../../packages/verify-events" }
 walkdir.workspace = true

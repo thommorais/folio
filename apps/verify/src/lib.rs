@@ -2,7 +2,6 @@ pub mod check;
 pub mod cli;
 pub mod detect;
 pub mod folio;
-pub mod gojson;
 pub mod guard;
 pub mod live;
 pub mod llm;
@@ -12,6 +11,7 @@ pub mod profile;
 pub mod propose;
 pub mod report;
 pub mod runner;
-pub mod setup;
 pub mod ui;
 pub mod workspace;
+
+pub use plugin_setup::{gojson, setup};

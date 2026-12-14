@@ -153,7 +153,7 @@ pub fn register(path: &Path, dir: &str) -> Result<bool, SetupError> {
             .mode(0o755)
             .create(parent)?;
     }
-    let tmp = PathBuf::from(format!("{}.folio-verify.tmp", path.display()));
+    let tmp = PathBuf::from(format!("{}.{}.tmp", path.display(), std::process::id()));
     fs::write(&tmp, out)?;
     fs::rename(&tmp, path)?;
     Ok(true)
