@@ -150,3 +150,43 @@ fn the_reason_gives_the_test_file() {
         );
     }
 }
+
+#[test]
+fn cargo_check_commands_are_refused() {
+    for command in [
+        "cargo test",
+        "cargo t -p folio-verify",
+        "cargo test -p folio-verify --test plan",
+        "cargo clippy --all-targets -- -D warnings",
+        "cargo check",
+        "cargo c",
+        "cargo +nightly test",
+        "cargo --locked check",
+        "cargo --config net.offline=true test",
+        "cargo -Z unstable-options -C apps/verify test",
+        "cargo nextest run",
+        "cargo audit",
+        "cargo deny check",
+        "cd apps/verify && cargo test",
+        "RUST_BACKTRACE=1 cargo test",
+    ] {
+        assert!(check(command).is_some(), "{command:?}: want refused");
+    }
+}
+
+#[test]
+fn other_cargo_commands_are_allowed() {
+    for command in [
+        "cargo build --release",
+        "cargo fmt -p folio-verify",
+        "cargo run -p folio-verify -- --test a.rs",
+        "cargo --config build.jobs=4 build",
+        "cargo add serde",
+        "cargo tree -i libc",
+        "cargo metadata --format-version 1",
+        "cargo install --path apps/verify",
+        "cargo",
+    ] {
+        assert_eq!(check(command), None, "{command:?}: want allowed");
+    }
+}

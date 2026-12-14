@@ -33,6 +33,10 @@ const WRAPPERS: &[&str] = &["time", "nohup", "exec", "command"];
 const MANAGERS: &[&str] = &["pnpm", "npm", "yarn", "bun"];
 const RUNNERS: &[&str] = &["npx", "bunx", "pnpx"];
 
+const CARGO_CHECKS: &[&str] = &[
+    "test", "t", "check", "c", "clippy", "nextest", "audit", "deny",
+];
+
 const GENERIC: &str = r#"Do not run checks yourself. Run: folio-verify --goal "<what you changed>". For one test file, run: folio-verify --test <file>"#;
 
 fn valued(head: &str) -> &'static [&'static str] {
@@ -44,6 +48,7 @@ fn valued(head: &str) -> &'static [&'static str] {
         "make" => &["-C", "-f", "--file", "--directory", "-j", "-l", "-o", "-W"],
         "just" => &["-f", "--justfile", "-d", "--working-directory"],
         "go" => &["-C"],
+        "cargo" => &["-C", "-Z", "--config", "--color", "--manifest-path"],
         "node" => &[
             "-r",
             "--require",
@@ -112,6 +117,15 @@ fn refused(words: &[String]) -> bool {
         "go" => skip_flags(head, rest)
             .first()
             .is_some_and(|sub| sub == "test" || sub == "vet"),
+        "cargo" => {
+            let rest = match rest.first() {
+                Some(toolchain) if toolchain.starts_with('+') => &rest[1..],
+                _ => rest,
+            };
+            skip_flags(head, rest)
+                .first()
+                .is_some_and(|sub| CARGO_CHECKS.contains(&sub.as_str()))
+        }
         "make" | "just" => skip_flags(head, rest)
             .iter()
             .any(|w| !w.starts_with('-') && !w.contains('=') && is_script(w)),
