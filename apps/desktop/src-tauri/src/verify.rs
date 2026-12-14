@@ -39,6 +39,8 @@ struct VerifyCheckJson {
     #[serde(default)]
     name: String,
     #[serde(default)]
+    package: String,
+    #[serde(default)]
     command: String,
     #[serde(default)]
     source: String,
@@ -59,17 +61,43 @@ struct VerifyReportJson {
     #[serde(default)]
     checks: Vec<VerifyCheckJson>,
     #[serde(default)]
-    failed_checks: Vec<VerifyCheckJson>,
+    failures: Vec<VerifyCheckJson>,
     #[serde(default)]
     not_configured: Vec<String>,
     #[serde(default)]
-    skipped: Vec<String>,
+    skipped: Vec<SkipJson>,
     #[serde(default)]
-    judgments: Vec<Value>,
+    judgment: Vec<JudgmentJson>,
     #[serde(default)]
     goal: Option<String>,
     #[serde(default)]
     repo: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct SkipJson {
+    #[serde(default)]
+    check: String,
+    #[serde(default)]
+    reason: String,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct JudgmentJson {
+    #[serde(default)]
+    check: String,
+    #[serde(default)]
+    package: String,
+    #[serde(default)]
+    verdict: String,
+}
+
+fn label(package: &str, name: &str) -> String {
+    if package.is_empty() {
+        name.to_string()
+    } else {
+        format!("{package}:{name}")
+    }
 }
 
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(120);
@@ -90,7 +118,7 @@ fn check_of(json: &VerifyCheckJson, fallback_status: &str) -> VerifyCheck {
         name: if json.name.is_empty() {
             json.command.clone()
         } else {
-            json.name.clone()
+            label(&json.package, &json.name)
         },
         command: json.command.clone(),
         source: json.source.clone(),
@@ -152,12 +180,7 @@ pub fn parse_report(body: &str, root: &Path, id: &str) -> DomainResult<VerifyRun
         .collect();
     if checks.is_empty() {
         checks.extend(report.passed.iter().map(passed_check));
-        checks.extend(
-            report
-                .failed_checks
-                .iter()
-                .map(|check| check_of(check, "fail")),
-        );
+        checks.extend(report.failures.iter().map(|check| check_of(check, "fail")));
     }
     if report.failed && !checks.iter().any(|check| check.status == "fail") {
         for name in &report.not_configured {
@@ -199,15 +222,32 @@ pub fn parse_report(body: &str, root: &Path, id: &str) -> DomainResult<VerifyRun
         finished_at: Some(Utc::now()),
         checks,
         judgments: report
-            .judgments
+            .judgment
             .iter()
-            .map(|judgment| match judgment {
-                Value::String(text) => text.clone(),
-                other => other.to_string(),
+            .map(|judgment| {
+                if judgment.check.is_empty() {
+                    judgment.verdict.clone()
+                } else {
+                    format!(
+                        "{}: {}",
+                        label(&judgment.package, &judgment.check),
+                        judgment.verdict
+                    )
+                }
             })
             .collect(),
         not_configured: report.not_configured,
-        skipped: report.skipped,
+        skipped: report
+            .skipped
+            .iter()
+            .map(|skip| {
+                if skip.reason.is_empty() {
+                    skip.check.clone()
+                } else {
+                    format!("{} ({})", skip.check, skip.reason)
+                }
+            })
+            .collect(),
     })
 }
 
@@ -338,21 +378,31 @@ mod tests {
     }
 
     #[test]
-    fn parses_failed_checks_and_judgments() {
+    fn parses_the_compact_failed_report() {
         let run = parse_report(
-            r#"{"failed":true,"passed":["lint"],"failed_checks":[{"name":"test","command":"make test","source":"make","status":"fail","output":"boom","duration_ms":1200}],"judgments":["looks risky"],"skipped":["slow"],"goal":"Ship it"}"#,
+            r#"{"failed":true,"passed":["lint","apps/web:types"],"failures":[{"name":"test","package":"apps/web","status":"fail","command":"make test","source":"Makefile","exit_code":2,"duration_ms":1200,"output":"boom","scope":"all"}],"not_configured":["security"],"skipped":[{"check":"ui","reason":"node is not installed"}],"judgment":[{"kind":"failure","check":"test","package":"apps/web","verdict":"The test check failed.","lines":["boom"]},{"kind":"ui","verdict":"The page shows the form."}],"notes":["1 check is not configured: security."]}"#,
             Path::new("/tmp/folio"),
             "vr_2",
         )
         .unwrap();
 
         assert_eq!(run.status, "failed");
-        assert_eq!(run.goal, "Ship it");
-        assert_eq!(run.checks[1].name, "test");
-        assert_eq!(run.checks[1].status, "fail");
-        assert_eq!(run.checks[1].duration_ms, Some(1200));
-        assert_eq!(run.judgments, vec!["looks risky".to_string()]);
-        assert_eq!(run.skipped, vec!["slow".to_string()]);
+        assert_eq!(run.checks.len(), 3);
+        assert_eq!(run.checks[1].name, "apps/web:types");
+        assert_eq!(run.checks[2].name, "apps/web:test");
+        assert_eq!(run.checks[2].status, "fail");
+        assert_eq!(run.checks[2].command, "make test");
+        assert_eq!(run.checks[2].output, "boom");
+        assert_eq!(run.checks[2].duration_ms, Some(1200));
+        assert_eq!(run.not_configured, vec!["security".to_string()]);
+        assert_eq!(run.skipped, vec!["ui (node is not installed)".to_string()]);
+        assert_eq!(
+            run.judgments,
+            vec![
+                "apps/web:test: The test check failed.".to_string(),
+                "The page shows the form.".to_string()
+            ]
+        );
     }
 
     #[test]
