@@ -105,7 +105,7 @@ fn spawn(program: &str, c: &Command) -> io::Result<(Child, io::PipeReader)> {
     Ok((child, reader))
 }
 
-fn collect(mut reader: io::PipeReader) -> (Arc<Mutex<Vec<u8>>>, mpsc::Receiver<()>) {
+pub(crate) fn collect(mut reader: io::PipeReader) -> (Arc<Mutex<Vec<u8>>>, mpsc::Receiver<()>) {
     let buffer = Arc::new(Mutex::new(Vec::new()));
     let (sender, receiver) = mpsc::channel();
     let shared = Arc::clone(&buffer);
@@ -143,7 +143,7 @@ fn wait(
     }
 }
 
-fn kill_group(child: &Child) {
+pub(crate) fn kill_group(child: &Child) {
     let Ok(pid) = i32::try_from(child.id()) else {
         return;
     };
