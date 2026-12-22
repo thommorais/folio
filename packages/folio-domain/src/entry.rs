@@ -237,6 +237,35 @@ impl Entry {
         Ok(())
     }
 
+    pub fn set_tags(&mut self, tags: Vec<String>, now: DateTime<Utc>) -> DomainResult<()> {
+        self.tags = normalize_tags(tags)?;
+        self.updated_at = now;
+        Ok(())
+    }
+
+    pub fn set_ticket(&mut self, ticket_id: Option<Id>, now: DateTime<Utc>) {
+        self.ticket_id = ticket_id;
+        self.updated_at = now;
+    }
+
+    pub fn set_branch(&mut self, branch: String, now: DateTime<Utc>) -> DomainResult<()> {
+        self.branch = normalize_optional(branch, "branch", 200)?;
+        self.updated_at = now;
+        Ok(())
+    }
+
+    pub fn set_pr(&mut self, pr: String, now: DateTime<Utc>) -> DomainResult<()> {
+        self.pr = normalize_optional(pr, "pr", 200)?;
+        self.updated_at = now;
+        Ok(())
+    }
+
+    pub fn set_external_ref(&mut self, value: String, now: DateTime<Utc>) -> DomainResult<()> {
+        self.external_ref = normalize_optional(value, "external_ref", 200)?;
+        self.updated_at = now;
+        Ok(())
+    }
+
     pub fn outcome(&self) -> Option<HandoffOutcome> {
         self.meta
             .get("outcome")

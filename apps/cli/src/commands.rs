@@ -17,9 +17,9 @@ use folio_application::ports::{
     WorkspaceStore,
 };
 use folio_application::{
-    DecisionFilter, FeedbackFilter, InterviewFilter, NewAnswer, NewDecision, NewEntry, NewFeedback,
-    NewFeedbackCorrection, NewFeedbackMessage, NewInterview, NewKnowledge, NewPlan, NewQuestion,
-    NewTicket, TicketUpdate,
+    DecisionFilter, EntryUpdate, FeedbackFilter, InterviewFilter, KnowledgeUpdate, NewAnswer,
+    NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection, NewFeedbackMessage, NewInterview,
+    NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate, ProjectUpdate, TicketUpdate,
 };
 use folio_domain::{
     DecisionContent, DecisionOption, DecisionStatus, DomainError, EntryFilter, EntryKind,
@@ -983,6 +983,21 @@ fn project(root: Option<PathBuf>, command: ProjectCommand) -> anyhow::Result<()>
         ProjectCommand::Rename { project, name } => {
             output::project(&folio.rename_project(&project, &name)?);
         }
+        ProjectCommand::Update {
+            project,
+            name,
+            description,
+            archive,
+            unarchive,
+        } => {
+            let update = ProjectUpdate {
+                name,
+                description,
+                archived: archived_flag(archive, unarchive)?,
+            };
+            refuse_empty(&update)?;
+            output::project(&folio.update_project(&project, update)?);
+        }
     }
     Ok(())
 }
@@ -1089,11 +1104,6 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
             wayfinder,
             depends_on,
         } => {
-            if archive && unarchive {
-                bail!(Failure::rejected(
-                    "--archive and --unarchive are mutually exclusive"
-                ));
-            }
             let parent = if clear_parent {
                 Some(None)
             } else {
@@ -1124,13 +1134,7 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
                 tags,
                 parent,
                 plan,
-                archived: if archive {
-                    Some(true)
-                } else if unarchive {
-                    Some(false)
-                } else {
-                    None
-                },
+                archived: archived_flag(archive, unarchive)?,
                 assignee,
                 due_date: parse_due(due)?,
                 external_ref,
@@ -1208,6 +1212,25 @@ fn plan(root: Option<PathBuf>, command: PlanCommand) -> anyhow::Result<()> {
         PlanCommand::Show { project, plan } => {
             output::plan(&folio.get_plan(&project, &plan)?);
         }
+        PlanCommand::Update {
+            project,
+            plan,
+            title,
+            goal,
+            status,
+            ticket,
+            tags,
+        } => {
+            let update = PlanUpdate {
+                title,
+                goal,
+                ticket: ticket.map(reference_or_none),
+                status: status.as_deref().map(PlanStatus::parse).transpose()?,
+                tags,
+            };
+            refuse_empty(&update)?;
+            output::plan(&folio.update_plan(&project, &plan, update)?);
+        }
     }
     Ok(())
 }
@@ -1259,14 +1282,49 @@ fn entries(root: Option<PathBuf>, kind: EntryKind, command: EntryCommand) -> any
             output::entry_list(&folio.list_entries(&project, &filter)?);
         }
         EntryCommand::Show { project, entry } => {
-            output::entry(&folio.get_entry(&project, &entry)?);
+            let found = match folio.get_entry_of_kind(&project, kind, &entry) {
+                Err(DomainError::NotFound(_)) => folio.get_entry(&project, &entry)?,
+                other => other?,
+            };
+            output::entry(&found);
         }
         EntryCommand::Append {
             project,
             entry,
             section,
         } => {
-            output::entry(&folio.append_entry(&project, &entry, &section)?);
+            let section = read_text(&section)?;
+            output::entry(&folio.append_entry(&project, kind, &entry, &section)?);
+        }
+        EntryCommand::Update {
+            project,
+            entry,
+            title,
+            body,
+            ticket,
+            tags,
+            branch,
+            pr,
+            external_ref,
+        } => {
+            if kind != EntryKind::Journal
+                && (branch.is_some() || pr.is_some() || external_ref.is_some())
+            {
+                bail!(Failure::rejected(
+                    "--branch, --pr and --external-ref belong to a journal entry"
+                ));
+            }
+            let update = EntryUpdate {
+                title,
+                body: read_optional(body)?,
+                ticket: ticket.map(reference_or_none),
+                tags,
+                branch,
+                pr,
+                external_ref,
+            };
+            refuse_empty(&update)?;
+            output::entry(&folio.update_entry(&project, kind, &entry, update)?);
         }
     }
     Ok(())
@@ -1398,12 +1456,23 @@ fn knowledge(root: Option<PathBuf>, command: KnowledgeCommand) -> anyhow::Result
     let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root);
     match command {
-        KnowledgeCommand::Create { title, body, tags } => {
+        KnowledgeCommand::Create {
+            title,
+            body,
+            tags,
+            fields,
+        } => {
             let input = NewKnowledge {
                 title,
                 body: read_text(&body)?,
                 tags,
                 meta: BTreeMap::new(),
+                symptom: fields.symptom.unwrap_or_default(),
+                errors: fields.errors.unwrap_or_default(),
+                cause: fields.cause.unwrap_or_default(),
+                fix: fields.fix.unwrap_or_default(),
+                verification: fields.verification.unwrap_or_default(),
+                source: fields.source.unwrap_or_default(),
             };
             output::knowledge(&folio.create_knowledge(input)?);
         }
@@ -1412,6 +1481,27 @@ fn knowledge(root: Option<PathBuf>, command: KnowledgeCommand) -> anyhow::Result
         }
         KnowledgeCommand::Show { note } => {
             output::knowledge(&folio.get_knowledge(&note)?);
+        }
+        KnowledgeCommand::Update {
+            note,
+            title,
+            body,
+            tags,
+            fields,
+        } => {
+            let update = KnowledgeUpdate {
+                title,
+                body: read_optional(body)?,
+                tags,
+                symptom: fields.symptom,
+                errors: fields.errors,
+                cause: fields.cause,
+                fix: fields.fix,
+                verification: fields.verification,
+                source: fields.source,
+            };
+            refuse_empty(&update)?;
+            output::knowledge(&folio.update_knowledge(&note, update)?);
         }
     }
     Ok(())
@@ -1482,6 +1572,30 @@ fn read_optional(value: Option<String>) -> anyhow::Result<Option<String>> {
         Some(value) => Ok(Some(read_text(&value)?)),
         None => Ok(None),
     }
+}
+
+fn refuse_empty<T: Default + PartialEq>(update: &T) -> anyhow::Result<()> {
+    if *update == T::default() {
+        bail!(Failure::rejected(
+            "nothing to update: pass at least one field"
+        ));
+    }
+    Ok(())
+}
+
+fn archived_flag(archive: bool, unarchive: bool) -> anyhow::Result<Option<bool>> {
+    match (archive, unarchive) {
+        (true, true) => bail!(Failure::rejected(
+            "--archive and --unarchive are mutually exclusive"
+        )),
+        (true, false) => Ok(Some(true)),
+        (false, true) => Ok(Some(false)),
+        (false, false) => Ok(None),
+    }
+}
+
+fn reference_or_none(value: String) -> Option<String> {
+    (!value.trim().is_empty()).then_some(value)
 }
 
 fn parse_due(

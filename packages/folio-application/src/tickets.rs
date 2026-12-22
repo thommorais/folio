@@ -314,6 +314,7 @@ impl Folio {
                     now,
                 )?;
                 self.entries.put(&entry)?;
+                ticket.set_resolution_entry(entry.id, now);
             }
         }
         self.tickets.put(&ticket)?;

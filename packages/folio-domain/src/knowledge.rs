@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
 
-use crate::project::{normalize_tags, normalize_text};
+use crate::project::{normalize_optional, normalize_tags, normalize_text};
 use crate::{DomainError, DomainResult, Id, Slug};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -84,6 +84,49 @@ impl Knowledge {
 
     pub fn set_tags(&mut self, tags: Vec<String>, now: DateTime<Utc>) -> DomainResult<()> {
         self.tags = normalize_tags(tags)?;
+        self.updated_at = now;
+        Ok(())
+    }
+
+    pub fn set_symptom(&mut self, value: String, now: DateTime<Utc>) -> DomainResult<()> {
+        self.symptom = normalize_optional(value, "symptom", 1_000_000)?;
+        self.updated_at = now;
+        Ok(())
+    }
+
+    pub fn set_errors(&mut self, values: Vec<String>, now: DateTime<Utc>) -> DomainResult<()> {
+        let mut errors = Vec::new();
+        for value in values {
+            let value = normalize_optional(value, "errors", 1_000_000)?;
+            if !value.is_empty() {
+                errors.push(value);
+            }
+        }
+        self.errors = errors;
+        self.updated_at = now;
+        Ok(())
+    }
+
+    pub fn set_cause(&mut self, value: String, now: DateTime<Utc>) -> DomainResult<()> {
+        self.cause = normalize_optional(value, "cause", 1_000_000)?;
+        self.updated_at = now;
+        Ok(())
+    }
+
+    pub fn set_fix(&mut self, value: String, now: DateTime<Utc>) -> DomainResult<()> {
+        self.fix = normalize_optional(value, "fix", 1_000_000)?;
+        self.updated_at = now;
+        Ok(())
+    }
+
+    pub fn set_verification(&mut self, value: String, now: DateTime<Utc>) -> DomainResult<()> {
+        self.verification = normalize_optional(value, "verification", 1_000_000)?;
+        self.updated_at = now;
+        Ok(())
+    }
+
+    pub fn set_source(&mut self, value: String, now: DateTime<Utc>) -> DomainResult<()> {
+        self.source = normalize_optional(value, "source", 1_000_000)?;
         self.updated_at = now;
         Ok(())
     }

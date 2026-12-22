@@ -54,6 +54,33 @@ pub struct NewPlan {
     pub tags: Vec<String>,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PlanUpdate {
+    pub title: Option<String>,
+    pub goal: Option<String>,
+    pub ticket: Option<Option<String>>,
+    pub status: Option<PlanStatus>,
+    pub tags: Option<Vec<String>>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ProjectUpdate {
+    pub name: Option<String>,
+    pub description: Option<String>,
+    pub archived: Option<bool>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct EntryUpdate {
+    pub title: Option<String>,
+    pub body: Option<String>,
+    pub ticket: Option<Option<String>>,
+    pub tags: Option<Vec<String>>,
+    pub branch: Option<String>,
+    pub pr: Option<String>,
+    pub external_ref: Option<String>,
+}
+
 #[derive(Clone, Debug)]
 pub struct NewEntry {
     pub project: String,
@@ -68,12 +95,31 @@ pub struct NewEntry {
     pub meta: BTreeMap<String, String>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct NewKnowledge {
     pub title: String,
     pub body: String,
     pub tags: Vec<String>,
     pub meta: BTreeMap<String, String>,
+    pub symptom: String,
+    pub errors: Vec<String>,
+    pub cause: String,
+    pub fix: String,
+    pub verification: String,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct KnowledgeUpdate {
+    pub title: Option<String>,
+    pub body: Option<String>,
+    pub tags: Option<Vec<String>>,
+    pub symptom: Option<String>,
+    pub errors: Option<Vec<String>>,
+    pub cause: Option<String>,
+    pub fix: Option<String>,
+    pub verification: Option<String>,
+    pub source: Option<String>,
 }
 
 #[derive(Clone, Debug, Default)]

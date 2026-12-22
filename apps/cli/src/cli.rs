@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use clap::{Parser, Subcommand};
+use clap::{Args, Parser, Subcommand};
 
 #[derive(Parser)]
 #[command(name = "folio", version, about = "Local Markdown workspace")]
@@ -178,6 +178,18 @@ pub enum ProjectCommand {
         project: String,
         name: String,
     },
+    #[command(about = "Update a project, leaving unset fields alone")]
+    Update {
+        project: String,
+        #[arg(long)]
+        name: Option<String>,
+        #[arg(long, help = "empty clears it")]
+        description: Option<String>,
+        #[arg(long)]
+        archive: bool,
+        #[arg(long)]
+        unarchive: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -335,6 +347,21 @@ pub enum PlanCommand {
         project: String,
         plan: String,
     },
+    #[command(about = "Update a plan, leaving unset fields alone")]
+    Update {
+        project: String,
+        plan: String,
+        #[arg(long)]
+        title: Option<String>,
+        #[arg(long, help = "empty clears it")]
+        goal: Option<String>,
+        #[arg(long, help = "draft, active, done or abandoned")]
+        status: Option<String>,
+        #[arg(long, help = "move under this ticket; empty detaches it")]
+        ticket: Option<String>,
+        #[arg(long, value_delimiter = ',', help = "replaces the tags")]
+        tags: Option<Vec<String>>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -368,6 +395,25 @@ pub enum EntryCommand {
         project: String,
         entry: String,
         section: String,
+    },
+    #[command(about = "Update an entry, leaving unset fields alone")]
+    Update {
+        project: String,
+        entry: String,
+        #[arg(long)]
+        title: Option<String>,
+        #[arg(long, help = "replaces the body, or - for stdin")]
+        body: Option<String>,
+        #[arg(long, help = "move under this ticket; empty detaches it")]
+        ticket: Option<String>,
+        #[arg(long, value_delimiter = ',', help = "replaces the tags")]
+        tags: Option<Vec<String>>,
+        #[arg(long, help = "journal only; empty clears it")]
+        branch: Option<String>,
+        #[arg(long, help = "journal only; empty clears it")]
+        pr: Option<String>,
+        #[arg(long, help = "journal only; empty clears it")]
+        external_ref: Option<String>,
     },
 }
 
@@ -417,6 +463,22 @@ pub enum HandoffCommand {
     },
 }
 
+#[derive(Args)]
+pub struct KnowledgeFields {
+    #[arg(long, help = "what was observed")]
+    pub symptom: Option<String>,
+    #[arg(long = "error", help = "error text, verbatim; repeat for each message")]
+    pub errors: Option<Vec<String>>,
+    #[arg(long, help = "why it happens")]
+    pub cause: Option<String>,
+    #[arg(long, help = "what resolves it")]
+    pub fix: Option<String>,
+    #[arg(long = "verify", help = "what proves the fix worked")]
+    pub verification: Option<String>,
+    #[arg(long, help = "where it was found: a URL or reference")]
+    pub source: Option<String>,
+}
+
 #[derive(Subcommand)]
 pub enum KnowledgeCommand {
     Create {
@@ -425,10 +487,24 @@ pub enum KnowledgeCommand {
         body: String,
         #[arg(long, value_delimiter = ',')]
         tags: Vec<String>,
+        #[command(flatten)]
+        fields: KnowledgeFields,
     },
     List,
     Show {
         note: String,
+    },
+    #[command(about = "Update a note, leaving unset fields alone")]
+    Update {
+        note: String,
+        #[arg(long)]
+        title: Option<String>,
+        #[arg(long, help = "replaces the body, or - for stdin")]
+        body: Option<String>,
+        #[arg(long, value_delimiter = ',', help = "replaces the tags")]
+        tags: Option<Vec<String>>,
+        #[command(flatten)]
+        fields: KnowledgeFields,
     },
 }
 

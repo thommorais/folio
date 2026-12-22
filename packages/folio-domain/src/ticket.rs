@@ -356,6 +356,11 @@ impl Ticket {
         self.close(answer, Status::Done, now)
     }
 
+    pub fn set_resolution_entry(&mut self, entry: Id, now: DateTime<Utc>) {
+        self.resolution_entry = Some(entry);
+        self.updated_at = now;
+    }
+
     pub fn cancel(&mut self, answer: impl Into<String>, now: DateTime<Utc>) -> DomainResult<()> {
         self.close(answer, Status::Cancelled, now)
     }

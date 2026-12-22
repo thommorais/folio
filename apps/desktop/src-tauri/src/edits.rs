@@ -1,5 +1,7 @@
 use folio_application::Folio;
-use folio_application::input::{NewEntry, NewKnowledge, NewPlan, NewTicket, TicketUpdate};
+use folio_application::input::{
+    KnowledgeUpdate, NewEntry, NewKnowledge, NewPlan, NewTicket, PlanUpdate, TicketUpdate,
+};
 use folio_domain::{
     Decision, DecisionContent, DecisionOption, DomainError, DomainResult, Entry, EntryKind,
     Knowledge, Plan, PlanStatus, Priority, Project, Size, Status, Ticket,
@@ -123,12 +125,11 @@ pub fn update_plan(
     folio.update_plan(
         project,
         reference,
-        NewPlan {
-            title: draft.title,
-            goal: draft.goal,
-            ticket: None,
-            status,
-            tags: Vec::new(),
+        PlanUpdate {
+            title: Some(draft.title),
+            goal: Some(draft.goal),
+            status: Some(status),
+            ..PlanUpdate::default()
         },
     )
 }
@@ -138,7 +139,7 @@ pub fn create_knowledge(folio: &Folio, draft: KnowledgeDraft) -> DomainResult<Kn
         title: draft.title,
         body: draft.body,
         tags: draft.tags,
-        meta: std::collections::BTreeMap::new(),
+        ..NewKnowledge::default()
     })
 }
 
@@ -149,11 +150,11 @@ pub fn update_knowledge(
 ) -> DomainResult<Knowledge> {
     folio.update_knowledge(
         reference,
-        NewKnowledge {
-            title: draft.title,
-            body: draft.body,
-            tags: draft.tags,
-            meta: std::collections::BTreeMap::new(),
+        KnowledgeUpdate {
+            title: Some(draft.title),
+            body: Some(draft.body),
+            tags: Some(draft.tags),
+            ..KnowledgeUpdate::default()
         },
     )
 }
@@ -199,7 +200,7 @@ mod tests {
     use super::{
         KnowledgeDraft, PlanDraft, TicketDraft, TicketEdit, archive_project, create_knowledge,
         create_plan, create_project, create_ticket, describe_project, edit_ticket, rename_project,
-        set_decision_status, set_status,
+        set_decision_status, set_status, update_plan,
     };
     use crate::state;
 
@@ -369,6 +370,40 @@ mod tests {
 
         assert_eq!(plan.title, "Ship the app");
         assert_eq!(plan.status, folio_domain::PlanStatus::Active);
+    }
+
+    #[test]
+    fn editing_a_plan_keeps_its_tags() {
+        let workspace = workspace();
+        workspace
+            .folio
+            .create_plan(
+                "acme",
+                folio_application::NewPlan {
+                    title: "Ship the app".to_string(),
+                    goal: String::new(),
+                    ticket: None,
+                    status: folio_domain::PlanStatus::Draft,
+                    tags: vec!["desktop".to_string()],
+                },
+            )
+            .unwrap();
+
+        let plan = update_plan(
+            &workspace.folio,
+            "acme",
+            "ship-the-app",
+            PlanDraft {
+                title: "Ship it".to_string(),
+                goal: "Everything reads".to_string(),
+                status: "active".to_string(),
+                ticket: None,
+            },
+        )
+        .unwrap();
+
+        assert_eq!(plan.title, "Ship it");
+        assert_eq!(plan.tags, ["desktop"]);
     }
 
     #[test]

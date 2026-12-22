@@ -82,6 +82,21 @@ reopened. Reopening a done ticket clears its answer.
 `--expect-updated-at` rejects the write if the ticket changed since that
 timestamp. Read the current value from `folio ticket show --json` first.
 
+## Update other records
+
+```
+folio plan update PROJECT PLAN --status done
+folio doc update PROJECT DOC --body -
+folio journal update PROJECT ENTRY --ticket TICKET --branch BRANCH --pr URL
+folio journal append PROJECT ENTRY -
+folio knowledge create "Title" --symptom "What happened" --error "Exact text" --fix "What to do"
+folio knowledge update NOTE --cause "Why" --verify "Proof" --source URL
+folio project update PROJECT --description "What it is" --archive
+```
+
+Fields you do not pass keep their value. `--ticket ""` detaches a plan or an entry.
+`--tags` and `--error` replace the whole list. An update with no fields exits 4.
+
 ## Record feedback
 
 ```

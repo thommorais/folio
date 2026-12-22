@@ -1350,3 +1350,90 @@ fn creates_with_a_status_and_cancels_with_a_reason() {
     assert_eq!(cancelled["status"], "cancelled");
     assert_eq!(cancelled["resolution"], "Out of scope");
 }
+
+#[test]
+fn updates_records_and_keeps_the_other_fields() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+    let json = |args: &[&str]| -> serde_json::Value {
+        serde_json::from_str(&run(root, &[args, &["--json"]].concat())).unwrap()
+    };
+    let project = ["--project", "acme-web"];
+
+    run(
+        root,
+        &[
+            &["plan", "create", "Harden", "--goal", "Retry"][..],
+            &["--ticket", "callback"],
+            &project,
+        ]
+        .concat(),
+    );
+    let plan = json(&["plan", "update", "acme-web", "harden", "--status", "active"]);
+    assert_eq!(plan["status"], "active");
+    assert_eq!(plan["goal"], "Retry");
+    let plan = json(&["plan", "update", "acme-web", "harden", "--ticket", ""]);
+    assert!(plan["ticket_id"].is_null());
+
+    for kind in ["doc", "journal"] {
+        run(
+            root,
+            &[&[kind, "create", "Release", "--body", kind][..], &project].concat(),
+        );
+    }
+    let entry = json(&[
+        "journal", "update", "acme-web", "release", "--branch", "main", "--pr", "42",
+    ]);
+    assert_eq!(entry["kind"], "journal");
+    assert_eq!(entry["body"], "journal");
+    assert_eq!(entry["branch"], "main");
+    assert_eq!(entry["pr"], "42");
+    let entry = json(&["journal", "show", "acme-web", "release"]);
+    assert_eq!(entry["kind"], "journal");
+    let entry = json(&["doc", "update", "acme-web", "release", "--body", "New"]);
+    assert_eq!(entry["kind"], "doc");
+    assert_eq!(entry["body"], "New");
+    let refused = ["doc", "update", "acme-web", "release", "--branch", "main"];
+    assert_eq!(attempt(root, &refused).0, 4);
+
+    let note = json(&[
+        "knowledge",
+        "create",
+        "Locked",
+        "--symptom",
+        "It stops",
+        "--error",
+        "is locked, wait",
+        "--error",
+        "busy",
+    ]);
+    assert_eq!(
+        note["errors"],
+        serde_json::json!(["is locked, wait", "busy"])
+    );
+    let note = json(&["knowledge", "update", "locked", "--fix", "Wait"]);
+    assert_eq!(note["symptom"], "It stops");
+    assert_eq!(note["fix"], "Wait");
+    assert!(run(root, &["knowledge", "show", "locked"]).contains("It stops"));
+
+    let updated = json(&[
+        "project",
+        "update",
+        "acme-web",
+        "--description",
+        "Web",
+        "--archive",
+    ]);
+    assert_eq!(updated["description"], "Web");
+    assert_eq!(updated["archived"], true);
+
+    for empty in [
+        &["plan", "update", "acme-web", "harden"][..],
+        &["doc", "update", "acme-web", "release"],
+        &["knowledge", "update", "locked"],
+        &["project", "update", "acme-web"],
+    ] {
+        assert_eq!(attempt(root, empty).0, 4, "{empty:?}");
+    }
+}

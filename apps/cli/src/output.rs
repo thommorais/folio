@@ -40,6 +40,9 @@ pub fn project(project: &Project) {
     if !project.description.is_empty() {
         println!("  {}", project.description);
     }
+    if project.archived {
+        println!("  archived");
+    }
     println!("  id: {}", project.id);
 }
 
@@ -175,6 +178,15 @@ pub fn entry(entry: &Entry) {
         entry.created_at.format("%Y-%m-%d %H:%M"),
         entry.id
     );
+    for (label, value) in [
+        ("branch", &entry.branch),
+        ("pr", &entry.pr),
+        ("external ref", &entry.external_ref),
+    ] {
+        if !value.is_empty() {
+            println!("  {label}: {value}");
+        }
+    }
     if !entry.body.is_empty() {
         println!();
         println!("{}", entry.body);
@@ -219,6 +231,22 @@ pub fn knowledge(note: &Knowledge) {
     }
     println!("{}  {}", note.slug, note.title);
     println!("  id: {}", note.id);
+    if !note.symptom.is_empty() {
+        println!("  symptom: {}", note.symptom);
+    }
+    for error in &note.errors {
+        println!("  error: {error}");
+    }
+    for (label, value) in [
+        ("cause", &note.cause),
+        ("fix", &note.fix),
+        ("verify", &note.verification),
+        ("source", &note.source),
+    ] {
+        if !value.is_empty() {
+            println!("  {label}: {value}");
+        }
+    }
     if !note.body.is_empty() {
         println!();
         println!("{}", note.body);

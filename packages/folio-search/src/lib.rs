@@ -602,8 +602,7 @@ mod tests {
             .create_knowledge(NewKnowledge {
                 title: "Lock contention".to_string(),
                 body: "One writer at a time.".to_string(),
-                tags: Vec::new(),
-                meta: Default::default(),
+                ..Default::default()
             })
             .unwrap();
 

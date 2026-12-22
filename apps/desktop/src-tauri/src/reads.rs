@@ -425,7 +425,7 @@ mod tests {
                 title: "Lock contention".to_string(),
                 body: "Body".to_string(),
                 tags: vec!["bug".to_string()],
-                meta: Default::default(),
+                ..Default::default()
             })
             .unwrap();
 

@@ -8,9 +8,10 @@ use folio_application::ports::{
     WorkspaceInfo, WorkspaceStore,
 };
 use folio_application::{
-    DecisionFilter, FeedbackFilter, Folio, InterviewFilter, NewAnswer, NewDecision, NewEntry,
-    NewFeedback, NewFeedbackCorrection, NewFeedbackMessage, NewInterview, NewPlan, NewQuestion,
-    NewTicket, SearchQuery, TicketUpdate,
+    DecisionFilter, EntryUpdate, FeedbackFilter, Folio, InterviewFilter, KnowledgeUpdate,
+    NewAnswer, NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection, NewFeedbackMessage,
+    NewInterview, NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate, ProjectUpdate,
+    SearchQuery, TicketUpdate,
 };
 use folio_domain::{
     Claim, Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError, DomainResult,
@@ -620,6 +621,7 @@ fn resolves_with_detail() {
         )
         .unwrap();
     assert_eq!(resolutions.len(), 1);
+    assert_eq!(resolved.resolution_entry, Some(resolutions[0].id.clone()));
 }
 
 #[test]
@@ -1512,4 +1514,199 @@ fn cancels_a_ticket_with_its_reason() {
         folio.resolve_ticket("acme-web", "work", "Done after all", None),
         Err(DomainError::Conflict(_))
     ));
+}
+
+fn addressed(kind: EntryKind, title: &str, body: &str) -> NewEntry {
+    NewEntry {
+        project: "acme-web".to_string(),
+        kind,
+        ticket: None,
+        plan: None,
+        title: Some(title.to_string()),
+        slug: None,
+        body: body.to_string(),
+        tags: vec!["bug".to_string()],
+        outcome: None,
+        meta: BTreeMap::new(),
+    }
+}
+
+#[test]
+fn updates_only_the_given_plan_fields() {
+    let folio = folio();
+    let project = project(&folio);
+    let work = ticket(&folio, &project, "Work");
+    folio
+        .create_plan(
+            "acme-web",
+            NewPlan {
+                title: "Harden OAuth".to_string(),
+                goal: "Survive retries".to_string(),
+                ticket: Some("work".to_string()),
+                status: PlanStatus::Draft,
+                tags: vec!["auth".to_string()],
+            },
+        )
+        .unwrap();
+
+    let updated = folio
+        .update_plan(
+            "acme-web",
+            "harden-oauth",
+            PlanUpdate {
+                status: Some(PlanStatus::Active),
+                ..PlanUpdate::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(updated.status, PlanStatus::Active);
+    assert_eq!(updated.title, "Harden OAuth");
+    assert_eq!(updated.goal, "Survive retries");
+    assert_eq!(updated.tags, ["auth"]);
+    assert_eq!(updated.ticket_id, Some(work.id));
+
+    let detached = folio
+        .update_plan(
+            "acme-web",
+            "harden-oauth",
+            PlanUpdate {
+                ticket: Some(None),
+                ..PlanUpdate::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(detached.ticket_id, None);
+}
+
+#[test]
+fn updates_only_the_given_entry_fields() {
+    let folio = folio();
+    let project = project(&folio);
+    let work = ticket(&folio, &project, "Work");
+    folio
+        .write_entry(addressed(EntryKind::Journal, "Shipped", "Body"))
+        .unwrap();
+
+    let updated = folio
+        .update_entry(
+            "acme-web",
+            EntryKind::Journal,
+            "shipped",
+            EntryUpdate {
+                ticket: Some(Some("work".to_string())),
+                branch: Some("feat/nav".to_string()),
+                pr: Some("42".to_string()),
+                external_ref: Some("JIRA-1".to_string()),
+                ..EntryUpdate::default()
+            },
+        )
+        .unwrap();
+
+    assert_eq!(updated.title, "Shipped");
+    assert_eq!(updated.body, "Body");
+    assert_eq!(updated.tags, ["bug"]);
+    assert_eq!(updated.ticket_id, Some(work.id));
+    assert_eq!(updated.branch, "feat/nav");
+    assert_eq!(updated.pr, "42");
+    assert_eq!(updated.external_ref, "JIRA-1");
+}
+
+#[test]
+fn writes_to_the_named_kind_when_a_doc_and_a_journal_share_a_slug() {
+    let folio = folio();
+    project(&folio);
+    folio
+        .write_entry(addressed(EntryKind::Doc, "Release", "Doc body"))
+        .unwrap();
+    folio
+        .write_entry(addressed(EntryKind::Journal, "Release", "Journal body"))
+        .unwrap();
+
+    let updated = folio
+        .update_entry(
+            "acme-web",
+            EntryKind::Journal,
+            "release",
+            EntryUpdate {
+                body: Some("New body".to_string()),
+                ..EntryUpdate::default()
+            },
+        )
+        .unwrap();
+    let appended = folio
+        .append_entry("acme-web", EntryKind::Journal, "release", "More")
+        .unwrap();
+
+    assert_eq!(updated.kind, EntryKind::Journal);
+    assert_eq!(appended.kind, EntryKind::Journal);
+    assert_eq!(appended.body, "New body\n\nMore");
+    let doc = folio.get_entry("acme-web", "release").unwrap();
+    assert_eq!(doc.kind, EntryKind::Doc);
+    assert_eq!(doc.body, "Doc body");
+    assert!(matches!(
+        folio.update_entry(
+            "acme-web",
+            EntryKind::Journal,
+            doc.id.as_str(),
+            EntryUpdate::default()
+        ),
+        Err(DomainError::NotFound(_))
+    ));
+}
+
+#[test]
+fn updates_only_the_given_knowledge_fields() {
+    let folio = folio();
+    let created = folio
+        .create_knowledge(NewKnowledge {
+            title: "Lock contention".to_string(),
+            body: "One writer.".to_string(),
+            symptom: "The CLI stops".to_string(),
+            errors: vec!["workspace is locked".to_string()],
+            ..NewKnowledge::default()
+        })
+        .unwrap();
+    assert_eq!(created.symptom, "The CLI stops");
+
+    let updated = folio
+        .update_knowledge(
+            "lock-contention",
+            KnowledgeUpdate {
+                cause: Some("Two writers".to_string()),
+                fix: Some("Wait".to_string()),
+                verification: Some("The next command runs".to_string()),
+                source: Some("folio".to_string()),
+                ..KnowledgeUpdate::default()
+            },
+        )
+        .unwrap();
+
+    assert_eq!(updated.title, "Lock contention");
+    assert_eq!(updated.body, "One writer.");
+    assert_eq!(updated.symptom, "The CLI stops");
+    assert_eq!(updated.errors, ["workspace is locked"]);
+    assert_eq!(updated.cause, "Two writers");
+    assert_eq!(updated.fix, "Wait");
+    assert_eq!(updated.verification, "The next command runs");
+    assert_eq!(updated.source, "folio");
+}
+
+#[test]
+fn updates_only_the_given_project_fields() {
+    let folio = folio();
+    project(&folio);
+
+    let updated = folio
+        .update_project(
+            "acme-web",
+            ProjectUpdate {
+                archived: Some(true),
+                ..ProjectUpdate::default()
+            },
+        )
+        .unwrap();
+
+    assert!(updated.archived);
+    assert_eq!(updated.name, "Acme Web");
+    assert_eq!(updated.description, "Client");
 }

@@ -1,6 +1,6 @@
 use folio_domain::{DomainResult, Entry, EntryFilter, EntryKind, Slug};
 
-use crate::{Folio, NewEntry};
+use crate::{EntryUpdate, Folio, NewEntry};
 
 impl Folio {
     pub fn write_entry(&self, input: NewEntry) -> DomainResult<Entry> {
@@ -67,14 +67,65 @@ impl Folio {
         self.entry_by_ref(&project, reference)
     }
 
+    pub fn get_entry_of_kind(
+        &self,
+        project_ref: &str,
+        kind: EntryKind,
+        reference: &str,
+    ) -> DomainResult<Entry> {
+        let project = self.project(project_ref)?;
+        self.entry_of_kind(&project, kind, reference)
+    }
+
+    pub fn update_entry(
+        &self,
+        project_ref: &str,
+        kind: EntryKind,
+        reference: &str,
+        update: EntryUpdate,
+    ) -> DomainResult<Entry> {
+        let project = self.project(project_ref)?;
+        let mut entry = self.entry_of_kind(&project, kind, reference)?;
+        let now = self.clock.now();
+        if let Some(title) = update.title {
+            entry.set_title(title, now)?;
+        }
+        if let Some(body) = update.body {
+            entry.set_body(body, now)?;
+        }
+        if let Some(ticket) = update.ticket {
+            let id = match ticket {
+                Some(reference) => Some(self.ticket(&project, &reference)?.id),
+                None => None,
+            };
+            entry.set_ticket(id, now);
+        }
+        if let Some(tags) = update.tags {
+            entry.set_tags(tags, now)?;
+        }
+        if let Some(branch) = update.branch {
+            entry.set_branch(branch, now)?;
+        }
+        if let Some(pr) = update.pr {
+            entry.set_pr(pr, now)?;
+        }
+        if let Some(external_ref) = update.external_ref {
+            entry.set_external_ref(external_ref, now)?;
+        }
+        entry.validate()?;
+        self.entries.put(&entry)?;
+        Ok(entry)
+    }
+
     pub fn append_entry(
         &self,
         project_ref: &str,
+        kind: EntryKind,
         reference: &str,
         section: &str,
     ) -> DomainResult<Entry> {
         let project = self.project(project_ref)?;
-        let mut entry = self.entry_by_ref(&project, reference)?;
+        let mut entry = self.entry_of_kind(&project, kind, reference)?;
         entry.append(section, self.clock.now())?;
         self.entries.put(&entry)?;
         Ok(entry)

@@ -26,9 +26,10 @@ use crate::ports::{
 };
 
 pub use crate::input::{
-    DecisionFilter, FeedbackFilter, InterviewFilter, NewAnswer, NewDecision, NewEntry, NewFeedback,
-    NewFeedbackCorrection, NewFeedbackMessage, NewInterview, NewKnowledge, NewPlan, NewQuestion,
-    NewTicket, SearchQuery, TicketUpdate,
+    DecisionFilter, EntryUpdate, FeedbackFilter, InterviewFilter, KnowledgeUpdate, NewAnswer,
+    NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection, NewFeedbackMessage, NewInterview,
+    NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate, ProjectUpdate, SearchQuery,
+    TicketUpdate,
 };
 pub use crate::ports::WorkspaceInfo;
 pub use crate::resume::Resume;
