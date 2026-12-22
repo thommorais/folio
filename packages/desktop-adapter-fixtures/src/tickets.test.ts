@@ -85,4 +85,21 @@ describe('createFixtureTickets', () => {
 			error: TicketsError.Invalid,
 		})
 	})
+
+	it('sets and clears the assignee and the due date', async () => {
+		const tickets = createFixtureTickets()
+		const created = await tickets.create('folio', {
+			title: 'Due soon',
+			body: '',
+			priority: 'low',
+			assignee: 'sam',
+			dueDate: '2026-12-24',
+		})
+		expect(created).toMatchObject({ data: { assignee: 'sam', dueDate: new Date('2026-12-24T00:00:00Z') } })
+
+		const cleared = await tickets.edit('folio', 'due-soon', { assignee: '', dueDate: '' })
+
+		expect(cleared.success && cleared.data.assignee).toBe('')
+		expect(cleared.success && cleared.data.dueDate).toBeUndefined()
+	})
 })

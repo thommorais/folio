@@ -218,7 +218,8 @@ const createFixtureTickets = (seed: readonly Ticket[] = DEMO_TICKETS): TicketsPo
 				tags: draft.tags ?? [],
 				note: draft.note ?? '',
 				resolution: '',
-				assignee: '',
+				assignee: draft.assignee ?? '',
+				...(draft.dueDate ? { dueDate: new Date(draft.dueDate) } : {}),
 				archived: false,
 				createdAt: now,
 				updatedAt: now,
@@ -231,9 +232,13 @@ const createFixtureTickets = (seed: readonly Ticket[] = DEMO_TICKETS): TicketsPo
 			if (!found) return err(TicketsError.NotFound)
 			const title = edit.title?.trim()
 			if (title !== undefined && (title === '' || title.length > TITLE_MAX)) return err(TicketsError.Invalid)
+			const { dueDate, ...rest } = found
+			const due = edit.dueDate === undefined ? dueDate : edit.dueDate === '' ? undefined : new Date(edit.dueDate)
 			return ok(
 				save({
-					...found,
+					...rest,
+					...(due === undefined ? {} : { dueDate: due }),
+					...(edit.assignee !== undefined ? { assignee: edit.assignee.trim() } : {}),
 					...(title !== undefined ? { title } : {}),
 					...(edit.priority ? { priority: edit.priority } : {}),
 					...(edit.note !== undefined ? { note: edit.note } : {}),

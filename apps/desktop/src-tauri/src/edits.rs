@@ -1,3 +1,4 @@
+use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
 use folio_application::Folio;
 use folio_application::input::{
     KnowledgeUpdate, NewEntry, NewKnowledge, NewPlan, NewTicket, PlanUpdate, TicketUpdate,
@@ -9,11 +10,28 @@ use folio_domain::{
 use serde::Deserialize;
 
 #[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TicketEdit {
     pub title: Option<String>,
     pub priority: Option<String>,
     pub note: Option<String>,
     pub archived: Option<bool>,
+    pub assignee: Option<String>,
+    pub due_date: Option<String>,
+}
+
+fn parse_day(value: &str) -> DomainResult<Option<DateTime<Utc>>> {
+    let value = value.trim();
+    if value.is_empty() {
+        return Ok(None);
+    }
+    let day = value
+        .parse::<NaiveDate>()
+        .map_err(|_| DomainError::Invalid {
+            field: "due date",
+            reason: "must be YYYY-MM-DD".to_string(),
+        })?;
+    Ok(Some(day.and_time(NaiveTime::MIN).and_utc()))
 }
 
 pub fn edit_ticket(
@@ -31,6 +49,8 @@ pub fn edit_ticket(
             priority,
             note: edit.note,
             archived: edit.archived,
+            assignee: edit.assignee,
+            due_date: edit.due_date.as_deref().map(parse_day).transpose()?,
             ..TicketUpdate::default()
         },
     )
@@ -46,6 +66,7 @@ pub fn set_status(
 }
 
 #[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TicketDraft {
     pub title: String,
     pub body: String,
@@ -59,6 +80,10 @@ pub struct TicketDraft {
     pub note: String,
     #[serde(default)]
     pub plan: Option<String>,
+    #[serde(default)]
+    pub assignee: String,
+    #[serde(default)]
+    pub due_date: String,
 }
 
 pub fn create_ticket(folio: &Folio, project: &str, draft: TicketDraft) -> DomainResult<Ticket> {
@@ -73,6 +98,8 @@ pub fn create_ticket(folio: &Folio, project: &str, draft: TicketDraft) -> Domain
             plan: draft.plan,
             tags: draft.tags,
             note: draft.note,
+            assignee: draft.assignee,
+            due_date: parse_day(&draft.due_date)?,
             ..Default::default()
         },
     )
@@ -512,6 +539,65 @@ mod tests {
         );
 
         assert!(matches!(result, Err(DomainError::Invalid { .. })));
+    }
+
+    #[test]
+    fn sets_and_clears_the_assignee_and_the_due_date() {
+        let workspace = workspace();
+        let edit =
+            |edit: TicketEdit| edit_ticket(&workspace.folio, "acme", "wire-the-callback", edit);
+        let parsed: TicketEdit =
+            serde_json::from_str(r#"{"assignee":"sam","dueDate":"2026-12-24"}"#).unwrap();
+
+        let ticket = edit(parsed).unwrap();
+        assert_eq!(ticket.assignee, "sam");
+        assert_eq!(
+            ticket.due_date.unwrap().to_rfc3339(),
+            "2026-12-24T00:00:00+00:00"
+        );
+
+        let untouched = edit(TicketEdit {
+            note: Some("Waiting".to_string()),
+            ..TicketEdit::default()
+        })
+        .unwrap();
+        assert_eq!(untouched.assignee, "sam");
+        assert!(untouched.due_date.is_some());
+
+        let cleared = edit(TicketEdit {
+            assignee: Some(String::new()),
+            due_date: Some(String::new()),
+            ..TicketEdit::default()
+        })
+        .unwrap();
+        assert_eq!(cleared.assignee, "");
+        assert_eq!(cleared.due_date, None);
+
+        let refused = edit(TicketEdit {
+            due_date: Some("tomorrow".to_string()),
+            ..TicketEdit::default()
+        });
+        assert!(matches!(
+            refused,
+            Err(DomainError::Invalid {
+                field: "due date",
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn creates_a_ticket_with_an_assignee_and_a_due_date() {
+        let workspace = workspace();
+        let draft: TicketDraft = serde_json::from_str(
+            r#"{"title":"Plan","body":"","priority":"low","assignee":"sam","dueDate":"2026-12-24"}"#,
+        )
+        .unwrap();
+
+        let ticket = create_ticket(&workspace.folio, "acme", draft).unwrap();
+
+        assert_eq!(ticket.assignee, "sam");
+        assert!(ticket.due_date.is_some());
     }
 }
 

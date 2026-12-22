@@ -22,6 +22,7 @@ import { Segmented } from '_/components/ui/segmented'
 import { TagChip } from '_/components/ui/tag-chip'
 import { ActivityFeed } from './activity-feed'
 import { useFocusParam } from './focus-param'
+import { AssigneeField, DueField } from './planning-fields'
 import { MoreActions, PriorityMenu, StatusMenu, TitleEditor } from './ticket-controls'
 import type { TicketChange, TicketDetail } from './ticket-detail.machine'
 
@@ -50,9 +51,6 @@ type TicketDetailPaneProps = {
 	readonly ticketSlug: string
 	readonly onChange: (change: TicketChange) => void
 }
-
-const dueOf = (date: Date) =>
-	new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
 
 const AncestryStrip = (
 	props: Pick<
@@ -174,13 +172,6 @@ const Properties = (props: {
 		window.addEventListener('keydown', onKey)
 		return () => window.removeEventListener('keydown', onKey)
 	})
-	const unset = () =>
-		[
-			`${content.size.value} ${props.ticket.size ?? '—'}`,
-			props.ticket.assignee || content.unassigned.value,
-			props.ticket.dueDate ? `${content.due.value} ${dueOf(props.ticket.dueDate)}` : content.noDueDate.value,
-		].join('  ·  ')
-
 	return (
 		<>
 			<div class='flex flex-wrap items-center gap-2'>
@@ -201,7 +192,19 @@ const Properties = (props: {
 			</div>
 			<div class='flex flex-wrap items-center gap-2'>
 				<For each={props.ticket.tags}>{tag => <TagChip>{tag}</TagChip>}</For>
-				<span class='text-muted font-mono text-[11px] whitespace-pre'>{unset()}</span>
+				<span class='text-muted font-mono text-[11px]'>
+					{content.size.value} {props.ticket.size ?? content.none.value}
+				</span>
+				<AssigneeField
+					assignee={props.ticket.assignee}
+					pending={props.saving}
+					onChange={assignee => props.onChange({ kind: 'edit', edit: { assignee } })}
+				/>
+				<DueField
+					dueDate={props.ticket.dueDate}
+					pending={props.saving}
+					onChange={dueDate => props.onChange({ kind: 'edit', edit: { dueDate } })}
+				/>
 			</div>
 			<Show
 				when={editingNote()}

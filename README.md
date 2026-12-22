@@ -83,8 +83,7 @@ and the `folio-review` reviews that wait for your decision.
 The desktop app creates and edits tickets, plans, docs and knowledge notes,
 creates journal entries, answers and finishes interviews, revises decisions and changes their
 status. Finishing an interview resolves its ticket and proposes decisions. These
-tasks need the CLI: propose or supersede a decision, delete a record, and set
-the assignee or due date of a ticket.
+tasks need the CLI: propose or supersede a decision, and delete a record.
 
 ## Development
 

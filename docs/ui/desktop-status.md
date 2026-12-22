@@ -55,6 +55,7 @@ and there is no web client.
   the IPC thread.
 - An interview without a ticket has nothing to resolve, so its Finish button
   only closes it and proposes no decisions.
-- `My work` shows only tickets with a matching assignee. The desktop app cannot
-  set an assignee yet. Use `folio ticket create --assignee` or
-  `folio ticket update --assignee`.
+- `My work` shows only tickets whose assignee matches your user name. "Assign to
+  me" on a ticket writes that name.
+- A due date is a calendar day. It is stored as midnight UTC and shown in UTC, so
+  every time zone shows the same day.

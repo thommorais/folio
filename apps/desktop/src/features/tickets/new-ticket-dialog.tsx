@@ -3,6 +3,7 @@ import type { TicketDraft, TicketsError } from '@thom/desktop-core/ports/tickets
 import { CornerDownRight, Plus, X } from 'lucide-static'
 import { createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
+import { useUserName } from '_/app/use-user-name'
 import { Icon } from '_/components/icon'
 
 type NewTicketDialogProps = {
@@ -20,12 +21,15 @@ const LABEL = 'text-muted text-xs'
 const NewTicketForm = (props: Omit<NewTicketDialogProps, 'open'>) => {
 	const content = useIntlayer('tickets')
 	const records = useIntlayer('records')
+	const user = useUserName()
 	const [title, setTitle] = createSignal('')
 	const [body, setBody] = createSignal('')
 	const [priority, setPriority] = createSignal<Priority>('medium')
 	const [size, setSize] = createSignal<Size>()
 	const [tags, setTags] = createSignal('')
 	const [note, setNote] = createSignal('')
+	const [assignee, setAssignee] = createSignal('')
+	const [dueDate, setDueDate] = createSignal('')
 	const [missingTitle, setMissingTitle] = createSignal(false)
 	const [error, setError] = createSignal<TicketsError>()
 	const [pending, setPending] = createSignal(false)
@@ -50,6 +54,8 @@ const NewTicketForm = (props: Omit<NewTicketDialogProps, 'open'>) => {
 				.map(tag => tag.trim())
 				.filter(tag => tag !== ''),
 			note: note().trim(),
+			assignee: assignee().trim(),
+			dueDate: dueDate(),
 		})
 		setPending(false)
 		if (failure) setError(failure)
@@ -146,6 +152,39 @@ const NewTicketForm = (props: Omit<NewTicketDialogProps, 'open'>) => {
 						<option value=''>{content.draft.unsized.value}</option>
 						<For each={SIZES}>{value => <option value={String(value)}>{String(value)}</option>}</For>
 					</select>
+				</div>
+				<div class='flex flex-col gap-1.5'>
+					<div class='flex items-center justify-between'>
+						<label class={LABEL} for='ticket-assignee'>
+							{content.assignee.value}
+						</label>
+						<Show when={user() !== '' && assignee() !== user()}>
+							<button type='button' class='text-muted hover:text-fg text-[11px]' onClick={() => setAssignee(user())}>
+								{content.assignToMe.value}
+							</button>
+						</Show>
+					</div>
+					<input
+						id='ticket-assignee'
+						value={assignee()}
+						maxlength={200}
+						autocomplete='off'
+						spellcheck={false}
+						class={`${FIELD} h-8`}
+						onInput={event => setAssignee(event.currentTarget.value)}
+					/>
+				</div>
+				<div class='flex flex-col gap-1.5'>
+					<label class={LABEL} for='ticket-due'>
+						{content.dueDate.value}
+					</label>
+					<input
+						id='ticket-due'
+						type='date'
+						value={dueDate()}
+						class={`${FIELD} h-8`}
+						onInput={event => setDueDate(event.currentTarget.value)}
+					/>
 				</div>
 				<div class='flex flex-col gap-1.5'>
 					<label class={LABEL} for='ticket-tags'>

@@ -1,3 +1,4 @@
+import { dayOf, formatDay } from '@thom/desktop-core/domain/day'
 import { TICKET_STATUSES, type TicketStatus } from '@thom/desktop-core/domain/ticket'
 import { err, ok, type Safe } from '@thom/safe-return'
 import { createMemo, createSignal, For, Show } from 'solid-js'
@@ -7,7 +8,7 @@ import { useActor } from '_/app/actor/use-actor'
 import { useDataRefresh } from '_/app/refresh'
 import { useContainer } from '_/app/container'
 import { ticketPath } from '_/app/route-paths'
-import { useShell } from '_/components/shell/shell-context'
+import { useUserName } from '_/app/use-user-name'
 import { StatusGlyph } from '_/components/records/status'
 import { TagChip } from '_/components/ui/tag-chip'
 import { LoadError } from '_/components/states/load-error'
@@ -38,9 +39,7 @@ const loadWork = async (container: ReturnType<typeof useContainer>): Promise<Saf
 const MyWorkPage = () => {
 	const content = useIntlayer('my-work')
 	const container = useContainer()
-	const shell = useShell()
-	const account = container.account?.current()
-	const user = createMemo(() => account?.name ?? shell.workspace().user ?? '')
+	const user = useUserName()
 	const [groupBy, setGroupBy] = createSignal<GroupBy>('status')
 	const [snapshot, send] = useActor(
 		workMachine.provide({
@@ -144,8 +143,8 @@ const MyWorkPage = () => {
 														</Show>
 														<Show when={item.ticket.dueDate}>
 															{date => (
-																<time class='text-faint shrink-0 font-mono text-[11px]' datetime={date().toISOString()}>
-																	{new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(date())}
+																<time class='text-faint shrink-0 font-mono text-[11px]' datetime={dayOf(date())}>
+																	{formatDay(date(), { year: false })}
 																</time>
 															)}
 														</Show>

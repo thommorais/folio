@@ -706,6 +706,73 @@ describe('composer sheet', () => {
 	})
 })
 
+describe('assignee and due date', () => {
+	const trigger = (label: string) => document.querySelector<HTMLButtonElement>(`button[aria-label^="${label}:"]`)
+	const field = (label: string) => document.querySelector<HTMLInputElement>(`main input[aria-label="${label}"]`)
+	const enter = async (label: string, value: string, key = 'Enter') => {
+		await click(trigger(label))
+		await type(field(label), value)
+		await press(key, field(label)!)
+	}
+
+	it('assigns the ticket to the current user and lists it in My work', async () => {
+		const { history } = await mountApp(tickets('plan-the-graph-view'))
+
+		await click(trigger('Assignee'))
+		await click(named('Assign to me'))
+
+		expect(text(trigger('Assignee'))).toBe('Demo User')
+		history.set({ value: '/my-work' })
+		await settle()
+		expect(text(document.querySelector('main'))).toContain('Plan the graph view')
+	})
+
+	it('saves and clears the due date', async () => {
+		await mountApp(tickets('plan-the-graph-view'))
+
+		await enter('Due date', '2026-12-24')
+		expect(text(trigger('Due date'))).toBe('due 24 Dec 2026')
+
+		await enter('Due date', '')
+		expect(text(trigger('Due date'))).toBe('no due date')
+	})
+
+	it('saves the assignee when the field loses focus', async () => {
+		await mountApp(tickets('plan-the-graph-view'))
+
+		await click(trigger('Assignee'))
+		await type(field('Assignee'), ' sam ')
+		field('Assignee')?.blur()
+		await settle()
+
+		expect(text(trigger('Assignee'))).toBe('sam')
+	})
+
+	it('keeps the assignee on Escape', async () => {
+		const port = createFixtureTickets()
+		const edit = vi.fn<TicketsPort['edit']>(port.edit)
+		await mountApp(tickets('plan-the-graph-view'), { tickets: { ...port, edit } })
+
+		await enter('Assignee', 'nobody', 'Escape')
+
+		expect(text(trigger('Assignee'))).toBe('unassigned')
+		expect(edit).not.toHaveBeenCalled()
+	})
+
+	it('creates a ticket with an assignee and a due date', async () => {
+		await mountApp(tickets())
+
+		await click(named('New'))
+		await type(document.querySelector<HTMLInputElement>('#ticket-title'), 'Write the release notes')
+		await click(named('Assign to me'))
+		await type(document.querySelector<HTMLInputElement>('#ticket-due'), '2026-12-24')
+		await click(named('Create ticket'))
+
+		expect(text(trigger('Assignee'))).toBe('Demo User')
+		expect(text(trigger('Due date'))).toBe('due 24 Dec 2026')
+	})
+})
+
 describe('full page', () => {
 	it('reads the ticket with its properties', async () => {
 		await mountApp(`${tickets('how-dense-does-the-graph-get')}/full`)
