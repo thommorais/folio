@@ -109,6 +109,8 @@ const ticketsContent = {
 		assignee: t({ en: 'Assignee' }),
 		assignToMe: t({ en: 'Assign to me' }),
 		dueDate: t({ en: 'Due date' }),
+		addDueDate: t({ en: 'Add due date' }),
+		clearDate: t({ en: 'Clear date' }),
 		unassigned: t({ en: 'unassigned' }),
 		noDueDate: t({ en: 'no due date' }),
 		due: t({ en: 'due' }),

@@ -1,7 +1,8 @@
-import { dayOf, formatDay } from '@thom/desktop-core/domain/day'
+import { dayOf, formatDay, localDay } from '@thom/desktop-core/domain/day'
 import { Calendar, User } from 'lucide-static'
 import { createSignal, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
+import { useContainer } from '_/app/container'
 import { useUserName } from '_/app/use-user-name'
 import { Icon } from '_/components/icon'
 
@@ -15,17 +16,30 @@ const InlineField = (props: {
 	readonly label: string
 	readonly display: string
 	readonly value: string
+	readonly initial?: string
 	readonly pending: boolean
 	readonly suggestion?: { readonly label: string; readonly value: string }
 	readonly onChange: (value: string) => void
 }) => {
 	const [editing, setEditing] = createSignal(false)
+	const initial = () => props.initial ?? props.value
+	let typed = false
+	const edit = () => {
+		typed = false
+		setEditing(true)
+	}
 	const save = (value: string) => {
 		if (!editing()) return
 		setEditing(false)
 		if (value !== props.value) props.onChange(value)
 	}
-	const finish = (input: HTMLInputElement) => save(input.validity.badInput ? props.value : input.value.trim())
+	const confirm = (input: HTMLInputElement) => {
+		if (!input.validity.badInput) save(input.value.trim())
+	}
+	const leave = (input: HTMLInputElement) => {
+		const value = input.value.trim()
+		save(input.validity.badInput || (!typed && value === initial()) ? props.value : value)
+	}
 
 	return (
 		<Show
@@ -36,7 +50,7 @@ const InlineField = (props: {
 					aria-label={`${props.label}: ${props.display}`}
 					class={TRIGGER}
 					disabled={props.pending}
-					onClick={() => setEditing(true)}
+					onClick={edit}
 				>
 					<Icon svg={props.icon} class='size-3' />
 					{props.display}
@@ -48,7 +62,7 @@ const InlineField = (props: {
 					ref={element => queueMicrotask(() => element.focus())}
 					type={props.type}
 					aria-label={props.label}
-					value={props.value}
+					value={initial()}
 					maxlength={200}
 					autocomplete='off'
 					spellcheck={false}
@@ -56,14 +70,15 @@ const InlineField = (props: {
 					onKeyDown={event => {
 						if (event.key === 'Enter') {
 							event.preventDefault()
-							finish(event.currentTarget)
+							confirm(event.currentTarget)
 						}
+						if (/^\d$/.test(event.key)) typed = true
 						if (event.key === 'Escape') {
 							event.preventDefault()
 							setEditing(false)
 						}
 					}}
-					onBlur={event => finish(event.currentTarget)}
+					onBlur={event => leave(event.currentTarget)}
 				/>
 				<Show when={props.suggestion}>
 					{suggestion => (
@@ -112,6 +127,7 @@ const DueField = (props: {
 	readonly onChange: (dueDate: string) => void
 }) => {
 	const content = useIntlayer('tickets')
+	const { clock } = useContainer()
 
 	return (
 		<InlineField
@@ -120,7 +136,9 @@ const DueField = (props: {
 			label={content.dueDate.value}
 			display={props.dueDate ? `${content.due.value} ${formatDay(props.dueDate)}` : content.noDueDate.value}
 			value={props.dueDate ? dayOf(props.dueDate) : ''}
+			initial={props.dueDate ? dayOf(props.dueDate) : localDay(clock.now())}
 			pending={props.pending}
+			suggestion={props.dueDate ? { label: content.clearDate.value, value: '' } : undefined}
 			onChange={value => props.onChange(value)}
 		/>
 	)

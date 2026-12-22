@@ -737,6 +737,37 @@ describe('assignee and due date', () => {
 		expect(text(trigger('Due date'))).toBe('no due date')
 	})
 
+	it('saves today when the date it shows is confirmed', async () => {
+		await mountApp(tickets('plan-the-graph-view'))
+
+		await click(trigger('Due date'))
+		const shown = field('Due date')!.value
+		await press('Enter', field('Due date')!)
+
+		expect(shown).toBe('2026-12-05')
+		expect(text(trigger('Due date'))).toBe('due 5 Dec 2026')
+	})
+
+	it('sets no due date when the field closes without a change', async () => {
+		await mountApp(tickets('plan-the-graph-view'))
+
+		await click(trigger('Due date'))
+		field('Due date')?.blur()
+		await settle()
+
+		expect(text(trigger('Due date'))).toBe('no due date')
+	})
+
+	it('clears the due date with one button', async () => {
+		await mountApp(tickets('plan-the-graph-view'))
+		await enter('Due date', '2026-12-24')
+
+		await click(trigger('Due date'))
+		await click(named('Clear date'))
+
+		expect(text(trigger('Due date'))).toBe('no due date')
+	})
+
 	it('saves the assignee when the field loses focus', async () => {
 		await mountApp(tickets('plan-the-graph-view'))
 
@@ -765,6 +796,9 @@ describe('assignee and due date', () => {
 		await click(named('New'))
 		await type(document.querySelector<HTMLInputElement>('#ticket-title'), 'Write the release notes')
 		await click(named('Assign to me'))
+		expect(document.querySelector('input#ticket-due')).toBeNull()
+		await click(named('Add due date'))
+		expect(document.querySelector<HTMLInputElement>('#ticket-due')?.value).toBe('2026-12-05')
 		await type(document.querySelector<HTMLInputElement>('#ticket-due'), '2026-12-24')
 		await click(named('Create ticket'))
 

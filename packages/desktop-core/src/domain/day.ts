@@ -1,5 +1,12 @@
 const dayOf = (date: Date): string => date.toISOString().slice(0, 10)
 
+const localDay = (date: Date): string =>
+	[
+		String(date.getFullYear()).padStart(4, '0'),
+		String(date.getMonth() + 1).padStart(2, '0'),
+		String(date.getDate()).padStart(2, '0'),
+	].join('-')
+
 const formatDay = (date: Date, options: { readonly year: boolean } = { year: true }): string =>
 	new Intl.DateTimeFormat('en-GB', {
 		day: 'numeric',
@@ -8,4 +15,4 @@ const formatDay = (date: Date, options: { readonly year: boolean } = { year: tru
 		timeZone: 'UTC',
 	}).format(date)
 
-export { dayOf, formatDay }
+export { dayOf, formatDay, localDay }

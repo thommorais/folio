@@ -1,8 +1,10 @@
 import { PRIORITIES, type Priority, SIZES, type Size, type Ticket } from '@thom/desktop-core/domain/ticket'
+import { localDay } from '@thom/desktop-core/domain/day'
 import type { TicketDraft, TicketsError } from '@thom/desktop-core/ports/tickets'
 import { CornerDownRight, Plus, X } from 'lucide-static'
 import { createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
+import { useContainer } from '_/app/container'
 import { useUserName } from '_/app/use-user-name'
 import { Icon } from '_/components/icon'
 
@@ -29,7 +31,8 @@ const NewTicketForm = (props: Omit<NewTicketDialogProps, 'open'>) => {
 	const [tags, setTags] = createSignal('')
 	const [note, setNote] = createSignal('')
 	const [assignee, setAssignee] = createSignal('')
-	const [dueDate, setDueDate] = createSignal('')
+	const { clock } = useContainer()
+	const [dueDate, setDueDate] = createSignal<string>()
 	const [missingTitle, setMissingTitle] = createSignal(false)
 	const [error, setError] = createSignal<TicketsError>()
 	const [pending, setPending] = createSignal(false)
@@ -55,7 +58,7 @@ const NewTicketForm = (props: Omit<NewTicketDialogProps, 'open'>) => {
 				.filter(tag => tag !== ''),
 			note: note().trim(),
 			assignee: assignee().trim(),
-			dueDate: dueDate(),
+			dueDate: dueDate() ?? '',
 		})
 		setPending(false)
 		if (failure) setError(failure)
@@ -175,16 +178,38 @@ const NewTicketForm = (props: Omit<NewTicketDialogProps, 'open'>) => {
 					/>
 				</div>
 				<div class='flex flex-col gap-1.5'>
-					<label class={LABEL} for='ticket-due'>
-						{content.dueDate.value}
-					</label>
-					<input
-						id='ticket-due'
-						type='date'
-						value={dueDate()}
-						class={`${FIELD} h-8`}
-						onInput={event => setDueDate(event.currentTarget.value)}
-					/>
+					<Show
+						when={dueDate() !== undefined}
+						fallback={
+							<>
+								<span class={LABEL}>{content.dueDate.value}</span>
+								<button
+									type='button'
+									class={`${FIELD} text-muted hover:text-fg h-8 text-left`}
+									onClick={() => setDueDate(localDay(clock.now()))}
+								>
+									{content.addDueDate.value}
+								</button>
+							</>
+						}
+					>
+						<div class='flex items-center justify-between'>
+							<label class={LABEL} for='ticket-due'>
+								{content.dueDate.value}
+							</label>
+							<button type='button' class='text-muted hover:text-fg text-[11px]' onClick={() => setDueDate(undefined)}>
+								{content.clearDate.value}
+							</button>
+						</div>
+						<input
+							ref={element => queueMicrotask(() => element.focus())}
+							id='ticket-due'
+							type='date'
+							value={dueDate()}
+							class={`${FIELD} h-8`}
+							onInput={event => setDueDate(event.currentTarget.value)}
+						/>
+					</Show>
 				</div>
 				<div class='flex flex-col gap-1.5'>
 					<label class={LABEL} for='ticket-tags'>
