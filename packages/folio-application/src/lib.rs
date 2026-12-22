@@ -32,6 +32,7 @@ pub use crate::input::{
     NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate, ProjectUpdate, SearchQuery,
     TicketUpdate,
 };
+pub use crate::interviews::{FinishedInterview, PendingInterview};
 pub use crate::ports::WorkspaceInfo;
 pub use crate::removal::Removal;
 pub use crate::resume::Resume;

@@ -2,7 +2,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use folio_application::ports::{SyncReport, SyncStatus, WorkspaceInfo};
-use folio_application::{Removal, Resume};
+use folio_application::{FinishedInterview, PendingInterview, Removal, Resume};
 use folio_domain::{
     Claim, Decision, Entry, Feedback, Interview, InterviewEvent, Knowledge, Plan, Project,
     SearchHit, Session, SessionEvent, Ticket, TicketEvent,
@@ -11,9 +11,9 @@ use serde::Serialize;
 
 use crate::present::{
     CaptureStatusView, ClaimView, DecisionView, DoctorView, EntryView, FeedbackView,
-    InterviewEventView, InterviewView, KnowledgeView, MigrationView, PlanView, ProjectSummaryView,
-    ProjectView, RemovalView, ResumeView, SearchHitView, SyncReportView, SyncStatusView,
-    TicketView, WorkspaceStatusView, WorkspaceView,
+    FinishedInterviewView, InterviewEventView, InterviewView, KnowledgeView, MigrationView,
+    PendingInterviewView, PlanView, ProjectSummaryView, ProjectView, RemovalView, ResumeView,
+    SearchHitView, SyncReportView, SyncStatusView, TicketView, WorkspaceStatusView, WorkspaceView,
 };
 
 static JSON: AtomicBool = AtomicBool::new(false);
@@ -785,24 +785,61 @@ pub fn interview_events(events: &[InterviewEvent]) {
         println!("no events");
         return;
     }
+    print_interview_events(events);
+}
+
+fn print_interview_events(events: &[InterviewEvent]) {
     for event in events {
         println!("{:04}  {}", event.seq, event.at.to_rfc3339());
         for action in &event.actions {
+            let question = action.question_id.as_deref().unwrap_or_default();
+            let option = action.option.as_deref().unwrap_or_default();
+            let text = action.text.as_deref().unwrap_or_default();
+            let title = action.title.as_deref().unwrap_or_default();
             match action.action.as_str() {
-                "answer" => println!(
-                    "  answer {}: {}{}",
-                    action.question_id.as_deref().unwrap_or(""),
-                    action.option.as_deref().unwrap_or(""),
-                    action.text.as_deref().unwrap_or("")
-                ),
-                "question" => println!(
-                    "  question {}: {}",
-                    action.question_id.as_deref().unwrap_or(""),
-                    action.title.as_deref().unwrap_or("")
-                ),
+                "answer" => println!("  answer {question}: {option}{text}"),
+                "skip" => println!("  skip {question}"),
+                "question" => println!("  question {question}: {title}"),
+                "message" => println!("  message {question} from {title}: {text}"),
                 other => println!("  {other}"),
             }
         }
+    }
+}
+
+pub fn pending_interview(pending: &PendingInterview) {
+    if is_json() {
+        emit(&PendingInterviewView::from(pending));
+        return;
+    }
+    let Some(last) = pending.events.last() else {
+        println!("nothing new since handled {}", pending.handled);
+        return;
+    };
+    print_interview_events(&pending.events);
+    println!();
+    println!(
+        "after you act on these, patch {{\"agent\":{{\"handled\":{}}}}}",
+        last.seq
+    );
+}
+
+pub fn finished_interview(finished: &FinishedInterview) {
+    if is_json() {
+        emit(&FinishedInterviewView::from(finished));
+        return;
+    }
+    println!(
+        "finished {}; ticket {} resolved: {}",
+        finished.interview.slug, finished.ticket.slug, finished.ticket.resolution
+    );
+    for decision in &finished.decisions {
+        println!(
+            "{} {}: {}",
+            decision.status.as_str(),
+            decision.reference(),
+            decision.content.title
+        );
     }
 }
 

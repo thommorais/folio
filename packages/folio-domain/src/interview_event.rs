@@ -35,6 +35,66 @@ impl InterviewAction {
         }
     }
 
+    pub fn term(term: impl Into<String>, definition: impl Into<String>) -> Self {
+        Self {
+            action: "term".to_string(),
+            question_id: None,
+            answer_kind: None,
+            option: None,
+            text: Some(definition.into()),
+            title: Some(term.into()),
+        }
+    }
+
+    pub fn recommend(
+        id: impl Into<String>,
+        option: impl Into<String>,
+        why: impl Into<String>,
+    ) -> Self {
+        Self {
+            action: "recommend".to_string(),
+            question_id: Some(id.into()),
+            answer_kind: None,
+            option: Some(option.into()),
+            text: Some(why.into()),
+            title: None,
+        }
+    }
+
+    pub fn message(
+        id: impl Into<String>,
+        role: impl Into<String>,
+        body: impl Into<String>,
+    ) -> Self {
+        Self {
+            action: "message".to_string(),
+            question_id: Some(id.into()),
+            answer_kind: None,
+            option: None,
+            text: Some(body.into()),
+            title: Some(role.into()),
+        }
+    }
+
+    pub fn finish(answer: impl Into<String>) -> Self {
+        Self {
+            action: "finish".to_string(),
+            question_id: None,
+            answer_kind: None,
+            option: None,
+            text: Some(answer.into()),
+            title: None,
+        }
+    }
+
+    pub fn is_from_user(&self) -> bool {
+        match self.action.as_str() {
+            "answer" | "skip" => true,
+            "message" => self.title.as_deref() == Some("user"),
+            _ => false,
+        }
+    }
+
     pub fn answer(
         id: impl Into<String>,
         kind: impl Into<String>,

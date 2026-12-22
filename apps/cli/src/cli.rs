@@ -720,6 +720,26 @@ pub enum InterviewCommand {
         project: String,
         interview: String,
     },
+    #[command(about = "List the user's answers, skips and messages that are not handled yet")]
+    Pending {
+        project: String,
+        interview: String,
+    },
+    #[command(about = "Apply a JSON patch from stdin: questions, terms, replies and agent.handled")]
+    Patch {
+        project: String,
+        interview: String,
+    },
+    #[command(about = "Close the interview, resolve its ticket and propose its decisions")]
+    Finish {
+        project: String,
+        interview: String,
+        answer: String,
+        #[arg(long, help = "the design doc, kept as the resolution, or - for stdin")]
+        doc: String,
+        #[arg(long)]
+        created_by: Option<String>,
+    },
     Term {
         project: String,
         interview: String,

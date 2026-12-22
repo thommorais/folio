@@ -6,6 +6,7 @@ pub mod feedback;
 pub mod id;
 pub mod interview;
 pub mod interview_event;
+pub mod interview_patch;
 pub mod knowledge;
 pub mod plan;
 pub mod project;
@@ -28,6 +29,7 @@ pub use interview::{
     InterviewRecommendation, InterviewStatus, InterviewTerm, QuestionStatus,
 };
 pub use interview_event::{InterviewAction, InterviewEvent};
+pub use interview_patch::{InterviewPatch, QuestionPatch};
 pub use knowledge::Knowledge;
 pub use plan::{Plan, PlanStatus};
 pub use project::Project;

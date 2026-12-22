@@ -1,5 +1,6 @@
 use folio_domain::{
-    Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError, DomainResult, Slug,
+    Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError, DomainResult, Interview,
+    InterviewQuestion, Slug,
 };
 
 use crate::{DecisionFilter, Folio, NewDecision};
@@ -77,51 +78,9 @@ impl Folio {
                 "question {question_id} already has a decision"
             )));
         }
-        let answer = question.answer.as_ref().ok_or_else(|| {
-            DomainError::Conflict(format!("question {question_id} has no answer"))
-        })?;
-        let chosen = answer.option.clone().unwrap_or_default();
-        let outcome = answer.text.clone().unwrap_or_default();
-        let why = if chosen.is_empty() {
-            String::new()
-        } else {
-            question
-                .recommendation
-                .as_ref()
-                .filter(|recommendation| recommendation.option == chosen)
-                .map(|recommendation| recommendation.why.clone())
-                .unwrap_or_default()
-        };
-        let options = question
-            .options
-            .iter()
-            .map(|option| {
-                DecisionOption::create(option.key.clone(), option.text.clone(), vec![], vec![])
-            })
-            .collect::<DomainResult<Vec<_>>>()?;
-        let content = DecisionContent::create(
-            question.title.clone(),
-            question.body.clone(),
-            Vec::new(),
-            options,
-            chosen,
-            outcome,
-            why,
-            Vec::new(),
-            Vec::new(),
-            Vec::new(),
-        )?;
         self.create_decision(
             project_ref,
-            NewDecision {
-                content,
-                issue: interview.issue_id.as_ref().map(ToString::to_string),
-                interview_id: Some(interview.id.to_string()),
-                question_id: question_id.to_string(),
-                supersedes: None,
-                created_by: created_by.into(),
-                slug: None,
-            },
+            interview_decision(&interview, question, created_by)?,
         )
     }
 
@@ -240,4 +199,61 @@ impl Folio {
         }
         Ok(candidate)
     }
+}
+
+pub(crate) fn interview_decision(
+    interview: &Interview,
+    question: &InterviewQuestion,
+    created_by: impl Into<String>,
+) -> DomainResult<NewDecision> {
+    let answer = question.answer.as_ref().ok_or_else(|| {
+        DomainError::Conflict(format!("question {} has no answer", question.id))
+    })?;
+    let chosen = answer.option.clone().unwrap_or_default();
+    let why = question
+        .recommendation
+        .as_ref()
+        .filter(|recommendation| !chosen.is_empty() && recommendation.option == chosen)
+        .map(|recommendation| recommendation.why.clone())
+        .unwrap_or_default();
+    let options = question
+        .options
+        .iter()
+        .map(|option| {
+            DecisionOption::create(option.key.clone(), option.text.clone(), vec![], vec![])
+        })
+        .collect::<DomainResult<Vec<_>>>()?;
+    let content = DecisionContent::create(
+        clip(&question.title, 200),
+        question.body.clone(),
+        Vec::new(),
+        options,
+        chosen,
+        clip(answer.text.as_deref().unwrap_or_default(), 4000),
+        why,
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+    )?;
+    Ok(NewDecision {
+        content,
+        issue: interview.issue_id.as_ref().map(ToString::to_string),
+        interview_id: Some(interview.id.to_string()),
+        question_id: question.id.clone(),
+        supersedes: None,
+        created_by: created_by.into(),
+        slug: Some(
+            Slug::from_title(&question.title)
+                .map_or_else(|_| "decision".to_string(), |slug| slug.to_string()),
+        ),
+    })
+}
+
+fn clip(text: &str, max: usize) -> String {
+    if text.chars().count() <= max {
+        return text.to_string();
+    }
+    let mut clipped: String = text.chars().take(max - 1).collect();
+    clipped.push('…');
+    clipped
 }

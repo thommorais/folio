@@ -38,6 +38,7 @@ use crate::cli::{
 };
 use crate::failure::Failure;
 use crate::output;
+use crate::patch;
 use crate::runtime;
 
 const PULL_REQUEST_TIMEOUT: Duration = Duration::from_secs(2);
@@ -594,6 +595,32 @@ fn interview(root: Option<PathBuf>, command: InterviewCommand) -> anyhow::Result
         InterviewCommand::History { project, interview } => {
             let events = folio.list_interview_events(&project, &interview)?;
             output::interview_events(&events);
+        }
+        InterviewCommand::Pending { project, interview } => {
+            output::pending_interview(&folio.pending_interview(&project, &interview)?);
+        }
+        InterviewCommand::Patch { project, interview } => {
+            let patch = patch::parse(&read_text("-")?)?;
+            output::interview(&folio.patch_interview(&project, &interview, patch)?);
+        }
+        InterviewCommand::Finish {
+            project,
+            interview,
+            answer,
+            doc,
+            created_by,
+        } => {
+            let created_by = created_by
+                .or_else(|| env::var("USER").ok())
+                .unwrap_or_else(|| "local".to_string());
+            let doc = read_text(&doc)?;
+            output::finished_interview(&folio.finish_interview(
+                &project,
+                &interview,
+                &answer,
+                &doc,
+                &created_by,
+            )?);
         }
         InterviewCommand::Term {
             project,

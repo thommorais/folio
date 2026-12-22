@@ -16,9 +16,9 @@ use folio_application::{
 use folio_domain::{
     Claim, Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError, DomainResult,
     Entry, EntryKind, Feedback, FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id,
-    Interview, InterviewEvent, InterviewOption, InterviewStatus, InterviewTerm, Knowledge, Plan,
-    PlanStatus, Priority, Project, QuestionStatus, Size, Slug, Status, Ticket, TicketEvent,
-    TicketFilter, Wayfinder,
+    Interview, InterviewEvent, InterviewOption, InterviewPatch, InterviewRecommendation,
+    InterviewStatus, InterviewTerm, Knowledge, Plan, PlanStatus, Priority, Project, QuestionPatch,
+    QuestionStatus, Size, Slug, Status, Ticket, TicketEvent, TicketFilter, Wayfinder,
 };
 
 #[derive(Default)]
@@ -1984,4 +1984,347 @@ fn changes_a_slug_and_refuses_one_in_use() {
         )
         .unwrap();
     assert_eq!(note.slug.as_str(), "lock");
+}
+
+fn asked(id: &str, title: &str) -> QuestionPatch {
+    QuestionPatch {
+        id: id.to_string(),
+        title: Some(title.to_string()),
+        options: Some(vec![
+            InterviewOption::create("md", "Markdown").unwrap(),
+            InterviewOption::create("db", "Database").unwrap(),
+        ]),
+        recommendation: Some(InterviewRecommendation {
+            option: "md".to_string(),
+            why: "Portable".to_string(),
+        }),
+        ..QuestionPatch::default()
+    }
+}
+
+fn round(questions: Vec<QuestionPatch>) -> InterviewPatch {
+    InterviewPatch {
+        questions,
+        ..InterviewPatch::default()
+    }
+}
+
+fn interview_on_a_ticket() -> Folio {
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Work");
+    folio
+        .create_interview(
+            "acme-web",
+            NewInterview {
+                topic: "Storage".to_string(),
+                issue: Some("work".to_string()),
+                terms: Vec::new(),
+                created_by: String::new(),
+            },
+        )
+        .unwrap();
+    folio
+        .patch_interview(
+            "acme-web",
+            "storage",
+            round(vec![
+                asked("q1", "Where does state live?"),
+                asked("q2", "Which format?"),
+            ]),
+        )
+        .unwrap();
+    folio
+}
+
+fn choose(folio: &Folio, question: &str, option: &str) {
+    folio
+        .answer_question(
+            "acme-web",
+            "storage",
+            question,
+            NewAnswer {
+                option: Some(option.to_string()),
+                text: None,
+            },
+        )
+        .unwrap();
+}
+
+#[test]
+fn pending_lists_only_the_users_input_that_is_not_handled() {
+    let folio = interview_on_a_ticket();
+    assert!(
+        folio
+            .pending_interview("acme-web", "storage")
+            .unwrap()
+            .events
+            .is_empty()
+    );
+    choose(&folio, "q1", "db");
+    for role in ["agent", "user"] {
+        folio
+            .add_interview_message(
+                "acme-web",
+                "storage",
+                "q2",
+                role.to_string(),
+                format!("From the {role}"),
+            )
+            .unwrap();
+    }
+
+    let pending = folio.pending_interview("acme-web", "storage").unwrap();
+    let actions: Vec<_> = pending
+        .events
+        .iter()
+        .map(|event| event.actions[0].action.as_str())
+        .collect();
+    assert_eq!(actions, ["answer", "message"]);
+    let last = pending.events.last().unwrap().seq;
+
+    let patched = folio
+        .patch_interview(
+            "acme-web",
+            "storage",
+            InterviewPatch {
+                handled: Some(last),
+                ..InterviewPatch::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(patched.handled, last);
+    assert!(
+        folio
+            .pending_interview("acme-web", "storage")
+            .unwrap()
+            .events
+            .is_empty()
+    );
+    for wrong in [last - 1, last + 100] {
+        assert!(matches!(
+            folio.patch_interview(
+                "acme-web",
+                "storage",
+                InterviewPatch {
+                    handled: Some(wrong),
+                    ..InterviewPatch::default()
+                },
+            ),
+            Err(DomainError::Invalid { .. })
+        ));
+    }
+}
+
+#[test]
+fn a_patch_merges_by_id_and_writes_all_or_nothing() {
+    let folio = interview_on_a_ticket();
+    let patched = folio
+        .patch_interview(
+            "acme-web",
+            "storage",
+            InterviewPatch {
+                terms: vec![InterviewTerm::create("ADR", "A record", Vec::new()).unwrap()],
+                questions: vec![
+                    QuestionPatch {
+                        id: "q2".to_string(),
+                        round: Some(2),
+                        deps: Some(vec!["q3".to_string()]),
+                        replies: vec!["Think of Git.".to_string()],
+                        ..QuestionPatch::default()
+                    },
+                    asked("q3", "Who writes?"),
+                ],
+                handled: None,
+            },
+        )
+        .unwrap();
+    assert_eq!(patched.questions.len(), 3);
+    assert_eq!(patched.questions[1].title, "Which format?");
+    assert_eq!(patched.questions[1].round, 2);
+    assert_eq!(patched.questions[1].thread[0].role, "agent");
+    let redefined = folio
+        .patch_interview(
+            "acme-web",
+            "storage",
+            InterviewPatch {
+                terms: vec![InterviewTerm::create("ADR", "A decision", Vec::new()).unwrap()],
+                ..InterviewPatch::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(redefined.terms.len(), 1);
+    assert_eq!(redefined.terms[0].definition, "A decision");
+
+    let refused = [
+        InterviewPatch::default(),
+        round(vec![QuestionPatch {
+            id: "q9".to_string(),
+            ..QuestionPatch::default()
+        }]),
+        round(vec![
+            asked("q4", "Fine"),
+            QuestionPatch {
+                deps: Some(vec!["nope".to_string()]),
+                ..asked("q5", "Unknown dependency")
+            },
+        ]),
+        round(vec![QuestionPatch {
+            id: "q3".to_string(),
+            deps: Some(vec!["q2".to_string()]),
+            ..QuestionPatch::default()
+        }]),
+        round(vec![QuestionPatch {
+            id: "q1".to_string(),
+            recommendation: Some(InterviewRecommendation {
+                option: "nope".to_string(),
+                why: String::new(),
+            }),
+            ..QuestionPatch::default()
+        }]),
+    ];
+    for patch in refused {
+        assert!(folio.patch_interview("acme-web", "storage", patch).is_err());
+    }
+    let kept = folio.get_interview("acme-web", "storage").unwrap();
+    assert_eq!(kept.questions.len(), 3);
+}
+
+#[test]
+fn a_patch_cannot_rewrite_a_question_the_user_answered() {
+    let folio = interview_on_a_ticket();
+    choose(&folio, "q1", "db");
+
+    assert!(matches!(
+        folio.patch_interview(
+            "acme-web",
+            "storage",
+            round(vec![asked("q1", "Another question")])
+        ),
+        Err(DomainError::Conflict(_))
+    ));
+    let replied = folio
+        .patch_interview(
+            "acme-web",
+            "storage",
+            round(vec![QuestionPatch {
+                id: "q1".to_string(),
+                replies: vec!["Noted.".to_string()],
+                ..QuestionPatch::default()
+            }]),
+        )
+        .unwrap();
+    assert_eq!(replied.questions[0].thread.len(), 1);
+}
+
+#[test]
+fn a_question_added_after_a_patch_gets_a_free_id() {
+    let folio = interview_on_a_ticket();
+    folio
+        .patch_interview(
+            "acme-web",
+            "storage",
+            round(vec![asked("q4", "Skipped ahead")]),
+        )
+        .unwrap();
+    let added = folio
+        .add_question(
+            "acme-web",
+            "storage",
+            NewQuestion {
+                title: "Next".to_string(),
+                body: String::new(),
+                options: Vec::new(),
+                deps: Vec::new(),
+                round: None,
+            },
+        )
+        .unwrap();
+    assert_eq!(added.questions.last().unwrap().id, "q5");
+}
+
+#[test]
+fn finishing_resolves_the_ticket_and_proposes_decisions() {
+    let folio = interview_on_a_ticket();
+    choose(&folio, "q1", "md");
+    assert!(matches!(
+        folio.finish_interview("acme-web", "storage", "Markdown", "# Design", "tester"),
+        Err(DomainError::Conflict(_))
+    ));
+    assert_ne!(
+        folio.get_ticket("acme-web", "work").unwrap().status,
+        Status::Done
+    );
+    folio.skip_question("acme-web", "storage", "q2").unwrap();
+    assert!(
+        folio
+            .finish_interview("acme-web", "storage", "Markdown", " ", "tester")
+            .is_err()
+    );
+
+    let finished = folio
+        .finish_interview("acme-web", "storage", "Markdown", "# Design", "tester")
+        .unwrap();
+
+    assert_eq!(finished.interview.status, InterviewStatus::Completed);
+    assert_eq!(finished.ticket.status, Status::Done);
+    assert_eq!(finished.ticket.resolution, "Markdown");
+    let entry = finished.ticket.resolution_entry.unwrap();
+    assert_eq!(
+        folio.get_entry("acme-web", entry.as_str()).unwrap().body,
+        "# Design"
+    );
+    assert_eq!(finished.decisions.len(), 1);
+    assert_eq!(finished.decisions[0].status, DecisionStatus::Proposed);
+    assert_eq!(finished.decisions[0].question_id, "q1");
+    assert_eq!(finished.decisions[0].content.chosen, "md");
+    assert_eq!(finished.decisions[0].content.why, "Portable");
+    assert!(matches!(
+        folio.finish_interview("acme-web", "storage", "Again", "# Design", "tester"),
+        Err(DomainError::Conflict(_))
+    ));
+    assert!(matches!(
+        folio.pending_interview("acme-web", "storage"),
+        Err(DomainError::Conflict(_))
+    ));
+}
+
+#[test]
+fn a_long_answer_does_not_block_the_finish() {
+    let folio = interview_on_a_ticket();
+    folio
+        .patch_interview(
+            "acme-web",
+            "storage",
+            round(vec![QuestionPatch {
+                id: "q3".to_string(),
+                title: Some("?".repeat(400)),
+                ..QuestionPatch::default()
+            }]),
+        )
+        .unwrap();
+    folio
+        .answer_question(
+            "acme-web",
+            "storage",
+            "q3",
+            NewAnswer {
+                option: None,
+                text: Some("a".repeat(5000)),
+            },
+        )
+        .unwrap();
+    for question in ["q1", "q2"] {
+        folio
+            .skip_question("acme-web", "storage", question)
+            .unwrap();
+    }
+
+    let finished = folio
+        .finish_interview("acme-web", "storage", "Done", "# Design", "tester")
+        .unwrap();
+
+    assert_eq!(finished.decisions[0].content.title.chars().count(), 200);
+    assert_eq!(finished.decisions[0].slug.as_str(), "decision");
+    assert_eq!(finished.decisions[0].content.outcome.chars().count(), 4000);
 }

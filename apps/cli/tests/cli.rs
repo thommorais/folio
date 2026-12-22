@@ -1627,3 +1627,128 @@ fn a_journal_entry_records_the_branch_it_was_written_on() {
     ];
     assert_eq!(attempt(root, &refused).0, 4);
 }
+
+fn pipe(root: &std::path::Path, args: &[&str], input: &str) -> (i32, String, String) {
+    use std::io::Write;
+    let mut child = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(root)
+        .arg("--root")
+        .arg(root)
+        .args(args)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    (
+        output.status.code().unwrap(),
+        String::from_utf8_lossy(&output.stdout).to_string(),
+        String::from_utf8_lossy(&output.stderr).to_string(),
+    )
+}
+
+#[test]
+fn runs_an_interview_in_rounds_and_finishes_it() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+    let json = |args: &[&str]| -> serde_json::Value {
+        serde_json::from_str(&run(root, &[args, &["--json"]].concat())).unwrap()
+    };
+    run(
+        root,
+        &[
+            "interview",
+            "create",
+            "Storage",
+            "--project",
+            "acme-web",
+            "--issue",
+            "callback",
+        ],
+    );
+    let patch = ["interview", "patch", "acme-web", "storage", "--json"];
+
+    let (code, out, error) = pipe(
+        root,
+        &patch,
+        r#"{"terms":[{"term":"ADR","def":"A record"}],
+            "questions":[{"id":"q1","round":1,"title":"Where?","options":[{"k":"a","text":"Files"},{"k":"b","text":"Database"}],"rec":{"option":"a","why":"Portable"}}]}"#,
+    );
+    assert_eq!(code, 0, "{error}");
+    let interview: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(interview["questions"][0]["recommendation"]["option"], "a");
+    assert_eq!(interview["terms"][0]["definition"], "A record");
+
+    for refused in [
+        r#"{"questions":[{"id":"q1","answer":{"kind":"option","option":"a"}}]}"#,
+        r#"{"questions":[{"id":"q1","status":"answered"}]}"#,
+        r#"{"questions":[{"id":"q1","thread":[{"who":"user","text":"Yes"}]}]}"#,
+        "{}",
+        "not json",
+        "",
+    ] {
+        assert_eq!(pipe(root, &patch, refused).0, 4, "{refused}");
+    }
+
+    run(
+        root,
+        &[
+            "interview",
+            "answer",
+            "acme-web",
+            "storage",
+            "q1",
+            "--option",
+            "b",
+        ],
+    );
+    let pending = json(&["interview", "pending", "acme-web", "storage"]);
+    assert_eq!(pending["handled"], 0);
+    assert_eq!(pending["events"][0]["actions"][0]["option"], "b");
+    let seq = pending["events"][0]["seq"].as_u64().unwrap();
+    assert!(
+        run(root, &["interview", "pending", "acme-web", "storage"])
+            .contains(&format!("\"handled\":{seq}"))
+    );
+    let (code, out, _) = pipe(
+        root,
+        &patch,
+        &format!(
+            r#"{{"questions":[{{"id":"q1","thread":[{{"who":"agent","text":"Noted"}}]}}],"agent":{{"handled":{seq}}}}}"#
+        ),
+    );
+    assert_eq!(code, 0);
+    let interview: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(interview["handled"], seq);
+    let pending = json(&["interview", "pending", "acme-web", "storage"]);
+    assert_eq!(pending["events"], serde_json::json!([]));
+
+    let (code, out, error) = pipe(
+        root,
+        &[
+            "interview",
+            "finish",
+            "acme-web",
+            "storage",
+            "A database.",
+            "--doc",
+            "-",
+            "--json",
+        ],
+        "# Storage\n",
+    );
+    assert_eq!(code, 0, "{error}");
+    let finished: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(finished["interview"]["status"], "completed");
+    assert_eq!(finished["ticket"]["resolution"], "A database.");
+    assert_eq!(finished["decisions"][0]["status"], "proposed");
+    assert_eq!(pipe(root, &patch, r#"{"agent":{"handled":2}}"#).0, 4);
+}

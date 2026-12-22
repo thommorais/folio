@@ -162,6 +162,32 @@ folio interview recommend PROJECT storage-approach q1 --option md --why Portable
 folio interview message PROJECT storage-approach q1 "Keep files portable." --role agent
 ```
 
+To run an interview in rounds:
+
+1. Patch a round of questions, then tell the user to answer in the desktop app. Do not wait.
+2. When the user says they answered, read `folio interview pending`.
+3. Patch the replies and the next round, with `agent.handled` set to the last `seq` you read.
+4. When no question is open, confirm the answer with the user, then finish.
+
+```
+folio interview patch PROJECT storage-approach <<'EOF'
+{"terms":[{"term":"ADR","definition":"A decision record"}],
+ "questions":[{"id":"q1","round":1,"title":"Where does state live?",
+   "options":[{"key":"a","text":"Files"},{"key":"b","text":"Database"}],
+   "recommendation":{"option":"a","why":"Portable"},
+   "thread":[{"body":"Files also work offline."}]}],
+ "agent":{"handled":4}}
+EOF
+folio interview pending PROJECT storage-approach
+folio interview finish PROJECT storage-approach "Files." --doc -
+```
+
+A patch merges questions by id and terms by name, and writes all of it or nothing. It
+cannot write an answer, and it can only reply to a question that is answered or skipped.
+Never invent an answer. Use `interview answer` only for an answer the user gave in chat.
+`finish` refuses while a question is open. It resolves the ticket with the answer and the
+doc, and proposes a decision for each answered question.
+
 An interview starts `active`. Add questions, answer or skip each one, then
 complete it. `resume` lists active interviews and their open questions.
 

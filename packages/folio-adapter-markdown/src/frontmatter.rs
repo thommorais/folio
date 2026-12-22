@@ -72,6 +72,8 @@ pub struct Frontmatter {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub questions: Vec<InterviewQuestionFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub handled: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub finished_at: Option<DateTime<Utc>>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub feedback_kind: String,
@@ -331,6 +333,7 @@ impl Frontmatter {
             version: 0,
             issue: None,
             interview: None,
+            handled: None,
             question: String::new(),
             supersedes: None,
             superseded_by: None,
@@ -628,6 +631,7 @@ impl Frontmatter {
                 .iter()
                 .map(InterviewQuestionFile::from)
                 .collect(),
+            handled: (interview.handled > 0).then_some(interview.handled),
             created_by: interview.created_by.clone(),
             finished_at: interview.finished_at,
             created_at: interview.created_at,
@@ -670,6 +674,7 @@ impl Frontmatter {
         interview.status = status;
         interview.terms = terms;
         interview.questions = questions;
+        interview.handled = self.handled.unwrap_or(0);
         interview.finished_at = self.finished_at;
         interview.updated_at = self.updated_at;
         Ok(interview)

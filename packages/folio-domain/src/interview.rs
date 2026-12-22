@@ -246,6 +246,7 @@ pub struct Interview {
     pub issue_id: Option<Id>,
     pub terms: Vec<InterviewTerm>,
     pub questions: Vec<InterviewQuestion>,
+    pub handled: u32,
     pub created_by: String,
     pub finished_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
@@ -276,6 +277,7 @@ impl Interview {
             issue_id,
             terms: Vec::new(),
             questions: Vec::new(),
+            handled: 0,
             created_by: created_by.into(),
             finished_at: None,
             created_at: now,
@@ -305,15 +307,16 @@ impl Interview {
                 });
             }
         }
-        let next = self.questions.len() + 1;
+        let mut next = self.questions.len() + 1;
+        while self
+            .questions
+            .iter()
+            .any(|question| question.id == format!("q{next}"))
+        {
+            next += 1;
+        }
         let id = format!("q{next}");
-        let round = round.unwrap_or_else(|| {
-            self.questions
-                .iter()
-                .map(|question| question.round)
-                .max()
-                .unwrap_or(1)
-        });
+        let round = round.unwrap_or_else(|| self.latest_round());
         let question = InterviewQuestion::create(id, round, deps, title, body, options)?;
         self.questions.push(question);
         self.updated_at = now;
@@ -438,6 +441,14 @@ impl Interview {
         self.finished_at = Some(now);
         self.updated_at = now;
         Ok(())
+    }
+
+    pub(crate) fn latest_round(&self) -> u32 {
+        self.questions
+            .iter()
+            .map(|question| question.round)
+            .max()
+            .unwrap_or(1)
     }
 
     pub fn open_questions(&self) -> usize {

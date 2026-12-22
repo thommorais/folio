@@ -2,6 +2,7 @@ mod cli;
 mod commands;
 mod failure;
 mod output;
+mod patch;
 mod present;
 mod runtime;
 
