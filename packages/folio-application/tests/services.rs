@@ -863,6 +863,7 @@ fn records_and_supersedes_decisions() {
             project.slug.as_str(),
             &DecisionFilter {
                 status: Some(DecisionStatus::Accepted),
+                ..DecisionFilter::default()
             },
         )
         .unwrap();
@@ -1879,7 +1880,12 @@ fn deleting_a_plan_detaches_its_tickets_and_removes_its_logs() {
     assert_eq!((removal.detached, removal.deleted), (2, 1));
     assert_eq!(folio.get_ticket("acme-web", "step").unwrap().plan_id, None);
     assert_eq!(folio.get_entry("acme-web", "quirks").unwrap().plan_id, None);
-    assert!(folio.list_plans("acme-web").unwrap().is_empty());
+    assert!(
+        folio
+            .list_plans("acme-web", &Default::default())
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[test]
@@ -1922,7 +1928,12 @@ fn deletes_a_note_and_a_project_with_its_claims() {
     folio.delete_knowledge("locked").unwrap();
     folio.delete_project("acme-web").unwrap();
 
-    assert!(folio.list_knowledge().unwrap().is_empty());
+    assert!(
+        folio
+            .list_knowledge(&Default::default())
+            .unwrap()
+            .is_empty()
+    );
     assert!(folio.list_projects().unwrap().is_empty());
 }
 

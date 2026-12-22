@@ -203,11 +203,20 @@ complete it. `resume` lists active interviews and their open questions.
 ```
 folio search "callback state" --project PROJECT
 folio project list
-folio ticket list --project PROJECT --status open,in_progress
+folio ticket list --project PROJECT --status open,in_progress --priority high
+folio journal list --project PROJECT --tags web --since 2026-01-31
+folio handoff list --project PROJECT
+folio tags --project PROJECT
 ```
 
 Search covers tickets, plans, entries, decisions, interviews and knowledge.
-Use `--kind decision` (or `interview`, `feedback`, `ticket`, `doc`, etc.) to narrow results.
+Use `--kind decision,plan` (or `interview`, `feedback`, `ticket`, `doc`, etc.) and `--tags`
+to narrow results. Several tags match only records that have all of them.
+
+Each list takes `--limit` and `--offset`. Without `--limit` a list prints every row, and
+`search` prints 100. When rows are left, folio says so on stderr with the next `--offset`.
+`handoff list` leaves out done and cancelled tickets unless you pass `--all`.
+Read `folio tags` before you add a new tag.
 
 ## Capture sessions
 

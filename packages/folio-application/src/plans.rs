@@ -1,4 +1,4 @@
-use folio_domain::{DomainResult, Plan, Slug};
+use folio_domain::{DomainResult, Plan, PlanFilter, Slug};
 
 use crate::{Folio, NewPlan, PlanUpdate};
 
@@ -59,9 +59,10 @@ impl Folio {
         Ok(plan)
     }
 
-    pub fn list_plans(&self, project_ref: &str) -> DomainResult<Vec<Plan>> {
+    pub fn list_plans(&self, project_ref: &str, filter: &PlanFilter) -> DomainResult<Vec<Plan>> {
         let project = self.project(project_ref)?;
         let mut plans = self.plans.list(&project.id)?;
+        plans.retain(|plan| filter.matches(plan));
         plans.sort_by(|left, right| {
             left.status
                 .as_str()

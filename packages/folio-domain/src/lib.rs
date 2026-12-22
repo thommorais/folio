@@ -31,8 +31,8 @@ pub use interview::{
 pub use interview_event::{InterviewAction, InterviewEvent};
 pub use interview_patch::{InterviewPatch, QuestionPatch};
 pub use knowledge::Knowledge;
-pub use plan::{Plan, PlanStatus};
-pub use project::Project;
+pub use plan::{Plan, PlanFilter, PlanStatus};
+pub use project::{Project, has_tags};
 pub use search::{SearchHit, SearchKind};
 pub use session::{Session, SessionActor, SessionEvent, SessionEventKind, SessionStatus};
 pub use slug::Slug;

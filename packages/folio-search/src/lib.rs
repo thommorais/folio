@@ -4,7 +4,7 @@ use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 use folio_application::Folio;
-use folio_domain::{DomainResult, SearchHit, SearchKind};
+use folio_domain::{DomainResult, SearchHit, SearchKind, has_tags};
 
 const KIND_ORDER: [SearchKind; 11] = [
     SearchKind::Ticket,
@@ -26,12 +26,20 @@ struct Document {
     project_slug: Option<String>,
     slug: Option<String>,
     title: String,
+    tags: Vec<String>,
     text: String,
     title_tokens: Vec<String>,
     body_tokens: Vec<String>,
 }
 
 const CHECK_INTERVAL: Duration = Duration::from_secs(1);
+
+#[derive(Clone, Debug, Default)]
+pub struct SearchFilter {
+    pub project: Option<String>,
+    pub kinds: Vec<SearchKind>,
+    pub tags: Vec<String>,
+}
 
 pub struct SearchIndex {
     documents: Vec<Document>,
@@ -113,18 +121,20 @@ impl SearchIndex {
                     project_slug: project_slug.clone(),
                     slug: Some(ticket.slug.to_string()),
                     title: ticket.title.clone(),
+                    tags: ticket.tags.clone(),
                     text: format!("{} {} {}", ticket.title, ticket.body, ticket.note),
                     title_tokens: tokenize(&ticket.title),
                     body_tokens: tokenize(&format!("{} {}", ticket.body, ticket.note)),
                 });
             }
-            for plan in folio.list_plans(project.slug.as_str())? {
+            for plan in folio.list_plans(project.slug.as_str(), &Default::default())? {
                 documents.push(Document {
                     kind: SearchKind::Plan,
                     id: plan.id.to_string(),
                     project_slug: project_slug.clone(),
                     slug: Some(plan.slug.to_string()),
                     title: plan.title.clone(),
+                    tags: plan.tags.clone(),
                     text: format!("{} {}", plan.title, plan.goal),
                     title_tokens: tokenize(&plan.title),
                     body_tokens: tokenize(&plan.goal),
@@ -146,6 +156,7 @@ impl SearchIndex {
                     project_slug: project_slug.clone(),
                     slug: Some(decision.slug.to_string()),
                     title: content.title.clone(),
+                    tags: Vec::new(),
                     text,
                     title_tokens: tokenize(&content.title),
                     body_tokens: tokenize(&format!(
@@ -168,6 +179,7 @@ impl SearchIndex {
                     project_slug: project_slug.clone(),
                     slug: Some(interview.slug.to_string()),
                     title: interview.topic.clone(),
+                    tags: Vec::new(),
                     text,
                     title_tokens: tokenize(&interview.topic),
                     body_tokens: interview
@@ -196,6 +208,7 @@ impl SearchIndex {
                     project_slug: project_slug.clone(),
                     slug: None,
                     title: title.clone(),
+                    tags: Vec::new(),
                     text: format!("{} {} {}", item.page, item.author, item.content),
                     title_tokens: tokenize(&title),
                     body_tokens: tokenize(&format!(
@@ -223,6 +236,7 @@ impl SearchIndex {
                     project_slug: project_slug.clone(),
                     slug: entry.slug.as_ref().map(ToString::to_string),
                     title: title.clone(),
+                    tags: entry.tags.clone(),
                     text: format!("{} {}", entry.title, entry.body),
                     title_tokens: tokenize(&title),
                     body_tokens: tokenize(&format!("{} {}", entry.title, entry.body)),
@@ -230,13 +244,14 @@ impl SearchIndex {
             }
         }
 
-        for note in folio.list_knowledge()? {
+        for note in folio.list_knowledge(&Default::default())? {
             documents.push(Document {
                 kind: SearchKind::Knowledge,
                 id: note.id.to_string(),
                 project_slug: None,
                 slug: Some(note.slug.to_string()),
                 title: note.title.clone(),
+                tags: note.tags.clone(),
                 text: format!("{} {}", note.title, note.body),
                 title_tokens: tokenize(&note.title),
                 body_tokens: tokenize(&note.body),
@@ -298,18 +313,11 @@ impl SearchIndex {
         hits
     }
 
-    pub fn query(
-        &self,
-        text: &str,
-        project: Option<&str>,
-        kind: Option<&str>,
-        limit: usize,
-    ) -> DomainResult<Vec<SearchHit>> {
+    pub fn query(&self, text: &str, filter: &SearchFilter, limit: usize) -> Vec<SearchHit> {
         let tokens = tokenize(text);
         if tokens.is_empty() {
-            return Ok(Vec::new());
+            return Vec::new();
         }
-        let filter = kind.map(SearchKind::parse).transpose()?;
 
         let mut candidates: Option<HashSet<usize>> = None;
         for token in &tokens {
@@ -329,8 +337,9 @@ impl SearchIndex {
             .into_iter()
             .filter(|index| {
                 let document = &self.documents[*index];
-                project.is_none_or(|slug| document.project_slug.as_deref() == Some(slug))
-                    && filter.is_none_or(|wanted| document.kind == wanted)
+                (filter.project.is_none() || document.project_slug == filter.project)
+                    && (filter.kinds.is_empty() || filter.kinds.contains(&document.kind))
+                    && has_tags(&document.tags, &filter.tags)
             })
             .map(|index| {
                 let document = &self.documents[index];
@@ -369,7 +378,7 @@ impl SearchIndex {
             })
         });
 
-        Ok(scored
+        scored
             .into_iter()
             .take(limit)
             .map(|(index, _)| {
@@ -383,7 +392,7 @@ impl SearchIndex {
                     snippet: snippet(&document.text, &tokens),
                 }
             })
-            .collect())
+            .collect()
     }
 }
 
@@ -404,7 +413,7 @@ fn snippet(text: &str, tokens: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{SearchIndex, newest_mtime};
+    use super::{SearchFilter, SearchIndex, newest_mtime};
     use folio_domain::SearchKind;
 
     fn index() -> SearchIndex {
@@ -456,6 +465,7 @@ mod tests {
                 project_slug: Some("folio".to_string()),
                 slug: Some(id.to_string()),
                 title: title.to_string(),
+                tags: Vec::new(),
                 text: format!("{title} {body}"),
                 title_tokens,
                 body_tokens,
@@ -471,7 +481,7 @@ mod tests {
 
     #[test]
     fn ranks_title_matches_over_body_matches() {
-        let hits = index().query("graph", None, None, 10).unwrap();
+        let hits = index().query("graph", &SearchFilter::default(), 10);
 
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].title, "How dense does the graph get");
@@ -479,7 +489,7 @@ mod tests {
 
     #[test]
     fn matches_prefixes_while_typing() {
-        let hits = index().query("arch", None, None, 10).unwrap();
+        let hits = index().query("arch", &SearchFilter::default(), 10);
 
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].kind, SearchKind::Doc);
@@ -487,12 +497,23 @@ mod tests {
 
     #[test]
     fn requires_every_token_and_filters_by_kind() {
-        let hits = index()
-            .query("ranking recency", Some("folio"), Some("ticket"), 10)
-            .unwrap();
-        let none = index()
-            .query("ranking recency", None, Some("doc"), 10)
-            .unwrap();
+        let hits = index().query(
+            "ranking recency",
+            &SearchFilter {
+                project: Some("folio".to_string()),
+                kinds: vec![SearchKind::Ticket],
+                ..SearchFilter::default()
+            },
+            10,
+        );
+        let none = index().query(
+            "ranking recency",
+            &SearchFilter {
+                kinds: vec![SearchKind::Doc],
+                ..SearchFilter::default()
+            },
+            10,
+        );
 
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].slug.as_deref(), Some("t2"));
@@ -501,7 +522,11 @@ mod tests {
 
     #[test]
     fn returns_no_hits_for_an_empty_query() {
-        assert!(index().query("   ", None, None, 10).unwrap().is_empty());
+        assert!(
+            index()
+                .query("   ", &SearchFilter::default(), 10)
+                .is_empty()
+        );
     }
 
     fn folio_at(root: &std::path::Path) -> folio_application::Folio {
@@ -608,8 +633,22 @@ mod tests {
             .unwrap();
 
         let index = SearchIndex::build(&folio, folder.path()).unwrap();
-        let hits = index.query("callback", Some("acme"), None, 10).unwrap();
-        let knowledge = index.query("lock", None, Some("knowledge"), 10).unwrap();
+        let hits = index.query(
+            "callback",
+            &SearchFilter {
+                project: Some("acme".to_string()),
+                ..SearchFilter::default()
+            },
+            10,
+        );
+        let knowledge = index.query(
+            "lock",
+            &SearchFilter {
+                kinds: vec![SearchKind::Knowledge],
+                ..SearchFilter::default()
+            },
+            10,
+        );
 
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].slug.as_deref(), Some("wire-the-oauth-callback"));

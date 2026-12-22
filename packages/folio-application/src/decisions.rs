@@ -94,6 +94,11 @@ impl Folio {
         if let Some(status) = filter.status {
             decisions.retain(|decision| decision.status == status);
         }
+        if let Some(query) = &filter.query {
+            let needle = query.to_lowercase();
+            decisions
+                .retain(|decision| decision.content.title.to_lowercase().contains(&needle));
+        }
         decisions.sort_by_key(|decision| decision.number);
         Ok(decisions)
     }

@@ -1935,3 +1935,215 @@ fn an_export_does_not_overwrite_files_it_does_not_own() {
     assert!(output.status.success());
     assert!(checkout.path().join("docs/adr/0001-use-git.md").exists());
 }
+
+#[test]
+fn filters_and_pages_the_lists() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+    let titles = |args: &[&str]| -> Vec<String> {
+        let text = run(root, &[args, &["--project", "acme-web", "--json"]].concat());
+        let rows: Vec<serde_json::Value> = serde_json::from_str(&text).unwrap();
+        rows.iter()
+            .map(|row| row["title"].as_str().unwrap().to_string())
+            .collect()
+    };
+    let write = |args: &[&str]| {
+        run(root, &[args, &["--project", "acme-web"]].concat());
+    };
+
+    write(&["ticket", "create", "Alpha", "--priority", "high"]);
+    write(&["ticket", "create", "Beta", "--priority", "high"]);
+    write(&["ticket", "create", "Old"]);
+    run(root, &["ticket", "update", "acme-web", "old", "--archive"]);
+    assert_eq!(
+        titles(&["ticket", "list", "--priority", "high"]),
+        ["Alpha", "Beta"]
+    );
+    assert_eq!(titles(&["ticket", "list", "--archived"]), ["Old"]);
+    assert_eq!(
+        titles(&["ticket", "list", "--limit", "1", "--offset", "1"]),
+        ["Beta"]
+    );
+    let page = ["ticket", "list", "--project", "acme-web", "--limit", "2"];
+    let (code, note) = attempt(root, &page);
+    assert_eq!(code, 0);
+    assert!(
+        note.contains("2 of 3") && note.contains("--offset 2"),
+        "{note}"
+    );
+    let last = [&page[..], &["--offset", "2"]].concat();
+    assert_eq!(attempt(root, &last), (0, String::new()));
+    assert_eq!(
+        attempt(
+            root,
+            &["ticket", "list", "--project", "acme-web", "--limit", "0"]
+        )
+        .0,
+        2
+    );
+
+    write(&[
+        "plan", "create", "Ship", "--goal", "x", "--ticket", "alpha", "--status", "active",
+    ]);
+    write(&["plan", "create", "Later", "--goal", "x"]);
+    assert_eq!(
+        titles(&["plan", "list", "--status", "active,done"]),
+        ["Ship"]
+    );
+    assert_eq!(titles(&["plan", "list", "--ticket", "alpha"]), ["Ship"]);
+
+    write(&[
+        "journal",
+        "create",
+        "Tagged",
+        "--body",
+        "body",
+        "--tags",
+        "web,bug",
+        "--branch",
+        "feat/x",
+        "--external-ref",
+        "WEB-1",
+        "--plan",
+        "ship",
+    ]);
+    write(&[
+        "journal", "create", "Plain", "--body", "body", "--tags", "web",
+    ]);
+    for filter in [
+        &["--tags", "web,bug"][..],
+        &["--branch", "feat/x"],
+        &["--external-ref", "WEB-1"],
+        &["--plan", "ship"],
+    ] {
+        assert_eq!(
+            titles(&[&["journal", "list"][..], filter].concat()),
+            ["Tagged"],
+            "{filter:?}"
+        );
+    }
+    assert_eq!(
+        titles(&["journal", "list", "--since", "2020-01-01"]).len(),
+        2
+    );
+    assert!(titles(&["journal", "list", "--until", "2020-01-01"]).is_empty());
+    assert_eq!(
+        attempt(
+            root,
+            &[
+                "journal",
+                "list",
+                "--project",
+                "acme-web",
+                "--since",
+                "soon"
+            ]
+        )
+        .0,
+        4
+    );
+
+    write(&["decision", "propose", "Use Git"]);
+    write(&["decision", "propose", "Use Rust"]);
+    assert_eq!(
+        titles(&["decision", "list", "--query", "rust"]),
+        ["Use Rust"]
+    );
+
+    run(
+        root,
+        &[
+            "knowledge",
+            "create",
+            "Lock",
+            "--body",
+            "Wait",
+            "--tags",
+            "db",
+            "--symptom",
+            "Hangs",
+        ],
+    );
+    run(root, &["knowledge", "create", "Other", "--body", "Text"]);
+    for filter in [["--tags", "db"], ["--query", "hangs"]] {
+        let text = run(
+            root,
+            &[&["knowledge", "list", "--json"][..], &filter].concat(),
+        );
+        let rows: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(rows.as_array().unwrap().len(), 1, "{filter:?}");
+        assert_eq!(rows[0]["title"], "Lock");
+    }
+
+    assert_eq!(titles(&["search", "body", "--tags", "bug"]), ["Tagged"]);
+    assert_eq!(
+        titles(&["search", "body", "--kind", "journal,plan"]).len(),
+        2
+    );
+    assert_eq!(titles(&["search", "body", "--limit", "1"]).len(), 1);
+}
+
+#[test]
+fn lists_the_handoffs_of_the_open_tickets() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+    run(
+        root,
+        &["ticket", "create", "Closed", "--project", "acme-web"],
+    );
+    for ticket in ["callback", "closed"] {
+        run(
+            root,
+            &[
+                "handoff",
+                "write",
+                ticket,
+                "--project",
+                "acme-web",
+                "--ticket",
+                ticket,
+                "--outcome",
+                "succeeded",
+            ],
+        );
+    }
+    run(root, &["ticket", "resolve", "acme-web", "closed", "Done."]);
+    let count = |args: &[&str]| {
+        let base = ["handoff", "list", "--project", "acme-web", "--json"];
+        let text = run(root, &[&base[..], args].concat());
+        let rows: Vec<serde_json::Value> = serde_json::from_str(&text).unwrap();
+        rows.len()
+    };
+    assert_eq!(count(&[]), 1);
+    assert_eq!(count(&["--all"]), 2);
+    assert_eq!(count(&["--ticket", "closed"]), 1);
+}
+
+#[test]
+fn counts_the_tags_of_a_project() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+    let write = |args: &[&str]| {
+        run(root, &[args, &["--project", "acme-web"]].concat());
+    };
+    assert!(run(root, &["tags", "--project", "acme-web"]).contains("no tags"));
+    write(&["ticket", "create", "One", "--tags", "web,bug"]);
+    write(&["ticket", "create", "Two", "--tags", "web"]);
+    run(root, &["ticket", "update", "acme-web", "two", "--archive"]);
+    write(&["plan", "create", "Ship", "--goal", "x", "--tags", "web"]);
+    write(&["journal", "create", "Day", "--body", "x", "--tags", "api"]);
+    write(&["doc", "create", "Guide", "--body", "x", "--tags", "api"]);
+    let counts: serde_json::Value =
+        serde_json::from_str(&run(root, &["tags", "--project", "acme-web", "--json"])).unwrap();
+    assert_eq!(
+        counts,
+        serde_json::json!([
+            {"tag": "web", "total": 3, "tickets": 2, "plans": 1, "journal": 0, "docs": 0},
+            {"tag": "api", "total": 2, "tickets": 0, "plans": 0, "journal": 1, "docs": 1},
+            {"tag": "bug", "total": 1, "tickets": 1, "plans": 0, "journal": 0, "docs": 0},
+        ])
+    );
+}

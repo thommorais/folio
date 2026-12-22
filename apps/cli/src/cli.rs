@@ -13,6 +13,14 @@ pub struct Cli {
     pub command: Command,
 }
 
+#[derive(Args)]
+pub struct Page {
+    #[arg(long, value_parser = clap::value_parser!(u32).range(1..), help = "maximum rows")]
+    pub limit: Option<u32>,
+    #[arg(long, default_value_t = 0, help = "rows to skip")]
+    pub offset: u32,
+}
+
 #[derive(Subcommand)]
 pub enum Command {
     Init {
@@ -74,8 +82,17 @@ pub enum Command {
         query: String,
         #[arg(long)]
         project: Option<String>,
+        #[arg(long, value_delimiter = ',')]
+        kind: Vec<String>,
+        #[arg(long, value_delimiter = ',', help = "only rows with all of these tags")]
+        tags: Vec<String>,
+        #[command(flatten)]
+        page: Page,
+    },
+    #[command(about = "Count the tags of tickets, plans, journal entries and docs")]
+    Tags {
         #[arg(long)]
-        kind: Option<String>,
+        project: String,
     },
     Knowledge {
         #[command(subcommand)]
@@ -250,6 +267,12 @@ pub enum TicketCommand {
         assignee: Option<String>,
         #[arg(long)]
         all: bool,
+        #[arg(long)]
+        priority: Option<String>,
+        #[arg(long, conflicts_with = "all", help = "only archived tickets")]
+        archived: bool,
+        #[command(flatten)]
+        page: Page,
     },
     Show {
         project: String,
@@ -357,6 +380,12 @@ pub enum PlanCommand {
     List {
         #[arg(long)]
         project: String,
+        #[arg(long, value_delimiter = ',')]
+        status: Vec<String>,
+        #[arg(long)]
+        ticket: Option<String>,
+        #[command(flatten)]
+        page: Page,
     },
     Show {
         project: String,
@@ -414,6 +443,20 @@ pub enum EntryCommand {
         ticket: Option<String>,
         #[arg(long)]
         query: Option<String>,
+        #[arg(long)]
+        plan: Option<String>,
+        #[arg(long, value_delimiter = ',', help = "only rows with all of these tags")]
+        tags: Vec<String>,
+        #[arg(long)]
+        branch: Option<String>,
+        #[arg(long)]
+        external_ref: Option<String>,
+        #[arg(long, help = "created on or after this date or RFC 3339 time")]
+        since: Option<String>,
+        #[arg(long, help = "created on or before this date or RFC 3339 time")]
+        until: Option<String>,
+        #[command(flatten)]
+        page: Page,
     },
     Show {
         project: String,
@@ -474,6 +517,8 @@ pub enum LogCommand {
         plan: Option<String>,
         #[arg(long)]
         query: Option<String>,
+        #[command(flatten)]
+        page: Page,
     },
     #[command(about = "Delete a log")]
     Delete { project: String, log: String },
@@ -496,7 +541,11 @@ pub enum HandoffCommand {
         #[arg(long)]
         project: String,
         #[arg(long)]
-        ticket: String,
+        ticket: Option<String>,
+        #[arg(long, help = "include the handoffs of done and cancelled tickets")]
+        all: bool,
+        #[command(flatten)]
+        page: Page,
     },
 }
 
@@ -527,7 +576,14 @@ pub enum KnowledgeCommand {
         #[command(flatten)]
         fields: KnowledgeFields,
     },
-    List,
+    List {
+        #[arg(long, value_delimiter = ',', help = "only rows with all of these tags")]
+        tags: Vec<String>,
+        #[arg(long)]
+        query: Option<String>,
+        #[command(flatten)]
+        page: Page,
+    },
     Show {
         note: String,
     },
@@ -638,6 +694,10 @@ pub enum DecisionCommand {
         project: String,
         #[arg(long)]
         status: Option<String>,
+        #[arg(long, help = "match the title")]
+        query: Option<String>,
+        #[command(flatten)]
+        page: Page,
     },
     Show {
         project: String,
@@ -694,6 +754,8 @@ pub enum InterviewCommand {
         project: String,
         #[arg(long)]
         status: Option<String>,
+        #[command(flatten)]
+        page: Page,
     },
     Show {
         project: String,
@@ -811,6 +873,8 @@ pub enum FeedbackCommand {
         project: String,
         #[arg(long)]
         status: Option<String>,
+        #[command(flatten)]
+        page: Page,
     },
     Show {
         project: String,

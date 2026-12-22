@@ -1,6 +1,6 @@
 use chrono::{DateTime, Utc};
 
-use crate::project::{normalize_optional, normalize_tags, normalize_text};
+use crate::project::{has_tags, normalize_optional, normalize_tags, normalize_text};
 use crate::{DomainError, DomainResult, Id, Slug};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -413,12 +413,22 @@ pub struct TicketFilter {
     pub tags: Vec<String>,
     pub query: Option<String>,
     pub assignee: Option<String>,
+    pub priority: Option<Priority>,
     pub include_archived: bool,
+    pub only_archived: bool,
 }
 
 impl TicketFilter {
     pub fn matches(&self, ticket: &Ticket) -> bool {
-        if !self.include_archived && ticket.archived {
+        if self.only_archived && !ticket.archived {
+            return false;
+        }
+        if !self.include_archived && !self.only_archived && ticket.archived {
+            return false;
+        }
+        if let Some(priority) = self.priority
+            && ticket.priority != priority
+        {
             return false;
         }
         if !self.statuses.is_empty() && !self.statuses.contains(&ticket.status) {
@@ -439,7 +449,7 @@ impl TicketFilter {
         {
             return false;
         }
-        if !self.tags.is_empty() && !self.tags.iter().all(|tag| ticket.tags.contains(tag)) {
+        if !has_tags(&ticket.tags, &self.tags) {
             return false;
         }
         if let Some(query) = &self.query {

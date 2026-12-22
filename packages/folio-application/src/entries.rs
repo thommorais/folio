@@ -1,4 +1,4 @@
-use folio_domain::{DomainError, DomainResult, Entry, EntryFilter, EntryKind, Slug};
+use folio_domain::{DomainError, DomainResult, Entry, EntryFilter, EntryKind, Slug, Status};
 
 use crate::{EntryUpdate, Folio, NewEntry};
 
@@ -164,6 +164,29 @@ impl Folio {
         entry.updated_at = self.clock.now();
         self.entries.put(&entry)?;
         Ok(entry)
+    }
+
+    pub fn list_handoffs(
+        &self,
+        project_ref: &str,
+        include_closed: bool,
+    ) -> DomainResult<Vec<Entry>> {
+        let filter = EntryFilter {
+            kind: Some(EntryKind::Handoff),
+            ..EntryFilter::default()
+        };
+        let mut handoffs = self.list_entries(project_ref, &filter)?;
+        if !include_closed {
+            let project = self.project(project_ref)?;
+            let tickets = self.tickets.list(&project.id)?;
+            handoffs.retain(|handoff| {
+                !tickets.iter().any(|ticket| {
+                    handoff.ticket_id.as_ref() == Some(&ticket.id)
+                        && matches!(ticket.status, Status::Done | Status::Cancelled)
+                })
+            });
+        }
+        Ok(handoffs)
     }
 
     pub fn entries_for_ticket(

@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
 use folio_application::ports::{SyncReport, SyncStatus, WorkspaceInfo};
-use folio_application::{FinishedInterview, PendingInterview, Removal, Resume};
+use folio_application::{FinishedInterview, PendingInterview, Removal, Resume, TagCount};
 use folio_domain::{
     Claim, Decision, DecisionOption, Entry, Feedback, FeedbackAnchor, FeedbackCorrection,
     FeedbackMessage, Interview, InterviewAction, InterviewAnswer, InterviewEvent, InterviewMessage,
@@ -785,6 +785,29 @@ impl From<&InterviewEvent> for InterviewEventView {
                 .collect(),
             created_at: event.created_at,
             updated_at: event.updated_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct TagCountView {
+    pub tag: String,
+    pub total: usize,
+    pub tickets: usize,
+    pub plans: usize,
+    pub journal: usize,
+    pub docs: usize,
+}
+
+impl From<&TagCount> for TagCountView {
+    fn from(count: &TagCount) -> Self {
+        Self {
+            tag: count.tag.clone(),
+            total: count.total(),
+            tickets: count.tickets,
+            plans: count.plans,
+            journal: count.journal,
+            docs: count.docs,
         }
     }
 }

@@ -1,0 +1,13 @@
+{
+	"name": "@thom/folio-search",
+	"version": "0.0.0",
+	"private": true,
+	"scripts": {
+		"build": "cargo build -p folio-search",
+		"typecheck": "cargo check -p folio-search",
+		"test": "cargo test -p folio-search",
+		"lint": "cargo clippy -p folio-search --all-targets -- -D warnings",
+		"format": "cargo fmt -p folio-search",
+		"clean": "cargo clean -p folio-search"
+	}
+}

@@ -154,6 +154,13 @@ pub struct NewDecision {
 #[derive(Clone, Debug, Default)]
 pub struct DecisionFilter {
     pub status: Option<DecisionStatus>,
+    pub query: Option<String>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct KnowledgeFilter {
+    pub tags: Vec<String>,
+    pub query: Option<String>,
 }
 
 #[derive(Clone, Debug)]

@@ -11,8 +11,8 @@ use dto::{
     WorkspaceDto,
 };
 use folio_application::ports::SyncPort;
-use folio_domain::TicketFilter;
-use folio_search::SearchIndex;
+use folio_domain::{SearchKind, TicketFilter};
+use folio_search::{SearchFilter, SearchIndex};
 use state::{AppState, WorkspaceState};
 use tauri::menu::{Menu, PredefinedMenuItem, Submenu};
 use tauri::{Manager, State};
@@ -615,7 +615,19 @@ fn search(
             *cached = Some(SearchIndex::build(&workspace.folio, &workspace.root)?);
         }
         match cached.as_ref() {
-            Some(index) => index.query(&text, project.as_deref(), kind.as_deref(), 50),
+            Some(index) => {
+                let filter = SearchFilter {
+                    project: project.clone(),
+                    kinds: kind
+                        .as_deref()
+                        .map(SearchKind::parse)
+                        .transpose()?
+                        .into_iter()
+                        .collect(),
+                    tags: Vec::new(),
+                };
+                Ok(index.query(&text, &filter, 50))
+            }
             None => reads::search(&workspace.folio, &text, project.as_deref(), kind.as_deref()),
         }
     })?;

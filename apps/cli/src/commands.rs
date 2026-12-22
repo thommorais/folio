@@ -7,6 +7,7 @@ use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, bail};
+use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
 use flate2::Compression;
 use flate2::write::GzEncoder;
 use folio_adapter_claude::{ClaudeSessionRef, ClaudeSource, ParseOptions};
@@ -19,22 +20,23 @@ use folio_application::ports::{
     WorkspaceStore,
 };
 use folio_application::{
-    DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, InterviewFilter, KnowledgeUpdate,
-    NewAnswer, NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection, NewFeedbackMessage,
-    NewInterview, NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate, ProjectUpdate,
-    TicketUpdate,
+    DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, InterviewFilter, KnowledgeFilter,
+    KnowledgeUpdate, NewAnswer, NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection,
+    NewFeedbackMessage, NewInterview, NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate,
+    ProjectUpdate, TicketUpdate,
 };
 use folio_domain::{
     DecisionContent, DecisionOption, DecisionStatus, DomainError, EntryFilter, EntryKind,
     FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id, InterviewOption,
-    InterviewStatus, InterviewTerm, PlanStatus, Priority, Session, SessionStatus, Size, Slug,
-    Status, TicketFilter, Wayfinder,
+    InterviewStatus, InterviewTerm, PlanFilter, PlanStatus, Priority, SearchKind, Session,
+    SessionStatus, Size, Slug, Status, TicketFilter, Wayfinder,
 };
+use folio_search::{SearchFilter, SearchIndex};
 
 use crate::cli::{
     CaptureCommand, Cli, Command, DecisionCommand, EntryCommand, FeedbackCommand, HandoffCommand,
-    InterviewCommand, KnowledgeCommand, LogCommand, MigrateCommand, PlanCommand, ProjectCommand,
-    ReviewCommand, SessionCommand, SyncCommand, TicketCommand, WorklogCommand,
+    InterviewCommand, KnowledgeCommand, LogCommand, MigrateCommand, Page, PlanCommand,
+    ProjectCommand, ReviewCommand, SessionCommand, SyncCommand, TicketCommand, WorklogCommand,
 };
 use crate::export;
 use crate::failure::Failure;
@@ -42,6 +44,7 @@ use crate::output;
 use crate::patch;
 use crate::runtime;
 
+const SEARCH_LIMIT: u32 = 100;
 const PULL_REQUEST_TIMEOUT: Duration = Duration::from_secs(2);
 
 pub fn run(cli: Cli) -> anyhow::Result<()> {
@@ -73,7 +76,14 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
             query,
             project,
             kind,
-        } => search(cli.root, query, project, kind),
+            tags,
+            page,
+        } => search(cli.root, query, project, kind, tags, page),
+        Command::Tags { project } => {
+            let folio = runtime::build(workspace_root(cli.root)?);
+            output::tag_counts(&folio.tag_counts(&project)?);
+            Ok(())
+        }
         Command::Knowledge { command } => knowledge(cli.root, command),
         Command::Sync { command } => sync(cli.root, command),
         Command::Skills => skills(),
@@ -442,12 +452,16 @@ fn feedback(root: Option<PathBuf>, command: FeedbackCommand) -> anyhow::Result<(
             )?;
             output::feedback(&feedback);
         }
-        FeedbackCommand::List { project, status } => {
+        FeedbackCommand::List {
+            project,
+            status,
+            page,
+        } => {
             let status = status
                 .map(|value| FeedbackStatus::parse(&value))
                 .transpose()?;
             let feedback = folio.list_feedback(&project, &FeedbackFilter { status })?;
-            output::feedback_list(&feedback);
+            output::feedback_list(&paged(feedback, &page));
         }
         FeedbackCommand::Show { project, feedback } => {
             output::feedback(&folio.get_feedback(&project, &feedback)?);
@@ -530,12 +544,16 @@ fn interview(root: Option<PathBuf>, command: InterviewCommand) -> anyhow::Result
             )?;
             output::interview(&interview);
         }
-        InterviewCommand::List { project, status } => {
+        InterviewCommand::List {
+            project,
+            status,
+            page,
+        } => {
             let status = status
                 .map(|value| InterviewStatus::parse(&value))
                 .transpose()?;
             let interviews = folio.list_interviews(&project, &InterviewFilter { status })?;
-            output::interview_list(&interviews);
+            output::interview_list(&paged(interviews, &page));
         }
         InterviewCommand::Show { project, interview } => {
             output::interview(&folio.get_interview(&project, &interview)?);
@@ -767,12 +785,17 @@ fn decision(root: Option<PathBuf>, command: DecisionCommand) -> anyhow::Result<(
             )?;
             output::decision(&folio.revise_decision(&project, number, content)?);
         }
-        DecisionCommand::List { project, status } => {
+        DecisionCommand::List {
+            project,
+            status,
+            query,
+            page,
+        } => {
             let status = status
                 .map(|value| DecisionStatus::parse(&value))
                 .transpose()?;
-            let decisions = folio.list_decisions(&project, &DecisionFilter { status })?;
-            output::decision_list(&decisions);
+            let decisions = folio.list_decisions(&project, &DecisionFilter { status, query })?;
+            output::decision_list(&paged(decisions, &page));
         }
         DecisionCommand::Show { project, number } => {
             output::decision(&folio.get_decision(&project, number)?);
@@ -1002,7 +1025,7 @@ fn status(root: Option<PathBuf>) -> anyhow::Result<()> {
             ..TicketFilter::default()
         };
         let tickets = folio.list_tickets(project.slug.as_str(), &filter)?;
-        let plans = folio.list_plans(project.slug.as_str())?;
+        let plans = folio.list_plans(project.slug.as_str(), &Default::default())?;
         summaries.push(output::project_summary(
             project.slug.as_str(),
             &project.name,
@@ -1010,7 +1033,7 @@ fn status(root: Option<PathBuf>) -> anyhow::Result<()> {
             plans.len(),
         ));
     }
-    let notes = folio.list_knowledge()?;
+    let notes = folio.list_knowledge(&Default::default())?;
     let view = output::workspace_status_view(&info, &root, summaries, notes.len());
     output::workspace_status(&view);
     Ok(())
@@ -1113,6 +1136,9 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
             query,
             assignee,
             all,
+            priority,
+            archived,
+            page,
         } => {
             let project_record = folio.project_ref(&project)?;
             let statuses = status
@@ -1134,9 +1160,11 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
                 tags,
                 query,
                 assignee,
+                priority: priority.as_deref().map(Priority::parse).transpose()?,
                 include_archived: all,
+                only_archived: archived,
             };
-            output::ticket_list(&folio.list_tickets(&project, &filter)?);
+            output::ticket_list(&paged(folio.list_tickets(&project, &filter)?, &page));
         }
         TicketCommand::Show { project, ticket } => {
             output::ticket(&folio.get_ticket(&project, &ticket)?);
@@ -1281,8 +1309,24 @@ fn plan(root: Option<PathBuf>, command: PlanCommand) -> anyhow::Result<()> {
             };
             output::plan(&folio.create_plan(&project, input)?);
         }
-        PlanCommand::List { project } => {
-            output::plan_list(&folio.list_plans(&project)?);
+        PlanCommand::List {
+            project,
+            status,
+            ticket,
+            page,
+        } => {
+            let project_record = folio.project_ref(&project)?;
+            let filter = PlanFilter {
+                statuses: status
+                    .iter()
+                    .map(|value| PlanStatus::parse(value))
+                    .collect::<folio_domain::DomainResult<Vec<_>>>()?,
+                ticket_id: match ticket.as_deref() {
+                    Some(reference) => Some(folio.ticket_ref(&project_record, reference)?.id),
+                    None => None,
+                },
+            };
+            output::plan_list(&paged(folio.list_plans(&project, &filter)?, &page));
         }
         PlanCommand::Show { project, plan } => {
             output::plan(&folio.get_plan(&project, &plan)?);
@@ -1355,20 +1399,41 @@ fn entries(root: Option<PathBuf>, kind: EntryKind, command: EntryCommand) -> any
             project,
             ticket,
             query,
+            plan,
+            tags,
+            branch,
+            external_ref,
+            since,
+            until,
+            page,
         } => {
             let project_record = folio.project_ref(&project)?;
             let ticket_id = match ticket.as_deref() {
                 Some(reference) => Some(folio.ticket_ref(&project_record, reference)?.id),
                 None => None,
             };
+            let plan_id = match plan.as_deref() {
+                Some(reference) => Some(folio.plan_ref(&project_record, reference)?.id),
+                None => None,
+            };
             let filter = EntryFilter {
                 kind: Some(kind),
                 ticket_id,
-                plan_id: None,
-                tags: Vec::new(),
+                plan_id,
+                tags,
                 query,
+                branch,
+                external_ref,
+                since: since
+                    .as_deref()
+                    .map(|value| day_or_time(value, false))
+                    .transpose()?,
+                until: until
+                    .as_deref()
+                    .map(|value| day_or_time(value, true))
+                    .transpose()?,
             };
-            output::entry_list(&folio.list_entries(&project, &filter)?);
+            output::entry_list(&paged(folio.list_entries(&project, &filter)?, &page));
         }
         EntryCommand::Show { project, entry } => {
             let found = match folio.get_entry_of_kind(&project, kind, &entry) {
@@ -1453,6 +1518,7 @@ fn logs(root: Option<PathBuf>, command: LogCommand) -> anyhow::Result<()> {
             ticket,
             plan,
             query,
+            page,
         } => {
             let project_record = folio.project_ref(&project)?;
             let ticket_id = match ticket.as_deref() {
@@ -1467,10 +1533,10 @@ fn logs(root: Option<PathBuf>, command: LogCommand) -> anyhow::Result<()> {
                 kind: Some(EntryKind::Log),
                 ticket_id,
                 plan_id,
-                tags: Vec::new(),
                 query,
+                ..EntryFilter::default()
             };
-            output::entry_list(&folio.list_entries(&project, &filter)?);
+            output::entry_list(&paged(folio.list_entries(&project, &filter)?, &page));
         }
         LogCommand::Delete { project, log } => {
             output::removal(&folio.delete_entry(&project, EntryKind::Log, &log)?);
@@ -1506,8 +1572,17 @@ fn handoffs(root: Option<PathBuf>, command: HandoffCommand) -> anyhow::Result<()
             };
             output::entry(&folio.write_entry(input)?);
         }
-        HandoffCommand::List { project, ticket } => {
-            output::entry_list(&folio.entries_for_ticket(&project, &ticket, EntryKind::Handoff)?);
+        HandoffCommand::List {
+            project,
+            ticket,
+            all,
+            page,
+        } => {
+            let handoffs = match ticket {
+                Some(ticket) => folio.entries_for_ticket(&project, &ticket, EntryKind::Handoff)?,
+                None => folio.list_handoffs(&project, all)?,
+            };
+            output::entry_list(&paged(handoffs, &page));
         }
     }
     Ok(())
@@ -1530,17 +1605,64 @@ fn resume(
     Ok(())
 }
 
+fn paged<T>(mut rows: Vec<T>, page: &Page) -> Vec<T> {
+    let total = rows.len();
+    let start = (page.offset as usize).min(total);
+    rows.drain(..start);
+    if let Some(limit) = page.limit {
+        rows.truncate(limit as usize);
+    }
+    let end = start + rows.len();
+    if end < total {
+        eprintln!(
+            "folio: {} of {total} rows; for the next page pass --offset {end}",
+            rows.len()
+        );
+    }
+    rows
+}
+
+fn day_or_time(value: &str, end_of_day: bool) -> anyhow::Result<DateTime<Utc>> {
+    if let Ok(time) = DateTime::parse_from_rfc3339(value) {
+        return Ok(time.to_utc());
+    }
+    let Ok(day) = value.parse::<NaiveDate>() else {
+        bail!(Failure::rejected(format!(
+            "{value} is not a date such as 2026-01-31 or an RFC 3339 time"
+        )));
+    };
+    let start = day.and_time(NaiveTime::MIN).and_utc();
+    Ok(if end_of_day {
+        start + chrono::Duration::days(1) - chrono::Duration::nanoseconds(1)
+    } else {
+        start
+    })
+}
+
 fn search(
     root: Option<PathBuf>,
     query: String,
     project: Option<String>,
-    kind: Option<String>,
+    kind: Vec<String>,
+    tags: Vec<String>,
+    page: Page,
 ) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
     let folio = runtime::build(root.clone());
-    let index = folio_search::SearchIndex::build(&folio, &root)?;
-    let hits = index.query(&query, project.as_deref(), kind.as_deref(), 100)?;
-    output::search_hits(&hits);
+    let index = SearchIndex::build(&folio, &root)?;
+    let filter = SearchFilter {
+        project,
+        kinds: kind
+            .iter()
+            .map(|value| SearchKind::parse(value))
+            .collect::<folio_domain::DomainResult<Vec<_>>>()?,
+        tags,
+    };
+    let page = Page {
+        limit: page.limit.or(Some(SEARCH_LIMIT)),
+        offset: page.offset,
+    };
+    output::search_hits(&paged(index.query(&query, &filter, usize::MAX), &page));
     Ok(())
 }
 
@@ -1569,8 +1691,9 @@ fn knowledge(root: Option<PathBuf>, command: KnowledgeCommand) -> anyhow::Result
             };
             output::knowledge(&folio.create_knowledge(input)?);
         }
-        KnowledgeCommand::List => {
-            output::knowledge_list(&folio.list_knowledge()?);
+        KnowledgeCommand::List { tags, query, page } => {
+            let notes = folio.list_knowledge(&KnowledgeFilter { tags, query })?;
+            output::knowledge_list(&paged(notes, &page));
         }
         KnowledgeCommand::Show { note } => {
             output::knowledge(&folio.get_knowledge(&note)?);

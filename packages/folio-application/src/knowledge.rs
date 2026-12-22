@@ -1,6 +1,6 @@
-use folio_domain::{DomainError, DomainResult, Knowledge, Slug};
+use folio_domain::{DomainError, DomainResult, Knowledge, Slug, has_tags};
 
-use crate::{Folio, KnowledgeUpdate, NewKnowledge};
+use crate::{Folio, KnowledgeFilter, KnowledgeUpdate, NewKnowledge};
 
 impl Folio {
     pub fn create_knowledge(&self, input: NewKnowledge) -> DomainResult<Knowledge> {
@@ -26,8 +26,26 @@ impl Folio {
         Ok(note)
     }
 
-    pub fn list_knowledge(&self) -> DomainResult<Vec<Knowledge>> {
+    pub fn list_knowledge(&self, filter: &KnowledgeFilter) -> DomainResult<Vec<Knowledge>> {
         let mut notes = self.knowledge.list()?;
+        notes.retain(|note| has_tags(&note.tags, &filter.tags));
+        if let Some(query) = &filter.query {
+            let needle = query.to_lowercase();
+            notes.retain(|note| {
+                [
+                    &note.title,
+                    &note.body,
+                    &note.symptom,
+                    &note.cause,
+                    &note.fix,
+                    &note.verification,
+                    &note.source,
+                ]
+                .into_iter()
+                .chain(&note.errors)
+                .any(|text| text.to_lowercase().contains(&needle))
+            });
+        }
         notes.sort_by_key(|note| std::cmp::Reverse(note.updated_at));
         Ok(notes)
     }

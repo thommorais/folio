@@ -2,7 +2,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use folio_application::ports::{SyncReport, SyncStatus, WorkspaceInfo};
-use folio_application::{FinishedInterview, PendingInterview, Removal, Resume};
+use folio_application::{FinishedInterview, PendingInterview, Removal, Resume, TagCount};
 use folio_domain::{
     Claim, Decision, Entry, Feedback, Interview, InterviewEvent, Knowledge, Plan, Project,
     SearchHit, Session, SessionEvent, Ticket, TicketEvent,
@@ -13,7 +13,8 @@ use crate::present::{
     CaptureStatusView, ClaimView, DecisionView, DoctorView, EntryView, FeedbackView,
     FinishedInterviewView, InterviewEventView, InterviewView, KnowledgeView, MigrationView,
     PendingInterviewView, PlanView, ProjectSummaryView, ProjectView, RemovalView, ResumeView,
-    SearchHitView, SyncReportView, SyncStatusView, TicketView, WorkspaceStatusView, WorkspaceView,
+    SearchHitView, SyncReportView, SyncStatusView, TagCountView, TicketView, WorkspaceStatusView,
+    WorkspaceView,
 };
 
 static JSON: AtomicBool = AtomicBool::new(false);
@@ -539,6 +540,33 @@ pub fn migration_view(snapshot: &folio_adapter_pocketbase::MigrationSnapshot) ->
         interview_events: snapshot.interview_events.len(),
         knowledge: snapshot.knowledge.len(),
         skipped: snapshot.skipped.clone(),
+    }
+}
+
+pub fn tag_counts(counts: &[TagCount]) {
+    if is_json() {
+        let views: Vec<TagCountView> = counts.iter().map(TagCountView::from).collect();
+        emit(&views);
+        return;
+    }
+    if counts.is_empty() {
+        println!("no tags");
+        return;
+    }
+    println!(
+        "{:<20} {:>6} {:>8} {:>6} {:>8} {:>5}",
+        "tag", "total", "tickets", "plans", "journal", "docs"
+    );
+    for count in counts {
+        println!(
+            "{:<20} {:>6} {:>8} {:>6} {:>8} {:>5}",
+            count.tag,
+            count.total(),
+            count.tickets,
+            count.plans,
+            count.journal,
+            count.docs
+        );
     }
 }
 

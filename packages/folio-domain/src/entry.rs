@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
 
-use crate::project::{normalize_optional, normalize_tags, normalize_text};
+use crate::project::{has_tags, normalize_optional, normalize_tags, normalize_text};
 use crate::{DomainError, DomainResult, Id, Slug};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -290,6 +290,10 @@ pub struct EntryFilter {
     pub plan_id: Option<Id>,
     pub tags: Vec<String>,
     pub query: Option<String>,
+    pub branch: Option<String>,
+    pub external_ref: Option<String>,
+    pub since: Option<DateTime<Utc>>,
+    pub until: Option<DateTime<Utc>>,
 }
 
 impl EntryFilter {
@@ -309,7 +313,7 @@ impl EntryFilter {
         {
             return false;
         }
-        if !self.tags.is_empty() && !self.tags.iter().all(|tag| entry.tags.contains(tag)) {
+        if !has_tags(&entry.tags, &self.tags) {
             return false;
         }
         if let Some(query) = &self.query {
@@ -318,6 +322,22 @@ impl EntryFilter {
             if !haystack.contains(&needle) {
                 return false;
             }
+        }
+        if self
+            .branch
+            .as_ref()
+            .is_some_and(|branch| &entry.branch != branch)
+            || self
+                .external_ref
+                .as_ref()
+                .is_some_and(|reference| &entry.external_ref != reference)
+        {
+            return false;
+        }
+        if self.since.is_some_and(|since| entry.created_at < since)
+            || self.until.is_some_and(|until| entry.created_at > until)
+        {
+            return false;
         }
         true
     }

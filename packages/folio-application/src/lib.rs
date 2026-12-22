@@ -10,6 +10,7 @@ mod removal;
 mod resolve;
 mod resume;
 mod search;
+mod tags;
 mod tickets;
 mod workspace;
 
@@ -27,13 +28,14 @@ use crate::ports::{
 };
 
 pub use crate::input::{
-    DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, InterviewFilter, KnowledgeUpdate, NewAnswer,
+    DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, InterviewFilter, KnowledgeFilter, KnowledgeUpdate, NewAnswer,
     NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection, NewFeedbackMessage, NewInterview,
     NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate, ProjectUpdate, SearchQuery,
     TicketUpdate,
 };
 pub use crate::interviews::{FinishedInterview, PendingInterview};
 pub use crate::ports::WorkspaceInfo;
+pub use crate::tags::TagCount;
 pub use crate::removal::Removal;
 pub use crate::resume::Resume;
 
