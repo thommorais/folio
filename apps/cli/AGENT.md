@@ -172,7 +172,7 @@ To run an interview in rounds:
 ```
 folio interview patch PROJECT storage-approach <<'EOF'
 {"terms":[{"term":"ADR","definition":"A decision record"}],
- "questions":[{"id":"q1","round":1,"title":"Where does state live?",
+ "questions":[{"id":"q1","round":1,"title":"Where does state live?","durable":true,
    "options":[{"key":"a","text":"Files"},{"key":"b","text":"Database"}],
    "recommendation":{"option":"a","why":"Portable"},
    "thread":[{"body":"Files also work offline."}]}],
@@ -186,7 +186,8 @@ A patch merges questions by id and terms by name, and writes all of it or nothin
 cannot write an answer, and it can only reply to a question that is answered or skipped.
 Never invent an answer. Use `interview answer` only for an answer the user gave in chat.
 `finish` refuses while a question is open. It resolves the ticket with the answer and the
-doc, and proposes a decision for each answered question.
+doc, and proposes a decision for each answered question that you marked `durable`. Mark
+only a choice that later work must respect.
 
 An interview starts `active`. Add questions, answer or skip each one, then
 complete it. `resume` lists active interviews and their open questions.

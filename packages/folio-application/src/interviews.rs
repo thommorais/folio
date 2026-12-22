@@ -300,7 +300,7 @@ impl Folio {
         let proposals = interview
             .questions
             .iter()
-            .filter(|question| question.status == QuestionStatus::Answered)
+            .filter(|question| question.durable && question.status == QuestionStatus::Answered)
             .filter(|question| {
                 !decided.iter().any(|decision| {
                     decision.interview_id.as_deref() == Some(interview.id.as_str())

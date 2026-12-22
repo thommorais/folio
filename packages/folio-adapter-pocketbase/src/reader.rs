@@ -219,6 +219,8 @@ struct LegacyInterviewQuestion {
     #[serde(default)]
     status: String,
     #[serde(default)]
+    durable: bool,
+    #[serde(default)]
     answer: Option<LegacyInterviewAnswer>,
     #[serde(default)]
     thread: Vec<LegacyInterviewMessage>,
@@ -1076,6 +1078,7 @@ fn legacy_question(question: LegacyInterviewQuestion) -> DomainResult<InterviewQ
         question.body,
         options,
     )?;
+    record.durable = question.durable;
     record.recommendation = question.rec.map(|recommendation| InterviewRecommendation {
         option: recommendation.option,
         why: recommendation.why,

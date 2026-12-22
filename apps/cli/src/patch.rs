@@ -43,6 +43,7 @@ struct QuestionFile {
     options: Option<Vec<OptionFile>>,
     #[serde(alias = "rec")]
     recommendation: Option<RecommendationFile>,
+    durable: Option<bool>,
     #[serde(default)]
     thread: Vec<MessageFile>,
 }
@@ -120,6 +121,7 @@ fn question(file: QuestionFile) -> anyhow::Result<QuestionPatch> {
         deps: file.deps,
         title: file.title,
         body: file.body,
+        durable: file.durable,
         replies,
     })
 }

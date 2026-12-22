@@ -244,7 +244,7 @@ fn fixture() -> tempfile::TempDir {
                 "p1",
                 "t1",
                 "Storage approach",
-                "{\"terms\":[{\"term\":\"ADR\",\"def\":\"A decision record\",\"avoid\":[]}],\"questions\":[{\"id\":\"q1\",\"round\":1,\"deps\":[],\"title\":\"Where does state live?\",\"body\":\"Pick one\",\"options\":[{\"k\":\"md\",\"text\":\"Markdown\"},{\"k\":\"db\",\"text\":\"Database\"}],\"rec\":{\"option\":\"md\",\"why\":\"Portable\"},\"status\":\"answered\",\"answer\":{\"kind\":\"option\",\"option\":\"md\"},\"thread\":[]}]}",
+                "{\"terms\":[{\"term\":\"ADR\",\"def\":\"A decision record\",\"avoid\":[]}],\"questions\":[{\"id\":\"q1\",\"round\":1,\"deps\":[],\"title\":\"Where does state live?\",\"body\":\"Pick one\",\"options\":[{\"k\":\"md\",\"text\":\"Markdown\"},{\"k\":\"db\",\"text\":\"Database\"}],\"rec\":{\"option\":\"md\",\"why\":\"Portable\"},\"status\":\"answered\",\"durable\":true,\"answer\":{\"kind\":\"option\",\"option\":\"md\"},\"thread\":[]}]}",
                 "2026-01-13T00:00:00Z",
                 "u1",
                 "2026-01-13T00:00:00Z",
@@ -426,6 +426,7 @@ fn maps_legacy_records_to_domain() {
     assert_eq!(interview.topic, "Storage approach");
     assert_eq!(interview.terms[0].term, "ADR");
     assert_eq!(interview.questions[0].status, QuestionStatus::Answered);
+    assert!(interview.questions[0].durable);
     assert_eq!(
         interview.questions[0]
             .answer

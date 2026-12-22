@@ -22,6 +22,7 @@ pub struct QuestionPatch {
     pub body: Option<String>,
     pub options: Option<Vec<InterviewOption>>,
     pub recommendation: Option<InterviewRecommendation>,
+    pub durable: Option<bool>,
     pub replies: Vec<String>,
 }
 
@@ -107,6 +108,7 @@ impl Interview {
                 )?;
                 updated.recommendation = current.recommendation.clone();
                 updated.thread = current.thread.clone();
+                updated.durable = current.durable;
                 self.questions[position] = updated;
             }
         } else {
@@ -123,7 +125,12 @@ impl Interview {
                 patch.options.unwrap_or_default(),
             )?);
         }
-        if rewrites {
+        if let Some(durable) = patch.durable
+            && let Some(question) = self.questions.iter_mut().find(|item| item.id == id)
+        {
+            question.durable = durable;
+        }
+        if rewrites || patch.durable.is_some() {
             let title = self
                 .questions
                 .iter()

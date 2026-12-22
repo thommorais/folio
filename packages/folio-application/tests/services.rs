@@ -2247,6 +2247,21 @@ fn a_question_added_after_a_patch_gets_a_free_id() {
 fn finishing_resolves_the_ticket_and_proposes_decisions() {
     let folio = interview_on_a_ticket();
     choose(&folio, "q1", "md");
+    folio
+        .patch_interview(
+            "acme-web",
+            "storage",
+            round(vec![
+                QuestionPatch {
+                    id: "q1".to_string(),
+                    durable: Some(true),
+                    ..QuestionPatch::default()
+                },
+                asked("q3", "Which editor?"),
+            ]),
+        )
+        .unwrap();
+    choose(&folio, "q3", "md");
     assert!(matches!(
         folio.finish_interview("acme-web", "storage", "Markdown", "# Design", "tester"),
         Err(DomainError::Conflict(_))
@@ -2299,6 +2314,7 @@ fn a_long_answer_does_not_block_the_finish() {
             round(vec![QuestionPatch {
                 id: "q3".to_string(),
                 title: Some("?".repeat(400)),
+                durable: Some(true),
                 ..QuestionPatch::default()
             }]),
         )

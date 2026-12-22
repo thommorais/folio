@@ -1680,12 +1680,13 @@ fn runs_an_interview_in_rounds_and_finishes_it() {
         root,
         &patch,
         r#"{"terms":[{"term":"ADR","def":"A record"}],
-            "questions":[{"id":"q1","round":1,"title":"Where?","options":[{"k":"a","text":"Files"},{"k":"b","text":"Database"}],"rec":{"option":"a","why":"Portable"}}]}"#,
+            "questions":[{"id":"q1","round":1,"durable":true,"title":"Where?","options":[{"k":"a","text":"Files"},{"k":"b","text":"Database"}],"rec":{"option":"a","why":"Portable"}}]}"#,
     );
     assert_eq!(code, 0, "{error}");
     let interview: serde_json::Value = serde_json::from_str(&out).unwrap();
     assert_eq!(interview["questions"][0]["recommendation"]["option"], "a");
     assert_eq!(interview["terms"][0]["definition"], "A record");
+    assert_eq!(interview["questions"][0]["durable"], true);
 
     for refused in [
         r#"{"questions":[{"id":"q1","answer":{"kind":"option","option":"a"}}]}"#,

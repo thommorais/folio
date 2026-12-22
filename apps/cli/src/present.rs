@@ -549,6 +549,7 @@ pub struct InterviewQuestionView {
     pub body: String,
     pub options: Vec<InterviewOptionView>,
     pub recommendation: Option<InterviewRecommendationView>,
+    pub durable: bool,
     pub status: String,
     pub answer: Option<InterviewAnswerView>,
     pub thread: Vec<InterviewMessageView>,
@@ -571,6 +572,7 @@ impl From<&InterviewQuestion> for InterviewQuestionView {
                 .recommendation
                 .as_ref()
                 .map(InterviewRecommendationView::from),
+            durable: question.durable,
             status: question.status.as_str().to_string(),
             answer: question.answer.as_ref().map(InterviewAnswerView::from),
             thread: question

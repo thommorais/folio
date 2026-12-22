@@ -283,11 +283,13 @@ fn roundtrips_interviews_to_markdown() {
         .answer("q1", InterviewAnswer::option("md"), now())
         .unwrap();
     interview.handled = 3;
+    interview.questions[0].durable = true;
     InterviewStore::put(&store, &interview).unwrap();
     let loaded = InterviewStore::by_slug(&store, &project.id, &interview.slug)
         .unwrap()
         .unwrap();
     assert_eq!(loaded.handled, 3);
+    assert!(loaded.questions[0].durable);
     assert_eq!(loaded.topic, "Storage approach");
     assert_eq!(loaded.questions.len(), 1);
     assert_eq!(loaded.questions[0].status, QuestionStatus::Answered);

@@ -289,6 +289,8 @@ pub struct InterviewQuestionFile {
     pub options: Vec<InterviewOptionFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recommendation: Option<InterviewRecommendationFile>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub durable: bool,
     #[serde(default = "open_question")]
     pub status: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1194,6 +1196,7 @@ impl From<&InterviewQuestion> for InterviewQuestionFile {
                 .recommendation
                 .as_ref()
                 .map(InterviewRecommendationFile::from),
+            durable: question.durable,
             status: question.status.as_str().to_string(),
             answer: question.answer.as_ref().map(InterviewAnswerFile::from),
             thread: question
@@ -1220,6 +1223,7 @@ fn interview_question_from_file(file: InterviewQuestionFile) -> DomainResult<Int
             option: recommendation.option,
             why: recommendation.why,
         });
+    question.durable = file.durable;
     question.status = QuestionStatus::parse(&file.status)?;
     question.answer = match file.answer {
         Some(answer) => Some(InterviewAnswer {
