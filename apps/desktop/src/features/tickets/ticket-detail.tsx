@@ -88,6 +88,7 @@ const AncestryStrip = (
 					{ancestor => (
 						<a
 							href={hrefOf(props.project, ancestor.slug)}
+							title={ancestor.title}
 							class='text-muted hover:text-fg flex min-w-0 items-center gap-1.5 text-[13px]'
 						>
 							<span class='truncate'>{ancestor.title}</span>
@@ -137,7 +138,7 @@ const AncestryStrip = (
 			<IconButton
 				icon={PanelRight}
 				label={content.toggleRail.value}
-				class={props.inPanel ? '' : 'xl:hidden'}
+				class='@min-[800px]:hidden'
 				onClick={() => props.onToggleRail()}
 			/>
 		</div>
@@ -353,7 +354,7 @@ const TicketBody = (props: {
 	})
 
 	return (
-		<div class='flex flex-col gap-4 px-8 py-6'>
+		<div class='flex flex-col gap-4 px-8 py-6 @max-[560px]:px-5'>
 			<Show
 				when={props.editingTitle}
 				fallback={<h2 class='text-fg text-[22px]/7 font-medium select-text'>{props.ticket.title}</h2>}

@@ -160,7 +160,7 @@ const SelectedTicket = (props: {
 	}
 
 	return (
-		<div class='relative flex h-full min-w-0 flex-1'>
+		<div class='@container relative flex h-full min-w-0 flex-1'>
 			<TicketDetailPane
 				project={props.project}
 				ticketSlug={props.slug}
@@ -195,10 +195,8 @@ const SelectedTicket = (props: {
 							'flex h-full shrink-0',
 							railOpen()
 								? 'absolute top-12 right-0 bottom-0 z-10 shadow-[-8px_0_24px_-12px_rgb(0_0_0/0.25)]'
-								: props.inPanel
-									? 'hidden'
-									: 'max-xl:hidden',
-							railOpen() && !props.inPanel && 'xl:static xl:shadow-none',
+								: '@max-[800px]:hidden',
+							railOpen() && '@min-[800px]:static @min-[800px]:shadow-none',
 						)}
 					>
 						<ContextRail

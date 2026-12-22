@@ -33,7 +33,7 @@ pub use interview_patch::{InterviewPatch, QuestionPatch};
 pub use knowledge::Knowledge;
 pub use plan::{Plan, PlanFilter, PlanStatus};
 pub use project::{Project, has_tags};
-pub use search::{SearchHit, SearchKind};
+pub use search::{SearchHit, SearchKind, search_snippet};
 pub use session::{Session, SessionActor, SessionEvent, SessionEventKind, SessionStatus};
 pub use slug::Slug;
 pub use ticket::{Priority, Size, Status, Ticket, TicketFilter, Wayfinder};

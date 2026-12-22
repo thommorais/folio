@@ -92,8 +92,8 @@ const DecisionDetail = (props: {
 				<div class='flex flex-col gap-2'>
 					<div class='flex flex-wrap items-center gap-2'>
 						<span class='text-muted font-mono text-[13px]'>{decision().reference}</span>
-						<h2 class='text-fg min-w-0 flex-1 text-[20px]/7 font-medium'>{decision().title}</h2>
 						<DecisionBadge status={decision().status} />
+						<span class='flex-1' />
 						<Show when={decision().status === 'proposed'}>
 							<button
 								type='button'
@@ -130,6 +130,7 @@ const DecisionDetail = (props: {
 							</button>
 						</Show>
 					</div>
+					<h2 class='text-fg text-[20px]/7 font-medium text-balance select-text'>{decision().title}</h2>
 					<Show when={error()}>
 						{failure => (
 							<p role='alert' class='text-red text-xs'>

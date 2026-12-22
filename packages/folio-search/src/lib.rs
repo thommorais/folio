@@ -4,7 +4,7 @@ use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 use folio_application::Folio;
-use folio_domain::{DomainResult, SearchHit, SearchKind, has_tags};
+use folio_domain::{DomainResult, SearchHit, SearchKind, has_tags, search_snippet};
 
 const KIND_ORDER: [SearchKind; 11] = [
     SearchKind::Ticket,
@@ -378,6 +378,7 @@ impl SearchIndex {
             })
         });
 
+        let needles: Vec<&str> = tokens.iter().map(String::as_str).collect();
         scored
             .into_iter()
             .take(limit)
@@ -389,26 +390,11 @@ impl SearchIndex {
                     project_slug: document.project_slug.clone(),
                     slug: document.slug.clone(),
                     title: document.title.clone(),
-                    snippet: snippet(&document.text, &tokens),
+                    snippet: search_snippet(&document.title, &document.text, &needles),
                 }
             })
             .collect()
     }
-}
-
-fn snippet(text: &str, tokens: &[String]) -> String {
-    let lower = text.to_lowercase();
-    let position = tokens.iter().filter_map(|token| lower.find(token)).min();
-    let Some(position) = position else {
-        return text.chars().take(160).collect();
-    };
-    let before = lower[..position].chars().count().saturating_sub(60);
-    text.chars()
-        .skip(before)
-        .take(160)
-        .collect::<String>()
-        .trim()
-        .to_string()
 }
 
 #[cfg(test)]

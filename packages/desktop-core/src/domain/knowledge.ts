@@ -19,10 +19,5 @@ const hasBugWriteup = (note: Knowledge): boolean =>
 	[note.symptom, note.cause, note.fix, note.verification, note.source].some(field => field.trim() !== '') ||
 	note.errors.length > 0
 
-const knowledgeExcerpt = (note: Knowledge): string => {
-	const first = note.body.split('\n').find(line => line.trim() !== '') ?? ''
-	return first.replace(/^\s*#+\s*/, '').trim()
-}
-
-export { hasBugWriteup, knowledgeExcerpt }
+export { hasBugWriteup }
 export type { Knowledge }

@@ -1,5 +1,6 @@
 import { formatAge } from '@thom/desktop-core/domain/age'
-import { hasBugWriteup, type Knowledge, knowledgeExcerpt } from '@thom/desktop-core/domain/knowledge'
+import { excerptOf } from '@thom/desktop-core/domain/excerpt'
+import { hasBugWriteup, type Knowledge } from '@thom/desktop-core/domain/knowledge'
 import { useNavigate, useParams } from '@solidjs/router'
 import { BookOpen, Copy, Plus, Search } from 'lucide-static'
 import { createMemo, createSignal, For, Show } from 'solid-js'
@@ -338,7 +339,9 @@ const KnowledgePage = () => {
 													{content.updated({ age: formatAge(note.updatedAt, new Date()) }).value}
 												</span>
 											</span>
-											<span class='text-muted line-clamp-2 text-xs text-pretty'>{knowledgeExcerpt(note)}</span>
+											<span class='text-muted line-clamp-2 text-xs text-pretty'>
+												{excerptOf(note.title, note.body)}
+											</span>
 											<Show when={note.tags.length > 0}>
 												<span class='flex gap-1'>
 													<For each={note.tags}>
