@@ -56,7 +56,9 @@ const SyncSettings = () => {
 									</Show>
 									<Show when={status().conflicts.length > 0}>
 										<span class='text-red'>
-											{content.conflicts({ count: String(status().conflicts.length) }).value}
+											{status().conflicts.length === 1
+												? content.oneConflict.value
+												: content.conflicts({ count: String(status().conflicts.length) }).value}
 										</span>
 									</Show>
 								</div>

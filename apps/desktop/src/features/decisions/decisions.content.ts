@@ -8,6 +8,8 @@ const decisionsContent = {
 		accepted: t({ en: 'Accepted' }),
 		retired: t({ en: 'Retired' }),
 		rejected: t({ en: 'Rejected' }),
+		selectOne: t({ en: 'Select a decision to read it.' }),
+		emptyTab: t({ en: 'No decisions with this status.' }),
 		emptyTitle: t({ en: 'No decisions recorded' }),
 		emptyDetail: t({
 			en: 'Finishing an interview proposes decisions from its durable questions. Accept, reject, deprecate or revise them here.',

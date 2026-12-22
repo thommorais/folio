@@ -153,7 +153,10 @@ const MapView = (props: MapViewProps) => {
 								</div>
 							</Show>
 							<p class='text-faint pt-4 font-mono text-[11px]'>
-								{records.wayfinders.map.value} · {String(children().length)} children
+								{records.wayfinders.map.value} ·{' '}
+								{children().length === 1
+									? content.oneChild.value
+									: content.childCount({ count: String(children().length) }).value}
 							</p>
 						</div>
 						<aside

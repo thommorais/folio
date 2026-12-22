@@ -15,6 +15,7 @@ import { ProgressMeter } from '_/components/records/progress'
 import { StatusGlyph } from '_/components/records/status'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
+import { SelectHint } from '_/components/states/select-hint'
 import { Gone } from '_/components/states/gone'
 import { useProjectData } from '_/features/project/use-project'
 
@@ -41,14 +42,14 @@ const progressOf = (plan: Plan, tickets: readonly Ticket[]): Progress | undefine
 	return { done: steps.filter(ticket => ticket.status === 'done').length, total: steps.length }
 }
 
-const PlanCreate = (props: {
+const PlanForm = (props: {
 	readonly project: string
 	readonly tickets: readonly Ticket[]
 	readonly onCreated: (plan: Plan) => void
+	readonly onClose: () => void
 }) => {
 	const content = useIntlayer('plans')
 	const { plans } = useContainer()
-	const [open, setOpen] = createSignal(false)
 	const [title, setTitle] = createSignal('')
 	const [goal, setGoal] = createSignal('')
 	const [status, setStatus] = createSignal<'draft' | 'active' | 'done' | 'abandoned'>('active')
@@ -74,80 +75,70 @@ const PlanCreate = (props: {
 			setError(result.error)
 			return
 		}
-		setOpen(false)
-		setTitle('')
-		setGoal('')
 		props.onCreated(result.data)
 	}
 
 	return (
-		<>
-			<button
-				type='button'
-				class='bg-fg text-canvas inline-flex h-6 items-center gap-1 px-2 text-[12px] hover:opacity-90'
-				onClick={() => setOpen(value => !value)}
-			>
-				<Icon svg={Plus} class='size-3' />
-				{content.newPlan.value}
-			</button>
-			<Show when={open()}>
-				<div class='border-line flex flex-col gap-2 border-b p-3'>
-					<input
-						aria-label={content.draftTitle.value}
-						placeholder={content.draftTitle.value}
-						value={title()}
-						class='border-line text-fg h-7 border bg-transparent px-2 text-[13px] outline-none'
-						onInput={event => setTitle(event.currentTarget.value)}
-					/>
-					<textarea
-						aria-label={content.draftGoal.value}
-						placeholder={content.draftGoal.value}
-						value={goal()}
-						class='border-line text-fg min-h-16 border bg-transparent p-2 text-[13px] outline-none'
-						onInput={event => setGoal(event.currentTarget.value)}
-					/>
-					<div class='flex gap-2'>
-						<select
-							aria-label={content.draftStatus.value}
-							class='border-line text-fg h-7 border bg-transparent px-1 text-[13px]'
-							onChange={event => setStatus(event.currentTarget.value as 'draft' | 'active' | 'done' | 'abandoned')}
-						>
-							<For each={['draft', 'active', 'done', 'abandoned'] as const}>
-								{value => <option value={value}>{content.statuses[value].value}</option>}
-							</For>
-						</select>
-						<select
-							aria-label={content.attachTo.value}
-							class='border-line text-fg h-7 min-w-0 flex-1 border bg-transparent px-1 text-[13px]'
-							onChange={event => setTicket(event.currentTarget.value)}
-						>
-							<option value=''>{content.underProject.value}</option>
-							<For each={props.tickets}>{item => <option value={item.slug}>{item.title}</option>}</For>
-						</select>
-					</div>
-					<Show when={error()}>
-						{failure => (
-							<p role='alert' class='text-red text-[11px]'>
-								{content.createErrors[failure()].value}
-							</p>
+		<div class='border-line motion-safe:animate-folio-open flex shrink-0 flex-col gap-2 border-b p-3'>
+			<input
+				ref={element => queueMicrotask(() => element.focus())}
+				aria-label={content.draftTitle.value}
+				placeholder={content.draftTitle.value}
+				value={title()}
+				class='border-line text-fg h-7 border bg-transparent px-2 text-[13px] outline-none'
+				onInput={event => setTitle(event.currentTarget.value)}
+			/>
+			<textarea
+				aria-label={content.draftGoal.value}
+				placeholder={content.draftGoal.value}
+				value={goal()}
+				class='border-line text-fg min-h-16 border bg-transparent p-2 text-[13px] outline-none'
+				onInput={event => setGoal(event.currentTarget.value)}
+			/>
+			<div class='flex gap-2'>
+				<select
+					aria-label={content.draftStatus.value}
+					class='border-line text-fg h-7 border bg-transparent px-1 text-[13px]'
+					onChange={event => setStatus(event.currentTarget.value as 'draft' | 'active' | 'done' | 'abandoned')}
+				>
+					<For each={['draft', 'active', 'done', 'abandoned'] as const}>
+						{value => (
+							<option value={value} selected={value === status()}>
+								{content.statuses[value].value}
+							</option>
 						)}
-					</Show>
-					<div class='flex gap-2'>
-						<button
-							type='button'
-							class='bg-fg text-canvas inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
-							disabled={pending()}
-							onClick={() => void create()}
-						>
-							{pending() ? content.creating.value : content.create.value}
-						</button>
-						<button type='button' class='text-muted h-7 px-2 text-[12px]' onClick={() => setOpen(false)}>
-							{content.cancel.value}
-						</button>
-					</div>
-				</div>
+					</For>
+				</select>
+				<select
+					aria-label={content.attachTo.value}
+					class='border-line text-fg h-7 min-w-0 flex-1 border bg-transparent px-1 text-[13px]'
+					onChange={event => setTicket(event.currentTarget.value)}
+				>
+					<option value=''>{content.underProject.value}</option>
+					<For each={props.tickets}>{item => <option value={item.slug}>{item.title}</option>}</For>
+				</select>
+			</div>
+			<Show when={error()}>
+				{failure => (
+					<p role='alert' class='text-red text-[11px]'>
+						{content.createErrors[failure()].value}
+					</p>
+				)}
 			</Show>
-		</>
+			<div class='flex gap-2'>
+				<button
+					type='button'
+					class='bg-fg text-canvas inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
+					disabled={pending()}
+					onClick={() => void create()}
+				>
+					{pending() ? content.creating.value : content.create.value}
+				</button>
+				<button type='button' class='text-muted h-7 px-2 text-[12px]' onClick={() => props.onClose()}>
+					{content.cancel.value}
+				</button>
+			</div>
+		</div>
 	)
 }
 
@@ -159,6 +150,7 @@ const PlanList = (props: {
 	readonly onCreate: (plan: Plan) => void
 }) => {
 	const content = useIntlayer('plans')
+	const [creating, setCreating] = createSignal(false)
 
 	return (
 		<section class='border-line flex h-full w-96 shrink-0 flex-col border-r'>
@@ -168,9 +160,28 @@ const PlanList = (props: {
 			>
 				<span class='flex w-full items-center justify-between'>
 					<h1 class='text-fg text-[15px] font-medium'>{content.title.value}</h1>
-					<PlanCreate project={props.project} tickets={props.tickets} onCreated={props.onCreate} />
+					<button
+						type='button'
+						aria-expanded={creating() ? 'true' : 'false'}
+						class='bg-fg text-canvas inline-flex h-6 items-center gap-1 px-2 text-[12px] hover:opacity-90'
+						onClick={() => setCreating(value => !value)}
+					>
+						<Icon svg={Plus} class='size-3' />
+						{content.newPlan.value}
+					</button>
 				</span>
 			</header>
+			<Show when={creating()}>
+				<PlanForm
+					project={props.project}
+					tickets={props.tickets}
+					onCreated={plan => {
+						setCreating(false)
+						props.onCreate(plan)
+					}}
+					onClose={() => setCreating(false)}
+				/>
+			</Show>
 			<div class='min-h-0 flex-1 overflow-y-auto'>
 				<div class='bg-dim flex h-8 items-center gap-1.5 px-3 text-[13px]'>
 					{content.underProject.value}
@@ -473,11 +484,7 @@ const PlansPage = () => {
 						fallback={
 							<Show
 								when={params.plan}
-								fallback={
-									<div class='flex min-w-0 flex-1 items-center justify-center'>
-										<p class='text-muted text-[13px]'>{content.emptyHint.value}</p>
-									</div>
-								}
+								fallback={<SelectHint text={plans().length > 0 ? content.selectOne.value : content.emptyHint.value} />}
 							>
 								<Gone
 									title={content.goneTitle.value}

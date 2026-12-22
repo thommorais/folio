@@ -24,7 +24,7 @@ const ShortcutSheet = (props: { readonly open: boolean; readonly onClose: () => 
 		{ label: content.fold.value, keys: ['←', '→'] },
 		{ label: content.up.value, keys: ['←'] },
 		{ label: content.note.value, keys: ['n'] },
-		{ label: content.resize.value, keys: ['↑', '↓'] },
+		{ label: content.resize.value, keys: ['←', '→'] },
 		{ label: content.resetWidth.value, keys: ['dblclick'] },
 	]
 	const writing = (): readonly Shortcut[] => [

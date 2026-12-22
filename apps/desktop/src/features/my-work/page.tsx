@@ -13,6 +13,7 @@ import { StatusGlyph } from '_/components/records/status'
 import { TagChip } from '_/components/ui/tag-chip'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
+import { OptionSwitch } from '_/components/ui/option-switch'
 import { PageHeader } from '_/features/project/page-header'
 import { type WorkTicket, workMachine } from './work.machine'
 
@@ -82,20 +83,14 @@ const MyWorkPage = () => {
 				title={content.title.value}
 				hint={content.hint({ name: user() || 'you' }).value}
 				actions={
-					<div class='bg-dim flex h-7 items-center'>
-						<For each={['status', 'project'] as const}>
-							{mode => (
-								<button
-									type='button'
-									aria-pressed={groupBy() === mode ? 'true' : 'false'}
-									class='text-muted aria-pressed:bg-canvas aria-pressed:text-fg h-full px-2 text-[13px]'
-									onClick={() => setGroupBy(mode)}
-								>
-									{mode === 'status' ? content.byStatus.value : content.byProject.value}
-								</button>
-							)}
-						</For>
-					</div>
+					<OptionSwitch
+						options={[
+							{ value: 'status', label: content.byStatus.value },
+							{ value: 'project', label: content.byProject.value },
+						]}
+						value={groupBy()}
+						onChange={setGroupBy}
+					/>
 				}
 			/>
 			<div class='h-full overflow-y-auto'>

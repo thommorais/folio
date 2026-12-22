@@ -22,6 +22,7 @@ const docsContent = {
 		underTicket: t({ en: insert('under ticket {{id}}') }),
 		loadFailed: t({ en: 'Could not load the docs.' }),
 		open: t({ en: 'Open doc' }),
+		oneDoc: t({ en: '1 doc' }),
 		count: t({ en: insert('{{count}} docs') }),
 		edit: t({ en: 'Edit' }),
 		save: t({ en: 'Save' }),

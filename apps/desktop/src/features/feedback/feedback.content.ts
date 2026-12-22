@@ -7,6 +7,8 @@ const feedbackContent = {
 		open: t({ en: 'Open' }),
 		resolved: t({ en: 'Resolved' }),
 		dismissed: t({ en: 'Dismissed' }),
+		oneItem: t({ en: '1 item' }),
+		oneReply: t({ en: '1 reply' }),
 		items: t({ en: insert('{{count}} items') }),
 		replies: t({ en: insert('{{count}} replies') }),
 		openTicket: t({ en: 'Open ticket' }),

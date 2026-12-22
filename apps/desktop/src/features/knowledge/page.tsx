@@ -13,6 +13,7 @@ import { Icon } from '_/components/icon'
 import { Markdown } from '_/components/markdown/markdown'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
+import { SelectHint } from '_/components/states/select-hint'
 import { Gone } from '_/components/states/gone'
 import { knowledgeMachine } from './knowledge.machine'
 
@@ -247,7 +248,7 @@ const KnowledgePage = () => {
 					</button>
 				</header>
 				<Show when={creating()}>
-					<div class='border-line flex flex-col gap-2 border-b p-3'>
+					<div class='border-line motion-safe:animate-folio-open flex flex-col gap-2 border-b p-3'>
 						<input
 							aria-label={content.draftTitle.value}
 							placeholder={content.draftTitle.value}
@@ -312,16 +313,20 @@ const KnowledgePage = () => {
 							<For
 								each={filtered()}
 								fallback={
-									<li class='flex flex-col items-center gap-2 px-6 py-10 text-center'>
-										<span class='border-line flex size-8 items-center justify-center border'>
-											<Icon svg={BookOpen} class='text-muted size-4' />
-										</span>
-										<span class='text-fg text-[15px] font-medium'>{content.emptyTitle.value}</span>
-										<p class='text-muted max-w-64 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
-										<code class='bg-dim text-muted mt-1 px-2 py-1 font-mono text-[12px]'>
-											{content.emptyHint.value}
-										</code>
-									</li>
+									notes().length > 0 ? (
+										<li class='text-muted px-3 py-3 text-[13px]'>{content.noMatch.value}</li>
+									) : (
+										<li class='flex flex-col items-center gap-2 px-6 py-10 text-center'>
+											<span class='border-line flex size-8 items-center justify-center border'>
+												<Icon svg={BookOpen} class='text-muted size-4' />
+											</span>
+											<span class='text-fg text-[15px] font-medium'>{content.emptyTitle.value}</span>
+											<p class='text-muted max-w-64 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
+											<code class='bg-dim text-muted mt-1 px-2 py-1 font-mono text-[12px]'>
+												{content.emptyHint.value}
+											</code>
+										</li>
+									)
 								}
 							>
 								{note => (
@@ -357,14 +362,18 @@ const KnowledgePage = () => {
 							<Show
 								when={params.note}
 								fallback={
-									<div class='flex min-w-0 flex-1 flex-col items-center justify-center gap-2 px-8 text-center'>
-										<Icon svg={BookOpen} class='text-muted mb-1 size-5' />
-										<p class='text-fg text-[15px] font-medium'>{content.emptyTitle.value}</p>
-										<p class='text-muted max-w-72 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
-										<code class='bg-dim text-muted mt-1 px-2 py-1 font-mono text-[12px]'>
-											{content.emptyHint.value}
-										</code>
-									</div>
+									notes().length > 0 ? (
+										<SelectHint text={content.selectOne.value} />
+									) : (
+										<div class='flex min-w-0 flex-1 flex-col items-center justify-center gap-2 px-8 text-center'>
+											<Icon svg={BookOpen} class='text-muted mb-1 size-5' />
+											<p class='text-fg text-[15px] font-medium'>{content.emptyTitle.value}</p>
+											<p class='text-muted max-w-72 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
+											<code class='bg-dim text-muted mt-1 px-2 py-1 font-mono text-[12px]'>
+												{content.emptyHint.value}
+											</code>
+										</div>
+									)
 								}
 							>
 								<Gone

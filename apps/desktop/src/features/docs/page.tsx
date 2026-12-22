@@ -190,7 +190,9 @@ const DocsIndex = (props: {
 								{content.projectDocs.value}
 							</h2>
 							<span class='text-muted font-mono text-[11px]'>
-								{content.count({ count: String(projectDocs().length) }).value}
+								{projectDocs().length === 1
+									? content.oneDoc.value
+									: content.count({ count: String(projectDocs().length) }).value}
 							</span>
 						</div>
 						<ul>
