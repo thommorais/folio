@@ -5,6 +5,7 @@ import { StatusGlyph } from '_/components/records/status'
 import { RowSkeleton } from '_/components/states/row-skeleton'
 import { WayfinderChip } from '_/components/records/wayfinder'
 import { DropPanel } from '_/components/ui/drop-panel'
+import { createHighlight } from '_/components/ui/highlight'
 import { useFocusParam } from './focus-param'
 
 const COLUMNS = ['open', 'in_progress', 'blocked', 'pending', 'done'] as const
@@ -23,6 +24,7 @@ const BoardCard = (props: {
 	readonly ticket: Ticket
 	readonly parent?: Ticket
 	readonly selected: boolean
+	readonly highlight?: 'arrive' | 'change'
 	readonly onMove: (ticket: Ticket, status: TicketStatus) => void
 }) => {
 	const { hrefOf } = useFocusParam()
@@ -32,6 +34,7 @@ const BoardCard = (props: {
 	return (
 		<li
 			draggable='true'
+			data-highlight={props.highlight}
 			onDragStart={event => {
 				event.dataTransfer?.setData('text/plain', props.ticket.slug)
 				setDragging(true)
@@ -77,6 +80,11 @@ const BoardView = (props: BoardViewProps) => {
 	const content = useIntlayer('tickets')
 	const records = useIntlayer('records')
 	const [over, setOver] = createSignal<TicketStatus>()
+	const place = (ticket: Ticket) => `${ticket.id}:${ticket.status}`
+	const shown = () => (props.loading ? undefined : props.tickets.filter(ticket => !ticket.archived))
+	const arrived = createHighlight(() => shown()?.map(ticket => ticket.id))
+	const moved = createHighlight(() => shown()?.map(place))
+	const highlightOf = (ticket: Ticket) => (arrived(ticket.id) ? 'arrive' : moved(place(ticket)) ? 'change' : undefined)
 	const storageKey = (project: string) => `folio.board.columns.${project}`
 	const readHidden = (project: string): ReadonlySet<TicketStatus> => {
 		try {
@@ -178,6 +186,7 @@ const BoardView = (props: BoardViewProps) => {
 												ticket={ticket}
 												parent={parentOf(ticket)}
 												selected={ticket.slug === props.selected}
+												highlight={highlightOf(ticket)}
 												onMove={props.onMove}
 											/>
 										)}

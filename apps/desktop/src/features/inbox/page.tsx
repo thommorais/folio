@@ -8,6 +8,7 @@ import { useContainer } from '_/app/container'
 import { KindLabel } from '_/components/records/kind'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
+import { createHighlight } from '_/components/ui/highlight'
 import { Hint } from '_/components/ui/keycap'
 import { modalOpen } from '_/components/ui/modal'
 import { OptionSwitch } from '_/components/ui/option-switch'
@@ -36,6 +37,7 @@ const InboxPage = () => {
 	const [selectedId, setSelectedId] = createSignal<string>()
 	const navigate = useNavigate()
 	const { items } = inbox
+	const arrived = createHighlight(() => (inbox.loaded() ? items().map(item => item.id) : undefined))
 	const groups = createMemo(() => {
 		const map = new Map<string, InboxItem[]>()
 		for (const item of items()) {
@@ -155,6 +157,7 @@ const InboxPage = () => {
 											<For each={group()[1]} keyed={item => item.id}>
 												{item => (
 													<li
+														data-highlight={arrived(item().id) ? 'arrive' : undefined}
 														data-selected={selectedId() === item().id ? 'true' : undefined}
 														class={`border-line flex h-12 items-center gap-3 border-b ${selectedId() === item().id ? 'bg-dim/60' : ''}`}
 														onClick={() => setSelectedId(item().id)}

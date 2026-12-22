@@ -29,6 +29,7 @@ const FILTER_STATUSES: readonly TicketStatus[] = ['open', 'in_progress', 'blocke
 type TreePaneProps = {
 	readonly project: string
 	readonly rows: readonly TicketRow[]
+	readonly arrived: (id: string) => boolean
 	readonly selected?: string
 	readonly loading: boolean
 	readonly failed: boolean
@@ -48,6 +49,7 @@ const TreeRow = (props: {
 	readonly row: TicketRow
 	readonly project: string
 	readonly selected: boolean
+	readonly arrived: boolean
 	readonly onToggle: () => void
 }) => {
 	const content = useIntlayer('tickets')
@@ -57,6 +59,7 @@ const TreeRow = (props: {
 	return (
 		<li
 			role='treeitem'
+			data-highlight={props.arrived ? 'arrive' : undefined}
 			aria-level={props.row.depth + 1}
 			aria-expanded={props.row.hasChildren ? (props.row.expanded ? 'true' : 'false') : undefined}
 			aria-selected={props.selected ? 'true' : 'false'}
@@ -239,6 +242,7 @@ const TreePane = (props: TreePaneProps) => {
 									row={row()}
 									project={props.project}
 									selected={row().ticket.slug === props.selected}
+									arrived={props.arrived(row().ticket.id)}
 									onToggle={() => props.onToggle(row().ticket.id)}
 								/>
 							)}

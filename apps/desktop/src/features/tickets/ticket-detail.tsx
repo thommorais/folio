@@ -17,6 +17,7 @@ import { Gone } from '_/components/states/gone'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
 import { Button } from '_/components/ui/button'
+import { createHighlight } from '_/components/ui/highlight'
 import { IconButton } from '_/components/ui/icon-button'
 import { Keycap } from '_/components/ui/keycap'
 import { Segmented } from '_/components/ui/segmented'
@@ -151,6 +152,15 @@ const Properties = (props: {
 	readonly onChange: (change: TicketChange) => void
 }) => {
 	const content = useIntlayer('tickets')
+	const statusKey = () => `status:${props.ticket.status}`
+	const priorityKey = () => `priority:${props.ticket.priority}`
+	const assigneeKey = () => `assignee:${props.ticket.assignee}`
+	const dueKey = () => `due:${props.ticket.dueDate?.getTime() ?? ''}`
+	const changed = createHighlight(
+		() => [statusKey(), priorityKey(), assigneeKey(), dueKey()],
+		() => props.ticket.id,
+	)
+	const mark = (key: string) => (changed(key) ? 'change' : undefined)
 	const [editingNote, setEditingNote] = createSignal(false)
 	const [noteDraft, setNoteDraft] = createSignal('')
 	const startNote = () => {
@@ -182,16 +192,20 @@ const Properties = (props: {
 	return (
 		<>
 			<div class='flex flex-wrap items-center gap-2'>
-				<StatusMenu
-					status={props.ticket.status}
-					pending={props.saving}
-					onChange={status => props.onChange({ kind: 'status', status })}
-				/>
-				<PriorityMenu
-					priority={props.ticket.priority}
-					pending={props.saving}
-					onChange={priority => props.onChange({ kind: 'edit', edit: { priority } })}
-				/>
+				<span class='inline-flex' data-highlight={mark(statusKey())}>
+					<StatusMenu
+						status={props.ticket.status}
+						pending={props.saving}
+						onChange={status => props.onChange({ kind: 'status', status })}
+					/>
+				</span>
+				<span class='inline-flex' data-highlight={mark(priorityKey())}>
+					<PriorityMenu
+						priority={props.ticket.priority}
+						pending={props.saving}
+						onChange={priority => props.onChange({ kind: 'edit', edit: { priority } })}
+					/>
+				</span>
 				<Show when={props.ticket.wayfinder}>{kind => <WayfinderChip kind={kind()} />}</Show>
 				<Show when={props.ticket.archived}>
 					<TagChip>{content.archived.value}</TagChip>
@@ -202,16 +216,20 @@ const Properties = (props: {
 				<span class='text-muted font-mono text-[11px]'>
 					{content.size.value} {props.ticket.size ?? content.none.value}
 				</span>
-				<AssigneeField
-					assignee={props.ticket.assignee}
-					pending={props.saving}
-					onChange={assignee => props.onChange({ kind: 'edit', edit: { assignee } })}
-				/>
-				<DueField
-					dueDate={props.ticket.dueDate}
-					pending={props.saving}
-					onChange={dueDate => props.onChange({ kind: 'edit', edit: { dueDate } })}
-				/>
+				<span class='inline-flex' data-highlight={mark(assigneeKey())}>
+					<AssigneeField
+						assignee={props.ticket.assignee}
+						pending={props.saving}
+						onChange={assignee => props.onChange({ kind: 'edit', edit: { assignee } })}
+					/>
+				</span>
+				<span class='inline-flex' data-highlight={mark(dueKey())}>
+					<DueField
+						dueDate={props.ticket.dueDate}
+						pending={props.saving}
+						onChange={dueDate => props.onChange({ kind: 'edit', edit: { dueDate } })}
+					/>
+				</span>
 			</div>
 			<Show
 				when={editingNote()}

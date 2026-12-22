@@ -17,6 +17,7 @@
 	--folio-red: light-dark(#c62828, #f26363);
 	--folio-blue: light-dark(#0b6bcb, #3ba6f5);
 	--folio-mint: light-dark(#007a42, #00ce63);
+	--folio-highlight: light-dark(#12121238, #fafafa47);
 	--folio-scrim: light-dark(#ffffff99, #0d0d0dcc);
 	--folio-wash-open: light-dark(#12121214, #fafafa1a);
 	--folio-wash-progress: light-dark(#fccf2840, #fccf2826);
@@ -125,6 +126,33 @@
 	::selection {
 		background-color: var(--color-dim);
 	}
+}
+
+@keyframes folio-change {
+	0%,
+	20% {
+		background-color: var(--folio-highlight);
+		box-shadow: 0 0 0 2px var(--folio-highlight);
+	}
+}
+
+@keyframes folio-arrive {
+	0% {
+		opacity: 0;
+		background-color: var(--folio-highlight);
+	}
+	30% {
+		opacity: 1;
+		background-color: var(--folio-highlight);
+	}
+}
+
+[data-highlight='change'] {
+	animation: folio-change 600ms ease-out;
+}
+
+[data-highlight='arrive'] {
+	animation: folio-arrive 600ms ease-out;
 }
 
 @utility focus-bare {

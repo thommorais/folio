@@ -11,6 +11,7 @@ import { useContainer } from '_/app/container'
 import { Icon } from '_/components/icon'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
+import { createHighlight } from '_/components/ui/highlight'
 import { PageHeader } from '_/features/project/page-header'
 import { checksMachine } from './checks.machine'
 
@@ -34,12 +35,15 @@ const RESULT_TONE: Record<CheckResult['status'], string> = {
 const reviewCommand = (review: WaitingReview): string =>
 	`cd '${review.dir.replaceAll("'", String.raw`'\''`)}' && folio-review status ${review.id}`
 
-const ReviewRow = (props: { readonly review: WaitingReview }) => {
+const ReviewRow = (props: { readonly review: WaitingReview; readonly arrived: boolean }) => {
 	const content = useIntlayer('checks')
 	const [copied, setCopied] = createSignal(false)
 
 	return (
-		<li class='border-line flex items-start gap-2 border-b px-3 py-2.5'>
+		<li
+			data-highlight={props.arrived ? 'arrive' : undefined}
+			class='border-line flex items-start gap-2 border-b px-3 py-2.5'
+		>
 			<span class='bg-amber mt-1.5 size-2 shrink-0 rounded-full' />
 			<span class='flex min-w-0 flex-1 flex-col'>
 				<span class='text-fg truncate text-[13px]'>{props.review.goal || props.review.id}</span>
@@ -69,12 +73,17 @@ const ReviewRow = (props: { readonly review: WaitingReview }) => {
 	)
 }
 
-const RunRow = (props: { readonly run: CheckRun; readonly selected: boolean; readonly onSelect: () => void }) => {
+const RunRow = (props: {
+	readonly run: CheckRun
+	readonly selected: boolean
+	readonly highlight?: 'arrive' | 'change'
+	readonly onSelect: () => void
+}) => {
 	const content = useIntlayer('checks')
 	const now = () => new Date()
 
 	return (
-		<li class={`border-line border-b ${props.selected ? 'bg-dim' : ''}`}>
+		<li data-highlight={props.highlight} class={`border-line border-b ${props.selected ? 'bg-dim' : ''}`}>
 			<button
 				type='button'
 				class='flex w-full items-start gap-2 px-3 py-2.5 text-left'
@@ -129,6 +138,12 @@ const ChecksPage = () => {
 
 	const runs = () => snapshot().context.data?.runs ?? []
 	const reviews = () => snapshot().context.data?.reviews ?? []
+	const outcome = (run: CheckRun) => `${run.id}:${run.status}`
+	const arrivedRun = createHighlight(() => snapshot().context.data?.runs.map(run => run.id))
+	const changedRun = createHighlight(() => snapshot().context.data?.runs.map(outcome))
+	const arrivedReview = createHighlight(() => snapshot().context.data?.reviews.map(review => review.id))
+	const highlightOf = (run: CheckRun) =>
+		arrivedRun(run.id) ? 'arrive' : changedRun(outcome(run)) ? 'change' : undefined
 	const selected = () => runs().find(run => run.id === selectedId()) ?? runs()[0]
 	const runChecks = async () => {
 		if (container.checks === undefined) return
@@ -191,7 +206,9 @@ const ChecksPage = () => {
 									{content.waiting.value}
 								</h2>
 								<ul>
-									<For each={reviews()}>{review => <ReviewRow review={review} />}</For>
+									<For each={reviews()}>
+										{review => <ReviewRow review={review} arrived={arrivedReview(review.id)} />}
+									</For>
 								</ul>
 								<h2 class='text-fg border-line border-b px-3 pt-4 pb-1.5 text-[13px] font-medium'>
 									{content.runs.value}
@@ -204,7 +221,12 @@ const ChecksPage = () => {
 								<ul>
 									<For each={runs()}>
 										{run => (
-											<RunRow run={run} selected={selected()?.id === run.id} onSelect={() => setSelectedId(run.id)} />
+											<RunRow
+												run={run}
+												selected={selected()?.id === run.id}
+												highlight={highlightOf(run)}
+												onSelect={() => setSelectedId(run.id)}
+											/>
 										)}
 									</For>
 								</ul>

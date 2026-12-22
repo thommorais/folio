@@ -16,6 +16,7 @@ import { fromPromise } from 'xstate'
 import { useActor, useSelector } from '_/app/actor/use-actor'
 import { useContainer } from '_/app/container'
 import { projectPath, ticketPath } from '_/app/route-paths'
+import { createHighlight } from '_/components/ui/highlight'
 import { modalOpen } from '_/components/ui/modal'
 import { useNotify } from '_/components/ui/notice'
 import { BoardPanel } from './board-panel'
@@ -255,6 +256,11 @@ const TicketsPage = () => {
 	const expanded = useSelector(actor, state => state.context.expanded)
 	const focusedSlug = useSelector(actor, state => state.context.focus)
 	const loaded = createMemo(() => ticketList() ?? [])
+	const arrived = createHighlight(() =>
+		ticketList()
+			?.filter(ticket => !ticket.archived)
+			.map(ticket => ticket.id),
+	)
 	const [filter, setFilter] = createSignal<TicketFilter>({ statuses: [], text: '' })
 	const filtered = createMemo(() => {
 		const active = filter()
@@ -471,6 +477,7 @@ const TicketsPage = () => {
 						<TreePane
 							project={params.project}
 							rows={rows()}
+							arrived={arrived}
 							selected={params.ticket}
 							loading={snapshot().matches('loading') || snapshot().matches('idle')}
 							failed={snapshot().matches('failed')}
