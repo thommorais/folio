@@ -15,6 +15,7 @@ import { cn } from 'tailwind-variants'
 import { fromPromise } from 'xstate'
 import { useActor, useSelector } from '_/app/actor/use-actor'
 import { useContainer } from '_/app/container'
+import { useDataRefresh } from '_/app/refresh'
 import { projectPath, ticketPath } from '_/app/route-paths'
 import { createHighlight } from '_/components/ui/highlight'
 import { modalOpen } from '_/components/ui/modal'
@@ -118,6 +119,8 @@ const SelectedTicket = (props: {
 			setRailOpen(false)
 		},
 	)
+
+	useDataRefresh(() => send({ type: 'REFRESH' }))
 
 	createEffect(
 		() => props.replaced,
@@ -251,6 +254,8 @@ const TicketsPage = () => {
 			},
 		}),
 	)
+
+	useDataRefresh(() => send({ type: 'REFRESH' }))
 
 	const ticketList = useSelector(actor, state => state.context.tickets)
 	const expanded = useSelector(actor, state => state.context.expanded)

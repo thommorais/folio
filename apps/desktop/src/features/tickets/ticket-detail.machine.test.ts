@@ -138,4 +138,61 @@ describe('ticketDetailMachine', () => {
 		await waitFor(actor, state => state.matches('ready'))
 		expect(save).not.toHaveBeenCalled()
 	})
+
+	describe('refresh', () => {
+		const changed = { ...detail('a'), ticket: { slug: 'a', title: 'Changed' } as Ticket }
+
+		it('keeps the ticket until the new data arrives', async () => {
+			const load = vi
+				.fn<Load>()
+				.mockResolvedValueOnce(ok(detail('a')))
+				.mockResolvedValueOnce(ok(changed))
+			const { actor } = run(load)
+			await waitFor(actor, state => state.matches('ready'))
+
+			actor.send({ type: 'REFRESH' })
+			expect(actor.getSnapshot().matches('loading')).toBe(false)
+			expect(actor.getSnapshot().context.data).toEqual(detail('a'))
+
+			await waitFor(actor, state => state.matches('ready'))
+			expect(actor.getSnapshot().context.data).toEqual(changed)
+		})
+
+		it('keeps the ticket when the reload fails and shows a deleted ticket as gone', async () => {
+			const load = vi
+				.fn<Load>()
+				.mockResolvedValueOnce(ok(detail('a')))
+				.mockResolvedValueOnce(err(TicketsError.Unavailable))
+				.mockResolvedValueOnce(err(TicketsError.NotFound))
+			const { actor } = run(load)
+			await waitFor(actor, state => state.matches('ready'))
+
+			actor.send({ type: 'REFRESH' })
+			await waitFor(actor, state => state.matches('ready'))
+			expect(actor.getSnapshot().context.data).toEqual(detail('a'))
+
+			actor.send({ type: 'REFRESH' })
+			await waitFor(actor, state => state.matches('gone'))
+		})
+
+		it('saves a change during a reload and drops the old data', async () => {
+			let finish: (result: Safe<TicketDetail, TicketsError>) => void = () => {}
+			const old = new Promise<Safe<TicketDetail, TicketsError>>(resolve => {
+				finish = resolve
+			})
+			const load = vi
+				.fn<Load>()
+				.mockResolvedValueOnce(ok(detail('a')))
+				.mockReturnValueOnce(old)
+			const { actor } = run(load)
+			await waitFor(actor, state => state.matches('ready'))
+			actor.send({ type: 'REFRESH' })
+
+			actor.send({ type: 'CHANGE', change: { kind: 'edit', edit: { title: 'Renamed' } } })
+			finish(ok(detail('a')))
+
+			await waitFor(actor, state => state.matches('ready'))
+			expect(actor.getSnapshot().context.data?.ticket.title).toBe('Renamed')
+		})
+	})
 })

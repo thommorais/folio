@@ -22,9 +22,12 @@ const InlineField = (props: {
 	readonly onChange: (value: string) => void
 }) => {
 	const [editing, setEditing] = createSignal(false)
-	const initial = () => props.initial ?? props.value
+	let original = ''
+	let initial = ''
 	let typed = false
 	const edit = () => {
+		original = props.value
+		initial = props.initial ?? props.value
 		typed = false
 		setEditing(true)
 	}
@@ -34,11 +37,13 @@ const InlineField = (props: {
 		if (value !== props.value) props.onChange(value)
 	}
 	const confirm = (input: HTMLInputElement) => {
-		if (!input.validity.badInput) save(input.value.trim())
+		if (input.validity.badInput) return
+		const value = input.value.trim()
+		save(value === original ? props.value : value)
 	}
 	const leave = (input: HTMLInputElement) => {
 		const value = input.value.trim()
-		save(input.validity.badInput || (!typed && value === initial()) ? props.value : value)
+		save(input.validity.badInput || (!typed && value === initial) ? props.value : value)
 	}
 
 	return (
@@ -62,7 +67,7 @@ const InlineField = (props: {
 					ref={element => queueMicrotask(() => element.focus())}
 					type={props.type}
 					aria-label={props.label}
-					value={initial()}
+					value={initial}
 					maxlength={200}
 					autocomplete='off'
 					spellcheck={false}

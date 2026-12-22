@@ -1,7 +1,7 @@
 import { DropdownMenu } from '@journ/bloom-solid/dropdown-menu'
 import { PRIORITIES, type Priority, TICKET_STATUSES, type TicketStatus } from '@thom/desktop-core/domain/ticket'
 import { Archive, ArchiveRestore, Check, ChevronDown, Ellipsis, Pencil } from 'lucide-static'
-import { createSignal, For, Show } from 'solid-js'
+import { createSignal, For, Show, untrack } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { Icon } from '_/components/icon'
 import { PriorityChip, PriorityGlyph } from '_/components/records/priority'
@@ -161,12 +161,13 @@ const TitleEditor = (props: {
 	readonly onCancel: () => void
 }) => {
 	const content = useIntlayer('tickets')
+	const initial = untrack(() => props.title)
 	let done = false
 	const finish = (input: HTMLInputElement) => {
 		if (done) return
 		done = true
 		const next = input.value.trim()
-		if (next === props.title) props.onCancel()
+		if (next === initial || next === props.title) props.onCancel()
 		else props.onSave(next)
 	}
 
@@ -174,7 +175,7 @@ const TitleEditor = (props: {
 		<input
 			ref={element => queueMicrotask(() => element.select())}
 			aria-label={content.titleField.value}
-			value={props.title}
+			value={initial}
 			maxlength={200}
 			spellcheck={false}
 			class='border-line text-fg -mx-1.5 border bg-transparent px-1.5 text-[22px]/7 font-medium'
