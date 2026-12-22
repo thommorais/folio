@@ -43,6 +43,7 @@ use crate::failure::Failure;
 use crate::output;
 use crate::patch;
 use crate::runtime;
+use crate::scope;
 
 const SEARCH_LIMIT: u32 = 100;
 const PULL_REQUEST_TIMEOUT: Duration = Duration::from_secs(2);
@@ -55,54 +56,65 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
             agent,
             hooks,
         } => init(cli.root, name, path, agent, hooks),
+        Command::Use {
+            project,
+            clear,
+            here,
+        } => select_project(cli.root, project, clear, here),
         Command::Status => status(cli.root),
         Command::Stats => stats(cli.root),
         Command::Doctor => doctor(cli.root),
         Command::Project { command } => project(cli.root, command),
-        Command::Ticket { command } => ticket(cli.root, command),
-        Command::Plan { command } => plan(cli.root, command),
-        Command::Doc { command } => entries(cli.root, EntryKind::Doc, command),
-        Command::Journal { command } => entries(cli.root, EntryKind::Journal, command),
-        Command::Log { command } => logs(cli.root, command),
-        Command::Worklog { command } => worklog(cli.root, command),
-        Command::Review { command } => review(cli.root, command),
-        Command::Handoff { command } => handoffs(cli.root, command),
+        Command::Ticket { scope, command } => ticket(cli.root, scope.project, command),
+        Command::Plan { scope, command } => plan(cli.root, scope.project, command),
+        Command::Doc { scope, command } => {
+            entries(cli.root, scope.project, EntryKind::Doc, command)
+        }
+        Command::Journal { scope, command } => {
+            entries(cli.root, scope.project, EntryKind::Journal, command)
+        }
+        Command::Log { scope, command } => logs(cli.root, scope.project, command),
+        Command::Worklog { scope, command } => worklog(cli.root, scope.project, command),
+        Command::Review { scope, command } => review(cli.root, scope.project, command),
+        Command::Handoff { scope, command } => handoffs(cli.root, scope.project, command),
         Command::Resume {
-            project,
+            scope,
             ticket,
             compact,
-        } => resume(cli.root, project, ticket, compact),
+        } => resume(cli.root, scope.project, ticket, compact),
         Command::Search {
             query,
-            project,
+            scope,
+            all,
             kind,
             tags,
             page,
-        } => search(cli.root, query, project, kind, tags, page),
-        Command::Tags { project } => {
-            let folio = runtime::build(workspace_root(cli.root)?);
-            output::tag_counts(&folio.tag_counts(&project)?);
+        } => search(cli.root, query, scope.project, all, kind, tags, page),
+        Command::Tags { scope } => {
+            let root = workspace_root(cli.root)?;
+            let project = scope::require(&root, scope.project)?;
+            output::tag_counts(&runtime::build(root).tag_counts(&project)?);
             Ok(())
         }
         Command::Knowledge { command } => knowledge(cli.root, command),
         Command::Sync { command } => sync(cli.root, command),
         Command::Skills => skills(),
         Command::Migrate { command } => migrate(cli.root, command),
-        Command::Decision { command } => decision(cli.root, command),
-        Command::Interview { command } => interview(cli.root, command),
-        Command::Feedback { command } => feedback(cli.root, command),
+        Command::Decision { scope, command } => decision(cli.root, scope.project, command),
+        Command::Interview { scope, command } => interview(cli.root, scope.project, command),
+        Command::Feedback { scope, command } => feedback(cli.root, scope.project, command),
         Command::Claim {
             ticket,
-            project,
+            scope,
             ttl_minutes,
             session,
             force,
-        } => claim(cli.root, project, ticket, ttl_minutes, session, force),
-        Command::Release { ticket, project } => release(cli.root, project, ticket),
-        Command::Claims { project } => claims(cli.root, project),
+        } => claim(cli.root, scope.project, ticket, ttl_minutes, session, force),
+        Command::Release { ticket, scope } => release(cli.root, scope.project, ticket),
+        Command::Claims { scope } => claims(cli.root, scope.project),
         Command::Note {
             body,
-            project,
+            scope,
             ticket,
             plan,
             kind,
@@ -110,23 +122,32 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
             tags,
             outcome,
         } => note(
-            cli.root, body, project, ticket, plan, kind, title, tags, outcome,
+            cli.root,
+            body,
+            scope.project,
+            ticket,
+            plan,
+            kind,
+            title,
+            tags,
+            outcome,
         ),
         Command::Capture { command } => capture(cli.root, command),
-        Command::Session { command } => sessions(cli.root, command),
+        Command::Session { scope, command } => sessions(cli.root, scope.project, command),
     }
 }
 
 #[allow(clippy::too_many_arguments)]
 fn claim(
     root: Option<PathBuf>,
-    project: String,
+    project: Option<String>,
     ticket: String,
     ttl_minutes: u64,
     session: Option<String>,
     force: bool,
 ) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
+    let project = scope::require(&root, project)?;
     let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root);
     let actor = env::var("USER").unwrap_or_else(|_| "local".to_string());
@@ -139,8 +160,9 @@ fn claim(
     Ok(())
 }
 
-fn release(root: Option<PathBuf>, project: String, ticket: String) -> anyhow::Result<()> {
+fn release(root: Option<PathBuf>, project: Option<String>, ticket: String) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
+    let project = scope::require(&root, project)?;
     let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root);
     folio.release_ticket(&project, &ticket)?;
@@ -148,22 +170,27 @@ fn release(root: Option<PathBuf>, project: String, ticket: String) -> anyhow::Re
     Ok(())
 }
 
-fn claims(root: Option<PathBuf>, project: String) -> anyhow::Result<()> {
+fn claims(root: Option<PathBuf>, project: Option<String>) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
+    let project = scope::require(&root, project)?;
     let folio = runtime::build(root);
     output::claims(&folio.claims(&project)?);
     Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]
-fn review(root: Option<PathBuf>, command: ReviewCommand) -> anyhow::Result<()> {
+fn review(
+    root: Option<PathBuf>,
+    project: Option<String>,
+    command: ReviewCommand,
+) -> anyhow::Result<()> {
     let ReviewCommand::Import {
-        project,
         ticket,
         review,
         all,
     } = command;
     let root = workspace_root(root)?;
+    let project = scope::require(&root, project)?;
     let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root);
     let parent = folio.get_ticket(&project, &ticket)?;
@@ -262,17 +289,16 @@ fn found<T>(result: folio_domain::DomainResult<T>) -> folio_domain::DomainResult
     }
 }
 
-fn worklog(root: Option<PathBuf>, command: WorklogCommand) -> anyhow::Result<()> {
-    let WorklogCommand::Write {
-        body,
-        ticket,
-        plan,
-        project,
-    } = command;
+fn worklog(
+    root: Option<PathBuf>,
+    project: Option<String>,
+    command: WorklogCommand,
+) -> anyhow::Result<()> {
+    let WorklogCommand::Write { body, ticket, plan } = command;
     let root = workspace_root(root)?;
     let _lock = runtime::lock(root.clone())?;
     let store = MarkdownStore::new(root.clone());
-    let folio = runtime::build(root);
+    let folio = runtime::build(root.clone());
     if ticket.is_some() && plan.is_some() {
         bail!(Failure::rejected("give --ticket or --plan, not both"));
     }
@@ -294,6 +320,14 @@ fn worklog(root: Option<PathBuf>, command: WorklogCommand) -> anyhow::Result<()>
                 if holds_target {
                     matches.push(project);
                 }
+            }
+            if matches.len() > 1
+                && let Some(default) = scope::optional(&root, None)?
+                && let Some(position) = matches
+                    .iter()
+                    .position(|project| project.slug.as_str() == default)
+            {
+                matches = vec![matches.swap_remove(position)];
             }
             match matches.len() {
                 1 => matches.remove(0),
@@ -331,7 +365,7 @@ fn worklog(root: Option<PathBuf>, command: WorklogCommand) -> anyhow::Result<()>
 fn note(
     root: Option<PathBuf>,
     body: String,
-    project: String,
+    project: Option<String>,
     ticket: Option<String>,
     plan: Option<String>,
     kind: Option<String>,
@@ -340,6 +374,7 @@ fn note(
     outcome: Option<String>,
 ) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
+    let project = scope::require(&root, project)?;
     let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root);
     let kind = match kind.as_deref() {
@@ -415,13 +450,17 @@ fn provenance_meta() -> BTreeMap<String, String> {
     meta
 }
 
-fn feedback(root: Option<PathBuf>, command: FeedbackCommand) -> anyhow::Result<()> {
+fn feedback(
+    root: Option<PathBuf>,
+    project: Option<String>,
+    command: FeedbackCommand,
+) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
+    let project = scope::require(&root, project)?;
     let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root);
     match command {
         FeedbackCommand::Create {
-            project,
             content,
             kind,
             page,
@@ -452,22 +491,17 @@ fn feedback(root: Option<PathBuf>, command: FeedbackCommand) -> anyhow::Result<(
             )?;
             output::feedback(&feedback);
         }
-        FeedbackCommand::List {
-            project,
-            status,
-            page,
-        } => {
+        FeedbackCommand::List { status, page } => {
             let status = status
                 .map(|value| FeedbackStatus::parse(&value))
                 .transpose()?;
             let feedback = folio.list_feedback(&project, &FeedbackFilter { status })?;
             output::feedback_list(&paged(feedback, &page));
         }
-        FeedbackCommand::Show { project, feedback } => {
+        FeedbackCommand::Show { feedback } => {
             output::feedback(&folio.get_feedback(&project, &feedback)?);
         }
         FeedbackCommand::Message {
-            project,
             feedback,
             content,
             author,
@@ -483,7 +517,6 @@ fn feedback(root: Option<PathBuf>, command: FeedbackCommand) -> anyhow::Result<(
             output::feedback(&feedback);
         }
         FeedbackCommand::Correction {
-            project,
             feedback,
             content,
             author,
@@ -499,7 +532,6 @@ fn feedback(root: Option<PathBuf>, command: FeedbackCommand) -> anyhow::Result<(
             output::feedback(&feedback);
         }
         FeedbackCommand::CorrectionResolve {
-            project,
             feedback,
             correction,
         } => {
@@ -509,24 +541,28 @@ fn feedback(root: Option<PathBuf>, command: FeedbackCommand) -> anyhow::Result<(
                 &correction,
             )?);
         }
-        FeedbackCommand::Resolve { project, feedback } => {
+        FeedbackCommand::Resolve { feedback } => {
             output::feedback(&folio.resolve_feedback(&project, &feedback)?);
         }
-        FeedbackCommand::Dismiss { project, feedback } => {
+        FeedbackCommand::Dismiss { feedback } => {
             output::feedback(&folio.dismiss_feedback(&project, &feedback)?);
         }
     }
     Ok(())
 }
 
-fn interview(root: Option<PathBuf>, command: InterviewCommand) -> anyhow::Result<()> {
+fn interview(
+    root: Option<PathBuf>,
+    project: Option<String>,
+    command: InterviewCommand,
+) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
+    let project = scope::require(&root, project)?;
     let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root);
     match command {
         InterviewCommand::Create {
             topic,
-            project,
             issue,
             created_by,
         } => {
@@ -544,22 +580,17 @@ fn interview(root: Option<PathBuf>, command: InterviewCommand) -> anyhow::Result
             )?;
             output::interview(&interview);
         }
-        InterviewCommand::List {
-            project,
-            status,
-            page,
-        } => {
+        InterviewCommand::List { status, page } => {
             let status = status
                 .map(|value| InterviewStatus::parse(&value))
                 .transpose()?;
             let interviews = folio.list_interviews(&project, &InterviewFilter { status })?;
             output::interview_list(&paged(interviews, &page));
         }
-        InterviewCommand::Show { project, interview } => {
+        InterviewCommand::Show { interview } => {
             output::interview(&folio.get_interview(&project, &interview)?);
         }
         InterviewCommand::AddQuestion {
-            project,
             interview,
             title,
             body,
@@ -585,7 +616,6 @@ fn interview(root: Option<PathBuf>, command: InterviewCommand) -> anyhow::Result
             output::interview(&interview);
         }
         InterviewCommand::Answer {
-            project,
             interview,
             question,
             option,
@@ -600,30 +630,28 @@ fn interview(root: Option<PathBuf>, command: InterviewCommand) -> anyhow::Result
             output::interview(&interview);
         }
         InterviewCommand::Skip {
-            project,
             interview,
             question,
         } => {
             let interview = folio.skip_question(&project, &interview, &question)?;
             output::interview(&interview);
         }
-        InterviewCommand::Complete { project, interview } => {
+        InterviewCommand::Complete { interview } => {
             let interview = folio.complete_interview(&project, &interview)?;
             output::interview(&interview);
         }
-        InterviewCommand::History { project, interview } => {
+        InterviewCommand::History { interview } => {
             let events = folio.list_interview_events(&project, &interview)?;
             output::interview_events(&events);
         }
-        InterviewCommand::Pending { project, interview } => {
+        InterviewCommand::Pending { interview } => {
             output::pending_interview(&folio.pending_interview(&project, &interview)?);
         }
-        InterviewCommand::Patch { project, interview } => {
+        InterviewCommand::Patch { interview } => {
             let patch = patch::parse(&read_text("-")?)?;
             output::interview(&folio.patch_interview(&project, &interview, patch)?);
         }
         InterviewCommand::Finish {
-            project,
             interview,
             answer,
             doc,
@@ -642,7 +670,6 @@ fn interview(root: Option<PathBuf>, command: InterviewCommand) -> anyhow::Result
             )?);
         }
         InterviewCommand::Term {
-            project,
             interview,
             term,
             definition,
@@ -652,7 +679,6 @@ fn interview(root: Option<PathBuf>, command: InterviewCommand) -> anyhow::Result
             output::interview(&folio.add_interview_term(&project, &interview, term)?);
         }
         InterviewCommand::Recommend {
-            project,
             interview,
             question,
             option,
@@ -663,7 +689,6 @@ fn interview(root: Option<PathBuf>, command: InterviewCommand) -> anyhow::Result
             );
         }
         InterviewCommand::Message {
-            project,
             interview,
             question,
             text,
@@ -684,14 +709,18 @@ fn parse_interview_option(value: &str) -> anyhow::Result<InterviewOption> {
     Ok(InterviewOption::create(key.trim(), text.trim())?)
 }
 
-fn decision(root: Option<PathBuf>, command: DecisionCommand) -> anyhow::Result<()> {
+fn decision(
+    root: Option<PathBuf>,
+    project: Option<String>,
+    command: DecisionCommand,
+) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
+    let project = scope::require(&root, project)?;
     let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root);
     match command {
         DecisionCommand::Propose {
             title,
-            project,
             context,
             drivers,
             options,
@@ -741,7 +770,6 @@ fn decision(root: Option<PathBuf>, command: DecisionCommand) -> anyhow::Result<(
             output::decision(&decision);
         }
         DecisionCommand::FromInterview {
-            project,
             interview,
             question,
             created_by,
@@ -754,7 +782,6 @@ fn decision(root: Option<PathBuf>, command: DecisionCommand) -> anyhow::Result<(
             output::decision(&decision);
         }
         DecisionCommand::Revise {
-            project,
             number,
             title,
             context,
@@ -786,7 +813,6 @@ fn decision(root: Option<PathBuf>, command: DecisionCommand) -> anyhow::Result<(
             output::decision(&folio.revise_decision(&project, number, content)?);
         }
         DecisionCommand::List {
-            project,
             status,
             query,
             page,
@@ -797,24 +823,24 @@ fn decision(root: Option<PathBuf>, command: DecisionCommand) -> anyhow::Result<(
             let decisions = folio.list_decisions(&project, &DecisionFilter { status, query })?;
             output::decision_list(&paged(decisions, &page));
         }
-        DecisionCommand::Show { project, number } => {
+        DecisionCommand::Show { number } => {
             output::decision(&folio.get_decision(&project, number)?);
         }
-        DecisionCommand::Accept { project, number } => {
+        DecisionCommand::Accept { number } => {
             output::decision(&folio.accept_decision(&project, number)?);
         }
-        DecisionCommand::Reject { project, number } => {
+        DecisionCommand::Reject { number } => {
             output::decision(&folio.reject_decision(&project, number)?);
         }
-        DecisionCommand::Deprecate { project, number } => {
+        DecisionCommand::Deprecate { number } => {
             output::decision(&folio.deprecate_decision(&project, number)?);
         }
-        DecisionCommand::History { project, number } => {
+        DecisionCommand::History { number } => {
             let mut versions = folio.decision_versions(&project, number)?;
             versions.push(folio.get_decision(&project, number)?);
             output::decision_versions(&versions);
         }
-        DecisionCommand::Export { project, dir } => {
+        DecisionCommand::Export { dir } => {
             let folder = match dir {
                 Some(folder) => folder,
                 None => git_output(".", &["rev-parse", "--show-toplevel"])
@@ -825,11 +851,7 @@ fn decision(root: Option<PathBuf>, command: DecisionCommand) -> anyhow::Result<(
             let decisions = folio.list_decisions(&project, &DecisionFilter::default())?;
             output::decision_export(&folder, &export::write(&folder, &decisions)?);
         }
-        DecisionCommand::Supersede {
-            project,
-            number,
-            by,
-        } => {
+        DecisionCommand::Supersede { number, by } => {
             output::decision(&folio.supersede_decision(&project, number, by)?);
         }
     }
@@ -1013,6 +1035,55 @@ fn install_agent_block(root: &Path, agent: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+fn select_project(
+    root: Option<PathBuf>,
+    project: Option<String>,
+    clear: bool,
+    here: bool,
+) -> anyhow::Result<()> {
+    let root = workspace_root(root)?;
+    let directory = env::current_dir().context("cannot read current directory")?;
+    if clear && here {
+        let _lock = runtime::lock(root.clone())?;
+        let (folder, removed) = scope::unbind(&root, &directory)?;
+        if removed {
+            eprintln!("removed the binding of {}", folder.display());
+        } else {
+            eprintln!("{} has no binding", folder.display());
+        }
+        return Ok(());
+    }
+    if clear {
+        println!("unset {}", scope::PROJECT_VARIABLE);
+        return Ok(());
+    }
+    let Some(reference) = project else {
+        if here {
+            bail!(Failure::usage("give the project to bind, or --clear"));
+        }
+        output::selection(scope::select(&root, &directory)?.as_ref());
+        return Ok(());
+    };
+    let project = resolve_project(&MarkdownStore::new(root.clone()), &reference)?;
+    if !here {
+        println!("export {}={}", scope::PROJECT_VARIABLE, project.slug);
+        return Ok(());
+    }
+    let _lock = runtime::lock(root.clone())?;
+    let folder = scope::bind(&root, &directory, project.slug.as_str())?;
+    eprintln!("bound {} to {}", folder.display(), project.slug);
+    if let Some(current) = scope::select(&root, &directory)?
+        && current.project != project.slug.as_str()
+    {
+        eprintln!(
+            "{}={} in this shell still wins",
+            scope::PROJECT_VARIABLE,
+            current.project
+        );
+    }
+    Ok(())
+}
+
 fn status(root: Option<PathBuf>) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
     let folio = runtime::build(root.clone());
@@ -1084,15 +1155,19 @@ fn project(root: Option<PathBuf>, command: ProjectCommand) -> anyhow::Result<()>
     Ok(())
 }
 
-fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
+fn ticket(
+    root: Option<PathBuf>,
+    project: Option<String>,
+    command: TicketCommand,
+) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
+    let project = scope::require(&root, project)?;
     let _lock = runtime::lock(root.clone())?;
     let store = MarkdownStore::new(root.clone());
     let folio = runtime::build(root);
     match command {
         TicketCommand::Create {
             title,
-            project,
             body,
             priority,
             size,
@@ -1128,7 +1203,6 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
             output::ticket(&folio.create_ticket(&project, input)?);
         }
         TicketCommand::List {
-            project,
             status,
             parent,
             plan,
@@ -1166,11 +1240,10 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
             };
             output::ticket_list(&paged(folio.list_tickets(&project, &filter)?, &page));
         }
-        TicketCommand::Show { project, ticket } => {
+        TicketCommand::Show { ticket } => {
             output::ticket(&folio.get_ticket(&project, &ticket)?);
         }
         TicketCommand::Update {
-            project,
             ticket,
             title,
             body,
@@ -1242,7 +1315,6 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
             }
         }
         TicketCommand::Resolve {
-            project,
             ticket,
             answer,
             detail,
@@ -1257,20 +1329,16 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
             };
             output::ticket(&closed);
         }
-        TicketCommand::Children {
-            project,
-            ticket,
-            all,
-        } => {
+        TicketCommand::Children { ticket, all } => {
             output::ticket_list(&folio.ticket_children(&project, &ticket, all)?);
         }
-        TicketCommand::Frontier { project, ticket } => {
+        TicketCommand::Frontier { ticket } => {
             output::ticket_list(&folio.ticket_frontier(&project, &ticket)?);
         }
-        TicketCommand::History { project, ticket } => {
+        TicketCommand::History { ticket } => {
             output::ticket_events(&folio.ticket_events(&project, &ticket)?);
         }
-        TicketCommand::Delete { project, ticket } => {
+        TicketCommand::Delete { ticket } => {
             let project = folio.get_project(&project)?;
             let sessions = SessionStore::list(&store, &project.id)?;
             let mut removal = folio.delete_ticket(project.slug.as_str(), &ticket)?;
@@ -1287,14 +1355,18 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn plan(root: Option<PathBuf>, command: PlanCommand) -> anyhow::Result<()> {
+fn plan(
+    root: Option<PathBuf>,
+    project: Option<String>,
+    command: PlanCommand,
+) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
+    let project = scope::require(&root, project)?;
     let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root);
     match command {
         PlanCommand::Create {
             title,
-            project,
             goal,
             ticket,
             status,
@@ -1310,7 +1382,6 @@ fn plan(root: Option<PathBuf>, command: PlanCommand) -> anyhow::Result<()> {
             output::plan(&folio.create_plan(&project, input)?);
         }
         PlanCommand::List {
-            project,
             status,
             ticket,
             page,
@@ -1328,11 +1399,10 @@ fn plan(root: Option<PathBuf>, command: PlanCommand) -> anyhow::Result<()> {
             };
             output::plan_list(&paged(folio.list_plans(&project, &filter)?, &page));
         }
-        PlanCommand::Show { project, plan } => {
+        PlanCommand::Show { plan } => {
             output::plan(&folio.get_plan(&project, &plan)?);
         }
         PlanCommand::Update {
-            project,
             plan,
             title,
             goal,
@@ -1350,21 +1420,26 @@ fn plan(root: Option<PathBuf>, command: PlanCommand) -> anyhow::Result<()> {
             refuse_empty(&update)?;
             output::plan(&folio.update_plan(&project, &plan, update)?);
         }
-        PlanCommand::Delete { project, plan } => {
+        PlanCommand::Delete { plan } => {
             output::removal(&folio.delete_plan(&project, &plan)?);
         }
     }
     Ok(())
 }
 
-fn entries(root: Option<PathBuf>, kind: EntryKind, command: EntryCommand) -> anyhow::Result<()> {
+fn entries(
+    root: Option<PathBuf>,
+    project: Option<String>,
+    kind: EntryKind,
+    command: EntryCommand,
+) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
+    let project = scope::require(&root, project)?;
     let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root.clone());
     match command {
         EntryCommand::Create {
             title,
-            project,
             body,
             ticket,
             plan,
@@ -1396,7 +1471,6 @@ fn entries(root: Option<PathBuf>, kind: EntryKind, command: EntryCommand) -> any
             output::entry(&folio.write_entry(input)?);
         }
         EntryCommand::List {
-            project,
             ticket,
             query,
             plan,
@@ -1435,23 +1509,18 @@ fn entries(root: Option<PathBuf>, kind: EntryKind, command: EntryCommand) -> any
             };
             output::entry_list(&paged(folio.list_entries(&project, &filter)?, &page));
         }
-        EntryCommand::Show { project, entry } => {
+        EntryCommand::Show { entry } => {
             let found = match folio.get_entry_of_kind(&project, kind, &entry) {
                 Err(DomainError::NotFound(_)) => folio.get_entry(&project, &entry)?,
                 other => other?,
             };
             output::entry(&found);
         }
-        EntryCommand::Append {
-            project,
-            entry,
-            section,
-        } => {
+        EntryCommand::Append { entry, section } => {
             let section = read_text(&section)?;
             output::entry(&folio.append_entry(&project, kind, &entry, &section)?);
         }
         EntryCommand::Update {
-            project,
             entry,
             slug,
             title,
@@ -1476,21 +1545,21 @@ fn entries(root: Option<PathBuf>, kind: EntryKind, command: EntryCommand) -> any
             refuse_empty(&update)?;
             output::entry(&folio.update_entry(&project, kind, &entry, update)?);
         }
-        EntryCommand::Delete { project, entry } => {
+        EntryCommand::Delete { entry } => {
             output::removal(&folio.delete_entry(&project, kind, &entry)?);
         }
     }
     Ok(())
 }
 
-fn logs(root: Option<PathBuf>, command: LogCommand) -> anyhow::Result<()> {
+fn logs(root: Option<PathBuf>, project: Option<String>, command: LogCommand) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
+    let project = scope::require(&root, project)?;
     let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root);
     match command {
         LogCommand::Write {
             body,
-            project,
             ticket,
             plan,
             tags,
@@ -1514,7 +1583,6 @@ fn logs(root: Option<PathBuf>, command: LogCommand) -> anyhow::Result<()> {
             output::entry(&folio.write_entry(input)?);
         }
         LogCommand::List {
-            project,
             ticket,
             plan,
             query,
@@ -1538,20 +1606,24 @@ fn logs(root: Option<PathBuf>, command: LogCommand) -> anyhow::Result<()> {
             };
             output::entry_list(&paged(folio.list_entries(&project, &filter)?, &page));
         }
-        LogCommand::Delete { project, log } => {
+        LogCommand::Delete { log } => {
             output::removal(&folio.delete_entry(&project, EntryKind::Log, &log)?);
         }
     }
     Ok(())
 }
 
-fn handoffs(root: Option<PathBuf>, command: HandoffCommand) -> anyhow::Result<()> {
+fn handoffs(
+    root: Option<PathBuf>,
+    project: Option<String>,
+    command: HandoffCommand,
+) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
+    let project = scope::require(&root, project)?;
     let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root);
     match command {
         HandoffCommand::Write {
-            project,
             ticket,
             body,
             outcome,
@@ -1572,12 +1644,7 @@ fn handoffs(root: Option<PathBuf>, command: HandoffCommand) -> anyhow::Result<()
             };
             output::entry(&folio.write_entry(input)?);
         }
-        HandoffCommand::List {
-            project,
-            ticket,
-            all,
-            page,
-        } => {
+        HandoffCommand::List { ticket, all, page } => {
             let handoffs = match ticket {
                 Some(ticket) => folio.entries_for_ticket(&project, &ticket, EntryKind::Handoff)?,
                 None => folio.list_handoffs(&project, all)?,
@@ -1590,11 +1657,12 @@ fn handoffs(root: Option<PathBuf>, command: HandoffCommand) -> anyhow::Result<()
 
 fn resume(
     root: Option<PathBuf>,
-    project: String,
+    project: Option<String>,
     ticket: String,
     compact: bool,
 ) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
+    let project = scope::require(&root, project)?;
     let folio = runtime::build(root);
     let resume = folio.resume(&project, &ticket)?;
     if compact && !output::is_json() {
@@ -1643,6 +1711,7 @@ fn search(
     root: Option<PathBuf>,
     query: String,
     project: Option<String>,
+    all: bool,
     kind: Vec<String>,
     tags: Vec<String>,
     page: Page,
@@ -1651,7 +1720,11 @@ fn search(
     let folio = runtime::build(root.clone());
     let index = SearchIndex::build(&folio, &root)?;
     let filter = SearchFilter {
-        project,
+        project: if all {
+            None
+        } else {
+            scope::optional(&root, project)?
+        },
         kinds: kind
             .iter()
             .map(|value| SearchKind::parse(value))
@@ -2086,7 +2159,7 @@ fn capture_context(
     if projects.is_empty() {
         bail!("no projects; create one with folio project create");
     }
-    let project = match project_ref {
+    let project = match scope::optional(&root, project_ref)? {
         Some(reference) => {
             let slug = Slug::parse(&reference)?;
             ProjectStore::by_slug(&store, &slug)?
@@ -2240,14 +2313,19 @@ fn capture_status(root: Option<PathBuf>) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn sessions(root: Option<PathBuf>, command: SessionCommand) -> anyhow::Result<()> {
+fn sessions(
+    root: Option<PathBuf>,
+    project: Option<String>,
+    command: SessionCommand,
+) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
+    let project = scope::optional(&root, project)?;
     let _lock = runtime::lock(root.clone())?;
     let store = MarkdownStore::new(root.clone());
     let folio = runtime::build(root);
     match command {
-        SessionCommand::List { project, live } => {
-            let projects = match project {
+        SessionCommand::List { all, live } => {
+            let projects = match project.filter(|_| !all) {
                 Some(reference) => {
                     let slug = Slug::parse(&reference)?;
                     vec![ProjectStore::by_slug(&store, &slug)?.ok_or_else(|| {
@@ -2266,18 +2344,14 @@ fn sessions(root: Option<PathBuf>, command: SessionCommand) -> anyhow::Result<()
             sessions.sort_by_key(|session| std::cmp::Reverse(session.started_at));
             output::session_list(&sessions);
         }
-        SessionCommand::Show { project, session } => {
-            let project = resolve_project(&store, &project)?;
+        SessionCommand::Show { session } => {
+            let project = resolve_project(&store, &scope::needed(project)?)?;
             let session = find_session(&store, &project, &session)?;
             let events = SessionEventStore::list(&store, &session)?;
             output::session_detail(&session, &events);
         }
-        SessionCommand::Attach {
-            project,
-            session,
-            ticket,
-        } => {
-            let project = resolve_project(&store, &project)?;
+        SessionCommand::Attach { session, ticket } => {
+            let project = resolve_project(&store, &scope::needed(project)?)?;
             let mut session = find_session(&store, &project, &session)?;
             let ticket = resolve_ticket(&store, &project, &ticket)?;
             session.attach(ticket.id, chrono::Utc::now());
@@ -2285,12 +2359,11 @@ fn sessions(root: Option<PathBuf>, command: SessionCommand) -> anyhow::Result<()
             output::session(&session);
         }
         SessionCommand::Summarize {
-            project,
             session,
             handoff,
             outcome,
         } => {
-            let project = resolve_project(&store, &project)?;
+            let project = resolve_project(&store, &scope::needed(project)?)?;
             let session = find_session(&store, &project, &session)?;
             let ticket_id = session.ticket_id.clone().ok_or_else(|| {
                 Failure::rejected("session has no ticket; run folio session attach")
@@ -2339,18 +2412,14 @@ fn sessions(root: Option<PathBuf>, command: SessionCommand) -> anyhow::Result<()
             };
             output::entry(&entry);
         }
-        SessionCommand::Blob {
-            project,
-            session,
-            blob,
-        } => {
-            let project = resolve_project(&store, &project)?;
+        SessionCommand::Blob { session, blob } => {
+            let project = resolve_project(&store, &scope::needed(project)?)?;
             let session = find_session(&store, &project, &session)?;
             let bytes = SessionBlobStore::get_blob(&store, &session, &blob)?;
             std::io::stdout().write_all(&bytes)?;
         }
-        SessionCommand::Snapshot { project, session } => {
-            let project = resolve_project(&store, &project)?;
+        SessionCommand::Snapshot { session } => {
+            let project = resolve_project(&store, &scope::needed(project)?)?;
             let mut session = find_session(&store, &project, &session)?;
             if git_snapshot(&store, &mut session)?.is_none() {
                 bail!("session working directory is not a usable git repository");
@@ -2773,21 +2842,25 @@ fn capture_hook_inner(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> 
         .get("cwd")
         .and_then(serde_json::Value::as_str)
         .map(PathBuf::from);
-    let root = workspace_root(root.or(cwd))?;
+    let root = workspace_root(root.or(cwd.clone()))?;
     let store = MarkdownStore::new(root.clone());
     let projects = ProjectStore::list(&store)?;
     if projects.is_empty() {
         bail!("no projects");
     }
-    let project = match env::var("FOLIO_PROJECT") {
-        Ok(reference) => {
+    let directory = match cwd.clone() {
+        Some(cwd) => cwd,
+        None => env::current_dir()?,
+    };
+    let project = match scope::select(&root, &directory)?.map(|selection| selection.project) {
+        Some(reference) => {
             let slug = Slug::parse(&reference)?;
             ProjectStore::by_slug(&store, &slug)?
                 .ok_or_else(|| Failure::not_found(format!("project {reference} not found")))?
         }
-        Err(_) if projects.len() == 1 => projects[0].clone(),
-        Err(_) => bail!(Failure::rejected(
-            "FOLIO_PROJECT is required with several projects"
+        None if projects.len() == 1 => projects[0].clone(),
+        None => bail!(Failure::rejected(
+            "no default project; run `folio use PROJECT --here` in this folder"
         )),
     };
     let (root, store, project, source, references) = capture_context(
@@ -2833,14 +2906,18 @@ fn session_start_context(root: Option<PathBuf>, payload: &serde_json::Value) -> 
     if projects.is_empty() {
         return Ok(());
     }
-    let project = match env::var("FOLIO_PROJECT") {
-        Ok(reference) => {
+    let directory = match cwd.clone() {
+        Some(cwd) => cwd,
+        None => env::current_dir()?,
+    };
+    let project = match scope::select(&root, &directory)?.map(|selection| selection.project) {
+        Some(reference) => {
             let slug = Slug::parse(&reference)?;
             ProjectStore::by_slug(&store, &slug)?
                 .ok_or_else(|| Failure::not_found(format!("project {reference} not found")))?
         }
-        Err(_) if projects.len() == 1 => projects[0].clone(),
-        Err(_) => return Ok(()),
+        None if projects.len() == 1 => projects[0].clone(),
+        None => return Ok(()),
     };
     let ticket = if let Ok(reference) = env::var("FOLIO_TICKET") {
         Some(resolve_ticket(&store, &project, &reference)?)
@@ -2894,7 +2971,7 @@ fn session_start_context(root: Option<PathBuf>, payload: &serde_json::Value) -> 
         }
     }
     text.push_str(&format!(
-        "read more: folio resume {} {} --compact",
+        "read more: folio resume --project {} {} --compact",
         project.slug, ticket.slug
     ));
     println!(

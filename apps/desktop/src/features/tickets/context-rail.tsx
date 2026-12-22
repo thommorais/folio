@@ -265,7 +265,7 @@ const ContextRail = (props: ContextRailProps) => {
 						<CopyRow
 							icon={Terminal}
 							label={content.resumeCommand.value}
-							value={`folio resume ${props.project} ${props.ticket.slug}`}
+							value={`folio resume ${props.ticket.slug} --project ${props.project}`}
 						/>
 					</div>
 				</Block>

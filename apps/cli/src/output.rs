@@ -16,6 +16,7 @@ use crate::present::{
     SearchHitView, SyncReportView, SyncStatusView, TagCountView, TicketView, WorkspaceStatusView,
     WorkspaceView,
 };
+use crate::scope::Selection;
 
 static JSON: AtomicBool = AtomicBool::new(false);
 
@@ -540,6 +541,20 @@ pub fn migration_view(snapshot: &folio_adapter_pocketbase::MigrationSnapshot) ->
         interview_events: snapshot.interview_events.len(),
         knowledge: snapshot.knowledge.len(),
         skipped: snapshot.skipped.clone(),
+    }
+}
+
+pub fn selection(selection: Option<&Selection>) {
+    if is_json() {
+        emit(&serde_json::json!({
+            "project": selection.map(|current| &current.project),
+            "source": selection.map(|current| &current.source),
+        }));
+        return;
+    }
+    match selection {
+        Some(current) => eprintln!("current project: {} ({})", current.project, current.source),
+        None => eprintln!("no project selected"),
     }
 }
 

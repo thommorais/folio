@@ -497,7 +497,7 @@ describe('context rail', () => {
 		expect(writeText).toHaveBeenLastCalledWith('how-dense-does-the-graph-get')
 
 		await click(named('Resume command'))
-		expect(writeText).toHaveBeenLastCalledWith('folio resume folio how-dense-does-the-graph-get')
+		expect(writeText).toHaveBeenLastCalledWith('folio resume how-dense-does-the-graph-get --project folio')
 		expect(text(rail()?.querySelector('[role="status"]'))).toBe('Copied')
 	})
 })

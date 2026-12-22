@@ -6,6 +6,7 @@ mod output;
 mod patch;
 mod present;
 mod runtime;
+mod scope;
 
 use clap::Parser;
 

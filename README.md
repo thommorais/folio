@@ -51,10 +51,11 @@ folio status
 Daily use:
 
 ```bash
-folio ticket create "OAuth callback" --project acme-web --priority high
-folio resume acme-web oauth-callback
-folio log write "wired the callback" --project acme-web --ticket oauth-callback
-folio handoff write - --project acme-web --ticket oauth-callback --outcome succeeded
+folio use acme-web --here
+folio ticket create "OAuth callback" --priority high
+folio resume oauth-callback
+folio log write "wired the callback" --ticket oauth-callback
+folio handoff write - --ticket oauth-callback --outcome succeeded
 folio sync commit -m "ticket: oauth callback" && folio sync push
 ```
 
