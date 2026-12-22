@@ -60,12 +60,20 @@ that the result was bad.
 folio ticket create "Title" --project PROJECT --priority high --size 3 --tags frontend,bug
 folio ticket update PROJECT TICKET --note "Where it stands"
 folio ticket update PROJECT TICKET --expect-updated-at 2026-12-03T12:00:00Z --note "Safe update"
+folio ticket update PROJECT TICKET --assignee ana --due 2027-01-15 --depends-on OTHER
+folio ticket update PROJECT TICKET --external-ref JIRA-1 --wayfinder research
+folio ticket frontier PROJECT MAP
+folio ticket list --project PROJECT --assignee ana
 folio ticket resolve PROJECT TICKET "The answer" --detail -
 folio ticket children PROJECT TICKET
 folio ticket history PROJECT TICKET
 folio claim TICKET --project PROJECT --ttl-minutes 30
 folio release TICKET --project PROJECT
 ```
+
+An empty value clears `--assignee`, `--due`, `--external-ref`, `--wayfinder` and
+`--depends-on`. `frontier` lists the children that can start: open or pending,
+unassigned, and not waiting on an unfinished ticket.
 
 `--expect-updated-at` rejects the write if the ticket changed since that
 timestamp. Read the current value from `folio ticket show --json` first.

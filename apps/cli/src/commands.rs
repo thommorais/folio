@@ -25,7 +25,7 @@ use folio_domain::{
     DecisionContent, DecisionOption, DecisionStatus, DomainError, EntryFilter, EntryKind,
     FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id, InterviewOption,
     InterviewStatus, InterviewTerm, PlanStatus, Priority, Session, SessionStatus, Size, Slug,
-    Status, TicketFilter,
+    Status, TicketFilter, Wayfinder,
 };
 
 use crate::cli::{
@@ -228,6 +228,7 @@ fn review(root: Option<PathBuf>, command: ReviewCommand) -> anyhow::Result<()> {
                 plan: None,
                 tags,
                 note: "Imported from folio-review".to_string(),
+                ..Default::default()
             },
         )?;
         created.push(child);
@@ -1001,6 +1002,11 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
             plan,
             tags,
             note,
+            assignee,
+            due,
+            external_ref,
+            wayfinder,
+            depends_on,
         } => {
             let input = NewTicket {
                 title,
@@ -1011,6 +1017,11 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
                 plan,
                 tags,
                 note,
+                assignee,
+                due_date: parse_due(due)?.flatten(),
+                external_ref,
+                wayfinder: parse_wayfinder(wayfinder)?.flatten(),
+                depends_on: references(depends_on),
             };
             output::ticket(&folio.create_ticket(&project, input)?);
         }
@@ -1021,6 +1032,7 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
             plan,
             tags,
             query,
+            assignee,
             all,
         } => {
             let project_record = folio.project_ref(&project)?;
@@ -1042,6 +1054,7 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
                 plan_id,
                 tags,
                 query,
+                assignee,
                 include_archived: all,
             };
             output::ticket_list(&folio.list_tickets(&project, &filter)?);
@@ -1066,6 +1079,11 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
             clear_plan,
             archive,
             unarchive,
+            assignee,
+            due,
+            external_ref,
+            wayfinder,
+            depends_on,
         } => {
             if archive && unarchive {
                 bail!(Failure::rejected(
@@ -1109,6 +1127,11 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
                 } else {
                     None
                 },
+                assignee,
+                due_date: parse_due(due)?,
+                external_ref,
+                wayfinder: parse_wayfinder(wayfinder)?,
+                depends_on: depends_on.map(references),
             };
             let updated = folio.update_ticket(&project, &ticket, update)?;
             match status {
@@ -1135,6 +1158,9 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
             all,
         } => {
             output::ticket_list(&folio.ticket_children(&project, &ticket, all)?);
+        }
+        TicketCommand::Frontier { project, ticket } => {
+            output::ticket_list(&folio.ticket_frontier(&project, &ticket)?);
         }
         TicketCommand::History { project, ticket } => {
             output::ticket_events(&folio.ticket_events(&project, &ticket)?);
@@ -1445,6 +1471,37 @@ fn read_optional(value: Option<String>) -> anyhow::Result<Option<String>> {
         Some(value) => Ok(Some(read_text(&value)?)),
         None => Ok(None),
     }
+}
+
+fn parse_due(
+    value: Option<String>,
+) -> anyhow::Result<Option<Option<chrono::DateTime<chrono::Utc>>>> {
+    let Some(value) = value else { return Ok(None) };
+    let value = value.trim();
+    if value.is_empty() {
+        return Ok(Some(None));
+    }
+    if let Ok(date) = value.parse::<chrono::NaiveDate>() {
+        return Ok(Some(Some(date.and_time(chrono::NaiveTime::MIN).and_utc())));
+    }
+    let at = chrono::DateTime::parse_from_rfc3339(value)
+        .context(Failure::rejected("--due must be YYYY-MM-DD or RFC 3339"))?;
+    Ok(Some(Some(at.with_timezone(&chrono::Utc))))
+}
+
+fn parse_wayfinder(value: Option<String>) -> folio_domain::DomainResult<Option<Option<Wayfinder>>> {
+    match value.as_deref().map(str::trim) {
+        None => Ok(None),
+        Some("") => Ok(Some(None)),
+        Some(value) => Ok(Some(Some(Wayfinder::parse(value)?))),
+    }
+}
+
+fn references(values: Vec<String>) -> Vec<String> {
+    values
+        .into_iter()
+        .filter(|value| !value.trim().is_empty())
+        .collect()
 }
 
 fn parse_size(value: Option<u8>) -> anyhow::Result<Option<Size>> {

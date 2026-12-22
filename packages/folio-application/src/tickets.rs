@@ -1,8 +1,8 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use folio_domain::{
-    DomainError, DomainResult, Entry, EntryKind, Status, Ticket, TicketEvent, TicketEventKind,
-    TicketFilter,
+    DomainError, DomainResult, Entry, EntryKind, Id, Project, Status, Ticket, TicketEvent,
+    TicketEventKind, TicketFilter,
 };
 
 use crate::{Folio, NewTicket, TicketUpdate};
@@ -20,8 +20,9 @@ impl Folio {
             Some(reference) => Some(self.plan(&project, reference)?.id),
             None => None,
         };
+        let depends_on = self.ticket_ids(&project, &input.depends_on)?;
         let now = self.clock.now();
-        let ticket = Ticket::create(
+        let mut ticket = Ticket::create(
             self.ids.next(),
             project.id,
             slug,
@@ -35,6 +36,11 @@ impl Folio {
             input.note,
             now,
         )?;
+        ticket.set_assignee(input.assignee, now)?;
+        ticket.set_external_ref(input.external_ref, now)?;
+        ticket.set_due_date(input.due_date, now);
+        ticket.set_wayfinder(input.wayfinder, now);
+        ticket.set_depends_on(depends_on, now);
         self.tickets.put(&ticket)?;
         self.record_ticket_event(
             &ticket,
@@ -109,6 +115,15 @@ impl Folio {
                 Some(reference) => Some(self.ticket(&project, &reference)?.id),
                 None => None,
             };
+            if let Some(id) = &id {
+                self.refuse_cycle(
+                    &project,
+                    &ticket.id,
+                    std::slice::from_ref(id),
+                    "parent",
+                    |t| t.parent_id.iter().cloned().collect(),
+                )?;
+            }
             ticket.set_parent(id, now);
         }
         if let Some(plan) = update.plan {
@@ -120,6 +135,25 @@ impl Folio {
         }
         if let Some(archived) = update.archived {
             ticket.set_archived(archived, now);
+        }
+        if let Some(assignee) = update.assignee {
+            ticket.set_assignee(assignee, now)?;
+        }
+        if let Some(due_date) = update.due_date {
+            ticket.set_due_date(due_date, now);
+        }
+        if let Some(external_ref) = update.external_ref {
+            ticket.set_external_ref(external_ref, now)?;
+        }
+        if let Some(wayfinder) = update.wayfinder {
+            ticket.set_wayfinder(wayfinder, now);
+        }
+        if let Some(references) = update.depends_on {
+            let ids = self.ticket_ids(&project, &references)?;
+            self.refuse_cycle(&project, &ticket.id, &ids, "depends_on", |t| {
+                t.depends_on.clone()
+            })?;
+            ticket.set_depends_on(ids, now);
         }
         self.tickets.put(&ticket)?;
         if ticket.note != before.note {
@@ -165,6 +199,21 @@ impl Folio {
         }
         if ticket.tags != before.tags {
             changed.push("tags");
+        }
+        if ticket.assignee != before.assignee {
+            changed.push("assignee");
+        }
+        if ticket.due_date != before.due_date {
+            changed.push("due_date");
+        }
+        if ticket.external_ref != before.external_ref {
+            changed.push("external_ref");
+        }
+        if ticket.wayfinder != before.wayfinder {
+            changed.push("wayfinder");
+        }
+        if ticket.depends_on != before.depends_on {
+            changed.push("depends_on");
         }
         if !changed.is_empty() {
             let mut meta = BTreeMap::new();
@@ -261,6 +310,70 @@ impl Folio {
                 .then(left.title.to_lowercase().cmp(&right.title.to_lowercase()))
         });
         Ok(children)
+    }
+
+    pub fn ticket_frontier(&self, project_ref: &str, reference: &str) -> DomainResult<Vec<Ticket>> {
+        let project = self.project(project_ref)?;
+        let parent = self.ticket(&project, reference)?;
+        let tickets = self.tickets.list(&project.id)?;
+        let unfinished: HashSet<Id> = tickets
+            .iter()
+            .filter(|ticket| !ticket.archived && !ticket.status.is_terminal())
+            .map(|ticket| ticket.id.clone())
+            .collect();
+        let mut frontier: Vec<Ticket> = tickets
+            .into_iter()
+            .filter(|ticket| {
+                ticket.parent_id.as_ref() == Some(&parent.id)
+                    && !ticket.archived
+                    && matches!(ticket.status, Status::Open | Status::Pending)
+                    && ticket.assignee.is_empty()
+                    && !ticket.depends_on.iter().any(|id| unfinished.contains(id))
+            })
+            .collect();
+        frontier.sort_by(|left, right| {
+            left.created_at
+                .cmp(&right.created_at)
+                .then(left.id.as_str().cmp(right.id.as_str()))
+        });
+        Ok(frontier)
+    }
+
+    fn ticket_ids(&self, project: &Project, references: &[String]) -> DomainResult<Vec<Id>> {
+        references
+            .iter()
+            .map(|reference| Ok(self.ticket(project, reference)?.id))
+            .collect()
+    }
+
+    fn refuse_cycle(
+        &self,
+        project: &Project,
+        ticket: &Id,
+        targets: &[Id],
+        field: &'static str,
+        links: impl Fn(&Ticket) -> Vec<Id>,
+    ) -> DomainResult<()> {
+        let edges: HashMap<Id, Vec<Id>> = self
+            .tickets
+            .list(&project.id)?
+            .iter()
+            .map(|other| (other.id.clone(), links(other)))
+            .collect();
+        let mut seen = HashSet::new();
+        let mut queue = targets.to_vec();
+        while let Some(id) = queue.pop() {
+            if &id == ticket {
+                return Err(DomainError::Invalid {
+                    field,
+                    reason: "it would make the ticket wait on or contain itself".to_string(),
+                });
+            }
+            if seen.insert(id.clone()) {
+                queue.extend(edges.get(&id).cloned().unwrap_or_default());
+            }
+        }
+        Ok(())
     }
 }
 

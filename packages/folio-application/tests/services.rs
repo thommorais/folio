@@ -17,7 +17,7 @@ use folio_domain::{
     Entry, EntryKind, Feedback, FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id,
     Interview, InterviewEvent, InterviewOption, InterviewStatus, InterviewTerm, Knowledge, Plan,
     PlanStatus, Priority, Project, QuestionStatus, Size, Slug, Status, Ticket, TicketEvent,
-    TicketFilter,
+    TicketFilter, Wayfinder,
 };
 
 #[derive(Default)]
@@ -530,6 +530,7 @@ fn ticket(folio: &Folio, project: &Project, title: &str) -> Ticket {
                 plan: None,
                 tags: vec!["bug".to_string()],
                 note: "state".to_string(),
+                ..Default::default()
             },
         )
         .unwrap()
@@ -1221,4 +1222,228 @@ fn claims_and_releases_a_ticket() {
             .unwrap()
             .is_none()
     );
+}
+
+fn titled(title: &str) -> NewTicket {
+    NewTicket {
+        title: title.to_string(),
+        ..NewTicket::default()
+    }
+}
+
+#[test]
+fn creates_a_ticket_with_its_planning_fields() {
+    let folio = folio();
+    let project = project(&folio);
+    let blocker = ticket(&folio, &project, "Blocker");
+
+    let created = folio
+        .create_ticket(
+            "acme-web",
+            NewTicket {
+                assignee: " Ana ".to_string(),
+                due_date: Some(now()),
+                external_ref: "JIRA-1".to_string(),
+                wayfinder: Some(Wayfinder::Research),
+                depends_on: vec!["blocker".to_string()],
+                ..titled("Planned")
+            },
+        )
+        .unwrap();
+
+    let stored = folio.get_ticket("acme-web", "planned").unwrap();
+    assert_eq!(stored, created);
+    assert_eq!(stored.assignee, "Ana");
+    assert_eq!(stored.due_date, Some(now()));
+    assert_eq!(stored.external_ref, "JIRA-1");
+    assert_eq!(stored.wayfinder, Some(Wayfinder::Research));
+    assert_eq!(stored.depends_on, vec![blocker.id]);
+}
+
+#[test]
+fn updates_and_clears_the_planning_fields() {
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Blocker");
+    ticket(&folio, &project, "Work");
+
+    let set = folio
+        .update_ticket(
+            "acme-web",
+            "work",
+            TicketUpdate {
+                assignee: Some("Ana".to_string()),
+                due_date: Some(Some(now())),
+                external_ref: Some("JIRA-1".to_string()),
+                wayfinder: Some(Some(Wayfinder::Task)),
+                depends_on: Some(vec!["blocker".to_string()]),
+                ..TicketUpdate::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(set.assignee, "Ana");
+    assert_eq!(set.depends_on.len(), 1);
+    let events = folio.ticket_events("acme-web", "work").unwrap();
+    assert_eq!(
+        events.last().unwrap().meta["fields"],
+        "assignee,due_date,external_ref,wayfinder,depends_on"
+    );
+
+    let cleared = folio
+        .update_ticket(
+            "acme-web",
+            "work",
+            TicketUpdate {
+                assignee: Some(String::new()),
+                due_date: Some(None),
+                external_ref: Some(String::new()),
+                wayfinder: Some(None),
+                depends_on: Some(Vec::new()),
+                ..TicketUpdate::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(cleared.assignee, "");
+    assert_eq!(cleared.due_date, None);
+    assert_eq!(cleared.external_ref, "");
+    assert_eq!(cleared.wayfinder, None);
+    assert!(cleared.depends_on.is_empty());
+}
+
+#[test]
+fn refuses_dependency_and_parent_cycles() {
+    let folio = folio();
+    let project = project(&folio);
+    for title in ["One", "Two", "Three"] {
+        ticket(&folio, &project, title);
+    }
+    let depend = |on: &str, reference: &str| {
+        folio.update_ticket(
+            "acme-web",
+            reference,
+            TicketUpdate {
+                depends_on: Some(vec![on.to_string()]),
+                ..TicketUpdate::default()
+            },
+        )
+    };
+    let nest = |parent: &str, reference: &str| {
+        folio.update_ticket(
+            "acme-web",
+            reference,
+            TicketUpdate {
+                parent: Some(Some(parent.to_string())),
+                ..TicketUpdate::default()
+            },
+        )
+    };
+
+    depend("one", "two").unwrap();
+    depend("two", "three").unwrap();
+    for result in [depend("three", "one"), depend("one", "one")] {
+        assert!(matches!(
+            result,
+            Err(DomainError::Invalid {
+                field: "depends_on",
+                ..
+            })
+        ));
+    }
+
+    nest("one", "two").unwrap();
+    nest("two", "three").unwrap();
+    for result in [nest("three", "one"), nest("one", "one")] {
+        assert!(matches!(
+            result,
+            Err(DomainError::Invalid {
+                field: "parent",
+                ..
+            })
+        ));
+    }
+    let one = folio.get_ticket("acme-web", "one").unwrap();
+    assert!(one.depends_on.is_empty() && one.parent_id.is_none());
+}
+
+#[test]
+fn the_frontier_lists_the_children_that_can_start() {
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Map");
+    let child = |title: &str, input: NewTicket| {
+        folio
+            .create_ticket(
+                "acme-web",
+                NewTicket {
+                    parent: Some("map".to_string()),
+                    ..NewTicket {
+                        title: title.to_string(),
+                        ..input
+                    }
+                },
+            )
+            .unwrap()
+    };
+    child("Free", NewTicket::default());
+    child(
+        "Waiting",
+        NewTicket {
+            depends_on: vec!["free".to_string()],
+            ..NewTicket::default()
+        },
+    );
+    child(
+        "Taken",
+        NewTicket {
+            assignee: "Ana".to_string(),
+            ..NewTicket::default()
+        },
+    );
+    child("Stuck", NewTicket::default());
+    folio
+        .set_ticket_status("acme-web", "stuck", Status::Blocked)
+        .unwrap();
+    let slugs = || {
+        folio
+            .ticket_frontier("acme-web", "map")
+            .unwrap()
+            .iter()
+            .map(|ticket| ticket.slug.to_string())
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(slugs(), ["free"]);
+    folio
+        .set_ticket_status("acme-web", "free", Status::Done)
+        .unwrap();
+    assert_eq!(slugs(), ["waiting"]);
+}
+
+#[test]
+fn lists_the_tickets_of_an_assignee() {
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Free");
+    folio
+        .create_ticket(
+            "acme-web",
+            NewTicket {
+                assignee: "Ana".to_string(),
+                ..titled("Taken")
+            },
+        )
+        .unwrap();
+
+    let listed = folio
+        .list_tickets(
+            "acme-web",
+            &TicketFilter {
+                assignee: Some("ana".to_string()),
+                ..TicketFilter::default()
+            },
+        )
+        .unwrap();
+
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].slug.as_str(), "taken");
 }

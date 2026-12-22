@@ -252,6 +252,7 @@ mod tests {
                     plan: None,
                     tags: Vec::new(),
                     note: String::new(),
+                    ..Default::default()
                 },
             )
             .unwrap();
@@ -301,6 +302,7 @@ mod tests {
                     plan: None,
                     tags: Vec::new(),
                     note: String::new(),
+                    ..Default::default()
                 },
             )
             .unwrap();

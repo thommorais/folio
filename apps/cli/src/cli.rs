@@ -200,6 +200,16 @@ pub enum TicketCommand {
         tags: Vec<String>,
         #[arg(long, default_value = "")]
         note: String,
+        #[arg(long, default_value = "")]
+        assignee: String,
+        #[arg(long, help = "YYYY-MM-DD or RFC 3339")]
+        due: Option<String>,
+        #[arg(long, default_value = "")]
+        external_ref: String,
+        #[arg(long, help = "map, research, prototype, grilling or task")]
+        wayfinder: Option<String>,
+        #[arg(long, value_delimiter = ',', help = "tickets that block this one")]
+        depends_on: Vec<String>,
     },
     List {
         #[arg(long)]
@@ -214,6 +224,8 @@ pub enum TicketCommand {
         tags: Vec<String>,
         #[arg(long)]
         query: Option<String>,
+        #[arg(long)]
+        assignee: Option<String>,
         #[arg(long)]
         all: bool,
     },
@@ -252,6 +264,23 @@ pub enum TicketCommand {
         archive: bool,
         #[arg(long)]
         unarchive: bool,
+        #[arg(long, help = "empty clears it")]
+        assignee: Option<String>,
+        #[arg(long, help = "YYYY-MM-DD or RFC 3339; empty clears it")]
+        due: Option<String>,
+        #[arg(long, help = "empty clears it")]
+        external_ref: Option<String>,
+        #[arg(
+            long,
+            help = "map, research, prototype, grilling or task; empty clears it"
+        )]
+        wayfinder: Option<String>,
+        #[arg(
+            long,
+            value_delimiter = ',',
+            help = "replaces the blockers; empty clears them"
+        )]
+        depends_on: Option<Vec<String>>,
     },
     Resolve {
         project: String,
@@ -265,6 +294,11 @@ pub enum TicketCommand {
         ticket: String,
         #[arg(long)]
         all: bool,
+    },
+    #[command(about = "List the children that can start: open, unblocked and unassigned")]
+    Frontier {
+        project: String,
+        ticket: String,
     },
     History {
         project: String,

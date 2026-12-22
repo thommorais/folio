@@ -78,6 +78,22 @@ pub fn ticket(ticket: &Ticket) {
     if !ticket.resolution.is_empty() {
         println!("  resolution: {}", ticket.resolution);
     }
+    if !ticket.assignee.is_empty() {
+        println!("  assignee: {}", ticket.assignee);
+    }
+    if let Some(due) = ticket.due_date {
+        println!("  due: {}", due.format("%Y-%m-%d"));
+    }
+    if !ticket.external_ref.is_empty() {
+        println!("  external ref: {}", ticket.external_ref);
+    }
+    if let Some(wayfinder) = ticket.wayfinder {
+        println!("  wayfinder: {}", wayfinder.as_str());
+    }
+    if !ticket.depends_on.is_empty() {
+        let ids: Vec<&str> = ticket.depends_on.iter().map(|id| id.as_str()).collect();
+        println!("  depends on: {}", ids.join(", "));
+    }
     println!("  id: {}", ticket.id);
     if !ticket.body.is_empty() {
         println!();

@@ -304,6 +304,36 @@ impl Ticket {
         self.updated_at = now;
     }
 
+    pub fn set_assignee(
+        &mut self,
+        assignee: impl Into<String>,
+        now: DateTime<Utc>,
+    ) -> DomainResult<()> {
+        self.assignee = normalize_optional(assignee.into(), "assignee", 200)?;
+        self.updated_at = now;
+        Ok(())
+    }
+
+    pub fn set_external_ref(
+        &mut self,
+        external_ref: impl Into<String>,
+        now: DateTime<Utc>,
+    ) -> DomainResult<()> {
+        self.external_ref = normalize_optional(external_ref.into(), "external_ref", 200)?;
+        self.updated_at = now;
+        Ok(())
+    }
+
+    pub fn set_due_date(&mut self, due_date: Option<DateTime<Utc>>, now: DateTime<Utc>) {
+        self.due_date = due_date;
+        self.updated_at = now;
+    }
+
+    pub fn set_wayfinder(&mut self, wayfinder: Option<Wayfinder>, now: DateTime<Utc>) {
+        self.wayfinder = wayfinder;
+        self.updated_at = now;
+    }
+
     pub fn set_status(&mut self, status: Status, now: DateTime<Utc>) -> DomainResult<()> {
         if self.status == Status::Cancelled && status != Status::Cancelled {
             return Err(DomainError::Conflict(
@@ -351,6 +381,7 @@ pub struct TicketFilter {
     pub plan_id: Option<Id>,
     pub tags: Vec<String>,
     pub query: Option<String>,
+    pub assignee: Option<String>,
     pub include_archived: bool,
 }
 
@@ -369,6 +400,11 @@ impl TicketFilter {
         }
         if let Some(plan) = &self.plan_id
             && ticket.plan_id.as_ref() != Some(plan)
+        {
+            return false;
+        }
+        if let Some(assignee) = &self.assignee
+            && ticket.assignee.to_lowercase() != assignee.trim().to_lowercase()
         {
             return false;
         }

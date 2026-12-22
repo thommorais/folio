@@ -1218,3 +1218,98 @@ fn a_worklog_finds_the_ticket_by_id_without_a_project() {
     );
     assert!(logs.contains("verified"), "{logs}");
 }
+
+#[test]
+fn plans_a_ticket_and_reads_the_frontier() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+    let json = |args: &[&str]| -> serde_json::Value {
+        serde_json::from_str(&run(root, &[args, &["--json"]].concat())).unwrap()
+    };
+
+    let created = json(&[
+        "ticket",
+        "create",
+        "Child",
+        "--project",
+        "acme-web",
+        "--parent",
+        "callback",
+        "--assignee",
+        "Ana",
+        "--due",
+        "2027-01-15",
+        "--external-ref",
+        "JIRA-1",
+        "--wayfinder",
+        "task",
+    ]);
+    assert_eq!(created["assignee"], "Ana");
+    assert_eq!(created["due_date"], "2027-01-15T00:00:00Z");
+    assert_eq!(created["external_ref"], "JIRA-1");
+    assert_eq!(created["wayfinder"], "task");
+
+    let mine = json(&[
+        "ticket",
+        "list",
+        "--project",
+        "acme-web",
+        "--assignee",
+        "ana",
+    ]);
+    assert_eq!(mine.as_array().unwrap().len(), 1);
+    let taken = json(&["ticket", "frontier", "acme-web", "callback"]);
+    assert!(taken.as_array().unwrap().is_empty());
+
+    let cleared = json(&[
+        "ticket",
+        "update",
+        "acme-web",
+        "child",
+        "--assignee",
+        "",
+        "--due",
+        "",
+        "--wayfinder",
+        "",
+    ]);
+    assert_eq!(cleared["assignee"], "");
+    assert!(cleared["due_date"].is_null() && cleared["wayfinder"].is_null());
+    let free = json(&["ticket", "frontier", "acme-web", "callback"]);
+    assert_eq!(free[0]["slug"], "child");
+
+    run(
+        root,
+        &["ticket", "create", "Later", "--project", "acme-web"],
+    );
+    let later = json(&[
+        "ticket",
+        "update",
+        "acme-web",
+        "later",
+        "--depends-on",
+        "child,callback",
+    ]);
+    assert_eq!(later["depends_on"].as_array().unwrap().len(), 2);
+    let shown = run(root, &["ticket", "show", "acme-web", "later"]);
+    assert!(shown.contains("depends on:"), "{shown}");
+
+    let (code, stderr) = attempt(
+        root,
+        &[
+            "ticket",
+            "update",
+            "acme-web",
+            "child",
+            "--depends-on",
+            "later",
+        ],
+    );
+    assert_eq!(code, 4, "{stderr}");
+    let (code, _) = attempt(
+        root,
+        &["ticket", "update", "acme-web", "child", "--due", "soon"],
+    );
+    assert_eq!(code, 4);
+}

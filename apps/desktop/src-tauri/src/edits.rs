@@ -71,6 +71,7 @@ pub fn create_ticket(folio: &Folio, project: &str, draft: TicketDraft) -> Domain
             plan: draft.plan,
             tags: draft.tags,
             note: draft.note,
+            ..Default::default()
         },
     )
 }
@@ -224,6 +225,7 @@ mod tests {
                     plan: None,
                     tags: Vec::new(),
                     note: String::new(),
+                    ..Default::default()
                 },
             )
             .unwrap();
