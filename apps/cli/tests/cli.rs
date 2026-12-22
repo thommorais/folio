@@ -1084,3 +1084,137 @@ fn imports_review_findings_as_children() {
     assert_eq!(value[0]["title"], "State is not checked on retry");
     assert_eq!(value[0]["priority"], "high");
 }
+
+fn attempt(root: &std::path::Path, args: &[&str]) -> (i32, String) {
+    let output = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .arg("--root")
+        .arg(root)
+        .args(args)
+        .output()
+        .unwrap();
+    (
+        output.status.code().unwrap(),
+        String::from_utf8_lossy(&output.stderr).to_string(),
+    )
+}
+
+fn workspace_with_ticket(root: &std::path::Path) -> String {
+    run(root, &["init", "--path", root.to_str().unwrap()]);
+    run(root, &["project", "create", "Acme Web"]);
+    let ticket = run(
+        root,
+        &[
+            "ticket",
+            "create",
+            "Callback",
+            "--project",
+            "acme-web",
+            "--json",
+        ],
+    );
+    let value: serde_json::Value = serde_json::from_str(&ticket).unwrap();
+    value["id"].as_str().unwrap().to_string()
+}
+
+#[test]
+fn a_missing_record_exits_three() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+
+    for args in [
+        &["ticket", "show", "acme-web", "nope"][..],
+        &["ticket", "show", "nope", "callback"],
+        &["session", "show", "acme-web", "nope"],
+        &["session", "list", "--project", "nope"],
+        &["worklog", "write", "x", "--ticket", "nope"],
+        &[
+            "worklog",
+            "write",
+            "x",
+            "--ticket",
+            "nope",
+            "--project",
+            "acme-web",
+        ],
+    ] {
+        let (code, stderr) = attempt(root, args);
+        assert_eq!(code, 3, "{args:?}: {stderr}");
+    }
+}
+
+#[test]
+fn a_rejected_input_exits_four() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+
+    for args in [
+        &[
+            "ticket",
+            "create",
+            "X",
+            "--project",
+            "acme-web",
+            "--priority",
+            "urgent",
+        ][..],
+        &[
+            "ticket",
+            "update",
+            "acme-web",
+            "callback",
+            "--archive",
+            "--unarchive",
+        ],
+        &[
+            "ticket",
+            "update",
+            "acme-web",
+            "callback",
+            "--expect-updated-at",
+            "yesterday",
+        ],
+        &["log", "write", "x", "--project", "acme-web"],
+        &[
+            "worklog", "write", "x", "--ticket", "callback", "--plan", "p",
+        ],
+    ] {
+        let (code, stderr) = attempt(root, args);
+        assert_eq!(code, 4, "{args:?}: {stderr}");
+    }
+}
+
+#[test]
+fn a_failure_outside_the_input_exits_one() {
+    let directory = tempfile::tempdir().unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(directory.path())
+        .env_remove("FOLIO_ROOT")
+        .args(["project", "list"])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+}
+
+#[test]
+fn a_worklog_finds_the_ticket_by_id_without_a_project() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let id = workspace_with_ticket(root);
+
+    run(root, &["worklog", "write", "verified", "--ticket", &id]);
+
+    let logs = run(
+        root,
+        &[
+            "log",
+            "list",
+            "--project",
+            "acme-web",
+            "--ticket",
+            "callback",
+        ],
+    );
+    assert!(logs.contains("verified"), "{logs}");
+}

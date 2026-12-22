@@ -22,9 +22,10 @@ use folio_application::{
     NewTicket, TicketUpdate,
 };
 use folio_domain::{
-    DecisionContent, DecisionOption, DecisionStatus, EntryFilter, EntryKind, FeedbackAnchor,
-    FeedbackKind, FeedbackStatus, HandoffOutcome, Id, InterviewOption, InterviewStatus,
-    InterviewTerm, PlanStatus, Priority, Session, SessionStatus, Size, Slug, Status, TicketFilter,
+    DecisionContent, DecisionOption, DecisionStatus, DomainError, EntryFilter, EntryKind,
+    FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id, InterviewOption,
+    InterviewStatus, InterviewTerm, PlanStatus, Priority, Session, SessionStatus, Size, Slug,
+    Status, TicketFilter,
 };
 
 use crate::cli::{
@@ -32,6 +33,7 @@ use crate::cli::{
     InterviewCommand, KnowledgeCommand, LogCommand, MigrateCommand, PlanCommand, ProjectCommand,
     ReviewCommand, SessionCommand, SyncCommand, TicketCommand, WorklogCommand,
 };
+use crate::failure::Failure;
 use crate::output;
 use crate::runtime;
 
@@ -234,6 +236,14 @@ fn review(root: Option<PathBuf>, command: ReviewCommand) -> anyhow::Result<()> {
     Ok(())
 }
 
+fn found<T>(result: folio_domain::DomainResult<T>) -> folio_domain::DomainResult<bool> {
+    match result {
+        Ok(_) => Ok(true),
+        Err(DomainError::NotFound(_)) => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
 fn worklog(root: Option<PathBuf>, command: WorklogCommand) -> anyhow::Result<()> {
     let WorklogCommand::Write {
         body,
@@ -246,28 +256,35 @@ fn worklog(root: Option<PathBuf>, command: WorklogCommand) -> anyhow::Result<()>
     let store = MarkdownStore::new(root.clone());
     let folio = runtime::build(root);
     if ticket.is_some() && plan.is_some() {
-        bail!("give --ticket or --plan, not both");
+        bail!(Failure::rejected("give --ticket or --plan, not both"));
+    }
+    if ticket.is_none() && plan.is_none() {
+        bail!(Failure::rejected("give --ticket or --plan"));
     }
     let project = match project {
         Some(reference) => resolve_project(&store, &reference)?,
         None => {
             let mut matches = Vec::new();
             for project in ProjectStore::list(&store)? {
-                let found = if let Some(ticket) = ticket.as_deref() {
-                    TicketStore::by_slug(&store, &project.id, &Slug::parse(ticket)?)?.is_some()
+                let holds_target = if let Some(ticket) = ticket.as_deref() {
+                    found(folio.ticket_ref(&project, ticket))?
                 } else if let Some(plan) = plan.as_deref() {
-                    PlanStore::by_slug(&store, &project.id, &Slug::parse(plan)?)?.is_some()
+                    found(folio.plan_ref(&project, plan))?
                 } else {
                     false
                 };
-                if found {
+                if holds_target {
                     matches.push(project);
                 }
             }
             match matches.len() {
                 1 => matches.remove(0),
-                0 => bail!("no project contains that ticket or plan; pass --project"),
-                _ => bail!("several projects contain that ticket or plan; pass --project"),
+                0 => bail!(Failure::not_found(
+                    "no project contains that ticket or plan; pass --project"
+                )),
+                _ => bail!(Failure::rejected(
+                    "several projects contain that ticket or plan; pass --project"
+                )),
             }
         }
     };
@@ -314,8 +331,12 @@ fn note(
     };
     let outcome = match (kind, outcome) {
         (EntryKind::Handoff, Some(outcome)) => Some(HandoffOutcome::parse(&outcome)?),
-        (EntryKind::Handoff, None) => bail!("--outcome is required for a handoff note"),
-        (_, Some(_)) => bail!("--outcome is only valid for a handoff note"),
+        (EntryKind::Handoff, None) => bail!(Failure::rejected(
+            "--outcome is required for a handoff note"
+        )),
+        (_, Some(_)) => bail!(Failure::rejected(
+            "--outcome is only valid for a handoff note"
+        )),
         (_, None) => None,
     };
     let body = read_text(&body)?;
@@ -603,7 +624,9 @@ fn interview(root: Option<PathBuf>, command: InterviewCommand) -> anyhow::Result
 }
 
 fn parse_interview_option(value: &str) -> anyhow::Result<InterviewOption> {
-    let (key, text) = value.split_once('=').context("--option must be key=text")?;
+    let (key, text) = value
+        .split_once('=')
+        .ok_or_else(|| Failure::rejected("--option must be key=text"))?;
     Ok(InterviewOption::create(key.trim(), text.trim())?)
 }
 
@@ -739,7 +762,9 @@ fn decision(root: Option<PathBuf>, command: DecisionCommand) -> anyhow::Result<(
 }
 
 fn parse_decision_option(value: &str) -> anyhow::Result<DecisionOption> {
-    let (key, text) = value.split_once('=').context("--option must be key=text")?;
+    let (key, text) = value
+        .split_once('=')
+        .ok_or_else(|| Failure::rejected("--option must be key=text"))?;
     Ok(DecisionOption::create(
         key.trim(),
         text.trim(),
@@ -761,7 +786,9 @@ fn migrate(root: Option<PathBuf>, command: MigrateCommand) -> anyhow::Result<()>
     }
     let _lock = runtime::lock(root)?;
     if !force && !ProjectStore::list(&store)?.is_empty() {
-        bail!("workspace already has projects; pass --force to merge");
+        bail!(Failure::rejected(
+            "workspace already has projects; pass --force to merge"
+        ));
     }
     for project in &snapshot.projects {
         ProjectStore::put(&store, project)?;
@@ -885,7 +912,9 @@ fn install_agent_block(root: &Path, agent: &str) -> anyhow::Result<()> {
         "claude" => vec!["CLAUDE.md"],
         "codex" => vec!["AGENTS.md"],
         "both" => vec!["CLAUDE.md", "AGENTS.md"],
-        other => bail!("unknown agent {other}; use claude, codex or both"),
+        other => bail!(Failure::rejected(format!(
+            "unknown agent {other}; use claude, codex or both"
+        ))),
     };
     for file in files {
         let path = root.join(file);
@@ -1039,7 +1068,9 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
             unarchive,
         } => {
             if archive && unarchive {
-                bail!("--archive and --unarchive are mutually exclusive");
+                bail!(Failure::rejected(
+                    "--archive and --unarchive are mutually exclusive"
+                ));
             }
             let parent = if clear_parent {
                 Some(None)
@@ -1063,7 +1094,7 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
                 expected_updated_at: match expect_updated_at {
                     Some(value) => Some(
                         chrono::DateTime::parse_from_rfc3339(&value)
-                            .context("--expect-updated-at must be RFC 3339")?
+                            .context(Failure::rejected("--expect-updated-at must be RFC 3339"))?
                             .with_timezone(&chrono::Utc),
                     ),
                     None => None,
@@ -1217,7 +1248,7 @@ fn logs(root: Option<PathBuf>, command: LogCommand) -> anyhow::Result<()> {
             tags,
         } => {
             if ticket.is_some() == plan.is_some() {
-                bail!("pass exactly one of --ticket or --plan");
+                bail!(Failure::rejected("pass exactly one of --ticket or --plan"));
             }
             let input = NewEntry {
                 project,
@@ -1594,14 +1625,16 @@ fn capture_context(
         Some(reference) => {
             let slug = Slug::parse(&reference)?;
             ProjectStore::by_slug(&store, &slug)?
-                .ok_or_else(|| anyhow::anyhow!("project {reference} not found"))?
+                .ok_or_else(|| Failure::not_found(format!("project {reference} not found")))?
         }
         None if projects.len() == 1 => projects[0].clone(),
-        None => bail!("workspace has several projects; pass --project"),
+        None => bail!(Failure::rejected(
+            "workspace has several projects; pass --project"
+        )),
     };
     let references = discover_sessions(path)?;
     if references.is_empty() {
-        bail!("no Claude transcripts found");
+        bail!(Failure::not_found("no Claude transcripts found"));
     }
     let source = ClaudeSource::new(root.clone());
     Ok((root, store, project, source, references))
@@ -1752,10 +1785,9 @@ fn sessions(root: Option<PathBuf>, command: SessionCommand) -> anyhow::Result<()
             let projects = match project {
                 Some(reference) => {
                     let slug = Slug::parse(&reference)?;
-                    vec![
-                        ProjectStore::by_slug(&store, &slug)?
-                            .ok_or_else(|| anyhow::anyhow!("project {reference} not found"))?,
-                    ]
+                    vec![ProjectStore::by_slug(&store, &slug)?.ok_or_else(|| {
+                        Failure::not_found(format!("project {reference} not found"))
+                    })?]
                 }
                 None => ProjectStore::list(&store)?,
             };
@@ -1796,7 +1828,7 @@ fn sessions(root: Option<PathBuf>, command: SessionCommand) -> anyhow::Result<()
             let project = resolve_project(&store, &project)?;
             let session = find_session(&store, &project, &session)?;
             let ticket_id = session.ticket_id.clone().ok_or_else(|| {
-                anyhow::anyhow!("session has no ticket; run folio session attach")
+                Failure::rejected("session has no ticket; run folio session attach")
             })?;
             let ticket = TicketStore::get(&store, &ticket_id)?;
             let events = SessionEventStore::list(&store, &session)?;
@@ -2066,7 +2098,7 @@ fn resolve_project(
 ) -> anyhow::Result<folio_domain::Project> {
     let slug = Slug::parse(reference)?;
     ProjectStore::by_slug(store, &slug)?
-        .ok_or_else(|| anyhow::anyhow!("project {reference} not found"))
+        .ok_or_else(|| Failure::not_found(format!("project {reference} not found")).into())
 }
 
 fn find_session(
@@ -2078,7 +2110,7 @@ fn find_session(
     sessions
         .into_iter()
         .find(|session| session.source_session_id == reference || session.id.as_str() == reference)
-        .ok_or_else(|| anyhow::anyhow!("session {reference} not found"))
+        .ok_or_else(|| Failure::not_found(format!("session {reference} not found")).into())
 }
 
 fn resolve_session_ticket(
@@ -2122,7 +2154,10 @@ fn resolve_ticket(
     }
     let ticket = TicketStore::get(store, &Id::parse(reference)?)?;
     if ticket.project_id != project.id {
-        bail!("ticket {reference} is not in {}", project.slug);
+        bail!(Failure::not_found(format!(
+            "ticket {reference} is not in {}",
+            project.slug
+        )));
     }
     Ok(ticket)
 }
@@ -2282,10 +2317,12 @@ fn capture_hook_inner(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> 
         Ok(reference) => {
             let slug = Slug::parse(&reference)?;
             ProjectStore::by_slug(&store, &slug)?
-                .ok_or_else(|| anyhow::anyhow!("project {reference} not found"))?
+                .ok_or_else(|| Failure::not_found(format!("project {reference} not found")))?
         }
         Err(_) if projects.len() == 1 => projects[0].clone(),
-        Err(_) => bail!("FOLIO_PROJECT is required with several projects"),
+        Err(_) => bail!(Failure::rejected(
+            "FOLIO_PROJECT is required with several projects"
+        )),
     };
     let (root, store, project, source, references) = capture_context(
         Some(root),
@@ -2334,7 +2371,7 @@ fn session_start_context(root: Option<PathBuf>, payload: &serde_json::Value) -> 
         Ok(reference) => {
             let slug = Slug::parse(&reference)?;
             ProjectStore::by_slug(&store, &slug)?
-                .ok_or_else(|| anyhow::anyhow!("project {reference} not found"))?
+                .ok_or_else(|| Failure::not_found(format!("project {reference} not found")))?
         }
         Err(_) if projects.len() == 1 => projects[0].clone(),
         Err(_) => return Ok(()),

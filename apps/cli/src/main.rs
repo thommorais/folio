@@ -1,5 +1,6 @@
 mod cli;
 mod commands;
+mod failure;
 mod output;
 mod present;
 mod runtime;
@@ -15,6 +16,6 @@ fn main() {
         } else {
             eprintln!("folio: {error}");
         }
-        std::process::exit(1);
+        std::process::exit(failure::exit_code(&error));
     }
 }
