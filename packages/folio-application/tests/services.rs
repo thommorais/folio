@@ -2355,3 +2355,63 @@ fn a_long_answer_does_not_block_the_finish() {
     assert_eq!(finished.decisions[0].slug.as_str(), "decision");
     assert_eq!(finished.decisions[0].content.outcome.chars().count(), 4000);
 }
+
+#[test]
+fn a_closed_interview_does_not_change() {
+    let folio = interview_on_a_ticket();
+    folio
+        .patch_interview(
+            "acme-web",
+            "storage",
+            InterviewPatch {
+                questions: vec![QuestionPatch {
+                    id: "late".to_string(),
+                    title: Some("Anything else?".to_string()),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    folio.complete_interview("acme-web", "storage").unwrap();
+    let closed = folio.get_interview("acme-web", "storage").unwrap();
+
+    let text = NewAnswer {
+        option: None,
+        text: Some("Yes".to_string()),
+    };
+    let attempts = [
+        folio.answer_question("acme-web", "storage", "late", text),
+        folio.skip_question("acme-web", "storage", "late"),
+        folio.add_interview_message(
+            "acme-web",
+            "storage",
+            "late",
+            "user".to_string(),
+            "Wait".to_string(),
+        ),
+        folio.recommend_question(
+            "acme-web",
+            "storage",
+            "late",
+            "yes".to_string(),
+            String::new(),
+        ),
+        folio.add_interview_term(
+            "acme-web",
+            "storage",
+            InterviewTerm::create("vault", "A folder", Vec::new()).unwrap(),
+        ),
+    ];
+
+    for attempt in attempts {
+        assert!(
+            matches!(&attempt, Err(DomainError::Conflict(reason)) if reason.contains("closed")),
+            "{attempt:?}"
+        );
+    }
+    assert_eq!(
+        folio.get_interview("acme-web", "storage").unwrap(),
+        closed
+    );
+}

@@ -10,7 +10,7 @@ import {
 import type { FinishedInterview, InterviewFinishInput, InterviewsError } from '@thom/desktop-core/ports/interviews'
 import { useParams } from '@solidjs/router'
 import { Check, ChevronRight, SkipForward } from 'lucide-static'
-import { createEffect, createSignal, For, Show } from 'solid-js'
+import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
 import type { Safe } from '@thom/safe-return'
 import { useIntlayer } from 'solid-intlayer'
 import { fromPromise } from 'xstate'
@@ -88,6 +88,7 @@ const QuestionNav = (props: {
 const QuestionCard = (props: {
 	readonly question: InterviewQuestion
 	readonly index: number
+	readonly answerable: boolean
 	readonly pending?: 'answer' | 'skip'
 	readonly onAnswer: (input: { option?: string; text?: string }) => void
 	readonly onSkip: () => void
@@ -111,7 +112,8 @@ const QuestionCard = (props: {
 							<button
 								type='button'
 								aria-pressed={option() === item.key ? 'true' : 'false'}
-								class='border-line aria-pressed:border-fg hover:bg-dim/40 flex items-start gap-2 border p-2.5 text-left aria-pressed:border-2'
+								disabled={!props.answerable}
+								class='border-line aria-pressed:border-fg enabled:hover:bg-dim/40 flex items-start gap-2 border p-2.5 text-left aria-pressed:border-2'
 								onClick={() => {
 									setOption(item.key)
 									setText('')
@@ -146,36 +148,38 @@ const QuestionCard = (props: {
 					</div>
 				)}
 			</Show>
-			<textarea
-				aria-label={content.answer.value}
-				placeholder={content.answerPlaceholder.value}
-				class='border-line text-fg min-h-24 w-full resize-y border bg-transparent p-2.5 text-[13px] outline-none'
-				value={text()}
-				onInput={event => {
-					setText(event.currentTarget.value)
-					if (event.currentTarget.value.trim() !== '') setOption(undefined)
-				}}
-			/>
-			<div class='flex items-center gap-2'>
-				<button
-					type='button'
-					class='bg-fg text-canvas inline-flex h-7.5 items-center gap-1.5 px-2.5 text-[13px] hover:opacity-90 disabled:opacity-40'
-					disabled={!canSend() || props.pending !== undefined}
-					onClick={() => props.onAnswer(option() === undefined ? { text: text().trim() } : { option: option() })}
-				>
-					<Icon svg={Check} />
-					{props.pending === 'answer' ? content.sending.value : content.send.value}
-				</button>
-				<button
-					type='button'
-					class='text-muted hover:text-fg inline-flex h-7.5 items-center gap-1.5 px-2 text-[13px]'
-					disabled={props.pending !== undefined}
-					onClick={() => props.onSkip()}
-				>
-					<Icon svg={SkipForward} />
-					{props.pending === 'skip' ? content.skipping.value : content.skip.value}
-				</button>
-			</div>
+			<Show when={props.answerable}>
+				<textarea
+					aria-label={content.answer.value}
+					placeholder={content.answerPlaceholder.value}
+					class='border-line text-fg min-h-24 w-full resize-y border bg-transparent p-2.5 text-[13px] outline-none'
+					value={text()}
+					onInput={event => {
+						setText(event.currentTarget.value)
+						if (event.currentTarget.value.trim() !== '') setOption(undefined)
+					}}
+				/>
+				<div class='flex items-center gap-2'>
+					<button
+						type='button'
+						class='bg-fg text-canvas inline-flex h-7.5 items-center gap-1.5 px-2.5 text-[13px] hover:opacity-90 disabled:opacity-40'
+						disabled={!canSend() || props.pending !== undefined}
+						onClick={() => props.onAnswer(option() === undefined ? { text: text().trim() } : { option: option() })}
+					>
+						<Icon svg={Check} />
+						{props.pending === 'answer' ? content.sending.value : content.send.value}
+					</button>
+					<button
+						type='button'
+						class='text-muted hover:text-fg inline-flex h-7.5 items-center gap-1.5 px-2 text-[13px]'
+						disabled={props.pending !== undefined}
+						onClick={() => props.onSkip()}
+					>
+						<Icon svg={SkipForward} />
+						{props.pending === 'skip' ? content.skipping.value : content.skip.value}
+					</button>
+				</div>
+			</Show>
 		</article>
 	)
 }
@@ -300,22 +304,17 @@ const InterviewRoom = (props: {
 }) => {
 	const content = useIntlayer('interview')
 	const { interviews } = useContainer()
-	const [selected, setSelected] = createSignal<InterviewQuestion>()
+	const [selectedId, setSelectedId] = createSignal<string>()
 	const [pending, setPending] = createSignal<'answer' | 'skip' | 'complete'>()
 	const [error, setError] = createSignal<InterviewsError>()
 	const [finishing, setFinishing] = createSignal(false)
 	const [finished, setFinished] = createSignal<FinishedInterview>()
-	const current = () => props.interview.questions.find(question => question.id === selected()?.id)
-
-	createEffect(
-		() => [props.interview, selected()] as const,
-		([interview, kept]) => {
-			const current = kept === undefined ? undefined : interview.questions.find(item => item.id === kept.id)
-			if (current !== kept) setSelected(current ?? nextQuestion(interview))
-		},
-	)
+	const current = () =>
+		props.interview.questions.find(question => question.id === selectedId()) ?? nextQuestion(props.interview)
+	const currentId = createMemo(() => current()?.id)
 
 	const answer = async (question: InterviewQuestion, input: { option?: string; text?: string }) => {
+		setSelectedId(question.id)
 		setPending('answer')
 		setError(undefined)
 		const result = await interviews.answer(props.project, props.interview.slug, question.id, input)
@@ -327,6 +326,7 @@ const InterviewRoom = (props: {
 		props.onReplace(result.data)
 	}
 	const skip = async (question: InterviewQuestion) => {
+		setSelectedId(question.id)
 		setPending('skip')
 		setError(undefined)
 		const result = await interviews.skip(props.project, props.interview.slug, question.id)
@@ -413,27 +413,38 @@ const InterviewRoom = (props: {
 				)}
 			</Show>
 			<div class='flex min-h-0 flex-1'>
-				<QuestionNav interview={props.interview} selected={selected()?.id} onSelect={setSelected} />
+				<QuestionNav
+					interview={props.interview}
+					selected={currentId()}
+					onSelect={question => setSelectedId(question.id)}
+				/>
 				<div class='min-w-0 flex-1 overflow-y-auto'>
-					<Show when={current()} fallback={<p class='text-muted m-8 text-[13px]'>{content.empty.value}</p>}>
-						{question => (
-							<>
-								<Show when={error()}>
-									{failure => (
-										<p role='alert' class='text-red px-8 pt-4 text-xs'>
-											{content.errors[failure()].value}
-										</p>
-									)}
-								</Show>
-								<QuestionCard
-									question={question()}
-									index={props.interview.questions.findIndex(item => item.id === question().id)}
-									pending={pending() === 'skip' ? 'skip' : pending() === 'answer' ? 'answer' : undefined}
-									onAnswer={input => void answer(question(), input)}
-									onSkip={() => void skip(question())}
-								/>
-							</>
-						)}
+					<Show
+						when={currentId()}
+						keyed
+						fallback={<p class='text-muted m-8 text-[13px]'>{content.noQuestions.value}</p>}
+					>
+						<Show when={current()}>
+							{question => (
+								<>
+									<Show when={error()}>
+										{failure => (
+											<p role='alert' class='text-red px-8 pt-4 text-xs'>
+												{content.errors[failure()].value}
+											</p>
+										)}
+									</Show>
+									<QuestionCard
+										question={question()}
+										index={props.interview.questions.findIndex(item => item.id === question().id)}
+										answerable={props.interview.status === 'active' && question().status === 'open'}
+										pending={pending() === 'skip' ? 'skip' : pending() === 'answer' ? 'answer' : undefined}
+										onAnswer={input => void answer(question(), input)}
+										onSkip={() => void skip(question())}
+									/>
+								</>
+							)}
+						</Show>
 					</Show>
 				</div>
 				<Show when={current()}>{question => <ThreadRail question={question()} terms={props.interview.terms} />}</Show>

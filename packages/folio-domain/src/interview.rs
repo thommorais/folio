@@ -331,6 +331,7 @@ impl Interview {
         answer: InterviewAnswer,
         now: DateTime<Utc>,
     ) -> DomainResult<()> {
+        self.ensure_active()?;
         let question = self
             .questions
             .iter_mut()
@@ -357,6 +358,7 @@ impl Interview {
     }
 
     pub fn add_term(&mut self, term: InterviewTerm, now: DateTime<Utc>) -> DomainResult<()> {
+        self.ensure_active()?;
         if self.terms.iter().any(|item| item.term == term.term) {
             return Err(DomainError::Conflict(format!(
                 "term {} already exists",
@@ -375,6 +377,7 @@ impl Interview {
         why: impl Into<String>,
         now: DateTime<Utc>,
     ) -> DomainResult<()> {
+        self.ensure_active()?;
         let option = option.into();
         let why = normalize_optional(why.into(), "recommendation", 20_000)?;
         let question = self
@@ -400,6 +403,7 @@ impl Interview {
         body: impl Into<String>,
         now: DateTime<Utc>,
     ) -> DomainResult<()> {
+        self.ensure_active()?;
         let role = normalize_text(role.into(), "message role", 40)?;
         let body = normalize_text(body.into(), "message body", 20_000)?;
         let question = self
@@ -417,6 +421,7 @@ impl Interview {
     }
 
     pub fn skip(&mut self, question_id: &str, now: DateTime<Utc>) -> DomainResult<()> {
+        self.ensure_active()?;
         let question = self
             .questions
             .iter_mut()
@@ -434,15 +439,20 @@ impl Interview {
     }
 
     pub fn complete(&mut self, now: DateTime<Utc>) -> DomainResult<()> {
-        if self.status != InterviewStatus::Active {
-            return Err(DomainError::Conflict(
-                "interview is already closed".to_string(),
-            ));
-        }
+        self.ensure_active()?;
         self.status = InterviewStatus::Completed;
         self.finished_at = Some(now);
         self.updated_at = now;
         Ok(())
+    }
+
+    pub(crate) fn ensure_active(&self) -> DomainResult<()> {
+        if self.status == InterviewStatus::Active {
+            return Ok(());
+        }
+        Err(DomainError::Conflict(
+            "interview is already closed".to_string(),
+        ))
     }
 
     pub(crate) fn latest_round(&self) -> u32 {

@@ -130,6 +130,43 @@ describe('Interviews', () => {
 		expect(answerField()?.value).toBe('Keep the hand-rolled pass')
 	})
 
+	it('selects the first open question when the room opens', async () => {
+		await mountApp('/projects/folio/interviews/how-dense')
+
+		expect(body()).toContain('Round 1 · question 2')
+		expect(named('Send answer')).toBeDefined()
+	})
+
+	it('says so when the interview has no questions', async () => {
+		const interview = { ...settled(), questions: [] }
+		await mountApp('/projects/folio/interviews/how-dense', { interviews: createFixtureInterviews([interview]) })
+
+		expect(body()).toContain('This interview has no questions yet.')
+	})
+
+	it('starts each question with an empty answer', async () => {
+		await mountApp('/projects/folio/interviews/how-dense')
+		const field = () => document.querySelector<HTMLTextAreaElement>('textarea[placeholder^="Answer in"]')
+		await type(field(), 'A draft for question two')
+
+		await click(buttonWith('What counts as out of scope?'))
+
+		expect(field()?.value).toBe('')
+	})
+
+	it('offers no answer controls on a settled question or a closed interview', async () => {
+		await mountApp('/projects/folio/interviews/how-dense')
+		await click(buttonWith('Does the map need a layout library?'))
+		expect(named('Send answer')).toBeUndefined()
+		expect(named('Skip')).toBeUndefined()
+
+		document.body.innerHTML = ''
+		const closed: Interview = { ...DEMO_INTERVIEWS[0]!, status: 'completed' }
+		await mountApp('/projects/folio/interviews/how-dense', { interviews: createFixtureInterviews([closed]) })
+		expect(body()).toContain('Where should the map live?')
+		expect(named('Send answer')).toBeUndefined()
+	})
+
 	it('explains a missing interview', async () => {
 		await mountApp('/projects/folio/interviews/missing')
 

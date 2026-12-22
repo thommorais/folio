@@ -7,6 +7,7 @@ const interviewContent = {
 		hint: t({ en: 'decision rooms attached to a ticket' }),
 		empty: t({ en: 'No interviews in this project.' }),
 		emptyDetail: t({ en: 'An interview is proposed by an agent, then answered here or from the CLI.' }),
+		noQuestions: t({ en: 'This interview has no questions yet.' }),
 		loadFailed: t({ en: 'Could not load the interviews.' }),
 		backToInterviews: t({ en: 'Interviews' }),
 		settled: t({ en: insert('{{settled}} of {{total}} settled') }),
@@ -59,7 +60,9 @@ const interviewContent = {
 		goneTitle: t({ en: 'This interview no longer exists' }),
 		goneDetail: t({ en: 'It may have been completed or removed. The project still lists the other interviews.' }),
 		errors: {
-			conflict: t({ en: 'That answer cannot be sent. Pick one option or write text, not both.' }),
+			conflict: t({
+				en: 'That answer cannot be sent. The question may be settled already, or the interview may be closed.',
+			}),
 			invalid: t({ en: 'That answer is not valid.' }),
 			'not-found': t({ en: 'This question no longer exists.' }),
 			unavailable: t({ en: 'The answer was not saved. Try again.' }),

@@ -3,7 +3,7 @@ use chrono::{DateTime, Utc};
 use crate::interview::InterviewQuestion;
 use crate::{
     DomainError, DomainResult, Interview, InterviewAction, InterviewOption,
-    InterviewRecommendation, InterviewStatus, InterviewTerm, QuestionStatus,
+    InterviewRecommendation, InterviewTerm, QuestionStatus,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -43,11 +43,7 @@ impl Interview {
         last_seq: u32,
         now: DateTime<Utc>,
     ) -> DomainResult<(Self, Vec<InterviewAction>)> {
-        if self.status != InterviewStatus::Active {
-            return Err(DomainError::Conflict(
-                "interview is already closed".to_string(),
-            ));
-        }
+        self.ensure_active()?;
         if patch == InterviewPatch::default() {
             return Err(DomainError::Required { field: "patch" });
         }
