@@ -154,6 +154,7 @@ mod tests {
 
     fn draft(kind: folio_domain::EntryKind, title: &str, body: &str) -> NewEntry {
         NewEntry {
+            origin: Default::default(),
             project: "acme".to_string(),
             kind,
             ticket: None,

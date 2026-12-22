@@ -33,7 +33,7 @@ impl Folio {
             meta.insert("outcome".to_string(), outcome.as_str().to_string());
         }
         let now = self.clock.now();
-        let entry = Entry::create(
+        let mut entry = Entry::create(
             self.ids.next(),
             project.id,
             ticket_id,
@@ -46,6 +46,9 @@ impl Folio {
             meta,
             now,
         )?;
+        entry.set_branch(input.origin.branch, now)?;
+        entry.set_pr(input.origin.pr, now)?;
+        entry.set_external_ref(input.origin.external_ref, now)?;
         self.entries.put(&entry)?;
         Ok(entry)
     }

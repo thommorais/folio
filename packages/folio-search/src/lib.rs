@@ -586,6 +586,7 @@ mod tests {
             .unwrap();
         folio
             .write_entry(NewEntry {
+                origin: Default::default(),
                 project: "acme".to_string(),
                 kind: EntryKind::Doc,
                 ticket: None,

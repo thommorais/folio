@@ -47,8 +47,12 @@ session finished its step and `failed` when it could not.
 ```
 folio log write "What changed and why" --project PROJECT --ticket TICKET
 folio doc create "Provider quirks" --project PROJECT --ticket TICKET --body -
+folio journal create "Shipped the nav" --project PROJECT --plan PLAN --external-ref JIRA-1
 folio handoff write "State, next, traps" --project PROJECT --ticket TICKET --outcome succeeded
 ```
+
+`journal create` records the Git branch and the open pull request of the current
+folder. Pass `--branch` or `--pr` to set them, or an empty value to leave them out.
 
 Use `-` to read a body from stdin. A handoff belongs to one ticket and requires
 `--outcome succeeded|failed`. `failed` means the session could not finish, not

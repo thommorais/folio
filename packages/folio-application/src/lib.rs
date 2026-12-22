@@ -27,7 +27,7 @@ use crate::ports::{
 };
 
 pub use crate::input::{
-    DecisionFilter, EntryUpdate, FeedbackFilter, InterviewFilter, KnowledgeUpdate, NewAnswer,
+    DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, InterviewFilter, KnowledgeUpdate, NewAnswer,
     NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection, NewFeedbackMessage, NewInterview,
     NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate, ProjectUpdate, SearchQuery,
     TicketUpdate,

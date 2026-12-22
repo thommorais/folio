@@ -83,8 +83,16 @@ pub struct EntryUpdate {
     pub external_ref: Option<String>,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct EntryOrigin {
+    pub branch: String,
+    pub pr: String,
+    pub external_ref: String,
+}
+
 #[derive(Clone, Debug)]
 pub struct NewEntry {
+    pub origin: EntryOrigin,
     pub project: String,
     pub kind: EntryKind,
     pub ticket: Option<String>,

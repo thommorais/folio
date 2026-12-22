@@ -3,6 +3,8 @@ use std::env;
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, bail};
 use flate2::Compression;
@@ -17,9 +19,10 @@ use folio_application::ports::{
     WorkspaceStore,
 };
 use folio_application::{
-    DecisionFilter, EntryUpdate, FeedbackFilter, InterviewFilter, KnowledgeUpdate, NewAnswer,
-    NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection, NewFeedbackMessage, NewInterview,
-    NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate, ProjectUpdate, TicketUpdate,
+    DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, InterviewFilter, KnowledgeUpdate,
+    NewAnswer, NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection, NewFeedbackMessage,
+    NewInterview, NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate, ProjectUpdate,
+    TicketUpdate,
 };
 use folio_domain::{
     DecisionContent, DecisionOption, DecisionStatus, DomainError, EntryFilter, EntryKind,
@@ -36,6 +39,8 @@ use crate::cli::{
 use crate::failure::Failure;
 use crate::output;
 use crate::runtime;
+
+const PULL_REQUEST_TIMEOUT: Duration = Duration::from_secs(2);
 
 pub fn run(cli: Cli) -> anyhow::Result<()> {
     match cli.command {
@@ -290,6 +295,7 @@ fn worklog(root: Option<PathBuf>, command: WorklogCommand) -> anyhow::Result<()>
         }
     };
     let entry = folio.write_entry(NewEntry {
+        origin: Default::default(),
         project: project.slug.to_string(),
         kind: EntryKind::Log,
         ticket,
@@ -354,6 +360,7 @@ fn note(
         (_, title) => title,
     };
     let entry = folio.write_entry(NewEntry {
+        origin: Default::default(),
         project,
         kind,
         ticket,
@@ -1265,21 +1272,32 @@ fn plan(root: Option<PathBuf>, command: PlanCommand) -> anyhow::Result<()> {
 fn entries(root: Option<PathBuf>, kind: EntryKind, command: EntryCommand) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
     let _lock = runtime::lock(root.clone())?;
-    let folio = runtime::build(root);
+    let folio = runtime::build(root.clone());
     match command {
         EntryCommand::Create {
             title,
             project,
             body,
             ticket,
+            plan,
             slug,
             tags,
+            branch,
+            pr,
+            external_ref,
         } => {
+            refuse_origin(kind, &[&branch, &pr, &external_ref])?;
+            let origin = if kind == EntryKind::Journal {
+                entry_origin(&root, branch, pr, external_ref)
+            } else {
+                EntryOrigin::default()
+            };
             let input = NewEntry {
+                origin,
                 project,
                 kind,
                 ticket,
-                plan: None,
+                plan,
                 title: Some(title),
                 slug,
                 body: read_text(&body)?,
@@ -1335,13 +1353,7 @@ fn entries(root: Option<PathBuf>, kind: EntryKind, command: EntryCommand) -> any
             pr,
             external_ref,
         } => {
-            if kind != EntryKind::Journal
-                && (branch.is_some() || pr.is_some() || external_ref.is_some())
-            {
-                bail!(Failure::rejected(
-                    "--branch, --pr and --external-ref belong to a journal entry"
-                ));
-            }
+            refuse_origin(kind, &[&branch, &pr, &external_ref])?;
             let update = EntryUpdate {
                 slug,
                 title,
@@ -1378,6 +1390,7 @@ fn logs(root: Option<PathBuf>, command: LogCommand) -> anyhow::Result<()> {
                 bail!(Failure::rejected("pass exactly one of --ticket or --plan"));
             }
             let input = NewEntry {
+                origin: Default::default(),
                 project,
                 kind: EntryKind::Log,
                 ticket,
@@ -1435,6 +1448,7 @@ fn handoffs(root: Option<PathBuf>, command: HandoffCommand) -> anyhow::Result<()
             tags,
         } => {
             let input = NewEntry {
+                origin: Default::default(),
                 project,
                 kind: EntryKind::Handoff,
                 ticket: Some(ticket),
@@ -1612,6 +1626,68 @@ fn read_optional(value: Option<String>) -> anyhow::Result<Option<String>> {
         Some(value) => Ok(Some(read_text(&value)?)),
         None => Ok(None),
     }
+}
+
+fn refuse_origin(kind: EntryKind, values: &[&Option<String>]) -> anyhow::Result<()> {
+    if kind != EntryKind::Journal && values.iter().any(|value| value.is_some()) {
+        bail!(Failure::rejected(
+            "--branch, --pr and --external-ref belong to a journal entry"
+        ));
+    }
+    Ok(())
+}
+
+fn entry_origin(
+    workspace: &Path,
+    branch: Option<String>,
+    pr: Option<String>,
+    external_ref: Option<String>,
+) -> EntryOrigin {
+    let checkout = checkout_branch(workspace);
+    let pr = pr.unwrap_or_else(|| match checkout {
+        Some(_) => open_pull_request().unwrap_or_default(),
+        None => String::new(),
+    });
+    EntryOrigin {
+        branch: branch.or(checkout).unwrap_or_default(),
+        pr,
+        external_ref: external_ref.unwrap_or_default(),
+    }
+}
+
+fn checkout_branch(workspace: &Path) -> Option<String> {
+    let top = git_output(".", &["rev-parse", "--show-toplevel"]).ok()?;
+    if fs::canonicalize(top).ok()? == fs::canonicalize(workspace).ok()? {
+        return None;
+    }
+    git_output(".", &["rev-parse", "--abbrev-ref", "HEAD"])
+        .ok()
+        .filter(|branch| branch != "HEAD")
+}
+
+fn open_pull_request() -> Option<String> {
+    let mut child = std::process::Command::new("gh")
+        .args(["pr", "view", "--json", "url"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let deadline = Instant::now() + PULL_REQUEST_TIMEOUT;
+    while child.try_wait().ok()?.is_none() {
+        if Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let output = child.wait_with_output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let view: serde_json::Value = serde_json::from_slice(&output.stdout).ok()?;
+    view["url"].as_str().map(str::to_string)
 }
 
 fn refuse_empty<T: Default + PartialEq>(update: &T) -> anyhow::Result<()> {
@@ -2081,6 +2157,7 @@ fn sessions(root: Option<PathBuf>, command: SessionCommand) -> anyhow::Result<()
                     folio.replace_entry(project.slug.as_str(), entry.id.as_str(), body, meta)?
                 }
                 None => folio.write_entry(NewEntry {
+                    origin: Default::default(),
                     project: project.slug.to_string(),
                     kind,
                     ticket: Some(ticket.slug.to_string()),

@@ -683,6 +683,7 @@ fn writes_entries_and_resumes() {
         .unwrap();
     folio
         .write_entry(NewEntry {
+            origin: Default::default(),
             project: project.slug.to_string(),
             kind: EntryKind::Doc,
             ticket: Some(entry.slug.to_string()),
@@ -697,6 +698,7 @@ fn writes_entries_and_resumes() {
         .unwrap();
     folio
         .write_entry(NewEntry {
+            origin: Default::default(),
             project: project.slug.to_string(),
             kind: EntryKind::Log,
             ticket: Some(entry.slug.to_string()),
@@ -711,6 +713,7 @@ fn writes_entries_and_resumes() {
         .unwrap();
     folio
         .write_entry(NewEntry {
+            origin: Default::default(),
             project: project.slug.to_string(),
             kind: EntryKind::Handoff,
             ticket: Some(entry.slug.to_string()),
@@ -743,6 +746,7 @@ fn searches_across_records() {
     let entry = ticket(&folio, &project, "OAuth callback");
     folio
         .write_entry(NewEntry {
+            origin: Default::default(),
             project: project.slug.to_string(),
             kind: EntryKind::Doc,
             ticket: Some(entry.slug.to_string()),
@@ -1558,6 +1562,7 @@ fn cancels_a_ticket_with_its_reason() {
 
 fn addressed(kind: EntryKind, title: &str, body: &str) -> NewEntry {
     NewEntry {
+        origin: Default::default(),
         project: "acme-web".to_string(),
         kind,
         ticket: None,

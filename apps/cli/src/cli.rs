@@ -395,9 +395,17 @@ pub enum EntryCommand {
         #[arg(long)]
         ticket: Option<String>,
         #[arg(long)]
+        plan: Option<String>,
+        #[arg(long)]
         slug: Option<String>,
         #[arg(long, value_delimiter = ',')]
         tags: Vec<String>,
+        #[arg(long, help = "journal only; read from Git when omitted")]
+        branch: Option<String>,
+        #[arg(long, help = "journal only; read from gh when omitted")]
+        pr: Option<String>,
+        #[arg(long, help = "journal only")]
+        external_ref: Option<String>,
     },
     List {
         #[arg(long)]

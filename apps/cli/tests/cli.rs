@@ -2,6 +2,7 @@ use std::process::Command;
 
 fn run(root: &std::path::Path, args: &[&str]) -> String {
     let output = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(root)
         .arg("--root")
         .arg(root)
         .args(args)
@@ -1087,6 +1088,7 @@ fn imports_review_findings_as_children() {
 
 fn attempt(root: &std::path::Path, args: &[&str]) -> (i32, String) {
     let output = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(root)
         .arg("--root")
         .arg(root)
         .args(args)
@@ -1556,4 +1558,72 @@ fn deleting_a_ticket_detaches_its_sessions() {
     run(root, &["ticket", "delete", "acme-web", "callback"]);
 
     assert!(!std::fs::read_to_string(&path).unwrap().contains(&id));
+}
+
+#[test]
+fn a_journal_entry_records_the_branch_it_was_written_on() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+    run(root, &["plan", "create", "Harden", "--project", "acme-web"]);
+    let checkout = tempfile::tempdir().unwrap();
+    let git = |folder: &std::path::Path, args: &[&str]| {
+        let status = Command::new("git")
+            .current_dir(folder)
+            .args(["-c", "user.name=Test", "-c", "user.email=test@example.com"])
+            .args(args)
+            .output()
+            .unwrap()
+            .status;
+        assert!(status.success(), "{args:?}");
+    };
+    for folder in [checkout.path(), root] {
+        git(folder, &["init", "--initial-branch=feat/nav"]);
+        git(folder, &["commit", "--allow-empty", "-m", "start"]);
+    }
+    let write = |folder: &std::path::Path, args: &[&str]| -> serde_json::Value {
+        let output = Command::new(env!("CARGO_BIN_EXE_folio"))
+            .current_dir(folder)
+            .arg("--root")
+            .arg(root)
+            .args([
+                "journal",
+                "create",
+                "Shipped",
+                "--project",
+                "acme-web",
+                "--json",
+            ])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        serde_json::from_slice(&output.stdout).unwrap()
+    };
+
+    let detected = write(
+        checkout.path(),
+        &["--plan", "harden", "--external-ref", "JIRA-1"],
+    );
+    assert_eq!(detected["branch"], "feat/nav");
+    assert_eq!(detected["pr"], "");
+    assert_eq!(detected["external_ref"], "JIRA-1");
+    assert!(detected["plan_id"].is_string());
+
+    let given = write(checkout.path(), &["--branch", "main", "--pr", "42"]);
+    assert_eq!(given["branch"], "main");
+    assert_eq!(given["pr"], "42");
+    assert_eq!(write(checkout.path(), &["--branch", ""])["branch"], "");
+    assert_eq!(write(root, &[])["branch"], "");
+
+    let refused = [
+        "doc",
+        "create",
+        "Quirks",
+        "--project",
+        "acme-web",
+        "--branch",
+        "main",
+    ];
+    assert_eq!(attempt(root, &refused).0, 4);
 }

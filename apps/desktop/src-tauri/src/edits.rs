@@ -535,6 +535,7 @@ pub struct EntryDraft {
 pub fn create_entry(folio: &Folio, project: &str, draft: EntryDraft) -> DomainResult<Entry> {
     let title = draft.title.trim();
     folio.write_entry(NewEntry {
+        origin: Default::default(),
         project: project.to_string(),
         kind: EntryKind::parse(&draft.kind)?,
         ticket: draft.ticket,
