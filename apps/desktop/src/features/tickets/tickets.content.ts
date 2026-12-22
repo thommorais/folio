@@ -37,7 +37,6 @@ const ticketsContent = {
 		hideArchived: t({ en: 'Hide archived tickets' }),
 		expandAll: t({ en: 'Expand all' }),
 		collapseAll: t({ en: 'Collapse all' }),
-		all: t({ en: 'All' }),
 		expand: t({ en: 'Expand' }),
 		collapse: t({ en: 'Collapse' }),
 		tree: t({ en: 'Ticket tree' }),

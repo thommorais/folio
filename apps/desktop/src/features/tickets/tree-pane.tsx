@@ -1,5 +1,5 @@
 import type { Ticket, TicketRow, TicketStatus } from '@thom/desktop-core/domain/ticket'
-import { ChevronDown, ChevronRight, ChevronsUpDown, ListFilter, Plus } from 'lucide-static'
+import { ChevronDown, ChevronRight, ChevronsUpDown, ListFilter } from 'lucide-static'
 import { createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { cn } from 'tailwind-variants'
@@ -14,10 +14,9 @@ import { Button } from '_/components/ui/button'
 import { FilterChip } from '_/components/ui/filter-chip'
 import { Hint } from '_/components/ui/keycap'
 import { createPanelWidth, ResizeHandle } from '_/components/ui/resizer'
-import { Segmented } from '_/components/ui/segmented'
 import { useFocusParam } from './focus-param'
 
-const TREE_PANEL = { key: 'tree', min: 240, max: 560, inset: '--shell-inset' } as const
+const TREE_PANEL = { key: 'tree', min: 288, max: 560 } as const
 
 type TicketFilter = {
 	readonly statuses: readonly TicketStatus[]
@@ -40,11 +39,8 @@ type TreePaneProps = {
 	readonly onToggleAll: () => void
 	readonly onArchived: (shown: boolean) => void
 	readonly onRetry: () => void
-	readonly onNew: () => void
 	readonly filter: TicketFilter
 	readonly onFilter: (filter: TicketFilter) => void
-	readonly view: 'list' | 'board' | 'map'
-	readonly onView: (view: 'list' | 'board' | 'map') => void
 }
 
 const TreeRow = (props: {
@@ -92,8 +88,8 @@ const TreeRow = (props: {
 			</a>
 			<Show when={props.row.progress}>
 				{progress => (
-					<span class='max-xl:hidden'>
-						<ProgressMeter progress={progress()} />
+					<span class='shrink-0'>
+						<ProgressMeter progress={progress()} barClass='hidden @[22rem]:block' />
 					</span>
 				)}
 			</Show>
@@ -151,34 +147,11 @@ const TreePane = (props: TreePaneProps) => {
 
 	return (
 		<section
-			class='border-line relative flex h-full w-[calc(20rem+var(--shell-inset,0px))] shrink-0 flex-col border-r xl:w-[calc(24rem+var(--shell-inset,0px))]'
+			class='border-line relative flex h-full w-80 shrink-0 flex-col border-r xl:w-96'
 			aria-labelledby='tickets-title'
 			style={panel.style()}
 		>
-			<header
-				data-tauri-drag-region
-				class='border-line flex h-12 shrink-0 items-center justify-between border-b pr-3 pl-[calc(var(--shell-inset,0px)+1rem)]'
-			>
-				<h1 id='tickets-title' class='text-fg text-[15px] font-medium'>
-					{content.title.value}
-				</h1>
-				<Segmented.Root defaultValue='list'>
-					<Segmented.List aria-label={content.views.value}>
-						<Segmented.Trigger value='list'>{content.list.value}</Segmented.Trigger>
-						<Segmented.Trigger value='board' onClick={() => props.onView('board')}>
-							{content.board.value}
-						</Segmented.Trigger>
-						<Segmented.Trigger value='map' onClick={() => props.onView('map')}>
-							{content.map.value}
-						</Segmented.Trigger>
-					</Segmented.List>
-				</Segmented.Root>
-				<Button tone='primary' onClick={() => props.onNew()}>
-					<Icon svg={Plus} />
-					{content.newTicket.value}
-				</Button>
-			</header>
-			<div class='border-line flex shrink-0 items-center gap-1.5 border-b py-2 pr-3 pl-4'>
+			<div class='border-line @container relative z-10 flex h-12 shrink-0 items-center gap-1.5 border-b pr-3 pl-4'>
 				<FilterChip
 					name={content.archived.value}
 					value={props.includeArchived ? content.shown.value : content.hidden.value}
@@ -234,12 +207,14 @@ const TreePane = (props: TreePaneProps) => {
 				<Button
 					tone='ghost'
 					aria-label={props.allExpanded ? content.collapseAll.value : content.expandAll.value}
-					class='whitespace-nowrap'
+					title={props.allExpanded ? content.collapseAll.value : content.expandAll.value}
+					class='shrink-0 whitespace-nowrap'
 					onClick={() => props.onToggleAll()}
 				>
 					<Icon svg={ChevronsUpDown} />
-					<span class='max-xl:hidden'>{props.allExpanded ? content.collapseAll.value : content.expandAll.value}</span>
-					<span class='xl:hidden'>{content.all.value}</span>
+					<span class='hidden @[20.5rem]:inline'>
+						{props.allExpanded ? content.collapseAll.value : content.expandAll.value}
+					</span>
 				</Button>
 			</div>
 			<Show when={props.focusTrail}>
@@ -253,7 +228,7 @@ const TreePane = (props: TreePaneProps) => {
 					<RowSkeleton />
 				</Show>
 				<Show when={!props.loading && !props.failed}>
-					<ul role='tree' aria-label={content.tree.value}>
+					<ul role='tree' aria-label={content.tree.value} class='@container'>
 						<For
 							each={props.rows}
 							keyed={row => row.ticket.id}

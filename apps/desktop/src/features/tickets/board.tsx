@@ -1,14 +1,10 @@
 import type { Ticket, TicketStatus } from '@thom/desktop-core/domain/ticket'
 import { createEffect, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
-import { Plus } from 'lucide-static'
 import { ticketPath } from '_/app/route-paths'
-import { Icon } from '_/components/icon'
 import { StatusGlyph } from '_/components/records/status'
 import { RowSkeleton } from '_/components/states/row-skeleton'
 import { WayfinderChip } from '_/components/records/wayfinder'
-import { Button } from '_/components/ui/button'
-import { Segmented } from '_/components/ui/segmented'
 import { useFocusParam } from './focus-param'
 
 const COLUMNS = ['open', 'in_progress', 'blocked', 'pending', 'done'] as const
@@ -18,8 +14,6 @@ type BoardViewProps = {
 	readonly tickets: readonly Ticket[]
 	readonly loading: boolean
 	readonly onOpen: (ticket: Ticket) => void
-	readonly onNew: () => void
-	readonly onView: (view: 'list' | 'board' | 'map') => void
 	readonly onMove: (ticket: Ticket, status: TicketStatus) => void
 	readonly error?: boolean
 }
@@ -119,56 +113,35 @@ const BoardView = (props: BoardViewProps) => {
 		ticket.parentId === undefined ? undefined : props.tickets.find(item => item.id === ticket.parentId)
 
 	return (
-		<div class='flex h-full flex-col'>
-			<header
-				data-tauri-drag-region
-				class='border-line flex h-12 shrink-0 items-center justify-between border-b pr-3 pl-[calc(var(--shell-inset,0px)+1rem)]'
-			>
-				<h1 class='text-fg text-[15px] font-medium'>{content.title.value}</h1>
-				<div class='flex items-center gap-2'>
-					<div class='relative'>
-						<button
-							type='button'
-							aria-expanded={columnsOpen() ? 'true' : 'false'}
-							class='border-line text-muted hover:text-fg inline-flex h-7 items-center border px-2 text-[12px]'
-							onClick={() => setColumnsOpen(open => !open)}
+		<div class='flex h-full min-w-0 flex-1 flex-col'>
+			<div class='border-line flex h-12 shrink-0 items-center border-b px-4'>
+				<div class='relative'>
+					<button
+						type='button'
+						aria-expanded={columnsOpen() ? 'true' : 'false'}
+						class='border-line text-muted hover:text-fg inline-flex h-7 items-center border px-2 text-[12px]'
+						onClick={() => setColumnsOpen(open => !open)}
+					>
+						{content.columns.value}
+					</button>
+					<Show when={columnsOpen()}>
+						<div
+							role='group'
+							aria-label={content.columnsHint.value}
+							class='border-line bg-canvas absolute left-0 z-20 mt-1 flex w-44 flex-col border p-1 shadow-lg'
 						>
-							{content.columns.value}
-						</button>
-						<Show when={columnsOpen()}>
-							<div
-								role='group'
-								aria-label={content.columnsHint.value}
-								class='border-line bg-canvas absolute right-0 z-20 mt-1 flex w-44 flex-col border p-1 shadow-lg'
-							>
-								<For each={COLUMNS}>
-									{status => (
-										<label class='text-fg hover:bg-dim flex items-center gap-2 px-2 py-1 text-[13px]'>
-											<input type='checkbox' checked={!hidden().has(status)} onChange={() => toggleColumn(status)} />
-											{records.statuses[status].value}
-										</label>
-									)}
-								</For>
-							</div>
-						</Show>
-					</div>
-					<Segmented.Root defaultValue='board'>
-						<Segmented.List aria-label={content.views.value}>
-							<Segmented.Trigger value='list' onClick={() => props.onView('list')}>
-								{content.list.value}
-							</Segmented.Trigger>
-							<Segmented.Trigger value='board'>{content.board.value}</Segmented.Trigger>
-							<Segmented.Trigger value='map' onClick={() => props.onView('map')}>
-								{content.map.value}
-							</Segmented.Trigger>
-						</Segmented.List>
-					</Segmented.Root>
-					<Button tone='primary' onClick={() => props.onNew()}>
-						<Icon svg={Plus} />
-						{content.newTicket.value}
-					</Button>
+							<For each={COLUMNS}>
+								{status => (
+									<label class='text-fg hover:bg-dim flex items-center gap-2 px-2 py-1 text-[13px]'>
+										<input type='checkbox' checked={!hidden().has(status)} onChange={() => toggleColumn(status)} />
+										{records.statuses[status].value}
+									</label>
+								)}
+							</For>
+						</div>
+					</Show>
 				</div>
-			</header>
+			</div>
 			<Show when={props.error}>
 				<p role='alert' class='text-red px-4 pt-3 text-xs'>
 					{content.moveFailed.value}

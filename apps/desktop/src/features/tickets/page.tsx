@@ -10,12 +10,13 @@ import { useActor, useSelector } from '_/app/actor/use-actor'
 import { useContainer } from '_/app/container'
 import { projectPath, ticketPath } from '_/app/route-paths'
 import { BoardView } from './board'
-import { MapView, type TicketView } from './map'
+import { MapView } from './map'
 import { ContextRail } from './context-rail'
 import { NoSelection, TicketDetailPane } from './ticket-detail'
 import { type DetailInput, type SaveInput, type TicketDetail, ticketDetailMachine } from './ticket-detail.machine'
 import { useFocusParam } from './focus-param'
 import { focusContains, type LoadInput, shownRows, ticketsMachine } from './tickets.machine'
+import { TicketsHeader, type TicketView } from './tickets-header'
 import { NewTicketDialog } from './new-ticket-dialog'
 import { type TicketFilter, TreePane } from './tree-pane'
 
@@ -27,6 +28,9 @@ type TicketsParams = {
 const isTyping = (target: EventTarget | null): boolean =>
 	target instanceof HTMLElement &&
 	(target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+
+const isTab = (target: EventTarget | null): boolean =>
+	target instanceof HTMLElement && target.closest('[role="tablist"]') !== null
 
 const parentIds = (tickets: readonly Ticket[]): ReadonlySet<string> => {
 	const ids = new Set(tickets.map(ticket => ticket.id))
@@ -286,7 +290,7 @@ const TicketsPage = () => {
 
 	onSettled(() => {
 		const onKey = (event: KeyboardEvent) => {
-			if (isTyping(event.target) || event.metaKey || event.ctrlKey || event.altKey) return
+			if (isTyping(event.target) || isTab(event.target) || event.metaKey || event.ctrlKey || event.altKey) return
 			if (!['j', 'k', 'ArrowRight', 'ArrowLeft'].includes(event.key)) return
 			const list = rows()
 			const index = list.findIndex(row => row.ticket.slug === params.ticket)
@@ -317,67 +321,63 @@ const TicketsPage = () => {
 	})
 
 	return (
-		<div class='flex h-full'>
-			{view() === 'board' ? (
-				<BoardView
-					project={params.project}
-					tickets={loaded()}
-					loading={snapshot().matches('loading')}
-					onOpen={open}
-					onNew={startCreate}
-					onView={setView}
-					onMove={(ticket, status) => void moveTicket(ticket, status)}
-					error={boardError()}
-				/>
-			) : view() === 'map' ? (
-				<MapView
-					project={params.project}
-					tickets={loaded()}
-					root={loaded().find(ticket => ticket.slug === params.ticket && ticket.wayfinder === 'map')}
-					onNew={startCreate}
-					onView={setView}
-				/>
-			) : (
-				<>
-					<TreePane
+		<div class='flex h-full flex-col'>
+			<TicketsHeader view={view()} onView={setView} onNew={startCreate} />
+			<div class='flex min-h-0 flex-1'>
+				{view() === 'board' ? (
+					<BoardView
 						project={params.project}
-						rows={rows()}
-						selected={params.ticket}
-						loading={snapshot().matches('loading') || snapshot().matches('idle')}
-						failed={snapshot().matches('failed')}
-						includeArchived={snapshot().context.includeArchived}
-						allExpanded={allExpanded()}
-						focusTrail={focusTrail()}
-						onFocus={focus}
-						onToggle={id => send({ type: 'TOGGLE', id })}
-						onToggleAll={() => send({ type: allExpanded() ? 'COLLAPSE_ALL' : 'EXPAND_ALL' })}
-						onArchived={shown => send({ type: 'SET_ARCHIVED', shown })}
-						onRetry={() => send({ type: 'RETRY' })}
-						onNew={startCreate}
-						filter={filter()}
-						onFilter={setFilter}
-						view='list'
-						onView={setView}
+						tickets={loaded()}
+						loading={snapshot().matches('loading')}
+						onOpen={open}
+						onMove={(ticket, status) => void moveTicket(ticket, status)}
+						error={boardError()}
 					/>
-					<Show when={params.ticket} fallback={<NoSelection />}>
-						{slug => (
-							<SelectedTicket
-								project={params.project}
-								slug={slug()}
-								tickets={loaded()}
-								focus={focusedSlug()}
-								onNavigate={open}
-								onFocus={focus}
-								onSaved={saved => {
-									send({ type: 'UPDATE', ticket: saved })
-									if (saved.archived && !snapshot().context.includeArchived)
-										navigate(projectPath(params.project, 'tickets'))
-								}}
-							/>
-						)}
-					</Show>
-				</>
-			)}
+				) : view() === 'map' ? (
+					<MapView
+						project={params.project}
+						tickets={loaded()}
+						root={loaded().find(ticket => ticket.slug === params.ticket && ticket.wayfinder === 'map')}
+					/>
+				) : (
+					<>
+						<TreePane
+							project={params.project}
+							rows={rows()}
+							selected={params.ticket}
+							loading={snapshot().matches('loading') || snapshot().matches('idle')}
+							failed={snapshot().matches('failed')}
+							includeArchived={snapshot().context.includeArchived}
+							allExpanded={allExpanded()}
+							focusTrail={focusTrail()}
+							onFocus={focus}
+							onToggle={id => send({ type: 'TOGGLE', id })}
+							onToggleAll={() => send({ type: allExpanded() ? 'COLLAPSE_ALL' : 'EXPAND_ALL' })}
+							onArchived={shown => send({ type: 'SET_ARCHIVED', shown })}
+							onRetry={() => send({ type: 'RETRY' })}
+							filter={filter()}
+							onFilter={setFilter}
+						/>
+						<Show when={params.ticket} fallback={<NoSelection />}>
+							{slug => (
+								<SelectedTicket
+									project={params.project}
+									slug={slug()}
+									tickets={loaded()}
+									focus={focusedSlug()}
+									onNavigate={open}
+									onFocus={focus}
+									onSaved={saved => {
+										send({ type: 'UPDATE', ticket: saved })
+										if (saved.archived && !snapshot().context.includeArchived)
+											navigate(projectPath(params.project, 'tickets'))
+									}}
+								/>
+							)}
+						</Show>
+					</>
+				)}
+			</div>
 			<NewTicketDialog
 				open={creating()}
 				onOpenChange={open => {

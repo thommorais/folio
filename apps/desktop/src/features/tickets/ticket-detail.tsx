@@ -370,7 +370,10 @@ const TicketBody = (props: {
 			</Show>
 			<Properties ticket={props.ticket} saving={props.saving} onChange={props.onChange} />
 			<Segmented.Root defaultValue='overview' value={tab()} onValueChange={value => setTab(value as RecordTab)}>
-				<Segmented.List aria-label={content.recordTabs.value} class='border-line w-full justify-start border-b'>
+				<Segmented.List
+					aria-label={content.recordTabs.value}
+					class='border-line w-full flex-wrap justify-start border-b'
+				>
 					<Segmented.Trigger value='overview'>{content.overview.value}</Segmented.Trigger>
 					<Segmented.Trigger value='activity'>
 						{content.activity.value}
