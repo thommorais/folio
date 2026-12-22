@@ -81,10 +81,10 @@ on `cmd+k`. Checks shows `folio-verify` runs from any repository while they run,
 and the `folio-review` reviews that wait for your decision.
 
 The desktop app creates and edits tickets, plans, docs and knowledge notes,
-creates journal entries, answers interviews, revises decisions and changes their
-status. These tasks need the CLI: finish an interview so that it resolves its
-ticket and proposes decisions, propose or supersede a decision, delete a record,
-and set the assignee or due date of a ticket.
+creates journal entries, answers and finishes interviews, revises decisions and changes their
+status. Finishing an interview resolves its ticket and proposes decisions. These
+tasks need the CLI: propose or supersede a decision, delete a record, and set
+the assignee or due date of a ticket.
 
 ## Development
 

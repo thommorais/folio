@@ -8,12 +8,7 @@ import type {
 	FeedbackMessage,
 	FeedbackStatus,
 } from '@thom/desktop-core/domain/feedback'
-import type {
-	Interview,
-	InterviewQuestion,
-	InterviewStatus,
-	QuestionStatus,
-} from '@thom/desktop-core/domain/interview'
+import type { Interview, InterviewQuestion, InterviewStatus, QuestionStatus } from '@thom/desktop-core/domain/interview'
 import type { Knowledge } from '@thom/desktop-core/domain/knowledge'
 import type { Plan, PlanStatus } from '@thom/desktop-core/domain/plan'
 import type { Project } from '@thom/desktop-core/domain/project'
@@ -417,6 +412,7 @@ type InterviewQuestionDto = {
 	readonly options: readonly InterviewOptionDto[]
 	readonly recommendation: InterviewRecommendationDto | null
 	readonly status: QuestionStatus
+	readonly durable: boolean
 	readonly answer: InterviewAnswerDto | null
 	readonly thread: readonly InterviewMessageDto[]
 }
@@ -445,6 +441,7 @@ const toInterviewQuestion = (dto: InterviewQuestionDto): InterviewQuestion => ({
 	options: dto.options.map(option => ({ key: option.key, text: option.text })),
 	...(dto.recommendation === null ? {} : { recommendation: { ...dto.recommendation } }),
 	status: dto.status,
+	durable: dto.durable,
 	...(dto.answer === null
 		? {}
 		: {

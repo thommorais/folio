@@ -12,6 +12,28 @@ const interviewContent = {
 		settled: t({ en: insert('{{settled}} of {{total}} settled') }),
 		finish: t({ en: 'Finish' }),
 		finishing: t({ en: 'Finishing…' }),
+		finishTitle: t({ en: 'Finish this interview' }),
+		finishEffect: t({
+			en: insert(
+				'This resolves the ticket. Durable questions answered: {{count}}. Each one becomes a proposed decision.',
+			),
+		}),
+		finishBlocked: t({ en: insert('Answer or skip every question first. Still open: {{count}}.') }),
+		finalAnswer: t({ en: 'Final answer' }),
+		finalAnswerPlaceholder: t({ en: 'The answer that resolves the ticket…' }),
+		finalDoc: t({ en: 'Design document' }),
+		finalDocPlaceholder: t({ en: 'Markdown, kept on the ticket as its resolution…' }),
+		cancel: t({ en: 'Cancel' }),
+		finished: t({ en: insert('The ticket is resolved. Decisions proposed: {{count}}.') }),
+		openDecisions: t({ en: 'Open decisions' }),
+		finishErrors: {
+			conflict: t({
+				en: 'The interview cannot be finished. Check that it is still active and that its ticket is not cancelled.',
+			}),
+			invalid: t({ en: 'Write the final answer and the design document.' }),
+			'not-found': t({ en: 'The interview or its ticket no longer exists.' }),
+			unavailable: t({ en: 'The interview was not finished. Try again.' }),
+		},
 		round: t({ en: insert('Round {{round}}') }),
 		question: t({ en: insert('Round {{round}} · question {{number}}') }),
 		recommended: t({ en: 'recommended' }),

@@ -439,6 +439,7 @@ const interviewDto = (overrides: Partial<InterviewDto> = {}): InterviewDto => ({
 			options: [{ key: 'no', text: 'No' }],
 			recommendation: { option: 'no', why: 'Forty is enough' },
 			status: 'open',
+			durable: false,
 			answer: null,
 			thread: [{ role: 'agent', body: 'Benchmarked', at: '2026-12-02T10:00:00Z' }],
 		},

@@ -7,7 +7,7 @@ mod state;
 mod verify;
 
 use dto::{
-    DecisionDto, EntryDto, FeedbackDto, InterviewDto, KnowledgeDto, PlanDto, ProjectDto,
+    DecisionDto, EntryDto, FeedbackDto, FinishedInterviewDto, InterviewDto, KnowledgeDto, PlanDto, ProjectDto,
     SearchHitDto, SyncReportDto, SyncStatusDto, TicketDto, TicketEventDto, VerifyRunDto,
     WaitingReviewDto, WorkspaceDto,
 };
@@ -576,6 +576,27 @@ fn complete_interview(
 }
 
 #[tauri::command]
+fn finish_interview(
+    project: String,
+    interview: String,
+    answer: String,
+    doc: String,
+    state: State<'_, AppState>,
+) -> Result<FinishedInterviewDto, String> {
+    with_workspace(&state, |workspace| {
+        interviews::finish_interview(
+            &workspace.folio,
+            &project,
+            &interview,
+            &answer,
+            &doc,
+            &local_user(),
+        )
+    })
+    .map(|finished| FinishedInterviewDto::from(&finished))
+}
+
+#[tauri::command]
 fn list_decisions(
     project: String,
     status: Option<String>,
@@ -737,17 +758,20 @@ fn workspace_dto(workspace: &WorkspaceState) -> folio_domain::DomainResult<Works
             .list_tickets(project.slug.as_str(), &TicketFilter::default())?
             .len();
     }
-    let user = std::env::var("USER")
-        .or_else(|_| std::env::var("USERNAME"))
-        .or_else(|_| std::env::var("LOGNAME"))
-        .unwrap_or_else(|_| "local".to_string());
     Ok(WorkspaceDto {
         name: info.name,
         root: workspace.root.display().to_string(),
         projects: projects.len(),
         tickets,
-        user,
+        user: local_user(),
     })
+}
+
+fn local_user() -> String {
+    std::env::var("USER")
+        .or_else(|_| std::env::var("USERNAME"))
+        .or_else(|_| std::env::var("LOGNAME"))
+        .unwrap_or_else(|_| "local".to_string())
 }
 
 pub fn run() {
@@ -833,6 +857,7 @@ pub fn run() {
             answer_interview_question,
             skip_interview_question,
             complete_interview,
+            finish_interview,
             verify_available,
             list_runs,
             waiting_reviews,

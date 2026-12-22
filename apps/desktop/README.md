@@ -74,7 +74,7 @@ pnpm --filter @thom/desktop tauri:build
 | `list_plans` / `show_plan` / `create_plan` / `update_plan` | Plans of a project and their writes |
 | `list_ticket_events` | The append-only history of one ticket |
 | `list_decisions` / `show_decision` / `decision_versions` / `set_decision_status` / `revise_decision` | ADRs, their archived versions, status and revisions |
-| `list_interviews` / `show_interview` / `answer_interview_question` / `skip_interview_question` / `complete_interview` | Interview rooms and answers |
+| `list_interviews` / `show_interview` / `answer_interview_question` / `skip_interview_question` / `complete_interview` / `finish_interview` | Interview rooms and answers |
 | `list_knowledge` / `show_knowledge` / `create_knowledge` / `update_knowledge` | Workspace knowledge notes |
 | `search` | Indexed hits across tickets, entries, plans, decisions, interviews, feedback and knowledge |
 | `list_feedback` / `show_feedback` / `resolve_feedback` / `dismiss_feedback` / `link_feedback` | Captured feedback items and their writes |

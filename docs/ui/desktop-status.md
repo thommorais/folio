@@ -53,10 +53,8 @@ and there is no web client.
   timeout. Live runs keep the limits of the command that started them.
 - Git sync and verify run on blocking tasks, so a slow operation does not hold
   the IPC thread.
-- The Finish button of an interview only closes it. It does not resolve the
-  ticket or propose decisions, and `folio interview finish` refuses an interview
-  that is already closed. Use the CLI command instead of the button when the
-  interview has durable questions.
+- An interview without a ticket has nothing to resolve, so its Finish button
+  only closes it and proposes no decisions.
 - `My work` shows only tickets with a matching assignee. The desktop app cannot
   set an assignee yet. Use `folio ticket create --assignee` or
   `folio ticket update --assignee`.

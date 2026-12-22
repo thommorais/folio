@@ -1,4 +1,5 @@
 import {
+	durableAnswers,
 	interviewRounds,
 	type Interview,
 	type InterviewQuestion,
@@ -6,7 +7,7 @@ import {
 	openQuestions,
 	settledCount,
 } from '@thom/desktop-core/domain/interview'
-import type { InterviewsError } from '@thom/desktop-core/ports/interviews'
+import type { FinishedInterview, InterviewFinishInput, InterviewsError } from '@thom/desktop-core/ports/interviews'
 import { useParams } from '@solidjs/router'
 import { Check, ChevronRight, SkipForward } from 'lucide-static'
 import { createEffect, createSignal, For, Show } from 'solid-js'
@@ -16,8 +17,9 @@ import { fromPromise } from 'xstate'
 import { useActor } from '_/app/actor/use-actor'
 import { useDataRefresh } from '_/app/refresh'
 import { useContainer } from '_/app/container'
-import { interviewPath } from '_/app/route-paths'
+import { decisionPath, interviewPath, ticketPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
+import { Button } from '_/components/ui/button'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
 import { Gone } from '_/components/states/gone'
@@ -221,6 +223,76 @@ const ThreadRail = (props: { readonly question: InterviewQuestion; readonly term
 	)
 }
 
+const FinishForm = (props: {
+	readonly interview: Interview
+	readonly onFinish: (input: InterviewFinishInput) => Promise<InterviewsError | undefined>
+	readonly onCancel: () => void
+}) => {
+	const content = useIntlayer('interview')
+	const [answer, setAnswer] = createSignal('')
+	const [doc, setDoc] = createSignal('')
+	const [pending, setPending] = createSignal(false)
+	const [error, setError] = createSignal<InterviewsError>()
+	const open = () => openQuestions(props.interview).length
+
+	const submit = async () => {
+		const input = { answer: answer().trim(), doc: doc().trim() }
+		if (input.answer === '' || input.doc === '') {
+			setError('invalid')
+			return
+		}
+		setPending(true)
+		setError(undefined)
+		const failure = await props.onFinish(input)
+		setPending(false)
+		setError(failure)
+	}
+
+	return (
+		<section class='border-line flex shrink-0 flex-col gap-3 border-b px-8 py-5' aria-label={content.finishTitle.value}>
+			<h2 class='text-fg text-[15px] font-medium'>{content.finishTitle.value}</h2>
+			<p class='text-muted text-xs'>
+				{open() > 0
+					? content.finishBlocked({ count: String(open()) }).value
+					: content.finishEffect({ count: String(durableAnswers(props.interview)) }).value}
+			</p>
+			<label class='text-muted flex flex-col gap-1 text-xs'>
+				{content.finalAnswer.value}
+				<textarea
+					placeholder={content.finalAnswerPlaceholder.value}
+					class='border-line text-fg min-h-16 border bg-transparent p-2 text-[13px] outline-none'
+					value={answer()}
+					onInput={event => setAnswer(event.currentTarget.value)}
+				/>
+			</label>
+			<label class='text-muted flex flex-col gap-1 text-xs'>
+				{content.finalDoc.value}
+				<textarea
+					placeholder={content.finalDocPlaceholder.value}
+					class='border-line text-fg min-h-32 border bg-transparent p-2 font-mono text-xs outline-none'
+					value={doc()}
+					onInput={event => setDoc(event.currentTarget.value)}
+				/>
+			</label>
+			<Show when={error()}>
+				{failure => (
+					<p role='alert' class='text-red text-xs'>
+						{content.finishErrors[failure()].value}
+					</p>
+				)}
+			</Show>
+			<div class='flex gap-1.5'>
+				<Button tone='primary' disabled={pending() || open() > 0} onClick={() => void submit()}>
+					{pending() ? content.finishing.value : content.finish.value}
+				</Button>
+				<Button tone='ghost' disabled={pending()} onClick={() => props.onCancel()}>
+					{content.cancel.value}
+				</Button>
+			</div>
+		</section>
+	)
+}
+
 const InterviewRoom = (props: {
 	readonly project: string
 	readonly interview: Interview
@@ -231,6 +303,8 @@ const InterviewRoom = (props: {
 	const [selected, setSelected] = createSignal<InterviewQuestion>()
 	const [pending, setPending] = createSignal<'answer' | 'skip' | 'complete'>()
 	const [error, setError] = createSignal<InterviewsError>()
+	const [finishing, setFinishing] = createSignal(false)
+	const [finished, setFinished] = createSignal<FinishedInterview>()
 	const current = () => props.interview.questions.find(question => question.id === selected()?.id)
 
 	createEffect(
@@ -274,6 +348,14 @@ const InterviewRoom = (props: {
 		}
 		props.onReplace(result.data)
 	}
+	const finish = async (input: InterviewFinishInput): Promise<InterviewsError | undefined> => {
+		const result = await interviews.finish(props.project, props.interview.slug, input)
+		if (!result.success) return result.error
+		setFinishing(false)
+		setFinished(result.data)
+		props.onReplace(result.data.interview)
+		return undefined
+	}
 
 	return (
 		<div class='flex h-full flex-col'>
@@ -286,12 +368,12 @@ const InterviewRoom = (props: {
 					}).value
 				}
 				actions={
-					<Show when={props.interview.status === 'active'}>
+					<Show when={props.interview.status === 'active' && !finishing()}>
 						<button
 							type='button'
 							class='border-line text-fg hover:bg-dim inline-flex h-7.5 items-center border px-2.5 text-[13px]'
 							disabled={pending() !== undefined}
-							onClick={() => void complete()}
+							onClick={() => (props.interview.ticketId === undefined ? void complete() : setFinishing(true))}
 						>
 							{pending() === 'complete' ? content.finishing.value : content.finish.value}
 						</button>
@@ -309,6 +391,27 @@ const InterviewRoom = (props: {
 					{content.count({ count: String(openQuestions(props.interview).length) }).value}
 				</span>
 			</div>
+			<Show when={finishing() && props.interview.status === 'active'}>
+				<FinishForm interview={props.interview} onFinish={finish} onCancel={() => setFinishing(false)} />
+			</Show>
+			<Show when={finished()}>
+				{result => (
+					<div
+						role='status'
+						class='border-line text-fg flex shrink-0 items-center gap-3 border-b px-8 py-3 text-[13px]'
+					>
+						<span>{content.finished({ count: String(result().decisions) }).value}</span>
+						<a class='text-muted hover:text-fg underline' href={ticketPath(props.project, result().ticket)}>
+							{content.ticketLink.value}
+						</a>
+						<Show when={result().decisions > 0}>
+							<a class='text-muted hover:text-fg underline' href={decisionPath(props.project)}>
+								{content.openDecisions.value}
+							</a>
+						</Show>
+					</div>
+				)}
+			</Show>
 			<div class='flex min-h-0 flex-1'>
 				<QuestionNav interview={props.interview} selected={selected()?.id} onSelect={setSelected} />
 				<div class='min-w-0 flex-1 overflow-y-auto'>
@@ -413,7 +516,7 @@ const InterviewPage = () => {
 				</div>
 			}
 		>
-			<Show when={!loading()} fallback={<RowSkeleton class='p-6' rows={6} />}>
+			<Show when={!loading() || current()?.slug === params.interview} fallback={<RowSkeleton class='p-6' rows={6} />}>
 				<Show
 					when={current()}
 					fallback={

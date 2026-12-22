@@ -10,7 +10,7 @@ const decisionsContent = {
 		rejected: t({ en: 'Rejected' }),
 		emptyTitle: t({ en: 'No decisions recorded' }),
 		emptyDetail: t({
-			en: 'Finishing an interview from the CLI proposes decisions from its durable questions. Accept, reject, deprecate or revise them here.',
+			en: 'Finishing an interview proposes decisions from its durable questions. Accept, reject, deprecate or revise them here.',
 		}),
 		emptyHint: t({ en: 'folio interview finish <interview> "<answer>" --doc <doc> --project <project>' }),
 		context: t({ en: 'Context' }),

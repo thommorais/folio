@@ -461,6 +461,7 @@ pub struct InterviewQuestionDto {
     pub options: Vec<InterviewOptionDto>,
     pub recommendation: Option<InterviewRecommendationDto>,
     pub status: String,
+    pub durable: bool,
     pub answer: Option<InterviewAnswerDto>,
     pub thread: Vec<InterviewMessageDto>,
 }
@@ -479,6 +480,23 @@ pub struct InterviewDto {
     pub finished_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Serialize)]
+pub struct FinishedInterviewDto {
+    pub interview: InterviewDto,
+    pub ticket: String,
+    pub decisions: usize,
+}
+
+impl From<&folio_application::FinishedInterview> for FinishedInterviewDto {
+    fn from(finished: &folio_application::FinishedInterview) -> Self {
+        Self {
+            interview: InterviewDto::from(&finished.interview),
+            ticket: finished.ticket.slug.to_string(),
+            decisions: finished.decisions.len(),
+        }
+    }
 }
 
 impl From<&folio_domain::Interview> for InterviewDto {
@@ -523,6 +541,7 @@ impl From<&folio_domain::Interview> for InterviewDto {
                         }
                     }),
                     status: question.status.as_str().to_string(),
+                    durable: question.durable,
                     answer: question.answer.as_ref().map(|answer| InterviewAnswerDto {
                         kind: answer.kind.as_str().to_string(),
                         option: answer.option.clone(),
