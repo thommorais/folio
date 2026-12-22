@@ -124,7 +124,7 @@ describe('Docs', () => {
 		expect(heading()).toBe('Architecture')
 		expect(body()).toContain('Ports and adapters')
 		expect(body()).toContain('Two rules keep it honest')
-		expect(body()).toContain('folio doc get architecture --project folio')
+		expect(body()).toContain('folio doc show architecture --project folio')
 	})
 
 	it('edits a doc body and shows the saved text', async () => {

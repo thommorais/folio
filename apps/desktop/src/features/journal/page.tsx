@@ -151,7 +151,7 @@ const JournalPage = () => {
 							kindLabel={content.kind.value}
 							backHref={journalEntryPath(params.project)}
 							backLabel={content.backToJournal.value}
-							cli={`folio journal get ${entry().slug ?? entry().id} --project ${params.project}`}
+							cli={`folio journal show ${entry().slug ?? entry().id} --project ${params.project}`}
 							onThisPage={content.onThisPage.value}
 							updated={age => content.updated({ age }).value}
 							underTicket={id => content.underTicket({ id }).value}

@@ -11,7 +11,7 @@ const workContent = {
 		emptyDetail: t({
 			en: 'Tickets carry an assignee in the workspace files. None of them name you yet, so nothing lands here.',
 		}),
-		emptyHint: t({ en: 'folio ticket list --assignee <you>' }),
+		emptyHint: t({ en: 'folio ticket update <ticket> --project <project> --assignee <you>' }),
 		noStatusNote: t({ en: 'no status note' }),
 		loadFailed: t({ en: 'Could not load your work.' }),
 		counts: t({

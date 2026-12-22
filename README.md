@@ -15,6 +15,11 @@ between machines and how teammates share it.
 | --- | --- |
 | `apps/cli` | Rust CLI (`folio`): composition root, terminal interface and agent guide. |
 | `apps/desktop` | Tauri 2 desktop shell: SolidJS UI over the Rust application layer. |
+| `apps/verify` | Rust CLI (`folio-verify`): runs the lint, type, test, UI and security checks of a repository. |
+| `apps/review` | Rust CLI (`folio-review`): two agents review a change and the human decides. |
+| `packages/verify-events` | Events that `folio-verify` and `folio-review` send to the desktop app over a local socket. |
+| `packages/desktop-core` | Domain types and ports of the desktop UI. |
+| `packages/desktop-adapter-tauri`, `packages/desktop-adapter-fixtures` | Tauri and demo-data implementations of those ports. |
 | `packages/folio-domain` | Entities, value objects, validation and domain errors. |
 | `packages/folio-application` | Ports and use cases. |
 | `packages/folio-adapter-markdown` | Markdown, filesystem and workspace lock implementation of the ports. |
@@ -71,9 +76,15 @@ pnpm desktop:bundle  # release bundle
 
 Open a folder that contains `folio.toml`. The shell covers Home, Inbox, My work,
 Knowledge, Checks, the project Overview, Tickets, Plans, Docs, Activity, Journal
-and Decisions, plus a command palette on `cmd+k`. Ticket, project, ticket-answer
-and doc-body writes are live; plan, decision and knowledge authoring still
-belongs to the CLI.
+and Decisions, plus Interviews, Recent, Search, Settings and a command palette
+on `cmd+k`. Checks shows `folio-verify` runs from any repository while they run,
+and the `folio-review` reviews that wait for your decision.
+
+The desktop app creates and edits tickets, plans, docs and knowledge notes,
+creates journal entries, answers interviews, revises decisions and changes their
+status. These tasks need the CLI: finish an interview so that it resolves its
+ticket and proposes decisions, propose or supersede a decision, delete a record,
+and set the assignee or due date of a ticket.
 
 ## Development
 

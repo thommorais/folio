@@ -80,7 +80,7 @@ const DocDetail = (props: {
 									kindLabel={content.kind.value}
 									backHref={docPath(props.project)}
 									backLabel={content.backToDocs.value}
-									cli={`folio doc get ${entry().slug ?? entry().id} --project ${props.project}`}
+									cli={`folio doc show ${entry().slug ?? entry().id} --project ${props.project}`}
 									onThisPage={content.onThisPage.value}
 									updated={age => content.updated({ age }).value}
 									underTicket={id => content.underTicket({ id }).value}

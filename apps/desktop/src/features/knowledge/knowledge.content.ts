@@ -10,7 +10,7 @@ const knowledgeContent = {
 		emptyDetail: t({
 			en: 'Notes are global: a fix learned in one project is found from every other. Bug writeups keep the symptom, the verbatim errors, the cause and the fix.',
 		}),
-		emptyHint: t({ en: 'folio knowledge write "<title>"' }),
+		emptyHint: t({ en: 'folio knowledge create "<title>"' }),
 		snippet: t({ en: 'Snippet' }),
 		bugWriteup: t({ en: 'Bug writeup' }),
 		symptom: t({ en: 'Symptom' }),

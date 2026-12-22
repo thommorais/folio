@@ -10,9 +10,9 @@ const decisionsContent = {
 		rejected: t({ en: 'Rejected' }),
 		emptyTitle: t({ en: 'No decisions recorded' }),
 		emptyDetail: t({
-			en: 'ADRs are proposed when an interview finishes. Accept, reject or supersede them here. Nobody writes one by hand.',
+			en: 'Finishing an interview from the CLI proposes decisions from its durable questions. Accept, reject, deprecate or revise them here.',
 		}),
-		emptyHint: t({ en: 'folio interview finish <ticket>' }),
+		emptyHint: t({ en: 'folio interview finish <interview> "<answer>" --doc <doc> --project <project>' }),
 		context: t({ en: 'Context' }),
 		drivers: t({ en: 'Drivers' }),
 		options: t({ en: 'Options' }),
