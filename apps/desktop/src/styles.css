@@ -35,8 +35,6 @@
 	color-scheme: dark;
 }
 
-@custom-variant dark (&:where(.dark, .dark *));
-
 @theme inline {
 	--font-sans: 'Hedvig Letters Sans', ui-sans-serif, system-ui, sans-serif;
 	--font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;

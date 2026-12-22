@@ -63,3 +63,9 @@ describe('focus ring', () => {
 		expect(files.filter(([, source]) => source.includes('outline-none')).map(([path]) => path)).toEqual([])
 	})
 })
+
+describe('dark variant', () => {
+	it('comes from bloom-solid, which also follows the system theme', () => {
+		expect(styles).not.toContain('@custom-variant dark')
+	})
+})
