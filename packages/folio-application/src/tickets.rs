@@ -1,7 +1,8 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+use chrono::{DateTime, Utc};
 use folio_domain::{
-    DomainError, DomainResult, Entry, EntryKind, Id, Project, Status, Ticket, TicketEvent,
+    DomainError, DomainResult, Entry, EntryKind, Id, Project, Slug, Status, Ticket, TicketEvent,
     TicketEventKind, TicketFilter,
 };
 
@@ -10,8 +11,16 @@ use crate::{Folio, NewTicket, TicketUpdate};
 impl Folio {
     pub fn create_ticket(&self, project_ref: &str, input: NewTicket) -> DomainResult<Ticket> {
         let project = self.project(project_ref)?;
-        let base = folio_domain::Slug::from_title(&input.title)?;
-        let slug = self.unique_ticket_slug(&project, base)?;
+        let slug = match input.slug.as_deref() {
+            Some(value) => {
+                let slug = Slug::parse(value)?;
+                if self.tickets.by_slug(&project.id, &slug)?.is_some() {
+                    return Err(DomainError::Conflict(format!("ticket {slug} exists")));
+                }
+                slug
+            }
+            None => self.unique_ticket_slug(&project, Slug::from_title(&input.title)?)?,
+        };
         let parent_id = match input.parent.as_deref() {
             Some(reference) => Some(self.ticket(&project, reference)?.id),
             None => None,
@@ -41,6 +50,9 @@ impl Folio {
         ticket.set_due_date(input.due_date, now);
         ticket.set_wayfinder(input.wayfinder, now);
         ticket.set_depends_on(depends_on, now);
+        if let Some(status) = input.status {
+            ticket.set_status(status, now)?;
+        }
         self.tickets.put(&ticket)?;
         self.record_ticket_event(
             &ticket,
@@ -251,6 +263,30 @@ impl Folio {
         answer: &str,
         detail: Option<&str>,
     ) -> DomainResult<Ticket> {
+        self.close_ticket(project_ref, reference, detail, |ticket, now| {
+            ticket.resolve(answer, now)
+        })
+    }
+
+    pub fn cancel_ticket(
+        &self,
+        project_ref: &str,
+        reference: &str,
+        answer: &str,
+        detail: Option<&str>,
+    ) -> DomainResult<Ticket> {
+        self.close_ticket(project_ref, reference, detail, |ticket, now| {
+            ticket.cancel(answer, now)
+        })
+    }
+
+    fn close_ticket(
+        &self,
+        project_ref: &str,
+        reference: &str,
+        detail: Option<&str>,
+        close: impl FnOnce(&mut Ticket, DateTime<Utc>) -> DomainResult<()>,
+    ) -> DomainResult<Ticket> {
         let project = self.project(project_ref)?;
         let mut ticket = self.ticket(&project, reference)?;
         if ticket.status == Status::Cancelled {
@@ -260,7 +296,7 @@ impl Folio {
         }
         let now = self.clock.now();
         let before = ticket.status;
-        ticket.resolve(answer, now)?;
+        close(&mut ticket, now)?;
         if let Some(detail) = detail {
             let body = detail.trim();
             if !body.is_empty() {

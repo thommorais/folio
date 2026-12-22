@@ -1313,3 +1313,40 @@ fn plans_a_ticket_and_reads_the_frontier() {
     );
     assert_eq!(code, 4);
 }
+
+#[test]
+fn creates_with_a_status_and_cancels_with_a_reason() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+    let json = |args: &[&str]| -> serde_json::Value {
+        serde_json::from_str(&run(root, &[args, &["--json"]].concat())).unwrap()
+    };
+    let create = [
+        "ticket",
+        "create",
+        "Rotate the keys",
+        "--project",
+        "acme-web",
+        "--slug",
+        "keys",
+        "--status",
+        "in_progress",
+    ];
+
+    let created = json(&create);
+    assert_eq!(created["slug"], "keys");
+    assert_eq!(created["status"], "in_progress");
+    assert_eq!(attempt(root, &create).0, 4);
+
+    let cancelled = json(&[
+        "ticket",
+        "resolve",
+        "acme-web",
+        "keys",
+        "Out of scope",
+        "--cancel",
+    ]);
+    assert_eq!(cancelled["status"], "cancelled");
+    assert_eq!(cancelled["resolution"], "Out of scope");
+}

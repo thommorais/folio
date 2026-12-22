@@ -65,6 +65,7 @@ folio ticket update PROJECT TICKET --external-ref JIRA-1 --wayfinder research
 folio ticket frontier PROJECT MAP
 folio ticket list --project PROJECT --assignee ana
 folio ticket resolve PROJECT TICKET "The answer" --detail -
+folio ticket resolve PROJECT TICKET "Out of scope" --cancel
 folio ticket children PROJECT TICKET
 folio ticket history PROJECT TICKET
 folio claim TICKET --project PROJECT --ttl-minutes 30
@@ -74,6 +75,9 @@ folio release TICKET --project PROJECT
 An empty value clears `--assignee`, `--due`, `--external-ref`, `--wayfinder` and
 `--depends-on`. `frontier` lists the children that can start: open or pending,
 unassigned, and not waiting on an unfinished ticket.
+
+`ticket create` also accepts `--status` and `--slug`. A cancelled ticket cannot be
+reopened. Reopening a done ticket clears its answer.
 
 `--expect-updated-at` rejects the write if the ticket changed since that
 timestamp. Read the current value from `folio ticket show --json` first.

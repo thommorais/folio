@@ -1447,3 +1447,69 @@ fn lists_the_tickets_of_an_assignee() {
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].slug.as_str(), "taken");
 }
+
+#[test]
+fn creates_a_ticket_with_a_status_and_a_slug() {
+    let folio = folio();
+    project(&folio);
+    let input = || NewTicket {
+        status: Some(Status::InProgress),
+        slug: Some("oauth".to_string()),
+        ..titled("Wire the callback")
+    };
+
+    let created = folio.create_ticket("acme-web", input()).unwrap();
+    assert_eq!(created.slug.as_str(), "oauth");
+    assert_eq!(created.status, Status::InProgress);
+
+    assert!(matches!(
+        folio.create_ticket("acme-web", input()),
+        Err(DomainError::Conflict(_))
+    ));
+}
+
+#[test]
+fn reopening_a_ticket_clears_its_answer() {
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Work");
+    folio
+        .resolve_ticket("acme-web", "work", "Use Markdown", None)
+        .unwrap();
+
+    let reopened = folio
+        .set_ticket_status("acme-web", "work", Status::Open)
+        .unwrap();
+
+    assert_eq!(reopened.status, Status::Open);
+    assert_eq!(reopened.resolution, "");
+    assert_eq!(reopened.resolution_entry, None);
+}
+
+#[test]
+fn cancels_a_ticket_with_its_reason() {
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Work");
+
+    let cancelled = folio
+        .cancel_ticket("acme-web", "work", "Out of scope", Some("The why."))
+        .unwrap();
+
+    assert_eq!(cancelled.status, Status::Cancelled);
+    assert_eq!(cancelled.resolution, "Out of scope");
+    let entries = folio
+        .list_entries("acme-web", &folio_domain::EntryFilter::default())
+        .unwrap();
+    assert!(
+        entries
+            .iter()
+            .any(|entry| entry.kind == EntryKind::Resolution && entry.body == "The why.")
+    );
+    let events = folio.ticket_events("acme-web", "work").unwrap();
+    assert_eq!(events.last().unwrap().to, "cancelled");
+    assert!(matches!(
+        folio.resolve_ticket("acme-web", "work", "Done after all", None),
+        Err(DomainError::Conflict(_))
+    ));
+}

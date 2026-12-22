@@ -1007,6 +1007,8 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
             external_ref,
             wayfinder,
             depends_on,
+            status,
+            slug,
         } => {
             let input = NewTicket {
                 title,
@@ -1022,6 +1024,8 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
                 external_ref,
                 wayfinder: parse_wayfinder(wayfinder)?.flatten(),
                 depends_on: references(depends_on),
+                status: status.as_deref().map(Status::parse).transpose()?,
+                slug,
             };
             output::ticket(&folio.create_ticket(&project, input)?);
         }
@@ -1148,9 +1152,16 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
             ticket,
             answer,
             detail,
+            cancel,
         } => {
             let detail = read_optional(detail)?;
-            output::ticket(&folio.resolve_ticket(&project, &ticket, &answer, detail.as_deref())?);
+            let detail = detail.as_deref();
+            let closed = if cancel {
+                folio.cancel_ticket(&project, &ticket, &answer, detail)?
+            } else {
+                folio.resolve_ticket(&project, &ticket, &answer, detail)?
+            };
+            output::ticket(&closed);
         }
         TicketCommand::Children {
             project,

@@ -4,7 +4,7 @@ use chrono::{DateTime, Utc};
 use folio_domain::{
     DecisionContent, DecisionStatus, EntryKind, FeedbackAnchor, FeedbackKind, FeedbackStatus,
     HandoffOutcome, InterviewOption, InterviewStatus, InterviewTerm, PlanStatus, Priority,
-    SearchKind, Size, Wayfinder,
+    SearchKind, Size, Status, Wayfinder,
 };
 
 #[derive(Clone, Debug, Default)]
@@ -22,6 +22,8 @@ pub struct NewTicket {
     pub external_ref: String,
     pub wayfinder: Option<Wayfinder>,
     pub depends_on: Vec<String>,
+    pub status: Option<Status>,
+    pub slug: Option<String>,
 }
 
 #[derive(Clone, Debug, Default)]

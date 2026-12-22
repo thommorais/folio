@@ -343,15 +343,31 @@ impl Ticket {
         if self.status == status {
             return Ok(());
         }
+        if self.status.is_terminal() && !status.is_terminal() {
+            self.resolution.clear();
+            self.resolution_entry = None;
+        }
         self.status = status;
         self.updated_at = now;
         Ok(())
     }
 
     pub fn resolve(&mut self, answer: impl Into<String>, now: DateTime<Utc>) -> DomainResult<()> {
-        let answer = normalize_text(answer.into(), "resolution", 300)?;
-        self.resolution = answer;
-        self.status = Status::Done;
+        self.close(answer, Status::Done, now)
+    }
+
+    pub fn cancel(&mut self, answer: impl Into<String>, now: DateTime<Utc>) -> DomainResult<()> {
+        self.close(answer, Status::Cancelled, now)
+    }
+
+    fn close(
+        &mut self,
+        answer: impl Into<String>,
+        status: Status,
+        now: DateTime<Utc>,
+    ) -> DomainResult<()> {
+        self.resolution = normalize_text(answer.into(), "resolution", 300)?;
+        self.status = status;
         self.updated_at = now;
         Ok(())
     }

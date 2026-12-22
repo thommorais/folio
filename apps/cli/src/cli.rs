@@ -210,6 +210,10 @@ pub enum TicketCommand {
         wayfinder: Option<String>,
         #[arg(long, value_delimiter = ',', help = "tickets that block this one")]
         depends_on: Vec<String>,
+        #[arg(long, help = "defaults to open")]
+        status: Option<String>,
+        #[arg(long, help = "derived from the title when omitted")]
+        slug: Option<String>,
     },
     List {
         #[arg(long)]
@@ -288,6 +292,8 @@ pub enum TicketCommand {
         answer: String,
         #[arg(long)]
         detail: Option<String>,
+        #[arg(long, help = "close as cancelled: ruled out of scope")]
+        cancel: bool,
     },
     Children {
         project: String,
