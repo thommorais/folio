@@ -140,7 +140,13 @@ folio decision list --project PROJECT
 folio decision accept PROJECT NUMBER
 folio decision supersede PROJECT NUMBER --by NUMBER
 folio decision from-interview PROJECT INTERVIEW QUESTION
+folio decision history PROJECT NUMBER
+folio decision export PROJECT
 ```
+
+`decision export` writes each decision and an index to `docs/adr` in the current Git
+repository, or to `--dir`. It rewrites its own files on each run and stops if another
+file uses the same number. folio stays the source of truth.
 
 `decision from-interview` turns an answered interview question into a proposed
 decision and records the interview/question link.

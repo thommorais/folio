@@ -661,6 +661,20 @@ pub enum DecisionCommand {
         #[arg(long)]
         by: u32,
     },
+    #[command(about = "List every version of a decision, oldest first")]
+    History {
+        project: String,
+        number: u32,
+    },
+    #[command(about = "Write every decision as MADR markdown with an index")]
+    Export {
+        project: String,
+        #[arg(
+            long,
+            help = "defaults to docs/adr at the root of the current Git repository"
+        )]
+        dir: Option<PathBuf>,
+    },
 }
 
 #[allow(clippy::large_enum_variant)]

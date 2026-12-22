@@ -1753,3 +1753,185 @@ fn runs_an_interview_in_rounds_and_finishes_it() {
     assert_eq!(finished["decisions"][0]["status"], "proposed");
     assert_eq!(pipe(root, &patch, r#"{"agent":{"handled":2}}"#).0, 4);
 }
+
+#[test]
+fn shows_the_history_of_a_decision_and_exports_it() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+    let json = |args: &[&str]| -> serde_json::Value {
+        serde_json::from_str(&run(root, &[args, &["--json"]].concat())).unwrap()
+    };
+    let propose = |title: &str| {
+        run(
+            root,
+            &[
+                "decision",
+                "propose",
+                title,
+                "--project",
+                "acme-web",
+                "--context",
+                "Why now",
+                "--driver",
+                "Git",
+                "--option",
+                "a=Tree",
+                "--option",
+                "b=Graph",
+                "--chosen",
+                "b",
+                "--why",
+                "It fits.",
+                "--positive",
+                "Simple",
+                "--link",
+                "https://example.com",
+            ],
+        );
+    };
+    propose("Draft");
+    run(
+        root,
+        &[
+            "decision",
+            "revise",
+            "acme-web",
+            "1",
+            "Tree | graph",
+            "--option",
+            "a=Tree",
+            "--chosen",
+            "a",
+        ],
+    );
+    propose("Graph after all");
+    for args in [
+        &["decision", "accept", "acme-web", "1"][..],
+        &["decision", "accept", "acme-web", "2"],
+        &["decision", "supersede", "acme-web", "1", "--by", "2"],
+    ] {
+        run(root, args);
+    }
+
+    let history = json(&["decision", "history", "acme-web", "1"]);
+    let titles: Vec<_> = history
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|version| {
+            (
+                version["version"].as_u64().unwrap(),
+                version["title"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(titles, [(1, "Draft"), (2, "Tree | graph")]);
+    assert_eq!(
+        attempt(root, &["decision", "history", "acme-web", "9"]).0,
+        3
+    );
+
+    let target = root.join("export/adr");
+    let export = [
+        "decision",
+        "export",
+        "acme-web",
+        "--dir",
+        target.to_str().unwrap(),
+    ];
+    run(root, &export);
+    run(root, &export);
+    let read = |name: &str| std::fs::read_to_string(target.join(name)).unwrap();
+    assert_eq!(
+        read("README.md"),
+        "<!-- written by folio decision export; it is rewritten on each export -->\n\
+         # Architecture decision records\n\n\
+         | ADR | Title | Status |\n\
+         | --- | --- | --- |\n\
+         | [ADR-0001](0001-draft.md) | Tree \\| graph | superseded by ADR-0002 |\n\
+         | [ADR-0002](0002-graph-after-all.md) | Graph after all | accepted |\n"
+    );
+    assert!(read("0001-draft.md").contains("- Status: superseded by ADR-0002"));
+    let second = read("0002-graph-after-all.md");
+    let date = json(&["decision", "show", "acme-web", "2"])["decided_at"]
+        .as_str()
+        .unwrap()[..10]
+        .to_string();
+    assert_eq!(
+        second,
+        format!(
+            "# Graph after all\n\n- Status: accepted\n- Date: {date}\n\n\
+             ## Context and Problem Statement\n\nWhy now\n\n\
+             ## Decision Drivers\n\n- Git\n\n\
+             ## Considered Options\n\n- Tree\n- Graph\n\n\
+             ## Decision Outcome\n\nChosen option: \"Graph\".\n\nIt fits.\n\n\
+             ### Positive Consequences\n\n- Simple\n\n\
+             ## Links\n\n- Supersedes ADR-0001\n- https://example.com\n"
+        )
+    );
+}
+
+#[test]
+fn an_export_does_not_overwrite_files_it_does_not_own() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+    let target = root.join("adr");
+    let export = [
+        "decision",
+        "export",
+        "acme-web",
+        "--dir",
+        target.to_str().unwrap(),
+    ];
+    run(root, &export);
+    assert!(!target.exists());
+    run(
+        root,
+        &["decision", "propose", "Use Git", "--project", "acme-web"],
+    );
+    std::fs::create_dir_all(&target).unwrap();
+
+    for (name, text) in [
+        ("0001-use-postgres.md", "# Postgres\n"),
+        ("README.md", "# Ours\n"),
+    ] {
+        let path = target.join(name);
+        std::fs::write(&path, text).unwrap();
+        let (code, message) = attempt(root, &export);
+        assert_eq!(code, 4);
+        assert!(message.contains(name), "{message}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+        assert!(!target.join("0001-use-git.md").exists());
+        std::fs::remove_file(&path).unwrap();
+    }
+    std::fs::write(
+        target.join("README.md"),
+        "<!-- written by folio adr export; it is rewritten on each export -->\n# Old\n",
+    )
+    .unwrap();
+    run(root, &export);
+    assert!(target.join("0001-use-git.md").exists());
+    let index = std::fs::read_to_string(target.join("README.md")).unwrap();
+    assert!(index.contains("[ADR-0001](0001-use-git.md)"));
+
+    let checkout = tempfile::tempdir().unwrap();
+    let nested = checkout.path().join("apps/web");
+    std::fs::create_dir_all(&nested).unwrap();
+    let init = Command::new("git")
+        .current_dir(checkout.path())
+        .arg("init")
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    let output = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(&nested)
+        .arg("--root")
+        .arg(root)
+        .args(["decision", "export", "acme-web"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    assert!(checkout.path().join("docs/adr/0001-use-git.md").exists());
+}

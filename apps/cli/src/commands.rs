@@ -36,6 +36,7 @@ use crate::cli::{
     InterviewCommand, KnowledgeCommand, LogCommand, MigrateCommand, PlanCommand, ProjectCommand,
     ReviewCommand, SessionCommand, SyncCommand, TicketCommand, WorklogCommand,
 };
+use crate::export;
 use crate::failure::Failure;
 use crate::output;
 use crate::patch;
@@ -784,6 +785,22 @@ fn decision(root: Option<PathBuf>, command: DecisionCommand) -> anyhow::Result<(
         }
         DecisionCommand::Deprecate { project, number } => {
             output::decision(&folio.deprecate_decision(&project, number)?);
+        }
+        DecisionCommand::History { project, number } => {
+            let mut versions = folio.decision_versions(&project, number)?;
+            versions.push(folio.get_decision(&project, number)?);
+            output::decision_versions(&versions);
+        }
+        DecisionCommand::Export { project, dir } => {
+            let folder = match dir {
+                Some(folder) => folder,
+                None => git_output(".", &["rev-parse", "--show-toplevel"])
+                    .map(PathBuf::from)
+                    .or_else(|_| env::current_dir())?
+                    .join("docs/adr"),
+            };
+            let decisions = folio.list_decisions(&project, &DecisionFilter::default())?;
+            output::decision_export(&folder, &export::write(&folder, &decisions)?);
         }
         DecisionCommand::Supersede {
             project,

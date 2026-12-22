@@ -542,6 +542,35 @@ pub fn migration_view(snapshot: &folio_adapter_pocketbase::MigrationSnapshot) ->
     }
 }
 
+pub fn decision_versions(versions: &[Decision]) {
+    if is_json() {
+        let views: Vec<DecisionView> = versions.iter().map(DecisionView::from).collect();
+        emit(&views);
+        return;
+    }
+    for version in versions {
+        println!(
+            "v{:<4} {:<12} {}  {}",
+            version.version,
+            version.status.as_str(),
+            version.updated_at.format("%Y-%m-%d %H:%M"),
+            version.content.title
+        );
+    }
+}
+
+pub fn decision_export(folder: &Path, files: &[String]) {
+    if is_json() {
+        emit(&serde_json::json!({ "folder": folder, "files": files }));
+        return;
+    }
+    if files.is_empty() {
+        println!("no decisions to export");
+        return;
+    }
+    println!("wrote {} files to {}", files.len(), folder.display());
+}
+
 pub fn decision(decision: &Decision) {
     if is_json() {
         emit(&DecisionView::from(decision));
