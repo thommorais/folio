@@ -15,7 +15,7 @@ const IconButton = (props: IconButtonProps) => (
 		aria-label={props.label}
 		title={props.title ?? props.label}
 		class={cn(
-			'text-muted hover:text-fg hover:bg-dim focus-visible:outline-fg inline-flex size-7 shrink-0 items-center justify-center transition-colors focus-visible:outline-1 disabled:opacity-35 disabled:hover:bg-transparent',
+			'text-muted hover:text-fg hover:bg-dim inline-flex size-7 shrink-0 items-center justify-center transition-colors disabled:opacity-35 disabled:hover:bg-transparent',
 			props.class,
 		)}
 	>

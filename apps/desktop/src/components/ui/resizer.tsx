@@ -159,7 +159,7 @@ const ResizeHandle = (props: ResizeHandleProps) => {
 			aria-valuenow={value()}
 			tabindex={0}
 			class={cn(
-				'group focus-visible:outline-fg/50 absolute inset-y-0 z-20 w-1.5 touch-none cursor-col-resize outline-none focus-visible:outline-1',
+				'group absolute inset-y-0 z-20 w-1.5 touch-none cursor-col-resize',
 				props.edge === 'right' ? '-right-[3px]' : '-left-[3px]',
 				props.class,
 			)}

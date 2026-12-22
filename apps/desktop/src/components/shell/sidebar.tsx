@@ -101,7 +101,7 @@ const NewProjectField = (props: {
 				disabled={pending()}
 				spellcheck={false}
 				autocomplete='off'
-				class='border-line text-fg focus:border-fg placeholder:text-faint h-7 border bg-transparent px-2 text-[13px] outline-none'
+				class='border-line text-fg placeholder:text-faint h-7 border bg-transparent px-2 text-[13px]'
 				onKeyDown={(event: KeyboardEvent & { readonly currentTarget: HTMLInputElement }) => {
 					if (event.key === 'Enter') {
 						event.preventDefault()
@@ -266,7 +266,7 @@ const Sidebar = (props: SidebarProps) => {
 					<IconButton
 						icon={Plus}
 						label={content.addProject.value}
-						class='size-5 [&_span]:size-[13px]'
+						class='-mr-0.5 size-6 [&_span]:size-[13px]'
 						onClick={() => setAdding(true)}
 					/>
 				</div>

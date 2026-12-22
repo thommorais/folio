@@ -159,34 +159,34 @@ const DecisionDetail = (props: {
 						<input
 							aria-label='Decision title'
 							value={title()}
-							class='border-line text-fg h-8 border bg-transparent px-2 text-[14px] outline-none'
+							class='border-line text-fg h-8 border bg-transparent px-2 text-[14px]'
 							onInput={event => setTitle(event.currentTarget.value)}
 						/>
 						<textarea
 							aria-label={content.context.value}
 							rows={4}
 							value={context()}
-							class='border-line text-fg w-full resize-y border bg-transparent p-2 text-[13px] outline-none'
+							class='border-line text-fg w-full resize-y border bg-transparent p-2 text-[13px]'
 							onInput={event => setContext(event.currentTarget.value)}
 						/>
 						<input
 							aria-label={content.chosen.value}
 							value={chosen()}
-							class='border-line text-fg h-8 border bg-transparent px-2 font-mono text-xs outline-none'
+							class='border-line text-fg h-8 border bg-transparent px-2 font-mono text-xs'
 							onInput={event => setChosen(event.currentTarget.value)}
 						/>
 						<textarea
 							aria-label={content.outcomeAndWhy.value}
 							rows={4}
 							value={outcome()}
-							class='border-line text-fg w-full resize-y border bg-transparent p-2 text-[13px] outline-none'
+							class='border-line text-fg w-full resize-y border bg-transparent p-2 text-[13px]'
 							onInput={event => setOutcome(event.currentTarget.value)}
 						/>
 						<textarea
 							aria-label={content.why.value}
 							rows={3}
 							value={why()}
-							class='border-line text-fg w-full resize-y border bg-transparent p-2 text-[13px] outline-none'
+							class='border-line text-fg w-full resize-y border bg-transparent p-2 text-[13px]'
 							onInput={event => setWhy(event.currentTarget.value)}
 						/>
 						<Show when={reviseError()}>

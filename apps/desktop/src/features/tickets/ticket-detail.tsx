@@ -223,7 +223,7 @@ const Properties = (props: {
 					</button>
 				}
 			>
-				<div class='border-line flex items-center gap-2.5 border px-3 py-1.5'>
+				<div class='border-line focus-within:outline-blue flex items-center gap-2.5 border px-3 py-1.5 focus-within:outline-2 focus-within:-outline-offset-1'>
 					<Icon svg={MapPin} class='text-faint size-3.5' />
 					<input
 						ref={element => queueMicrotask(() => element.select())}
@@ -231,7 +231,7 @@ const Properties = (props: {
 						maxlength={200}
 						spellcheck={false}
 						value={noteDraft()}
-						class='text-fg flex-1 bg-transparent text-[13px] outline-none'
+						class='text-fg focus-bare flex-1 bg-transparent text-[13px]'
 						onInput={event => setNoteDraft(event.currentTarget.value)}
 						onKeyDown={event => {
 							if (event.key === 'Enter') {

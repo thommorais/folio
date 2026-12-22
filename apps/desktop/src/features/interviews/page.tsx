@@ -152,7 +152,7 @@ const QuestionCard = (props: {
 				<textarea
 					aria-label={content.answer.value}
 					placeholder={content.answerPlaceholder.value}
-					class='border-line text-fg min-h-24 w-full resize-y border bg-transparent p-2.5 text-[13px] outline-none'
+					class='border-line text-fg min-h-24 w-full resize-y border bg-transparent p-2.5 text-[13px]'
 					value={text()}
 					onInput={event => {
 						setText(event.currentTarget.value)
@@ -264,7 +264,7 @@ const FinishForm = (props: {
 				{content.finalAnswer.value}
 				<textarea
 					placeholder={content.finalAnswerPlaceholder.value}
-					class='border-line text-fg min-h-16 border bg-transparent p-2 text-[13px] outline-none'
+					class='border-line text-fg min-h-16 border bg-transparent p-2 text-[13px]'
 					value={answer()}
 					onInput={event => setAnswer(event.currentTarget.value)}
 				/>
@@ -273,7 +273,7 @@ const FinishForm = (props: {
 				{content.finalDoc.value}
 				<textarea
 					placeholder={content.finalDocPlaceholder.value}
-					class='border-line text-fg min-h-32 border bg-transparent p-2 font-mono text-xs outline-none'
+					class='border-line text-fg min-h-32 border bg-transparent p-2 font-mono text-xs'
 					value={doc()}
 					onInput={event => setDoc(event.currentTarget.value)}
 				/>

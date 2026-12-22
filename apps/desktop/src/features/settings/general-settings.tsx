@@ -31,7 +31,7 @@ const GeneralSettings = (props: { project: Project }) => {
 					value={name()}
 					maxlength={120}
 					spellcheck={false}
-					class='border-line text-fg focus:border-fg h-8 w-full border bg-transparent px-2 text-[13px] outline-none'
+					class='border-line text-fg h-8 w-full border bg-transparent px-2 text-[13px]'
 					onInput={event => {
 						setName(event.currentTarget.value)
 						operation.reset()
@@ -52,7 +52,7 @@ const GeneralSettings = (props: { project: Project }) => {
 					disabled={operation.pending()}
 					value={description()}
 					rows={2}
-					class='border-line text-fg focus:border-fg w-full resize-y border bg-transparent p-2 text-[13px] outline-none'
+					class='border-line text-fg w-full resize-y border bg-transparent p-2 text-[13px]'
 					onInput={event => {
 						setDescription(event.currentTarget.value)
 						operation.reset()

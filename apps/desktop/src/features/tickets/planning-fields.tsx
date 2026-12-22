@@ -7,8 +7,8 @@ import { useUserName } from '_/app/use-user-name'
 import { Icon } from '_/components/icon'
 
 const TRIGGER =
-	'text-muted hover:text-fg hover:bg-dim focus-visible:outline-fg inline-flex h-6 items-center gap-1 px-1 font-mono text-[11px] outline-none focus-visible:outline-1 disabled:opacity-60'
-const INPUT = 'border-line text-fg focus:border-fg h-6 border bg-transparent px-1.5 font-mono text-[11px] outline-none'
+	'text-muted hover:text-fg hover:bg-dim inline-flex h-6 items-center gap-1 px-1 font-mono text-[11px] disabled:opacity-60'
+const INPUT = 'border-line text-fg h-6 border bg-transparent px-1.5 font-mono text-[11px]'
 
 const InlineField = (props: {
 	readonly type: 'text' | 'date'

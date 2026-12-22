@@ -41,7 +41,7 @@ const OpenWorkspace = (props: OpenWorkspaceProps) => {
 					}
 					spellcheck={false}
 					autocomplete='off'
-					class='border-line text-fg focus:border-fg h-8 border bg-transparent px-2 font-mono text-xs outline-none select-text'
+					class='border-line text-fg h-8 border bg-transparent px-2 font-mono text-xs select-text'
 				/>
 				<Show when={props.error}>
 					{error => (

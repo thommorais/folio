@@ -53,7 +53,7 @@ const CreateWorkspace = (props: CreateWorkspaceProps) => {
 					}
 					spellcheck={false}
 					autocomplete='off'
-					class='border-line text-fg focus:border-fg h-8 border bg-transparent px-2 text-xs outline-none select-text'
+					class='border-line text-fg h-8 border bg-transparent px-2 text-xs select-text'
 				/>
 				<Show when={props.error}>
 					{error => (

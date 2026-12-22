@@ -85,14 +85,14 @@ const PlanForm = (props: {
 				aria-label={content.draftTitle.value}
 				placeholder={content.draftTitle.value}
 				value={title()}
-				class='border-line text-fg h-7 border bg-transparent px-2 text-[13px] outline-none'
+				class='border-line text-fg h-7 border bg-transparent px-2 text-[13px]'
 				onInput={event => setTitle(event.currentTarget.value)}
 			/>
 			<textarea
 				aria-label={content.draftGoal.value}
 				placeholder={content.draftGoal.value}
 				value={goal()}
-				class='border-line text-fg min-h-16 border bg-transparent p-2 text-[13px] outline-none'
+				class='border-line text-fg min-h-16 border bg-transparent p-2 text-[13px]'
 				onInput={event => setGoal(event.currentTarget.value)}
 			/>
 			<div class='flex gap-2'>
@@ -319,20 +319,20 @@ const PlanDetail = (props: {
 						<input
 							aria-label={content.draftTitle.value}
 							value={title()}
-							class='border-line text-fg h-8 border bg-transparent px-2 text-[14px] outline-none'
+							class='border-line text-fg h-8 border bg-transparent px-2 text-[14px]'
 							onInput={event => setTitle(event.currentTarget.value)}
 						/>
 						<textarea
 							aria-label={content.goal.value}
 							rows={4}
 							value={goal()}
-							class='border-line text-fg w-full resize-y border bg-transparent p-2 text-[13px] outline-none'
+							class='border-line text-fg w-full resize-y border bg-transparent p-2 text-[13px]'
 							onInput={event => setGoal(event.currentTarget.value)}
 						/>
 						<select
 							aria-label={content.statusLabel.value}
 							value={status()}
-							class='border-line text-fg h-8 border bg-transparent px-2 text-[13px] outline-none'
+							class='border-line text-fg h-8 border bg-transparent px-2 text-[13px]'
 							onChange={event => setStatus(event.currentTarget.value as PlanStatus)}
 						>
 							<For each={['draft', 'active', 'done', 'abandoned'] as const}>
@@ -392,7 +392,7 @@ const PlanDetail = (props: {
 								aria-label={content.stepTitle.value}
 								value={stepTitle()}
 								placeholder={content.stepPlaceholder.value}
-								class='border-line text-fg h-8 border bg-transparent px-2 text-[13px] outline-none'
+								class='border-line text-fg h-8 border bg-transparent px-2 text-[13px]'
 								onInput={event => setStepTitle(event.currentTarget.value)}
 							/>
 							<Show when={stepFailed()}>

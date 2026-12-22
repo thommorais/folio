@@ -63,7 +63,7 @@ const NewEntryForm = (props: NewEntryFormProps) => {
 					value={title()}
 					placeholder={content.titlePlaceholder.value}
 					aria-invalid={missingTitle() ? 'true' : undefined}
-					class='border-line text-fg focus:border-fg h-8 w-full border bg-transparent px-2 text-[13px] outline-none'
+					class='border-line text-fg h-8 w-full border bg-transparent px-2 text-[13px]'
 					onInput={event => {
 						setTitle(event.currentTarget.value)
 						setMissingTitle(false)
@@ -82,7 +82,7 @@ const NewEntryForm = (props: NewEntryFormProps) => {
 					rows={5}
 					value={body()}
 					placeholder={content.bodyPlaceholder.value}
-					class='border-line text-fg focus:border-fg w-full resize-y border bg-transparent px-2 py-1.5 font-mono text-xs outline-none'
+					class='border-line text-fg w-full resize-y border bg-transparent px-2 py-1.5 font-mono text-xs'
 					onInput={event => setBody(event.currentTarget.value)}
 				/>
 			</div>
@@ -95,7 +95,7 @@ const NewEntryForm = (props: NewEntryFormProps) => {
 						id='new-entry-tags'
 						value={tags()}
 						placeholder={content.tagsPlaceholder.value}
-						class='border-line text-fg focus:border-fg h-8 w-full border bg-transparent px-2 font-mono text-xs outline-none'
+						class='border-line text-fg h-8 w-full border bg-transparent px-2 font-mono text-xs'
 						onInput={event => setTags(event.currentTarget.value)}
 					/>
 				</div>

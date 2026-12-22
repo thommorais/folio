@@ -59,14 +59,20 @@ const TreeRow = (props: {
 			aria-level={props.row.depth + 1}
 			aria-expanded={props.row.hasChildren ? (props.row.expanded ? 'true' : 'false') : undefined}
 			aria-selected={props.selected ? 'true' : 'false'}
-			class={cn('border-line flex h-[34px] items-center gap-2 border-b pr-3 pl-3', props.selected && 'bg-dim')}
+			class={cn(
+				'border-line flex h-[34px] items-center gap-2 border-b pr-3 pl-3 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-blue',
+				props.selected && 'bg-dim',
+			)}
 		>
 			<span class='shrink-0' style={{ width: `${props.row.depth * 16}px` }} />
 			<button
 				type='button'
 				tabindex={-1}
 				aria-label={`${props.row.expanded ? content.collapse.value : content.expand.value}: ${props.row.ticket.title}`}
-				class={cn('text-muted hover:text-fg flex size-3.5 shrink-0', !props.row.hasChildren && 'invisible')}
+				class={cn(
+					'text-muted hover:text-fg relative flex size-3.5 shrink-0 before:absolute before:-inset-[5px]',
+					!props.row.hasChildren && 'invisible',
+				)}
 				onClick={() => props.onToggle()}
 			>
 				<Icon svg={props.row.expanded ? ChevronDown : ChevronRight} class='size-3.5' />
@@ -77,7 +83,7 @@ const TreeRow = (props: {
 				href={ticketPath(props.project, props.row.ticket.slug, focus())}
 				tabindex={props.selected ? 0 : -1}
 				class={cn(
-					'flex min-w-0 flex-1 items-center gap-2 text-[13px] outline-none',
+					'flex min-w-0 flex-1 items-center gap-2 text-[13px] focus-bare',
 					terminal() ? 'text-muted' : 'text-fg',
 				)}
 			>
@@ -178,7 +184,7 @@ const TreePane = (props: TreePaneProps) => {
 								aria-label={content.filter.value}
 								value={props.filter.text}
 								placeholder={content.filterPlaceholder.value}
-								class='border-line text-fg h-7 w-full border bg-transparent px-2 text-[12px] outline-none'
+								class='border-line text-fg h-7 w-full border bg-transparent px-2 text-[12px]'
 								onInput={event => props.onFilter({ ...props.filter, text: event.currentTarget.value })}
 							/>
 							<For each={FILTER_STATUSES}>

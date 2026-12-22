@@ -17,7 +17,7 @@ type NewTicketDialogProps = {
 	readonly onCreate: (draft: TicketDraft) => Promise<TicketsError | undefined>
 }
 
-const FIELD = 'border-line text-fg focus:border-fg w-full border bg-transparent px-2 text-[13px] outline-none'
+const FIELD = 'border-line text-fg w-full border bg-transparent px-2 text-[13px]'
 const LABEL = 'text-muted text-xs'
 
 const NewTicketForm = (props: Omit<NewTicketDialogProps, 'open'>) => {

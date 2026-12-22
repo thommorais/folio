@@ -7,7 +7,7 @@ import { Icon } from '_/components/icon'
 import { PriorityChip, PriorityGlyph } from '_/components/records/priority'
 import { StatusBadge, StatusGlyph } from '_/components/records/status'
 
-const TRIGGER = 'focus-visible:outline-fg inline-flex items-center gap-0.5 outline-none focus-visible:outline-1 disabled:opacity-60'
+const TRIGGER = 'inline-flex items-center gap-0.5 disabled:opacity-60'
 
 const StatusMenu = (props: {
 	readonly status: TicketStatus
@@ -67,11 +67,16 @@ const StatusMenu = (props: {
 							</For>
 						}
 					>
-						<DropdownMenu.Label class='max-w-60 text-[13px] font-normal'>{content.cancelConfirm.value}</DropdownMenu.Label>
-						<DropdownMenu.Item class='text-[13px]' onSelect={event => {
-							event.preventDefault()
-							setConfirming(false)
-						}}>
+						<DropdownMenu.Label class='max-w-60 text-[13px] font-normal'>
+							{content.cancelConfirm.value}
+						</DropdownMenu.Label>
+						<DropdownMenu.Item
+							class='text-[13px]'
+							onSelect={event => {
+								event.preventDefault()
+								setConfirming(false)
+							}}
+						>
 							{content.keep.value}
 						</DropdownMenu.Item>
 						<DropdownMenu.Item class='text-red text-[13px]' onSelect={() => props.onChange('cancelled')}>
@@ -132,7 +137,7 @@ const MoreActions = (props: {
 				aria-label={content.more.value}
 				title={content.more.value}
 				disabled={props.pending}
-				class='text-muted hover:text-fg hover:bg-dim focus-visible:outline-fg inline-flex size-7 shrink-0 items-center justify-center transition-colors focus-visible:outline-1 disabled:opacity-35'
+				class='text-muted hover:text-fg hover:bg-dim inline-flex size-7 shrink-0 items-center justify-center transition-colors disabled:opacity-35'
 			>
 				<Icon svg={Ellipsis} class='size-[15px]' />
 			</DropdownMenu.Trigger>
@@ -172,7 +177,7 @@ const TitleEditor = (props: {
 			value={props.title}
 			maxlength={200}
 			spellcheck={false}
-			class='border-line text-fg focus:border-fg -mx-1.5 border bg-transparent px-1.5 text-[22px]/7 font-medium outline-none'
+			class='border-line text-fg -mx-1.5 border bg-transparent px-1.5 text-[22px]/7 font-medium'
 			onKeyDown={(event: KeyboardEvent & { readonly currentTarget: HTMLInputElement }) => {
 				if (event.key === 'Enter') {
 					event.preventDefault()

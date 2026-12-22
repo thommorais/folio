@@ -123,20 +123,20 @@ const KnowledgeDetail = (props: { readonly note: Knowledge; readonly now: Date; 
 						<input
 							aria-label={content.draftTitle.value}
 							value={title()}
-							class='border-line text-fg h-8 border bg-transparent px-2 text-[14px] outline-none'
+							class='border-line text-fg h-8 border bg-transparent px-2 text-[14px]'
 							onInput={event => setTitle(event.currentTarget.value)}
 						/>
 						<textarea
 							aria-label={content.draftBody.value}
 							rows={10}
 							value={body()}
-							class='border-line text-fg w-full resize-y border bg-transparent p-2 font-mono text-xs outline-none'
+							class='border-line text-fg w-full resize-y border bg-transparent p-2 font-mono text-xs'
 							onInput={event => setBody(event.currentTarget.value)}
 						/>
 						<input
 							aria-label={content.tagsLabel.value}
 							value={tags()}
-							class='border-line text-fg h-8 border bg-transparent px-2 font-mono text-xs outline-none'
+							class='border-line text-fg h-8 border bg-transparent px-2 font-mono text-xs'
 							onInput={event => setTags(event.currentTarget.value)}
 						/>
 						<Show when={failed()}>
@@ -253,21 +253,21 @@ const KnowledgePage = () => {
 							aria-label={content.draftTitle.value}
 							placeholder={content.draftTitle.value}
 							value={title()}
-							class='border-line text-fg h-7 border bg-transparent px-2 text-[13px] outline-none'
+							class='border-line text-fg h-7 border bg-transparent px-2 text-[13px]'
 							onInput={event => setTitle(event.currentTarget.value)}
 						/>
 						<textarea
 							aria-label={content.draftBody.value}
 							placeholder={content.draftBody.value}
 							value={body()}
-							class='border-line text-fg min-h-20 border bg-transparent p-2 text-[13px] outline-none'
+							class='border-line text-fg min-h-20 border bg-transparent p-2 text-[13px]'
 							onInput={event => setBody(event.currentTarget.value)}
 						/>
 						<input
 							aria-label={content.tagsLabel.value}
 							placeholder={content.tagsLabel.value}
 							value={tags()}
-							class='border-line text-fg h-7 border bg-transparent px-2 font-mono text-[12px] outline-none'
+							class='border-line text-fg h-7 border bg-transparent px-2 font-mono text-[12px]'
 							onInput={event => setTags(event.currentTarget.value)}
 						/>
 						<Show when={createError()}>
@@ -293,13 +293,13 @@ const KnowledgePage = () => {
 					</div>
 				</Show>
 				<div class='border-line flex shrink-0 items-center gap-1.5 border-b px-3 py-2'>
-					<label class='border-line text-muted flex h-7.5 w-full items-center gap-1.5 border px-2'>
+					<label class='border-line text-muted focus-within:outline-blue flex h-7.5 w-full items-center gap-1.5 border px-2 focus-within:outline-2 focus-within:-outline-offset-1'>
 						<Icon svg={Search} class='size-3.5' />
 						<input
 							type='search'
 							aria-label={content.search.value}
 							placeholder={content.search.value}
-							class='text-fg placeholder:text-faint w-full bg-transparent text-[13px] outline-none'
+							class='text-fg placeholder:text-faint focus-bare w-full bg-transparent text-[13px]'
 							onInput={event => setQuery(event.currentTarget.value)}
 						/>
 					</label>

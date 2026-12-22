@@ -146,13 +146,13 @@ const DocsIndex = (props: {
 				hint={content.hint.value}
 				actions={
 					<div class='flex items-center gap-2'>
-						<label class='border-line text-muted flex h-7.5 w-56 items-center gap-1.5 border px-2'>
+						<label class='border-line text-muted focus-within:outline-blue flex h-7.5 w-56 items-center gap-1.5 border px-2 focus-within:outline-2 focus-within:-outline-offset-1'>
 							<Icon svg={Search} class='size-3.5' />
 							<input
 								type='search'
 								aria-label={content.search.value}
 								placeholder={content.search.value}
-								class='text-fg placeholder:text-faint w-full bg-transparent text-[13px] outline-none'
+								class='text-fg placeholder:text-faint focus-bare w-full bg-transparent text-[13px]'
 								onInput={event => setQuery(event.currentTarget.value)}
 							/>
 						</label>

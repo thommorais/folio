@@ -162,14 +162,14 @@ const DecisionBlock = (props: {
 						<textarea
 							aria-label={content.answer.value}
 							placeholder={content.answerPlaceholder.value}
-							class='border-line text-fg min-h-20 border bg-transparent p-2 text-xs outline-none'
+							class='border-line text-fg min-h-20 border bg-transparent p-2 text-xs'
 							value={answer()}
 							onInput={event => setAnswer(event.currentTarget.value)}
 						/>
 						<textarea
 							aria-label={content.answerDetail.value}
 							placeholder={content.answerDetail.value}
-							class='border-line text-fg min-h-16 border bg-transparent p-2 font-mono text-[11px] outline-none'
+							class='border-line text-fg min-h-16 border bg-transparent p-2 font-mono text-[11px]'
 							value={detail()}
 							onInput={event => setDetail(event.currentTarget.value)}
 						/>
