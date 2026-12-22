@@ -1,8 +1,8 @@
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use folio_application::Resume;
 use folio_application::ports::{SyncReport, SyncStatus, WorkspaceInfo};
+use folio_application::{Removal, Resume};
 use folio_domain::{
     Claim, Decision, Entry, Feedback, Interview, InterviewEvent, Knowledge, Plan, Project,
     SearchHit, Session, SessionEvent, Ticket, TicketEvent,
@@ -12,8 +12,8 @@ use serde::Serialize;
 use crate::present::{
     CaptureStatusView, ClaimView, DecisionView, DoctorView, EntryView, FeedbackView,
     InterviewEventView, InterviewView, KnowledgeView, MigrationView, PlanView, ProjectSummaryView,
-    ProjectView, ResumeView, SearchHitView, SyncReportView, SyncStatusView, TicketView,
-    WorkspaceStatusView, WorkspaceView,
+    ProjectView, RemovalView, ResumeView, SearchHitView, SyncReportView, SyncStatusView,
+    TicketView, WorkspaceStatusView, WorkspaceView,
 };
 
 static JSON: AtomicBool = AtomicBool::new(false);
@@ -29,6 +29,20 @@ pub fn is_json() -> bool {
 fn emit<T: Serialize>(value: &T) {
     let text = serde_json::to_string_pretty(value).expect("serialize output");
     println!("{text}");
+}
+
+pub fn removal(removal: &Removal) {
+    if is_json() {
+        emit(&RemovalView::from(removal));
+        return;
+    }
+    println!("deleted {}", removal.id);
+    if removal.detached > 0 {
+        println!("  records detached: {}", removal.detached);
+    }
+    if removal.deleted > 0 {
+        println!("  linked records deleted: {}", removal.deleted);
+    }
 }
 
 pub fn project(project: &Project) {

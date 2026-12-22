@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
-use folio_application::Resume;
 use folio_application::ports::{SyncReport, SyncStatus, WorkspaceInfo};
+use folio_application::{Removal, Resume};
 use folio_domain::{
     Claim, Decision, DecisionOption, Entry, Feedback, FeedbackAnchor, FeedbackCorrection,
     FeedbackMessage, Interview, InterviewAction, InterviewAnswer, InterviewEvent, InterviewMessage,
@@ -97,6 +97,23 @@ impl From<&Ticket> for TicketView {
             archived: ticket.archived,
             created_at: ticket.created_at,
             updated_at: ticket.updated_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct RemovalView {
+    pub id: String,
+    pub detached: usize,
+    pub deleted: usize,
+}
+
+impl From<&Removal> for RemovalView {
+    fn from(removal: &Removal) -> Self {
+        Self {
+            id: removal.id.to_string(),
+            detached: removal.detached,
+            deleted: removal.deleted,
         }
     }
 }

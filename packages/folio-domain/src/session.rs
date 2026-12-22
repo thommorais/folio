@@ -190,6 +190,11 @@ impl Session {
         self.updated_at = now;
     }
 
+    pub fn detach(&mut self, now: DateTime<Utc>) {
+        self.ticket_id = None;
+        self.updated_at = now;
+    }
+
     pub fn finish(&mut self, status: SessionStatus, ended_at: DateTime<Utc>) {
         self.status = status;
         self.ended_at = Some(ended_at);

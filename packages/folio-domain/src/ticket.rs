@@ -283,6 +283,16 @@ impl Ticket {
         Ok(())
     }
 
+    pub fn set_slug(&mut self, slug: Slug, now: DateTime<Utc>) {
+        self.slug = slug;
+        self.updated_at = now;
+    }
+
+    pub fn set_related_to(&mut self, related_to: Vec<Id>, now: DateTime<Utc>) {
+        self.related_to = related_to;
+        self.updated_at = now;
+    }
+
     pub fn set_parent(&mut self, parent_id: Option<Id>, now: DateTime<Utc>) {
         self.parent_id = parent_id;
         self.updated_at = now;

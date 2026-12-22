@@ -63,6 +63,11 @@ impl Knowledge {
         })
     }
 
+    pub fn set_slug(&mut self, slug: Slug, now: DateTime<Utc>) {
+        self.slug = slug;
+        self.updated_at = now;
+    }
+
     pub fn set_title(&mut self, title: impl Into<String>, now: DateTime<Utc>) -> DomainResult<()> {
         self.title = normalize_text(title.into(), "title", 200)?;
         self.updated_at = now;

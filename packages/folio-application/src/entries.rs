@@ -1,4 +1,4 @@
-use folio_domain::{DomainResult, Entry, EntryFilter, EntryKind, Slug};
+use folio_domain::{DomainError, DomainResult, Entry, EntryFilter, EntryKind, Slug};
 
 use crate::{EntryUpdate, Folio, NewEntry};
 
@@ -19,7 +19,7 @@ impl Folio {
                 None => {
                     let title = input.title.as_deref().unwrap_or_default();
                     if title.trim().is_empty() {
-                        return Err(folio_domain::DomainError::Required { field: "title" });
+                        return Err(DomainError::Required { field: "title" });
                     }
                     Slug::from_title(title)?
                 }
@@ -86,7 +86,20 @@ impl Folio {
     ) -> DomainResult<Entry> {
         let project = self.project(project_ref)?;
         let mut entry = self.entry_of_kind(&project, kind, reference)?;
+        let before = entry.clone();
         let now = self.clock.now();
+        if let Some(slug) = update.slug {
+            let slug = Slug::parse(&slug)?;
+            if let Some(other) = self.entries.by_slug(&project.id, kind, &slug)?
+                && other.id != entry.id
+            {
+                return Err(DomainError::Conflict(format!(
+                    "{} {slug} exists",
+                    kind.as_str()
+                )));
+            }
+            entry.set_slug(slug, now);
+        }
         if let Some(title) = update.title {
             entry.set_title(title, now)?;
         }
@@ -114,6 +127,9 @@ impl Folio {
         }
         entry.validate()?;
         self.entries.put(&entry)?;
+        if entry.slug != before.slug {
+            self.entries.delete(&before)?;
+        }
         Ok(entry)
     }
 
@@ -145,12 +161,6 @@ impl Folio {
         entry.updated_at = self.clock.now();
         self.entries.put(&entry)?;
         Ok(entry)
-    }
-
-    pub fn delete_entry(&self, project_ref: &str, reference: &str) -> DomainResult<()> {
-        let project = self.project(project_ref)?;
-        let entry = self.entry_by_ref(&project, reference)?;
-        self.entries.delete(&entry)
     }
 
     pub fn entries_for_ticket(

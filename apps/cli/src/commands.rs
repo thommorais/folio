@@ -998,6 +998,14 @@ fn project(root: Option<PathBuf>, command: ProjectCommand) -> anyhow::Result<()>
             refuse_empty(&update)?;
             output::project(&folio.update_project(&project, update)?);
         }
+        ProjectCommand::Delete { project, yes } => {
+            if !yes {
+                bail!(Failure::rejected(
+                    "refusing to delete a project and its contents without --yes"
+                ));
+            }
+            output::removal(&folio.delete_project(&project)?);
+        }
     }
     Ok(())
 }
@@ -1005,6 +1013,7 @@ fn project(root: Option<PathBuf>, command: ProjectCommand) -> anyhow::Result<()>
 fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
     let _lock = runtime::lock(root.clone())?;
+    let store = MarkdownStore::new(root.clone());
     let folio = runtime::build(root);
     match command {
         TicketCommand::Create {
@@ -1091,6 +1100,7 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
             size,
             note,
             expect_updated_at,
+            slug,
             tags,
             parent,
             plan,
@@ -1115,6 +1125,7 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
                 plan.map(Some)
             };
             let update = TicketUpdate {
+                slug,
                 title,
                 body: read_optional(body)?,
                 priority: match priority {
@@ -1180,6 +1191,19 @@ fn ticket(root: Option<PathBuf>, command: TicketCommand) -> anyhow::Result<()> {
         TicketCommand::History { project, ticket } => {
             output::ticket_events(&folio.ticket_events(&project, &ticket)?);
         }
+        TicketCommand::Delete { project, ticket } => {
+            let project = folio.get_project(&project)?;
+            let sessions = SessionStore::list(&store, &project.id)?;
+            let mut removal = folio.delete_ticket(project.slug.as_str(), &ticket)?;
+            for mut session in sessions {
+                if session.ticket_id.as_ref() == Some(&removal.id) {
+                    session.detach(chrono::Utc::now());
+                    SessionStore::put(&store, &session)?;
+                    removal.detached += 1;
+                }
+            }
+            output::removal(&removal);
+        }
     }
     Ok(())
 }
@@ -1230,6 +1254,9 @@ fn plan(root: Option<PathBuf>, command: PlanCommand) -> anyhow::Result<()> {
             };
             refuse_empty(&update)?;
             output::plan(&folio.update_plan(&project, &plan, update)?);
+        }
+        PlanCommand::Delete { project, plan } => {
+            output::removal(&folio.delete_plan(&project, &plan)?);
         }
     }
     Ok(())
@@ -1299,6 +1326,7 @@ fn entries(root: Option<PathBuf>, kind: EntryKind, command: EntryCommand) -> any
         EntryCommand::Update {
             project,
             entry,
+            slug,
             title,
             body,
             ticket,
@@ -1315,6 +1343,7 @@ fn entries(root: Option<PathBuf>, kind: EntryKind, command: EntryCommand) -> any
                 ));
             }
             let update = EntryUpdate {
+                slug,
                 title,
                 body: read_optional(body)?,
                 ticket: ticket.map(reference_or_none),
@@ -1325,6 +1354,9 @@ fn entries(root: Option<PathBuf>, kind: EntryKind, command: EntryCommand) -> any
             };
             refuse_empty(&update)?;
             output::entry(&folio.update_entry(&project, kind, &entry, update)?);
+        }
+        EntryCommand::Delete { project, entry } => {
+            output::removal(&folio.delete_entry(&project, kind, &entry)?);
         }
     }
     Ok(())
@@ -1382,6 +1414,9 @@ fn logs(root: Option<PathBuf>, command: LogCommand) -> anyhow::Result<()> {
                 query,
             };
             output::entry_list(&folio.list_entries(&project, &filter)?);
+        }
+        LogCommand::Delete { project, log } => {
+            output::removal(&folio.delete_entry(&project, EntryKind::Log, &log)?);
         }
     }
     Ok(())
@@ -1484,12 +1519,14 @@ fn knowledge(root: Option<PathBuf>, command: KnowledgeCommand) -> anyhow::Result
         }
         KnowledgeCommand::Update {
             note,
+            slug,
             title,
             body,
             tags,
             fields,
         } => {
             let update = KnowledgeUpdate {
+                slug,
                 title,
                 body: read_optional(body)?,
                 tags,
@@ -1502,6 +1539,9 @@ fn knowledge(root: Option<PathBuf>, command: KnowledgeCommand) -> anyhow::Result
             };
             refuse_empty(&update)?;
             output::knowledge(&folio.update_knowledge(&note, update)?);
+        }
+        KnowledgeCommand::Delete { note } => {
+            output::removal(&folio.delete_knowledge(&note)?);
         }
     }
     Ok(())

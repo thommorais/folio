@@ -104,6 +104,15 @@ impl Folio {
             )));
         }
         let now = self.clock.now();
+        if let Some(slug) = update.slug {
+            let slug = Slug::parse(&slug)?;
+            if let Some(other) = self.tickets.by_slug(&project.id, &slug)?
+                && other.id != ticket.id
+            {
+                return Err(DomainError::Conflict(format!("ticket {slug} exists")));
+            }
+            ticket.set_slug(slug, now);
+        }
         if let Some(title) = update.title {
             ticket.set_title(title, now)?;
         }
@@ -168,6 +177,9 @@ impl Folio {
             ticket.set_depends_on(ids, now);
         }
         self.tickets.put(&ticket)?;
+        if ticket.slug != before.slug {
+            self.tickets.delete(&before)?;
+        }
         if ticket.note != before.note {
             self.record_ticket_event(
                 &ticket,
@@ -191,6 +203,9 @@ impl Folio {
             )?;
         }
         let mut changed = Vec::new();
+        if ticket.slug != before.slug {
+            changed.push("slug");
+        }
         if ticket.title != before.title {
             changed.push("title");
         }

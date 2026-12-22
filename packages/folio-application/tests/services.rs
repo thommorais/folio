@@ -115,6 +115,14 @@ impl TicketEventStore for Memory {
             .cloned()
             .collect())
     }
+
+    fn remove(&self, _project: &Id, ticket: &Id) -> DomainResult<()> {
+        self.ticket_events
+            .lock()
+            .unwrap()
+            .retain(|event| &event.ticket_id != ticket);
+        Ok(())
+    }
 }
 
 impl ProjectStore for Memory {
@@ -147,6 +155,14 @@ impl ProjectStore for Memory {
 
     fn list(&self) -> DomainResult<Vec<Project>> {
         Ok(self.projects.lock().unwrap().clone())
+    }
+
+    fn delete(&self, project: &Project) -> DomainResult<()> {
+        self.projects
+            .lock()
+            .unwrap()
+            .retain(|current| current.id != project.id);
+        Ok(())
     }
 }
 
@@ -188,6 +204,14 @@ impl TicketStore for Memory {
             .cloned()
             .collect())
     }
+
+    fn delete(&self, ticket: &Ticket) -> DomainResult<()> {
+        self.tickets
+            .lock()
+            .unwrap()
+            .retain(|current| current.id != ticket.id || current.slug != ticket.slug);
+        Ok(())
+    }
 }
 
 impl PlanStore for Memory {
@@ -227,6 +251,14 @@ impl PlanStore for Memory {
             .filter(|plan| &plan.project_id == project)
             .cloned()
             .collect())
+    }
+
+    fn delete(&self, plan: &Plan) -> DomainResult<()> {
+        self.plans
+            .lock()
+            .unwrap()
+            .retain(|current| current.id != plan.id || current.slug != plan.slug);
+        Ok(())
     }
 }
 
@@ -277,7 +309,7 @@ impl EntryStore for Memory {
         self.entries
             .lock()
             .unwrap()
-            .retain(|current| current.id != entry.id);
+            .retain(|current| current.id != entry.id || current.slug != entry.slug);
         Ok(())
     }
 }
@@ -457,6 +489,14 @@ impl KnowledgeStore for Memory {
 
     fn list(&self) -> DomainResult<Vec<Knowledge>> {
         Ok(self.knowledge.lock().unwrap().clone())
+    }
+
+    fn delete(&self, knowledge: &Knowledge) -> DomainResult<()> {
+        self.knowledge
+            .lock()
+            .unwrap()
+            .retain(|current| current.id != knowledge.id || current.slug != knowledge.slug);
+        Ok(())
     }
 }
 
@@ -1709,4 +1749,234 @@ fn updates_only_the_given_project_fields() {
     assert!(updated.archived);
     assert_eq!(updated.name, "Acme Web");
     assert_eq!(updated.description, "Client");
+}
+
+fn linked(
+    kind: EntryKind,
+    title: Option<&str>,
+    ticket: Option<&str>,
+    plan: Option<&str>,
+) -> NewEntry {
+    NewEntry {
+        title: title.map(str::to_string),
+        ticket: ticket.map(str::to_string),
+        plan: plan.map(str::to_string),
+        outcome: (kind == EntryKind::Handoff).then_some(HandoffOutcome::Succeeded),
+        ..addressed(kind, "", "Body")
+    }
+}
+
+fn draft_plan(title: &str, ticket: Option<&str>) -> NewPlan {
+    NewPlan {
+        title: title.to_string(),
+        goal: String::new(),
+        ticket: ticket.map(str::to_string),
+        status: PlanStatus::Draft,
+        tags: Vec::new(),
+    }
+}
+
+#[test]
+fn deleting_a_ticket_detaches_the_work_and_removes_its_own_records() {
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Work");
+    folio
+        .create_ticket(
+            "acme-web",
+            NewTicket {
+                parent: Some("work".to_string()),
+                depends_on: vec!["work".to_string()],
+                ..titled("Child")
+            },
+        )
+        .unwrap();
+    folio
+        .create_plan("acme-web", draft_plan("Harden", Some("work")))
+        .unwrap();
+    for (kind, title) in [
+        (EntryKind::Doc, Some("Quirks")),
+        (EntryKind::Journal, Some("Today")),
+        (EntryKind::Log, None),
+        (EntryKind::Handoff, None),
+    ] {
+        folio
+            .write_entry(linked(kind, title, Some("work"), None))
+            .unwrap();
+    }
+    folio
+        .create_interview(
+            "acme-web",
+            NewInterview {
+                topic: "Storage".to_string(),
+                issue: Some("work".to_string()),
+                terms: Vec::new(),
+                created_by: String::new(),
+            },
+        )
+        .unwrap();
+    folio
+        .claim_ticket("acme-web", "work", "ana", "s1", 30, false)
+        .unwrap();
+
+    let removal = folio.delete_ticket("acme-web", "work").unwrap();
+
+    assert_eq!(removal.detached, 5);
+    assert_eq!(removal.deleted, 2);
+    assert!(matches!(
+        folio.get_ticket("acme-web", "work"),
+        Err(DomainError::NotFound(_))
+    ));
+    let child = folio.get_ticket("acme-web", "child").unwrap();
+    assert_eq!(child.parent_id, None);
+    assert!(child.depends_on.is_empty());
+    assert_eq!(
+        folio.get_plan("acme-web", "harden").unwrap().ticket_id,
+        None
+    );
+    let entries = folio
+        .list_entries("acme-web", &folio_domain::EntryFilter::default())
+        .unwrap();
+    assert_eq!(entries.len(), 2);
+    assert!(entries.iter().all(|entry| entry.ticket_id.is_none()));
+    assert_eq!(
+        folio.get_interview("acme-web", "storage").unwrap().issue_id,
+        None
+    );
+    assert!(folio.claims("acme-web").unwrap().is_empty());
+}
+
+#[test]
+fn deleting_a_plan_detaches_its_tickets_and_removes_its_logs() {
+    let folio = folio();
+    project(&folio);
+    folio
+        .create_plan("acme-web", draft_plan("Harden", None))
+        .unwrap();
+    folio
+        .create_ticket(
+            "acme-web",
+            NewTicket {
+                plan: Some("harden".to_string()),
+                ..titled("Step")
+            },
+        )
+        .unwrap();
+    folio
+        .write_entry(linked(EntryKind::Log, None, None, Some("harden")))
+        .unwrap();
+    folio
+        .write_entry(linked(EntryKind::Doc, Some("Quirks"), None, Some("harden")))
+        .unwrap();
+
+    let removal = folio.delete_plan("acme-web", "harden").unwrap();
+
+    assert_eq!((removal.detached, removal.deleted), (2, 1));
+    assert_eq!(folio.get_ticket("acme-web", "step").unwrap().plan_id, None);
+    assert_eq!(folio.get_entry("acme-web", "quirks").unwrap().plan_id, None);
+    assert!(folio.list_plans("acme-web").unwrap().is_empty());
+}
+
+#[test]
+fn deletes_an_entry_of_the_named_kind_only() {
+    let folio = folio();
+    project(&folio);
+    for kind in [EntryKind::Doc, EntryKind::Journal] {
+        folio
+            .write_entry(addressed(kind, "Release", "Body"))
+            .unwrap();
+    }
+
+    folio
+        .delete_entry("acme-web", EntryKind::Journal, "release")
+        .unwrap();
+
+    let doc = folio.get_entry("acme-web", "release").unwrap();
+    assert_eq!(doc.kind, EntryKind::Doc);
+    assert!(matches!(
+        folio.delete_entry("acme-web", EntryKind::Journal, "release"),
+        Err(DomainError::NotFound(_))
+    ));
+}
+
+#[test]
+fn deletes_a_note_and_a_project_with_its_claims() {
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Work");
+    folio
+        .claim_ticket("acme-web", "work", "ana", "s1", 30, false)
+        .unwrap();
+    folio
+        .create_knowledge(NewKnowledge {
+            title: "Locked".to_string(),
+            ..NewKnowledge::default()
+        })
+        .unwrap();
+
+    folio.delete_knowledge("locked").unwrap();
+    folio.delete_project("acme-web").unwrap();
+
+    assert!(folio.list_knowledge().unwrap().is_empty());
+    assert!(folio.list_projects().unwrap().is_empty());
+}
+
+#[test]
+fn changes_a_slug_and_refuses_one_in_use() {
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Work");
+    ticket(&folio, &project, "Other");
+    let slug = |value: &str| TicketUpdate {
+        slug: Some(value.to_string()),
+        ..TicketUpdate::default()
+    };
+
+    assert!(matches!(
+        folio.update_ticket("acme-web", "work", slug("other")),
+        Err(DomainError::Conflict(_))
+    ));
+    folio
+        .update_ticket("acme-web", "work", slug("work"))
+        .unwrap();
+    let renamed = folio
+        .update_ticket("acme-web", "work", slug("oauth"))
+        .unwrap();
+    assert_eq!(renamed.slug.as_str(), "oauth");
+    assert!(folio.get_ticket("acme-web", "work").is_err());
+    let events = folio.ticket_events("acme-web", "oauth").unwrap();
+    assert_eq!(events.last().unwrap().meta["fields"], "slug");
+
+    folio
+        .write_entry(addressed(EntryKind::Doc, "Quirks", "Body"))
+        .unwrap();
+    let doc = folio
+        .update_entry(
+            "acme-web",
+            EntryKind::Doc,
+            "quirks",
+            EntryUpdate {
+                slug: Some("provider".to_string()),
+                ..EntryUpdate::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(doc.slug.unwrap().as_str(), "provider");
+
+    folio
+        .create_knowledge(NewKnowledge {
+            title: "Locked".to_string(),
+            ..NewKnowledge::default()
+        })
+        .unwrap();
+    let note = folio
+        .update_knowledge(
+            "locked",
+            KnowledgeUpdate {
+                slug: Some("lock".to_string()),
+                ..KnowledgeUpdate::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(note.slug.as_str(), "lock");
 }

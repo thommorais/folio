@@ -190,6 +190,12 @@ pub enum ProjectCommand {
         #[arg(long)]
         unarchive: bool,
     },
+    #[command(about = "Delete a project and everything under it")]
+    Delete {
+        project: String,
+        #[arg(long, help = "confirm that everything under the project goes too")]
+        yes: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -266,6 +272,8 @@ pub enum TicketCommand {
         note: Option<String>,
         #[arg(long)]
         expect_updated_at: Option<String>,
+        #[arg(long)]
+        slug: Option<String>,
         #[arg(long, value_delimiter = ',')]
         tags: Option<Vec<String>>,
         #[arg(long)]
@@ -322,6 +330,13 @@ pub enum TicketCommand {
         project: String,
         ticket: String,
     },
+    #[command(
+        about = "Delete a ticket: its logs, handoffs and resolution go too, other records are detached"
+    )]
+    Delete {
+        project: String,
+        ticket: String,
+    },
 }
 
 #[derive(Subcommand)]
@@ -362,6 +377,11 @@ pub enum PlanCommand {
         #[arg(long, value_delimiter = ',', help = "replaces the tags")]
         tags: Option<Vec<String>>,
     },
+    #[command(about = "Delete a plan: its logs go too, other records are detached")]
+    Delete {
+        project: String,
+        plan: String,
+    },
 }
 
 #[derive(Subcommand)]
@@ -401,6 +421,8 @@ pub enum EntryCommand {
         project: String,
         entry: String,
         #[arg(long)]
+        slug: Option<String>,
+        #[arg(long)]
         title: Option<String>,
         #[arg(long, help = "replaces the body, or - for stdin")]
         body: Option<String>,
@@ -414,6 +436,11 @@ pub enum EntryCommand {
         pr: Option<String>,
         #[arg(long, help = "journal only; empty clears it")]
         external_ref: Option<String>,
+    },
+    #[command(about = "Delete an entry")]
+    Delete {
+        project: String,
+        entry: String,
     },
 }
 
@@ -440,6 +467,8 @@ pub enum LogCommand {
         #[arg(long)]
         query: Option<String>,
     },
+    #[command(about = "Delete a log")]
+    Delete { project: String, log: String },
 }
 
 #[derive(Subcommand)]
@@ -498,6 +527,8 @@ pub enum KnowledgeCommand {
     Update {
         note: String,
         #[arg(long)]
+        slug: Option<String>,
+        #[arg(long)]
         title: Option<String>,
         #[arg(long, help = "replaces the body, or - for stdin")]
         body: Option<String>,
@@ -505,6 +536,10 @@ pub enum KnowledgeCommand {
         tags: Option<Vec<String>>,
         #[command(flatten)]
         fields: KnowledgeFields,
+    },
+    #[command(about = "Delete a note")]
+    Delete {
+        note: String,
     },
 }
 

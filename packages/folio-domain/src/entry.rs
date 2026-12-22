@@ -248,6 +248,16 @@ impl Entry {
         self.updated_at = now;
     }
 
+    pub fn set_plan(&mut self, plan_id: Option<Id>, now: DateTime<Utc>) {
+        self.plan_id = plan_id;
+        self.updated_at = now;
+    }
+
+    pub fn set_slug(&mut self, slug: Slug, now: DateTime<Utc>) {
+        self.slug = Some(slug);
+        self.updated_at = now;
+    }
+
     pub fn set_branch(&mut self, branch: String, now: DateTime<Utc>) -> DomainResult<()> {
         self.branch = normalize_optional(branch, "branch", 200)?;
         self.updated_at = now;

@@ -1437,3 +1437,123 @@ fn updates_records_and_keeps_the_other_fields() {
         assert_eq!(attempt(root, empty).0, 4, "{empty:?}");
     }
 }
+
+#[test]
+fn deletes_records_and_moves_their_files() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let id = workspace_with_ticket(root);
+    let json = |args: &[&str]| -> serde_json::Value {
+        serde_json::from_str(&run(root, &[args, &["--json"]].concat())).unwrap()
+    };
+    let project = ["--project", "acme-web"];
+    let folder = root.join("projects/acme-web");
+    run(
+        root,
+        &[
+            &["log", "write", "Did it", "--ticket", "callback"][..],
+            &project,
+        ]
+        .concat(),
+    );
+    run(
+        root,
+        &[
+            &["doc", "create", "Quirks", "--ticket", "callback"][..],
+            &project,
+        ]
+        .concat(),
+    );
+    run(root, &["knowledge", "create", "Locked"]);
+
+    run(
+        root,
+        &[
+            "ticket", "update", "acme-web", "callback", "--slug", "oauth",
+        ],
+    );
+    assert!(folder.join("tickets/oauth.md").exists());
+    assert!(!folder.join("tickets/callback.md").exists());
+    assert!(folder.join("tickets").join(&id).exists());
+    run(
+        root,
+        &["doc", "update", "acme-web", "quirks", "--slug", "provider"],
+    );
+    assert!(folder.join("entries/docs/provider.md").exists());
+    assert!(!folder.join("entries/docs/quirks.md").exists());
+    run(root, &["knowledge", "update", "locked", "--slug", "lock"]);
+    assert!(root.join("knowledge/lock.md").exists());
+    assert!(!root.join("knowledge/locked.md").exists());
+
+    let removal = json(&["ticket", "delete", "acme-web", "oauth"]);
+    assert_eq!(removal["id"], id.as_str());
+    assert_eq!(removal["detached"], 1);
+    assert_eq!(removal["deleted"], 1);
+    assert!(!folder.join("tickets/oauth.md").exists());
+    assert!(!folder.join("tickets").join(&id).exists());
+    let logs = json(&[&["log", "list"][..], &project].concat());
+    assert_eq!(logs, serde_json::json!([]));
+    let doc = json(&["doc", "show", "acme-web", "provider"]);
+    assert!(doc["ticket_id"].is_null());
+
+    run(root, &["doc", "delete", "acme-web", "provider"]);
+    run(root, &["knowledge", "delete", "lock"]);
+    run(
+        root,
+        &[&["plan", "create", "Harden"][..], &project].concat(),
+    );
+    run(root, &["plan", "delete", "acme-web", "harden"]);
+    let log = json(&[&["plan", "create", "Logged"][..], &project].concat());
+    let log = json(
+        &[
+            &[
+                "log",
+                "write",
+                "Step",
+                "--plan",
+                log["slug"].as_str().unwrap(),
+            ][..],
+            &project,
+        ]
+        .concat(),
+    );
+    run(
+        root,
+        &["log", "delete", "acme-web", log["id"].as_str().unwrap()],
+    );
+    assert_eq!(
+        attempt(root, &["ticket", "delete", "acme-web", "oauth"]).0,
+        3
+    );
+
+    let (code, message) = attempt(root, &["project", "delete", "acme-web"]);
+    assert_eq!(code, 4);
+    assert!(message.contains("--yes"));
+    assert!(folder.exists());
+    run(root, &["project", "delete", "acme-web", "--yes"]);
+    assert!(!folder.exists());
+}
+
+#[test]
+fn deleting_a_ticket_detaches_its_sessions() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let id = workspace_with_ticket(root);
+    let sessions = root.join("projects/acme-web/sessions");
+    std::fs::create_dir_all(&sessions).unwrap();
+    let project: serde_json::Value =
+        serde_json::from_str(&run(root, &["project", "show", "acme-web", "--json"])).unwrap();
+    let path = sessions.join("s1.md");
+    std::fs::write(
+        &path,
+        format!(
+            "---\nid: s1\nkind: session\nproject: {}\nticket: {id}\nagent: claude\nsource_session_id: s1\nstatus: ended\nstarted_at: 2026-12-03T12:00:00Z\ncreated_at: 2026-12-03T12:00:00Z\nupdated_at: 2026-12-03T12:00:00Z\n---\n",
+            project["id"].as_str().unwrap()
+        ),
+    )
+    .unwrap();
+
+    run(root, &["ticket", "delete", "acme-web", "callback"]);
+
+    assert!(!std::fs::read_to_string(&path).unwrap().contains(&id));
+}

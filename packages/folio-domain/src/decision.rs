@@ -256,6 +256,11 @@ impl Decision {
         Ok(())
     }
 
+    pub fn set_issue(&mut self, issue_id: Option<Id>, now: DateTime<Utc>) {
+        self.issue_id = issue_id;
+        self.updated_at = now;
+    }
+
     pub fn supersede(&mut self, by: Id, now: DateTime<Utc>) -> DomainResult<()> {
         if self.status != DecisionStatus::Accepted && self.status != DecisionStatus::Deprecated {
             return Err(DomainError::Conflict(

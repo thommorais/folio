@@ -97,6 +97,24 @@ folio project update PROJECT --description "What it is" --archive
 Fields you do not pass keep their value. `--ticket ""` detaches a plan or an entry.
 `--tags` and `--error` replace the whole list. An update with no fields exits 4.
 
+## Rename and delete
+
+```
+folio ticket update PROJECT TICKET --slug new-slug
+folio ticket delete PROJECT TICKET
+folio plan delete PROJECT PLAN
+folio doc delete PROJECT DOC
+folio journal delete PROJECT ENTRY
+folio log delete PROJECT LOG
+folio knowledge delete NOTE
+folio project delete PROJECT --yes
+```
+
+`doc`, `journal` and `knowledge` updates also accept `--slug`. A slug in use exits 4.
+Deleting a ticket removes its logs, handoffs and resolution, and detaches every other
+record. Deleting a plan removes its logs and detaches the rest. Prefer `--archive` to
+hide a ticket. Only a deletion of committed files can be recovered from Git.
+
 ## Record feedback
 
 ```

@@ -1,4 +1,4 @@
-use folio_domain::{DomainResult, Knowledge, Slug};
+use folio_domain::{DomainError, DomainResult, Knowledge, Slug};
 
 use crate::{Folio, KnowledgeUpdate, NewKnowledge};
 
@@ -38,7 +38,17 @@ impl Folio {
         update: KnowledgeUpdate,
     ) -> DomainResult<Knowledge> {
         let mut note = self.knowledge_by_ref(reference)?;
+        let before = note.clone();
         let now = self.clock.now();
+        if let Some(slug) = update.slug {
+            let slug = Slug::parse(&slug)?;
+            if let Some(other) = self.knowledge.by_slug(&slug)?
+                && other.id != note.id
+            {
+                return Err(DomainError::Conflict(format!("knowledge {slug} exists")));
+            }
+            note.set_slug(slug, now);
+        }
         if let Some(title) = update.title {
             note.set_title(title, now)?;
         }
@@ -67,6 +77,9 @@ impl Folio {
             note.set_source(source, now)?;
         }
         self.knowledge.put(&note)?;
+        if note.slug != before.slug {
+            self.knowledge.delete(&before)?;
+        }
         Ok(note)
     }
 
@@ -81,7 +94,7 @@ impl Folio {
             candidate = Slug::parse(&format!("{}-{suffix}", base.as_str()))?;
             suffix += 1;
             if suffix > 1000 {
-                return Err(folio_domain::DomainError::Conflict(
+                return Err(DomainError::Conflict(
                     "could not allocate knowledge slug".to_string(),
                 ));
             }

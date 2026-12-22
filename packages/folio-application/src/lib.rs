@@ -6,6 +6,7 @@ mod interviews;
 mod knowledge;
 mod plans;
 mod projects;
+mod removal;
 mod resolve;
 mod resume;
 mod search;
@@ -32,6 +33,7 @@ pub use crate::input::{
     TicketUpdate,
 };
 pub use crate::ports::WorkspaceInfo;
+pub use crate::removal::Removal;
 pub use crate::resume::Resume;
 
 pub struct Folio {

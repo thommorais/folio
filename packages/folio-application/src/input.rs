@@ -28,6 +28,7 @@ pub struct NewTicket {
 
 #[derive(Clone, Debug, Default)]
 pub struct TicketUpdate {
+    pub slug: Option<String>,
     pub expected_updated_at: Option<DateTime<Utc>>,
     pub title: Option<String>,
     pub body: Option<String>,
@@ -72,6 +73,7 @@ pub struct ProjectUpdate {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct EntryUpdate {
+    pub slug: Option<String>,
     pub title: Option<String>,
     pub body: Option<String>,
     pub ticket: Option<Option<String>>,
@@ -111,6 +113,7 @@ pub struct NewKnowledge {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct KnowledgeUpdate {
+    pub slug: Option<String>,
     pub title: Option<String>,
     pub body: Option<String>,
     pub tags: Option<Vec<String>>,
