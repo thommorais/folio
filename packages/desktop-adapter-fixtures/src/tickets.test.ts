@@ -33,6 +33,22 @@ describe('createFixtureTickets', () => {
 		expect(result.success && [result.data.title, result.data.priority]).toEqual(['Plan the map', 'low'])
 	})
 
+	it('keeps relations and refuses a dependency cycle', async () => {
+		const tickets = createFixtureTickets()
+
+		const linked = await tickets.edit('folio', 'plan-the-graph-view', {
+			dependsOn: ['prototype-the-rail'],
+			relatedTo: ['embed-a-graph-library'],
+		})
+		const cycle = await tickets.edit('folio', 'prototype-the-rail', { dependsOn: ['plan-the-graph-view'] })
+
+		expect(linked.success && [linked.data.dependsOn, linked.data.relatedTo]).toEqual([
+			['prototype-the-rail'],
+			['embed-a-graph-library'],
+		])
+		expect(cycle).toEqual({ success: false, error: TicketsError.Invalid })
+	})
+
 	it('hides an archived ticket from the default list', async () => {
 		const tickets = createFixtureTickets()
 

@@ -21,6 +21,8 @@ type TicketEdit = {
 	readonly archived?: boolean
 	readonly assignee?: string
 	readonly dueDate?: string
+	readonly dependsOn?: readonly string[]
+	readonly relatedTo?: readonly string[]
 }
 
 type TicketDraft = {

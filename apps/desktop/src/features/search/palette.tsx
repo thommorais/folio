@@ -80,6 +80,7 @@ const CommandPalette = (props: { readonly open: boolean; readonly onOpenChange: 
 				{ label: navigation.sections.activity.value, href: projectPath(slug, 'activity') },
 				{ label: navigation.sections.journal.value, href: projectPath(slug, 'journal') },
 				{ label: navigation.sections.decisions.value, href: projectPath(slug, 'decisions') },
+				{ label: navigation.sections.interviews.value, href: projectPath(slug, 'interviews') },
 				{ label: navigation.projectSettings.value, href: settingsPath(slug) },
 			)
 		}

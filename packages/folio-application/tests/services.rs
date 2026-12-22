@@ -1392,6 +1392,32 @@ fn updates_and_clears_the_planning_fields() {
 }
 
 #[test]
+fn relates_tickets_without_repeats_or_itself() {
+    let folio = folio();
+    let project = project(&folio);
+    let one = ticket(&folio, &project, "One");
+    let two = ticket(&folio, &project, "Two");
+    let relate = |references: Vec<&str>| {
+        folio.update_ticket(
+            "acme-web",
+            "one",
+            TicketUpdate {
+                related_to: Some(references.into_iter().map(ToString::to_string).collect()),
+                ..TicketUpdate::default()
+            },
+        )
+    };
+
+    let related = relate(vec!["two", two.id.as_str(), one.id.as_str()]).unwrap();
+    assert_eq!(related.related_to, vec![two.id]);
+    assert!(matches!(
+        relate(vec!["missing"]),
+        Err(DomainError::NotFound(_))
+    ));
+    assert!(relate(Vec::new()).unwrap().related_to.is_empty());
+}
+
+#[test]
 fn refuses_dependency_and_parent_cycles() {
     let folio = folio();
     let project = project(&folio);

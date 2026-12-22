@@ -129,4 +129,60 @@ describe('shellMachine', () => {
 		await waitFor(actor, state => state.matches('ready'))
 		expect(load).toHaveBeenCalledTimes(2)
 	})
+
+	describe('switching from an open workspace', () => {
+		const other: ShellData = { ...data, workspace: { ...data.workspace, name: 'other', root: '/other' } }
+
+		it('keeps the current workspace until the other one is open', async () => {
+			const { actor } = run({ open: vi.fn<Open>(async () => ok(other)) })
+			await waitFor(actor, state => state.matches('ready'))
+
+			actor.send({ type: 'OPEN', path: '/other' })
+			expect(actor.getSnapshot().matches('switching')).toBe(true)
+			expect(actor.getSnapshot().context.data).toEqual(data)
+
+			const opened = await waitFor(actor, state => state.matches('ready'))
+			expect(opened.context.data).toEqual(other)
+		})
+
+		it('stays in the current workspace and keeps the reason when the other one does not open', async () => {
+			const { actor } = run({ open: vi.fn<Open>(async () => err(WorkspaceError.Unavailable)) })
+			await waitFor(actor, state => state.matches('ready'))
+
+			actor.send({ type: 'OPEN', path: '/locked' })
+
+			const refused = await waitFor(actor, state => state.matches('ready') && state.context.openError !== undefined)
+			expect(refused.context.openError).toBe(WorkspaceError.Unavailable)
+			expect(refused.context.data).toEqual(data)
+		})
+
+		it('keeps the current workspace when the next folder fails too', async () => {
+			const open = vi
+				.fn<Open>()
+				.mockResolvedValueOnce(err(WorkspaceError.NoWorkspace))
+				.mockResolvedValueOnce(err(WorkspaceError.Unavailable))
+			const { actor } = run({ open })
+			await waitFor(actor, state => state.matches('ready'))
+			actor.send({ type: 'OPEN', path: '/empty' })
+			await waitFor(actor, state => state.matches('missing'))
+
+			actor.send({ type: 'OPEN', path: '/locked' })
+
+			const refused = await waitFor(actor, state => state.context.openError !== undefined)
+			expect(refused.matches('ready')).toBe(true)
+			expect(refused.context.data).toEqual(data)
+		})
+
+		it('goes back to the current workspace from a folder without one', async () => {
+			const { actor } = run({ open: vi.fn<Open>(async () => err(WorkspaceError.NoWorkspace)) })
+			await waitFor(actor, state => state.matches('ready'))
+			actor.send({ type: 'OPEN', path: '/empty' })
+			await waitFor(actor, state => state.matches('missing'))
+
+			actor.send({ type: 'BACK' })
+
+			expect(actor.getSnapshot().matches('ready')).toBe(true)
+			expect(actor.getSnapshot().context.data).toEqual(data)
+		})
+	})
 })

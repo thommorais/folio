@@ -1,4 +1,4 @@
-import { type Dictionary, t } from 'intlayer'
+import { type Dictionary, insert, t } from 'intlayer'
 
 const navigationContent = {
 	key: 'navigation',
@@ -39,6 +39,7 @@ const navigationContent = {
 			activity: t({ en: 'Activity' }),
 			journal: t({ en: 'Journal' }),
 			decisions: t({ en: 'Decisions' }),
+			interviews: t({ en: 'Interviews' }),
 			feedback: t({ en: 'Feedback' }),
 		},
 		unread: t({ en: 'unread' }),
@@ -67,6 +68,12 @@ const navigationContent = {
 				unavailable: t({ en: 'The workspace did not open. Try again.' }),
 			},
 		},
+		switchFailed: {
+			'not-found': t({ en: 'The workspace did not change. This folder does not exist.' }),
+			'no-workspace': t({ en: 'The workspace did not change. This folder has no workspace.' }),
+			'not-open': t({ en: 'The workspace did not change. Try again.' }),
+			unavailable: t({ en: 'The workspace did not change. Check that you can read this folder.' }),
+		},
 		create: {
 			title: t({ en: 'Create a workspace' }),
 			description: t({
@@ -76,6 +83,7 @@ const navigationContent = {
 			name: t({ en: 'Workspace name' }),
 			submit: t({ en: 'Create workspace' }),
 			other: t({ en: 'Choose another folder' }),
+			backTo: t({ en: insert('Back to {{workspace}}') }),
 			errors: {
 				'not-found': t({ en: 'This folder does not exist.' }),
 				'no-workspace': t({ en: 'The workspace was not created. Try again.' }),

@@ -424,7 +424,7 @@ describe('context rail', () => {
 
 		expect(relation('Depends on')).toEqual(['Rank the graph by longest path'])
 		expect(relation('Blocks')).toEqual(['Ship the wayfinder view'])
-		expect(relation('Related to')).toBeUndefined()
+		expect(relation('Related to')).toEqual(['Prototype the rail'])
 		expect(text(rail())).not.toContain('No blockers, blocks nothing')
 	})
 
@@ -512,9 +512,9 @@ describe('board view', () => {
 		for (const status of ['Open', 'In progress', 'Blocked', 'Pending', 'Done']) {
 			expect([...document.querySelectorAll('section h2')].map(element => text(element))).toContain(status)
 		}
-		await click(linkTo('/projects/folio/tickets/make-the-work-legible'))
+		await click(linkTo('/projects/folio/tickets/make-the-work-legible?view=board'))
 
-		expect(history.get()).toBe('/projects/folio/tickets/make-the-work-legible')
+		expect(history.get()).toBe('/projects/folio/tickets/make-the-work-legible?view=board')
 	})
 
 	it('moves a card to another column with its status control', async () => {

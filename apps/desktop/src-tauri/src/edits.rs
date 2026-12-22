@@ -18,6 +18,8 @@ pub struct TicketEdit {
     pub archived: Option<bool>,
     pub assignee: Option<String>,
     pub due_date: Option<String>,
+    pub depends_on: Option<Vec<String>>,
+    pub related_to: Option<Vec<String>>,
 }
 
 fn parse_day(value: &str) -> DomainResult<Option<DateTime<Utc>>> {
@@ -51,6 +53,8 @@ pub fn edit_ticket(
             archived: edit.archived,
             assignee: edit.assignee,
             due_date: edit.due_date.as_deref().map(parse_day).transpose()?,
+            depends_on: edit.depends_on,
+            related_to: edit.related_to,
             ..TicketUpdate::default()
         },
     )
@@ -261,6 +265,27 @@ mod tests {
             _folder: folder,
             folio,
         }
+    }
+
+    #[test]
+    fn edits_the_relations_of_a_ticket() {
+        let workspace = workspace();
+        let draft = TicketDraft {
+            title: "Read the session".to_string(),
+            priority: "medium".to_string(),
+            ..TicketDraft::default()
+        };
+        let other = create_ticket(&workspace.folio, "acme", draft).unwrap();
+        let edit: TicketEdit = serde_json::from_value(serde_json::json!({
+            "dependsOn": [other.id.as_str()],
+            "relatedTo": [other.id.as_str()],
+        }))
+        .unwrap();
+
+        let edited = edit_ticket(&workspace.folio, "acme", "wire-the-callback", edit).unwrap();
+
+        assert_eq!(edited.depends_on, vec![other.id.clone()]);
+        assert_eq!(edited.related_to, vec![other.id]);
     }
 
     #[test]

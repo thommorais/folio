@@ -1298,6 +1298,7 @@ fn ticket(
                 parent,
                 plan,
                 archived: archived_flag(archive, unarchive)?,
+                related_to: None,
                 assignee,
                 due_date: parse_due(due)?,
                 external_ref,

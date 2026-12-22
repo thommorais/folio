@@ -176,6 +176,9 @@ impl Folio {
             })?;
             ticket.set_depends_on(ids, now);
         }
+        if let Some(references) = update.related_to {
+            ticket.set_related_to(self.ticket_ids(&project, &references)?, now);
+        }
         self.tickets.put(&ticket)?;
         if ticket.slug != before.slug {
             self.tickets.delete(&before)?;
@@ -241,6 +244,9 @@ impl Folio {
         }
         if ticket.depends_on != before.depends_on {
             changed.push("depends_on");
+        }
+        if ticket.related_to != before.related_to {
+            changed.push("related_to");
         }
         if !changed.is_empty() {
             let mut meta = BTreeMap::new();

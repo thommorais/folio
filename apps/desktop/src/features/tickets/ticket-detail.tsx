@@ -6,7 +6,7 @@ import type { TicketsError } from '@thom/desktop-core/ports/tickets'
 import { ChevronDown, ChevronRight, ChevronUp, Focus, MapPin, Maximize2, PanelRight } from 'lucide-static'
 import { createMemo, createSignal, For, Match, onSettled, Show, Switch } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
-import { decisionPath, docPath, planPath, projectPath, ticketFullPath, ticketPath } from '_/app/route-paths'
+import { decisionPath, docPath, planPath, projectPath, ticketFullPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
 import { modalOpen } from '_/components/ui/modal'
 import { Markdown } from '_/components/markdown/markdown'
@@ -44,6 +44,7 @@ type TicketDetailPaneProps = {
 	readonly onNavigate: (ticket: Ticket) => void
 	readonly onToggleFocus: () => void
 	readonly onToggleRail: () => void
+	readonly inPanel: boolean
 	readonly saving: boolean
 	readonly saveError?: TicketsError
 	readonly plans: readonly Plan[]
@@ -65,6 +66,7 @@ const AncestryStrip = (
 		| 'onNavigate'
 		| 'onToggleFocus'
 		| 'onToggleRail'
+		| 'inPanel'
 		| 'saving'
 		| 'ticketSlug'
 	> & {
@@ -74,15 +76,18 @@ const AncestryStrip = (
 	},
 ) => {
 	const content = useIntlayer('tickets')
-	const { focus } = useFocusParam()
+	const { hrefOf } = useFocusParam()
 
 	return (
-		<div data-tauri-drag-region class='border-line flex h-12 shrink-0 items-center gap-1.5 border-b pr-3 pl-6'>
+		<div
+			data-tauri-drag-region
+			class={`border-line flex h-12 shrink-0 items-center gap-1.5 border-b pl-6 ${props.inPanel ? 'pr-11' : 'pr-3'}`}
+		>
 			<nav aria-label={content.ancestry.value} class='flex min-w-0 items-center gap-1.5'>
 				<For each={props.ancestors}>
 					{ancestor => (
 						<a
-							href={ticketPath(props.project, ancestor.slug, focus())}
+							href={hrefOf(props.project, ancestor.slug)}
 							class='text-muted hover:text-fg flex min-w-0 items-center gap-1.5 text-[13px]'
 						>
 							<span class='truncate'>{ancestor.title}</span>
@@ -132,7 +137,7 @@ const AncestryStrip = (
 			<IconButton
 				icon={PanelRight}
 				label={content.toggleRail.value}
-				class='xl:hidden'
+				class={props.inPanel ? '' : 'xl:hidden'}
 				onClick={() => props.onToggleRail()}
 			/>
 		</div>
@@ -260,7 +265,7 @@ const SubtreeList = (props: {
 	readonly onToggleFocus: () => void
 }) => {
 	const content = useIntlayer('tickets')
-	const { focus } = useFocusParam()
+	const { hrefOf } = useFocusParam()
 	const rows = () => ticketDescendants(props.tickets, props.ticket.id)
 	const subtreeProgress = (): Progress | undefined => {
 		const counted = rows().filter(row => row.ticket.status !== 'cancelled')
@@ -297,7 +302,7 @@ const SubtreeList = (props: {
 					{row => (
 						<li class='border-line border-b'>
 							<a
-								href={ticketPath(props.project, row.ticket.slug, focus())}
+								href={hrefOf(props.project, row.ticket.slug)}
 								style={{ 'padding-left': `${row.depth * 15}px` }}
 								class='hover:bg-dim/50 flex h-[34px] items-center gap-2 px-1'
 							>
@@ -542,6 +547,7 @@ const TicketDetailPane = (props: TicketDetailPaneProps) => {
 								onNavigate={props.onNavigate}
 								onToggleFocus={props.onToggleFocus}
 								onToggleRail={props.onToggleRail}
+								inPanel={props.inPanel}
 								saving={props.saving}
 								ticketSlug={detail().ticket.slug}
 								archived={detail().ticket.archived}

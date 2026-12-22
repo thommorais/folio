@@ -1,7 +1,6 @@
 import type { Ticket, TicketStatus } from '@thom/desktop-core/domain/ticket'
 import { createEffect, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
-import { ticketPath } from '_/app/route-paths'
 import { StatusGlyph } from '_/components/records/status'
 import { RowSkeleton } from '_/components/states/row-skeleton'
 import { WayfinderChip } from '_/components/records/wayfinder'
@@ -14,7 +13,7 @@ type BoardViewProps = {
 	readonly project: string
 	readonly tickets: readonly Ticket[]
 	readonly loading: boolean
-	readonly onOpen: (ticket: Ticket) => void
+	readonly selected?: string
 	readonly onMove: (ticket: Ticket, status: TicketStatus) => void
 	readonly error?: boolean
 }
@@ -23,9 +22,10 @@ const BoardCard = (props: {
 	readonly project: string
 	readonly ticket: Ticket
 	readonly parent?: Ticket
+	readonly selected: boolean
 	readonly onMove: (ticket: Ticket, status: TicketStatus) => void
 }) => {
-	const { focus } = useFocusParam()
+	const { hrefOf } = useFocusParam()
 	const [dragging, setDragging] = createSignal(false)
 	const records = useIntlayer('records')
 
@@ -37,9 +37,14 @@ const BoardCard = (props: {
 				setDragging(true)
 			}}
 			onDragEnd={() => setDragging(false)}
-			class={`border-line hover:border-fg border ${dragging() ? 'opacity-40' : ''}`}
+			class={`hover:border-fg border transition-colors ${props.selected ? 'border-fg bg-dim' : 'border-line'} ${dragging() ? 'opacity-40' : ''}`}
 		>
-			<a href={ticketPath(props.project, props.ticket.slug, focus())} class='flex flex-col gap-1 p-2.5'>
+			<a
+				href={hrefOf(props.project, props.ticket.slug)}
+				data-card={props.ticket.slug}
+				aria-current={props.selected ? 'true' : undefined}
+				class='flex scroll-mr-168 flex-col gap-1 p-2.5'
+			>
 				<Show when={props.parent}>
 					{parent => <span class='text-faint truncate text-[11px]'>↰ {parent().title}</span>}
 				</Show>
@@ -144,7 +149,9 @@ const BoardView = (props: BoardViewProps) => {
 					{content.moveFailed.value}
 				</p>
 			</Show>
-			<div class='flex min-h-0 flex-1 gap-3 overflow-x-auto p-4'>
+			<div
+				class={`flex min-h-0 flex-1 gap-3 overflow-x-auto p-4 motion-safe:scroll-smooth ${props.selected === undefined ? '' : 'pr-168'}`}
+			>
 				<Show when={!props.loading} fallback={<RowSkeleton class='w-full' rows={6} />}>
 					<For each={COLUMNS.filter(status => !hidden().has(status))}>
 						{status => (
@@ -170,6 +177,7 @@ const BoardView = (props: BoardViewProps) => {
 												project={props.project}
 												ticket={ticket}
 												parent={parentOf(ticket)}
+												selected={ticket.slug === props.selected}
 												onMove={props.onMove}
 											/>
 										)}

@@ -4,6 +4,8 @@ import {
 	childProgress,
 	isDecisionTicket,
 	isTerminal,
+	relationCandidates,
+	relationEdits,
 	type Ticket,
 	ticketAncestry,
 	ticketDescendants,
@@ -211,5 +213,54 @@ describe('ticketWindow', () => {
 
 		expect(ids(window)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g'])
 		expect([window.hiddenBefore, window.hiddenAfter]).toEqual([0, 3])
+	})
+})
+
+describe('relationEdits', () => {
+	const current = ticket('current', { dependsOn: ['old'], relatedTo: ['near'] })
+	const other = ticket('other')
+
+	it('adds a ticket that the current one depends on', () => {
+		expect(relationEdits(current, other, 'dependsOn', true)).toEqual([
+			{ ticket: 'current', edit: { dependsOn: ['old', 'other'] } },
+		])
+	})
+
+	it('writes a blocked ticket on the other side', () => {
+		expect(relationEdits(current, other, 'blocks', true)).toEqual([
+			{ ticket: 'other', edit: { dependsOn: ['current'] } },
+		])
+	})
+
+	it('relates two tickets once', () => {
+		expect(relationEdits(current, other, 'relatedTo', true)).toEqual([
+			{ ticket: 'current', edit: { relatedTo: ['near', 'other'] } },
+		])
+		expect(relationEdits(current, ticket('other', { relatedTo: ['current'] }), 'relatedTo', true)).toEqual([])
+	})
+
+	it('removes a relation from each side that holds it', () => {
+		const both = ticket('near', { relatedTo: ['current', 'far'] })
+
+		expect(relationEdits(current, both, 'relatedTo', false)).toEqual([
+			{ ticket: 'current', edit: { relatedTo: [] } },
+			{ ticket: 'near', edit: { relatedTo: ['far'] } },
+		])
+		expect(relationEdits(current, ticket('old'), 'dependsOn', false)).toEqual([
+			{ ticket: 'current', edit: { dependsOn: [] } },
+		])
+	})
+})
+
+describe('relationCandidates', () => {
+	it('leaves out the ticket itself and the ones that are already linked', () => {
+		const current = ticket('current', { dependsOn: ['one'], relatedTo: ['two'] })
+		const list = [current, ticket('one'), ticket('two'), ticket('three', { dependsOn: ['current'] }), ticket('four')]
+		const slugs = (kind: 'dependsOn' | 'blocks' | 'relatedTo') =>
+			relationCandidates(list, current, kind).map(item => item.slug)
+
+		expect(slugs('dependsOn')).toEqual(['two', 'four'])
+		expect(slugs('blocks')).toEqual(['two', 'four'])
+		expect(slugs('relatedTo')).toEqual(['one', 'three', 'four'])
 	})
 })

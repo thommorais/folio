@@ -1,16 +1,17 @@
 import type { Interview } from '@thom/desktop-core/domain/interview'
 import { isDecisionTicket, isTerminal, type Ticket, ticketWindow } from '@thom/desktop-core/domain/ticket'
-import { Check, CheckCheck, Hash, Link, Plus, Terminal } from 'lucide-static'
+import { Check, CheckCheck, Hash, Link, Terminal } from 'lucide-static'
 import { createSignal, For, type ParentProps, Show } from 'solid-js'
 import type { TicketsError } from '@thom/desktop-core/ports/tickets'
 import { useIntlayer } from 'solid-intlayer'
 import { cn } from 'tailwind-variants'
-import { interviewPath, ticketLink, ticketPath } from '_/app/route-paths'
+import { interviewPath, ticketLink } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
 import { StatusGlyph } from '_/components/records/status'
 import { Button } from '_/components/ui/button'
 import { createPanelWidth, ResizeHandle } from '_/components/ui/resizer'
 import { useFocusParam } from './focus-param'
+import { type Relate, Relations } from './relations'
 
 const RAIL_PANEL = { key: 'rail', min: 200, max: 420 } as const
 
@@ -19,9 +20,8 @@ type ContextRailProps = {
 	readonly ticket: Ticket
 	readonly parent?: Ticket
 	readonly siblings: readonly Ticket[]
-	readonly blockers: readonly Ticket[]
-	readonly blocking: readonly Ticket[]
-	readonly related: readonly Ticket[]
+	readonly tickets: readonly Ticket[]
+	readonly onRelate: Relate
 	readonly interviews: readonly Interview[]
 	readonly onResolve: (answer: string, detail?: string) => Promise<TicketsError | undefined>
 }
@@ -38,7 +38,7 @@ const TicketLinks = (props: {
 	readonly tickets: readonly Ticket[]
 	readonly current?: string
 }) => {
-	const { focus } = useFocusParam()
+	const { hrefOf } = useFocusParam()
 
 	return (
 		<ul class='flex flex-col'>
@@ -46,7 +46,7 @@ const TicketLinks = (props: {
 				{ticket => (
 					<li>
 						<a
-							href={ticketPath(props.project, ticket.slug, focus())}
+							href={hrefOf(props.project, ticket.slug)}
 							aria-current={ticket.id === props.current ? 'true' : undefined}
 							class={cn(
 								'hover:bg-dim/60 flex items-center gap-2 px-1.5 py-1 text-xs',
@@ -201,7 +201,6 @@ const DecisionBlock = (props: {
 const ContextRail = (props: ContextRailProps) => {
 	const content = useIntlayer('tickets')
 	const panel = createPanelWidth(RAIL_PANEL)
-	const hasRelations = () => props.blockers.length + props.blocking.length + props.related.length > 0
 	const siblings = () => ticketWindow(props.siblings, props.ticket.id, SIBLING_RADIUS)
 
 	return (
@@ -215,24 +214,7 @@ const ContextRail = (props: ContextRailProps) => {
 					<MoreLine count={siblings().hiddenAfter} />
 				</Block>
 				<Block title={content.relations.value}>
-					<Show when={hasRelations()} fallback={<p class='text-muted text-xs'>{content.noRelations.value}</p>}>
-						<Show when={props.blockers.length > 0}>
-							<h3 class='text-muted pt-1 text-[11px]'>{content.dependsOn.value}</h3>
-							<TicketLinks project={props.project} tickets={props.blockers} />
-						</Show>
-						<Show when={props.blocking.length > 0}>
-							<h3 class='text-muted pt-1 text-[11px]'>{content.blocks.value}</h3>
-							<TicketLinks project={props.project} tickets={props.blocking} />
-						</Show>
-						<Show when={props.related.length > 0}>
-							<h3 class='text-muted pt-1 text-[11px]'>{content.relatedTo.value}</h3>
-							<TicketLinks project={props.project} tickets={props.related} />
-						</Show>
-					</Show>
-					<Button tone='ghost' class='-ml-2.5 self-start' disabled title={content.viewSoon.value}>
-						<Icon svg={Plus} />
-						{content.addRelation.value}
-					</Button>
+					<Relations project={props.project} ticket={props.ticket} tickets={props.tickets} onRelate={props.onRelate} />
 				</Block>
 				<Show when={isDecisionTicket(props.ticket)}>
 					<DecisionBlock resolution={props.ticket.resolution} onResolve={props.onResolve} />

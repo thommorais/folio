@@ -15,6 +15,7 @@ import {
 	LayoutDashboard,
 	ListTree,
 	MessageSquare,
+	MessagesSquare,
 	Moon,
 	Notebook,
 	PanelLeft,
@@ -48,6 +49,7 @@ const SECTIONS: readonly { readonly key: ProjectSection; readonly icon: string }
 	{ key: 'activity', icon: Activity },
 	{ key: 'journal', icon: Notebook },
 	{ key: 'decisions', icon: Scale },
+	{ key: 'interviews', icon: MessagesSquare },
 	{ key: 'feedback', icon: MessageSquare },
 ]
 
@@ -65,6 +67,7 @@ type SidebarProps = {
 	readonly onCycleTheme: () => void
 	readonly onToggle: () => void
 	readonly onSearch: () => void
+	readonly onSwitchWorkspace?: () => void
 	readonly titlebarInset: boolean
 	readonly onCreateProject: (name: string) => Promise<ProjectsError | undefined>
 }
@@ -232,12 +235,16 @@ const Sidebar = (props: SidebarProps) => {
 			</div>
 			<button
 				type='button'
-				class='hover:bg-dim flex items-center gap-2 p-2 text-left'
+				class='enabled:hover:bg-dim flex items-center gap-2 p-2 text-left'
+				disabled={props.onSwitchWorkspace === undefined}
+				onClick={() => props.onSwitchWorkspace?.()}
 				aria-label={`${content.switchWorkspace.value}: ${props.workspaceName}`}
 			>
 				<span class='bg-fg size-5 shrink-0' />
 				<span class='text-fg flex-1 truncate text-[13px] font-medium'>{props.workspaceName}</span>
-				<Icon svg={ChevronsUpDown} class='text-muted size-3.5' />
+				<Show when={props.onSwitchWorkspace}>
+					<Icon svg={ChevronsUpDown} class='text-muted size-3.5' />
+				</Show>
 			</button>
 			<button
 				type='button'

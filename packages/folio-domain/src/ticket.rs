@@ -289,7 +289,13 @@ impl Ticket {
     }
 
     pub fn set_related_to(&mut self, related_to: Vec<Id>, now: DateTime<Utc>) {
-        self.related_to = related_to;
+        let mut unique = Vec::new();
+        for id in related_to {
+            if id != self.id && !unique.contains(&id) {
+                unique.push(id);
+            }
+        }
+        self.related_to = unique;
         self.updated_at = now;
     }
 
