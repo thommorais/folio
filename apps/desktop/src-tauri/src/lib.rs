@@ -737,6 +737,18 @@ fn dismiss_feedback(
 }
 
 #[tauri::command]
+fn reopen_feedback(
+    project: String,
+    feedback: String,
+    state: State<'_, AppState>,
+) -> Result<FeedbackDto, String> {
+    with_workspace(&state, |workspace| {
+        workspace.folio.reopen_feedback(&project, &feedback)
+    })
+    .map(|item| FeedbackDto::from(&item))
+}
+
+#[tauri::command]
 fn show_feedback(
     project: String,
     feedback: String,
@@ -883,6 +895,7 @@ pub fn run() {
             show_feedback,
             resolve_feedback,
             link_feedback,
+            reopen_feedback,
             dismiss_feedback
         ])
         .run(tauri::generate_context!())

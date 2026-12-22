@@ -80,6 +80,23 @@
 	--ease-folio-out: cubic-bezier(0.05, 0.7, 0.1, 1);
 	--animate-folio-open: folio-open 180ms var(--ease-folio-out);
 
+	--animate-folio-panel: folio-panel 200ms var(--ease-folio-out);
+	--animate-folio-notice: folio-notice 180ms var(--ease-folio-out);
+
+	@keyframes folio-panel {
+		from {
+			opacity: 0;
+			transform: translateX(24px);
+		}
+	}
+
+	@keyframes folio-notice {
+		from {
+			opacity: 0;
+			transform: translateY(8px);
+		}
+	}
+
 	@keyframes folio-open {
 		from {
 			opacity: 0;

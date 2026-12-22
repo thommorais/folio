@@ -1186,6 +1186,40 @@ fn records_feedback_and_threads() {
 }
 
 #[test]
+fn reopens_closed_feedback_only() {
+    let folio = folio();
+    let project = project(&folio);
+    let slug = project.slug.as_str();
+    let feedback = folio
+        .create_feedback(
+            slug,
+            NewFeedback {
+                issue: None,
+                kind: FeedbackKind::Doc,
+                page: "/".to_string(),
+                host: "localhost".to_string(),
+                widget_id: String::new(),
+                anchor: FeedbackAnchor::default(),
+                content: "Shorten this paragraph.".to_string(),
+                author: "tester".to_string(),
+            },
+        )
+        .unwrap();
+    let id = feedback.id.as_str();
+    assert!(matches!(
+        folio.reopen_feedback(slug, id),
+        Err(DomainError::Conflict(_))
+    ));
+    folio.dismiss_feedback(slug, id).unwrap();
+    let reopened = folio.reopen_feedback(slug, id).unwrap();
+    assert_eq!(reopened.status, FeedbackStatus::Open);
+    assert_eq!(
+        folio.get_feedback(slug, id).unwrap().status,
+        FeedbackStatus::Open
+    );
+}
+
+#[test]
 fn searches_feedback() {
     let folio = folio();
     let project = project(&folio);

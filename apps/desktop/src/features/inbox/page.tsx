@@ -9,6 +9,7 @@ import { KindLabel } from '_/components/records/kind'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
 import { Hint } from '_/components/ui/keycap'
+import { modalOpen } from '_/components/ui/modal'
 import { OptionSwitch } from '_/components/ui/option-switch'
 import { PageHeader } from '_/features/project/page-header'
 
@@ -54,6 +55,7 @@ const InboxPage = () => {
 	)
 	onSettled(() => {
 		const onKey = (event: KeyboardEvent) => {
+			if (modalOpen()) return
 			if (event.metaKey || event.ctrlKey || event.altKey) return
 			const target = event.target
 			if (

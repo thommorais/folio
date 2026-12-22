@@ -1,5 +1,6 @@
 import { For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
+import { Modal } from '_/components/ui/modal'
 import { Keycap } from '_/components/ui/keycap'
 
 type Shortcut = {
@@ -53,25 +54,29 @@ const ShortcutSheet = (props: { readonly open: boolean; readonly onClose: () => 
 
 	return (
 		<Show when={props.open}>
-			<div class='bg-scrim fixed inset-0 z-50 flex justify-center' onClick={() => props.onClose()}>
-				<div
-					role='dialog'
-					aria-modal='true'
-					aria-label={content.title.value}
-					class='border-line bg-canvas mt-24 flex h-fit w-220 max-w-[92vw] flex-col gap-5 border p-5 shadow-2xl'
-					onClick={event => event.stopPropagation()}
-				>
-					<div class='flex items-center gap-2'>
-						<h1 class='text-fg flex-1 text-[17px] font-medium'>{content.title.value}</h1>
+			<Modal
+				label={content.title.value}
+				onClose={props.onClose}
+				class='mx-auto mt-24 max-h-[calc(100%-8rem)] w-220 max-w-[92vw] gap-5 overflow-y-auto border p-5'
+			>
+				<div class='flex items-center gap-2'>
+					<h1 class='text-fg flex-1 text-[17px] font-medium'>{content.title.value}</h1>
+					<button
+						type='button'
+						autofocus
+						class='text-muted hover:text-fg -mr-1.5 inline-flex h-7 items-center gap-1.5 px-1.5 text-[12px]'
+						onClick={() => props.onClose()}
+					>
+						{content.close.value}
 						<Keycap>esc</Keycap>
-					</div>
-					<div class='grid grid-cols-1 gap-8 md:grid-cols-3'>
-						<Column title={content.go.value} shortcuts={go()} />
-						<Column title={content.lists.value} shortcuts={lists()} />
-						<Column title={content.writing.value} shortcuts={writing()} />
-					</div>
+					</button>
 				</div>
-			</div>
+				<div class='grid grid-cols-1 gap-8 md:grid-cols-3'>
+					<Column title={content.go.value} shortcuts={go()} />
+					<Column title={content.lists.value} shortcuts={lists()} />
+					<Column title={content.writing.value} shortcuts={writing()} />
+				</div>
+			</Modal>
 		</Show>
 	)
 }

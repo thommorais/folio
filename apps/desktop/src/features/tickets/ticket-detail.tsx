@@ -8,6 +8,7 @@ import { createMemo, createSignal, For, Match, onSettled, Show, Switch } from 's
 import { useIntlayer } from 'solid-intlayer'
 import { decisionPath, docPath, planPath, projectPath, ticketFullPath, ticketPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
+import { modalOpen } from '_/components/ui/modal'
 import { Markdown } from '_/components/markdown/markdown'
 import { ProgressMeter } from '_/components/records/progress'
 import { StatusGlyph } from '_/components/records/status'
@@ -158,7 +159,7 @@ const Properties = (props: {
 	}
 	onSettled(() => {
 		const onKey = (event: KeyboardEvent) => {
-			if (event.key !== 'n' || event.metaKey || event.ctrlKey || event.altKey) return
+			if (modalOpen() || event.key !== 'n' || event.metaKey || event.ctrlKey || event.altKey) return
 			const target = event.target
 			if (
 				target instanceof HTMLElement &&

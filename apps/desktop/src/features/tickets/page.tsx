@@ -4,11 +4,14 @@ import { err, ok } from '@thom/safe-return'
 import { useLocation, useNavigate, useParams, useSearchParams } from '@solidjs/router'
 import { useShell } from '_/components/shell/shell-context'
 import { createEffect, createMemo, createSignal, onSettled, Show } from 'solid-js'
+import { useIntlayer } from 'solid-intlayer'
 import { cn } from 'tailwind-variants'
 import { fromPromise } from 'xstate'
 import { useActor, useSelector } from '_/app/actor/use-actor'
 import { useContainer } from '_/app/container'
 import { projectPath, ticketPath } from '_/app/route-paths'
+import { modalOpen } from '_/components/ui/modal'
+import { useNotify } from '_/components/ui/notice'
 import { BoardView } from './board'
 import { MapView } from './map'
 import { ContextRail } from './context-rail'
@@ -42,6 +45,7 @@ const SelectedTicket = (props: {
 	readonly slug: string
 	readonly tickets: readonly Ticket[]
 	readonly focus?: string
+	readonly restored?: Ticket
 	readonly onNavigate: (ticket: Ticket) => void
 	readonly onFocus: (slug: string | undefined) => void
 	readonly onSaved: (ticket: Ticket) => void
@@ -99,6 +103,13 @@ const SelectedTicket = (props: {
 		([project, ticket]) => {
 			send({ type: 'SELECT', project, ticket })
 			setRailOpen(false)
+		},
+	)
+
+	createEffect(
+		() => props.restored,
+		restored => {
+			if (restored !== undefined) send({ type: 'REPLACE', ticket: restored })
 		},
 	)
 
@@ -195,7 +206,15 @@ const TicketsPage = () => {
 	const [creating, setCreating] = createSignal(false)
 	const [parent, setParent] = createSignal<Ticket>()
 	const [boardError, setBoardError] = createSignal(false)
+	const [restored, setRestored] = createSignal<Ticket>()
+	const content = useIntlayer('tickets')
+	const notices = useIntlayer('notice')
+	const notify = useNotify()
 	const shell = useShell()
+	let mounted = true
+	onSettled(() => () => {
+		mounted = false
+	})
 	const [snapshot, send, actor] = useActor(
 		ticketsMachine.provide({
 			actors: {
@@ -281,6 +300,30 @@ const TicketsPage = () => {
 		setBoardError(false)
 		send({ type: 'UPDATE', ticket: result.data })
 	}
+	const unarchive = async (project: string, ticket: Ticket) => {
+		const result = await tickets.edit(project, ticket.slug, { archived: false })
+		if (!result.success) {
+			notify({ text: notices.undoFailed.value, undo: () => void unarchive(project, ticket) })
+			return
+		}
+		if (mounted && params.project === project) {
+			send({ type: 'UPDATE', ticket: result.data })
+			setRestored(result.data)
+		}
+		navigate(ticketPath(project, result.data.slug))
+	}
+	const saved = (ticket: Ticket) => {
+		const before = loaded().find(item => item.id === ticket.id)
+		const project = params.project
+		send({ type: 'UPDATE', ticket })
+		if (!ticket.archived) return
+		if (before?.archived === false)
+			notify({
+				text: content.archivedNotice({ title: ticket.title }).value,
+				undo: () => void unarchive(project, ticket),
+			})
+		if (!snapshot().context.includeArchived) navigate(projectPath(project, 'tickets'))
+	}
 	const focus = (slug: string | undefined) => setFocus(slug)
 	const focusTrail = () => {
 		const slug = focusedSlug()
@@ -290,7 +333,15 @@ const TicketsPage = () => {
 
 	onSettled(() => {
 		const onKey = (event: KeyboardEvent) => {
-			if (isTyping(event.target) || isTab(event.target) || event.metaKey || event.ctrlKey || event.altKey) return
+			if (
+				modalOpen() ||
+				isTyping(event.target) ||
+				isTab(event.target) ||
+				event.metaKey ||
+				event.ctrlKey ||
+				event.altKey
+			)
+				return
 			if (!['j', 'k', 'ArrowRight', 'ArrowLeft'].includes(event.key)) return
 			const list = rows()
 			const index = list.findIndex(row => row.ticket.slug === params.ticket)
@@ -367,11 +418,8 @@ const TicketsPage = () => {
 									focus={focusedSlug()}
 									onNavigate={open}
 									onFocus={focus}
-									onSaved={saved => {
-										send({ type: 'UPDATE', ticket: saved })
-										if (saved.archived && !snapshot().context.includeArchived)
-											navigate(projectPath(params.project, 'tickets'))
-									}}
+									restored={restored()}
+									onSaved={saved}
 								/>
 							)}
 						</Show>

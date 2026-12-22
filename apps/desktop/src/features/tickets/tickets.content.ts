@@ -30,6 +30,7 @@ const ticketsContent = {
 		columnsHint: t({ en: 'Status columns' }),
 		newTicket: t({ en: 'New' }),
 		filter: t({ en: 'Filter' }),
+		archivedNotice: t({ en: insert('Archived "{{title}}"') }),
 		archived: t({ en: 'Archived' }),
 		hidden: t({ en: 'hidden' }),
 		shown: t({ en: 'shown' }),
@@ -66,6 +67,9 @@ const ticketsContent = {
 		notePlaceholder: t({ en: 'Where the work stands in one line' }),
 		createHint: t({ en: '⌘↵' }),
 		draft: {
+			discardTitle: t({ en: 'Discard this ticket? Its text will be lost.' }),
+			discard: t({ en: 'Discard' }),
+			keepEditing: t({ en: 'Keep editing' }),
 			title: t({ en: 'Title' }),
 			titlePlaceholder: t({ en: 'What needs doing?' }),
 			titleHint: t({ en: 'The slug comes from the title.' }),

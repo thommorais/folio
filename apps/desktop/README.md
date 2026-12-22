@@ -44,7 +44,7 @@ activity), Plans, Docs, Activity, Log permalink, Journal, Decisions, Interviews,
 Settings, Search, the command palette (`cmd+k`) and the shortcut sheet (`?`).
 Ticket create/edit (including parent, tags, note and a decision answer), project
 create/rename/describe/archive, plan and knowledge create/edit, plan steps,
-decision revisions and status changes, feedback create-ticket/resolve/dismiss,
+decision revisions and status changes, feedback create-ticket/resolve/dismiss/reopen,
 interview answers, doc and journal entries, and Git sync write in place.
 Checks shows live runs and waiting reviews from the socket. "Run checks" starts
 `folio-verify` when it is on PATH. Every other surface reads the Markdown files.
@@ -77,7 +77,7 @@ pnpm --filter @thom/desktop tauri:build
 | `list_interviews` / `show_interview` / `answer_interview_question` / `skip_interview_question` / `complete_interview` / `finish_interview` | Interview rooms and answers |
 | `list_knowledge` / `show_knowledge` / `create_knowledge` / `update_knowledge` | Workspace knowledge notes |
 | `search` | Indexed hits across tickets, entries, plans, decisions, interviews, feedback and knowledge |
-| `list_feedback` / `show_feedback` / `resolve_feedback` / `dismiss_feedback` / `link_feedback` | Captured feedback items and their writes |
+| `list_feedback` / `show_feedback` / `resolve_feedback` / `dismiss_feedback` / `reopen_feedback` / `link_feedback` | Captured feedback items and their writes |
 | `rename_project` / `describe_project` / `archive_project` | Project writes |
 | `sync_status` / `sync_init` / `sync_pull` / `sync_commit` / `sync_push` | Git status and operations |
 | `verify_available` / `run_verify` | Find and run folio-verify |

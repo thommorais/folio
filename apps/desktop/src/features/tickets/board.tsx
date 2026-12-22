@@ -5,6 +5,7 @@ import { ticketPath } from '_/app/route-paths'
 import { StatusGlyph } from '_/components/records/status'
 import { RowSkeleton } from '_/components/states/row-skeleton'
 import { WayfinderChip } from '_/components/records/wayfinder'
+import { DropPanel } from '_/components/ui/drop-panel'
 import { useFocusParam } from './focus-param'
 
 const COLUMNS = ['open', 'in_progress', 'blocked', 'pending', 'done'] as const
@@ -87,7 +88,6 @@ const BoardView = (props: BoardViewProps) => {
 		}
 	}
 	const [hidden, setHidden] = createSignal<ReadonlySet<TicketStatus>>(new Set())
-	const [columnsOpen, setColumnsOpen] = createSignal(false)
 	createEffect(
 		() => props.project,
 		project => {
@@ -115,32 +115,29 @@ const BoardView = (props: BoardViewProps) => {
 	return (
 		<div class='flex h-full min-w-0 flex-1 flex-col'>
 			<div class='border-line flex h-12 shrink-0 items-center border-b px-4'>
-				<div class='relative'>
-					<button
-						type='button'
-						aria-expanded={columnsOpen() ? 'true' : 'false'}
-						class='border-line text-muted hover:text-fg inline-flex h-7 items-center border px-2 text-[12px]'
-						onClick={() => setColumnsOpen(open => !open)}
-					>
-						{content.columns.value}
-					</button>
-					<Show when={columnsOpen()}>
-						<div
-							role='group'
-							aria-label={content.columnsHint.value}
-							class='border-line bg-canvas absolute left-0 z-20 mt-1 flex w-44 flex-col border p-1 shadow-lg'
+				<DropPanel
+					label={content.columnsHint.value}
+					class='w-44 p-1'
+					trigger={({ open, toggle }) => (
+						<button
+							type='button'
+							aria-expanded={open() ? 'true' : 'false'}
+							class='border-line text-muted hover:text-fg inline-flex h-7 items-center border px-2 text-[12px]'
+							onClick={toggle}
 						>
-							<For each={COLUMNS}>
-								{status => (
-									<label class='text-fg hover:bg-dim flex items-center gap-2 px-2 py-1 text-[13px]'>
-										<input type='checkbox' checked={!hidden().has(status)} onChange={() => toggleColumn(status)} />
-										{records.statuses[status].value}
-									</label>
-								)}
-							</For>
-						</div>
-					</Show>
-				</div>
+							{content.columns.value}
+						</button>
+					)}
+				>
+					<For each={COLUMNS}>
+						{status => (
+							<label class='text-fg hover:bg-dim flex items-center gap-2 px-2 py-1 text-[13px]'>
+								<input type='checkbox' checked={!hidden().has(status)} onChange={() => toggleColumn(status)} />
+								{records.statuses[status].value}
+							</label>
+						)}
+					</For>
+				</DropPanel>
 			</div>
 			<Show when={props.error}>
 				<p role='alert' class='text-red px-4 pt-3 text-xs'>

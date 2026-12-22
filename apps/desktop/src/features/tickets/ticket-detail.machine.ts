@@ -69,6 +69,7 @@ const ticketDetailMachine = setup({
 			actions: assign({ project: ({ event }) => event.project, ticket: ({ event }) => event.ticket }),
 		},
 		REPLACE: {
+			guard: ({ context, event }) => context.data?.ticket.id === event.ticket.id,
 			actions: assign({
 				data: ({ context, event }) => (context.data ? { ...context.data, ticket: event.ticket } : undefined),
 			}),

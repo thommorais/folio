@@ -14,6 +14,8 @@ import { deepLinkPath, homePath, projectPath, workspacePath } from '_/app/route-
 import { createThemeControl } from '_/app/theme'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
+import { modalOpen } from '_/components/ui/modal'
+import { NoticeProvider } from '_/components/ui/notice'
 import { IconButton } from '_/components/ui/icon-button'
 import { installRefreshListener, useDataRefresh } from '_/app/refresh'
 import { useWorkspaceInbox } from '_/features/inbox/use-inbox'
@@ -136,6 +138,7 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 			if (target !== undefined) navigate(target)
 		}
 		const onKey = (event: KeyboardEvent) => {
+			if (modalOpen() && !paletteOpen() && !sheetOpen()) return
 			if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
 				event.preventDefault()
 				setSheetOpen(false)
@@ -150,6 +153,7 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 				}
 				return
 			}
+			if (paletteOpen()) return
 			if (goPending) {
 				goPending = false
 				clearTimeout(goTimer)
@@ -220,52 +224,54 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 								reload: () => send({ type: 'RETRY' }),
 							}}
 						>
-							<div class='flex h-full'>
-								<Show
-									when={!collapsed()}
-									fallback={
-										<div data-tauri-drag-region class='absolute top-1.5 left-2 z-10 flex h-9 items-center'>
-											<div class={insideMacTauri() ? 'w-[72px]' : ''} />
-											<IconButton
-												icon={PanelLeft}
-												label={content.toggleSidebar.value}
-												class='size-6.5'
-												onClick={() => setCollapsed(false)}
-											/>
-										</div>
-									}
-								>
-									<Sidebar
-										workspaceName={loaded().workspace.name}
-										projects={loaded().projects}
-										unread={inbox.unread().length}
-										failedChecks={checkCounts().failed}
-										waitingReviews={checkCounts().waiting}
-										accountName={account?.name}
-										accountInitials={account ? initials(account.name) : initials(loaded().workspace.user ?? 'you')}
-										theme={themeControl.theme()}
-										onCycleTheme={themeControl.cycle}
-										onToggle={() => setCollapsed(true)}
-										onSearch={() => setPaletteOpen(true)}
-										titlebarInset={insideMacTauri()}
-										onCreateProject={async name => {
-											const created = await container.projects.create(name)
-											if (!created.success) return created.error
-											send({ type: 'RETRY' })
-											navigate(projectPath(created.data.slug, 'tickets'))
-											return undefined
-										}}
-									/>
-								</Show>
-								<main
-									class='min-w-0 flex-1 overflow-hidden'
-									style={{ '--shell-inset': collapsed() ? collapsedInset() : '0px' }}
-								>
-									{props.children}
-								</main>
-							</div>
-							<CommandPalette open={paletteOpen()} onOpenChange={setPaletteOpen} />
-							<ShortcutSheet open={sheetOpen()} onClose={() => setSheetOpen(false)} />
+							<NoticeProvider>
+								<div class='flex h-full'>
+									<Show
+										when={!collapsed()}
+										fallback={
+											<div data-tauri-drag-region class='absolute top-1.5 left-2 z-10 flex h-9 items-center'>
+												<div class={insideMacTauri() ? 'w-[72px]' : ''} />
+												<IconButton
+													icon={PanelLeft}
+													label={content.toggleSidebar.value}
+													class='size-6.5'
+													onClick={() => setCollapsed(false)}
+												/>
+											</div>
+										}
+									>
+										<Sidebar
+											workspaceName={loaded().workspace.name}
+											projects={loaded().projects}
+											unread={inbox.unread().length}
+											failedChecks={checkCounts().failed}
+											waitingReviews={checkCounts().waiting}
+											accountName={account?.name}
+											accountInitials={account ? initials(account.name) : initials(loaded().workspace.user ?? 'you')}
+											theme={themeControl.theme()}
+											onCycleTheme={themeControl.cycle}
+											onToggle={() => setCollapsed(true)}
+											onSearch={() => setPaletteOpen(true)}
+											titlebarInset={insideMacTauri()}
+											onCreateProject={async name => {
+												const created = await container.projects.create(name)
+												if (!created.success) return created.error
+												send({ type: 'RETRY' })
+												navigate(projectPath(created.data.slug, 'tickets'))
+												return undefined
+											}}
+										/>
+									</Show>
+									<main
+										class='min-w-0 flex-1 overflow-hidden'
+										style={{ '--shell-inset': collapsed() ? collapsedInset() : '0px' }}
+									>
+										{props.children}
+									</main>
+								</div>
+								<CommandPalette open={paletteOpen()} onOpenChange={setPaletteOpen} />
+								<ShortcutSheet open={sheetOpen()} onClose={() => setSheetOpen(false)} />
+							</NoticeProvider>
 						</ShellContext>
 					)
 				}}

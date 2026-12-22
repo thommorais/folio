@@ -1,6 +1,6 @@
 import type { Ticket, TicketRow, TicketStatus } from '@thom/desktop-core/domain/ticket'
 import { ChevronDown, ChevronRight, ChevronsUpDown, ListFilter } from 'lucide-static'
-import { createSignal, For, Show } from 'solid-js'
+import { For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { cn } from 'tailwind-variants'
 import { ticketPath } from '_/app/route-paths'
@@ -11,6 +11,7 @@ import { StatusGlyph } from '_/components/records/status'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
 import { Button } from '_/components/ui/button'
+import { DropPanel } from '_/components/ui/drop-panel'
 import { FilterChip } from '_/components/ui/filter-chip'
 import { Hint } from '_/components/ui/keycap'
 import { createPanelWidth, ResizeHandle } from '_/components/ui/resizer'
@@ -143,7 +144,6 @@ const TreePane = (props: TreePaneProps) => {
 	const content = useIntlayer('tickets')
 	const records = useIntlayer('records')
 	const panel = createPanelWidth(TREE_PANEL)
-	const [filterOpen, setFilterOpen] = createSignal(false)
 	const activeStatuses = () => (props.filter.statuses.length === 0 ? FILTER_STATUSES : props.filter.statuses)
 	const toggleStatus = (status: TicketStatus) => {
 		const current = activeStatuses()
@@ -164,51 +164,45 @@ const TreePane = (props: TreePaneProps) => {
 					removeLabel={props.includeArchived ? content.hideArchived.value : content.showArchived.value}
 					onRemove={() => props.onArchived(!props.includeArchived)}
 				/>
-				<div class='relative'>
-					<Button
-						tone='ghost'
-						aria-expanded={filterOpen() ? 'true' : 'false'}
-						onClick={() => setFilterOpen(open => !open)}
+				<DropPanel
+					label={content.filter.value}
+					class='w-60 gap-2 p-2'
+					trigger={({ open, toggle }) => (
+						<Button tone='ghost' aria-expanded={open() ? 'true' : 'false'} onClick={toggle}>
+							<Icon svg={ListFilter} />
+							{content.filter.value}
+						</Button>
+					)}
+				>
+					<input
+						ref={element => queueMicrotask(() => element.focus())}
+						type='search'
+						aria-label={content.filter.value}
+						value={props.filter.text}
+						placeholder={content.filterPlaceholder.value}
+						class='border-line text-fg h-7 w-full border bg-transparent px-2 text-[12px]'
+						onInput={event => props.onFilter({ ...props.filter, text: event.currentTarget.value })}
+					/>
+					<For each={FILTER_STATUSES}>
+						{status => (
+							<label class='text-fg hover:bg-dim flex items-center gap-2 px-1 py-0.5 text-[12px]'>
+								<input
+									type='checkbox'
+									checked={activeStatuses().includes(status)}
+									onChange={() => toggleStatus(status)}
+								/>
+								{records.statuses[status].value}
+							</label>
+						)}
+					</For>
+					<button
+						type='button'
+						class='text-muted hover:text-fg self-start text-[11px]'
+						onClick={() => props.onFilter({ statuses: [], text: '' })}
 					>
-						<Icon svg={ListFilter} />
-						{content.filter.value}
-					</Button>
-					<Show when={filterOpen()}>
-						<div
-							role='group'
-							aria-label={content.filter.value}
-							class='border-line bg-canvas absolute top-8 left-0 z-20 flex w-60 flex-col gap-2 border p-2 shadow-lg'
-						>
-							<input
-								type='search'
-								aria-label={content.filter.value}
-								value={props.filter.text}
-								placeholder={content.filterPlaceholder.value}
-								class='border-line text-fg h-7 w-full border bg-transparent px-2 text-[12px]'
-								onInput={event => props.onFilter({ ...props.filter, text: event.currentTarget.value })}
-							/>
-							<For each={FILTER_STATUSES}>
-								{status => (
-									<label class='text-fg hover:bg-dim flex items-center gap-2 px-1 py-0.5 text-[12px]'>
-										<input
-											type='checkbox'
-											checked={activeStatuses().includes(status)}
-											onChange={() => toggleStatus(status)}
-										/>
-										{records.statuses[status].value}
-									</label>
-								)}
-							</For>
-							<button
-								type='button'
-								class='text-muted hover:text-fg self-start text-[11px]'
-								onClick={() => props.onFilter({ statuses: [], text: '' })}
-							>
-								{content.clearFilter.value}
-							</button>
-						</div>
-					</Show>
-				</div>
+						{content.clearFilter.value}
+					</button>
+				</DropPanel>
 				<span class='flex-1' />
 				<Button
 					tone='ghost'

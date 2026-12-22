@@ -3,13 +3,14 @@ import { groupFeedbackByPage } from '@thom/desktop-core/domain/feedback'
 import { useNavigate, useParams } from '@solidjs/router'
 import { useContainer } from '_/app/container'
 import { Globe, MessageSquare, MessageSquareText } from 'lucide-static'
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { createMemo, createSignal, For, onSettled, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { ticketPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
 import { PageHeader } from '_/features/project/page-header'
+import { useNotify } from '_/components/ui/notice'
 import { OptionSwitch } from '_/components/ui/option-switch'
 import { useProjectData } from '_/features/project/use-project'
 
@@ -24,7 +25,22 @@ const FeedbackPage = () => {
 	const { data, loading, failed, retry } = useProjectData(() => params.project, ['feedback', 'tickets'])
 	const [pendingId, setPendingId] = createSignal<string>()
 	const [actionError, setActionError] = createSignal(false)
+	const notices = useIntlayer('notice')
+	const notify = useNotify()
+	let mounted = true
+	onSettled(() => () => {
+		mounted = false
+	})
+	const reopen = async (project: string, id: string) => {
+		const result = await feedback.reopen(project, id)
+		if (!result.success) {
+			notify({ text: notices.undoFailed.value, undo: () => void reopen(project, id) })
+			return
+		}
+		if (mounted) retry()
+	}
 	const act = async (item: Feedback, action: 'resolve' | 'dismiss') => {
+		const project = params.project
 		setPendingId(item.id)
 		setActionError(false)
 		const result =
@@ -36,6 +52,10 @@ const FeedbackPage = () => {
 			setActionError(true)
 			return
 		}
+		notify({
+			text: action === 'resolve' ? content.resolvedNotice.value : content.dismissedNotice.value,
+			undo: () => void reopen(project, item.id),
+		})
 		retry()
 	}
 	const createTicket = async (item: Feedback) => {
@@ -94,11 +114,15 @@ const FeedbackPage = () => {
 						<Show
 							when={groups().length > 0}
 							fallback={
-								<div class='flex flex-col items-start gap-2 pt-10'>
-									<Icon svg={MessageSquare} class='text-muted size-5' />
-									<h2 class='text-fg text-[15px] font-medium'>{content.emptyTitle.value}</h2>
-									<p class='text-muted max-w-96 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
-								</div>
+								all().length > 0 ? (
+									<p class='text-muted pt-6 text-[13px]'>{content.emptyStatus.value}</p>
+								) : (
+									<div class='flex flex-col items-start gap-2 pt-10'>
+										<Icon svg={MessageSquare} class='text-muted size-5' />
+										<h2 class='text-fg text-[15px] font-medium'>{content.emptyTitle.value}</h2>
+										<p class='text-muted max-w-96 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
+									</div>
+								)
 							}
 						>
 							<For each={groups()}>

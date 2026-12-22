@@ -224,4 +224,15 @@ impl Feedback {
         self.updated_at = now;
         Ok(())
     }
+
+    pub fn reopen(&mut self, now: DateTime<Utc>) -> DomainResult<()> {
+        if self.status == FeedbackStatus::Open {
+            return Err(DomainError::Conflict(
+                "feedback is already open".to_string(),
+            ));
+        }
+        self.status = FeedbackStatus::Open;
+        self.updated_at = now;
+        Ok(())
+    }
 }
