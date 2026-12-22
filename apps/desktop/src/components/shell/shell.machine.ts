@@ -7,7 +7,6 @@ import { assign, fromPromise, setup } from 'xstate'
 type ShellData = {
 	readonly workspace: WorkspaceInfo
 	readonly projects: readonly Project[]
-	readonly failedChecks: number
 }
 
 type ShellEvent =

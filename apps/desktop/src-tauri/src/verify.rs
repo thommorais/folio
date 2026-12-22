@@ -92,7 +92,7 @@ struct JudgmentJson {
     verdict: String,
 }
 
-fn label(package: &str, name: &str) -> String {
+pub fn label(package: &str, name: &str) -> String {
     if package.is_empty() {
         name.to_string()
     } else {

@@ -39,6 +39,7 @@ pub struct AppState {
     pub workspace: Mutex<Option<WorkspaceState>>,
     pub index: Mutex<Option<folio_search::SearchIndex>>,
     pub verify: Mutex<Option<crate::verify::VerifyRun>>,
+    pub feed: Arc<crate::feed::Feed>,
 }
 
 pub fn build(root: PathBuf) -> Folio {

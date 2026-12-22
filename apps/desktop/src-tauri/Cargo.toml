@@ -25,6 +25,7 @@ tauri-plugin-deep-link = "2.6.3"
 tauri-plugin-dialog = "2.9.0"
 tauri-plugin-single-instance = "2.4.0"
 ulid.workspace = true
+verify-events = { path = "../../../packages/verify-events" }
 
 [dev-dependencies]
 tempfile.workspace = true

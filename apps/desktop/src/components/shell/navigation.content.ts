@@ -43,6 +43,7 @@ const navigationContent = {
 		},
 		unread: t({ en: 'unread' }),
 		failed: t({ en: 'failed' }),
+		waiting: t({ en: 'waiting' }),
 		theme: {
 			system: t({ en: 'Theme: system. Switch to light' }),
 			light: t({ en: 'Theme: light. Switch to dark' }),

@@ -58,6 +58,7 @@ type SidebarProps = {
 	readonly projects: readonly Project[]
 	readonly unread: number
 	readonly failedChecks: number
+	readonly waitingReviews: number
 	readonly accountName?: string
 	readonly accountInitials?: string
 	readonly theme: Theme
@@ -185,6 +186,13 @@ const ProjectBranch = (props: ProjectBranchProps) => {
 
 const Sidebar = (props: SidebarProps) => {
 	const content = useIntlayer('navigation')
+	const checksMeta = () => {
+		const parts = [
+			...(props.failedChecks > 0 ? [`${props.failedChecks} ${content.failed.value}`] : []),
+			...(props.waitingReviews > 0 ? [`${props.waitingReviews} ${content.waiting.value}`] : []),
+		]
+		return parts.length > 0 ? parts.join(' · ') : undefined
+	}
 	const location = useLocation()
 	const current = createMemo(() => currentProject(location.pathname))
 	const [open, setOpen] = createSignal<ReadonlySet<string>>(() => {
@@ -283,7 +291,7 @@ const Sidebar = (props: SidebarProps) => {
 						href={workspacePath('checks')}
 						icon={ShieldCheck}
 						label={content.workspace.checks.value}
-						meta={props.failedChecks > 0 ? `${props.failedChecks} ${content.failed.value}` : undefined}
+						meta={checksMeta()}
 					/>
 				</div>
 			</nav>

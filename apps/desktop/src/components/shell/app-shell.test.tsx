@@ -113,11 +113,11 @@ describe('app shell routes', () => {
 })
 
 describe('sidebar', () => {
-	it('counts unread inbox items and failed check runs', async () => {
+	it('counts unread inbox items, failed check runs and waiting reviews', async () => {
 		await mountApp('/')
 
 		expect(linkTo('/inbox')?.querySelector('[aria-label="1 unread"]')?.textContent).toBe('1')
-		expect(text(linkTo('/checks'))).toContain('1 failed')
+		expect(text(linkTo('/checks'))).toContain('1 failed · 1 waiting')
 	})
 
 	it('shows no counts and no account when the workspace has no inbox, check runs or account', async () => {

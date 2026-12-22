@@ -15,7 +15,7 @@ import { createThemeControl } from '_/app/theme'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
 import { IconButton } from '_/components/ui/icon-button'
-import { installRefreshListener } from '_/app/refresh'
+import { installRefreshListener, useDataRefresh } from '_/app/refresh'
 import { useWorkspaceInbox } from '_/features/inbox/use-inbox'
 import { CommandPalette } from '_/features/search/palette'
 import { ShortcutSheet } from './shortcut-sheet'
@@ -30,13 +30,12 @@ const LAST_WORKSPACE_KEY = 'folio.workspace'
 const loadShellData = async (container: Container): Promise<Safe<ShellData, WorkspaceError>> => {
 	const status = await container.workspace.status()
 	if (!status.success) return status
-	const [projects, checks] = await Promise.all([container.projects.list(), container.checks?.list()])
+	const projects = await container.projects.list()
 	if (!projects.success) return err(WorkspaceError.Unavailable)
 
 	return ok({
 		workspace: status.data,
 		projects: projects.data.filter(project => !project.archived),
-		failedChecks: checks?.success ? failedRuns(checks.data) : 0,
 	})
 }
 
@@ -79,6 +78,20 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 	)
 
 	const data = () => snapshot().context.data
+	const [checkCounts, setCheckCounts] = createSignal({ failed: 0, waiting: 0 })
+	const countChecks = async () => {
+		if (container.checks === undefined) return
+		const [runs, reviews] = await Promise.all([container.checks.list(), container.checks.reviews()])
+		setCheckCounts({
+			failed: runs.success ? failedRuns(runs.data) : 0,
+			waiting: reviews.success ? reviews.data.length : 0,
+		})
+	}
+	useDataRefresh(() => void countChecks())
+	onSettled(() => {
+		void countChecks()
+		return container.checks?.watch(() => void countChecks())
+	})
 	const chooseFolder = async () => {
 		const path = await container.folders?.pick()
 		if (path) send({ type: 'OPEN', path })
@@ -226,7 +239,8 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 										workspaceName={loaded().workspace.name}
 										projects={loaded().projects}
 										unread={inbox.unread().length}
-										failedChecks={loaded().failedChecks}
+										failedChecks={checkCounts().failed}
+										waitingReviews={checkCounts().waiting}
 										accountName={account?.name}
 										accountInitials={account ? initials(account.name) : initials(loaded().workspace.user ?? 'you')}
 										theme={themeControl.theme()}

@@ -596,6 +596,27 @@ pub struct VerifyCheckDto {
 }
 
 #[derive(Serialize)]
+pub struct WaitingReviewDto {
+    pub id: String,
+    pub repo: String,
+    pub dir: String,
+    pub goal: String,
+    pub at: DateTime<Utc>,
+}
+
+impl From<&crate::feed::WaitingReview> for WaitingReviewDto {
+    fn from(review: &crate::feed::WaitingReview) -> Self {
+        Self {
+            id: review.id.clone(),
+            repo: review.repo.clone(),
+            dir: review.dir.clone(),
+            goal: review.goal.clone(),
+            at: review.at,
+        }
+    }
+}
+
+#[derive(Serialize)]
 pub struct VerifyRunDto {
     pub id: String,
     pub goal: String,

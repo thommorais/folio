@@ -1,4 +1,4 @@
-import type { CheckResult, CheckRun } from '@thom/desktop-core/domain/check'
+import type { CheckResult, CheckRun, WaitingReview } from '@thom/desktop-core/domain/check'
 import { ChecksError, type ChecksPort } from '@thom/desktop-core/ports/checks'
 import { err, ok } from '@thom/safe-return'
 import { type CallFailure, call, type Invoke } from './invoke'
@@ -25,6 +25,10 @@ type VerifyRunDto = {
 	readonly skipped: readonly string[]
 }
 
+type WaitingReviewDto = Omit<WaitingReview, 'at'> & { readonly at: string }
+
+type Listen = (event: string, handler: () => void) => Promise<() => void>
+
 const toCheckResult = (dto: VerifyCheckDto): CheckResult => ({
 	name: dto.name,
 	command: dto.command,
@@ -49,11 +53,28 @@ const toCheckRun = (dto: VerifyRunDto): CheckRun => ({
 
 const toChecksError = (_failure: CallFailure): ChecksError => ChecksError.Unavailable
 
-const createTauriChecks = (invoke: Invoke): ChecksPort => ({
+const createTauriChecks = (invoke: Invoke, listen?: Listen): ChecksPort => ({
 	list: async () => {
-		const result = await call<VerifyRunDto | null>(invoke, 'last_verify')
-		if (!result.success) return err(toChecksError(result.error))
-		return ok(result.data === null ? [] : [toCheckRun(result.data)])
+		const result = await call<VerifyRunDto[]>(invoke, 'list_runs')
+		return result.success ? ok(result.data.map(toCheckRun)) : err(toChecksError(result.error))
+	},
+	reviews: async () => {
+		const result = await call<WaitingReviewDto[]>(invoke, 'waiting_reviews')
+		return result.success
+			? ok(result.data.map(review => ({ ...review, at: new Date(review.at) })))
+			: err(toChecksError(result.error))
+	},
+	watch: changed => {
+		let stopped = false
+		let unlisten: (() => void) | undefined
+		void listen?.('checks-changed', changed).then(stop => {
+			if (stopped) stop()
+			else unlisten = stop
+		})
+		return () => {
+			stopped = true
+			unlisten?.()
+		}
 	},
 	available: async () => {
 		const result = await call<boolean>(invoke, 'verify_available')
@@ -66,4 +87,4 @@ const createTauriChecks = (invoke: Invoke): ChecksPort => ({
 })
 
 export { createTauriChecks, toCheckRun }
-export type { VerifyRunDto }
+export type { Listen, VerifyRunDto }
