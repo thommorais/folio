@@ -1,4 +1,5 @@
 import { createFixtureChecks } from '@thom/adapter-desktop-fixtures/checks'
+import type { TicketStatus } from '@thom/desktop-core/domain/ticket'
 import type { TicketsPort } from '@thom/desktop-core/ports/tickets'
 import { err, ok } from '@thom/safe-return'
 import { describe, expect, it, vi } from 'vitest'
@@ -126,6 +127,63 @@ describe('My work', () => {
 		expect(body()).toContain('Waiting on the review')
 		expect(body()).toContain('in progress')
 		expect(body()).toContain('Open 0 · In progress 1')
+	})
+
+	const withStatus = (status: TicketStatus) => ({
+		...ticket,
+		id: status,
+		slug: status,
+		title: `A ${status} one`,
+		status,
+		note: '',
+	})
+	const mixed: TicketsPort = {
+		...assigned,
+		list: async project =>
+			ok(
+				project === 'folio'
+					? (['cancelled', 'done', 'open', 'pending', 'blocked', 'in_progress'] as const).map(withStatus)
+					: [],
+			),
+	}
+	const groupButtons = () => [...document.querySelectorAll<HTMLElement>('main h2 button')]
+	const rows = () => [...document.querySelectorAll('main section li')]
+
+	it('puts the active work first and the closed work last', async () => {
+		await mountApp('/my-work', { tickets: mixed })
+
+		expect(groupButtons().map(text)).toEqual(['in progress1', 'blocked1', 'pending1', 'open1', 'done1', 'cancelled1'])
+	})
+
+	it('starts with the done group closed and opens it with a click', async () => {
+		await mountApp('/my-work', { tickets: mixed })
+		const done = () => groupButtons().find(button => text(button) === 'done1')
+
+		expect(done()?.getAttribute('aria-expanded')).toBe('false')
+		expect(body()).not.toContain('A done one')
+
+		await click(done() ?? null)
+		expect(done()?.getAttribute('aria-expanded')).toBe('true')
+		expect(body()).toContain('A done one')
+
+		await click(done() ?? null)
+		expect(body()).not.toContain('A done one')
+	})
+
+	it('shows the status on a row only when the group does not', async () => {
+		await mountApp('/my-work', { tickets: assigned })
+
+		expect(rows()).toHaveLength(1)
+		expect(rows()[0]?.querySelector('svg')).toBeNull()
+
+		await click(named('By project'))
+		expect(rows()[0]?.querySelector('svg')).not.toBeNull()
+	})
+
+	it('leaves the note empty when a ticket has none', async () => {
+		await mountApp('/my-work', { tickets: mixed })
+
+		expect(body()).not.toContain('no status note')
 	})
 })
 
