@@ -3,6 +3,7 @@ mod edits;
 mod feed;
 mod interviews;
 mod reads;
+mod shell_path;
 mod state;
 mod verify;
 
@@ -286,7 +287,7 @@ fn show_plan(project: String, plan: String, state: State<'_, AppState>) -> Resul
     .map(|plan| PlanDto::from(&plan))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn verify_available() -> bool {
     verify::find_binary().is_some()
 }
@@ -819,6 +820,7 @@ pub fn run() {
                 handle,
                 &[&app_menu, &edit_menu, &window_menu],
             )?)?;
+            std::thread::spawn(verify::search_path);
             listen_for_checks(handle);
             Ok(())
         })
