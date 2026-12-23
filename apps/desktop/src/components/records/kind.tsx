@@ -37,4 +37,16 @@ const KindLabel = (props: { readonly kind: ActivityKind; readonly class?: string
 	)
 }
 
-export { KindLabel }
+const KindGlyph = (props: { readonly kind: ActivityKind; readonly class?: string }) => {
+	const content = useIntlayer('records')
+
+	return (
+		<Icon
+			svg={GLYPHS[props.kind].svg}
+			label={content.kinds[props.kind].value}
+			class={cn('size-4', GLYPHS[props.kind].color, props.class)}
+		/>
+	)
+}
+
+export { KindGlyph, KindLabel }

@@ -148,28 +148,28 @@ const ProjectBranch = (props: ProjectBranchProps) => {
 
 	return (
 		<li>
-			<div class='flex items-center'>
+			<div class='group relative'>
 				<button
 					type='button'
 					aria-expanded={props.open ? 'true' : 'false'}
 					data-current={props.current && !props.open ? '' : undefined}
 					aria-label={`${props.open ? content.collapseProject.value : content.expandProject.value}: ${props.project.name}`}
-					class='text-fg hover:bg-dim data-current:border-line flex min-w-0 flex-1 items-center gap-2 border border-transparent px-2 py-1.5 text-left text-[13px]/4'
+					class='text-fg group-hover:bg-dim data-current:bg-dim flex h-7 w-full items-center gap-2 px-2 text-left text-[13px]/4 group-has-focus-visible:pr-8 group-hover:pr-8'
 					onClick={() => props.onToggle()}
 				>
-					<Icon svg={props.open ? ChevronDown : ChevronRight} class='text-muted size-[13px]' />
+					<Icon svg={props.open ? ChevronDown : ChevronRight} class='text-muted size-4' />
 					<span class={`truncate ${props.open ? 'font-medium' : ''}`}>{props.project.name}</span>
 				</button>
 				<a
 					href={settingsPath(props.project.slug)}
 					aria-label={`${content.projectSettings.value}: ${props.project.name}`}
-					class='text-muted hover:text-fg hover:bg-dim flex size-6 shrink-0 items-center justify-center'
+					class='text-muted hover:text-fg absolute top-0.5 right-[3px] flex size-6 items-center justify-center opacity-0 group-has-focus-visible:opacity-100 group-hover:opacity-100'
 				>
 					<Icon svg={Settings} class='size-3.5' />
 				</a>
 			</div>
 			<Show when={props.open}>
-				<ul class='flex flex-col gap-px pl-5'>
+				<ul class='border-line my-0.5 ml-4 flex flex-col gap-px border-l pl-[7px]'>
 					<For each={SECTIONS}>
 						{section => (
 							<li>
@@ -215,10 +215,10 @@ const Sidebar = (props: SidebarProps) => {
 
 	return (
 		<aside
-			class='border-line bg-canvas relative flex h-full w-62 shrink-0 flex-col gap-0.5 border-r px-2 pt-1.5 pb-3'
+			class='border-line bg-canvas relative flex h-full w-62 shrink-0 flex-col gap-0.5 border-r px-2 pt-1.5 pb-2'
 			style={panel.style()}
 		>
-			<div data-tauri-drag-region class='flex h-9 shrink-0 items-center gap-0.5 pr-1 pl-1.5'>
+			<div data-tauri-drag-region class='flex h-9 shrink-0 items-center gap-0.5 pr-0.5 pl-1.5'>
 				<div data-tauri-drag-region class={`h-full flex-1 ${props.titlebarInset ? 'min-w-[68px]' : ''}`} />
 				<IconButton
 					icon={PanelLeft}
@@ -236,12 +236,12 @@ const Sidebar = (props: SidebarProps) => {
 			</div>
 			<button
 				type='button'
-				class='enabled:hover:bg-dim flex items-center gap-2 p-2 text-left'
+				class='enabled:hover:bg-dim flex h-8 shrink-0 items-center gap-2 px-2 text-left'
 				disabled={props.onSwitchWorkspace === undefined}
 				onClick={() => props.onSwitchWorkspace?.()}
 				aria-label={`${content.switchWorkspace.value}: ${props.workspaceName}`}
 			>
-				<Icon svg={logo} class='text-fg size-5' />
+				<Icon svg={logo} class='text-fg size-4' />
 				<span class='text-fg flex-1 truncate text-[13px] font-medium'>{props.workspaceName}</span>
 				<Show when={props.onSwitchWorkspace}>
 					<Icon svg={ChevronsUpDown} class='text-muted size-3.5' />
@@ -249,12 +249,12 @@ const Sidebar = (props: SidebarProps) => {
 			</button>
 			<button
 				type='button'
-				class='border-line text-muted hover:text-fg flex items-center justify-between gap-2 border px-2 py-[7px] text-[13px]/4'
+				class='border-line text-muted hover:text-fg mt-1 flex h-8 shrink-0 items-center justify-between gap-2 border px-[7px] text-[13px]/4'
 				aria-keyshortcuts='Meta+K'
 				onClick={() => props.onSearch()}
 			>
 				<span class='flex items-center gap-2'>
-					<Icon svg={Search} class='size-3.5' />
+					<Icon svg={Search} class='size-4' />
 					{content.search.value}
 				</span>
 				<span class='font-mono text-[11px]'>⌘K</span>
@@ -269,12 +269,12 @@ const Sidebar = (props: SidebarProps) => {
 				/>
 				<NavItem href={workspacePath('my-work')} icon={CircleUser} label={content.workspace['my-work'].value} />
 				<NavItem href={workspacePath('recent')} icon={RotateCcwClock} label={content.workspace.recent.value} />
-				<div class='mt-3 flex items-center justify-between px-2 py-1'>
+				<div class='mt-4 flex h-7 shrink-0 items-center justify-between px-2'>
 					<h2 class='text-muted text-[11px] font-normal'>{content.projects.value}</h2>
 					<IconButton
 						icon={Plus}
 						label={content.addProject.value}
-						class='-mr-0.5 size-6 [&_span]:size-[13px]'
+						class='-mr-1.5 size-6 [&_span]:size-[13px]'
 						onClick={() => setAdding(true)}
 					/>
 				</div>
@@ -293,7 +293,7 @@ const Sidebar = (props: SidebarProps) => {
 						<NewProjectField onCreate={props.onCreateProject} onClose={() => setAdding(false)} />
 					</Show>
 				</ul>
-				<div class='mt-3 flex flex-col gap-0.5'>
+				<div class='mt-4 flex flex-col gap-0.5'>
 					<NavItem href={workspacePath('knowledge')} icon={BookOpen} label={content.workspace.knowledge.value} />
 					<NavItem
 						href={workspacePath('checks')}
@@ -303,7 +303,7 @@ const Sidebar = (props: SidebarProps) => {
 					/>
 				</div>
 			</nav>
-			<div class='border-line flex items-center justify-between border-t p-2'>
+			<div class='border-line -mx-2 flex h-10 shrink-0 items-center justify-between border-t px-4 pt-2'>
 				<span class='flex items-center gap-2'>
 					<Show when={props.accountName}>
 						{name => (
@@ -317,7 +317,7 @@ const Sidebar = (props: SidebarProps) => {
 				<IconButton
 					icon={THEME_ICONS[props.theme]}
 					label={content.theme[props.theme].value}
-					class='size-6'
+					class='-mr-1 size-6'
 					onClick={() => props.onCycleTheme()}
 				/>
 			</div>
