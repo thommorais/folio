@@ -10,6 +10,7 @@ import { useIntlayer } from 'solid-intlayer'
 import { fromPromise } from 'xstate'
 import { useActor } from '_/app/actor/use-actor'
 import { type Container, useContainer } from '_/app/container'
+import { installLinkHandler } from '_/app/links'
 import { deepLinkPath, homePath, projectPath, workspacePath } from '_/app/route-paths'
 import { createThemeControl } from '_/app/theme'
 import { LoadError } from '_/components/states/load-error'
@@ -130,6 +131,8 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 		if (path && path !== data()?.workspace.root) send({ type: 'OPEN', path })
 	}
 	const location = useLocation()
+
+	onSettled(() => installLinkHandler(path => navigate(path, { resolve: false })))
 
 	onSettled(() =>
 		container.links.onOpen(url => {
