@@ -33,6 +33,7 @@ import { createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { type ProjectSection, projectPath, settingsPath, workspacePath } from '_/app/route-paths'
 import type { Theme } from '_/app/theme'
+import logo from '_/assets/logo.svg?raw'
 import { Icon } from '_/components/icon'
 import { Avatar } from '_/components/ui/avatar'
 import { IconButton } from '_/components/ui/icon-button'
@@ -240,7 +241,7 @@ const Sidebar = (props: SidebarProps) => {
 				onClick={() => props.onSwitchWorkspace?.()}
 				aria-label={`${content.switchWorkspace.value}: ${props.workspaceName}`}
 			>
-				<span class='bg-fg size-5 shrink-0' />
+				<Icon svg={logo} class='text-fg size-5' />
 				<span class='text-fg flex-1 truncate text-[13px] font-medium'>{props.workspaceName}</span>
 				<Show when={props.onSwitchWorkspace}>
 					<Icon svg={ChevronsUpDown} class='text-muted size-3.5' />

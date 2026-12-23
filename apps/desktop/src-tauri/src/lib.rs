@@ -115,101 +115,85 @@ fn show_ticket(
         .map_err(|error| error.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn create_project(name: String, state: State<'_, AppState>) -> Result<ProjectDto, String> {
-    let guard = state.workspace.lock().map_err(|error| error.to_string())?;
-    let workspace = guard
-        .as_ref()
-        .ok_or_else(|| "open a workspace first".to_string())?;
-    edits::create_project(&workspace.folio, &name)
+    state
+        .write(|workspace| edits::create_project(&workspace.folio, &name))
         .map(|project| ProjectDto::from(&project))
-        .map_err(|error| error.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn rename_project(
     project: String,
     name: String,
     state: State<'_, AppState>,
 ) -> Result<ProjectDto, String> {
-    with_workspace(&state, |workspace| {
+    state.write(|workspace| {
         edits::rename_project(&workspace.folio, &project, &name)
     })
     .map(|project| ProjectDto::from(&project))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn describe_project(
     project: String,
     description: String,
     state: State<'_, AppState>,
 ) -> Result<ProjectDto, String> {
-    with_workspace(&state, |workspace| {
+    state.write(|workspace| {
         edits::describe_project(&workspace.folio, &project, &description)
     })
     .map(|project| ProjectDto::from(&project))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn archive_project(
     project: String,
     archived: bool,
     state: State<'_, AppState>,
 ) -> Result<ProjectDto, String> {
-    with_workspace(&state, |workspace| {
+    state.write(|workspace| {
         edits::archive_project(&workspace.folio, &project, archived)
     })
     .map(|project| ProjectDto::from(&project))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn create_ticket(
     project: String,
     draft: edits::TicketDraft,
     state: State<'_, AppState>,
 ) -> Result<TicketDto, String> {
-    let guard = state.workspace.lock().map_err(|error| error.to_string())?;
-    let workspace = guard
-        .as_ref()
-        .ok_or_else(|| "open a workspace first".to_string())?;
-    edits::create_ticket(&workspace.folio, &project, draft)
+    state
+        .write(|workspace| edits::create_ticket(&workspace.folio, &project, draft))
         .map(|ticket| TicketDto::from(&ticket))
-        .map_err(|error| error.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn edit_ticket(
     project: String,
     ticket: String,
     edit: edits::TicketEdit,
     state: State<'_, AppState>,
 ) -> Result<TicketDto, String> {
-    let guard = state.workspace.lock().map_err(|error| error.to_string())?;
-    let workspace = guard
-        .as_ref()
-        .ok_or_else(|| "open a workspace first".to_string())?;
-    edits::edit_ticket(&workspace.folio, &project, &ticket, edit)
+    state
+        .write(|workspace| edits::edit_ticket(&workspace.folio, &project, &ticket, edit))
         .map(|ticket| TicketDto::from(&ticket))
-        .map_err(|error| error.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn set_ticket_status(
     project: String,
     ticket: String,
     status: String,
     state: State<'_, AppState>,
 ) -> Result<TicketDto, String> {
-    let guard = state.workspace.lock().map_err(|error| error.to_string())?;
-    let workspace = guard
-        .as_ref()
-        .ok_or_else(|| "open a workspace first".to_string())?;
-    edits::set_status(&workspace.folio, &project, &ticket, &status)
+    state
+        .write(|workspace| edits::set_status(&workspace.folio, &project, &ticket, &status))
         .map(|ticket| TicketDto::from(&ticket))
-        .map_err(|error| error.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn resolve_ticket(
     project: String,
     ticket: String,
@@ -217,7 +201,7 @@ fn resolve_ticket(
     detail: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<TicketDto, String> {
-    with_workspace(&state, |workspace| {
+    state.write(|workspace| {
         reads::resolve_ticket(
             &workspace.folio,
             &project,
@@ -261,26 +245,26 @@ fn show_entry(
     .map(|entry| EntryDto::from(&entry))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn create_entry(
     project: String,
     draft: edits::EntryDraft,
     state: State<'_, AppState>,
 ) -> Result<EntryDto, String> {
-    with_workspace(&state, |workspace| {
+    state.write(|workspace| {
         edits::create_entry(&workspace.folio, &project, draft)
     })
     .map(|entry| EntryDto::from(&entry))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn save_entry(
     project: String,
     entry: String,
     body: String,
     state: State<'_, AppState>,
 ) -> Result<EntryDto, String> {
-    with_workspace(&state, |workspace| {
+    state.write(|workspace| {
         reads::save_entry(&workspace.folio, &project, &entry, body)
     })
     .map(|entry| EntryDto::from(&entry))
@@ -360,6 +344,10 @@ async fn run_verify(state: State<'_, AppState>) -> Result<VerifyRunDto, String> 
     Ok(VerifyRunDto::from(&run))
 }
 
+fn locked_sync(state: &State<'_, AppState>) -> Result<state::LockedSync, String> {
+    with_workspace(state, |workspace| Ok(workspace.sync()))
+}
+
 fn workspace_git(state: &State<'_, AppState>) -> Result<folio_adapter_git::GitSync, String> {
     let guard = state.workspace.lock().map_err(|error| error.to_string())?;
     let workspace = guard
@@ -390,8 +378,8 @@ async fn sync_init(state: State<'_, AppState>) -> Result<SyncReportDto, String> 
 
 #[tauri::command]
 async fn sync_pull(state: State<'_, AppState>) -> Result<SyncReportDto, String> {
-    let git = workspace_git(&state)?;
-    tauri::async_runtime::spawn_blocking(move || git.pull())
+    let sync = locked_sync(&state)?;
+    tauri::async_runtime::spawn_blocking(move || sync.run(|git| git.pull()))
         .await
         .map_err(|error| error.to_string())?
         .map(SyncReportDto::from)
@@ -400,8 +388,8 @@ async fn sync_pull(state: State<'_, AppState>) -> Result<SyncReportDto, String> 
 
 #[tauri::command]
 async fn sync_commit(message: String, state: State<'_, AppState>) -> Result<SyncReportDto, String> {
-    let git = workspace_git(&state)?;
-    tauri::async_runtime::spawn_blocking(move || git.commit(&message))
+    let sync = locked_sync(&state)?;
+    tauri::async_runtime::spawn_blocking(move || sync.run(|git| git.commit(&message)))
         .await
         .map_err(|error| error.to_string())?
         .map(SyncReportDto::from)
@@ -410,83 +398,83 @@ async fn sync_commit(message: String, state: State<'_, AppState>) -> Result<Sync
 
 #[tauri::command]
 async fn sync_push(state: State<'_, AppState>) -> Result<SyncReportDto, String> {
-    let git = workspace_git(&state)?;
-    tauri::async_runtime::spawn_blocking(move || git.push())
+    let sync = locked_sync(&state)?;
+    tauri::async_runtime::spawn_blocking(move || sync.run(|git| git.push()))
         .await
         .map_err(|error| error.to_string())?
         .map(SyncReportDto::from)
         .map_err(|error| error.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn create_plan(
     project: String,
     draft: edits::PlanDraft,
     state: State<'_, AppState>,
 ) -> Result<PlanDto, String> {
-    with_workspace(&state, |workspace| {
+    state.write(|workspace| {
         edits::create_plan(&workspace.folio, &project, draft)
     })
     .map(|plan| PlanDto::from(&plan))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn update_plan(
     project: String,
     plan: String,
     draft: edits::PlanDraft,
     state: State<'_, AppState>,
 ) -> Result<PlanDto, String> {
-    with_workspace(&state, |workspace| {
+    state.write(|workspace| {
         edits::update_plan(&workspace.folio, &project, &plan, draft)
     })
     .map(|plan| PlanDto::from(&plan))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn create_knowledge(
     draft: edits::KnowledgeDraft,
     state: State<'_, AppState>,
 ) -> Result<KnowledgeDto, String> {
-    with_workspace(&state, |workspace| {
+    state.write(|workspace| {
         edits::create_knowledge(&workspace.folio, draft)
     })
     .map(|note| KnowledgeDto::from(&note))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn update_knowledge(
     reference: String,
     draft: edits::KnowledgeDraft,
     state: State<'_, AppState>,
 ) -> Result<KnowledgeDto, String> {
-    with_workspace(&state, |workspace| {
+    state.write(|workspace| {
         edits::update_knowledge(&workspace.folio, &reference, draft)
     })
     .map(|note| KnowledgeDto::from(&note))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn revise_decision(
     project: String,
     number: u32,
     draft: edits::DecisionDraft,
     state: State<'_, AppState>,
 ) -> Result<DecisionDto, String> {
-    with_workspace(&state, |workspace| {
+    state.write(|workspace| {
         edits::revise_decision(&workspace.folio, &project, number, draft)
     })
     .map(|decision| DecisionDto::from(&decision))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn set_decision_status(
     project: String,
     number: u32,
     action: String,
     state: State<'_, AppState>,
 ) -> Result<DecisionDto, String> {
-    with_workspace(&state, |workspace| {
+    state.write(|workspace| {
         edits::set_decision_status(&workspace.folio, &project, number, &action)
     })
     .map(|decision| DecisionDto::from(&decision))
@@ -528,7 +516,7 @@ fn show_interview(
     .map(|interview| InterviewDto::from(&interview))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn answer_interview_question(
     project: String,
     interview: String,
@@ -537,7 +525,7 @@ fn answer_interview_question(
     text: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<InterviewDto, String> {
-    with_workspace(&state, |workspace| {
+    state.write(|workspace| {
         interviews::answer_question(
             &workspace.folio,
             &project,
@@ -550,32 +538,32 @@ fn answer_interview_question(
     .map(|interview| InterviewDto::from(&interview))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn skip_interview_question(
     project: String,
     interview: String,
     question: String,
     state: State<'_, AppState>,
 ) -> Result<InterviewDto, String> {
-    with_workspace(&state, |workspace| {
+    state.write(|workspace| {
         interviews::skip_question(&workspace.folio, &project, &interview, &question)
     })
     .map(|interview| InterviewDto::from(&interview))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn complete_interview(
     project: String,
     interview: String,
     state: State<'_, AppState>,
 ) -> Result<InterviewDto, String> {
-    with_workspace(&state, |workspace| {
+    state.write(|workspace| {
         interviews::complete_interview(&workspace.folio, &project, &interview)
     })
     .map(|interview| InterviewDto::from(&interview))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn finish_interview(
     project: String,
     interview: String,
@@ -583,7 +571,7 @@ fn finish_interview(
     doc: String,
     state: State<'_, AppState>,
 ) -> Result<FinishedInterviewDto, String> {
-    with_workspace(&state, |workspace| {
+    state.write(|workspace| {
         interviews::finish_interview(
             &workspace.folio,
             &project,
@@ -697,14 +685,14 @@ fn list_feedback(
     Ok(items.iter().map(FeedbackDto::from).collect())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn link_feedback(
     project: String,
     feedback: String,
     ticket: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<FeedbackDto, String> {
-    with_workspace(&state, |workspace| {
+    state.write(|workspace| {
         workspace
             .folio
             .link_feedback(&project, &feedback, ticket.as_deref())
@@ -712,37 +700,37 @@ fn link_feedback(
     .map(|item| FeedbackDto::from(&item))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn resolve_feedback(
     project: String,
     feedback: String,
     state: State<'_, AppState>,
 ) -> Result<FeedbackDto, String> {
-    with_workspace(&state, |workspace| {
+    state.write(|workspace| {
         workspace.folio.resolve_feedback(&project, &feedback)
     })
     .map(|item| FeedbackDto::from(&item))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn dismiss_feedback(
     project: String,
     feedback: String,
     state: State<'_, AppState>,
 ) -> Result<FeedbackDto, String> {
-    with_workspace(&state, |workspace| {
+    state.write(|workspace| {
         workspace.folio.dismiss_feedback(&project, &feedback)
     })
     .map(|item| FeedbackDto::from(&item))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn reopen_feedback(
     project: String,
     feedback: String,
     state: State<'_, AppState>,
 ) -> Result<FeedbackDto, String> {
-    with_workspace(&state, |workspace| {
+    state.write(|workspace| {
         workspace.folio.reopen_feedback(&project, &feedback)
     })
     .map(|item| FeedbackDto::from(&item))
