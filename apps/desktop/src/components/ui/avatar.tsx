@@ -4,7 +4,7 @@ const Avatar = (props: { readonly initials: string; readonly class?: string }) =
 	<span
 		aria-hidden='true'
 		class={cn(
-			'bg-dim text-muted inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[9px]',
+			'bg-track text-muted dark:text-fg inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[9px]',
 			props.class,
 		)}
 	>

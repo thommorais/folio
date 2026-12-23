@@ -21,7 +21,7 @@ const GeneralSettings = (props: { project: Project }) => {
 	const save = () => operation.run({ project: props.project, name: name().trim(), description: description().trim() })
 	return (
 		<section aria-labelledby='settings-general'>
-			<h2 id='settings-general' class='text-fg pb-2 text-[15px] font-medium'>
+			<h2 id='settings-general' class='text-strong pb-2 text-[15px] font-medium'>
 				{content.general.value}
 			</h2>
 			<Field label={content.name.value} for='settings-name'>
@@ -31,7 +31,7 @@ const GeneralSettings = (props: { project: Project }) => {
 					value={name()}
 					maxlength={120}
 					spellcheck={false}
-					class='border-line text-fg h-8 w-full border bg-transparent px-2 text-[13px]'
+					class='border-field text-fg h-8 w-full border bg-transparent px-2 text-[13px]'
 					onInput={event => {
 						setName(event.currentTarget.value)
 						operation.reset()
@@ -52,7 +52,7 @@ const GeneralSettings = (props: { project: Project }) => {
 					disabled={operation.pending()}
 					value={description()}
 					rows={2}
-					class='border-line text-fg w-full resize-y border bg-transparent p-2 text-[13px]'
+					class='border-field text-fg w-full resize-y border bg-transparent p-2 text-[13px]'
 					onInput={event => {
 						setDescription(event.currentTarget.value)
 						operation.reset()
@@ -69,7 +69,7 @@ const GeneralSettings = (props: { project: Project }) => {
 			<div class='flex items-center gap-2 pt-2'>
 				<button
 					type='button'
-					class='bg-fg text-canvas inline-flex h-7.5 items-center px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
+					class='bg-fg text-on-fg inline-flex h-7.5 items-center px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
 					disabled={operation.pending()}
 					onClick={save}
 				>

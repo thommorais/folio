@@ -15,7 +15,7 @@ const ArchiveSettings = (props: { slug: string }) => {
 	}
 	return (
 		<section class='pt-8' aria-labelledby='settings-danger'>
-			<h2 id='settings-danger' class='text-fg pb-1 text-[15px] font-medium'>
+			<h2 id='settings-danger' class='text-strong pb-1 text-[15px] font-medium'>
 				{content.dangerZone.value}
 			</h2>
 			<div class='border-edge-coral bg-tint-coral flex items-center gap-4 border p-3'>
@@ -46,7 +46,7 @@ const ArchiveSettings = (props: { slug: string }) => {
 						</button>
 						<button
 							type='button'
-							class='bg-red text-canvas inline-flex h-7.5 items-center px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
+							class='bg-red text-on-fg inline-flex h-7.5 items-center px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
 							disabled={operation.pending()}
 							onClick={archive}
 						>

@@ -162,14 +162,14 @@ const DecisionBlock = (props: {
 						<textarea
 							aria-label={content.answer.value}
 							placeholder={content.answerPlaceholder.value}
-							class='border-line text-fg min-h-20 border bg-transparent p-2 text-xs'
+							class='border-field text-fg min-h-20 border bg-transparent p-2 text-xs'
 							value={answer()}
 							onInput={event => setAnswer(event.currentTarget.value)}
 						/>
 						<textarea
 							aria-label={content.answerDetail.value}
 							placeholder={content.answerDetail.value}
-							class='border-line text-fg min-h-16 border bg-transparent p-2 font-mono text-[11px]'
+							class='border-field text-fg min-h-16 border bg-transparent p-2 font-mono text-[11px]'
 							value={detail()}
 							onInput={event => setDetail(event.currentTarget.value)}
 						/>
@@ -204,7 +204,7 @@ const ContextRail = (props: ContextRailProps) => {
 	const siblings = () => ticketWindow(props.siblings, props.ticket.id, SIBLING_RADIUS)
 
 	return (
-		<aside class='border-line bg-canvas relative flex h-full w-60 shrink-0 flex-col border-l' style={panel.style()}>
+		<aside class='border-line bg-panel relative flex h-full w-60 shrink-0 flex-col border-l' style={panel.style()}>
 			<div class='flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4'>
 				<Block
 					title={props.parent ? content.siblingsIn({ parent: props.parent.title }).value : content.rootSiblings.value}

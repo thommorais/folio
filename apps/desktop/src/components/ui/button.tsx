@@ -5,8 +5,8 @@ import { cn } from 'tailwind-variants'
 type ButtonTone = 'primary' | 'outline' | 'ghost'
 
 const TONES: Record<ButtonTone, { readonly tone: BloomButtonProps['tone']; readonly class: string }> = {
-	primary: { tone: 'neutral', class: 'bg-fg text-canvas dark:bg-fg dark:text-canvas hover:opacity-90' },
-	outline: { tone: 'ghost', class: 'border-line text-fg hover:bg-dim border' },
+	primary: { tone: 'neutral', class: 'bg-fg text-on-fg dark:bg-fg dark:text-on-fg hover:opacity-90' },
+	outline: { tone: 'ghost', class: 'border-edge bg-raised text-fg hover:bg-dim border' },
 	ghost: { tone: 'ghost', class: 'text-fg hover:bg-dim' },
 }
 

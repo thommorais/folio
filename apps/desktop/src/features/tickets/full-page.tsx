@@ -85,7 +85,7 @@ const TicketFullPage = () => {
 				<span class='border-line text-muted border px-1.5 py-0.5 font-mono text-[10px]'>{content.readOnly.value}</span>
 				<a
 					href={ticketPath(params.project, params.ticket)}
-					class='border-line text-fg hover:bg-dim inline-flex h-7 items-center border px-2 text-[12px]'
+					class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center border px-2 text-[12px]'
 				>
 					{content.openInList.value}
 				</a>
@@ -99,7 +99,7 @@ const TicketFullPage = () => {
 						<div class='h-full overflow-y-auto'>
 							<div class='mx-auto grid w-full max-w-240 grid-cols-1 gap-10 px-[max(1.5rem,var(--shell-inset,0px))] py-8 xl:grid-cols-[minmax(0,1fr)_17rem]'>
 								<article class='min-w-0'>
-									<h1 class='text-fg text-[24px]/8 font-medium text-pretty'>{current().title}</h1>
+									<h1 class='text-strong text-[24px]/8 font-medium text-pretty'>{current().title}</h1>
 									<div class='border-line bg-dim/30 mt-3 flex items-center gap-2 border px-3 py-1.5'>
 										<span class='text-muted font-mono text-[10px]'>{content.note.value}</span>
 										<span class={`flex-1 text-[13px] ${current().note ? 'text-fg' : 'text-muted'}`}>
@@ -115,7 +115,7 @@ const TicketFullPage = () => {
 									<Show when={current().resolution}>
 										{resolution => (
 											<section class='border-line mt-6 border-t pt-3'>
-												<h2 class='text-fg pb-1 text-[13px] font-medium'>{content.resolution.value}</h2>
+												<h2 class='text-strong pb-1 text-[13px] font-medium'>{content.resolution.value}</h2>
 												<p class='text-fg text-[13px] select-text'>{resolution()}</p>
 											</section>
 										)}

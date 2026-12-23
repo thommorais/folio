@@ -325,7 +325,7 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 				</Match>
 				<Match when={snapshot().matches('loading')}>
 					<div class='flex h-full'>
-						<div class='border-line w-62 shrink-0 border-r pt-12'>
+						<div class='border-line bg-sidebar w-62 shrink-0 border-r pt-12'>
 							<RowSkeleton rows={6} />
 						</div>
 					</div>

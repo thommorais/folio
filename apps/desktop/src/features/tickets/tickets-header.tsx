@@ -20,7 +20,7 @@ const TicketsHeader = (props: TicketsHeaderProps) => {
 			data-tauri-drag-region
 			class='border-line flex h-12 shrink-0 items-center gap-4 border-b pr-3 pl-[calc(var(--shell-inset,0px)+1rem)]'
 		>
-			<h1 id='tickets-title' class='text-fg text-[15px] font-medium'>
+			<h1 id='tickets-title' class='text-strong text-[15px] font-medium'>
 				{content.title.value}
 			</h1>
 			<Segmented.Root defaultValue='list' value={props.view} onValueChange={value => props.onView(value as TicketView)}>

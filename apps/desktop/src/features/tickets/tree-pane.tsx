@@ -156,7 +156,7 @@ const TreePane = (props: TreePaneProps) => {
 
 	return (
 		<section
-			class='border-line relative flex h-full w-80 shrink-0 flex-col border-r xl:w-96'
+			class='bg-panel border-line relative flex h-full w-80 shrink-0 flex-col border-r xl:w-96'
 			aria-labelledby='tickets-title'
 			style={panel.style()}
 		>
@@ -183,7 +183,7 @@ const TreePane = (props: TreePaneProps) => {
 						aria-label={content.filter.value}
 						value={props.filter.text}
 						placeholder={content.filterPlaceholder.value}
-						class='border-line text-fg h-7 w-full border bg-transparent px-2 text-[12px]'
+						class='border-field text-fg h-7 w-full border bg-transparent px-2 text-[12px]'
 						onInput={event => props.onFilter({ ...props.filter, text: event.currentTarget.value })}
 					/>
 					<For each={FILTER_STATUSES}>

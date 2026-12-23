@@ -105,7 +105,7 @@ const NewProjectField = (props: {
 				disabled={pending()}
 				spellcheck={false}
 				autocomplete='off'
-				class='border-line text-fg placeholder:text-faint h-7 border bg-transparent px-2 text-[13px]'
+				class='border-field text-fg placeholder:text-faint h-7 border bg-transparent px-2 text-[13px]'
 				onKeyDown={(event: KeyboardEvent & { readonly currentTarget: HTMLInputElement }) => {
 					if (event.key === 'Enter') {
 						event.preventDefault()
@@ -157,7 +157,7 @@ const ProjectBranch = (props: ProjectBranchProps) => {
 					class='text-fg group-hover:bg-dim data-current:bg-dim flex h-7.5 w-full items-center gap-2 px-2 text-left text-[13px]/4 group-has-focus-visible:pr-8 group-hover:pr-8'
 					onClick={() => props.onToggle()}
 				>
-					<Icon svg={props.open ? ChevronDown : ChevronRight} class='text-muted size-4' />
+					<Icon svg={props.open ? ChevronDown : ChevronRight} class='text-icon size-4' />
 					<span class={`truncate ${props.open ? 'font-medium' : ''}`}>{props.project.name}</span>
 				</button>
 				<a
@@ -215,7 +215,7 @@ const Sidebar = (props: SidebarProps) => {
 
 	return (
 		<aside
-			class='border-line bg-canvas relative flex h-full w-62 shrink-0 flex-col gap-0.5 border-r px-2 pt-1.5 pb-2'
+			class='border-line bg-sidebar relative flex h-full w-62 shrink-0 flex-col gap-0.5 border-r px-2 pt-1.5 pb-2'
 			style={panel.style()}
 		>
 			<div data-tauri-drag-region class='flex h-9 shrink-0 items-center gap-0.5 pr-0.5 pl-1.5'>
@@ -241,20 +241,20 @@ const Sidebar = (props: SidebarProps) => {
 				onClick={() => props.onSwitchWorkspace?.()}
 				aria-label={`${content.switchWorkspace.value}: ${props.workspaceName}`}
 			>
-				<Icon svg={logo} class='text-fg size-4' />
+				<Icon svg={logo} class='text-strong size-4' />
 				<span class='text-fg flex-1 truncate text-[13px] font-medium'>{props.workspaceName}</span>
 				<Show when={props.onSwitchWorkspace}>
-					<Icon svg={ChevronsUpDown} class='text-muted size-3.5' />
+					<Icon svg={ChevronsUpDown} class='text-icon size-3.5' />
 				</Show>
 			</button>
 			<button
 				type='button'
-				class='border-line text-muted hover:text-fg mt-1 flex h-8 shrink-0 items-center justify-between gap-2 border px-[7px] text-[13px]/4'
+				class='border-field bg-panel text-muted hover:text-fg mt-1 flex h-8 shrink-0 items-center justify-between gap-2 border px-[7px] text-[13px]/4'
 				aria-keyshortcuts='Meta+K'
 				onClick={() => props.onSearch()}
 			>
 				<span class='flex items-center gap-2'>
-					<Icon svg={Search} class='size-4' />
+					<Icon svg={Search} class='text-icon size-4' />
 					{content.search.value}
 				</span>
 				<span class='font-mono text-[11px]'>⌘K</span>

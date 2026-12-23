@@ -25,7 +25,7 @@ const ActivityFeed = (props: { readonly entries: readonly Entry[]; readonly now:
 					{day => (
 						<section>
 							<div class='flex items-center gap-3 pt-4 pb-2'>
-								<h3 class='text-fg text-xs font-medium'>{dayLabel(day.date)}</h3>
+								<h3 class='text-strong text-xs font-medium'>{dayLabel(day.date)}</h3>
 								<span class='bg-line h-px flex-1' />
 							</div>
 							<ul>

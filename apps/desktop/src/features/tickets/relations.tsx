@@ -63,7 +63,7 @@ const RelationForm = (props: RelationsProps & { readonly onClose: () => void }) 
 		>
 			<select
 				aria-label={content.relationKind.value}
-				class='border-line text-fg h-7 w-full border bg-transparent px-1 text-xs'
+				class='border-field text-fg h-7 w-full border bg-transparent px-1 text-xs'
 				onChange={event => {
 					setKind(event.currentTarget.value as RelationKind)
 					setError(undefined)
@@ -85,7 +85,7 @@ const RelationForm = (props: RelationsProps & { readonly onClose: () => void }) 
 				value={query()}
 				spellcheck={false}
 				autocomplete='off'
-				class='border-line text-fg placeholder:text-faint h-7 w-full border bg-transparent px-2 text-xs'
+				class='border-field text-fg placeholder:text-faint h-7 w-full border bg-transparent px-2 text-xs'
 				onInput={event => {
 					setQuery(event.currentTarget.value)
 					setError(undefined)

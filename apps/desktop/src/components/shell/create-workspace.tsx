@@ -35,7 +35,7 @@ const CreateWorkspace = (props: CreateWorkspaceProps) => {
 				}}
 			>
 				<Icon svg={FolderPlus} class='text-muted size-5' />
-				<h1 class='text-fg text-lg font-medium'>{content.create.title.value}</h1>
+				<h1 class='text-strong text-lg font-medium'>{content.create.title.value}</h1>
 				<p class='text-muted text-[13px]'>{content.create.description.value}</p>
 				<dl class='flex flex-col gap-1'>
 					<dt class='text-muted text-xs'>{content.create.folder.value}</dt>
@@ -54,7 +54,7 @@ const CreateWorkspace = (props: CreateWorkspaceProps) => {
 					}
 					spellcheck={false}
 					autocomplete='off'
-					class='border-line text-fg h-8 border bg-transparent px-2 text-xs select-text'
+					class='border-field text-fg h-8 border bg-transparent px-2 text-xs select-text'
 				/>
 				<Show when={props.error}>
 					{error => (

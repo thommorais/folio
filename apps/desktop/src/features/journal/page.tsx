@@ -34,7 +34,7 @@ const JournalRow = (props: { readonly project: string; readonly entry: Entry }) 
 			{excerpt => <p class='text-muted line-clamp-2 pt-1 text-[13px]/5 text-pretty'>{excerpt()}</p>}
 		</Show>
 		<div class='text-faint flex flex-wrap items-center gap-2 pt-1.5 font-mono text-[11px]'>
-			<For each={props.entry.tags}>{tag => <span class='border-line border px-1 py-0.5'>{tag}</span>}</For>
+			<For each={props.entry.tags}>{tag => <span class='border-edge border px-1 py-0.5'>{tag}</span>}</For>
 			<Show when={props.entry.branch}>
 				{branch => (
 					<span class='flex items-center gap-1'>
@@ -84,7 +84,7 @@ const JournalPage = () => {
 						actions={
 							<button
 								type='button'
-								class='border-line text-fg hover:bg-dim inline-flex h-7.5 items-center border px-2 text-[13px]'
+								class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center border px-2 text-[13px]'
 								onClick={() => setCreating(true)}
 							>
 								{content.newEntry.value}
@@ -113,7 +113,7 @@ const JournalPage = () => {
 								<select
 									aria-label={content.filterTag.value}
 									value={tag()}
-									class='border-line text-muted h-7 border bg-transparent px-1 text-[12px]'
+									class='border-field text-muted h-7 border bg-transparent px-1 text-[12px]'
 									onChange={event => setTag(event.currentTarget.value)}
 								>
 									<option value=''>{content.allTags.value}</option>
@@ -122,7 +122,7 @@ const JournalPage = () => {
 								<select
 									aria-label={content.filterBranch.value}
 									value={branch()}
-									class='border-line text-muted h-7 border bg-transparent px-1 text-[12px]'
+									class='border-field text-muted h-7 border bg-transparent px-1 text-[12px]'
 									onChange={event => setBranch(event.currentTarget.value)}
 								>
 									<option value=''>{content.allBranches.value}</option>

@@ -178,7 +178,7 @@ const TitleEditor = (props: {
 			value={initial}
 			maxlength={200}
 			spellcheck={false}
-			class='border-line text-fg -mx-1.5 border bg-transparent px-1.5 text-[22px]/7 font-medium'
+			class='border-field text-fg -mx-1.5 border bg-transparent px-1.5 text-[22px]/7 font-medium'
 			onKeyDown={(event: KeyboardEvent & { readonly currentTarget: HTMLInputElement }) => {
 				if (event.key === 'Enter') {
 					event.preventDefault()

@@ -118,7 +118,7 @@ const MyWorkPage = () => {
 							when={mine().length > 0}
 							fallback={
 								<div class='flex flex-col items-start gap-2 pt-10 pr-4 pl-[calc(var(--shell-inset,0px)+1.5rem)]'>
-									<h2 class='text-fg text-[15px] font-medium'>{content.emptyTitle.value}</h2>
+									<h2 class='text-strong text-[15px] font-medium'>{content.emptyTitle.value}</h2>
 									<p class='text-muted max-w-96 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
 									<code class='bg-dim text-muted mt-1 px-2 py-1 font-mono text-[12px]'>{content.emptyHint.value}</code>
 								</div>

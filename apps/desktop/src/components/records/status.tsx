@@ -8,7 +8,7 @@ const GLYPHS: Record<TicketStatus, { readonly svg: string; readonly color: strin
 	open: { svg: Circle, color: 'text-muted' },
 	in_progress: { svg: CircleDot, color: 'text-amber' },
 	blocked: { svg: CircleExclamationPoint, color: 'text-red' },
-	pending: { svg: CirclePause, color: 'text-blue' },
+	pending: { svg: CirclePause, color: 'text-pending' },
 	done: { svg: CircleCheck, color: 'text-indigo' },
 	cancelled: { svg: CircleX, color: 'text-faint' },
 }

@@ -13,7 +13,7 @@ const PageHeader = (props: PageHeaderProps) => (
 		data-tauri-drag-region
 		class={`border-line flex h-12 shrink-0 items-center gap-3 border-b pr-3 pl-[calc(var(--shell-inset,0px)+1.5rem)] ${props.class ?? ''}`}
 	>
-		<h1 class='text-fg text-[15px] font-medium'>{props.title}</h1>
+		<h1 class='text-strong text-[15px] font-medium'>{props.title}</h1>
 		<Show when={props.hint}>
 			<span class='text-muted min-w-0 truncate text-xs'>{props.hint}</span>
 		</Show>

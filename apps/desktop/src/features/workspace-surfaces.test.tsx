@@ -318,7 +318,7 @@ describe('Checks', () => {
 		await click(named('Report', toasts()[0]))
 
 		expect(history.get()).toBe('/checks?run=r1')
-		expect(text(document.querySelector('main h2.text-fg'))).toBe('Live run')
+		expect(text(document.querySelector('main h2'))).toBe('Live run')
 	})
 })
 

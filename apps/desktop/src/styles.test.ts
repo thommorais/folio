@@ -45,6 +45,28 @@ describe.each(['light', 'dark'] as const)('%s theme', theme => {
 		expect(contrast(over(token(name, theme), selected), selected)).toBeGreaterThanOrEqual(4.5)
 	})
 
+	it.each(['canvas', 'panel', 'sidebar', 'overlay', 'dim'])('keeps text readable on %s', surface => {
+		const base = over(token(surface, theme), canvas)
+		for (const name of ['strong', 'fg', 'muted', 'faint', 'red', 'amber']) {
+			expect(contrast(over(token(name, theme), base), base), name).toBeGreaterThanOrEqual(4.5)
+		}
+	})
+
+	it.each([
+		['progress', 'progress'],
+		['blocked', 'blocked'],
+		['pending', 'pending'],
+		['done', 'done'],
+	])('keeps the %s badge readable', (text, wash) => {
+		const base = over(token(`wash-${wash}`, theme), canvas)
+		expect(contrast(over(token(`text-${text}`, theme), base), base)).toBeGreaterThanOrEqual(4.5)
+	})
+
+	it('keeps the label of a filled button readable', () => {
+		const button = over(token('fg', theme), canvas)
+		expect(contrast(over(token('on-fg', theme), button), button)).toBeGreaterThanOrEqual(4.5)
+	})
+
 	it('keeps the focus ring visible', () => {
 		const ring = over(token('blue', theme), canvas)
 		expect(contrast(ring, canvas)).toBeGreaterThanOrEqual(3)

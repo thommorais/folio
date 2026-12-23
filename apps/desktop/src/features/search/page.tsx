@@ -99,7 +99,7 @@ const SearchPage = () => {
 					when={query().trim() !== ''}
 					fallback={
 						<div class='px-1 py-10'>
-							<h2 class='text-fg text-[15px] font-medium'>{page.emptyTitle.value}</h2>
+							<h2 class='text-strong text-[15px] font-medium'>{page.emptyTitle.value}</h2>
 							<p class='text-muted max-w-96 pt-1 text-[13px] text-pretty'>{page.emptyDetail.value}</p>
 						</div>
 					}

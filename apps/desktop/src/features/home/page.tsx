@@ -35,7 +35,7 @@ const Age = (props: { readonly at: Date; readonly now: Date; readonly class?: st
 
 const SectionBar = (props: { readonly id: string; readonly title: string; readonly hint?: string }) => (
 	<div class={`border-line bg-dim/40 flex h-9 items-center gap-2 border-b ${GUTTER}`}>
-		<h2 id={props.id} class='text-fg text-[13px] font-medium'>
+		<h2 id={props.id} class='text-strong text-[13px] font-medium'>
 			{props.title}
 		</h2>
 		<Show when={props.hint}>
@@ -201,7 +201,7 @@ const HomePage = () => {
 							</Show>
 							<section aria-labelledby='home-projects'>
 								<div class={`border-line bg-dim/40 h-9 border-b ${PROJECT_GRID}`}>
-									<h2 id='home-projects' class='text-fg col-span-3 text-[13px] font-medium'>
+									<h2 id='home-projects' class='text-strong col-span-3 text-[13px] font-medium'>
 										{content.projects.value}
 									</h2>
 									<span aria-hidden='true' class='text-muted text-[11px]'>

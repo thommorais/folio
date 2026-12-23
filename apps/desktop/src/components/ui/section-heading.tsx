@@ -10,7 +10,7 @@ type SectionHeadingProps = {
 
 const SectionHeading = (props: SectionHeadingProps) => (
 	<div class={`flex items-center gap-2 pb-2 ${props.class ?? ''}`}>
-		<h2 id={props.id} class='text-fg text-[15px] font-medium'>
+		<h2 id={props.id} class='text-strong text-[15px] font-medium'>
 			{props.title}
 		</h2>
 		<Show when={props.hint}>

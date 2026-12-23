@@ -85,7 +85,7 @@ const ActivityPage = () => {
 					<select
 						aria-label={content.ticketFilter.value}
 						value={ticket()}
-						class='border-line text-muted h-7 border bg-transparent px-1 text-[12px]'
+						class='border-field text-muted h-7 border bg-transparent px-1 text-[12px]'
 						onChange={event => setTicket(event.currentTarget.value)}
 					>
 						<option value=''>{content.allTickets.value}</option>
@@ -94,7 +94,7 @@ const ActivityPage = () => {
 					<select
 						aria-label={content.sinceFilter.value}
 						value={since()}
-						class='border-line text-muted h-7 border bg-transparent px-1 text-[12px]'
+						class='border-field text-muted h-7 border bg-transparent px-1 text-[12px]'
 						onChange={event => setSince(event.currentTarget.value as 'any' | '24h' | '7d' | '30d')}
 					>
 						<option value='any'>{content.anyTime.value}</option>
@@ -126,7 +126,7 @@ const ActivityPage = () => {
 							{day => (
 								<section>
 									<div class='flex items-center gap-3 pt-4 pb-1'>
-										<h2 class='text-fg text-xs font-medium'>{dayLabel(day.date)}</h2>
+										<h2 class='text-strong text-xs font-medium'>{dayLabel(day.date)}</h2>
 										<span class='bg-line h-px flex-1' />
 									</div>
 									<ul>

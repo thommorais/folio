@@ -61,7 +61,7 @@ const BoardCard = (props: {
 			</a>
 			<select
 				aria-label={`Status for ${props.ticket.title}`}
-				class='text-muted border-line mx-2.5 mb-2 h-6 w-[calc(100%-1.25rem)] border bg-transparent px-1 font-mono text-[10px]'
+				class='text-muted border-field mx-2.5 mb-2 h-6 w-[calc(100%-1.25rem)] border bg-transparent px-1 font-mono text-[10px]'
 				onChange={event => props.onMove(props.ticket, event.currentTarget.value as TicketStatus)}
 			>
 				<For each={['open', 'in_progress', 'blocked', 'pending', 'done'] as const}>
@@ -175,7 +175,7 @@ const BoardView = (props: BoardViewProps) => {
 							>
 								<div class='flex items-center gap-2'>
 									<StatusGlyph status={status} />
-									<h2 class='text-fg text-[13px] font-medium'>{records.statuses[status].value}</h2>
+									<h2 class='text-strong text-[13px] font-medium'>{records.statuses[status].value}</h2>
 									<span class='text-muted font-mono text-[11px]'>{String(byStatus(status).length)}</span>
 								</div>
 								<ul class='flex flex-col gap-2'>

@@ -68,7 +68,7 @@ const LogPage = () => {
 									)}
 								</Show>
 							</div>
-							<h1 class='text-fg text-[24px]/8 font-medium text-pretty'>{entryHeadline(current())}</h1>
+							<h1 class='text-strong text-[24px]/8 font-medium text-pretty'>{entryHeadline(current())}</h1>
 							<Show when={ticket()}>
 								{linked => (
 									<a

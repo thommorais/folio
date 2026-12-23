@@ -31,7 +31,7 @@ const DocRow = (props: { readonly project: string; readonly doc: Entry; readonly
 				{excerpt => <p class='text-muted line-clamp-2 text-xs text-pretty'>{excerpt()}</p>}
 			</Show>
 			<div class='text-faint flex flex-wrap items-center gap-2 pt-1 font-mono text-[11px]'>
-				<Show when={props.doc.slug}>{slug => <span class='border-line border px-1 py-0.5'>{slug()}</span>}</Show>
+				<Show when={props.doc.slug}>{slug => <span class='border-edge border px-1 py-0.5'>{slug()}</span>}</Show>
 				<span>{content.updated({ age: formatAge(props.doc.updatedAt, props.now) }).value}</span>
 				<Show when={props.doc.createdBy}>
 					{author => (
@@ -41,7 +41,7 @@ const DocRow = (props: { readonly project: string; readonly doc: Entry; readonly
 						</>
 					)}
 				</Show>
-				<For each={props.doc.tags}>{tag => <span class='border-line border px-1 py-0.5'>{tag}</span>}</For>
+				<For each={props.doc.tags}>{tag => <span class='border-edge border px-1 py-0.5'>{tag}</span>}</For>
 			</div>
 		</li>
 	)
@@ -91,7 +91,7 @@ const DocDetail = (props: {
 									actions={
 										<button
 											type='button'
-											class='border-line text-fg hover:bg-dim inline-flex h-7 items-center border px-2 text-[13px]'
+											class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center border px-2 text-[13px]'
 											onClick={() => editor.start(entry())}
 										>
 											{content.edit.value}
@@ -161,7 +161,7 @@ const DocsIndex = (props: {
 						</label>
 						<button
 							type='button'
-							class='border-line text-fg hover:bg-dim inline-flex h-7.5 items-center border px-2 text-[13px]'
+							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center border px-2 text-[13px]'
 							onClick={() => setCreating(true)}
 						>
 							{content.newDoc.value}
@@ -189,7 +189,7 @@ const DocsIndex = (props: {
 				<Show when={!props.loading} fallback={<RowSkeleton rows={5} />}>
 					<section aria-labelledby='docs-project'>
 						<div class='flex items-baseline gap-2 pb-1'>
-							<h2 id='docs-project' class='text-fg text-[15px] font-medium'>
+							<h2 id='docs-project' class='text-strong text-[15px] font-medium'>
 								{content.projectDocs.value}
 							</h2>
 							<span class='text-muted font-mono text-[11px]'>
@@ -214,7 +214,7 @@ const DocsIndex = (props: {
 						</ul>
 					</section>
 					<section class='pt-8' aria-labelledby='docs-tickets'>
-						<h2 id='docs-tickets' class='text-fg pb-1 text-[15px] font-medium'>
+						<h2 id='docs-tickets' class='text-strong pb-1 text-[15px] font-medium'>
 							{content.underTickets.value}
 						</h2>
 						<Show

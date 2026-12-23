@@ -70,17 +70,17 @@ const KnowledgeDetail = (props: { readonly note: Knowledge; readonly now: Date; 
 			<div class='mx-auto flex w-full max-w-180 flex-col gap-5 px-8 py-6'>
 				<div class='flex flex-col gap-2'>
 					<div class='flex items-start gap-3'>
-						<h2 class='text-fg min-w-0 flex-1 text-[22px]/7 font-medium'>{props.note.title}</h2>
+						<h2 class='text-strong min-w-0 flex-1 text-[22px]/7 font-medium'>{props.note.title}</h2>
 						<button
 							type='button'
-							class='border-line text-fg hover:bg-dim inline-flex h-7 shrink-0 items-center border px-2 text-[12px]'
+							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 shrink-0 items-center border px-2 text-[12px]'
 							onClick={() => start()}
 						>
 							{content.edit.value}
 						</button>
 					</div>
 					<div class='text-muted flex flex-wrap items-center gap-2 font-mono text-[11px]'>
-						<For each={props.note.tags}>{tag => <span class='border-line border px-1 py-0.5'>{tag}</span>}</For>
+						<For each={props.note.tags}>{tag => <span class='border-edge border px-1 py-0.5'>{tag}</span>}</For>
 						<span>{hasBugWriteup(props.note) ? content.bugWriteup.value : content.snippet.value}</span>
 						<span>·</span>
 						<time datetime={props.note.updatedAt.toISOString()}>
@@ -124,20 +124,20 @@ const KnowledgeDetail = (props: { readonly note: Knowledge; readonly now: Date; 
 						<input
 							aria-label={content.draftTitle.value}
 							value={title()}
-							class='border-line text-fg h-8 border bg-transparent px-2 text-[14px]'
+							class='border-field text-fg h-8 border bg-transparent px-2 text-[14px]'
 							onInput={event => setTitle(event.currentTarget.value)}
 						/>
 						<textarea
 							aria-label={content.draftBody.value}
 							rows={10}
 							value={body()}
-							class='border-line text-fg w-full resize-y border bg-transparent p-2 font-mono text-xs'
+							class='border-field text-fg w-full resize-y border bg-transparent p-2 font-mono text-xs'
 							onInput={event => setBody(event.currentTarget.value)}
 						/>
 						<input
 							aria-label={content.tagsLabel.value}
 							value={tags()}
-							class='border-line text-fg h-8 border bg-transparent px-2 font-mono text-xs'
+							class='border-field text-fg h-8 border bg-transparent px-2 font-mono text-xs'
 							onInput={event => setTags(event.currentTarget.value)}
 						/>
 						<Show when={failed()}>
@@ -149,7 +149,7 @@ const KnowledgeDetail = (props: { readonly note: Knowledge; readonly now: Date; 
 							<button
 								type='button'
 								disabled={pending()}
-								class='bg-fg text-canvas inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
+								class='bg-fg text-on-fg inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
 								onClick={() => void save()}
 							>
 								{pending() ? content.saving.value : content.save.value}
@@ -230,18 +230,18 @@ const KnowledgePage = () => {
 
 	return (
 		<div class='flex h-full'>
-			<section class='border-line flex h-full w-105 shrink-0 flex-col border-r'>
+			<section class='bg-panel border-line flex h-full w-105 shrink-0 flex-col border-r'>
 				<header
 					data-tauri-drag-region
 					class='border-line flex h-12 shrink-0 items-center justify-between gap-2 border-b pr-3 pl-[calc(var(--shell-inset,0px)+1rem)]'
 				>
 					<div class='flex min-w-0 flex-col'>
-						<h1 class='text-fg text-[15px] font-medium'>{content.title.value}</h1>
+						<h1 class='text-strong text-[15px] font-medium'>{content.title.value}</h1>
 						<span class='text-muted text-[11px]'>{content.hint.value}</span>
 					</div>
 					<button
 						type='button'
-						class='bg-fg text-canvas inline-flex h-6 items-center gap-1 px-2 text-[12px] hover:opacity-90'
+						class='bg-fg text-on-fg inline-flex h-6 items-center gap-1 px-2 text-[12px] hover:opacity-90'
 						onClick={() => setCreating(value => !value)}
 					>
 						<Icon svg={Plus} class='size-3' />
@@ -254,21 +254,21 @@ const KnowledgePage = () => {
 							aria-label={content.draftTitle.value}
 							placeholder={content.draftTitle.value}
 							value={title()}
-							class='border-line text-fg h-7 border bg-transparent px-2 text-[13px]'
+							class='border-field text-fg h-7 border bg-transparent px-2 text-[13px]'
 							onInput={event => setTitle(event.currentTarget.value)}
 						/>
 						<textarea
 							aria-label={content.draftBody.value}
 							placeholder={content.draftBody.value}
 							value={body()}
-							class='border-line text-fg min-h-20 border bg-transparent p-2 text-[13px]'
+							class='border-field text-fg min-h-20 border bg-transparent p-2 text-[13px]'
 							onInput={event => setBody(event.currentTarget.value)}
 						/>
 						<input
 							aria-label={content.tagsLabel.value}
 							placeholder={content.tagsLabel.value}
 							value={tags()}
-							class='border-line text-fg h-7 border bg-transparent px-2 font-mono text-[12px]'
+							class='border-field text-fg h-7 border bg-transparent px-2 font-mono text-[12px]'
 							onInput={event => setTags(event.currentTarget.value)}
 						/>
 						<Show when={createError()}>
@@ -281,7 +281,7 @@ const KnowledgePage = () => {
 						<div class='flex gap-2'>
 							<button
 								type='button'
-								class='bg-fg text-canvas inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
+								class='bg-fg text-on-fg inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
 								disabled={pending()}
 								onClick={() => void create()}
 							>

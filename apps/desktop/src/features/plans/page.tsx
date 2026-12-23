@@ -85,20 +85,20 @@ const PlanForm = (props: {
 				aria-label={content.draftTitle.value}
 				placeholder={content.draftTitle.value}
 				value={title()}
-				class='border-line text-fg h-7 border bg-transparent px-2 text-[13px]'
+				class='border-field text-fg h-7 border bg-transparent px-2 text-[13px]'
 				onInput={event => setTitle(event.currentTarget.value)}
 			/>
 			<textarea
 				aria-label={content.draftGoal.value}
 				placeholder={content.draftGoal.value}
 				value={goal()}
-				class='border-line text-fg min-h-16 border bg-transparent p-2 text-[13px]'
+				class='border-field text-fg min-h-16 border bg-transparent p-2 text-[13px]'
 				onInput={event => setGoal(event.currentTarget.value)}
 			/>
 			<div class='flex gap-2'>
 				<select
 					aria-label={content.draftStatus.value}
-					class='border-line text-fg h-7 border bg-transparent px-1 text-[13px]'
+					class='border-field text-fg h-7 border bg-transparent px-1 text-[13px]'
 					onChange={event => setStatus(event.currentTarget.value as 'draft' | 'active' | 'done' | 'abandoned')}
 				>
 					<For each={['draft', 'active', 'done', 'abandoned'] as const}>
@@ -111,7 +111,7 @@ const PlanForm = (props: {
 				</select>
 				<select
 					aria-label={content.attachTo.value}
-					class='border-line text-fg h-7 min-w-0 flex-1 border bg-transparent px-1 text-[13px]'
+					class='border-field text-fg h-7 min-w-0 flex-1 border bg-transparent px-1 text-[13px]'
 					onChange={event => setTicket(event.currentTarget.value)}
 				>
 					<option value=''>{content.underProject.value}</option>
@@ -128,7 +128,7 @@ const PlanForm = (props: {
 			<div class='flex gap-2'>
 				<button
 					type='button'
-					class='bg-fg text-canvas inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
+					class='bg-fg text-on-fg inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
 					disabled={pending()}
 					onClick={() => void create()}
 				>
@@ -153,17 +153,17 @@ const PlanList = (props: {
 	const [creating, setCreating] = createSignal(false)
 
 	return (
-		<section class='border-line flex h-full w-96 shrink-0 flex-col border-r'>
+		<section class='bg-panel border-line flex h-full w-96 shrink-0 flex-col border-r'>
 			<header
 				data-tauri-drag-region
 				class='border-line flex h-12 shrink-0 items-center border-b pr-3 pl-[calc(var(--shell-inset,0px)+1rem)]'
 			>
 				<span class='flex w-full items-center justify-between'>
-					<h1 class='text-fg text-[15px] font-medium'>{content.title.value}</h1>
+					<h1 class='text-strong text-[15px] font-medium'>{content.title.value}</h1>
 					<button
 						type='button'
 						aria-expanded={creating() ? 'true' : 'false'}
-						class='bg-fg text-canvas inline-flex h-6 items-center gap-1 px-2 text-[12px] hover:opacity-90'
+						class='bg-fg text-on-fg inline-flex h-6 items-center gap-1 px-2 text-[12px] hover:opacity-90'
 						onClick={() => setCreating(value => !value)}
 					>
 						<Icon svg={Plus} class='size-3' />
@@ -183,7 +183,7 @@ const PlanList = (props: {
 				/>
 			</Show>
 			<div class='min-h-0 flex-1 overflow-y-auto'>
-				<div class='bg-dim flex h-8 items-center gap-1.5 px-3 text-[13px]'>
+				<div class='bg-dim dark:bg-dim/50 flex h-8 items-center gap-1.5 px-3 text-[13px]'>
 					{content.underProject.value}
 					<span class='text-muted font-mono text-[11px]'>{String(props.plans.length)}</span>
 				</div>
@@ -286,11 +286,11 @@ const PlanDetail = (props: {
 				<div class='flex items-start gap-3'>
 					<div class='flex min-w-0 flex-1 flex-col gap-2'>
 						<div class='flex flex-wrap items-center gap-2'>
-							<h2 class='text-fg text-[22px]/7 font-medium'>{props.plan.title}</h2>
+							<h2 class='text-strong text-[22px]/7 font-medium'>{props.plan.title}</h2>
 							<PlanBadge status={props.plan.status} />
 						</div>
 						<div class='text-muted flex flex-wrap items-center gap-2 font-mono text-[11px]'>
-							<span class='border-line border px-1 py-0.5'>{props.plan.slug}</span>
+							<span class='border-edge border px-1 py-0.5'>{props.plan.slug}</span>
 							<Show when={parent()} fallback={<span>{content.underProjectMeta.value}</span>}>
 								{ticket => (
 									<a href={ticketPath(props.project, ticket().slug)} class='hover:text-fg'>
@@ -302,12 +302,12 @@ const PlanDetail = (props: {
 							<time datetime={props.plan.updatedAt.toISOString()}>
 								{content.updated({ age: formatAge(props.plan.updatedAt, props.now) }).value}
 							</time>
-							<For each={props.plan.tags}>{tag => <span class='border-line border px-1 py-0.5'>{tag}</span>}</For>
+							<For each={props.plan.tags}>{tag => <span class='border-edge border px-1 py-0.5'>{tag}</span>}</For>
 						</div>
 					</div>
 					<button
 						type='button'
-						class='border-line text-fg hover:bg-dim inline-flex h-7.5 items-center border px-2.5 text-[13px]'
+						class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center border px-2.5 text-[13px]'
 						onClick={() => start()}
 					>
 						{content.edit.value}
@@ -319,20 +319,20 @@ const PlanDetail = (props: {
 						<input
 							aria-label={content.draftTitle.value}
 							value={title()}
-							class='border-line text-fg h-8 border bg-transparent px-2 text-[14px]'
+							class='border-field text-fg h-8 border bg-transparent px-2 text-[14px]'
 							onInput={event => setTitle(event.currentTarget.value)}
 						/>
 						<textarea
 							aria-label={content.goal.value}
 							rows={4}
 							value={goal()}
-							class='border-line text-fg w-full resize-y border bg-transparent p-2 text-[13px]'
+							class='border-field text-fg w-full resize-y border bg-transparent p-2 text-[13px]'
 							onInput={event => setGoal(event.currentTarget.value)}
 						/>
 						<select
 							aria-label={content.statusLabel.value}
 							value={status()}
-							class='border-line text-fg h-8 border bg-transparent px-2 text-[13px]'
+							class='border-field text-fg h-8 border bg-transparent px-2 text-[13px]'
 							onChange={event => setStatus(event.currentTarget.value as PlanStatus)}
 						>
 							<For each={['draft', 'active', 'done', 'abandoned'] as const}>
@@ -348,7 +348,7 @@ const PlanDetail = (props: {
 							<button
 								type='button'
 								disabled={pending()}
-								class='bg-fg text-canvas inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
+								class='bg-fg text-on-fg inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
 								onClick={() => void save()}
 							>
 								{pending() ? content.saving.value : content.save.value}
@@ -371,7 +371,7 @@ const PlanDetail = (props: {
 
 				<section aria-labelledby='plan-steps'>
 					<div class='flex items-center gap-2 pb-2'>
-						<h3 id='plan-steps' class='text-fg text-[13px] font-medium'>
+						<h3 id='plan-steps' class='text-strong text-[13px] font-medium'>
 							{content.steps.value}
 						</h3>
 						<Show when={progressOf(props.plan, props.tickets)}>
@@ -380,7 +380,7 @@ const PlanDetail = (props: {
 						<span class='flex-1' />
 						<button
 							type='button'
-							class='border-line text-fg hover:bg-dim inline-flex h-7 items-center border px-2 text-[12px]'
+							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center border px-2 text-[12px]'
 							onClick={() => setAdding(true)}
 						>
 							{content.addStep.value}
@@ -392,7 +392,7 @@ const PlanDetail = (props: {
 								aria-label={content.stepTitle.value}
 								value={stepTitle()}
 								placeholder={content.stepPlaceholder.value}
-								class='border-line text-fg h-8 border bg-transparent px-2 text-[13px]'
+								class='border-field text-fg h-8 border bg-transparent px-2 text-[13px]'
 								onInput={event => setStepTitle(event.currentTarget.value)}
 							/>
 							<Show when={stepFailed()}>
@@ -404,7 +404,7 @@ const PlanDetail = (props: {
 								<button
 									type='button'
 									disabled={stepPending()}
-									class='bg-fg text-canvas inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
+									class='bg-fg text-on-fg inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
 									onClick={() => void addStep()}
 								>
 									{content.createStep.value}
@@ -431,7 +431,7 @@ const PlanDetail = (props: {
 				</section>
 
 				<section aria-labelledby='plan-activity'>
-					<h3 id='plan-activity' class='text-fg pb-2 text-[15px] font-medium'>
+					<h3 id='plan-activity' class='text-strong pb-2 text-[15px] font-medium'>
 						{content.activity.value}
 					</h3>
 					<ul>

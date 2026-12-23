@@ -300,7 +300,7 @@ const SubtreeList = (props: {
 	return (
 		<>
 			<div class='flex items-center gap-2 pb-2'>
-				<h3 class='text-fg text-[13px] font-medium'>{content.wholeSubtree.value}</h3>
+				<h3 class='text-strong text-[13px] font-medium'>{content.wholeSubtree.value}</h3>
 				<Show when={subtreeProgress()}>
 					{progress => (
 						<>
@@ -375,7 +375,7 @@ const TicketBody = (props: {
 		<div class='flex flex-col gap-4 px-8 py-6 @max-[560px]:px-5'>
 			<Show
 				when={props.editingTitle}
-				fallback={<h2 class='text-fg text-[22px]/7 font-medium select-text'>{props.ticket.title}</h2>}
+				fallback={<h2 class='text-strong text-[22px]/7 font-medium select-text'>{props.ticket.title}</h2>}
 			>
 				<TitleEditor
 					title={props.ticket.title}
@@ -429,7 +429,7 @@ const TicketBody = (props: {
 					</Show>
 					<div>
 						<div class='flex items-center gap-2 pt-3'>
-							<h3 class='text-fg text-[13px] font-medium'>{content.activity.value}</h3>
+							<h3 class='text-strong text-[13px] font-medium'>{content.activity.value}</h3>
 							<span class='text-muted font-mono text-[11px]'>{content.activityHint.value}</span>
 						</div>
 						<ActivityFeed entries={props.entries} now={props.now} />
@@ -439,7 +439,7 @@ const TicketBody = (props: {
 					<ActivityFeed entries={props.entries} now={props.now} />
 					<section class='pt-6' aria-labelledby='ticket-history'>
 						<div class='flex items-baseline gap-2 pb-2'>
-							<h3 id='ticket-history' class='text-fg text-[13px] font-medium'>
+							<h3 id='ticket-history' class='text-strong text-[13px] font-medium'>
 								{content.history.value}
 							</h3>
 							<span class='text-muted font-mono text-[11px]'>{String(props.events.length)}</span>

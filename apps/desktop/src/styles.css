@@ -7,25 +7,43 @@
 
 :root {
 	color-scheme: light dark;
-	--folio-canvas: light-dark(#ffffff, #0d0d0d);
-	--folio-fg: light-dark(#121212, #fafafa);
-	--folio-muted: light-dark(#121212b3, #fafafaad);
-	--folio-faint: light-dark(#1212129e, #fafafa80);
-	--folio-line: light-dark(#dbdad7, #1c1c1c);
-	--folio-dim: light-dark(#12121214, #fafafa14);
-	--folio-amber: light-dark(#935b00, #fccf28);
-	--folio-red: light-dark(#c62828, #f26363);
-	--folio-blue: light-dark(#0b6bcb, #3ba6f5);
-	--folio-mint: light-dark(#007a42, #00ce63);
+	--folio-canvas: light-dark(#ffffff, #262626);
+	--folio-fg: light-dark(#121212, #e5e5e5);
+	--folio-muted: light-dark(#121212b3, #b2b2b2);
+	--folio-faint: light-dark(#1212129e, #9c9c9c);
+	--folio-line: light-dark(#dbdad7, #333333);
+	--folio-dim: light-dark(#12121214, #333333);
+	--folio-amber: light-dark(#935b00, #f4be40);
+	--folio-red: light-dark(#c62828, #f18392);
+	--folio-blue: light-dark(#0b6bcb, #51ace3);
+	--folio-mint: light-dark(#007a42, #63d18d);
 	--folio-highlight: light-dark(#12121238, #fafafa47);
-	--folio-scrim: light-dark(#ffffff99, #0d0d0dcc);
-	--folio-wash-open: light-dark(#12121214, #fafafa1a);
-	--folio-wash-progress: light-dark(#fccf2840, #fccf2826);
-	--folio-wash-cancelled: light-dark(#1212120a, #fafafa0d);
-	--folio-text-progress: light-dark(#121212, #fccf28);
-	--folio-text-blocked: light-dark(#121212, #f26363);
-	--folio-text-pending: light-dark(#121212, #3ba6f5);
-	--folio-text-done: light-dark(#121212, #8b95f8);
+	--folio-scrim: light-dark(#ffffff99, #1a1a1acc);
+	--folio-wash-open: light-dark(#12121214, #333333);
+	--folio-wash-progress: light-dark(#fccf2840, #333333);
+	--folio-wash-cancelled: light-dark(#1212120a, #2b2b2b);
+	--folio-text-progress: light-dark(#121212, #f4be40);
+	--folio-text-blocked: light-dark(#121212, #f18392);
+	--folio-text-pending: light-dark(#121212, #a692cf);
+	--folio-text-done: light-dark(#121212, #51ace3);
+	--folio-strong: light-dark(#121212, #ffffff);
+	--folio-icon: light-dark(#121212b3, #999999);
+	--folio-accent: light-dark(#121212, #ff5714);
+	--folio-sidebar: light-dark(#ffffff, #1a1a1a);
+	--folio-panel: light-dark(#ffffff, #242424);
+	--folio-overlay: light-dark(#ffffff, #2b2b2b);
+	--folio-raised: light-dark(#ffffff, #303030);
+	--folio-edge: light-dark(#dbdad7, #4d4d4d);
+	--folio-field: light-dark(#dbdad7, #404040);
+	--folio-track: light-dark(#12121214, #4d4d4d);
+	--folio-on-fg: light-dark(#ffffff, #1a1a1a);
+	--folio-pending: light-dark(#0b6bcb, #a692cf);
+	--folio-indigo: light-dark(#6875f6, #51ace3);
+	--folio-wash-blocked: light-dark(#ef444426, #333333);
+	--folio-wash-pending: light-dark(#3ba6f526, #333333);
+	--folio-wash-done: light-dark(#6875f626, #333333);
+	--folio-tint-coral: light-dark(#ef44441a, #ed45561a);
+	--folio-edge-coral: light-dark(#ef444466, #ed455666);
 }
 
 :root.light {
@@ -46,10 +64,10 @@
 	--color-bloom-surface: #ffffff;
 	--color-bloom-foreground: #121212;
 	--color-bloom-line: #dbdad7;
-	--color-bloom-canvas-dark: #0d0d0d;
-	--color-bloom-surface-dark: #0d0d0d;
-	--color-bloom-foreground-dark: #fafafa;
-	--color-bloom-line-dark: #1c1c1c;
+	--color-bloom-canvas-dark: #262626;
+	--color-bloom-surface-dark: #2b2b2b;
+	--color-bloom-foreground-dark: #e5e5e5;
+	--color-bloom-line-dark: #404040;
 
 	--color-canvas: var(--folio-canvas);
 	--color-fg: var(--folio-fg);
@@ -61,16 +79,28 @@
 	--color-scrim: var(--folio-scrim);
 	--color-red: var(--folio-red);
 	--color-blue: var(--folio-blue);
-	--color-indigo: #6875f6;
 	--color-mint: var(--folio-mint);
-	--color-tint-coral: #ef44441a;
-	--color-edge-coral: #ef444466;
 	--color-wash-open: var(--folio-wash-open);
 	--color-wash-progress: var(--folio-wash-progress);
-	--color-wash-blocked: #ef444426;
-	--color-wash-pending: #3ba6f526;
-	--color-wash-done: #6875f626;
 	--color-wash-cancelled: var(--folio-wash-cancelled);
+	--color-strong: var(--folio-strong);
+	--color-icon: var(--folio-icon);
+	--color-accent: var(--folio-accent);
+	--color-sidebar: var(--folio-sidebar);
+	--color-panel: var(--folio-panel);
+	--color-overlay: var(--folio-overlay);
+	--color-raised: var(--folio-raised);
+	--color-edge: var(--folio-edge);
+	--color-field: var(--folio-field);
+	--color-track: var(--folio-track);
+	--color-on-fg: var(--folio-on-fg);
+	--color-pending: var(--folio-pending);
+	--color-indigo: var(--folio-indigo);
+	--color-wash-blocked: var(--folio-wash-blocked);
+	--color-wash-pending: var(--folio-wash-pending);
+	--color-wash-done: var(--folio-wash-done);
+	--color-tint-coral: var(--folio-tint-coral);
+	--color-edge-coral: var(--folio-edge-coral);
 	--color-text-progress: var(--folio-text-progress);
 	--color-text-blocked: var(--folio-text-blocked);
 	--color-text-pending: var(--folio-text-pending);
@@ -124,7 +154,7 @@
 	}
 
 	::selection {
-		background-color: var(--color-dim);
+		background-color: var(--color-track);
 	}
 }
 

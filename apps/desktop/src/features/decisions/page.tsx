@@ -97,7 +97,7 @@ const DecisionDetail = (props: {
 						<Show when={decision().status === 'proposed'}>
 							<button
 								type='button'
-								class='border-line text-fg hover:bg-dim inline-flex h-7 items-center border px-2 text-[12px] disabled:opacity-50'
+								class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center border px-2 text-[12px] disabled:opacity-50'
 								disabled={acting()}
 								onClick={() => act('reject')}
 							>
@@ -105,7 +105,7 @@ const DecisionDetail = (props: {
 							</button>
 							<button
 								type='button'
-								class='bg-fg text-canvas inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
+								class='bg-fg text-on-fg inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
 								disabled={acting()}
 								onClick={() => act('accept')}
 							>
@@ -114,7 +114,7 @@ const DecisionDetail = (props: {
 						</Show>
 						<button
 							type='button'
-							class='border-line text-fg hover:bg-dim inline-flex h-7 items-center border px-2 text-[12px]'
+							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center border px-2 text-[12px]'
 							onClick={() => startRevision()}
 						>
 							{content.revise.value}
@@ -130,7 +130,7 @@ const DecisionDetail = (props: {
 							</button>
 						</Show>
 					</div>
-					<h2 class='text-fg text-[20px]/7 font-medium text-balance select-text'>{decision().title}</h2>
+					<h2 class='text-strong text-[20px]/7 font-medium text-balance select-text'>{decision().title}</h2>
 					<Show when={error()}>
 						{failure => (
 							<p role='alert' class='text-red text-xs'>
@@ -160,34 +160,34 @@ const DecisionDetail = (props: {
 						<input
 							aria-label='Decision title'
 							value={title()}
-							class='border-line text-fg h-8 border bg-transparent px-2 text-[14px]'
+							class='border-field text-fg h-8 border bg-transparent px-2 text-[14px]'
 							onInput={event => setTitle(event.currentTarget.value)}
 						/>
 						<textarea
 							aria-label={content.context.value}
 							rows={4}
 							value={context()}
-							class='border-line text-fg w-full resize-y border bg-transparent p-2 text-[13px]'
+							class='border-field text-fg w-full resize-y border bg-transparent p-2 text-[13px]'
 							onInput={event => setContext(event.currentTarget.value)}
 						/>
 						<input
 							aria-label={content.chosen.value}
 							value={chosen()}
-							class='border-line text-fg h-8 border bg-transparent px-2 font-mono text-xs'
+							class='border-field text-fg h-8 border bg-transparent px-2 font-mono text-xs'
 							onInput={event => setChosen(event.currentTarget.value)}
 						/>
 						<textarea
 							aria-label={content.outcomeAndWhy.value}
 							rows={4}
 							value={outcome()}
-							class='border-line text-fg w-full resize-y border bg-transparent p-2 text-[13px]'
+							class='border-field text-fg w-full resize-y border bg-transparent p-2 text-[13px]'
 							onInput={event => setOutcome(event.currentTarget.value)}
 						/>
 						<textarea
 							aria-label={content.why.value}
 							rows={3}
 							value={why()}
-							class='border-line text-fg w-full resize-y border bg-transparent p-2 text-[13px]'
+							class='border-field text-fg w-full resize-y border bg-transparent p-2 text-[13px]'
 							onInput={event => setWhy(event.currentTarget.value)}
 						/>
 						<Show when={reviseError()}>
@@ -199,7 +199,7 @@ const DecisionDetail = (props: {
 							<button
 								type='button'
 								disabled={revising()}
-								class='bg-fg text-canvas inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
+								class='bg-fg text-on-fg inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
 								onClick={() => saveRevision()}
 							>
 								{revising() ? content.saving.value : content.saveRevision.value}
@@ -212,7 +212,7 @@ const DecisionDetail = (props: {
 				</Show>
 
 				<section>
-					<h3 class='text-fg pb-1 text-[13px] font-medium'>{content.context.value}</h3>
+					<h3 class='text-strong pb-1 text-[13px] font-medium'>{content.context.value}</h3>
 					<Show when={decision().context} fallback={<p class='text-muted text-[13px]'>{content.emptySection.value}</p>}>
 						{context => <Markdown source={context()} class='text-[15px]/[1.6]' />}
 					</Show>
@@ -220,7 +220,7 @@ const DecisionDetail = (props: {
 
 				<Show when={decision().drivers.length > 0}>
 					<section>
-						<h3 class='text-fg pb-1 text-[13px] font-medium'>{content.drivers.value}</h3>
+						<h3 class='text-strong pb-1 text-[13px] font-medium'>{content.drivers.value}</h3>
 						<ul class='flex list-disc flex-col gap-1 pl-5 text-[13px]'>
 							<For each={decision().drivers}>{driver => <li>{driver}</li>}</For>
 						</ul>
@@ -229,7 +229,7 @@ const DecisionDetail = (props: {
 
 				<Show when={decision().options.length > 0}>
 					<section>
-						<h3 class='text-fg pb-2 text-[13px] font-medium'>{content.options.value}</h3>
+						<h3 class='text-strong pb-2 text-[13px] font-medium'>{content.options.value}</h3>
 						<div class='grid grid-cols-1 gap-2 xl:grid-cols-2'>
 							<For each={decision().options}>
 								{option => (
@@ -253,7 +253,7 @@ const DecisionDetail = (props: {
 				</Show>
 
 				<section>
-					<h3 class='text-fg pb-1 text-[13px] font-medium'>{content.outcomeAndWhy.value}</h3>
+					<h3 class='text-strong pb-1 text-[13px] font-medium'>{content.outcomeAndWhy.value}</h3>
 					<Show
 						when={decision().outcome || decision().why}
 						fallback={<p class='text-muted text-[13px]'>{content.emptySection.value}</p>}
@@ -267,7 +267,7 @@ const DecisionDetail = (props: {
 
 				<Show when={decision().positive.length > 0 || decision().negative.length > 0}>
 					<section>
-						<h3 class='text-fg pb-1 text-[13px] font-medium'>{content.consequences.value}</h3>
+						<h3 class='text-strong pb-1 text-[13px] font-medium'>{content.consequences.value}</h3>
 						<div class='grid grid-cols-2 gap-4'>
 							<div>
 								<h4 class='text-muted pb-1 text-[11px]'>{content.positive.value}</h4>
@@ -286,7 +286,7 @@ const DecisionDetail = (props: {
 				</Show>
 
 				<section>
-					<h3 class='text-fg pb-1 text-[13px] font-medium'>{content.versions.value}</h3>
+					<h3 class='text-strong pb-1 text-[13px] font-medium'>{content.versions.value}</h3>
 					<ul class='flex flex-col gap-1'>
 						<For each={versions() ?? []}>
 							{version => (
@@ -364,12 +364,12 @@ const DecisionsPage = () => {
 
 	return (
 		<div class='flex h-full'>
-			<section class='border-line flex h-full w-130 shrink-0 flex-col border-r'>
+			<section class='bg-panel border-line flex h-full w-130 shrink-0 flex-col border-r'>
 				<header
 					data-tauri-drag-region
 					class='border-line flex h-12 shrink-0 items-center border-b pr-3 pl-[calc(var(--shell-inset,0px)+1rem)]'
 				>
-					<h1 class='text-fg text-[15px] font-medium'>{content.title.value}</h1>
+					<h1 class='text-strong text-[15px] font-medium'>{content.title.value}</h1>
 				</header>
 				<OptionSwitch options={tabs()} value={tab()} onChange={setTab} />
 				<div class='min-h-0 flex-1 overflow-y-auto'>

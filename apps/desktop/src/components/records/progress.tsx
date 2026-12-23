@@ -12,7 +12,7 @@ const ProgressMeter = (props: { readonly progress: Progress; readonly barClass?:
 			role='img'
 			aria-label={`${props.progress.done}/${props.progress.total} ${content.progress.value}`}
 		>
-			<span class={cn('bg-dim relative h-[3px] w-12', props.barClass)}>
+			<span class={cn('bg-track relative h-[3px] w-12', props.barClass)}>
 				<span class='bg-indigo absolute inset-y-0 left-0' style={{ width: `${ratio() * 100}%` }} />
 			</span>
 			<span class='text-muted font-mono text-[11px]'>

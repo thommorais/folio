@@ -89,7 +89,7 @@ const render = (node: RootContent): JSX.Element => {
 		case 'heading': {
 			const id = headingId(nodeText(node))
 			return node.depth === 1 ? (
-				<h3 id={id} class='text-fg pt-2 text-base font-medium'>
+				<h3 id={id} class='text-strong pt-2 text-base font-medium'>
 					{each(node.children)}
 				</h3>
 			) : node.depth === 2 ? (

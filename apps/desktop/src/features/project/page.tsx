@@ -147,7 +147,7 @@ const OverviewPage = () => {
 				actions={
 					<button
 						type='button'
-						class='border-line text-fg hover:bg-dim inline-flex h-7.5 items-center gap-1.5 border px-2.5 text-[13px]'
+						class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center gap-1.5 border px-2.5 text-[13px]'
 						onClick={markSeen}
 					>
 						{content.markSeen.value}
@@ -211,7 +211,7 @@ const OverviewPage = () => {
 
 								<section class='pt-8' aria-labelledby='overview-digest'>
 									<div class='flex items-center gap-2 pb-2'>
-										<h2 id='overview-digest' class='text-fg text-[15px] font-medium'>
+										<h2 id='overview-digest' class='text-strong text-[15px] font-medium'>
 											{marker() ? content.sinceLastVisit.value : content.recentActivity.value}
 										</h2>
 										<span class='text-muted font-mono text-[11px]'>{content.readMarker.value}</span>
@@ -224,7 +224,7 @@ const OverviewPage = () => {
 											{day => (
 												<div>
 													<div class='flex items-center gap-3 pt-3 pb-1'>
-														<h3 class='text-fg text-xs font-medium'>{dayLabel(day.date)}</h3>
+														<h3 class='text-strong text-xs font-medium'>{dayLabel(day.date)}</h3>
 														<span class='bg-line h-px flex-1' />
 													</div>
 													<ul>
@@ -289,7 +289,7 @@ const OverviewPage = () => {
 
 								<section class='pt-8' aria-labelledby='overview-in-flight'>
 									<div class='flex items-baseline gap-2 pb-2'>
-										<h2 id='overview-in-flight' class='text-fg text-[15px] font-medium'>
+										<h2 id='overview-in-flight' class='text-strong text-[15px] font-medium'>
 											{content.inFlight.value}
 										</h2>
 										<span class='text-muted font-mono text-[11px]'>{content.inFlightHint.value}</span>
@@ -329,7 +329,7 @@ const OverviewPage = () => {
 
 								<section class='pt-8' aria-labelledby='overview-waiting'>
 									<div class='flex items-baseline gap-2 pb-2'>
-										<h2 id='overview-waiting' class='text-fg text-[15px] font-medium'>
+										<h2 id='overview-waiting' class='text-strong text-[15px] font-medium'>
 											{content.waiting.value}
 										</h2>
 										<span class='text-muted font-mono text-[11px]'>{content.waitingHint.value}</span>
@@ -351,7 +351,7 @@ const OverviewPage = () => {
 													<span class='flex-1' />
 													<a
 														href={ticketPath(params.project, ticket.slug)}
-														class='border-line text-fg hover:bg-dim inline-flex h-7 items-center gap-1.5 border px-2 text-[13px]'
+														class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center gap-1.5 border px-2 text-[13px]'
 													>
 														{content.recordAnswer.value}
 													</a>
@@ -382,7 +382,7 @@ const OverviewPage = () => {
 
 								<div class='grid grid-cols-1 gap-10 pt-8 xl:grid-cols-2'>
 									<section aria-labelledby='overview-docs'>
-										<h2 id='overview-docs' class='text-fg pb-2 text-[15px] font-medium'>
+										<h2 id='overview-docs' class='text-strong pb-2 text-[15px] font-medium'>
 											{content.recentDocs.value}
 										</h2>
 										<ul>
@@ -408,7 +408,7 @@ const OverviewPage = () => {
 										</ul>
 									</section>
 									<section aria-labelledby='overview-progress'>
-										<h2 id='overview-progress' class='text-fg pb-2 text-[15px] font-medium'>
+										<h2 id='overview-progress' class='text-strong pb-2 text-[15px] font-medium'>
 											{content.progress.value}
 										</h2>
 										<ul>

@@ -55,7 +55,7 @@ const NoticeProvider = (props: { readonly children: JSX.Element }) => {
 				<Show when={notice()} keyed>
 					{current => (
 						<div
-							class='border-line bg-canvas motion-safe:animate-folio-notice pointer-events-auto flex max-w-120 items-center gap-3 border py-1.5 pr-2 pl-3 shadow-lg'
+							class='border-field bg-overlay motion-safe:animate-folio-notice pointer-events-auto flex max-w-120 items-center gap-3 border py-1.5 pr-2 pl-3 shadow-lg'
 							onMouseEnter={() => setHeld(true)}
 							onMouseLeave={() => setHeld(false)}
 							onFocusIn={() => setHeld(true)}
