@@ -49,14 +49,21 @@ const createFixtureChecks = (
 	reviews: readonly WaitingReview[] = DEMO_WAITING_REVIEWS,
 ): ChecksPort => {
 	let current = runs
+	const watchers = new Set<() => void>()
 
 	return {
 		list: async () => ok(current),
 		reviews: async () => ok(reviews),
-		watch: () => () => {},
+		watch: changed => {
+			watchers.add(changed)
+			return () => {
+				watchers.delete(changed)
+			}
+		},
 		available: async () => ok(true),
 		run: async () => {
 			current = [DEMO_VERIFY_RUN, ...current]
+			for (const changed of watchers) changed()
 			return ok(DEMO_VERIFY_RUN)
 		},
 	}

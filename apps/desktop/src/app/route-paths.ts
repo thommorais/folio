@@ -20,6 +20,8 @@ const homePath = (): string => '/'
 
 const workspacePath = (section: WorkspaceSection): string => `/${section}`
 
+const checkRunPath = (run: string): string => `${workspacePath('checks')}?run=${encodeURIComponent(run)}`
+
 const projectPath = (project: string, section: ProjectSection = 'overview'): string =>
 	section === 'overview'
 		? `/projects/${encodeURIComponent(project)}`
@@ -84,6 +86,7 @@ const deepLinkPath = (url: string): string | undefined => {
 }
 
 export {
+	checkRunPath,
 	activityPath,
 	deepLinkPath,
 	decisionPath,

@@ -1,3 +1,4 @@
+import { toast } from '@journ/bloom-solid/toast'
 import { memoryHistory } from '@solidjs/router'
 import { render } from '@solidjs/web'
 import { flush } from 'solid-js'
@@ -14,6 +15,7 @@ const useAppTests = () => {
 	afterEach(() => {
 		dispose?.()
 		dispose = undefined
+		toast.dismiss()
 		document.body.innerHTML = ''
 		document.documentElement.className = ''
 		window.localStorage.clear()

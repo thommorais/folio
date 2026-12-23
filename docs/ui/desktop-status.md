@@ -43,8 +43,12 @@ and there is no web client.
   `folio-desktop` folder of the user config directory. `FOLIO_DESKTOP_CONFIG_DIR`
   changes the folder. The app shows only events that arrive while it is open,
   keeps the newest 50 runs in memory and stores none of them.
-- "Run checks" starts `folio-verify` from PATH with `--no-desktop` and parses
-  its JSON report, so that run appears when it finishes, not live.
+- "Run checks" starts `folio-verify` from PATH, and the run shows live like any
+  other. If its events do not reach the app, the run appears from its JSON report
+  when it finishes. The `run_id` in the report stops the same run from showing
+  twice, so install the CLI and the app from the same version.
+- A toast reports each run that ends while the app is open. Its "Report" button
+  opens the run at `/checks?run=<id>`.
 - Search uses the shared `folio-search` crate: an in-process inverted index
   (title and body tokens, prefix matching, weighted ranking, snippets). The
   desktop rebuilds it when workspace files change, at most once per second;

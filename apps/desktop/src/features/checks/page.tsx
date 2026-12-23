@@ -1,5 +1,6 @@
 import { formatAge } from '@thom/desktop-core/domain/age'
 import type { CheckResult, CheckRun, WaitingReview } from '@thom/desktop-core/domain/check'
+import { useLocation, useSearchParams } from '@solidjs/router'
 import { Check, Copy, ShieldCheck } from 'lucide-static'
 import { ok } from '@thom/safe-return'
 import { createSignal, For, onSettled, Show } from 'solid-js'
@@ -91,7 +92,7 @@ const RunRow = (props: {
 			>
 				<Icon svg={ShieldCheck} class={`mt-0.5 size-4 shrink-0 ${TONE[props.run.status]}`} />
 				<span class='flex min-w-0 flex-1 flex-col'>
-					<span class='text-fg truncate text-[13px]'>{props.run.goal || props.run.id}</span>
+					<span class='text-fg truncate text-[13px]'>{props.run.goal || content.untitled.value}</span>
 					<span class='text-muted font-mono text-[11px]'>
 						{props.run.repo} · {formatAge(props.run.startedAt, now())}
 					</span>
@@ -120,7 +121,10 @@ const ChecksPage = () => {
 			},
 		}),
 	)
-	const [selectedId, setSelectedId] = createSignal<string>()
+	const location = useLocation()
+	const [, setSearch] = useSearchParams()
+	const selectedId = () => new URLSearchParams(location.search).get('run')
+	const selectRun = (run?: string) => setSearch({ run }, { replace: true })
 	const [pending, setPending] = createSignal(false)
 	const [runError, setRunError] = createSignal(false)
 	const [available, setAvailable] = createSignal(false)
@@ -149,13 +153,13 @@ const ChecksPage = () => {
 		if (container.checks === undefined) return
 		setPending(true)
 		setRunError(false)
+		selectRun()
 		const result = await container.checks.run()
 		setPending(false)
 		if (!result.success) {
 			setRunError(true)
 			return
 		}
-		setSelectedId(result.data.id)
 		send({ type: 'RETRY' })
 	}
 
@@ -225,7 +229,7 @@ const ChecksPage = () => {
 												run={run}
 												selected={selected()?.id === run.id}
 												highlight={highlightOf(run)}
-												onSelect={() => setSelectedId(run.id)}
+												onSelect={() => selectRun(run.id)}
 											/>
 										)}
 									</For>
@@ -256,7 +260,7 @@ const ChecksPage = () => {
 												<span class={`font-mono text-[12px] ${TONE[run().status]}`}>
 													{content.statuses[run().status].value}
 												</span>
-												<h2 class='text-fg text-[20px]/7 font-medium'>{run().goal || run().id}</h2>
+												<h2 class='text-fg text-[20px]/7 font-medium'>{run().goal || content.untitled.value}</h2>
 											</div>
 											<span class='text-muted font-mono text-[11px]'>
 												{run().repo} · {content.started({ age: formatAge(run().startedAt, now()) }).value}
