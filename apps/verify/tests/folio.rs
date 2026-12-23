@@ -83,7 +83,7 @@ fn log_says_why_nothing_was_written() {
         ),
         (
             ran("", "folio: not logged in", 2),
-            "folio needs a login, so the run log was not written. Run folio login.",
+            "folio refused the command, so the run log was not written: folio: not logged in",
         ),
         (
             ran("", "folio: 404", 3),
@@ -91,7 +91,7 @@ fn log_says_why_nothing_was_written() {
         ),
         (
             ran("", "folio: body is too long", 4),
-            "folio refused the run log as invalid. This is a folio-verify bug: folio: body is too long",
+            "folio refused the run log, so it was not written: folio: body is too long",
         ),
         (
             ran("", "folio: dial tcp: connection refused", 1),

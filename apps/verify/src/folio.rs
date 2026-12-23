@@ -66,12 +66,12 @@ pub fn log(
             let id = ran.stdout.trim().lines().next().unwrap_or_default();
             format!("Wrote the run log to {} as work log {id}.", target.name())
         }
-        2 => "folio needs a login, so the run log was not written. Run folio login.".into(),
+        2 => format!("folio refused the command, so the run log was not written: {stderr}"),
         3 => format!(
             "folio did not find {}, so the run log was not written.",
             target.name()
         ),
-        4 => format!("folio refused the run log as invalid. This is a folio-verify bug: {stderr}"),
+        4 => format!("folio refused the run log, so it was not written: {stderr}"),
         _ => format!("folio is not available, so the run log was not written: {stderr}"),
     }
 }
