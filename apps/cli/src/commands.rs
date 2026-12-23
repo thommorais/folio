@@ -2051,14 +2051,11 @@ fn read_optional(value: Option<String>) -> anyhow::Result<Option<String>> {
 }
 
 fn person(workspace: &Path, name: String) -> String {
-    if name != "me" {
-        return name;
+    if name == "me" {
+        GitSync::new(workspace).user()
+    } else {
+        name
     }
-    git_output(&workspace.display().to_string(), &["config", "user.email"])
-        .ok()
-        .filter(|email| !email.is_empty())
-        .or_else(|| env::var("USER").ok())
-        .unwrap_or(name)
 }
 
 fn refuse_origin(kind: EntryKind, values: &[&Option<String>]) -> anyhow::Result<()> {

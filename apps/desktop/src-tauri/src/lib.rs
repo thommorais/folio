@@ -590,7 +590,7 @@ fn finish_interview(
             &interview,
             &answer,
             &doc,
-            &local_user(),
+            &workspace.git.user(),
         )
     })
     .map(|finished| FinishedInterviewDto::from(&finished))
@@ -775,15 +775,8 @@ fn workspace_dto(workspace: &WorkspaceState) -> folio_domain::DomainResult<Works
         root: workspace.root.display().to_string(),
         projects: projects.len(),
         tickets,
-        user: local_user(),
+        user: workspace.git.user(),
     })
-}
-
-fn local_user() -> String {
-    std::env::var("USER")
-        .or_else(|_| std::env::var("USERNAME"))
-        .or_else(|_| std::env::var("LOGNAME"))
-        .unwrap_or_else(|_| "local".to_string())
 }
 
 pub fn run() {

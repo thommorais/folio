@@ -15,6 +15,18 @@ impl GitSync {
         Self { root: root.into() }
     }
 
+    pub fn user(&self) -> String {
+        self.output(&["config", "user.email"], "read the Git email")
+            .ok()
+            .filter(|email| !email.is_empty())
+            .or_else(|| {
+                ["USER", "USERNAME", "LOGNAME"]
+                    .iter()
+                    .find_map(|name| std::env::var(name).ok())
+            })
+            .unwrap_or_else(|| "local".to_string())
+    }
+
     fn run(&self, args: &[&str]) -> DomainResult<Output> {
         Command::new("git")
             .arg("-C")
