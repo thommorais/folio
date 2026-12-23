@@ -1765,6 +1765,7 @@ fn updates_only_the_given_knowledge_fields() {
     let folio = folio();
     let created = folio
         .create_knowledge(NewKnowledge {
+            slug: None,
             title: "Lock contention".to_string(),
             body: "One writer.".to_string(),
             symptom: "The CLI stops".to_string(),
@@ -1980,6 +1981,7 @@ fn deletes_a_note_and_a_project_with_its_claims() {
         .unwrap();
     folio
         .create_knowledge(NewKnowledge {
+            slug: None,
             title: "Locked".to_string(),
             ..NewKnowledge::default()
         })
@@ -2041,6 +2043,7 @@ fn changes_a_slug_and_refuses_one_in_use() {
 
     folio
         .create_knowledge(NewKnowledge {
+            slug: None,
             title: "Locked".to_string(),
             ..NewKnowledge::default()
         })

@@ -4,7 +4,10 @@ use crate::{Folio, KnowledgeFilter, KnowledgeUpdate, NewKnowledge};
 
 impl Folio {
     pub fn create_knowledge(&self, input: NewKnowledge) -> DomainResult<Knowledge> {
-        let base = Slug::from_title(&input.title)?;
+        let base = match input.slug.as_deref() {
+            Some(value) => Slug::parse(value)?,
+            None => Slug::from_title(&input.title)?,
+        };
         let slug = self.unique_knowledge_slug(base)?;
         let now = self.clock.now();
         let mut note = Knowledge::create(

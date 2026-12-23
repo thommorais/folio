@@ -167,6 +167,7 @@ pub fn update_plan(
 
 pub fn create_knowledge(folio: &Folio, draft: KnowledgeDraft) -> DomainResult<Knowledge> {
     folio.create_knowledge(NewKnowledge {
+        slug: None,
         title: draft.title,
         body: draft.body,
         tags: draft.tags,

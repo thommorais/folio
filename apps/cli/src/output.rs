@@ -120,6 +120,42 @@ pub fn ticket(ticket: &Ticket) {
     }
 }
 
+pub fn brief(
+    record: &Ticket,
+    children: &[Ticket],
+    plans: &[Plan],
+    docs: &[Entry],
+    journal: &[Entry],
+) {
+    if is_json() {
+        emit(&serde_json::json!({
+            "ticket": TicketView::from(record),
+            "children": children.iter().map(TicketView::from).collect::<Vec<_>>(),
+            "plans": plans.iter().map(PlanView::from).collect::<Vec<_>>(),
+            "docs": docs.iter().map(EntryView::from).collect::<Vec<_>>(),
+            "journal": journal.iter().map(EntryView::from).collect::<Vec<_>>(),
+        }));
+        return;
+    }
+    ticket(record);
+    if !children.is_empty() {
+        println!("\nchildren:");
+        ticket_list(children);
+    }
+    if !plans.is_empty() {
+        println!("\nplans:");
+        plan_list(plans);
+    }
+    if !docs.is_empty() {
+        println!("\ndocs:");
+        entry_list(docs);
+    }
+    if !journal.is_empty() {
+        println!("\njournal:");
+        entry_list(journal);
+    }
+}
+
 pub fn ticket_list(tickets: &[Ticket]) {
     if is_json() {
         let views: Vec<TicketView> = tickets.iter().map(TicketView::from).collect();

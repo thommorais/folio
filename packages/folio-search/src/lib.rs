@@ -612,6 +612,7 @@ mod tests {
             .unwrap();
         folio
             .create_knowledge(NewKnowledge {
+                slug: None,
                 title: "Lock contention".to_string(),
                 body: "One writer at a time.".to_string(),
                 ..Default::default()

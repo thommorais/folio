@@ -423,6 +423,7 @@ mod tests {
         workspace
             .folio
             .create_knowledge(NewKnowledge {
+                slug: None,
                 title: "Lock contention".to_string(),
                 body: "Body".to_string(),
                 tags: vec!["bug".to_string()],

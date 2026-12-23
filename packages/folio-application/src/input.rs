@@ -109,6 +109,7 @@ pub struct NewEntry {
 #[derive(Clone, Debug, Default)]
 pub struct NewKnowledge {
     pub title: String,
+    pub slug: Option<String>,
     pub body: String,
     pub tags: Vec<String>,
     pub meta: BTreeMap<String, String>,

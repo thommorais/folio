@@ -62,10 +62,12 @@ pub enum Command {
     Status,
     Stats,
     Doctor,
+    #[command(alias = "projects")]
     Project {
         #[command(subcommand)]
         command: ProjectCommand,
     },
+    #[command(alias = "tickets")]
     Ticket {
         #[command(flatten)]
         scope: Scope,
@@ -78,6 +80,7 @@ pub enum Command {
         #[command(subcommand)]
         command: PlanCommand,
     },
+    #[command(alias = "docs")]
     Doc {
         #[command(flatten)]
         scope: Scope,
@@ -96,6 +99,7 @@ pub enum Command {
         #[command(subcommand)]
         command: LogCommand,
     },
+    #[command(aliases = ["worklogs", "wl"])]
     Worklog {
         #[command(flatten)]
         scope: Scope,
@@ -113,6 +117,38 @@ pub enum Command {
         scope: Scope,
         #[command(subcommand)]
         command: HandoffCommand,
+    },
+    #[command(about = "List the handoffs, like `handoff list`")]
+    Handoffs {
+        #[command(flatten)]
+        scope: Scope,
+        #[arg(long)]
+        ticket: Option<String>,
+        #[arg(long, help = "include the handoffs of done and cancelled tickets")]
+        all: bool,
+        #[command(flatten)]
+        page: Page,
+    },
+    #[command(
+        about = "End a session on a ticket with a handoff",
+        long_about = "End a session on a ticket with a handoff.\n\nRecords the note with the branch, commit and pull request of the current folder. Refuses while that folder has uncommitted changes: commit first, or pass --allow-dirty to record the paths.\n\nUse it only for a ticket that stays open with work left."
+    )]
+    Stop {
+        #[command(flatten)]
+        scope: Scope,
+        ticket: String,
+        #[arg(help = "the note: state, next step, traps; or - for stdin")]
+        note: String,
+        #[arg(
+            long,
+            help = "succeeded or failed; failed means the session could not finish its step"
+        )]
+        outcome: String,
+        #[arg(
+            long,
+            help = "hand off with uncommitted changes and record their paths"
+        )]
+        allow_dirty: bool,
     },
     Resume {
         #[command(flatten)]
@@ -139,6 +175,7 @@ pub enum Command {
         #[command(flatten)]
         scope: Scope,
     },
+    #[command(alias = "kb")]
     Knowledge {
         #[command(subcommand)]
         command: KnowledgeCommand,
@@ -148,7 +185,10 @@ pub enum Command {
         command: SyncCommand,
     },
     #[command(alias = "guide")]
-    Skills,
+    Skills {
+        #[command(subcommand)]
+        command: Option<SkillsCommand>,
+    },
     Migrate {
         #[command(subcommand)]
         command: MigrateCommand,
@@ -241,6 +281,7 @@ pub enum ProjectCommand {
         description: String,
     },
     List,
+    #[command(alias = "get")]
     Show {
         project: String,
     },
@@ -310,7 +351,7 @@ pub enum TicketCommand {
         plan: Option<String>,
         #[arg(long, value_delimiter = ',')]
         tags: Vec<String>,
-        #[arg(long)]
+        #[arg(short, long)]
         query: Option<String>,
         #[arg(long)]
         assignee: Option<String>,
@@ -323,6 +364,7 @@ pub enum TicketCommand {
         #[command(flatten)]
         page: Page,
     },
+    #[command(alias = "get")]
     Show {
         ticket: String,
     },
@@ -393,6 +435,12 @@ pub enum TicketCommand {
     Frontier {
         ticket: String,
     },
+    #[command(about = "Show a ticket with its children, plans, docs and journal")]
+    Brief {
+        ticket: String,
+        #[arg(long, default_value_t = 5, help = "how many journal entries to show")]
+        recent_journal: usize,
+    },
     History {
         ticket: String,
     },
@@ -425,9 +473,8 @@ pub enum PlanCommand {
         #[command(flatten)]
         page: Page,
     },
-    Show {
-        plan: String,
-    },
+    #[command(alias = "get")]
+    Show { plan: String },
     #[command(about = "Update a plan, leaving unset fields alone")]
     Update {
         plan: String,
@@ -443,13 +490,12 @@ pub enum PlanCommand {
         tags: Option<Vec<String>>,
     },
     #[command(about = "Delete a plan: its logs go too, other records are detached")]
-    Delete {
-        plan: String,
-    },
+    Delete { plan: String },
 }
 
 #[derive(Subcommand)]
 pub enum EntryCommand {
+    #[command(alias = "write")]
     Create {
         title: String,
         #[arg(long, default_value = "")]
@@ -472,7 +518,7 @@ pub enum EntryCommand {
     List {
         #[arg(long)]
         ticket: Option<String>,
-        #[arg(long)]
+        #[arg(short, long)]
         query: Option<String>,
         #[arg(long)]
         plan: Option<String>,
@@ -489,12 +535,14 @@ pub enum EntryCommand {
         #[command(flatten)]
         page: Page,
     },
-    Show {
-        entry: String,
-    },
+    #[command(alias = "get")]
+    Show { entry: String },
     Append {
         entry: String,
-        section: String,
+        #[arg(required_unless_present = "section_flag")]
+        section: Option<String>,
+        #[arg(long = "section", conflicts_with = "section", hide = true)]
+        section_flag: Option<String>,
     },
     #[command(about = "Update an entry, leaving unset fields alone")]
     Update {
@@ -517,9 +565,7 @@ pub enum EntryCommand {
         external_ref: Option<String>,
     },
     #[command(about = "Delete an entry")]
-    Delete {
-        entry: String,
-    },
+    Delete { entry: String },
 }
 
 #[derive(Subcommand)]
@@ -538,7 +584,7 @@ pub enum LogCommand {
         ticket: Option<String>,
         #[arg(long)]
         plan: Option<String>,
-        #[arg(long)]
+        #[arg(short, long)]
         query: Option<String>,
         #[command(flatten)]
         page: Page,
@@ -586,8 +632,11 @@ pub struct KnowledgeFields {
 
 #[derive(Subcommand)]
 pub enum KnowledgeCommand {
+    #[command(aliases = ["add", "new"])]
     Create {
         title: String,
+        #[arg(long, help = "derived from the title when omitted")]
+        slug: Option<String>,
         #[arg(long, default_value = "")]
         body: String,
         #[arg(long, value_delimiter = ',')]
@@ -598,14 +647,13 @@ pub enum KnowledgeCommand {
     List {
         #[arg(long, value_delimiter = ',', help = "only rows with all of these tags")]
         tags: Vec<String>,
-        #[arg(long)]
+        #[arg(short, long)]
         query: Option<String>,
         #[command(flatten)]
         page: Page,
     },
-    Show {
-        note: String,
-    },
+    #[command(alias = "get")]
+    Show { note: String },
     #[command(about = "Update a note, leaving unset fields alone")]
     Update {
         note: String,
@@ -621,9 +669,7 @@ pub enum KnowledgeCommand {
         fields: KnowledgeFields,
     },
     #[command(about = "Delete a note")]
-    Delete {
-        note: String,
-    },
+    Delete { note: String },
 }
 
 #[derive(Subcommand)]
@@ -707,7 +753,7 @@ pub enum DecisionCommand {
     List {
         #[arg(long)]
         status: Option<String>,
-        #[arg(long, help = "match the title")]
+        #[arg(short, long, help = "match the title")]
         query: Option<String>,
         #[command(flatten)]
         page: Page,
@@ -958,14 +1004,39 @@ pub enum SessionCommand {
 }
 
 #[derive(Subcommand)]
+pub enum SkillsCommand {
+    #[command(about = "Print the agent guide")]
+    Get {
+        #[arg(long, hide = true)]
+        reference: Option<String>,
+    },
+}
+
+#[derive(Subcommand)]
 pub enum WorklogCommand {
     Write {
-        body: String,
+        #[arg(required_unless_present = "body_flag")]
+        body: Option<String>,
+        #[arg(long = "body", conflicts_with = "body", hide = true)]
+        body_flag: Option<String>,
         #[arg(long)]
         ticket: Option<String>,
         #[arg(long)]
         plan: Option<String>,
     },
+    #[command(about = "List the logs of a ticket or plan, like `log list`")]
+    List {
+        #[arg(long)]
+        ticket: Option<String>,
+        #[arg(long)]
+        plan: Option<String>,
+        #[arg(short, long)]
+        query: Option<String>,
+        #[command(flatten)]
+        page: Page,
+    },
+    #[command(about = "Delete a log")]
+    Delete { log: String },
 }
 
 #[derive(Subcommand)]

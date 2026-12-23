@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use anyhow::Context;
 
 use crate::failure::Failure;
+use crate::runtime;
 
 pub const PROJECT_VARIABLE: &str = "FOLIO_PROJECT";
 
@@ -38,11 +39,29 @@ pub fn select(root: &Path, directory: &Path) -> anyhow::Result<Option<Selection>
 }
 
 pub fn optional(root: &Path, flag: Option<String>) -> anyhow::Result<Option<String>> {
-    if flag.is_some() {
-        return Ok(flag);
-    }
-    let directory = env::current_dir().context("cannot read current directory")?;
-    Ok(select(root, &directory)?.map(|selection| selection.project))
+    let reference = match flag {
+        Some(flag) => Some(flag),
+        None => {
+            let directory = env::current_dir().context("cannot read current directory")?;
+            select(root, &directory)?.map(|selection| selection.project)
+        }
+    };
+    reference
+        .map(|reference| short_name(root, reference))
+        .transpose()
+}
+
+pub fn short_name(root: &Path, reference: String) -> anyhow::Result<String> {
+    let parts: Vec<&str> = reference.trim().split('/').collect();
+    let [_, domain, project] = parts[..] else {
+        return Ok(reference);
+    };
+    let folio = runtime::build(root.to_path_buf());
+    let with_domain = format!("{project}-{domain}");
+    Ok(match folio.project_ref(&with_domain) {
+        Ok(found) => found.slug.to_string(),
+        Err(_) => project.to_string(),
+    })
 }
 
 pub fn needed(project: Option<String>) -> anyhow::Result<String> {

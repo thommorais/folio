@@ -4,6 +4,7 @@ mod entries;
 mod feedback;
 mod interviews;
 mod knowledge;
+mod locate;
 mod plans;
 mod projects;
 mod removal;
@@ -34,6 +35,7 @@ pub use crate::input::{
     TicketUpdate,
 };
 pub use crate::interviews::{FinishedInterview, PendingInterview};
+pub use crate::locate::Target;
 pub use crate::ports::WorkspaceInfo;
 pub use crate::tags::TagCount;
 pub use crate::removal::Removal;

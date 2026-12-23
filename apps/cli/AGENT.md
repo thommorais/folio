@@ -33,6 +33,13 @@ another one for a single command. The option wins over `FOLIO_PROJECT`, which wi
 the folder binding. Without any of them, a command that needs a project exits 2.
 `search` and `session list` cover every project with `--all`, or when none is selected.
 
+## Name a record
+
+An id needs no project: `folio ticket show ID` finds the ticket in any project.
+A slug needs `--project`, `FOLIO_PROJECT` or a folder binding, unless only one
+project has that slug. `--project` takes a slug, an id or `client/domain/slug`.
+`--assignee me` is the Git email of the workspace.
+
 ## One write verb
 
 ```
@@ -66,6 +73,10 @@ folio handoff write "State, next, traps" --ticket TICKET --outcome succeeded
 
 `journal create` records the Git branch and the open pull request of the current
 folder. Pass `--branch` or `--pr` to set them, or an empty value to leave them out.
+
+`folio stop TICKET --outcome succeeded -` writes a handoff with the branch,
+commit and pull request of the current folder. It refuses uncommitted changes
+unless you pass `--allow-dirty`.
 
 Use `-` to read a body from stdin. A handoff belongs to one ticket and requires
 `--outcome succeeded|failed`. `failed` means the session could not finish, not
