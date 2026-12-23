@@ -154,7 +154,7 @@ const ProjectBranch = (props: ProjectBranchProps) => {
 					aria-expanded={props.open ? 'true' : 'false'}
 					data-current={props.current && !props.open ? '' : undefined}
 					aria-label={`${props.open ? content.collapseProject.value : content.expandProject.value}: ${props.project.name}`}
-					class='text-fg group-hover:bg-dim data-current:bg-dim flex h-7 w-full items-center gap-2 px-2 text-left text-[13px]/4 group-has-focus-visible:pr-8 group-hover:pr-8'
+					class='text-fg group-hover:bg-dim data-current:bg-dim flex h-7.5 w-full items-center gap-2 px-2 text-left text-[13px]/4 group-has-focus-visible:pr-8 group-hover:pr-8'
 					onClick={() => props.onToggle()}
 				>
 					<Icon svg={props.open ? ChevronDown : ChevronRight} class='text-muted size-4' />
@@ -163,7 +163,7 @@ const ProjectBranch = (props: ProjectBranchProps) => {
 				<a
 					href={settingsPath(props.project.slug)}
 					aria-label={`${content.projectSettings.value}: ${props.project.name}`}
-					class='text-muted hover:text-fg absolute top-0.5 right-[3px] flex size-6 items-center justify-center opacity-0 group-has-focus-visible:opacity-100 group-hover:opacity-100'
+					class='text-muted hover:text-fg absolute top-[3px] right-[3px] flex size-6 items-center justify-center opacity-0 group-has-focus-visible:opacity-100 group-hover:opacity-100'
 				>
 					<Icon svg={Settings} class='size-3.5' />
 				</a>

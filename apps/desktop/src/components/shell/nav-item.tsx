@@ -13,7 +13,7 @@ type NavItemProps = {
 }
 
 const ITEM =
-	'text-fg hover:bg-dim flex h-7 items-center justify-between gap-2 px-2 text-[13px]/4'
+	'text-fg hover:bg-dim flex h-7.5 shrink-0 items-center justify-between gap-2 px-2 text-[13px]/4'
 
 const ACTIVE_PREFIX = 'data-active:bg-dim'
 const ACTIVE_EXACT = 'aria-[current=page]:bg-dim'

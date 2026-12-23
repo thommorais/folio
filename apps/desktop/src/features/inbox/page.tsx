@@ -148,7 +148,7 @@ const InboxPage = () => {
 							<For each={groups()} keyed={group => group[0]}>
 								{group => (
 									<section class='pt-4'>
-										<div class='flex items-center gap-2 pb-1'>
+										<div class='flex items-center gap-2 px-3 pb-1.5'>
 											<h2 class='text-fg text-[13px] font-medium'>{group()[0]}</h2>
 											<span class='text-muted font-mono text-[11px]'>{String(group()[1].length)}</span>
 											<span class='bg-line h-px flex-1' />
@@ -159,7 +159,7 @@ const InboxPage = () => {
 													<li
 														data-highlight={arrived(item().id) ? 'arrive' : undefined}
 														data-selected={selectedId() === item().id ? 'true' : undefined}
-														class={`border-line flex h-12 items-center gap-3 border-b ${selectedId() === item().id ? 'bg-dim/60' : ''}`}
+														class={`border-line flex h-13 items-center gap-3 border-b px-3 ${selectedId() === item().id ? 'bg-dim/60' : ''}`}
 														onClick={() => setSelectedId(item().id)}
 													>
 														<span
