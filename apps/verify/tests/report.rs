@@ -122,6 +122,7 @@ fn text_says_whether_the_desktop_received_the_run() {
     r.desktop = Some(Desktop {
         connected: true,
         reason: String::new(),
+        ..Desktop::default()
     });
     assert!(
         r.text()
@@ -131,6 +132,7 @@ fn text_says_whether_the_desktop_received_the_run() {
     r.desktop = Some(Desktop {
         connected: false,
         reason: "no desktop listening at /x/verify.sock".into(),
+        ..Desktop::default()
     });
     assert!(
         r.text()
@@ -229,6 +231,21 @@ fn compact_leaves_out_empty_lists() {
     };
 
     assert_eq!(r.compact(), r#"{"failed":false,"passed":["lint"]}"#);
+}
+
+#[test]
+fn compact_names_the_run_only_when_the_desktop_received_it() {
+    let report = |connected| Report {
+        desktop: Some(Desktop {
+            connected,
+            run_id: "r1".into(),
+            ..Desktop::default()
+        }),
+        ..Report::default()
+    };
+
+    assert_eq!(report(true).compact(), r#"{"run_id":"r1","failed":false}"#);
+    assert_eq!(report(false).compact(), r#"{"failed":false}"#);
 }
 
 #[test]
