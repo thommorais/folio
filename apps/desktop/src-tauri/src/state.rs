@@ -3,14 +3,14 @@ use std::sync::{Arc, Mutex};
 
 use chrono::{DateTime, Utc};
 use folio_adapter_git::GitSync;
-use folio_adapter_markdown::MarkdownStore;
+use folio_adapter_markdown::{FileLock, MarkdownStore};
 use folio_application::Folio;
 use folio_application::ports::{
     ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore,
-    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, TicketEventStore, TicketStore,
-    WorkspaceStore,
+    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, SyncReport, TicketEventStore,
+    TicketStore, WorkspaceLock, WorkspaceStore,
 };
-use folio_domain::{DomainError, Id};
+use folio_domain::{DomainError, DomainResult, Id};
 
 pub struct SystemClock;
 
@@ -40,6 +40,58 @@ pub struct AppState {
     pub index: Mutex<Option<folio_search::SearchIndex>>,
     pub verify: Mutex<Option<crate::verify::VerifyRun>>,
     pub feed: Arc<crate::feed::Feed>,
+}
+
+impl WorkspaceState {
+    pub fn sync(&self) -> LockedSync {
+        LockedSync {
+            git: self.git.clone(),
+            lock: FileLock::new(self.root.clone()),
+        }
+    }
+}
+
+pub struct LockedSync {
+    git: GitSync,
+    lock: FileLock,
+}
+
+impl LockedSync {
+    pub fn run(
+        &self,
+        action: impl FnOnce(&GitSync) -> DomainResult<SyncReport>,
+    ) -> DomainResult<SyncReport> {
+        let _lock = self.lock.acquire()?;
+        action(&self.git)
+    }
+}
+
+impl AppState {
+    fn root(&self) -> Result<PathBuf, String> {
+        let guard = self.workspace.lock().map_err(|error| error.to_string())?;
+        guard
+            .as_ref()
+            .map(|workspace| workspace.root.clone())
+            .ok_or_else(|| "open a workspace first".to_string())
+    }
+
+    pub fn write<T>(
+        &self,
+        change: impl FnOnce(&WorkspaceState) -> DomainResult<T>,
+    ) -> Result<T, String> {
+        let root = self.root()?;
+        let _lock = FileLock::new(root.clone())
+            .acquire()
+            .map_err(|error| error.to_string())?;
+        let guard = self.workspace.lock().map_err(|error| error.to_string())?;
+        let workspace = guard
+            .as_ref()
+            .filter(|workspace| workspace.root == root)
+            .ok_or_else(|| {
+                "another workspace was opened before the change was saved".to_string()
+            })?;
+        change(workspace).map_err(|error| error.to_string())
+    }
 }
 
 pub fn build(root: PathBuf) -> Folio {
@@ -117,15 +169,23 @@ pub fn open(path: &str) -> Result<WorkspaceState, DomainError> {
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use folio_application::ports::SyncPort;
+    use std::sync::Mutex;
+    use std::thread;
+    use std::time::Duration;
 
-    use super::{create, open, workspace_path};
+    use folio_adapter_markdown::FileLock;
+    use folio_application::ports::{SyncPort, WorkspaceLock};
+
+    use super::{AppState, create, open, workspace_path};
 
     const HOME: &str = "/Users/someone";
 
     #[test]
     fn expands_the_home_folder() {
-        assert_eq!(workspace_path("~", Some(Path::new(HOME))), PathBuf::from(HOME));
+        assert_eq!(
+            workspace_path("~", Some(Path::new(HOME))),
+            PathBuf::from(HOME)
+        );
         assert_eq!(
             workspace_path("~/notes/folio", Some(Path::new(HOME))),
             PathBuf::from("/Users/someone/notes/folio")
@@ -193,5 +253,53 @@ mod tests {
         let missing = folder.path().join("missing");
 
         assert!(create(missing.to_str().unwrap(), "acme").is_err());
+    }
+
+    #[test]
+    fn a_write_waits_for_another_process_and_reads_continue() {
+        let folder = tempfile::tempdir().unwrap();
+        let state = AppState {
+            workspace: Mutex::new(Some(
+                create(folder.path().to_str().unwrap(), "acme").unwrap(),
+            )),
+            ..AppState::default()
+        };
+        let projects = || {
+            let guard = state.workspace.try_lock().unwrap();
+            guard.as_ref().unwrap().folio.list_projects().unwrap().len()
+        };
+        let held = FileLock::new(
+            state
+                .workspace
+                .lock()
+                .unwrap()
+                .as_ref()
+                .unwrap()
+                .root
+                .clone(),
+        )
+        .acquire()
+        .unwrap();
+
+        thread::scope(|scope| {
+            let write = scope.spawn(|| {
+                state.write(|workspace| {
+                    crate::edits::create_project(&workspace.folio, "Demo").map(|_| ())
+                })
+            });
+            thread::sleep(Duration::from_millis(400));
+            assert_eq!(projects(), 0);
+            drop(held);
+            assert_eq!(write.join().unwrap(), Ok(()));
+        });
+
+        assert_eq!(projects(), 1);
+    }
+
+    #[test]
+    fn a_write_needs_an_open_workspace() {
+        let error = AppState::default().write(|_| Ok(())).unwrap_err();
+
+        assert_eq!(error, "open a workspace first");
     }
 }
