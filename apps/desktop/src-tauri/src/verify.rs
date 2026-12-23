@@ -1,6 +1,8 @@
+use std::ffi::{OsStr, OsString};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::OnceLock;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -9,6 +11,8 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use folio_domain::{DomainError, DomainResult};
+
+use crate::shell_path;
 
 #[derive(Clone, Debug)]
 pub struct VerifyCheck {
@@ -102,15 +106,24 @@ pub fn label(package: &str, name: &str) -> String {
 
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(120);
 
+const BINARY: &str = "folio-verify";
+const SHELL_TIMEOUT: Duration = Duration::from_secs(10);
+
+pub fn search_path() -> &'static OsStr {
+    static PATH: OnceLock<OsString> = OnceLock::new();
+    PATH.get_or_init(|| {
+        let shell = std::env::var_os("SHELL").unwrap_or_else(|| "/bin/zsh".into());
+        shell_path::choose(
+            std::env::var_os("PATH").unwrap_or_default(),
+            BINARY,
+            Path::new(&shell),
+            SHELL_TIMEOUT,
+        )
+    })
+}
+
 pub fn find_binary() -> Option<PathBuf> {
-    let path = std::env::var_os("PATH")?;
-    for directory in std::env::split_paths(&path) {
-        let candidate = directory.join("folio-verify");
-        if candidate.is_file() {
-            return Some(candidate);
-        }
-    }
-    None
+    shell_path::find(search_path(), BINARY)
 }
 
 fn check_of(json: &VerifyCheckJson, fallback_status: &str) -> VerifyCheck {
@@ -259,6 +272,7 @@ fn collect(
 ) -> DomainResult<(String, String)> {
     let mut child = Command::new(program)
         .args(arguments)
+        .env("PATH", search_path())
         .current_dir(root)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
