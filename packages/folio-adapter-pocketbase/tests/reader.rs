@@ -16,7 +16,7 @@ fn fixture() -> tempfile::TempDir {
             create table journ_clients (id text, slug text, name text);
             create table journ_domains (id text, client text, slug text, name text);
             create table journ_projects (id text, slug text, name text, descr text, archived integer, created text, updated text, domain text);
-            create table journ_issues (id text, project text, plan text, parent text, slug text, title text, body text, status text, priority text, size integer, assignee text, due_date text, wayfinder text, external_ref text, position integer, resolution text, resolution_entry text, archived integer, created text, updated text, created_by text);
+            create table journ_issues (id text, project text, plan text, parent text, slug text, title text, body text, status text, priority text, size integer, assignee text, due_date text, wayfinder text, external_ref text, position integer, resolution text, resolution_entry text, archived integer, created text, updated text, created_by text, note text);
             create table journ_plans (id text, project text, issue text, title text, goal text, status text, tags text, created text, updated text, created_by text);
             create table journ_entries (id text, project text, issue text, plan text, kind text, slug text, title text, body text, branch text, pr text, external_ref text, meta text, tags text, created text, updated text, created_by text);
             create table journ_knowledge (id text, project text, slug text, title text, body text, tags text, created text, updated text, created_by text, symptom text, errors text, cause text, fix text, verification text, source text);
@@ -71,7 +71,7 @@ fn fixture() -> tempfile::TempDir {
         .unwrap();
     connection
         .execute(
-            "insert into journ_issues values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21)",
+            "insert into journ_issues values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, 'Waiting for the review')",
             params![
                 "t1",
                 "p1",
@@ -99,7 +99,7 @@ fn fixture() -> tempfile::TempDir {
         .unwrap();
     connection
         .execute(
-            "insert into journ_issues values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21)",
+            "insert into journ_issues values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, '')",
             params![
                 "t2",
                 "p1",
@@ -386,6 +386,7 @@ fn maps_legacy_records_to_domain() {
     assert_eq!(ticket.priority, Priority::High);
     assert_eq!(ticket.wayfinder, Some(Wayfinder::Map));
     assert_eq!(ticket.external_ref, "X-1");
+    assert_eq!(ticket.note, "Waiting for the review");
     assert_eq!(ticket.position, 7);
     assert_eq!(ticket.created_by, "thom@example.com");
     assert_eq!(ticket.tags, vec!["frontend", "bug"]);
