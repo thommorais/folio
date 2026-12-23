@@ -45,7 +45,11 @@ describe('ticketsMachine', () => {
 	it('waits for a project before it loads', () => {
 		const load = vi.fn<Load>(async () => ok(TICKETS))
 		const actor = createActor(
-			ticketsMachine.provide({ actors: { load: fromPromise(({ input }: { input: { project: string; includeArchived: boolean } }) => load(input)) } }),
+			ticketsMachine.provide({
+				actors: {
+					load: fromPromise(({ input }: { input: { project: string; includeArchived: boolean } }) => load(input)),
+				},
+			}),
 		).start()
 
 		expect(actor.getSnapshot().matches('idle')).toBe(true)
@@ -201,5 +205,66 @@ describe('ticketsMachine', () => {
 
 		expect(ids(actor)).toContain('new')
 	})
-})
 
+	describe('refresh', () => {
+		const renamed = [{ ...ticket('root'), title: 'Renamed' }, ticket('child', 'root')]
+
+		it('keeps the list and the open rows until the new data arrives', async () => {
+			const load = vi.fn<Load>().mockResolvedValueOnce(ok(TICKETS)).mockResolvedValueOnce(ok(renamed))
+			const { actor } = run(load, 'child')
+			await waitFor(actor, state => state.matches('ready'))
+
+			actor.send({ type: 'REFRESH' })
+			expect(actor.getSnapshot().matches('loading')).toBe(false)
+			expect(ids(actor)).toEqual(['root', 'child', 'other'])
+
+			await waitFor(actor, state => state.matches('ready'))
+			expect(actor.getSnapshot().context.tickets).toEqual(renamed)
+			expect(ids(actor)).toEqual(['root', 'child'])
+		})
+
+		it('keeps the list when the reload fails', async () => {
+			const load = vi.fn<Load>().mockResolvedValueOnce(ok(TICKETS)).mockResolvedValueOnce(err(TicketsError.Unavailable))
+			const { actor } = run(load)
+			await waitFor(actor, state => state.matches('ready'))
+
+			actor.send({ type: 'REFRESH' })
+
+			await waitFor(actor, state => state.matches('ready'))
+			expect(actor.getSnapshot().context.tickets).toEqual(TICKETS)
+		})
+
+		it('reads the list again when a ticket is saved during a reload', async () => {
+			let finish: (result: Safe<readonly Ticket[], TicketsError>) => void = () => {}
+			const old = new Promise<Safe<readonly Ticket[], TicketsError>>(resolve => {
+				finish = resolve
+			})
+			const saved = { ...ticket('other'), title: 'Saved' }
+			const load = vi
+				.fn<Load>()
+				.mockResolvedValueOnce(ok(TICKETS))
+				.mockReturnValueOnce(old)
+				.mockResolvedValueOnce(ok([saved]))
+			const { actor } = run(load)
+			await waitFor(actor, state => state.matches('ready'))
+			actor.send({ type: 'REFRESH' })
+
+			actor.send({ type: 'UPDATE', ticket: saved })
+			finish(ok(TICKETS))
+
+			await waitFor(actor, state => state.matches('ready'))
+			expect(load).toHaveBeenCalledTimes(3)
+			expect(actor.getSnapshot().context.tickets).toEqual([saved])
+		})
+
+		it('tries again after a failed load', async () => {
+			const load = vi.fn<Load>().mockResolvedValueOnce(err(TicketsError.Unavailable)).mockResolvedValueOnce(ok(TICKETS))
+			const { actor } = run(load)
+			await waitFor(actor, state => state.matches('failed'))
+
+			actor.send({ type: 'REFRESH' })
+
+			await waitFor(actor, state => state.matches('ready'))
+		})
+	})
+})

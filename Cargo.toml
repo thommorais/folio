@@ -2,6 +2,8 @@
 resolver = "2"
 members = [
   "apps/cli",
+  "apps/review",
+  "apps/verify",
   "apps/desktop/src-tauri",
   "packages/folio-domain",
   "packages/folio-application",
@@ -10,6 +12,8 @@ members = [
   "packages/folio-adapter-markdown",
   "packages/folio-adapter-pocketbase",
   "packages/folio-search",
+  "packages/plugin-setup",
+  "packages/verify-events",
 ]
 
 [workspace.package]

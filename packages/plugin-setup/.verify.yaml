@@ -1,0 +1,4 @@
+checks:
+  test:
+    run: [sh, ../../scripts/cargo-test.sh, plugin-setup]
+    paths: true

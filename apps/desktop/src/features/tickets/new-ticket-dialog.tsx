@@ -1,9 +1,13 @@
 import { PRIORITIES, type Priority, SIZES, type Size, type Ticket } from '@thom/desktop-core/domain/ticket'
+import { localDay } from '@thom/desktop-core/domain/day'
 import type { TicketDraft, TicketsError } from '@thom/desktop-core/ports/tickets'
 import { CornerDownRight, Plus, X } from 'lucide-static'
-import { createSignal, For, Show } from 'solid-js'
+import { createEffect, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
+import { useContainer } from '_/app/container'
+import { useUserName } from '_/app/use-user-name'
 import { Icon } from '_/components/icon'
+import { Modal } from '_/components/ui/modal'
 
 type NewTicketDialogProps = {
 	readonly open: boolean
@@ -14,22 +18,39 @@ type NewTicketDialogProps = {
 	readonly onCreate: (draft: TicketDraft) => Promise<TicketsError | undefined>
 }
 
-const FIELD = 'border-line text-fg focus:border-fg w-full border bg-transparent px-2 text-[13px] outline-none'
+type NewTicketFormProps = Omit<NewTicketDialogProps, 'open' | 'onOpenChange'> & {
+	readonly onCancel: () => void
+	readonly onDirty: (dirty: boolean) => void
+	readonly onField: (field: EventTarget) => void
+}
+
+const FIELD = 'border-line text-fg w-full border bg-transparent px-2 text-[13px]'
 const LABEL = 'text-muted text-xs'
 
-const NewTicketForm = (props: Omit<NewTicketDialogProps, 'open'>) => {
+const NewTicketForm = (props: NewTicketFormProps) => {
 	const content = useIntlayer('tickets')
 	const records = useIntlayer('records')
+	const user = useUserName()
 	const [title, setTitle] = createSignal('')
 	const [body, setBody] = createSignal('')
 	const [priority, setPriority] = createSignal<Priority>('medium')
 	const [size, setSize] = createSignal<Size>()
 	const [tags, setTags] = createSignal('')
 	const [note, setNote] = createSignal('')
+	const [assignee, setAssignee] = createSignal('')
+	const { clock } = useContainer()
+	const [dueDate, setDueDate] = createSignal<string>()
 	const [missingTitle, setMissingTitle] = createSignal(false)
 	const [error, setError] = createSignal<TicketsError>()
 	const [pending, setPending] = createSignal(false)
 	let titleField: HTMLInputElement | undefined
+
+	createEffect(
+		() => dueDate() !== undefined || [title(), body(), tags(), note(), assignee()].some(value => value.trim() !== ''),
+		dirty => {
+			props.onDirty(dirty)
+		},
+	)
 
 	const submit = async () => {
 		if (title().trim() === '') {
@@ -50,6 +71,8 @@ const NewTicketForm = (props: Omit<NewTicketDialogProps, 'open'>) => {
 				.map(tag => tag.trim())
 				.filter(tag => tag !== ''),
 			note: note().trim(),
+			assignee: assignee().trim(),
+			dueDate: dueDate() ?? '',
 		})
 		setPending(false)
 		if (failure) setError(failure)
@@ -58,6 +81,7 @@ const NewTicketForm = (props: Omit<NewTicketDialogProps, 'open'>) => {
 	return (
 		<form
 			novalidate
+			onFocusIn={event => props.onField(event.target)}
 			class='flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4'
 			onSubmit={event => {
 				event.preventDefault()
@@ -77,9 +101,9 @@ const NewTicketForm = (props: Omit<NewTicketDialogProps, 'open'>) => {
 				<input
 					ref={element => {
 						titleField = element
-						queueMicrotask(() => element.focus())
 					}}
 					id='ticket-title'
+					autofocus
 					value={title()}
 					placeholder={content.draft.titlePlaceholder.value}
 					autocomplete='off'
@@ -148,6 +172,61 @@ const NewTicketForm = (props: Omit<NewTicketDialogProps, 'open'>) => {
 					</select>
 				</div>
 				<div class='flex flex-col gap-1.5'>
+					<div class='flex items-center justify-between'>
+						<label class={LABEL} for='ticket-assignee'>
+							{content.assignee.value}
+						</label>
+						<Show when={user() !== '' && assignee() !== user()}>
+							<button type='button' class='text-muted hover:text-fg text-[11px]' onClick={() => setAssignee(user())}>
+								{content.assignToMe.value}
+							</button>
+						</Show>
+					</div>
+					<input
+						id='ticket-assignee'
+						value={assignee()}
+						maxlength={200}
+						autocomplete='off'
+						spellcheck={false}
+						class={`${FIELD} h-8`}
+						onInput={event => setAssignee(event.currentTarget.value)}
+					/>
+				</div>
+				<div class='flex flex-col gap-1.5'>
+					<Show
+						when={dueDate() !== undefined}
+						fallback={
+							<>
+								<span class={LABEL}>{content.dueDate.value}</span>
+								<button
+									type='button'
+									class={`${FIELD} text-muted hover:text-fg h-8 text-left`}
+									onClick={() => setDueDate(localDay(clock.now()))}
+								>
+									{content.addDueDate.value}
+								</button>
+							</>
+						}
+					>
+						<div class='flex items-center justify-between'>
+							<label class={LABEL} for='ticket-due'>
+								{content.dueDate.value}
+							</label>
+							<button type='button' class='text-muted hover:text-fg text-[11px]' onClick={() => setDueDate(undefined)}>
+								{content.clearDate.value}
+							</button>
+						</div>
+						<input
+							ref={element => queueMicrotask(() => element.focus())}
+							id='ticket-due'
+							type='date'
+							value={dueDate()}
+							class={`${FIELD} h-8`}
+							onInput={event => setDueDate(event.currentTarget.value)}
+						/>
+					</Show>
+				</div>
+				<div class='flex flex-col gap-1.5'>
 					<label class={LABEL} for='ticket-tags'>
 						{content.tags.value}
 					</label>
@@ -182,11 +261,7 @@ const NewTicketForm = (props: Omit<NewTicketDialogProps, 'open'>) => {
 			</Show>
 			<div class='flex items-center justify-end gap-2 pt-2'>
 				<span class='text-faint me-auto font-mono text-[11px]'>{content.createHint.value}</span>
-				<button
-					type='button'
-					class='text-muted hover:text-fg h-7.5 px-2 text-[13px]'
-					onClick={() => props.onOpenChange(false)}
-				>
+				<button type='button' class='text-muted hover:text-fg h-7.5 px-2 text-[13px]' onClick={() => props.onCancel()}>
 					{content.draft.cancel.value}
 				</button>
 				<button
@@ -202,60 +277,108 @@ const NewTicketForm = (props: Omit<NewTicketDialogProps, 'open'>) => {
 	)
 }
 
-const NewTicketDialog = (props: NewTicketDialogProps) => {
+const NewTicketPanel = (props: Omit<NewTicketDialogProps, 'open'>) => {
 	const content = useIntlayer('tickets')
+	const [dirty, setDirty] = createSignal(false)
+	const [asking, setAsking] = createSignal(false)
+	let field: EventTarget | undefined
+
+	const requestClose = () => {
+		if (!dirty()) return props.onOpenChange(false)
+		if (asking()) return
+		setAsking(true)
+	}
+	const keepEditing = () => {
+		setAsking(false)
+		if (field instanceof HTMLElement) field.focus()
+	}
 
 	return (
-		<Show when={props.open}>
-			<div class='bg-scrim fixed inset-0 z-40' onClick={() => props.onOpenChange(false)}>
-				<aside
-					role='dialog'
-					aria-modal='true'
-					aria-label={content.newTicketTitle.value}
-					class='border-line bg-canvas ms-auto flex h-full w-136 max-w-full flex-col border-l shadow-2xl'
-					onClick={event => event.stopPropagation()}
+		<Modal
+			label={content.newTicketTitle.value}
+			onClose={requestClose}
+			scrimClass='motion-safe:animate-bloom-solid-reveal'
+			class='motion-safe:animate-folio-panel ms-auto h-full w-136 max-w-full border-l'
+		>
+			<header class='border-line flex h-14 shrink-0 items-center gap-3 border-b pr-3 pl-4'>
+				<div class='flex min-w-0 flex-1 flex-col'>
+					<h2 class='text-fg text-[15px] font-medium'>{content.newTicketTitle.value}</h2>
+					<span class='text-muted text-[11px]'>{content.newTicketIn({ project: props.projectName }).value}</span>
+				</div>
+				<button
+					type='button'
+					aria-label={content.draft.cancel.value}
+					class='text-muted hover:text-fg flex size-6 items-center justify-center'
+					onClick={requestClose}
 				>
-					<header class='border-line flex h-14 shrink-0 items-center gap-3 border-b pr-3 pl-4'>
-						<div class='flex min-w-0 flex-1 flex-col'>
-							<h2 class='text-fg text-[15px] font-medium'>{content.newTicketTitle.value}</h2>
-							<span class='text-muted text-[11px]'>{content.newTicketIn({ project: props.projectName }).value}</span>
-						</div>
+					<Icon svg={X} class='size-3.5' />
+				</button>
+			</header>
+			<Show when={asking()}>
+				<div
+					role='alertdialog'
+					aria-label={content.draft.discardTitle.value}
+					class='border-line bg-dim motion-safe:animate-folio-open flex shrink-0 items-center gap-2 border-b py-2 pr-3 pl-4'
+				>
+					<p class='text-fg min-w-0 flex-1 text-[13px]'>{content.draft.discardTitle.value}</p>
+					<button
+						type='button'
+						class='border-line text-red hover:bg-dim h-7 shrink-0 border px-2 text-[12px]'
+						onClick={() => props.onOpenChange(false)}
+					>
+						{content.draft.discard.value}
+					</button>
+					<button
+						ref={element => queueMicrotask(() => element.focus())}
+						type='button'
+						class='bg-fg text-canvas h-7 shrink-0 px-2 text-[12px] hover:opacity-90'
+						onClick={keepEditing}
+					>
+						{content.draft.keepEditing.value}
+					</button>
+				</div>
+			</Show>
+			<Show when={props.parent}>
+				{parent => (
+					<div class='border-line flex items-center gap-2 border-b px-4 py-2'>
+						<Icon svg={CornerDownRight} class='text-faint size-3.5' />
+						<span class='text-muted text-[11px]'>{content.underParent({ title: parent().title }).value}</span>
 						<button
 							type='button'
-							aria-label={content.draft.cancel.value}
-							class='text-muted hover:text-fg flex size-6 items-center justify-center'
-							onClick={() => props.onOpenChange(false)}
+							aria-label={content.removeParent.value}
+							class='text-faint hover:text-fg'
+							onClick={() => props.onClearParent()}
 						>
-							<Icon svg={X} class='size-3.5' />
+							<Icon svg={X} class='size-3' />
 						</button>
-					</header>
-					<Show when={props.parent}>
-						{parent => (
-							<div class='border-line flex items-center gap-2 border-b px-4 py-2'>
-								<Icon svg={CornerDownRight} class='text-faint size-3.5' />
-								<span class='text-muted text-[11px]'>{content.underParent({ title: parent().title }).value}</span>
-								<button
-									type='button'
-									aria-label={content.removeParent.value}
-									class='text-faint hover:text-fg'
-									onClick={() => props.onClearParent()}
-								>
-									<Icon svg={X} class='size-3' />
-								</button>
-							</div>
-						)}
-					</Show>
-					<NewTicketForm
-						projectName={props.projectName}
-						parent={props.parent}
-						onClearParent={props.onClearParent}
-						onOpenChange={props.onOpenChange}
-						onCreate={props.onCreate}
-					/>
-				</aside>
-			</div>
-		</Show>
+					</div>
+				)}
+			</Show>
+			<NewTicketForm
+				projectName={props.projectName}
+				parent={props.parent}
+				onClearParent={props.onClearParent}
+				onCancel={requestClose}
+				onDirty={setDirty}
+				onField={target => {
+					field = target
+				}}
+				onCreate={props.onCreate}
+			/>
+		</Modal>
 	)
 }
+
+const NewTicketDialog = (props: NewTicketDialogProps) => (
+	<Show when={props.open}>
+		<NewTicketPanel
+			projectName={props.projectName}
+			parent={props.parent}
+			onOpenChange={props.onOpenChange}
+			onClearParent={props.onClearParent}
+			onCreate={props.onCreate}
+		/>
+	</Show>
+)
 
 export { NewTicketDialog }

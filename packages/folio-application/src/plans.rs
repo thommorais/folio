@@ -1,6 +1,6 @@
-use folio_domain::{DomainResult, Plan, Slug};
+use folio_domain::{DomainResult, Plan, PlanFilter, Slug};
 
-use crate::{Folio, NewPlan};
+use crate::{Folio, NewPlan, PlanUpdate};
 
 impl Folio {
     pub fn create_plan(&self, project_ref: &str, input: NewPlan) -> DomainResult<Plan> {
@@ -31,22 +31,38 @@ impl Folio {
         &self,
         project_ref: &str,
         reference: &str,
-        input: NewPlan,
+        update: PlanUpdate,
     ) -> DomainResult<Plan> {
         let project = self.project(project_ref)?;
         let mut plan = self.plan(&project, reference)?;
         let now = self.clock.now();
-        plan.set_title(input.title, now)?;
-        plan.set_goal(input.goal, now)?;
-        plan.set_tags(input.tags, now)?;
-        plan.set_status(input.status, now);
+        if let Some(title) = update.title {
+            plan.set_title(title, now)?;
+        }
+        if let Some(goal) = update.goal {
+            plan.set_goal(goal, now)?;
+        }
+        if let Some(ticket) = update.ticket {
+            let id = match ticket {
+                Some(reference) => Some(self.ticket(&project, &reference)?.id),
+                None => None,
+            };
+            plan.set_ticket(id, now);
+        }
+        if let Some(tags) = update.tags {
+            plan.set_tags(tags, now)?;
+        }
+        if let Some(status) = update.status {
+            plan.set_status(status, now);
+        }
         self.plans.put(&plan)?;
         Ok(plan)
     }
 
-    pub fn list_plans(&self, project_ref: &str) -> DomainResult<Vec<Plan>> {
+    pub fn list_plans(&self, project_ref: &str, filter: &PlanFilter) -> DomainResult<Vec<Plan>> {
         let project = self.project(project_ref)?;
         let mut plans = self.plans.list(&project.id)?;
+        plans.retain(|plan| filter.matches(plan));
         plans.sort_by(|left, right| {
             left.status
                 .as_str()

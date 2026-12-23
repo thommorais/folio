@@ -50,9 +50,13 @@ const SearchPage = () => {
 
 	return (
 		<div class='flex h-full flex-col'>
-			<PageHeader title={page.title.value} hint={page.hint({ count: String(hits().length) }).value} class='pr-3' />
+			<PageHeader
+				title={page.title.value}
+				hint={hits().length === 1 ? page.oneResult.value : page.hint({ count: String(hits().length) }).value}
+				class='pr-3'
+			/>
 			<PageScroll class='max-w-215 pt-4'>
-				<label class='border-line focus-within:border-fg flex h-10 items-center gap-2 border px-3'>
+				<label class='border-line focus-within:outline-blue flex h-10 items-center gap-2 border px-3 focus-within:outline-2 focus-within:-outline-offset-1'>
 					<Icon svg={Search} class='text-muted size-4' />
 					<input
 						type='search'
@@ -60,7 +64,7 @@ const SearchPage = () => {
 						placeholder={page.placeholder.value}
 						value={query()}
 						autofocus
-						class='text-fg placeholder:text-faint w-full bg-transparent text-[15px] outline-none'
+						class='text-fg placeholder:text-faint focus-bare w-full bg-transparent text-[15px]'
 						onInput={event => setQuery(event.currentTarget.value)}
 					/>
 				</label>

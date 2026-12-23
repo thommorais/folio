@@ -1,3 +1,4 @@
+import { dayOf, formatDay } from '@thom/desktop-core/domain/day'
 import { TICKET_STATUSES, type TicketStatus } from '@thom/desktop-core/domain/ticket'
 import { err, ok, type Safe } from '@thom/safe-return'
 import { createMemo, createSignal, For, Show } from 'solid-js'
@@ -7,11 +8,12 @@ import { useActor } from '_/app/actor/use-actor'
 import { useDataRefresh } from '_/app/refresh'
 import { useContainer } from '_/app/container'
 import { ticketPath } from '_/app/route-paths'
-import { useShell } from '_/components/shell/shell-context'
+import { useUserName } from '_/app/use-user-name'
 import { StatusGlyph } from '_/components/records/status'
 import { TagChip } from '_/components/ui/tag-chip'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
+import { OptionSwitch } from '_/components/ui/option-switch'
 import { PageHeader } from '_/features/project/page-header'
 import { type WorkTicket, workMachine } from './work.machine'
 
@@ -38,9 +40,7 @@ const loadWork = async (container: ReturnType<typeof useContainer>): Promise<Saf
 const MyWorkPage = () => {
 	const content = useIntlayer('my-work')
 	const container = useContainer()
-	const shell = useShell()
-	const account = container.account?.current()
-	const user = createMemo(() => account?.name ?? shell.workspace().user ?? '')
+	const user = useUserName()
 	const [groupBy, setGroupBy] = createSignal<GroupBy>('status')
 	const [snapshot, send] = useActor(
 		workMachine.provide({
@@ -83,20 +83,14 @@ const MyWorkPage = () => {
 				title={content.title.value}
 				hint={content.hint({ name: user() || 'you' }).value}
 				actions={
-					<div class='bg-dim flex h-7 items-center'>
-						<For each={['status', 'project'] as const}>
-							{mode => (
-								<button
-									type='button'
-									aria-pressed={groupBy() === mode ? 'true' : 'false'}
-									class='text-muted aria-pressed:bg-canvas aria-pressed:text-fg h-full px-2 text-[13px]'
-									onClick={() => setGroupBy(mode)}
-								>
-									{mode === 'status' ? content.byStatus.value : content.byProject.value}
-								</button>
-							)}
-						</For>
-					</div>
+					<OptionSwitch
+						options={[
+							{ value: 'status', label: content.byStatus.value },
+							{ value: 'project', label: content.byProject.value },
+						]}
+						value={groupBy()}
+						onChange={setGroupBy}
+					/>
 				}
 			/>
 			<div class='h-full overflow-y-auto'>
@@ -144,8 +138,8 @@ const MyWorkPage = () => {
 														</Show>
 														<Show when={item.ticket.dueDate}>
 															{date => (
-																<time class='text-faint shrink-0 font-mono text-[11px]' datetime={date().toISOString()}>
-																	{new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(date())}
+																<time class='text-faint shrink-0 font-mono text-[11px]' datetime={dayOf(date())}>
+																	{formatDay(date(), { year: false })}
 																</time>
 															)}
 														</Show>

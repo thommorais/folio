@@ -46,6 +46,22 @@ impl PlanStatus {
     }
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct PlanFilter {
+    pub statuses: Vec<PlanStatus>,
+    pub ticket_id: Option<Id>,
+}
+
+impl PlanFilter {
+    pub fn matches(&self, plan: &Plan) -> bool {
+        (self.statuses.is_empty() || self.statuses.contains(&plan.status))
+            && self
+                .ticket_id
+                .as_ref()
+                .is_none_or(|ticket| plan.ticket_id.as_ref() == Some(ticket))
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Plan {
     pub id: Id,

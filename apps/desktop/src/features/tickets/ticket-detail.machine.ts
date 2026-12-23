@@ -40,6 +40,7 @@ type DetailContext = {
 
 type DetailEvent =
 	| { readonly type: 'RETRY' }
+	| { readonly type: 'REFRESH' }
 	| ({ readonly type: 'SELECT' } & DetailInput)
 	| { readonly type: 'CHANGE'; readonly change: TicketChange }
 	| { readonly type: 'REPLACE'; readonly ticket: Ticket }
@@ -57,6 +58,17 @@ const ticketDetailMachine = setup({
 	},
 	actions: {
 		saved: () => {},
+		change: assign({
+			change: ({ context, event }) => (event.type === 'CHANGE' ? event.change : context.change),
+			saveError: undefined,
+		}),
+		replace: assign({
+			data: ({ context, event }) =>
+				event.type === 'REPLACE' && context.data ? { ...context.data, ticket: event.ticket } : context.data,
+		}),
+	},
+	guards: {
+		sameTicket: ({ context, event }) => event.type === 'REPLACE' && context.data?.ticket.id === event.ticket.id,
 	},
 }).createMachine({
 	id: 'ticketDetail',
@@ -69,9 +81,8 @@ const ticketDetailMachine = setup({
 			actions: assign({ project: ({ event }) => event.project, ticket: ({ event }) => event.ticket }),
 		},
 		REPLACE: {
-			actions: assign({
-				data: ({ context, event }) => (context.data ? { ...context.data, ticket: event.ticket } : undefined),
-			}),
+			guard: 'sameTicket',
+			actions: 'replace',
 		},
 	},
 	states: {
@@ -96,14 +107,36 @@ const ticketDetailMachine = setup({
 				onError: { target: 'failed' },
 			},
 		},
-		gone: {},
-		failed: { on: { RETRY: { target: 'loading' } } },
+		refreshing: {
+			on: {
+				CHANGE: { target: 'saving', actions: 'change' },
+				REPLACE: { guard: 'sameTicket', target: 'refreshing', reenter: true, actions: 'replace' },
+			},
+			invoke: {
+				src: 'load',
+				input: ({ context }) => ({ project: context.project ?? '', ticket: context.ticket ?? '' }),
+				onDone: [
+					{
+						guard: ({ event }) => !event.output.success && event.output.error === 'not-found',
+						target: 'gone',
+						actions: assign({ data: undefined }),
+					},
+					{
+						target: 'ready',
+						actions: assign({
+							data: ({ context, event }) => (event.output.success ? event.output.data : context.data),
+						}),
+					},
+				],
+				onError: { target: 'ready' },
+			},
+		},
+		gone: { on: { REFRESH: { target: 'loading' } } },
+		failed: { on: { RETRY: { target: 'loading' }, REFRESH: { target: 'loading' } } },
 		ready: {
 			on: {
-				CHANGE: {
-					target: 'saving',
-					actions: assign({ change: ({ event }) => event.change, saveError: undefined }),
-				},
+				CHANGE: { target: 'saving', actions: 'change' },
+				REFRESH: { target: 'refreshing' },
 			},
 		},
 		saving: {

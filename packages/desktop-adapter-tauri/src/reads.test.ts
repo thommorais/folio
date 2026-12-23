@@ -325,6 +325,15 @@ describe('createTauriFeedback', () => {
 		expect(invoke).toHaveBeenCalledWith('dismiss_feedback', { project: 'folio', feedback: 'fb1' })
 		expect(dismissed.success && dismissed.data.status).toBe('dismissed')
 	})
+
+	it('reopens an item through the reopen_feedback command', async () => {
+		const invoke = fakeInvoke({ reopen_feedback: feedbackDto({ status: 'open' }) })
+
+		const reopened = await createTauriFeedback(invoke).reopen('folio', 'fb1')
+
+		expect(invoke).toHaveBeenCalledWith('reopen_feedback', { project: 'folio', feedback: 'fb1' })
+		expect(reopened.success && reopened.data.status).toBe('open')
+	})
 })
 
 describe('createTauriEvents', () => {
@@ -439,6 +448,7 @@ const interviewDto = (overrides: Partial<InterviewDto> = {}): InterviewDto => ({
 			options: [{ key: 'no', text: 'No' }],
 			recommendation: { option: 'no', why: 'Forty is enough' },
 			status: 'open',
+			durable: false,
 			answer: null,
 			thread: [{ role: 'agent', body: 'Benchmarked', at: '2026-12-02T10:00:00Z' }],
 		},

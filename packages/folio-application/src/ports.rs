@@ -27,6 +27,7 @@ pub trait ProjectStore: Send + Sync {
     fn get(&self, id: &Id) -> DomainResult<Project>;
     fn by_slug(&self, slug: &Slug) -> DomainResult<Option<Project>>;
     fn list(&self) -> DomainResult<Vec<Project>>;
+    fn delete(&self, project: &Project) -> DomainResult<()>;
 }
 
 pub trait ClaimStore: Send + Sync {
@@ -39,6 +40,7 @@ pub trait ClaimStore: Send + Sync {
 pub trait TicketEventStore: Send + Sync {
     fn append(&self, event: &TicketEvent) -> DomainResult<()>;
     fn list(&self, project: &Id, ticket: &Id) -> DomainResult<Vec<TicketEvent>>;
+    fn remove(&self, project: &Id, ticket: &Id) -> DomainResult<()>;
 }
 
 pub trait TicketStore: Send + Sync {
@@ -46,6 +48,7 @@ pub trait TicketStore: Send + Sync {
     fn get(&self, id: &Id) -> DomainResult<Ticket>;
     fn by_slug(&self, project: &Id, slug: &Slug) -> DomainResult<Option<Ticket>>;
     fn list(&self, project: &Id) -> DomainResult<Vec<Ticket>>;
+    fn delete(&self, ticket: &Ticket) -> DomainResult<()>;
 }
 
 pub trait PlanStore: Send + Sync {
@@ -53,6 +56,7 @@ pub trait PlanStore: Send + Sync {
     fn get(&self, id: &Id) -> DomainResult<Plan>;
     fn by_slug(&self, project: &Id, slug: &Slug) -> DomainResult<Option<Plan>>;
     fn list(&self, project: &Id) -> DomainResult<Vec<Plan>>;
+    fn delete(&self, plan: &Plan) -> DomainResult<()>;
 }
 
 pub trait EntryStore: Send + Sync {
@@ -124,6 +128,7 @@ pub trait KnowledgeStore: Send + Sync {
     fn get(&self, id: &Id) -> DomainResult<Knowledge>;
     fn by_slug(&self, slug: &Slug) -> DomainResult<Option<Knowledge>>;
     fn list(&self) -> DomainResult<Vec<Knowledge>>;
+    fn delete(&self, knowledge: &Knowledge) -> DomainResult<()>;
 }
 
 pub trait LockGuard: Send {

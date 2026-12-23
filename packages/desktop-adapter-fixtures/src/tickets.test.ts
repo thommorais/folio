@@ -33,6 +33,22 @@ describe('createFixtureTickets', () => {
 		expect(result.success && [result.data.title, result.data.priority]).toEqual(['Plan the map', 'low'])
 	})
 
+	it('keeps relations and refuses a dependency cycle', async () => {
+		const tickets = createFixtureTickets()
+
+		const linked = await tickets.edit('folio', 'plan-the-graph-view', {
+			dependsOn: ['prototype-the-rail'],
+			relatedTo: ['embed-a-graph-library'],
+		})
+		const cycle = await tickets.edit('folio', 'prototype-the-rail', { dependsOn: ['plan-the-graph-view'] })
+
+		expect(linked.success && [linked.data.dependsOn, linked.data.relatedTo]).toEqual([
+			['prototype-the-rail'],
+			['embed-a-graph-library'],
+		])
+		expect(cycle).toEqual({ success: false, error: TicketsError.Invalid })
+	})
+
 	it('hides an archived ticket from the default list', async () => {
 		const tickets = createFixtureTickets()
 
@@ -84,5 +100,22 @@ describe('createFixtureTickets', () => {
 			success: false,
 			error: TicketsError.Invalid,
 		})
+	})
+
+	it('sets and clears the assignee and the due date', async () => {
+		const tickets = createFixtureTickets()
+		const created = await tickets.create('folio', {
+			title: 'Due soon',
+			body: '',
+			priority: 'low',
+			assignee: 'sam',
+			dueDate: '2026-12-24',
+		})
+		expect(created).toMatchObject({ data: { assignee: 'sam', dueDate: new Date('2026-12-24T00:00:00Z') } })
+
+		const cleared = await tickets.edit('folio', 'due-soon', { assignee: '', dueDate: '' })
+
+		expect(cleared.success && cleared.data.assignee).toBe('')
+		expect(cleared.success && cleared.data.dueDate).toBeUndefined()
 	})
 })

@@ -1,4 +1,5 @@
 import { type Entry, entryHeadline } from '@thom/desktop-core/domain/entry'
+import { excerptOf } from '@thom/desktop-core/domain/excerpt'
 import { useNavigate, useParams } from '@solidjs/router'
 import { GitBranch } from 'lucide-static'
 import { createSignal, For, Show } from 'solid-js'
@@ -23,13 +24,15 @@ const JournalRow = (props: { readonly project: string; readonly entry: Entry }) 
 				href={journalEntryPath(props.project, props.entry.slug ?? props.entry.id)}
 				class='text-fg min-w-0 flex-1 text-[15px] font-medium hover:underline'
 			>
-				{props.entry.title || entryHeadline(props.entry)}
+				{entryHeadline(props.entry)}
 			</a>
 			<time class='text-faint shrink-0 font-mono text-[11px]' datetime={props.entry.createdAt.toISOString()}>
 				{dayOf(props.entry.createdAt)}
 			</time>
 		</div>
-		<p class='text-muted line-clamp-2 pt-1 text-[13px]/5 text-pretty'>{entryHeadline(props.entry)}</p>
+		<Show when={excerptOf(entryHeadline(props.entry), props.entry.body)}>
+			{excerpt => <p class='text-muted line-clamp-2 pt-1 text-[13px]/5 text-pretty'>{excerpt()}</p>}
+		</Show>
 		<div class='text-faint flex flex-wrap items-center gap-2 pt-1.5 font-mono text-[11px]'>
 			<For each={props.entry.tags}>{tag => <span class='border-line border px-1 py-0.5'>{tag}</span>}</For>
 			<Show when={props.entry.branch}>
@@ -151,7 +154,7 @@ const JournalPage = () => {
 							kindLabel={content.kind.value}
 							backHref={journalEntryPath(params.project)}
 							backLabel={content.backToJournal.value}
-							cli={`folio journal get ${entry().slug ?? entry().id} --project ${params.project}`}
+							cli={`folio journal show ${entry().slug ?? entry().id} --project ${params.project}`}
 							onThisPage={content.onThisPage.value}
 							updated={age => content.updated({ age }).value}
 							underTicket={id => content.underTicket({ id }).value}

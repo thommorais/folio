@@ -1,0 +1,1432 @@
+use std::fs;
+use std::io::{self, BufReader, Read, Write};
+use std::net::TcpListener;
+use std::os::unix::net::UnixListener;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::{Arc, Mutex, mpsc};
+use std::thread;
+use std::time::Duration;
+
+use folio_verify::cli::{Env, run};
+use folio_verify::folio::Ran;
+use folio_verify::llm::{
+    Backend, Evidence, Excerpt, ExcerptRequest, JudgeRequest, LlmError, Proposal, ProposeRequest,
+};
+use folio_verify::runner::Cancel;
+use folio_verify::ui::{Browser, CaptureError, CaptureRequest, Page};
+use serde_json::Value;
+use tempfile::TempDir;
+use verify_events::{Decoder, EventType};
+
+#[derive(Default)]
+struct Model {
+    excerpt_err: Option<String>,
+    proposals: Vec<Proposal>,
+    propose_err: Option<String>,
+    judge_err: Option<String>,
+    excerpts: Mutex<usize>,
+    asked: Mutex<Vec<Vec<String>>>,
+    judged: Mutex<Vec<JudgeRequest>>,
+}
+
+struct Shared(Arc<Model>);
+
+impl Backend for Shared {
+    fn excerpt(&self, req: &ExcerptRequest) -> Result<Excerpt, LlmError> {
+        *self.0.excerpts.lock().unwrap() += 1;
+        if let Some(err) = &self.0.excerpt_err {
+            return Err(LlmError::Run(err.clone()));
+        }
+        Ok(Excerpt {
+            summary: format!("The {} check failed.", req.check),
+            lines: vec!["broken".into()],
+        })
+    }
+
+    fn propose(&self, req: &ProposeRequest) -> Result<Vec<Proposal>, LlmError> {
+        self.0.asked.lock().unwrap().push(req.checks.clone());
+        match &self.0.propose_err {
+            Some(err) => Err(LlmError::Run(err.clone())),
+            None => Ok(self.0.proposals.clone()),
+        }
+    }
+
+    fn judge(&self, req: &JudgeRequest) -> Result<String, LlmError> {
+        self.0.judged.lock().unwrap().push(req.clone());
+        match &self.0.judge_err {
+            Some(err) => Err(LlmError::Run(err.clone())),
+            None => Ok("The page shows the change.".into()),
+        }
+    }
+}
+
+#[derive(Clone)]
+struct FakeBrowser(Result<Page, CaptureError>);
+
+impl Browser for FakeBrowser {
+    fn capture(&self, req: &CaptureRequest, _: &Cancel) -> Result<Page, CaptureError> {
+        let page = self.0.clone()?;
+        fs::write(&req.screenshot, "png").map_err(|e| CaptureError::Failed(e.to_string()))?;
+        Ok(page)
+    }
+}
+
+type FolioCalls = Arc<Mutex<Vec<(Vec<String>, String)>>>;
+
+struct Harness {
+    env: Env,
+    _keep: Vec<TempDir>,
+    cache: PathBuf,
+}
+
+fn harness() -> Harness {
+    let cache = tempfile::tempdir().unwrap();
+    let socket = tempfile::tempdir().unwrap();
+    let cache_path = cache.path().to_path_buf();
+    let env = Env {
+        tty: false,
+        inner: false,
+        stdin: Box::new(io::empty()),
+        backend: Box::new(|_: &Path| -> Box<dyn Backend> {
+            Box::new(Shared(Arc::new(Model {
+                excerpt_err: Some("no model in tests".into()),
+                propose_err: Some("no model in tests".into()),
+                judge_err: Some("no model in tests".into()),
+                ..Model::default()
+            })))
+        }),
+        browser: Box::new(|_: &Path| -> Box<dyn Browser> {
+            Box::new(FakeBrowser(Err(CaptureError::Unavailable(
+                "no browser in tests".into(),
+            ))))
+        }),
+        cache_dir: Some(cache_path.clone()),
+        folio: Box::new(|_: &[String], _: &str| -> io::Result<Ran> {
+            panic!("a test reached the real folio CLI")
+        }),
+        socket: Ok(socket.path().join("verify.sock")),
+        plugin_dir: None,
+        settings: None,
+        cancel: Cancel::default(),
+    };
+    Harness {
+        env,
+        _keep: vec![cache, socket],
+        cache: cache_path,
+    }
+}
+
+impl Harness {
+    fn model(&mut self, model: Model) -> Arc<Model> {
+        let model = Arc::new(model);
+        let shared = Arc::clone(&model);
+        self.env.backend =
+            Box::new(move |_: &Path| -> Box<dyn Backend> { Box::new(Shared(Arc::clone(&shared))) });
+        model
+    }
+
+    fn browser(&mut self, result: Result<Page, CaptureError>) {
+        let browser = FakeBrowser(result);
+        self.env.browser =
+            Box::new(move |_: &Path| -> Box<dyn Browser> { Box::new(browser.clone()) });
+    }
+
+    fn folio(&mut self, ran: Ran) -> FolioCalls {
+        let calls = FolioCalls::default();
+        let record = Arc::clone(&calls);
+        self.env.folio = Box::new(move |argv: &[String], stdin: &str| {
+            record
+                .lock()
+                .unwrap()
+                .push((argv.to_vec(), stdin.to_string()));
+            Ok(ran.clone())
+        });
+        calls
+    }
+
+    fn run(&mut self, args: &[&str]) -> (i32, String, String) {
+        let args: Vec<String> = args.iter().map(|arg| arg.to_string()).collect();
+        let mut stdout = Vec::new();
+        let mut stderr = Vec::new();
+        let code = run(&args, &mut self.env, &mut stdout, &mut stderr);
+        (
+            code,
+            String::from_utf8(stdout).unwrap(),
+            String::from_utf8(stderr).unwrap(),
+        )
+    }
+
+    fn full(&mut self, args: &[&str]) -> (i32, Value, String) {
+        let mut args = args.to_vec();
+        args.push("--full");
+        let (code, stdout, stderr) = self.run(&args);
+        let report = if stdout.is_empty() {
+            Value::Null
+        } else {
+            serde_json::from_str(&stdout)
+                .unwrap_or_else(|err| panic!("stdout is not JSON: {err}\n{stdout}\n{stderr}"))
+        };
+        (code, report, stderr)
+    }
+}
+
+fn git(dir: &Path, args: &[&str]) {
+    let out = Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .env("GIT_AUTHOR_NAME", "t")
+        .env("GIT_AUTHOR_EMAIL", "t@t")
+        .env("GIT_COMMITTER_NAME", "t")
+        .env("GIT_COMMITTER_EMAIL", "t@t")
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+fn repo(files: &[(&str, &str)], change: &[&str]) -> TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let write = |name: &str, body: &str| {
+        let path = dir.path().join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, body).unwrap();
+    };
+    for (name, body) in files {
+        write(name, body);
+    }
+    git(dir.path(), &["init", "-q"]);
+    git(dir.path(), &["add", "."]);
+    git(dir.path(), &["commit", "-qm", "init"]);
+    for name in change {
+        write(name, "changed");
+    }
+    dir
+}
+
+fn fixture(makefile: &str) -> TempDir {
+    repo(&[("Makefile", makefile)], &[])
+}
+
+fn path(dir: &TempDir) -> &str {
+    dir.path().to_str().unwrap()
+}
+
+fn strings(value: &Value) -> Vec<String> {
+    value
+        .as_array()
+        .map(|items| {
+            items
+                .iter()
+                .map(|item| item.as_str().unwrap_or_default().to_string())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn has_note(report: &Value, note: &str) -> bool {
+    strings(&report["notes"]).iter().any(|n| n == note)
+}
+
+#[test]
+fn a_passing_repo_exits_zero() {
+    let dir = fixture("test:\n\t@echo ok\n");
+    let mut h = harness();
+
+    let (code, r, _) = h.full(&[
+        "--repo",
+        path(&dir),
+        "--goal",
+        "parse a csv",
+        "--scope",
+        "test,lint",
+    ]);
+
+    assert_eq!(code, 0);
+    assert_eq!(r["goal"], "parse a csv");
+    let checks = r["measured"]["checks"].as_array().unwrap();
+    assert_eq!(checks.len(), 2);
+    assert_eq!(checks[0]["name"], "test");
+    assert_eq!(checks[0]["status"], "pass");
+    assert_eq!(checks[0]["exit_code"], 0);
+    assert_eq!(checks[0]["output"], "ok");
+    assert_eq!(checks[1]["status"], "not_configured");
+    assert!(checks[1]["exit_code"].is_null());
+}
+
+#[test]
+fn a_failing_check_exits_one() {
+    let dir = fixture("test:\n\t@echo broken; exit 3\n");
+    let mut h = harness();
+
+    let (code, r, _) = h.full(&["--repo", path(&dir), "--scope", "test"]);
+
+    assert_eq!(code, 1);
+    assert_eq!(r["measured"]["checks"][0]["status"], "fail");
+    assert_eq!(r["measured"]["checks"][0]["exit_code"], 2);
+}
+
+#[test]
+fn json_is_compact_unless_full() {
+    let dir = fixture("test:\n\t@echo ok\n");
+    let mut h = harness();
+
+    let (code, stdout, stderr) = h.run(&[
+        "--repo",
+        path(&dir),
+        "--scope",
+        "test,lint",
+        "--no-desktop",
+        "--no-model",
+    ]);
+
+    assert_eq!(code, 0, "{stderr}");
+    assert!(
+        stdout.starts_with(r#"{"failed":false,"passed":["test"],"not_configured":["lint"]"#),
+        "{stdout}"
+    );
+    assert!(stdout.ends_with("}\n"));
+}
+
+#[test]
+fn usage_errors_exit_two() {
+    let dir = fixture("test:\n\t@true\n");
+    let missing = dir.path().join("missing");
+    let mut h = harness();
+    for (args, want) in [
+        (
+            vec!["--repo", path(&dir), "--scope", "format"],
+            r#"unknown check "format""#,
+        ),
+        (
+            vec!["--repo", missing.to_str().unwrap()],
+            "no such directory",
+        ),
+        (
+            vec!["--repo", path(&dir), "--format", "yaml"],
+            "--format must be json or text",
+        ),
+        (vec!["--repo", path(&dir), "--timeout", "soon"], "--timeout"),
+        (vec!["--repo", path(&dir), "--bogus"], "--bogus"),
+        (vec!["--repo", path(&dir), "extra"], "extra"),
+    ] {
+        let (code, _, stderr) = h.full(&args);
+        assert_eq!(code, 2, "{args:?}");
+        assert!(stderr.starts_with("folio-verify: "), "{stderr}");
+        assert!(stderr.contains(want), "{args:?}: {stderr}");
+    }
+}
+
+#[test]
+fn help_prints_to_stdout_and_exits_zero() {
+    let mut h = harness();
+
+    let (code, stdout, _) = h.run(&["--help"]);
+
+    assert_eq!(code, 0);
+    assert!(stdout.contains("Exit codes: 0 no check failed"), "{stdout}");
+}
+
+#[test]
+fn changed_only_needs_git() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut h = harness();
+
+    let (code, _, stderr) = h.full(&["--repo", path(&dir), "--changed-only"]);
+
+    assert_eq!(code, 2);
+    assert!(
+        stderr.contains("--changed-only needs a git repository"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn the_text_format() {
+    let dir = fixture("test:\n\t@true\n");
+    let mut h = harness();
+
+    let (code, stdout, _) = h.run(&["--repo", path(&dir), "--scope", "test", "--format", "text"]);
+
+    assert_eq!(code, 0);
+    assert!(
+        stdout.contains("pass  test  make test  (Makefile)"),
+        "{stdout}"
+    );
+}
+
+#[test]
+fn a_terminal_gets_text_by_default() {
+    let dir = fixture("test:\n\t@true\n");
+    let mut h = harness();
+    h.env.tty = true;
+
+    let (_, stdout, _) = h.run(&["--repo", path(&dir), "--scope", "test", "--no-desktop"]);
+
+    assert!(stdout.contains("pass  test"), "{stdout}");
+}
+
+#[test]
+fn the_timeout_flag_reads_go_durations() {
+    let dir = fixture("test:\n\t@sleep 5\n");
+    let mut h = harness();
+
+    let (code, r, _) = h.full(&[
+        "--repo",
+        path(&dir),
+        "--scope",
+        "test",
+        "--no-desktop",
+        "--timeout",
+        "300ms",
+    ]);
+
+    assert_eq!(code, 1);
+    let output = r["measured"]["checks"][0]["output"].as_str().unwrap();
+    assert!(output.ends_with("timed out after 300ms"), "{output}");
+}
+
+#[test]
+fn a_run_streams_to_the_desktop() {
+    let socket_dir = tempfile::Builder::new()
+        .prefix("fv")
+        .tempdir_in("/tmp")
+        .unwrap();
+    let socket = socket_dir.path().join("verify.sock");
+    let listener = UnixListener::bind(&socket).unwrap();
+    let (sender, got) = mpsc::channel();
+    thread::spawn(move || {
+        let Ok((conn, _)) = listener.accept() else {
+            let _ = sender.send(Vec::new());
+            return;
+        };
+        let mut decoder = Decoder::new(BufReader::new(conn));
+        let mut types = Vec::new();
+        while let Ok(Some(event)) = decoder.decode() {
+            types.push(event.event_type);
+        }
+        let _ = sender.send(types);
+    });
+    let dir = fixture("test:\n\t@true\n");
+    let mut h = harness();
+    h.env.socket = Ok(socket);
+
+    let (code, r, _) = h.full(&["--repo", path(&dir), "--scope", "test,lint"]);
+
+    assert_eq!(code, 0);
+    assert_eq!(r["desktop"]["connected"], true);
+    assert_eq!(
+        got.recv_timeout(Duration::from_secs(5)).unwrap(),
+        [
+            EventType::RunStarted,
+            EventType::CheckStarted,
+            EventType::CheckFinished,
+            EventType::RunFinished
+        ]
+    );
+}
+
+#[test]
+fn no_desktop_is_reported_not_failed() {
+    let dir = fixture("test:\n\t@true\n");
+    let mut h = harness();
+
+    let (code, r, _) = h.full(&["--repo", path(&dir), "--scope", "test"]);
+    assert_eq!(code, 0);
+    assert_eq!(r["desktop"]["connected"], false);
+    assert!(
+        r["desktop"]["reason"]
+            .as_str()
+            .unwrap()
+            .starts_with("no desktop listening at "),
+        "{r}"
+    );
+
+    let (code, r, _) = h.full(&["--repo", path(&dir), "--scope", "test", "--no-desktop"]);
+    assert_eq!(code, 0);
+    assert_eq!(r["desktop"]["reason"], "--no-desktop");
+
+    h.env.socket = Err("cannot find the user config directory".into());
+    let (_, r, _) = h.full(&["--repo", path(&dir), "--scope", "test"]);
+    assert_eq!(
+        r["desktop"]["reason"],
+        "cannot find the user config directory"
+    );
+}
+
+#[test]
+fn invalid_overrides_exit_two() {
+    let dir = fixture("test:\n\t@true\n");
+    fs::write(
+        dir.path().join(".verify.yaml"),
+        "checks:\n  format:\n    run: prettier .\n",
+    )
+    .unwrap();
+    let mut h = harness();
+
+    let (code, _, stderr) = h.full(&["--repo", path(&dir), "--no-desktop"]);
+
+    assert_eq!(code, 2);
+    assert!(
+        stderr.contains(r#".verify.yaml: unknown check "format""#),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn overrides_drive_the_run() {
+    let dir = fixture("test:\n\t@exit 1\n");
+    fs::write(
+        dir.path().join(".verify.yaml"),
+        "checks:\n  test:\n    run: echo from-override\n",
+    )
+    .unwrap();
+    let mut h = harness();
+
+    let (code, r, _) = h.full(&["--repo", path(&dir), "--scope", "test", "--no-desktop"]);
+
+    assert_eq!(code, 0);
+    assert_eq!(r["measured"]["checks"][0]["status"], "pass");
+    assert_eq!(r["measured"]["checks"][0]["output"], "from-override");
+}
+
+#[test]
+fn failed_checks_get_an_excerpt_in_judgment() {
+    let dir = fixture("test:\n\t@echo broken; exit 1\nlint:\n\t@true\n");
+    let mut h = harness();
+    let model = h.model(Model::default());
+
+    let (code, r, _) = h.full(&[
+        "--repo",
+        path(&dir),
+        "--scope",
+        "test,lint",
+        "--no-desktop",
+        "--interpret",
+    ]);
+
+    assert_eq!(code, 1);
+    assert_eq!(*model.excerpts.lock().unwrap(), 1);
+    let judgment = r["judgment"].as_array().unwrap();
+    assert_eq!(judgment.len(), 1);
+    assert_eq!(judgment[0]["kind"], "failure");
+    assert_eq!(judgment[0]["check"], "test");
+    assert_eq!(judgment[0]["verdict"], "The test check failed.");
+    assert_eq!(strings(&judgment[0]["lines"]), ["broken"]);
+}
+
+#[test]
+fn passing_runs_and_no_model_skip_the_model() {
+    let mut h = harness();
+    let model = h.model(Model::default());
+    let passing = fixture("test:\n\t@true\n");
+    let failing = fixture("test:\n\t@exit 1\n");
+
+    h.full(&[
+        "--repo",
+        path(&passing),
+        "--scope",
+        "test",
+        "--no-desktop",
+        "--interpret",
+    ]);
+    h.full(&[
+        "--repo",
+        path(&failing),
+        "--scope",
+        "test",
+        "--no-desktop",
+        "--no-model",
+    ]);
+
+    assert_eq!(*model.excerpts.lock().unwrap(), 0);
+}
+
+#[test]
+fn failing_runs_do_not_use_a_model_by_default() {
+    let dir = fixture("test:\n\t@echo broken; exit 1\n");
+    let mut h = harness();
+    let model = h.model(Model::default());
+
+    let (code, r, _) = h.full(&[
+        "--repo",
+        path(&dir),
+        "--scope",
+        "test",
+        "--no-desktop",
+        "--goal",
+        "repair a check",
+    ]);
+
+    assert_eq!(code, 1);
+    assert_eq!(*model.excerpts.lock().unwrap(), 0);
+    assert_eq!(r["judgment"], serde_json::json!([]));
+}
+
+#[test]
+fn a_model_failure_is_a_note_not_a_verdict() {
+    let dir = fixture("test:\n\t@exit 1\n");
+    let mut h = harness();
+    h.model(Model {
+        excerpt_err: Some("not found".into()),
+        ..Model::default()
+    });
+
+    let (code, r, _) = h.full(&[
+        "--repo",
+        path(&dir),
+        "--scope",
+        "test",
+        "--no-desktop",
+        "--interpret",
+    ]);
+
+    assert_eq!(code, 1);
+    assert_eq!(r["judgment"], serde_json::json!([]));
+    assert!(
+        has_note(
+            &r,
+            "The failure excerpt for test is not available: claude: not found"
+        ),
+        "{r}"
+    );
+}
+
+fn lint_from_makefile() -> Proposal {
+    Proposal {
+        check: "lint".into(),
+        run: vec!["make".into(), "test".into()],
+        paths: false,
+        reason: "The Makefile has a test target.".into(),
+        evidence: vec![Evidence {
+            file: "Makefile".into(),
+            line: 1,
+            text: "test:".into(),
+        }],
+    }
+}
+
+#[test]
+fn propose_asks_only_for_unconfigured_checks() {
+    let dir = fixture("test:\n\t@true\n");
+    let mut h = harness();
+    let model = h.model(Model {
+        proposals: vec![lint_from_makefile()],
+        ..Model::default()
+    });
+
+    let (code, r, _) = h.full(&[
+        "--repo",
+        path(&dir),
+        "--scope",
+        "test,lint,ui",
+        "--no-desktop",
+        "--propose",
+    ]);
+
+    assert_eq!(code, 0);
+    assert_eq!(*model.asked.lock().unwrap(), [["lint"]]);
+    let judgment = r["judgment"].as_array().unwrap();
+    assert_eq!(judgment.len(), 1);
+    assert_eq!(judgment[0]["kind"], "proposal");
+    assert_eq!(judgment[0]["check"], "lint");
+    assert_eq!(judgment[0]["evidence"], "Makefile:1");
+    assert!(strings(&judgment[0]["lines"]).contains(&"    run: [make, test]".to_string()));
+}
+
+#[test]
+fn propose_skips_the_model_when_every_check_is_configured() {
+    let dir = fixture("test:\n\t@true\n");
+    let mut h = harness();
+    let model = h.model(Model::default());
+
+    h.full(&[
+        "--repo",
+        path(&dir),
+        "--scope",
+        "test",
+        "--no-desktop",
+        "--propose",
+    ]);
+
+    assert!(model.asked.lock().unwrap().is_empty());
+}
+
+#[test]
+fn without_propose_a_gap_gets_a_note() {
+    let dir = fixture("test:\n\t@true\n");
+    let mut h = harness();
+    let model = h.model(Model::default());
+
+    let (_, r, _) = h.full(&["--repo", path(&dir), "--scope", "test,lint", "--no-desktop"]);
+
+    assert!(model.asked.lock().unwrap().is_empty());
+    assert!(
+        has_note(
+            &r,
+            "1 check is not configured: lint. Run folio-verify with --propose to get proposed commands."
+        ),
+        "{r}"
+    );
+}
+
+#[test]
+fn model_flags_need_the_model() {
+    let dir = fixture("test:\n\t@true\n");
+    let mut h = harness();
+    for flag in [
+        "--propose",
+        "--write-proposals",
+        "--interpret",
+        "--judge-ui",
+    ] {
+        let (code, _, stderr) = h.full(&["--repo", path(&dir), "--no-desktop", "--no-model", flag]);
+        assert_eq!(code, 2, "{flag}");
+        assert!(stderr.contains("--no-model"), "{flag}: {stderr}");
+    }
+}
+
+#[test]
+fn proposals_are_not_written_without_the_flag() {
+    let dir = fixture("test:\n\t@true\n");
+    let mut h = harness();
+    h.model(Model {
+        proposals: vec![lint_from_makefile()],
+        ..Model::default()
+    });
+
+    h.full(&[
+        "--repo",
+        path(&dir),
+        "--scope",
+        "test,lint",
+        "--no-desktop",
+        "--propose",
+    ]);
+
+    assert!(!dir.path().join(".verify.yaml").exists());
+}
+
+#[test]
+fn write_proposals_writes_verify_yaml() {
+    let dir = fixture("test:\n\t@true\n");
+    let mut h = harness();
+    h.model(Model {
+        proposals: vec![lint_from_makefile()],
+        ..Model::default()
+    });
+
+    let (code, r, _) = h.full(&[
+        "--repo",
+        path(&dir),
+        "--scope",
+        "test,lint",
+        "--no-desktop",
+        "--write-proposals",
+    ]);
+
+    assert_eq!(code, 0);
+    let written = fs::read_to_string(dir.path().join(".verify.yaml")).unwrap();
+    assert!(written.contains("run: [make, test]"), "{written}");
+    assert!(
+        has_note(
+            &r,
+            "Wrote the proposal for lint to .verify.yaml. Run folio-verify again to run it."
+        ),
+        "{r}"
+    );
+}
+
+#[test]
+fn ungrounded_proposals_and_model_errors_are_notes() {
+    let dir = fixture("test:\n\t@true\n");
+    let mut h = harness();
+    let mut ungrounded = lint_from_makefile();
+    ungrounded.evidence[0].text = "lint:".into();
+    h.model(Model {
+        proposals: vec![ungrounded],
+        ..Model::default()
+    });
+
+    let (code, r, _) = h.full(&[
+        "--repo",
+        path(&dir),
+        "--scope",
+        "test,lint",
+        "--no-desktop",
+        "--propose",
+    ]);
+    assert_eq!(code, 0);
+    assert_eq!(r["judgment"], serde_json::json!([]));
+    assert!(
+        has_note(
+            &r,
+            "The lint proposal was dropped: no evidence matches a line in the repository."
+        ),
+        "{r}"
+    );
+
+    h.model(Model {
+        propose_err: Some("not found".into()),
+        ..Model::default()
+    });
+    let (code, r, _) = h.full(&[
+        "--repo",
+        path(&dir),
+        "--scope",
+        "test,lint",
+        "--no-desktop",
+        "--propose",
+    ]);
+    assert_eq!(code, 0);
+    assert!(
+        has_note(&r, "Proposals are not available: claude: not found"),
+        "{r}"
+    );
+}
+
+fn serve() -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    thread::spawn(move || {
+        for mut conn in listener.incoming().flatten() {
+            let mut buf = [0u8; 1024];
+            let _ = conn.read(&mut buf);
+            let _ = conn.write_all(b"HTTP/1.0 200 OK\r\nContent-Length: 0\r\n\r\n");
+        }
+    });
+    format!("http://{addr}/")
+}
+
+fn ui_fixture() -> TempDir {
+    let dir = fixture("test:\n\t@true\n");
+    let yaml = format!("ui:\n  dev_server: [\"false\"]\n  url: {}\n", serve());
+    fs::write(dir.path().join(".verify.yaml"), yaml).unwrap();
+    dir
+}
+
+fn page_ok() -> Result<Page, CaptureError> {
+    Ok(Page {
+        status: 200,
+        ..Page::default()
+    })
+}
+
+#[test]
+fn ui_goals_do_not_enable_model_judgment_by_default() {
+    let dir = ui_fixture();
+    let mut h = harness();
+    h.browser(page_ok());
+    let model = h.model(Model::default());
+
+    let (code, r, _) = h.full(&[
+        "--repo",
+        path(&dir),
+        "--scope",
+        "ui",
+        "--no-desktop",
+        "--goal",
+        "add a login form",
+    ]);
+
+    assert_eq!(code, 0);
+    assert!(model.judged.lock().unwrap().is_empty());
+    assert_eq!(r["judgment"], serde_json::json!([]));
+}
+
+#[test]
+fn the_ui_check_runs_and_the_judge_reads_the_screenshot() {
+    let dir = ui_fixture();
+    let mut h = harness();
+    h.browser(page_ok());
+    let model = h.model(Model::default());
+
+    let (code, r, stderr) = h.full(&[
+        "--repo",
+        path(&dir),
+        "--scope",
+        "ui",
+        "--no-desktop",
+        "--judge-ui",
+        "--goal",
+        "add a login form",
+    ]);
+
+    assert_eq!(code, 0, "{stderr}");
+    assert_eq!(r["measured"]["checks"][0]["status"], "pass", "{r}");
+    let judged = model.judged.lock().unwrap();
+    assert_eq!(judged.len(), 1);
+    assert_eq!(judged[0].goal, "add a login form");
+    assert!(
+        judged[0]
+            .screenshot
+            .starts_with(h.cache.join("folio-verify/screenshots"))
+    );
+    let judgment = r["judgment"].as_array().unwrap();
+    assert_eq!(judgment.len(), 1);
+    assert_eq!(judgment[0]["kind"], "ui");
+    assert_eq!(judgment[0]["check"], "ui");
+    assert_eq!(
+        judgment[0]["evidence"],
+        judged[0].screenshot.display().to_string()
+    );
+}
+
+#[test]
+fn the_ui_judge_needs_a_goal_and_the_model() {
+    let dir = ui_fixture();
+    let mut h = harness();
+    h.browser(page_ok());
+    let model = h.model(Model::default());
+
+    h.full(&[
+        "--repo",
+        path(&dir),
+        "--scope",
+        "ui",
+        "--no-desktop",
+        "--judge-ui",
+    ]);
+    h.full(&[
+        "--repo",
+        path(&dir),
+        "--scope",
+        "ui",
+        "--no-desktop",
+        "--goal",
+        "g",
+    ]);
+
+    assert!(model.judged.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_ui_judge_error_is_a_note() {
+    let dir = ui_fixture();
+    let mut h = harness();
+    h.browser(page_ok());
+    h.model(Model {
+        judge_err: Some("not found".into()),
+        ..Model::default()
+    });
+
+    let (code, r, _) = h.full(&[
+        "--repo",
+        path(&dir),
+        "--scope",
+        "ui",
+        "--no-desktop",
+        "--judge-ui",
+        "--goal",
+        "g",
+    ]);
+
+    assert_eq!(code, 0);
+    assert_eq!(r["judgment"], serde_json::json!([]));
+    assert!(
+        has_note(&r, "The UI judgment is not available: claude: not found"),
+        "{r}"
+    );
+}
+
+#[test]
+fn a_skipped_ui_check_gets_no_judgment() {
+    let dir = ui_fixture();
+    let mut h = harness();
+    h.browser(Err(CaptureError::Unavailable(
+        "node is not installed".into(),
+    )));
+    let model = h.model(Model::default());
+
+    let (code, r, _) = h.full(&[
+        "--repo",
+        path(&dir),
+        "--scope",
+        "ui",
+        "--no-desktop",
+        "--judge-ui",
+        "--goal",
+        "g",
+    ]);
+
+    assert_eq!(code, 0);
+    assert_eq!(r["measured"]["checks"][0]["status"], "skipped");
+    assert!(model.judged.lock().unwrap().is_empty());
+}
+
+#[test]
+fn no_cache_folder_skips_the_ui_check() {
+    let dir = ui_fixture();
+    let mut h = harness();
+    h.browser(page_ok());
+    h.env.cache_dir = None;
+
+    let (code, r, _) = h.full(&["--repo", path(&dir), "--scope", "ui", "--no-desktop"]);
+
+    assert_eq!(code, 0);
+    assert_eq!(r["measured"]["checks"][0]["status"], "skipped");
+    assert!(
+        r["measured"]["checks"][0]["reason"]
+            .as_str()
+            .unwrap()
+            .starts_with("no cache folder for screenshots"),
+        "{r}"
+    );
+}
+
+#[test]
+fn a_ticket_gets_the_run_log() {
+    let dir = fixture("test:\n\t@exit 1\n");
+    let mut h = harness();
+    let calls = h.folio(Ran {
+        stdout: "wl1\n".into(),
+        stderr: String::new(),
+        code: 0,
+    });
+
+    let (code, r, _) = h.full(&[
+        "--repo",
+        path(&dir),
+        "--scope",
+        "test",
+        "--no-desktop",
+        "--no-model",
+        "--goal",
+        "g",
+        "--ticket",
+        "abc",
+        "--folio-project",
+        "journ/folio/folio",
+    ]);
+
+    assert_eq!(code, 1);
+    let calls = calls.lock().unwrap();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(
+        calls[0].0,
+        [
+            "folio",
+            "worklog",
+            "write",
+            "-",
+            "--ticket",
+            "abc",
+            "--project",
+            "journ/folio/folio"
+        ]
+    );
+    assert!(calls[0].1.contains("## folio-verify: 1 check failed"));
+    assert!(calls[0].1.contains("- Goal: g"));
+    assert!(
+        has_note(&r, "Wrote the run log to ticket abc as work log wl1."),
+        "{r}"
+    );
+}
+
+#[test]
+fn no_target_means_no_run_log() {
+    let dir = fixture("test:\n\t@true\n");
+    let mut h = harness();
+    let calls = h.folio(Ran::default());
+
+    h.full(&["--repo", path(&dir), "--scope", "test", "--no-desktop"]);
+
+    assert!(calls.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_folio_failure_is_a_note_not_a_verdict() {
+    let dir = fixture("test:\n\t@true\n");
+    let mut h = harness();
+    h.folio(Ran {
+        stdout: String::new(),
+        stderr: "folio: dial tcp: connection refused".into(),
+        code: 1,
+    });
+
+    let (code, r, _) = h.full(&[
+        "--repo",
+        path(&dir),
+        "--scope",
+        "test",
+        "--no-desktop",
+        "--plan",
+        "p1",
+    ]);
+
+    assert_eq!(code, 0);
+    assert!(
+        has_note(
+            &r,
+            "folio is not available, so the run log was not written: folio: dial tcp: connection refused"
+        ),
+        "{r}"
+    );
+}
+
+#[test]
+fn run_log_flags_are_checked() {
+    let dir = fixture("test:\n\t@true\n");
+    let mut h = harness();
+    h.folio(Ran::default());
+    for args in [
+        vec!["--ticket", "a", "--plan", "b"],
+        vec!["--folio-project", "journ/folio/folio"],
+    ] {
+        let mut all = vec!["--repo", path(&dir), "--no-desktop"];
+        all.extend(&args);
+        let (code, _, stderr) = h.full(&all);
+        assert_eq!(code, 2, "{args:?}");
+        assert!(!stderr.is_empty());
+    }
+}
+
+fn workspace_repo(b_test: &str, change: &[&str]) -> TempDir {
+    let b_makefile = format!("test:\n\t{b_test}\n");
+    repo(
+        &[
+            ("package.json", r#"{"name":"root","workspaces":["pkgs/*"]}"#),
+            ("Makefile", "lint:\n\t@true\n"),
+            ("pkgs/a/package.json", r#"{"name":"a"}"#),
+            ("pkgs/a/Makefile", "test:\n\t@true\n"),
+            ("pkgs/a/src.txt", "a"),
+            (
+                "pkgs/b/package.json",
+                r#"{"name":"b","dependencies":{"a":"workspace:*"}}"#,
+            ),
+            ("pkgs/b/Makefile", &b_makefile),
+            ("pkgs/c/package.json", r#"{"name":"c"}"#),
+            ("pkgs/c/Makefile", "test:\n\t@true\n"),
+        ],
+        change,
+    )
+}
+
+fn ran(r: &Value) -> Vec<String> {
+    r["measured"]["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| c["status"] == "pass" || c["status"] == "fail")
+        .map(|c| {
+            format!(
+                "{}:{}",
+                c["package"].as_str().unwrap_or_default(),
+                c["name"].as_str().unwrap()
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_workspace_root_checks_touched_packages_and_their_dependents() {
+    let dir = workspace_repo("@true", &["pkgs/a/src.txt"]);
+    let mut h = harness();
+
+    let (code, r, _) = h.full(&[
+        "--repo",
+        path(&dir),
+        "--scope",
+        "lint,test",
+        "--no-desktop",
+        "--no-model",
+    ]);
+
+    assert_eq!(code, 0);
+    assert_eq!(ran(&r), [":lint", "pkgs/a:test", "pkgs/b:test"]);
+}
+
+#[test]
+fn a_failing_dependent_fails_the_run_and_its_excerpt_names_the_package() {
+    let dir = workspace_repo("@exit 1", &["pkgs/a/src.txt"]);
+    let mut h = harness();
+    h.model(Model::default());
+
+    let (code, r, _) = h.full(&[
+        "--repo",
+        path(&dir),
+        "--scope",
+        "test",
+        "--no-desktop",
+        "--interpret",
+    ]);
+
+    assert_eq!(code, 1);
+    let judgment = r["judgment"].as_array().unwrap();
+    assert_eq!(judgment.len(), 1);
+    assert_eq!(judgment[0]["package"], "pkgs/b");
+}
+
+#[test]
+fn a_workspace_root_with_no_package_changes_checks_only_the_root() {
+    let dir = workspace_repo("@true", &["README.md"]);
+    let mut h = harness();
+
+    let (_, r, _) = h.full(&[
+        "--repo",
+        path(&dir),
+        "--scope",
+        "lint,test",
+        "--no-desktop",
+        "--no-model",
+    ]);
+
+    for c in r["measured"]["checks"].as_array().unwrap() {
+        assert!(c.get("package").is_none(), "{c}");
+    }
+}
+
+fn test_file_repo() -> TempDir {
+    repo(
+        &[
+            ("package.json", r#"{"name":"root","workspaces":["pkgs/*"]}"#),
+            ("Makefile", "lint:\n\t@true\ntest:\n\t@true\n"),
+            ("pkgs/a/package.json", r#"{"name":"a"}"#),
+            (
+                "pkgs/a/.verify.yaml",
+                "checks:\n  test:\n    run: [echo]\n    paths: true\n",
+            ),
+            ("pkgs/a/src/x.test.ts", ""),
+            (
+                "pkgs/b/package.json",
+                r#"{"name":"b","dependencies":{"a":"workspace:*"}}"#,
+            ),
+            ("pkgs/b/Makefile", "test:\n\t@true\n"),
+            ("pkgs/b/y.test.ts", ""),
+        ],
+        &["pkgs/a/src/x.test.ts"],
+    )
+}
+
+#[test]
+fn one_test_file_runs_only_that_file_in_its_package() {
+    let dir = test_file_repo();
+    let file = dir.path().join("pkgs/a/src/x.test.ts");
+    let mut h = harness();
+
+    let (code, r, stderr) = h.full(&[
+        "--repo",
+        path(&dir),
+        "--test",
+        file.to_str().unwrap(),
+        "--no-desktop",
+        "--no-model",
+    ]);
+
+    assert_eq!(code, 0, "{stderr}");
+    let checks = r["measured"]["checks"].as_array().unwrap();
+    assert_eq!(checks.len(), 1);
+    assert_eq!(checks[0]["name"], "test");
+    assert_eq!(checks[0]["package"], "pkgs/a");
+    assert_eq!(checks[0]["status"], "pass");
+    assert_eq!(checks[0]["output"], "src/x.test.ts");
+    assert_eq!(checks[0]["scope"], "file");
+}
+
+#[test]
+fn test_flag_errors_exit_two() {
+    let dir = test_file_repo();
+    let file = dir.path().join("pkgs/a/src/x.test.ts");
+    let file = file.to_str().unwrap();
+    let missing = dir.path().join("missing.test.ts");
+    let folder = dir.path().join("pkgs/a/src");
+    let outside = tempfile::tempdir().unwrap();
+    let b = dir.path().join("pkgs/b/y.test.ts");
+    let mut h = harness();
+    for (args, want) in [
+        (
+            vec!["--test", file, "--scope", "lint"],
+            "--test runs only the test check",
+        ),
+        (vec!["--test", file, "--skip", "lint"], "--test and --skip"),
+        (
+            vec!["--test", file, "--changed-only"],
+            "--test and --changed-only",
+        ),
+        (vec!["--test", missing.to_str().unwrap()], "no such file"),
+        (vec!["--test", folder.to_str().unwrap()], "is a directory"),
+        (vec!["--test", path(&outside)], "outside the repo"),
+        (
+            vec!["--test", b.to_str().unwrap()],
+            "pkgs/b: the test command",
+        ),
+    ] {
+        let mut all = vec!["--repo", path(&dir), "--no-desktop", "--no-model"];
+        all.extend(&args);
+        let (code, _, stderr) = h.full(&all);
+        assert_eq!(code, 2, "{args:?}: {stderr}");
+        assert!(stderr.contains(want), "{args:?}: {stderr:?}, want {want:?}");
+    }
+}
+
+#[test]
+fn gaps_are_grouped_by_check() {
+    let dir = workspace_repo("@true", &["pkgs/a/src.txt"]);
+    let mut h = harness();
+
+    let (_, r, _) = h.full(&[
+        "--repo",
+        path(&dir),
+        "--scope",
+        "lint,test,security",
+        "--no-desktop",
+        "--no-model",
+    ]);
+
+    assert!(
+        has_note(
+            &r,
+            "6 checks are not configured: lint (pkgs/a, pkgs/b), security (., pkgs/a, pkgs/b), test (.). Run folio-verify with --propose to get proposed commands."
+        ),
+        "{r}"
+    );
+}
+
+#[test]
+fn text_groups_checks_by_package() {
+    let dir = workspace_repo("@true", &["pkgs/a/src.txt"]);
+    let mut h = harness();
+
+    let (_, stdout, _) = h.run(&[
+        "--repo",
+        path(&dir),
+        "--scope",
+        "test",
+        "--no-desktop",
+        "--no-model",
+        "--format",
+        "text",
+    ]);
+
+    for want in ["\npkgs/a\n", "\npkgs/b\n"] {
+        assert!(stdout.contains(want), "missing {want:?}:\n{stdout}");
+    }
+}
+
+#[test]
+fn plugin_install_writes_the_plugin_and_registers_it() {
+    let config = tempfile::tempdir().unwrap();
+    let dest = config.path().join("folio-verify/plugin");
+    let settings = config.path().join("claude/settings.json");
+    let mut h = harness();
+    h.env.plugin_dir = Some(dest.clone());
+    h.env.settings = Some(settings.clone());
+
+    let (code, first, stderr) = h.run(&["plugin", "install"]);
+    assert_eq!(code, 0, "{stderr}");
+    let (code, second, _) = h.run(&["plugin", "install"]);
+    assert_eq!(code, 0);
+
+    assert!(first.contains(&format!(
+        "Added it to CLAUDE_CODE_PLUGIN_DIRS in {}",
+        settings.display()
+    )));
+    assert!(second.contains("already names it"));
+    for name in [
+        ".claude-plugin/plugin.json",
+        "hooks/hooks.json",
+        "hooks/reminder.sh",
+        "skills/folio-verify/SKILL.md",
+    ] {
+        assert!(dest.join(name).exists(), "{name}");
+    }
+    let saved: Value = serde_json::from_str(&fs::read_to_string(settings).unwrap()).unwrap();
+    assert_eq!(
+        saved["env"]["CLAUDE_CODE_PLUGIN_DIRS"],
+        dest.display().to_string()
+    );
+}
+
+fn hook(h: &mut Harness, input: &str) -> (i32, String) {
+    h.env.stdin = Box::new(io::Cursor::new(input.to_string().into_bytes()));
+    let (code, stdout, _) = h.run(&["hook", "pre-tool-use"]);
+    (code, stdout)
+}
+
+#[test]
+fn the_hook_denies_a_check_command() {
+    let mut h = harness();
+
+    let (code, out) = hook(
+        &mut h,
+        r#"{"tool_name":"Bash","tool_input":{"command":"pnpm test"}}"#,
+    );
+
+    assert_eq!(code, 0);
+    let decision: Value = serde_json::from_str(&out).unwrap();
+    let output = &decision["hookSpecificOutput"];
+    assert_eq!(output["hookEventName"], "PreToolUse");
+    assert_eq!(output["permissionDecision"], "deny");
+    assert!(
+        output["permissionDecisionReason"]
+            .as_str()
+            .unwrap()
+            .contains("folio-verify")
+    );
+    assert!(out.contains("<what you changed>"), "{out}");
+    assert!(out.ends_with("}\n"));
+}
+
+#[test]
+fn the_hook_stays_quiet() {
+    let mut h = harness();
+    for input in [
+        r#"{"tool_name":"Bash","tool_input":{"command":"pnpm install"}}"#,
+        r#"{"tool_name":"Read","tool_input":{"file_path":"go test"}}"#,
+        "not json",
+    ] {
+        assert_eq!(hook(&mut h, input), (0, String::new()), "{input}");
+    }
+}
+
+#[test]
+fn the_hook_allows_everything_inside_a_verify_run() {
+    let mut h = harness();
+    h.env.inner = true;
+
+    let out = hook(
+        &mut h,
+        r#"{"tool_name":"Bash","tool_input":{"command":"go test ./..."}}"#,
+    );
+
+    assert_eq!(out, (0, String::new()));
+}
+
+#[test]
+fn the_hook_recognizes_nx_and_node_from_either_agent() {
+    let mut h = harness();
+    for input in [
+        r#"{"tool_name":"Bash","tool_input":{"command":"pnpm nx run-many -t build test:run -p web"}}"#,
+        r#"{"hook_event_name":"PreToolUse","session_id":"codex","tool_name":"Bash","tool_input":{"command":"node --test"}}"#,
+    ] {
+        let (code, out) = hook(&mut h, input);
+        assert_eq!(code, 0);
+        let decision: Value = serde_json::from_str(&out).unwrap_or_default();
+        assert_eq!(
+            decision["hookSpecificOutput"]["permissionDecision"], "deny",
+            "{input}"
+        );
+    }
+}
+
+#[test]
+fn a_cancelled_run_stops_its_checks() {
+    let dir = fixture("test:\n\t@sleep 30\n");
+    let mut h = harness();
+    let cancel = h.env.cancel.clone();
+    thread::spawn(move || {
+        thread::sleep(Duration::from_millis(300));
+        cancel.cancel();
+    });
+    let start = std::time::Instant::now();
+
+    let (code, r, _) = h.full(&["--repo", path(&dir), "--scope", "test", "--no-desktop"]);
+
+    assert!(start.elapsed() < Duration::from_secs(10));
+    assert_eq!(code, 1);
+    assert_eq!(r["measured"]["checks"][0]["status"], "fail");
+}

@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
 
-use crate::project::{normalize_optional, normalize_tags, normalize_text};
+use crate::project::{has_tags, normalize_optional, normalize_tags, normalize_text};
 use crate::{DomainError, DomainResult, Id, Slug};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -237,6 +237,45 @@ impl Entry {
         Ok(())
     }
 
+    pub fn set_tags(&mut self, tags: Vec<String>, now: DateTime<Utc>) -> DomainResult<()> {
+        self.tags = normalize_tags(tags)?;
+        self.updated_at = now;
+        Ok(())
+    }
+
+    pub fn set_ticket(&mut self, ticket_id: Option<Id>, now: DateTime<Utc>) {
+        self.ticket_id = ticket_id;
+        self.updated_at = now;
+    }
+
+    pub fn set_plan(&mut self, plan_id: Option<Id>, now: DateTime<Utc>) {
+        self.plan_id = plan_id;
+        self.updated_at = now;
+    }
+
+    pub fn set_slug(&mut self, slug: Slug, now: DateTime<Utc>) {
+        self.slug = Some(slug);
+        self.updated_at = now;
+    }
+
+    pub fn set_branch(&mut self, branch: String, now: DateTime<Utc>) -> DomainResult<()> {
+        self.branch = normalize_optional(branch, "branch", 200)?;
+        self.updated_at = now;
+        Ok(())
+    }
+
+    pub fn set_pr(&mut self, pr: String, now: DateTime<Utc>) -> DomainResult<()> {
+        self.pr = normalize_optional(pr, "pr", 200)?;
+        self.updated_at = now;
+        Ok(())
+    }
+
+    pub fn set_external_ref(&mut self, value: String, now: DateTime<Utc>) -> DomainResult<()> {
+        self.external_ref = normalize_optional(value, "external_ref", 200)?;
+        self.updated_at = now;
+        Ok(())
+    }
+
     pub fn outcome(&self) -> Option<HandoffOutcome> {
         self.meta
             .get("outcome")
@@ -251,6 +290,10 @@ pub struct EntryFilter {
     pub plan_id: Option<Id>,
     pub tags: Vec<String>,
     pub query: Option<String>,
+    pub branch: Option<String>,
+    pub external_ref: Option<String>,
+    pub since: Option<DateTime<Utc>>,
+    pub until: Option<DateTime<Utc>>,
 }
 
 impl EntryFilter {
@@ -270,7 +313,7 @@ impl EntryFilter {
         {
             return false;
         }
-        if !self.tags.is_empty() && !self.tags.iter().all(|tag| entry.tags.contains(tag)) {
+        if !has_tags(&entry.tags, &self.tags) {
             return false;
         }
         if let Some(query) = &self.query {
@@ -279,6 +322,22 @@ impl EntryFilter {
             if !haystack.contains(&needle) {
                 return false;
             }
+        }
+        if self
+            .branch
+            .as_ref()
+            .is_some_and(|branch| &entry.branch != branch)
+            || self
+                .external_ref
+                .as_ref()
+                .is_some_and(|reference| &entry.external_ref != reference)
+        {
+            return false;
+        }
+        if self.since.is_some_and(|since| entry.created_at < since)
+            || self.until.is_some_and(|until| entry.created_at > until)
+        {
+            return false;
         }
         true
     }

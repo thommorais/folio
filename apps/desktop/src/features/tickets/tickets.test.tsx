@@ -424,7 +424,7 @@ describe('context rail', () => {
 
 		expect(relation('Depends on')).toEqual(['Rank the graph by longest path'])
 		expect(relation('Blocks')).toEqual(['Ship the wayfinder view'])
-		expect(relation('Related to')).toBeUndefined()
+		expect(relation('Related to')).toEqual(['Prototype the rail'])
 		expect(text(rail())).not.toContain('No blockers, blocks nothing')
 	})
 
@@ -497,7 +497,7 @@ describe('context rail', () => {
 		expect(writeText).toHaveBeenLastCalledWith('how-dense-does-the-graph-get')
 
 		await click(named('Resume command'))
-		expect(writeText).toHaveBeenLastCalledWith('folio resume folio how-dense-does-the-graph-get')
+		expect(writeText).toHaveBeenLastCalledWith('folio resume how-dense-does-the-graph-get --project folio')
 		expect(text(rail()?.querySelector('[role="status"]'))).toBe('Copied')
 	})
 })
@@ -512,9 +512,9 @@ describe('board view', () => {
 		for (const status of ['Open', 'In progress', 'Blocked', 'Pending', 'Done']) {
 			expect([...document.querySelectorAll('section h2')].map(element => text(element))).toContain(status)
 		}
-		await click(linkTo('/projects/folio/tickets/make-the-work-legible'))
+		await click(linkTo('/projects/folio/tickets/make-the-work-legible?view=board'))
 
-		expect(history.get()).toBe('/projects/folio/tickets/make-the-work-legible')
+		expect(history.get()).toBe('/projects/folio/tickets/make-the-work-legible?view=board')
 	})
 
 	it('moves a card to another column with its status control', async () => {
@@ -703,6 +703,107 @@ describe('composer sheet', () => {
 		await settle()
 
 		expect(history.get()).toBe(tickets('filed-from-the-keyboard'))
+	})
+})
+
+describe('assignee and due date', () => {
+	const trigger = (label: string) => document.querySelector<HTMLButtonElement>(`button[aria-label^="${label}:"]`)
+	const field = (label: string) => document.querySelector<HTMLInputElement>(`main input[aria-label="${label}"]`)
+	const enter = async (label: string, value: string, key = 'Enter') => {
+		await click(trigger(label))
+		await type(field(label), value)
+		await press(key, field(label)!)
+	}
+
+	it('assigns the ticket to the current user and lists it in My work', async () => {
+		const { history } = await mountApp(tickets('plan-the-graph-view'))
+
+		await click(trigger('Assignee'))
+		await click(named('Assign to me'))
+
+		expect(text(trigger('Assignee'))).toBe('Demo User')
+		history.set({ value: '/my-work' })
+		await settle()
+		expect(text(document.querySelector('main'))).toContain('Plan the graph view')
+	})
+
+	it('saves and clears the due date', async () => {
+		await mountApp(tickets('plan-the-graph-view'))
+
+		await enter('Due date', '2026-12-24')
+		expect(text(trigger('Due date'))).toBe('due 24 Dec 2026')
+
+		await enter('Due date', '')
+		expect(text(trigger('Due date'))).toBe('no due date')
+	})
+
+	it('saves today when the date it shows is confirmed', async () => {
+		await mountApp(tickets('plan-the-graph-view'))
+
+		await click(trigger('Due date'))
+		const shown = field('Due date')!.value
+		await press('Enter', field('Due date')!)
+
+		expect(shown).toBe('2026-12-05')
+		expect(text(trigger('Due date'))).toBe('due 5 Dec 2026')
+	})
+
+	it('sets no due date when the field closes without a change', async () => {
+		await mountApp(tickets('plan-the-graph-view'))
+
+		await click(trigger('Due date'))
+		field('Due date')?.blur()
+		await settle()
+
+		expect(text(trigger('Due date'))).toBe('no due date')
+	})
+
+	it('clears the due date with one button', async () => {
+		await mountApp(tickets('plan-the-graph-view'))
+		await enter('Due date', '2026-12-24')
+
+		await click(trigger('Due date'))
+		await click(named('Clear date'))
+
+		expect(text(trigger('Due date'))).toBe('no due date')
+	})
+
+	it('saves the assignee when the field loses focus', async () => {
+		await mountApp(tickets('plan-the-graph-view'))
+
+		await click(trigger('Assignee'))
+		await type(field('Assignee'), ' sam ')
+		field('Assignee')?.blur()
+		await settle()
+
+		expect(text(trigger('Assignee'))).toBe('sam')
+	})
+
+	it('keeps the assignee on Escape', async () => {
+		const port = createFixtureTickets()
+		const edit = vi.fn<TicketsPort['edit']>(port.edit)
+		await mountApp(tickets('plan-the-graph-view'), { tickets: { ...port, edit } })
+
+		await enter('Assignee', 'nobody', 'Escape')
+
+		expect(text(trigger('Assignee'))).toBe('unassigned')
+		expect(edit).not.toHaveBeenCalled()
+	})
+
+	it('creates a ticket with an assignee and a due date', async () => {
+		await mountApp(tickets())
+
+		await click(named('New'))
+		await type(document.querySelector<HTMLInputElement>('#ticket-title'), 'Write the release notes')
+		await click(named('Assign to me'))
+		expect(document.querySelector('input#ticket-due')).toBeNull()
+		await click(named('Add due date'))
+		expect(document.querySelector<HTMLInputElement>('#ticket-due')?.value).toBe('2026-12-05')
+		await type(document.querySelector<HTMLInputElement>('#ticket-due'), '2026-12-24')
+		await click(named('Create ticket'))
+
+		expect(text(trigger('Assignee'))).toBe('Demo User')
+		expect(text(trigger('Due date'))).toBe('due 24 Dec 2026')
 	})
 })
 

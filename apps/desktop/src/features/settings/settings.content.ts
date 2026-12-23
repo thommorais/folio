@@ -24,6 +24,7 @@ const settingsContent = {
 		ahead: t({ en: insert('{{count}} ahead') }),
 		behind: t({ en: insert('{{count}} behind') }),
 		noUpstream: t({ en: 'no upstream' }),
+		oneConflict: t({ en: '1 conflict' }),
 		conflicts: t({ en: insert('{{count}} conflicts') }),
 		initialize: t({ en: 'Initialize repository' }),
 		pull: t({ en: 'Pull' }),

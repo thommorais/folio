@@ -16,7 +16,7 @@ const FilterChip = (props: FilterChipProps) => (
 			type='button'
 			aria-label={props.removeLabel}
 			title={props.removeLabel}
-			class='text-muted hover:text-fg -mr-0.5 inline-flex'
+			class='text-muted hover:text-fg relative -mr-0.5 inline-flex before:absolute before:-inset-1.5'
 			onClick={() => props.onRemove()}
 		>
 			<Icon svg={X} class='size-3' />

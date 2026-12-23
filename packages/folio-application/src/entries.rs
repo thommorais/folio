@@ -1,6 +1,6 @@
-use folio_domain::{DomainResult, Entry, EntryFilter, EntryKind, Slug};
+use folio_domain::{DomainError, DomainResult, Entry, EntryFilter, EntryKind, Slug, Status};
 
-use crate::{Folio, NewEntry};
+use crate::{EntryUpdate, Folio, NewEntry};
 
 impl Folio {
     pub fn write_entry(&self, input: NewEntry) -> DomainResult<Entry> {
@@ -19,7 +19,7 @@ impl Folio {
                 None => {
                     let title = input.title.as_deref().unwrap_or_default();
                     if title.trim().is_empty() {
-                        return Err(folio_domain::DomainError::Required { field: "title" });
+                        return Err(DomainError::Required { field: "title" });
                     }
                     Slug::from_title(title)?
                 }
@@ -33,7 +33,7 @@ impl Folio {
             meta.insert("outcome".to_string(), outcome.as_str().to_string());
         }
         let now = self.clock.now();
-        let entry = Entry::create(
+        let mut entry = Entry::create(
             self.ids.next(),
             project.id,
             ticket_id,
@@ -46,6 +46,9 @@ impl Folio {
             meta,
             now,
         )?;
+        entry.set_branch(input.origin.branch, now)?;
+        entry.set_pr(input.origin.pr, now)?;
+        entry.set_external_ref(input.origin.external_ref, now)?;
         self.entries.put(&entry)?;
         Ok(entry)
     }
@@ -67,14 +70,81 @@ impl Folio {
         self.entry_by_ref(&project, reference)
     }
 
+    pub fn get_entry_of_kind(
+        &self,
+        project_ref: &str,
+        kind: EntryKind,
+        reference: &str,
+    ) -> DomainResult<Entry> {
+        let project = self.project(project_ref)?;
+        self.entry_of_kind(&project, kind, reference)
+    }
+
+    pub fn update_entry(
+        &self,
+        project_ref: &str,
+        kind: EntryKind,
+        reference: &str,
+        update: EntryUpdate,
+    ) -> DomainResult<Entry> {
+        let project = self.project(project_ref)?;
+        let mut entry = self.entry_of_kind(&project, kind, reference)?;
+        let before = entry.clone();
+        let now = self.clock.now();
+        if let Some(slug) = update.slug {
+            let slug = Slug::parse(&slug)?;
+            if let Some(other) = self.entries.by_slug(&project.id, kind, &slug)?
+                && other.id != entry.id
+            {
+                return Err(DomainError::Conflict(format!(
+                    "{} {slug} exists",
+                    kind.as_str()
+                )));
+            }
+            entry.set_slug(slug, now);
+        }
+        if let Some(title) = update.title {
+            entry.set_title(title, now)?;
+        }
+        if let Some(body) = update.body {
+            entry.set_body(body, now)?;
+        }
+        if let Some(ticket) = update.ticket {
+            let id = match ticket {
+                Some(reference) => Some(self.ticket(&project, &reference)?.id),
+                None => None,
+            };
+            entry.set_ticket(id, now);
+        }
+        if let Some(tags) = update.tags {
+            entry.set_tags(tags, now)?;
+        }
+        if let Some(branch) = update.branch {
+            entry.set_branch(branch, now)?;
+        }
+        if let Some(pr) = update.pr {
+            entry.set_pr(pr, now)?;
+        }
+        if let Some(external_ref) = update.external_ref {
+            entry.set_external_ref(external_ref, now)?;
+        }
+        entry.validate()?;
+        self.entries.put(&entry)?;
+        if entry.slug != before.slug {
+            self.entries.delete(&before)?;
+        }
+        Ok(entry)
+    }
+
     pub fn append_entry(
         &self,
         project_ref: &str,
+        kind: EntryKind,
         reference: &str,
         section: &str,
     ) -> DomainResult<Entry> {
         let project = self.project(project_ref)?;
-        let mut entry = self.entry_by_ref(&project, reference)?;
+        let mut entry = self.entry_of_kind(&project, kind, reference)?;
         entry.append(section, self.clock.now())?;
         self.entries.put(&entry)?;
         Ok(entry)
@@ -96,10 +166,27 @@ impl Folio {
         Ok(entry)
     }
 
-    pub fn delete_entry(&self, project_ref: &str, reference: &str) -> DomainResult<()> {
-        let project = self.project(project_ref)?;
-        let entry = self.entry_by_ref(&project, reference)?;
-        self.entries.delete(&entry)
+    pub fn list_handoffs(
+        &self,
+        project_ref: &str,
+        include_closed: bool,
+    ) -> DomainResult<Vec<Entry>> {
+        let filter = EntryFilter {
+            kind: Some(EntryKind::Handoff),
+            ..EntryFilter::default()
+        };
+        let mut handoffs = self.list_entries(project_ref, &filter)?;
+        if !include_closed {
+            let project = self.project(project_ref)?;
+            let tickets = self.tickets.list(&project.id)?;
+            handoffs.retain(|handoff| {
+                !tickets.iter().any(|ticket| {
+                    handoff.ticket_id.as_ref() == Some(&ticket.id)
+                        && matches!(ticket.status, Status::Done | Status::Cancelled)
+                })
+            });
+        }
+        Ok(handoffs)
     }
 
     pub fn entries_for_ticket(

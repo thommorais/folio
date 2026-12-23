@@ -97,3 +97,19 @@ fn auto_commits_and_pushes_with_upstream() {
     assert_eq!(status.ahead, 0);
     assert_eq!(status.behind, 0);
 }
+
+#[test]
+fn the_user_is_the_git_email_of_the_workspace() {
+    let directory = tempfile::tempdir().unwrap();
+    let git = GitSync::new(directory.path());
+    git.init().unwrap();
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(directory.path())
+        .args(["config", "user.email", "ana@example.com"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+
+    assert_eq!(git.user(), "ana@example.com");
+}

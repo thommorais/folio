@@ -109,7 +109,7 @@ const DocumentEditor = (props: { project: string; entry: Entry; editor: ReturnTy
 							editor = element
 						}}
 						aria-label={content.editorLabel.value}
-						class='border-line text-fg min-h-120 w-full resize-y border bg-transparent p-3 font-mono text-[13px]/6 outline-none select-text'
+						class='border-line text-fg min-h-120 w-full resize-y border bg-transparent p-3 font-mono text-[13px]/6 select-text'
 						value={draft()}
 						onInput={event => {
 							const value = event.currentTarget.value

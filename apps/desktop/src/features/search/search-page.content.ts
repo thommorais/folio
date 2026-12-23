@@ -4,6 +4,7 @@ const searchPageContent = {
 	key: 'search-page',
 	content: {
 		title: t({ en: 'Search' }),
+		oneResult: t({ en: '1 result' }),
 		hint: t({ en: insert('{{count}} results') }),
 		placeholder: t({ en: 'Search the workspace' }),
 		all: t({ en: 'All' }),

@@ -211,6 +211,15 @@ describe('createFixtureFeedback actions', () => {
 		const dismissed = await feedback.dismiss('folio', 'fb-empty')
 		expect(dismissed.success && dismissed.data.status).toBe('dismissed')
 	})
+
+	it('reopens a closed item', async () => {
+		const feedback = createFixtureFeedback()
+
+		const reopened = await feedback.reopen('folio', 'fb-empty')
+
+		expect(reopened.success && reopened.data.status).toBe('open')
+		expect((await feedback.reopen('folio', 'missing')).success).toBe(false)
+	})
 })
 
 describe('createFixtureInterviews', () => {

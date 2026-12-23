@@ -1,5 +1,5 @@
 use folio_application::input::{InterviewFilter, NewAnswer};
-use folio_application::Folio;
+use folio_application::{FinishedInterview, Folio};
 use folio_domain::{DomainResult, Interview, InterviewStatus};
 
 pub fn list_interviews(
@@ -51,12 +51,28 @@ pub fn complete_interview(
     folio.complete_interview(project, interview)
 }
 
+pub fn finish_interview(
+    folio: &Folio,
+    project: &str,
+    interview: &str,
+    answer: &str,
+    doc: &str,
+    created_by: &str,
+) -> DomainResult<FinishedInterview> {
+    folio.finish_interview(project, interview, answer, doc, created_by)
+}
+
 #[cfg(test)]
 mod tests {
-    use folio_application::input::{NewInterview, NewQuestion};
-    use folio_domain::{DomainError, InterviewOption, QuestionStatus};
+    use folio_application::input::{NewInterview, NewQuestion, NewTicket};
+    use folio_domain::{
+        DomainError, InterviewOption, InterviewPatch, QuestionPatch, QuestionStatus,
+    };
 
-    use super::{answer_question, complete_interview, list_interviews, show_interview, skip_question};
+    use super::{
+        answer_question, complete_interview, finish_interview, list_interviews, show_interview,
+        skip_question,
+    };
     use crate::state;
 
     struct Workspace {
@@ -161,5 +177,61 @@ mod tests {
         let completed = complete_interview(&workspace.folio, "acme", "how-dense").unwrap();
         assert_eq!(completed.status, folio_domain::InterviewStatus::Completed);
         assert!(completed.finished_at.is_some());
+    }
+
+    #[test]
+    fn finishes_an_interview_with_its_ticket_and_decisions() {
+        let workspace = workspace();
+        let folio = &workspace.folio;
+        folio
+            .create_ticket(
+                "acme",
+                NewTicket {
+                    title: "Choose storage".to_string(),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        folio
+            .create_interview(
+                "acme",
+                NewInterview {
+                    topic: "Storage".to_string(),
+                    issue: Some("choose-storage".to_string()),
+                    terms: Vec::new(),
+                    created_by: "local".to_string(),
+                },
+            )
+            .unwrap();
+        folio
+            .patch_interview(
+                "acme",
+                "storage",
+                InterviewPatch {
+                    questions: vec![QuestionPatch {
+                        id: "q1".to_string(),
+                        title: Some("Which format?".to_string()),
+                        durable: Some(true),
+                        ..Default::default()
+                    }],
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+
+        let early = finish_interview(folio, "acme", "storage", "Markdown", "# Design", "sam");
+        assert!(matches!(early, Err(DomainError::Conflict(_))));
+
+        answer_question(folio, "acme", "storage", "q1", None, Some("Markdown".to_string())).unwrap();
+        let finished =
+            finish_interview(folio, "acme", "storage", "Markdown", "# Design", "sam").unwrap();
+
+        assert_eq!(finished.interview.status, folio_domain::InterviewStatus::Completed);
+        assert_eq!(finished.ticket.status, folio_domain::Status::Done);
+        assert_eq!(finished.decisions.len(), 1);
+        let dto = crate::dto::FinishedInterviewDto::from(&finished);
+        assert_eq!(dto.ticket, "choose-storage");
+        assert_eq!(dto.decisions, 1);
+        assert!(dto.interview.questions[0].durable);
     }
 }

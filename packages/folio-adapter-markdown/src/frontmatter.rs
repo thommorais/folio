@@ -72,6 +72,8 @@ pub struct Frontmatter {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub questions: Vec<InterviewQuestionFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub handled: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub finished_at: Option<DateTime<Utc>>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub feedback_kind: String,
@@ -287,6 +289,8 @@ pub struct InterviewQuestionFile {
     pub options: Vec<InterviewOptionFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recommendation: Option<InterviewRecommendationFile>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub durable: bool,
     #[serde(default = "open_question")]
     pub status: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -331,6 +335,7 @@ impl Frontmatter {
             version: 0,
             issue: None,
             interview: None,
+            handled: None,
             question: String::new(),
             supersedes: None,
             superseded_by: None,
@@ -628,6 +633,7 @@ impl Frontmatter {
                 .iter()
                 .map(InterviewQuestionFile::from)
                 .collect(),
+            handled: (interview.handled > 0).then_some(interview.handled),
             created_by: interview.created_by.clone(),
             finished_at: interview.finished_at,
             created_at: interview.created_at,
@@ -670,6 +676,7 @@ impl Frontmatter {
         interview.status = status;
         interview.terms = terms;
         interview.questions = questions;
+        interview.handled = self.handled.unwrap_or(0);
         interview.finished_at = self.finished_at;
         interview.updated_at = self.updated_at;
         Ok(interview)
@@ -1189,6 +1196,7 @@ impl From<&InterviewQuestion> for InterviewQuestionFile {
                 .recommendation
                 .as_ref()
                 .map(InterviewRecommendationFile::from),
+            durable: question.durable,
             status: question.status.as_str().to_string(),
             answer: question.answer.as_ref().map(InterviewAnswerFile::from),
             thread: question
@@ -1215,6 +1223,7 @@ fn interview_question_from_file(file: InterviewQuestionFile) -> DomainResult<Int
             option: recommendation.option,
             why: recommendation.why,
         });
+    question.durable = file.durable;
     question.status = QuestionStatus::parse(&file.status)?;
     question.answer = match file.answer {
         Some(answer) => Some(InterviewAnswer {

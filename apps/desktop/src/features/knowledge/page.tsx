@@ -1,5 +1,6 @@
 import { formatAge } from '@thom/desktop-core/domain/age'
-import { hasBugWriteup, type Knowledge, knowledgeExcerpt } from '@thom/desktop-core/domain/knowledge'
+import { excerptOf } from '@thom/desktop-core/domain/excerpt'
+import { hasBugWriteup, type Knowledge } from '@thom/desktop-core/domain/knowledge'
 import { useNavigate, useParams } from '@solidjs/router'
 import { BookOpen, Copy, Plus, Search } from 'lucide-static'
 import { createMemo, createSignal, For, Show } from 'solid-js'
@@ -13,6 +14,7 @@ import { Icon } from '_/components/icon'
 import { Markdown } from '_/components/markdown/markdown'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
+import { SelectHint } from '_/components/states/select-hint'
 import { Gone } from '_/components/states/gone'
 import { knowledgeMachine } from './knowledge.machine'
 
@@ -122,20 +124,20 @@ const KnowledgeDetail = (props: { readonly note: Knowledge; readonly now: Date; 
 						<input
 							aria-label={content.draftTitle.value}
 							value={title()}
-							class='border-line text-fg h-8 border bg-transparent px-2 text-[14px] outline-none'
+							class='border-line text-fg h-8 border bg-transparent px-2 text-[14px]'
 							onInput={event => setTitle(event.currentTarget.value)}
 						/>
 						<textarea
 							aria-label={content.draftBody.value}
 							rows={10}
 							value={body()}
-							class='border-line text-fg w-full resize-y border bg-transparent p-2 font-mono text-xs outline-none'
+							class='border-line text-fg w-full resize-y border bg-transparent p-2 font-mono text-xs'
 							onInput={event => setBody(event.currentTarget.value)}
 						/>
 						<input
 							aria-label={content.tagsLabel.value}
 							value={tags()}
-							class='border-line text-fg h-8 border bg-transparent px-2 font-mono text-xs outline-none'
+							class='border-line text-fg h-8 border bg-transparent px-2 font-mono text-xs'
 							onInput={event => setTags(event.currentTarget.value)}
 						/>
 						<Show when={failed()}>
@@ -247,26 +249,26 @@ const KnowledgePage = () => {
 					</button>
 				</header>
 				<Show when={creating()}>
-					<div class='border-line flex flex-col gap-2 border-b p-3'>
+					<div class='border-line motion-safe:animate-folio-open flex flex-col gap-2 border-b p-3'>
 						<input
 							aria-label={content.draftTitle.value}
 							placeholder={content.draftTitle.value}
 							value={title()}
-							class='border-line text-fg h-7 border bg-transparent px-2 text-[13px] outline-none'
+							class='border-line text-fg h-7 border bg-transparent px-2 text-[13px]'
 							onInput={event => setTitle(event.currentTarget.value)}
 						/>
 						<textarea
 							aria-label={content.draftBody.value}
 							placeholder={content.draftBody.value}
 							value={body()}
-							class='border-line text-fg min-h-20 border bg-transparent p-2 text-[13px] outline-none'
+							class='border-line text-fg min-h-20 border bg-transparent p-2 text-[13px]'
 							onInput={event => setBody(event.currentTarget.value)}
 						/>
 						<input
 							aria-label={content.tagsLabel.value}
 							placeholder={content.tagsLabel.value}
 							value={tags()}
-							class='border-line text-fg h-7 border bg-transparent px-2 font-mono text-[12px] outline-none'
+							class='border-line text-fg h-7 border bg-transparent px-2 font-mono text-[12px]'
 							onInput={event => setTags(event.currentTarget.value)}
 						/>
 						<Show when={createError()}>
@@ -292,13 +294,13 @@ const KnowledgePage = () => {
 					</div>
 				</Show>
 				<div class='border-line flex shrink-0 items-center gap-1.5 border-b px-3 py-2'>
-					<label class='border-line text-muted flex h-7.5 w-full items-center gap-1.5 border px-2'>
+					<label class='border-line text-muted focus-within:outline-blue flex h-7.5 w-full items-center gap-1.5 border px-2 focus-within:outline-2 focus-within:-outline-offset-1'>
 						<Icon svg={Search} class='size-3.5' />
 						<input
 							type='search'
 							aria-label={content.search.value}
 							placeholder={content.search.value}
-							class='text-fg placeholder:text-faint w-full bg-transparent text-[13px] outline-none'
+							class='text-fg placeholder:text-faint focus-bare w-full bg-transparent text-[13px]'
 							onInput={event => setQuery(event.currentTarget.value)}
 						/>
 					</label>
@@ -312,16 +314,20 @@ const KnowledgePage = () => {
 							<For
 								each={filtered()}
 								fallback={
-									<li class='flex flex-col items-center gap-2 px-6 py-10 text-center'>
-										<span class='border-line flex size-8 items-center justify-center border'>
-											<Icon svg={BookOpen} class='text-muted size-4' />
-										</span>
-										<span class='text-fg text-[15px] font-medium'>{content.emptyTitle.value}</span>
-										<p class='text-muted max-w-64 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
-										<code class='bg-dim text-muted mt-1 px-2 py-1 font-mono text-[12px]'>
-											{content.emptyHint.value}
-										</code>
-									</li>
+									notes().length > 0 ? (
+										<li class='text-muted px-3 py-3 text-[13px]'>{content.noMatch.value}</li>
+									) : (
+										<li class='flex flex-col items-center gap-2 px-6 py-10 text-center'>
+											<span class='border-line flex size-8 items-center justify-center border'>
+												<Icon svg={BookOpen} class='text-muted size-4' />
+											</span>
+											<span class='text-fg text-[15px] font-medium'>{content.emptyTitle.value}</span>
+											<p class='text-muted max-w-64 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
+											<code class='bg-dim text-muted mt-1 px-2 py-1 font-mono text-[12px]'>
+												{content.emptyHint.value}
+											</code>
+										</li>
+									)
 								}
 							>
 								{note => (
@@ -333,7 +339,9 @@ const KnowledgePage = () => {
 													{content.updated({ age: formatAge(note.updatedAt, new Date()) }).value}
 												</span>
 											</span>
-											<span class='text-muted line-clamp-2 text-xs text-pretty'>{knowledgeExcerpt(note)}</span>
+											<span class='text-muted line-clamp-2 text-xs text-pretty'>
+												{excerptOf(note.title, note.body)}
+											</span>
 											<Show when={note.tags.length > 0}>
 												<span class='flex gap-1'>
 													<For each={note.tags}>
@@ -357,14 +365,18 @@ const KnowledgePage = () => {
 							<Show
 								when={params.note}
 								fallback={
-									<div class='flex min-w-0 flex-1 flex-col items-center justify-center gap-2 px-8 text-center'>
-										<Icon svg={BookOpen} class='text-muted mb-1 size-5' />
-										<p class='text-fg text-[15px] font-medium'>{content.emptyTitle.value}</p>
-										<p class='text-muted max-w-72 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
-										<code class='bg-dim text-muted mt-1 px-2 py-1 font-mono text-[12px]'>
-											{content.emptyHint.value}
-										</code>
-									</div>
+									notes().length > 0 ? (
+										<SelectHint text={content.selectOne.value} />
+									) : (
+										<div class='flex min-w-0 flex-1 flex-col items-center justify-center gap-2 px-8 text-center'>
+											<Icon svg={BookOpen} class='text-muted mb-1 size-5' />
+											<p class='text-fg text-[15px] font-medium'>{content.emptyTitle.value}</p>
+											<p class='text-muted max-w-72 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
+											<code class='bg-dim text-muted mt-1 px-2 py-1 font-mono text-[12px]'>
+												{content.emptyHint.value}
+											</code>
+										</div>
+									)
 								}
 							>
 								<Gone

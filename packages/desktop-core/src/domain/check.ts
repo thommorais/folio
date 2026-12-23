@@ -26,7 +26,23 @@ type CheckRun = {
 	readonly skipped?: readonly string[]
 }
 
-const failedRuns = (runs: readonly CheckRun[]): number => runs.filter(run => run.status === 'failed').length
+type WaitingReview = {
+	readonly id: string
+	readonly repo: string
+	readonly dir: string
+	readonly goal: string
+	readonly at: Date
+}
+
+const failedRuns = (runs: readonly CheckRun[]): number => {
+	const newest = new Map<string, CheckRun>()
+	for (const run of runs) {
+		if (run.status !== 'failed' && run.status !== 'passed') continue
+		const known = newest.get(run.repo)
+		if (known === undefined || known.startedAt < run.startedAt) newest.set(run.repo, run)
+	}
+	return [...newest.values()].filter(run => run.status === 'failed').length
+}
 
 export { CHECK_RESULT_STATUSES, CHECK_RUN_STATUSES, failedRuns }
-export type { CheckResult, CheckResultStatus, CheckRun, CheckRunStatus }
+export type { CheckResult, CheckResultStatus, CheckRun, CheckRunStatus, WaitingReview }

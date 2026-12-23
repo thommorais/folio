@@ -19,6 +19,10 @@ type TicketEdit = {
 	readonly priority?: Priority
 	readonly note?: string
 	readonly archived?: boolean
+	readonly assignee?: string
+	readonly dueDate?: string
+	readonly dependsOn?: readonly string[]
+	readonly relatedTo?: readonly string[]
 }
 
 type TicketDraft = {
@@ -30,6 +34,8 @@ type TicketDraft = {
 	readonly tags?: readonly string[]
 	readonly note?: string
 	readonly plan?: string
+	readonly assignee?: string
+	readonly dueDate?: string
 }
 
 type TicketsPort = {

@@ -1,8 +1,12 @@
 mod cli;
 mod commands;
+mod export;
+mod failure;
 mod output;
+mod patch;
 mod present;
 mod runtime;
+mod scope;
 
 use clap::Parser;
 
@@ -15,6 +19,6 @@ fn main() {
         } else {
             eprintln!("folio: {error}");
         }
-        std::process::exit(1);
+        std::process::exit(failure::exit_code(&error));
     }
 }

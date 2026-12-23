@@ -6,8 +6,9 @@ import type { TicketsError } from '@thom/desktop-core/ports/tickets'
 import { ChevronDown, ChevronRight, ChevronUp, Focus, MapPin, Maximize2, PanelRight } from 'lucide-static'
 import { createMemo, createSignal, For, Match, onSettled, Show, Switch } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
-import { decisionPath, docPath, planPath, projectPath, ticketFullPath, ticketPath } from '_/app/route-paths'
+import { decisionPath, docPath, planPath, projectPath, ticketFullPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
+import { modalOpen } from '_/components/ui/modal'
 import { Markdown } from '_/components/markdown/markdown'
 import { ProgressMeter } from '_/components/records/progress'
 import { StatusGlyph } from '_/components/records/status'
@@ -16,12 +17,14 @@ import { Gone } from '_/components/states/gone'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
 import { Button } from '_/components/ui/button'
+import { createHighlight } from '_/components/ui/highlight'
 import { IconButton } from '_/components/ui/icon-button'
 import { Keycap } from '_/components/ui/keycap'
 import { Segmented } from '_/components/ui/segmented'
 import { TagChip } from '_/components/ui/tag-chip'
 import { ActivityFeed } from './activity-feed'
 import { useFocusParam } from './focus-param'
+import { AssigneeField, DueField } from './planning-fields'
 import { MoreActions, PriorityMenu, StatusMenu, TitleEditor } from './ticket-controls'
 import type { TicketChange, TicketDetail } from './ticket-detail.machine'
 
@@ -42,6 +45,7 @@ type TicketDetailPaneProps = {
 	readonly onNavigate: (ticket: Ticket) => void
 	readonly onToggleFocus: () => void
 	readonly onToggleRail: () => void
+	readonly inPanel: boolean
 	readonly saving: boolean
 	readonly saveError?: TicketsError
 	readonly plans: readonly Plan[]
@@ -50,9 +54,6 @@ type TicketDetailPaneProps = {
 	readonly ticketSlug: string
 	readonly onChange: (change: TicketChange) => void
 }
-
-const dueOf = (date: Date) =>
-	new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
 
 const AncestryStrip = (
 	props: Pick<
@@ -66,6 +67,7 @@ const AncestryStrip = (
 		| 'onNavigate'
 		| 'onToggleFocus'
 		| 'onToggleRail'
+		| 'inPanel'
 		| 'saving'
 		| 'ticketSlug'
 	> & {
@@ -75,15 +77,19 @@ const AncestryStrip = (
 	},
 ) => {
 	const content = useIntlayer('tickets')
-	const { focus } = useFocusParam()
+	const { hrefOf } = useFocusParam()
 
 	return (
-		<div data-tauri-drag-region class='border-line flex h-12 shrink-0 items-center gap-1.5 border-b pr-3 pl-6'>
+		<div
+			data-tauri-drag-region
+			class={`border-line flex h-12 shrink-0 items-center gap-1.5 border-b pl-6 ${props.inPanel ? 'pr-11' : 'pr-3'}`}
+		>
 			<nav aria-label={content.ancestry.value} class='flex min-w-0 items-center gap-1.5'>
 				<For each={props.ancestors}>
 					{ancestor => (
 						<a
-							href={ticketPath(props.project, ancestor.slug, focus())}
+							href={hrefOf(props.project, ancestor.slug)}
+							title={ancestor.title}
 							class='text-muted hover:text-fg flex min-w-0 items-center gap-1.5 text-[13px]'
 						>
 							<span class='truncate'>{ancestor.title}</span>
@@ -133,7 +139,7 @@ const AncestryStrip = (
 			<IconButton
 				icon={PanelRight}
 				label={content.toggleRail.value}
-				class='xl:hidden'
+				class='@min-[800px]:hidden'
 				onClick={() => props.onToggleRail()}
 			/>
 		</div>
@@ -146,6 +152,15 @@ const Properties = (props: {
 	readonly onChange: (change: TicketChange) => void
 }) => {
 	const content = useIntlayer('tickets')
+	const statusKey = () => `status:${props.ticket.status}`
+	const priorityKey = () => `priority:${props.ticket.priority}`
+	const assigneeKey = () => `assignee:${props.ticket.assignee}`
+	const dueKey = () => `due:${props.ticket.dueDate?.getTime() ?? ''}`
+	const changed = createHighlight(
+		() => [statusKey(), priorityKey(), assigneeKey(), dueKey()],
+		() => props.ticket.id,
+	)
+	const mark = (key: string) => (changed(key) ? 'change' : undefined)
 	const [editingNote, setEditingNote] = createSignal(false)
 	const [noteDraft, setNoteDraft] = createSignal('')
 	const startNote = () => {
@@ -160,7 +175,7 @@ const Properties = (props: {
 	}
 	onSettled(() => {
 		const onKey = (event: KeyboardEvent) => {
-			if (event.key !== 'n' || event.metaKey || event.ctrlKey || event.altKey) return
+			if (modalOpen() || event.key !== 'n' || event.metaKey || event.ctrlKey || event.altKey) return
 			const target = event.target
 			if (
 				target instanceof HTMLElement &&
@@ -174,26 +189,23 @@ const Properties = (props: {
 		window.addEventListener('keydown', onKey)
 		return () => window.removeEventListener('keydown', onKey)
 	})
-	const unset = () =>
-		[
-			`${content.size.value} ${props.ticket.size ?? '—'}`,
-			props.ticket.assignee || content.unassigned.value,
-			props.ticket.dueDate ? `${content.due.value} ${dueOf(props.ticket.dueDate)}` : content.noDueDate.value,
-		].join('  ·  ')
-
 	return (
 		<>
 			<div class='flex flex-wrap items-center gap-2'>
-				<StatusMenu
-					status={props.ticket.status}
-					pending={props.saving}
-					onChange={status => props.onChange({ kind: 'status', status })}
-				/>
-				<PriorityMenu
-					priority={props.ticket.priority}
-					pending={props.saving}
-					onChange={priority => props.onChange({ kind: 'edit', edit: { priority } })}
-				/>
+				<span class='inline-flex' data-highlight={mark(statusKey())}>
+					<StatusMenu
+						status={props.ticket.status}
+						pending={props.saving}
+						onChange={status => props.onChange({ kind: 'status', status })}
+					/>
+				</span>
+				<span class='inline-flex' data-highlight={mark(priorityKey())}>
+					<PriorityMenu
+						priority={props.ticket.priority}
+						pending={props.saving}
+						onChange={priority => props.onChange({ kind: 'edit', edit: { priority } })}
+					/>
+				</span>
 				<Show when={props.ticket.wayfinder}>{kind => <WayfinderChip kind={kind()} />}</Show>
 				<Show when={props.ticket.archived}>
 					<TagChip>{content.archived.value}</TagChip>
@@ -201,7 +213,23 @@ const Properties = (props: {
 			</div>
 			<div class='flex flex-wrap items-center gap-2'>
 				<For each={props.ticket.tags}>{tag => <TagChip>{tag}</TagChip>}</For>
-				<span class='text-muted font-mono text-[11px] whitespace-pre'>{unset()}</span>
+				<span class='text-muted font-mono text-[11px]'>
+					{content.size.value} {props.ticket.size ?? content.none.value}
+				</span>
+				<span class='inline-flex' data-highlight={mark(assigneeKey())}>
+					<AssigneeField
+						assignee={props.ticket.assignee}
+						pending={props.saving}
+						onChange={assignee => props.onChange({ kind: 'edit', edit: { assignee } })}
+					/>
+				</span>
+				<span class='inline-flex' data-highlight={mark(dueKey())}>
+					<DueField
+						dueDate={props.ticket.dueDate}
+						pending={props.saving}
+						onChange={dueDate => props.onChange({ kind: 'edit', edit: { dueDate } })}
+					/>
+				</span>
 			</div>
 			<Show
 				when={editingNote()}
@@ -220,7 +248,7 @@ const Properties = (props: {
 					</button>
 				}
 			>
-				<div class='border-line flex items-center gap-2.5 border px-3 py-1.5'>
+				<div class='border-line focus-within:outline-blue flex items-center gap-2.5 border px-3 py-1.5 focus-within:outline-2 focus-within:-outline-offset-1'>
 					<Icon svg={MapPin} class='text-faint size-3.5' />
 					<input
 						ref={element => queueMicrotask(() => element.select())}
@@ -228,7 +256,7 @@ const Properties = (props: {
 						maxlength={200}
 						spellcheck={false}
 						value={noteDraft()}
-						class='text-fg flex-1 bg-transparent text-[13px] outline-none'
+						class='text-fg focus-bare flex-1 bg-transparent text-[13px]'
 						onInput={event => setNoteDraft(event.currentTarget.value)}
 						onKeyDown={event => {
 							if (event.key === 'Enter') {
@@ -256,7 +284,7 @@ const SubtreeList = (props: {
 	readonly onToggleFocus: () => void
 }) => {
 	const content = useIntlayer('tickets')
-	const { focus } = useFocusParam()
+	const { hrefOf } = useFocusParam()
 	const rows = () => ticketDescendants(props.tickets, props.ticket.id)
 	const subtreeProgress = (): Progress | undefined => {
 		const counted = rows().filter(row => row.ticket.status !== 'cancelled')
@@ -293,7 +321,7 @@ const SubtreeList = (props: {
 					{row => (
 						<li class='border-line border-b'>
 							<a
-								href={ticketPath(props.project, row.ticket.slug, focus())}
+								href={hrefOf(props.project, row.ticket.slug)}
 								style={{ 'padding-left': `${row.depth * 15}px` }}
 								class='hover:bg-dim/50 flex h-[34px] items-center gap-2 px-1'
 							>
@@ -344,7 +372,7 @@ const TicketBody = (props: {
 	})
 
 	return (
-		<div class='flex flex-col gap-4 px-8 py-6'>
+		<div class='flex flex-col gap-4 px-8 py-6 @max-[560px]:px-5'>
 			<Show
 				when={props.editingTitle}
 				fallback={<h2 class='text-fg text-[22px]/7 font-medium select-text'>{props.ticket.title}</h2>}
@@ -367,7 +395,10 @@ const TicketBody = (props: {
 			</Show>
 			<Properties ticket={props.ticket} saving={props.saving} onChange={props.onChange} />
 			<Segmented.Root defaultValue='overview' value={tab()} onValueChange={value => setTab(value as RecordTab)}>
-				<Segmented.List aria-label={content.recordTabs.value} class='border-line w-full justify-start border-b'>
+				<Segmented.List
+					aria-label={content.recordTabs.value}
+					class='border-line w-full flex-wrap justify-start border-b'
+				>
 					<Segmented.Trigger value='overview'>{content.overview.value}</Segmented.Trigger>
 					<Segmented.Trigger value='activity'>
 						{content.activity.value}
@@ -535,6 +566,7 @@ const TicketDetailPane = (props: TicketDetailPaneProps) => {
 								onNavigate={props.onNavigate}
 								onToggleFocus={props.onToggleFocus}
 								onToggleRail={props.onToggleRail}
+								inPanel={props.inPanel}
 								saving={props.saving}
 								ticketSlug={detail().ticket.slug}
 								archived={detail().ticket.archived}

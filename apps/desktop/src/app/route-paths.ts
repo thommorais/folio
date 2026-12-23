@@ -6,6 +6,7 @@ const PROJECT_SECTIONS = [
 	'activity',
 	'journal',
 	'decisions',
+	'interviews',
 	'feedback',
 ] as const
 

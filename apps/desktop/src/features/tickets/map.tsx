@@ -1,23 +1,15 @@
 import { isDecisionTicket, isTerminal, type Ticket, ticketAncestry } from '@thom/desktop-core/domain/ticket'
-import { Plus } from 'lucide-static'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { ticketPath } from '_/app/route-paths'
-import { Icon } from '_/components/icon'
 import { StatusGlyph } from '_/components/records/status'
 import { WayfinderChip } from '_/components/records/wayfinder'
-import { Button } from '_/components/ui/button'
-import { Segmented } from '_/components/ui/segmented'
 import { useFocusParam } from './focus-param'
-
-type TicketView = 'list' | 'board' | 'map'
 
 type MapViewProps = {
 	readonly project: string
 	readonly tickets: readonly Ticket[]
 	readonly root?: Ticket
-	readonly onNew: () => void
-	readonly onView: (view: TicketView) => void
 }
 
 const Node = (props: {
@@ -104,40 +96,15 @@ const MapView = (props: MapViewProps) => {
 	)
 
 	return (
-		<div class='flex h-full flex-col'>
-			<header
-				data-tauri-drag-region
-				class='border-line flex h-12 shrink-0 items-center justify-between border-b pr-3 pl-[calc(var(--shell-inset,0px)+1rem)]'
-			>
-				<div class='flex min-w-0 items-center gap-3'>
-					<h1 class='text-fg text-[15px] font-medium'>{content.title.value}</h1>
-					<Show when={root()}>
-						{ticket => (
-							<span class='flex min-w-0 items-center gap-2'>
-								<span class='text-fg truncate text-[15px]'>{ticket().title}</span>
-								<WayfinderChip kind='map' />
-							</span>
-						)}
-					</Show>
-				</div>
-				<div class='flex items-center gap-2'>
-					<Segmented.Root defaultValue='map'>
-						<Segmented.List aria-label={content.views.value}>
-							<Segmented.Trigger value='list' onClick={() => props.onView('list')}>
-								{content.list.value}
-							</Segmented.Trigger>
-							<Segmented.Trigger value='board' onClick={() => props.onView('board')}>
-								{content.board.value}
-							</Segmented.Trigger>
-							<Segmented.Trigger value='map'>{content.map.value}</Segmented.Trigger>
-						</Segmented.List>
-					</Segmented.Root>
-					<Button tone='primary' onClick={() => props.onNew()}>
-						<Icon svg={Plus} />
-						{content.newTicket.value}
-					</Button>
-				</div>
-			</header>
+		<div class='flex h-full min-w-0 flex-1 flex-col'>
+			<Show when={root()}>
+				{ticket => (
+					<div class='border-line flex h-12 shrink-0 items-center gap-2 border-b px-4'>
+						<span class='text-fg truncate text-[13px] font-medium'>{ticket().title}</span>
+						<WayfinderChip kind='map' />
+					</div>
+				)}
+			</Show>
 			<Show
 				when={root()}
 				fallback={
@@ -186,7 +153,10 @@ const MapView = (props: MapViewProps) => {
 								</div>
 							</Show>
 							<p class='text-faint pt-4 font-mono text-[11px]'>
-								{records.wayfinders.map.value} · {String(children().length)} children
+								{records.wayfinders.map.value} ·{' '}
+								{children().length === 1
+									? content.oneChild.value
+									: content.childCount({ count: String(children().length) }).value}
 							</p>
 						</div>
 						<aside
@@ -208,4 +178,3 @@ const MapView = (props: MapViewProps) => {
 }
 
 export { MapView }
-export type { TicketView }

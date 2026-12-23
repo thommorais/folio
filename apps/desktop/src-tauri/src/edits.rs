@@ -1,5 +1,8 @@
+use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
 use folio_application::Folio;
-use folio_application::input::{NewEntry, NewKnowledge, NewPlan, NewTicket, TicketUpdate};
+use folio_application::input::{
+    KnowledgeUpdate, NewEntry, NewKnowledge, NewPlan, NewTicket, PlanUpdate, TicketUpdate,
+};
 use folio_domain::{
     Decision, DecisionContent, DecisionOption, DomainError, DomainResult, Entry, EntryKind,
     Knowledge, Plan, PlanStatus, Priority, Project, Size, Status, Ticket,
@@ -7,11 +10,30 @@ use folio_domain::{
 use serde::Deserialize;
 
 #[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TicketEdit {
     pub title: Option<String>,
     pub priority: Option<String>,
     pub note: Option<String>,
     pub archived: Option<bool>,
+    pub assignee: Option<String>,
+    pub due_date: Option<String>,
+    pub depends_on: Option<Vec<String>>,
+    pub related_to: Option<Vec<String>>,
+}
+
+fn parse_day(value: &str) -> DomainResult<Option<DateTime<Utc>>> {
+    let value = value.trim();
+    if value.is_empty() {
+        return Ok(None);
+    }
+    let day = value
+        .parse::<NaiveDate>()
+        .map_err(|_| DomainError::Invalid {
+            field: "due date",
+            reason: "must be YYYY-MM-DD".to_string(),
+        })?;
+    Ok(Some(day.and_time(NaiveTime::MIN).and_utc()))
 }
 
 pub fn edit_ticket(
@@ -29,6 +51,10 @@ pub fn edit_ticket(
             priority,
             note: edit.note,
             archived: edit.archived,
+            assignee: edit.assignee,
+            due_date: edit.due_date.as_deref().map(parse_day).transpose()?,
+            depends_on: edit.depends_on,
+            related_to: edit.related_to,
             ..TicketUpdate::default()
         },
     )
@@ -44,6 +70,7 @@ pub fn set_status(
 }
 
 #[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TicketDraft {
     pub title: String,
     pub body: String,
@@ -57,6 +84,10 @@ pub struct TicketDraft {
     pub note: String,
     #[serde(default)]
     pub plan: Option<String>,
+    #[serde(default)]
+    pub assignee: String,
+    #[serde(default)]
+    pub due_date: String,
 }
 
 pub fn create_ticket(folio: &Folio, project: &str, draft: TicketDraft) -> DomainResult<Ticket> {
@@ -71,6 +102,9 @@ pub fn create_ticket(folio: &Folio, project: &str, draft: TicketDraft) -> Domain
             plan: draft.plan,
             tags: draft.tags,
             note: draft.note,
+            assignee: draft.assignee,
+            due_date: parse_day(&draft.due_date)?,
+            ..Default::default()
         },
     )
 }
@@ -122,22 +156,22 @@ pub fn update_plan(
     folio.update_plan(
         project,
         reference,
-        NewPlan {
-            title: draft.title,
-            goal: draft.goal,
-            ticket: None,
-            status,
-            tags: Vec::new(),
+        PlanUpdate {
+            title: Some(draft.title),
+            goal: Some(draft.goal),
+            status: Some(status),
+            ..PlanUpdate::default()
         },
     )
 }
 
 pub fn create_knowledge(folio: &Folio, draft: KnowledgeDraft) -> DomainResult<Knowledge> {
     folio.create_knowledge(NewKnowledge {
+        slug: None,
         title: draft.title,
         body: draft.body,
         tags: draft.tags,
-        meta: std::collections::BTreeMap::new(),
+        ..NewKnowledge::default()
     })
 }
 
@@ -148,11 +182,11 @@ pub fn update_knowledge(
 ) -> DomainResult<Knowledge> {
     folio.update_knowledge(
         reference,
-        NewKnowledge {
-            title: draft.title,
-            body: draft.body,
-            tags: draft.tags,
-            meta: std::collections::BTreeMap::new(),
+        KnowledgeUpdate {
+            title: Some(draft.title),
+            body: Some(draft.body),
+            tags: Some(draft.tags),
+            ..KnowledgeUpdate::default()
         },
     )
 }
@@ -198,7 +232,7 @@ mod tests {
     use super::{
         KnowledgeDraft, PlanDraft, TicketDraft, TicketEdit, archive_project, create_knowledge,
         create_plan, create_project, create_ticket, describe_project, edit_ticket, rename_project,
-        set_decision_status, set_status,
+        set_decision_status, set_status, update_plan,
     };
     use crate::state;
 
@@ -224,6 +258,7 @@ mod tests {
                     plan: None,
                     tags: Vec::new(),
                     note: String::new(),
+                    ..Default::default()
                 },
             )
             .unwrap();
@@ -231,6 +266,27 @@ mod tests {
             _folder: folder,
             folio,
         }
+    }
+
+    #[test]
+    fn edits_the_relations_of_a_ticket() {
+        let workspace = workspace();
+        let draft = TicketDraft {
+            title: "Read the session".to_string(),
+            priority: "medium".to_string(),
+            ..TicketDraft::default()
+        };
+        let other = create_ticket(&workspace.folio, "acme", draft).unwrap();
+        let edit: TicketEdit = serde_json::from_value(serde_json::json!({
+            "dependsOn": [other.id.as_str()],
+            "relatedTo": [other.id.as_str()],
+        }))
+        .unwrap();
+
+        let edited = edit_ticket(&workspace.folio, "acme", "wire-the-callback", edit).unwrap();
+
+        assert_eq!(edited.depends_on, vec![other.id.clone()]);
+        assert_eq!(edited.related_to, vec![other.id]);
     }
 
     #[test]
@@ -370,6 +426,40 @@ mod tests {
     }
 
     #[test]
+    fn editing_a_plan_keeps_its_tags() {
+        let workspace = workspace();
+        workspace
+            .folio
+            .create_plan(
+                "acme",
+                folio_application::NewPlan {
+                    title: "Ship the app".to_string(),
+                    goal: String::new(),
+                    ticket: None,
+                    status: folio_domain::PlanStatus::Draft,
+                    tags: vec!["desktop".to_string()],
+                },
+            )
+            .unwrap();
+
+        let plan = update_plan(
+            &workspace.folio,
+            "acme",
+            "ship-the-app",
+            PlanDraft {
+                title: "Ship it".to_string(),
+                goal: "Everything reads".to_string(),
+                status: "active".to_string(),
+                ticket: None,
+            },
+        )
+        .unwrap();
+
+        assert_eq!(plan.title, "Ship it");
+        assert_eq!(plan.tags, ["desktop"]);
+    }
+
+    #[test]
     fn creates_a_knowledge_note() {
         let workspace = workspace();
 
@@ -476,6 +566,65 @@ mod tests {
 
         assert!(matches!(result, Err(DomainError::Invalid { .. })));
     }
+
+    #[test]
+    fn sets_and_clears_the_assignee_and_the_due_date() {
+        let workspace = workspace();
+        let edit =
+            |edit: TicketEdit| edit_ticket(&workspace.folio, "acme", "wire-the-callback", edit);
+        let parsed: TicketEdit =
+            serde_json::from_str(r#"{"assignee":"sam","dueDate":"2026-12-24"}"#).unwrap();
+
+        let ticket = edit(parsed).unwrap();
+        assert_eq!(ticket.assignee, "sam");
+        assert_eq!(
+            ticket.due_date.unwrap().to_rfc3339(),
+            "2026-12-24T00:00:00+00:00"
+        );
+
+        let untouched = edit(TicketEdit {
+            note: Some("Waiting".to_string()),
+            ..TicketEdit::default()
+        })
+        .unwrap();
+        assert_eq!(untouched.assignee, "sam");
+        assert!(untouched.due_date.is_some());
+
+        let cleared = edit(TicketEdit {
+            assignee: Some(String::new()),
+            due_date: Some(String::new()),
+            ..TicketEdit::default()
+        })
+        .unwrap();
+        assert_eq!(cleared.assignee, "");
+        assert_eq!(cleared.due_date, None);
+
+        let refused = edit(TicketEdit {
+            due_date: Some("tomorrow".to_string()),
+            ..TicketEdit::default()
+        });
+        assert!(matches!(
+            refused,
+            Err(DomainError::Invalid {
+                field: "due date",
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn creates_a_ticket_with_an_assignee_and_a_due_date() {
+        let workspace = workspace();
+        let draft: TicketDraft = serde_json::from_str(
+            r#"{"title":"Plan","body":"","priority":"low","assignee":"sam","dueDate":"2026-12-24"}"#,
+        )
+        .unwrap();
+
+        let ticket = create_ticket(&workspace.folio, "acme", draft).unwrap();
+
+        assert_eq!(ticket.assignee, "sam");
+        assert!(ticket.due_date.is_some());
+    }
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -498,6 +647,7 @@ pub struct EntryDraft {
 pub fn create_entry(folio: &Folio, project: &str, draft: EntryDraft) -> DomainResult<Entry> {
     let title = draft.title.trim();
     folio.write_entry(NewEntry {
+        origin: Default::default(),
         project: project.to_string(),
         kind: EntryKind::parse(&draft.kind)?,
         ticket: draft.ticket,

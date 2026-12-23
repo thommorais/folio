@@ -56,7 +56,9 @@ const SyncSettings = () => {
 									</Show>
 									<Show when={status().conflicts.length > 0}>
 										<span class='text-red'>
-											{content.conflicts({ count: String(status().conflicts.length) }).value}
+											{status().conflicts.length === 1
+												? content.oneConflict.value
+												: content.conflicts({ count: String(status().conflicts.length) }).value}
 										</span>
 									</Show>
 								</div>
@@ -83,7 +85,7 @@ const SyncSettings = () => {
 										aria-label={content.commitMessage.value}
 										placeholder={content.commitPlaceholder.value}
 										value={commitMessage()}
-										class='border-line text-fg h-7.5 min-w-0 flex-1 border bg-transparent px-2 text-[13px] outline-none'
+										class='border-line text-fg h-7.5 min-w-0 flex-1 border bg-transparent px-2 text-[13px]'
 										onInput={event => setCommitMessage(event.currentTarget.value)}
 									/>
 									<button

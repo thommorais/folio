@@ -10,7 +10,9 @@ import { Icon } from '_/components/icon'
 import { Markdown } from '_/components/markdown/markdown'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
+import { SelectHint } from '_/components/states/select-hint'
 import { Gone } from '_/components/states/gone'
+import { OptionSwitch } from '_/components/ui/option-switch'
 import { useProjectData } from '_/features/project/use-project'
 
 type Tab = 'proposed' | 'accepted' | 'retired' | 'rejected'
@@ -90,8 +92,8 @@ const DecisionDetail = (props: {
 				<div class='flex flex-col gap-2'>
 					<div class='flex flex-wrap items-center gap-2'>
 						<span class='text-muted font-mono text-[13px]'>{decision().reference}</span>
-						<h2 class='text-fg min-w-0 flex-1 text-[20px]/7 font-medium'>{decision().title}</h2>
 						<DecisionBadge status={decision().status} />
+						<span class='flex-1' />
 						<Show when={decision().status === 'proposed'}>
 							<button
 								type='button'
@@ -128,6 +130,7 @@ const DecisionDetail = (props: {
 							</button>
 						</Show>
 					</div>
+					<h2 class='text-fg text-[20px]/7 font-medium text-balance select-text'>{decision().title}</h2>
 					<Show when={error()}>
 						{failure => (
 							<p role='alert' class='text-red text-xs'>
@@ -157,34 +160,34 @@ const DecisionDetail = (props: {
 						<input
 							aria-label='Decision title'
 							value={title()}
-							class='border-line text-fg h-8 border bg-transparent px-2 text-[14px] outline-none'
+							class='border-line text-fg h-8 border bg-transparent px-2 text-[14px]'
 							onInput={event => setTitle(event.currentTarget.value)}
 						/>
 						<textarea
 							aria-label={content.context.value}
 							rows={4}
 							value={context()}
-							class='border-line text-fg w-full resize-y border bg-transparent p-2 text-[13px] outline-none'
+							class='border-line text-fg w-full resize-y border bg-transparent p-2 text-[13px]'
 							onInput={event => setContext(event.currentTarget.value)}
 						/>
 						<input
 							aria-label={content.chosen.value}
 							value={chosen()}
-							class='border-line text-fg h-8 border bg-transparent px-2 font-mono text-xs outline-none'
+							class='border-line text-fg h-8 border bg-transparent px-2 font-mono text-xs'
 							onInput={event => setChosen(event.currentTarget.value)}
 						/>
 						<textarea
 							aria-label={content.outcomeAndWhy.value}
 							rows={4}
 							value={outcome()}
-							class='border-line text-fg w-full resize-y border bg-transparent p-2 text-[13px] outline-none'
+							class='border-line text-fg w-full resize-y border bg-transparent p-2 text-[13px]'
 							onInput={event => setOutcome(event.currentTarget.value)}
 						/>
 						<textarea
 							aria-label={content.why.value}
 							rows={3}
 							value={why()}
-							class='border-line text-fg w-full resize-y border bg-transparent p-2 text-[13px] outline-none'
+							class='border-line text-fg w-full resize-y border bg-transparent p-2 text-[13px]'
 							onInput={event => setWhy(event.currentTarget.value)}
 						/>
 						<Show when={reviseError()}>
@@ -335,27 +338,27 @@ const DecisionsPage = () => {
 		() =>
 			[
 				{
-					key: 'proposed',
+					value: 'proposed',
 					label: content.proposed.value,
 					count: decisions().filter(decision => decision.status === 'proposed').length,
 				},
 				{
-					key: 'accepted',
+					value: 'accepted',
 					label: content.accepted.value,
 					count: decisions().filter(decision => decision.status === 'accepted').length,
 				},
 				{
-					key: 'retired',
+					value: 'retired',
 					label: content.retired.value,
 					count: decisions().filter(decision => decision.status === 'deprecated' || decision.status === 'superseded')
 						.length,
 				},
 				{
-					key: 'rejected',
+					value: 'rejected',
 					label: content.rejected.value,
 					count: decisions().filter(decision => decision.status === 'rejected').length,
 				},
-			] satisfies readonly { readonly key: Tab; readonly label: string; readonly count: number }[],
+			] satisfies readonly { readonly value: Tab; readonly label: string; readonly count: number }[],
 	)
 	const visible = createMemo(() => decisions().filter(decision => inTab(decision, tab())))
 
@@ -368,21 +371,7 @@ const DecisionsPage = () => {
 				>
 					<h1 class='text-fg text-[15px] font-medium'>{content.title.value}</h1>
 				</header>
-				<div class='bg-dim flex h-8 shrink-0 items-stretch gap-px px-1'>
-					<For each={tabs()}>
-						{entry => (
-							<button
-								type='button'
-								aria-pressed={tab() === entry.key ? 'true' : 'false'}
-								class='text-muted aria-pressed:bg-canvas aria-pressed:text-fg flex flex-1 items-center justify-center gap-1 text-[13px]'
-								onClick={() => setTab(entry.key)}
-							>
-								{entry.label}
-								<span class='font-mono text-[11px]'>{String(entry.count)}</span>
-							</button>
-						)}
-					</For>
-				</div>
+				<OptionSwitch options={tabs()} value={tab()} onChange={setTab} />
 				<div class='min-h-0 flex-1 overflow-y-auto'>
 					<Show when={!loading()} fallback={<RowSkeleton class='p-3' />}>
 						<Show when={failed()}>
@@ -392,16 +381,20 @@ const DecisionsPage = () => {
 							<For
 								each={visible()}
 								fallback={
-									<li class='flex flex-col items-center gap-2 px-8 py-10 text-center'>
-										<span class='border-line flex size-8 items-center justify-center border'>
-											<Icon svg={Scale} class='text-muted size-4' />
-										</span>
-										<span class='text-fg text-[15px] font-medium'>{content.emptyTitle.value}</span>
-										<p class='text-muted max-w-64 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
-										<code class='bg-dim text-muted mt-1 px-2 py-1 font-mono text-[12px]'>
-											{content.emptyHint.value}
-										</code>
-									</li>
+									decisions().length > 0 ? (
+										<li class='text-muted px-3 py-3 text-[13px]'>{content.emptyTab.value}</li>
+									) : (
+										<li class='flex flex-col items-center gap-2 px-8 py-10 text-center'>
+											<span class='border-line flex size-8 items-center justify-center border'>
+												<Icon svg={Scale} class='text-muted size-4' />
+											</span>
+											<span class='text-fg text-[15px] font-medium'>{content.emptyTitle.value}</span>
+											<p class='text-muted max-w-64 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
+											<code class='bg-dim text-muted mt-1 px-2 py-1 font-mono text-[12px]'>
+												{content.emptyHint.value}
+											</code>
+										</li>
+									)
 								}
 							>
 								{decision => (
@@ -432,17 +425,21 @@ const DecisionsPage = () => {
 							<Show
 								when={params.number}
 								fallback={
-									<div class='flex min-w-0 flex-1 flex-col items-center justify-center gap-2 px-8 text-center'>
-										<Icon svg={Scale} class='text-muted mb-1 size-5' />
-										<p class='text-fg text-[15px] font-medium'>{content.emptyTitle.value}</p>
-										<p class='text-muted max-w-72 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
-										<a
-											href={projectPath(params.project, 'activity')}
-											class='text-muted mt-1 font-mono text-[11px] hover:underline'
-										>
-											{content.emptyHint.value}
-										</a>
-									</div>
+									decisions().length > 0 ? (
+										<SelectHint text={content.selectOne.value} />
+									) : (
+										<div class='flex min-w-0 flex-1 flex-col items-center justify-center gap-2 px-8 text-center'>
+											<Icon svg={Scale} class='text-muted mb-1 size-5' />
+											<p class='text-fg text-[15px] font-medium'>{content.emptyTitle.value}</p>
+											<p class='text-muted max-w-72 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
+											<a
+												href={projectPath(params.project, 'activity')}
+												class='text-muted mt-1 font-mono text-[11px] hover:underline'
+											>
+												{content.emptyHint.value}
+											</a>
+										</div>
+									)
 								}
 							>
 								<Gone

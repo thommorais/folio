@@ -113,11 +113,11 @@ describe('app shell routes', () => {
 })
 
 describe('sidebar', () => {
-	it('counts unread inbox items and failed check runs', async () => {
+	it('counts unread inbox items, failed check runs and waiting reviews', async () => {
 		await mountApp('/')
 
 		expect(linkTo('/inbox')?.querySelector('[aria-label="1 unread"]')?.textContent).toBe('1')
-		expect(text(linkTo('/checks'))).toContain('1 failed')
+		expect(text(linkTo('/checks'))).toContain('1 failed · 1 waiting')
 	})
 
 	it('shows no counts and no account when the workspace has no inbox, check runs or account', async () => {
@@ -231,6 +231,17 @@ describe('sidebar', () => {
 		await mountApp('/')
 
 		expect(named('Theme: dark. Switch to system')).toBeDefined()
+	})
+
+	it('starts with the sidebar as it was left', async () => {
+		window.localStorage.setItem('folio.sidebar', 'hidden')
+		await mountApp('/')
+		expect(sidebar()).toBeNull()
+
+		await click(named('Toggle sidebar'))
+
+		expect(sidebar()).not.toBeNull()
+		expect(window.localStorage.getItem('folio.sidebar')).toBeNull()
 	})
 
 	it('collapses and restores the sidebar', async () => {
@@ -365,5 +376,73 @@ describe('deep links', () => {
 		await settle()
 
 		expect(history.get()).toBe('/inbox')
+	})
+})
+
+describe('switching the workspace', () => {
+	const first = { name: 'First', root: '/first', projects: 3, tickets: 20, user: 'Demo User' }
+	const second = { ...first, name: 'Second', root: '/second' }
+	const mountSwitch = async (path: string | undefined, broken = false) => {
+		let current = first
+		const open = vi.fn<WorkspacePort['open']>(async target => {
+			if (target === '/empty') return err(WorkspaceError.NoWorkspace)
+			if (target === '/locked') return err(WorkspaceError.Unavailable)
+			current = target === '/first' ? first : second
+			return ok(current)
+		})
+		const workspace: WorkspacePort = {
+			open,
+			create: async () => ok(current),
+			status: async () => (broken && current === second ? err(WorkspaceError.Unavailable) : ok(current)),
+		}
+		const { history } = await mountApp('/projects/folio/tickets', { workspace, folders: { pick: async () => path } })
+		await click(named('Switch workspace: First'))
+		return { history, open }
+	}
+
+	it('opens the chosen workspace on Home', async () => {
+		const { history } = await mountSwitch('/second')
+
+		expect(named('Switch workspace: Second')).toBeDefined()
+		expect(history.get()).toBe('/')
+		expect(window.localStorage.getItem('folio.workspace')).toBe('/second')
+	})
+
+	it.each([undefined, '/first'])('changes nothing when the choice is %s', async path => {
+		const { history, open } = await mountSwitch(path)
+
+		expect(open).not.toHaveBeenCalled()
+		expect(history.get()).toBe('/projects/folio/tickets')
+	})
+
+	it('stays and says why when the folder does not open', async () => {
+		const { history } = await mountSwitch('/locked')
+
+		expect(named('Switch workspace: First')).toBeDefined()
+		expect(history.get()).toBe('/projects/folio/tickets')
+		expect(text(document.body)).toContain('The workspace did not change.')
+		expect(window.localStorage.getItem('folio.workspace')).toBeNull()
+	})
+
+	it('opens the first workspace again when the second one does not load', async () => {
+		const { open } = await mountSwitch('/second', true)
+
+		expect(open.mock.calls).toEqual([['/second'], ['/first']])
+		expect(named('Switch workspace: First')).toBeDefined()
+	})
+
+	it('goes back from a folder without a workspace', async () => {
+		await mountSwitch('/empty')
+		expect(heading()).toBe('Create a workspace')
+
+		await click(named('Back to First'))
+
+		expect(named('Switch workspace: First')).toBeDefined()
+	})
+
+	it('has no action without a folder picker', async () => {
+		await mountApp('/')
+
+		expect(named<HTMLButtonElement>('Switch workspace: Demo workspace')?.disabled).toBe(true)
 	})
 })

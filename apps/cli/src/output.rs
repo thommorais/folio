@@ -1,8 +1,8 @@
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use folio_application::Resume;
 use folio_application::ports::{SyncReport, SyncStatus, WorkspaceInfo};
+use folio_application::{FinishedInterview, PendingInterview, Removal, Resume, TagCount};
 use folio_domain::{
     Claim, Decision, Entry, Feedback, Interview, InterviewEvent, Knowledge, Plan, Project,
     SearchHit, Session, SessionEvent, Ticket, TicketEvent,
@@ -11,10 +11,12 @@ use serde::Serialize;
 
 use crate::present::{
     CaptureStatusView, ClaimView, DecisionView, DoctorView, EntryView, FeedbackView,
-    InterviewEventView, InterviewView, KnowledgeView, MigrationView, PlanView, ProjectSummaryView,
-    ProjectView, ResumeView, SearchHitView, SyncReportView, SyncStatusView, TicketView,
-    WorkspaceStatusView, WorkspaceView,
+    FinishedInterviewView, InterviewEventView, InterviewView, KnowledgeView, MigrationView,
+    PendingInterviewView, PlanView, ProjectSummaryView, ProjectView, RemovalView, ResumeView,
+    SearchHitView, SyncReportView, SyncStatusView, TagCountView, TicketView, WorkspaceStatusView,
+    WorkspaceView,
 };
+use crate::scope::Selection;
 
 static JSON: AtomicBool = AtomicBool::new(false);
 
@@ -31,6 +33,20 @@ fn emit<T: Serialize>(value: &T) {
     println!("{text}");
 }
 
+pub fn removal(removal: &Removal) {
+    if is_json() {
+        emit(&RemovalView::from(removal));
+        return;
+    }
+    println!("deleted {}", removal.id);
+    if removal.detached > 0 {
+        println!("  records detached: {}", removal.detached);
+    }
+    if removal.deleted > 0 {
+        println!("  linked records deleted: {}", removal.deleted);
+    }
+}
+
 pub fn project(project: &Project) {
     if is_json() {
         emit(&ProjectView::from(project));
@@ -39,6 +55,9 @@ pub fn project(project: &Project) {
     println!("{}  {}", project.slug, project.name);
     if !project.description.is_empty() {
         println!("  {}", project.description);
+    }
+    if project.archived {
+        println!("  archived");
     }
     println!("  id: {}", project.id);
 }
@@ -78,10 +97,62 @@ pub fn ticket(ticket: &Ticket) {
     if !ticket.resolution.is_empty() {
         println!("  resolution: {}", ticket.resolution);
     }
+    if !ticket.assignee.is_empty() {
+        println!("  assignee: {}", ticket.assignee);
+    }
+    if let Some(due) = ticket.due_date {
+        println!("  due: {}", due.format("%Y-%m-%d"));
+    }
+    if !ticket.external_ref.is_empty() {
+        println!("  external ref: {}", ticket.external_ref);
+    }
+    if let Some(wayfinder) = ticket.wayfinder {
+        println!("  wayfinder: {}", wayfinder.as_str());
+    }
+    if !ticket.depends_on.is_empty() {
+        let ids: Vec<&str> = ticket.depends_on.iter().map(|id| id.as_str()).collect();
+        println!("  depends on: {}", ids.join(", "));
+    }
     println!("  id: {}", ticket.id);
     if !ticket.body.is_empty() {
         println!();
         println!("{}", ticket.body);
+    }
+}
+
+pub fn brief(
+    record: &Ticket,
+    children: &[Ticket],
+    plans: &[Plan],
+    docs: &[Entry],
+    journal: &[Entry],
+) {
+    if is_json() {
+        emit(&serde_json::json!({
+            "ticket": TicketView::from(record),
+            "children": children.iter().map(TicketView::from).collect::<Vec<_>>(),
+            "plans": plans.iter().map(PlanView::from).collect::<Vec<_>>(),
+            "docs": docs.iter().map(EntryView::from).collect::<Vec<_>>(),
+            "journal": journal.iter().map(EntryView::from).collect::<Vec<_>>(),
+        }));
+        return;
+    }
+    ticket(record);
+    if !children.is_empty() {
+        println!("\nchildren:");
+        ticket_list(children);
+    }
+    if !plans.is_empty() {
+        println!("\nplans:");
+        plan_list(plans);
+    }
+    if !docs.is_empty() {
+        println!("\ndocs:");
+        entry_list(docs);
+    }
+    if !journal.is_empty() {
+        println!("\njournal:");
+        entry_list(journal);
     }
 }
 
@@ -159,6 +230,15 @@ pub fn entry(entry: &Entry) {
         entry.created_at.format("%Y-%m-%d %H:%M"),
         entry.id
     );
+    for (label, value) in [
+        ("branch", &entry.branch),
+        ("pr", &entry.pr),
+        ("external ref", &entry.external_ref),
+    ] {
+        if !value.is_empty() {
+            println!("  {label}: {value}");
+        }
+    }
     if !entry.body.is_empty() {
         println!();
         println!("{}", entry.body);
@@ -203,6 +283,22 @@ pub fn knowledge(note: &Knowledge) {
     }
     println!("{}  {}", note.slug, note.title);
     println!("  id: {}", note.id);
+    if !note.symptom.is_empty() {
+        println!("  symptom: {}", note.symptom);
+    }
+    for error in &note.errors {
+        println!("  error: {error}");
+    }
+    for (label, value) in [
+        ("cause", &note.cause),
+        ("fix", &note.fix),
+        ("verify", &note.verification),
+        ("source", &note.source),
+    ] {
+        if !value.is_empty() {
+            println!("  {label}: {value}");
+        }
+    }
     if !note.body.is_empty() {
         println!();
         println!("{}", note.body);
@@ -484,6 +580,76 @@ pub fn migration_view(snapshot: &folio_adapter_pocketbase::MigrationSnapshot) ->
     }
 }
 
+pub fn selection(selection: Option<&Selection>) {
+    if is_json() {
+        emit(&serde_json::json!({
+            "project": selection.map(|current| &current.project),
+            "source": selection.map(|current| &current.source),
+        }));
+        return;
+    }
+    match selection {
+        Some(current) => eprintln!("current project: {} ({})", current.project, current.source),
+        None => eprintln!("no project selected"),
+    }
+}
+
+pub fn tag_counts(counts: &[TagCount]) {
+    if is_json() {
+        let views: Vec<TagCountView> = counts.iter().map(TagCountView::from).collect();
+        emit(&views);
+        return;
+    }
+    if counts.is_empty() {
+        println!("no tags");
+        return;
+    }
+    println!(
+        "{:<20} {:>6} {:>8} {:>6} {:>8} {:>5}",
+        "tag", "total", "tickets", "plans", "journal", "docs"
+    );
+    for count in counts {
+        println!(
+            "{:<20} {:>6} {:>8} {:>6} {:>8} {:>5}",
+            count.tag,
+            count.total(),
+            count.tickets,
+            count.plans,
+            count.journal,
+            count.docs
+        );
+    }
+}
+
+pub fn decision_versions(versions: &[Decision]) {
+    if is_json() {
+        let views: Vec<DecisionView> = versions.iter().map(DecisionView::from).collect();
+        emit(&views);
+        return;
+    }
+    for version in versions {
+        println!(
+            "v{:<4} {:<12} {}  {}",
+            version.version,
+            version.status.as_str(),
+            version.updated_at.format("%Y-%m-%d %H:%M"),
+            version.content.title
+        );
+    }
+}
+
+pub fn decision_export(folder: &Path, files: &[String]) {
+    if is_json() {
+        emit(&serde_json::json!({ "folder": folder, "files": files }));
+        return;
+    }
+    if files.is_empty() {
+        println!("no decisions to export");
+        return;
+    }
+    println!("wrote {} files to {}", files.len(), folder.display());
+}
+
 pub fn decision(decision: &Decision) {
     if is_json() {
         emit(&DecisionView::from(decision));
@@ -727,24 +893,61 @@ pub fn interview_events(events: &[InterviewEvent]) {
         println!("no events");
         return;
     }
+    print_interview_events(events);
+}
+
+fn print_interview_events(events: &[InterviewEvent]) {
     for event in events {
         println!("{:04}  {}", event.seq, event.at.to_rfc3339());
         for action in &event.actions {
+            let question = action.question_id.as_deref().unwrap_or_default();
+            let option = action.option.as_deref().unwrap_or_default();
+            let text = action.text.as_deref().unwrap_or_default();
+            let title = action.title.as_deref().unwrap_or_default();
             match action.action.as_str() {
-                "answer" => println!(
-                    "  answer {}: {}{}",
-                    action.question_id.as_deref().unwrap_or(""),
-                    action.option.as_deref().unwrap_or(""),
-                    action.text.as_deref().unwrap_or("")
-                ),
-                "question" => println!(
-                    "  question {}: {}",
-                    action.question_id.as_deref().unwrap_or(""),
-                    action.title.as_deref().unwrap_or("")
-                ),
+                "answer" => println!("  answer {question}: {option}{text}"),
+                "skip" => println!("  skip {question}"),
+                "question" => println!("  question {question}: {title}"),
+                "message" => println!("  message {question} from {title}: {text}"),
                 other => println!("  {other}"),
             }
         }
+    }
+}
+
+pub fn pending_interview(pending: &PendingInterview) {
+    if is_json() {
+        emit(&PendingInterviewView::from(pending));
+        return;
+    }
+    let Some(last) = pending.events.last() else {
+        println!("nothing new since handled {}", pending.handled);
+        return;
+    };
+    print_interview_events(&pending.events);
+    println!();
+    println!(
+        "after you act on these, patch {{\"agent\":{{\"handled\":{}}}}}",
+        last.seq
+    );
+}
+
+pub fn finished_interview(finished: &FinishedInterview) {
+    if is_json() {
+        emit(&FinishedInterviewView::from(finished));
+        return;
+    }
+    println!(
+        "finished {}; ticket {} resolved: {}",
+        finished.interview.slug, finished.ticket.slug, finished.ticket.resolution
+    );
+    for decision in &finished.decisions {
+        println!(
+            "{} {}: {}",
+            decision.status.as_str(),
+            decision.reference(),
+            decision.content.title
+        );
     }
 }
 

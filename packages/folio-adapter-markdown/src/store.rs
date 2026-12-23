@@ -261,6 +261,11 @@ impl ProjectStore for MarkdownStore {
             .map(|(_, frontmatter, _)| frontmatter.into_project())
             .collect()
     }
+
+    fn delete(&self, project: &Project) -> DomainResult<()> {
+        let dir = self.project_dir_by_id(&project.id)?;
+        fs::remove_dir_all(dir).map_err(io_error)
+    }
 }
 
 impl TicketStore for MarkdownStore {
@@ -301,6 +306,15 @@ impl TicketStore for MarkdownStore {
             .map(|(_, frontmatter, body)| frontmatter.into_ticket(body))
             .collect()
     }
+
+    fn delete(&self, ticket: &Ticket) -> DomainResult<()> {
+        let project = self.project_dir_by_id(&ticket.project_id)?;
+        remove_record(
+            &self
+                .tickets_dir(&project)
+                .join(format!("{}.md", ticket.slug)),
+        )
+    }
 }
 
 impl PlanStore for MarkdownStore {
@@ -338,6 +352,11 @@ impl PlanStore for MarkdownStore {
             .filter(|(_, frontmatter, _)| frontmatter.kind == "plan")
             .map(|(_, frontmatter, _)| frontmatter.into_plan())
             .collect()
+    }
+
+    fn delete(&self, plan: &Plan) -> DomainResult<()> {
+        let project = self.project_dir_by_id(&plan.project_id)?;
+        remove_record(&self.plans_dir(&project).join(format!("{}.md", plan.slug)))
     }
 }
 
@@ -383,11 +402,7 @@ impl EntryStore for MarkdownStore {
 
     fn delete(&self, entry: &Entry) -> DomainResult<()> {
         let project = self.project_dir_by_id(&entry.project_id)?;
-        let path = self.entry_path(&project, entry);
-        if path.exists() {
-            fs::remove_file(path).map_err(io_error)?;
-        }
-        Ok(())
+        remove_record(&self.entry_path(&project, entry))
     }
 }
 
@@ -423,6 +438,17 @@ impl KnowledgeStore for MarkdownStore {
             .filter(|(_, frontmatter, _)| frontmatter.kind == "knowledge")
             .map(|(_, frontmatter, body)| frontmatter.into_knowledge(body))
             .collect()
+    }
+
+    fn delete(&self, knowledge: &Knowledge) -> DomainResult<()> {
+        remove_record(&self.knowledge_root().join(format!("{}.md", knowledge.slug)))
+    }
+}
+
+fn remove_record(path: &Path) -> DomainResult<()> {
+    match fs::remove_file(path) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(io_error(error)),
+        _ => Ok(()),
     }
 }
 
@@ -897,6 +923,25 @@ impl TicketEventStore for MarkdownStore {
                 row.into_event()
             })
             .collect()
+    }
+
+    fn remove(&self, project: &Id, ticket: &Id) -> DomainResult<()> {
+        let folder = self
+            .project_dir_by_id(project)?
+            .join("tickets")
+            .join(ticket.to_string());
+        remove_record(&folder.join("events.ndjson"))?;
+        match fs::remove_dir(&folder) {
+            Err(error)
+                if !matches!(
+                    error.kind(),
+                    std::io::ErrorKind::NotFound | std::io::ErrorKind::DirectoryNotEmpty
+                ) =>
+            {
+                Err(io_error(error))
+            }
+            _ => Ok(()),
+        }
     }
 }
 

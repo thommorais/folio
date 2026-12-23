@@ -135,4 +135,11 @@ impl Folio {
         self.feedback.put(&feedback)?;
         Ok(feedback)
     }
+
+    pub fn reopen_feedback(&self, project_ref: &str, feedback_ref: &str) -> DomainResult<Feedback> {
+        let mut feedback = self.get_feedback(project_ref, feedback_ref)?;
+        feedback.reopen(self.clock.now())?;
+        self.feedback.put(&feedback)?;
+        Ok(feedback)
+    }
 }

@@ -5,7 +5,7 @@ import { err, ok, type Safe } from '@thom/safe-return'
 import { useLocation, useNavigate } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
 import { PanelLeft } from 'lucide-static'
-import { createSignal, Match, onSettled, Show, Switch } from 'solid-js'
+import { createEffect, createSignal, Match, onSettled, Show, Switch } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { fromPromise } from 'xstate'
 import { useActor } from '_/app/actor/use-actor'
@@ -14,8 +14,10 @@ import { deepLinkPath, homePath, projectPath, workspacePath } from '_/app/route-
 import { createThemeControl } from '_/app/theme'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
+import { modalOpen } from '_/components/ui/modal'
+import { NoticeProvider, useNotify } from '_/components/ui/notice'
 import { IconButton } from '_/components/ui/icon-button'
-import { installRefreshListener } from '_/app/refresh'
+import { installRefreshListener, useDataRefresh } from '_/app/refresh'
 import { useWorkspaceInbox } from '_/features/inbox/use-inbox'
 import { CommandPalette } from '_/features/search/palette'
 import { ShortcutSheet } from './shortcut-sheet'
@@ -26,17 +28,17 @@ import { type ShellData, shellMachine } from './shell.machine'
 import { Sidebar } from './sidebar'
 
 const LAST_WORKSPACE_KEY = 'folio.workspace'
+const SIDEBAR_KEY = 'folio.sidebar'
 
 const loadShellData = async (container: Container): Promise<Safe<ShellData, WorkspaceError>> => {
 	const status = await container.workspace.status()
 	if (!status.success) return status
-	const [projects, checks] = await Promise.all([container.projects.list(), container.checks?.list()])
+	const projects = await container.projects.list()
 	if (!projects.success) return err(WorkspaceError.Unavailable)
 
 	return ok({
 		workspace: status.data,
 		projects: projects.data.filter(project => !project.archived),
-		failedChecks: checks?.success ? failedRuns(checks.data) : 0,
 	})
 }
 
@@ -44,14 +46,46 @@ const insideMacTauri = (): boolean => '__TAURI_INTERNALS__' in window && navigat
 
 const collapsedInset = (): string => (insideMacTauri() ? '116px' : '44px')
 
+const SwitchError = (props: { readonly error?: WorkspaceError }) => {
+	const content = useIntlayer('navigation')
+	const notify = useNotify()
+	createEffect(
+		() => (props.error === undefined ? undefined : content.switchFailed[props.error].value),
+		text => {
+			if (text !== undefined) notify({ text })
+		},
+	)
+	return null
+}
+
 const AppShell = (props: { readonly children?: JSX.Element }) => {
 	const content = useIntlayer('navigation')
 	const container = useContainer()
 	const themeControl = createThemeControl()
-	const [collapsed, setCollapsed] = createSignal(false)
+	const [collapsed, setCollapsed] = createSignal(window.localStorage.getItem(SIDEBAR_KEY) === 'hidden')
+	const showSidebar = (shown: boolean) => {
+		setCollapsed(!shown)
+		if (shown) window.localStorage.removeItem(SIDEBAR_KEY)
+		else window.localStorage.setItem(SIDEBAR_KEY, 'hidden')
+	}
 	const [paletteOpen, setPaletteOpen] = createSignal(false)
 	const [sheetOpen, setSheetOpen] = createSignal(false)
 	const account = container.account?.current()
+	const navigate = useNavigate()
+	const enter = async (path: string) => {
+		const previous = data()?.workspace.root
+		const loaded = await loadShellData(container)
+		if (!loaded.success) {
+			if (previous !== undefined) await container.workspace.open(previous)
+			return loaded
+		}
+		window.localStorage.setItem(LAST_WORKSPACE_KEY, path)
+		if (previous !== undefined) {
+			navigate(homePath())
+			void countChecks()
+		}
+		return loaded
+	}
 	const [snapshot, send] = useActor(
 		shellMachine.provide({
 			actors: {
@@ -65,25 +99,36 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 				open: fromPromise(async ({ input }: { input: string }) => {
 					const opened = await container.workspace.open(input)
 					if (!opened.success) return opened
-					window.localStorage.setItem(LAST_WORKSPACE_KEY, input)
-					return loadShellData(container)
+					return enter(input)
 				}),
 				create: fromPromise(async ({ input }: { input: { path: string; name: string } }) => {
 					const created = await container.workspace.create(input.path, input.name)
 					if (!created.success) return created
-					window.localStorage.setItem(LAST_WORKSPACE_KEY, input.path)
-					return loadShellData(container)
+					return enter(input.path)
 				}),
 			},
 		}),
 	)
 
 	const data = () => snapshot().context.data
+	const [checkCounts, setCheckCounts] = createSignal({ failed: 0, waiting: 0 })
+	const countChecks = async () => {
+		if (container.checks === undefined) return
+		const [runs, reviews] = await Promise.all([container.checks.list(), container.checks.reviews()])
+		setCheckCounts({
+			failed: runs.success ? failedRuns(runs.data) : 0,
+			waiting: reviews.success ? reviews.data.length : 0,
+		})
+	}
+	useDataRefresh(() => void countChecks())
+	onSettled(() => {
+		void countChecks()
+		return container.checks?.watch(() => void countChecks())
+	})
 	const chooseFolder = async () => {
 		const path = await container.folders?.pick()
-		if (path) send({ type: 'OPEN', path })
+		if (path && path !== data()?.workspace.root) send({ type: 'OPEN', path })
 	}
-	const navigate = useNavigate()
 	const location = useLocation()
 
 	onSettled(() =>
@@ -123,6 +168,7 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 			if (target !== undefined) navigate(target)
 		}
 		const onKey = (event: KeyboardEvent) => {
+			if (modalOpen() && !paletteOpen() && !sheetOpen()) return
 			if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
 				event.preventDefault()
 				setSheetOpen(false)
@@ -137,6 +183,7 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 				}
 				return
 			}
+			if (paletteOpen()) return
 			if (goPending) {
 				goPending = false
 				clearTimeout(goTimer)
@@ -184,6 +231,7 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 					error={snapshot().context.createError}
 					pending={snapshot().matches('creating')}
 					onCreate={name => send({ type: 'CREATE', name })}
+					current={data()?.workspace.name}
 					onBack={() => send({ type: 'BACK' })}
 				/>
 			</Match>
@@ -194,67 +242,78 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 				</main>
 			</Match>
 			<Match when={data()}>
-				{loaded => {
-					const inbox = useWorkspaceInbox()
-					onSettled(() => installRefreshListener(() => inbox.refresh()))
-					return (
-						<ShellContext
-							value={{
-								inbox,
-								projectChanged: project => send({ type: 'PROJECT_CHANGED', project }),
-								workspace: () => loaded().workspace,
-								projects: () => loaded().projects,
-								reload: () => send({ type: 'RETRY' }),
-							}}
-						>
-							<div class='flex h-full'>
-								<Show
-									when={!collapsed()}
-									fallback={
-										<div data-tauri-drag-region class='absolute top-1.5 left-2 z-10 flex h-9 items-center'>
-											<div class={insideMacTauri() ? 'w-[72px]' : ''} />
-											<IconButton
-												icon={PanelLeft}
-												label={content.toggleSidebar.value}
-												class='size-6.5'
-												onClick={() => setCollapsed(false)}
-											/>
+				{loaded => (
+					<Show when={loaded().workspace.root} keyed>
+						{(_root: string) => {
+							const inbox = useWorkspaceInbox()
+							onSettled(() => installRefreshListener(() => inbox.refresh()))
+							return (
+								<ShellContext
+									value={{
+										inbox,
+										projectChanged: project => send({ type: 'PROJECT_CHANGED', project }),
+										workspace: () => loaded().workspace,
+										projects: () => loaded().projects,
+										reload: () => send({ type: 'RETRY' }),
+									}}
+								>
+									<NoticeProvider>
+										<SwitchError error={snapshot().context.openError} />
+										<div class='flex h-full'>
+											<Show
+												when={!collapsed()}
+												fallback={
+													<div data-tauri-drag-region class='absolute top-1.5 left-2 z-10 flex h-9 items-center'>
+														<div class={insideMacTauri() ? 'w-[72px]' : ''} />
+														<IconButton
+															icon={PanelLeft}
+															label={content.toggleSidebar.value}
+															class='size-6.5'
+															onClick={() => showSidebar(true)}
+														/>
+													</div>
+												}
+											>
+												<Sidebar
+													workspaceName={loaded().workspace.name}
+													projects={loaded().projects}
+													unread={inbox.unread().length}
+													failedChecks={checkCounts().failed}
+													waitingReviews={checkCounts().waiting}
+													accountName={account?.name}
+													accountInitials={
+														account ? initials(account.name) : initials(loaded().workspace.user ?? 'you')
+													}
+													theme={themeControl.theme()}
+													onCycleTheme={themeControl.cycle}
+													onToggle={() => showSidebar(false)}
+													onSwitchWorkspace={container.folders ? () => void chooseFolder() : undefined}
+													onSearch={() => setPaletteOpen(true)}
+													titlebarInset={insideMacTauri()}
+													onCreateProject={async name => {
+														const created = await container.projects.create(name)
+														if (!created.success) return created.error
+														send({ type: 'RETRY' })
+														navigate(projectPath(created.data.slug, 'tickets'))
+														return undefined
+													}}
+												/>
+											</Show>
+											<main
+												class='min-w-0 flex-1 overflow-hidden'
+												style={{ '--shell-inset': collapsed() ? collapsedInset() : '0px' }}
+											>
+												{props.children}
+											</main>
 										</div>
-									}
-								>
-									<Sidebar
-										workspaceName={loaded().workspace.name}
-										projects={loaded().projects}
-										unread={inbox.unread().length}
-										failedChecks={loaded().failedChecks}
-										accountName={account?.name}
-										accountInitials={account ? initials(account.name) : initials(loaded().workspace.user ?? 'you')}
-										theme={themeControl.theme()}
-										onCycleTheme={themeControl.cycle}
-										onToggle={() => setCollapsed(true)}
-										onSearch={() => setPaletteOpen(true)}
-										titlebarInset={insideMacTauri()}
-										onCreateProject={async name => {
-											const created = await container.projects.create(name)
-											if (!created.success) return created.error
-											send({ type: 'RETRY' })
-											navigate(projectPath(created.data.slug, 'tickets'))
-											return undefined
-										}}
-									/>
-								</Show>
-								<main
-									class='min-w-0 flex-1 overflow-hidden'
-									style={{ '--shell-inset': collapsed() ? collapsedInset() : '0px' }}
-								>
-									{props.children}
-								</main>
-							</div>
-							<CommandPalette open={paletteOpen()} onOpenChange={setPaletteOpen} />
-							<ShortcutSheet open={sheetOpen()} onClose={() => setSheetOpen(false)} />
-						</ShellContext>
-					)
-				}}
+										<CommandPalette open={paletteOpen()} onOpenChange={setPaletteOpen} />
+										<ShortcutSheet open={sheetOpen()} onClose={() => setSheetOpen(false)} />
+									</NoticeProvider>
+								</ShellContext>
+							)
+						}}
+					</Show>
+				)}
 			</Match>
 			<Match when={snapshot().matches('loading')}>
 				<div class='flex h-full'>

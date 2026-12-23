@@ -1,6 +1,6 @@
 import type { Ticket, TicketRow, TicketStatus } from '@thom/desktop-core/domain/ticket'
-import { ChevronDown, ChevronRight, ChevronsUpDown, ListFilter, Plus } from 'lucide-static'
-import { createSignal, For, Show } from 'solid-js'
+import { ChevronDown, ChevronRight, ChevronsUpDown, ListFilter } from 'lucide-static'
+import { For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { cn } from 'tailwind-variants'
 import { ticketPath } from '_/app/route-paths'
@@ -11,13 +11,13 @@ import { StatusGlyph } from '_/components/records/status'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
 import { Button } from '_/components/ui/button'
+import { DropPanel } from '_/components/ui/drop-panel'
 import { FilterChip } from '_/components/ui/filter-chip'
 import { Hint } from '_/components/ui/keycap'
 import { createPanelWidth, ResizeHandle } from '_/components/ui/resizer'
-import { Segmented } from '_/components/ui/segmented'
 import { useFocusParam } from './focus-param'
 
-const TREE_PANEL = { key: 'tree', min: 240, max: 560, inset: '--shell-inset' } as const
+const TREE_PANEL = { key: 'tree', min: 288, max: 560 } as const
 
 type TicketFilter = {
 	readonly statuses: readonly TicketStatus[]
@@ -29,6 +29,7 @@ const FILTER_STATUSES: readonly TicketStatus[] = ['open', 'in_progress', 'blocke
 type TreePaneProps = {
 	readonly project: string
 	readonly rows: readonly TicketRow[]
+	readonly arrived: (id: string) => boolean
 	readonly selected?: string
 	readonly loading: boolean
 	readonly failed: boolean
@@ -40,17 +41,15 @@ type TreePaneProps = {
 	readonly onToggleAll: () => void
 	readonly onArchived: (shown: boolean) => void
 	readonly onRetry: () => void
-	readonly onNew: () => void
 	readonly filter: TicketFilter
 	readonly onFilter: (filter: TicketFilter) => void
-	readonly view: 'list' | 'board' | 'map'
-	readonly onView: (view: 'list' | 'board' | 'map') => void
 }
 
 const TreeRow = (props: {
 	readonly row: TicketRow
 	readonly project: string
 	readonly selected: boolean
+	readonly arrived: boolean
 	readonly onToggle: () => void
 }) => {
 	const content = useIntlayer('tickets')
@@ -60,17 +59,24 @@ const TreeRow = (props: {
 	return (
 		<li
 			role='treeitem'
+			data-highlight={props.arrived ? 'arrive' : undefined}
 			aria-level={props.row.depth + 1}
 			aria-expanded={props.row.hasChildren ? (props.row.expanded ? 'true' : 'false') : undefined}
 			aria-selected={props.selected ? 'true' : 'false'}
-			class={cn('border-line flex h-[34px] items-center gap-2 border-b pr-3 pl-3', props.selected && 'bg-dim')}
+			class={cn(
+				'border-line flex h-[34px] items-center gap-2 border-b pr-3 pl-3 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-blue',
+				props.selected && 'bg-dim',
+			)}
 		>
 			<span class='shrink-0' style={{ width: `${props.row.depth * 16}px` }} />
 			<button
 				type='button'
 				tabindex={-1}
 				aria-label={`${props.row.expanded ? content.collapse.value : content.expand.value}: ${props.row.ticket.title}`}
-				class={cn('text-muted hover:text-fg flex size-3.5 shrink-0', !props.row.hasChildren && 'invisible')}
+				class={cn(
+					'text-muted hover:text-fg relative flex size-3.5 shrink-0 before:absolute before:-inset-[5px]',
+					!props.row.hasChildren && 'invisible',
+				)}
 				onClick={() => props.onToggle()}
 			>
 				<Icon svg={props.row.expanded ? ChevronDown : ChevronRight} class='size-3.5' />
@@ -81,7 +87,7 @@ const TreeRow = (props: {
 				href={ticketPath(props.project, props.row.ticket.slug, focus())}
 				tabindex={props.selected ? 0 : -1}
 				class={cn(
-					'flex min-w-0 flex-1 items-center gap-2 text-[13px] outline-none',
+					'flex min-w-0 flex-1 items-center gap-2 text-[13px] focus-bare',
 					terminal() ? 'text-muted' : 'text-fg',
 				)}
 			>
@@ -92,8 +98,8 @@ const TreeRow = (props: {
 			</a>
 			<Show when={props.row.progress}>
 				{progress => (
-					<span class='max-xl:hidden'>
-						<ProgressMeter progress={progress()} />
+					<span class='shrink-0'>
+						<ProgressMeter progress={progress()} barClass='hidden @[22rem]:block' />
 					</span>
 				)}
 			</Show>
@@ -141,7 +147,6 @@ const TreePane = (props: TreePaneProps) => {
 	const content = useIntlayer('tickets')
 	const records = useIntlayer('records')
 	const panel = createPanelWidth(TREE_PANEL)
-	const [filterOpen, setFilterOpen] = createSignal(false)
 	const activeStatuses = () => (props.filter.statuses.length === 0 ? FILTER_STATUSES : props.filter.statuses)
 	const toggleStatus = (status: TicketStatus) => {
 		const current = activeStatuses()
@@ -151,95 +156,68 @@ const TreePane = (props: TreePaneProps) => {
 
 	return (
 		<section
-			class='border-line relative flex h-full w-[calc(20rem+var(--shell-inset,0px))] shrink-0 flex-col border-r xl:w-[calc(24rem+var(--shell-inset,0px))]'
+			class='border-line relative flex h-full w-80 shrink-0 flex-col border-r xl:w-96'
 			aria-labelledby='tickets-title'
 			style={panel.style()}
 		>
-			<header
-				data-tauri-drag-region
-				class='border-line flex h-12 shrink-0 items-center justify-between border-b pr-3 pl-[calc(var(--shell-inset,0px)+1rem)]'
-			>
-				<h1 id='tickets-title' class='text-fg text-[15px] font-medium'>
-					{content.title.value}
-				</h1>
-				<Segmented.Root defaultValue='list'>
-					<Segmented.List aria-label={content.views.value}>
-						<Segmented.Trigger value='list'>{content.list.value}</Segmented.Trigger>
-						<Segmented.Trigger value='board' onClick={() => props.onView('board')}>
-							{content.board.value}
-						</Segmented.Trigger>
-						<Segmented.Trigger value='map' onClick={() => props.onView('map')}>
-							{content.map.value}
-						</Segmented.Trigger>
-					</Segmented.List>
-				</Segmented.Root>
-				<Button tone='primary' onClick={() => props.onNew()}>
-					<Icon svg={Plus} />
-					{content.newTicket.value}
-				</Button>
-			</header>
-			<div class='border-line flex shrink-0 items-center gap-1.5 border-b py-2 pr-3 pl-4'>
+			<div class='border-line @container relative z-10 flex h-12 shrink-0 items-center gap-1.5 border-b pr-3 pl-4'>
 				<FilterChip
 					name={content.archived.value}
 					value={props.includeArchived ? content.shown.value : content.hidden.value}
 					removeLabel={props.includeArchived ? content.hideArchived.value : content.showArchived.value}
 					onRemove={() => props.onArchived(!props.includeArchived)}
 				/>
-				<div class='relative'>
-					<Button
-						tone='ghost'
-						aria-expanded={filterOpen() ? 'true' : 'false'}
-						onClick={() => setFilterOpen(open => !open)}
+				<DropPanel
+					label={content.filter.value}
+					class='w-60 gap-2 p-2'
+					trigger={({ open, toggle }) => (
+						<Button tone='ghost' aria-expanded={open() ? 'true' : 'false'} onClick={toggle}>
+							<Icon svg={ListFilter} />
+							{content.filter.value}
+						</Button>
+					)}
+				>
+					<input
+						ref={element => queueMicrotask(() => element.focus())}
+						type='search'
+						aria-label={content.filter.value}
+						value={props.filter.text}
+						placeholder={content.filterPlaceholder.value}
+						class='border-line text-fg h-7 w-full border bg-transparent px-2 text-[12px]'
+						onInput={event => props.onFilter({ ...props.filter, text: event.currentTarget.value })}
+					/>
+					<For each={FILTER_STATUSES}>
+						{status => (
+							<label class='text-fg hover:bg-dim flex items-center gap-2 px-1 py-0.5 text-[12px]'>
+								<input
+									type='checkbox'
+									checked={activeStatuses().includes(status)}
+									onChange={() => toggleStatus(status)}
+								/>
+								{records.statuses[status].value}
+							</label>
+						)}
+					</For>
+					<button
+						type='button'
+						class='text-muted hover:text-fg self-start text-[11px]'
+						onClick={() => props.onFilter({ statuses: [], text: '' })}
 					>
-						<Icon svg={ListFilter} />
-						{content.filter.value}
-					</Button>
-					<Show when={filterOpen()}>
-						<div
-							role='group'
-							aria-label={content.filter.value}
-							class='border-line bg-canvas absolute top-8 left-0 z-20 flex w-60 flex-col gap-2 border p-2 shadow-lg'
-						>
-							<input
-								type='search'
-								aria-label={content.filter.value}
-								value={props.filter.text}
-								placeholder={content.filterPlaceholder.value}
-								class='border-line text-fg h-7 w-full border bg-transparent px-2 text-[12px] outline-none'
-								onInput={event => props.onFilter({ ...props.filter, text: event.currentTarget.value })}
-							/>
-							<For each={FILTER_STATUSES}>
-								{status => (
-									<label class='text-fg hover:bg-dim flex items-center gap-2 px-1 py-0.5 text-[12px]'>
-										<input
-											type='checkbox'
-											checked={activeStatuses().includes(status)}
-											onChange={() => toggleStatus(status)}
-										/>
-										{records.statuses[status].value}
-									</label>
-								)}
-							</For>
-							<button
-								type='button'
-								class='text-muted hover:text-fg self-start text-[11px]'
-								onClick={() => props.onFilter({ statuses: [], text: '' })}
-							>
-								{content.clearFilter.value}
-							</button>
-						</div>
-					</Show>
-				</div>
+						{content.clearFilter.value}
+					</button>
+				</DropPanel>
 				<span class='flex-1' />
 				<Button
 					tone='ghost'
 					aria-label={props.allExpanded ? content.collapseAll.value : content.expandAll.value}
-					class='whitespace-nowrap'
+					title={props.allExpanded ? content.collapseAll.value : content.expandAll.value}
+					class='shrink-0 whitespace-nowrap'
 					onClick={() => props.onToggleAll()}
 				>
 					<Icon svg={ChevronsUpDown} />
-					<span class='max-xl:hidden'>{props.allExpanded ? content.collapseAll.value : content.expandAll.value}</span>
-					<span class='xl:hidden'>{content.all.value}</span>
+					<span class='hidden @[20.5rem]:inline'>
+						{props.allExpanded ? content.collapseAll.value : content.expandAll.value}
+					</span>
 				</Button>
 			</div>
 			<Show when={props.focusTrail}>
@@ -253,7 +231,7 @@ const TreePane = (props: TreePaneProps) => {
 					<RowSkeleton />
 				</Show>
 				<Show when={!props.loading && !props.failed}>
-					<ul role='tree' aria-label={content.tree.value}>
+					<ul role='tree' aria-label={content.tree.value} class='@container'>
 						<For
 							each={props.rows}
 							keyed={row => row.ticket.id}
@@ -264,6 +242,7 @@ const TreePane = (props: TreePaneProps) => {
 									row={row()}
 									project={props.project}
 									selected={row().ticket.slug === props.selected}
+									arrived={props.arrived(row().ticket.id)}
 									onToggle={() => props.onToggle(row().ticket.id)}
 								/>
 							)}

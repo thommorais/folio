@@ -80,6 +80,7 @@ struct RawIssue {
     created: Option<String>,
     updated: Option<String>,
     created_by: Option<String>,
+    note: Option<String>,
 }
 
 struct RawPlan {
@@ -218,6 +219,8 @@ struct LegacyInterviewQuestion {
     rec: Option<LegacyInterviewRecommendation>,
     #[serde(default)]
     status: String,
+    #[serde(default)]
+    durable: bool,
     #[serde(default)]
     answer: Option<LegacyInterviewAnswer>,
     #[serde(default)]
@@ -496,7 +499,7 @@ fn read_tickets(
         .prepare(
             "select id, project, plan, parent, slug, title, body, status, priority, size,
                     assignee, due_date, wayfinder, external_ref, position, resolution,
-                    resolution_entry, archived, created, updated, created_by
+                    resolution_entry, archived, created, updated, created_by, note
              from journ_issues order by created",
         )
         .map_err(db_error)?;
@@ -524,6 +527,7 @@ fn read_tickets(
                 created: row.get("created")?,
                 updated: row.get("updated")?,
                 created_by: row.get("created_by")?,
+                note: row.get("note")?,
             })
         })
         .map_err(db_error)?;
@@ -583,7 +587,7 @@ fn read_tickets(
             parent,
             plan,
             tags.get(&ticket.id).cloned().unwrap_or_default(),
-            String::new(),
+            ticket.note.unwrap_or_default(),
             created,
         )
         .map_err(|_| {
@@ -1076,6 +1080,7 @@ fn legacy_question(question: LegacyInterviewQuestion) -> DomainResult<InterviewQ
         question.body,
         options,
     )?;
+    record.durable = question.durable;
     record.recommendation = question.rec.map(|recommendation| InterviewRecommendation {
         option: recommendation.option,
         why: recommendation.why,

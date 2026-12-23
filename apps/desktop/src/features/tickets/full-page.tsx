@@ -1,3 +1,4 @@
+import { formatDay } from '@thom/desktop-core/domain/day'
 import { isTerminal } from '@thom/desktop-core/domain/ticket'
 import { useParams } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
@@ -20,9 +21,6 @@ import { Gone } from '_/components/states/gone'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
 import { fullPageMachine } from './full-page.machine'
-
-const dueOf = (date: Date) =>
-	new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
 
 const Row = (props: { readonly label: string; readonly children: JSX.Element }) => (
 	<div class='border-line grid grid-cols-[6rem_minmax(0,1fr)] items-start gap-2 border-b py-1.5'>
@@ -140,7 +138,7 @@ const TicketFullPage = () => {
 										</Row>
 										<Row label={content.due.value}>
 											<span class='font-mono text-[12px]'>
-												{current().dueDate === undefined ? content.none.value : dueOf(current().dueDate!)}
+												{current().dueDate === undefined ? content.none.value : formatDay(current().dueDate!)}
 											</span>
 										</Row>
 										<Row label={content.tags.value}>

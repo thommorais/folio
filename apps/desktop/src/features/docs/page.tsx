@@ -1,5 +1,6 @@
 import { formatAge } from '@thom/desktop-core/domain/age'
 import { type Entry, entryHeadline } from '@thom/desktop-core/domain/entry'
+import { excerptOf } from '@thom/desktop-core/domain/excerpt'
 import type { Ticket } from '@thom/desktop-core/domain/ticket'
 import { useNavigate, useParams } from '@solidjs/router'
 import { Search } from 'lucide-static'
@@ -19,14 +20,16 @@ import { useDocumentEditor } from './use-document-editor'
 
 const DocRow = (props: { readonly project: string; readonly doc: Entry; readonly now: Date }) => {
 	const content = useIntlayer('docs')
-	const title = () => props.doc.title || entryHeadline(props.doc)
+	const title = () => entryHeadline(props.doc)
 
 	return (
 		<li class='border-line border-b py-3'>
 			<a href={docPath(props.project, props.doc.slug)} class='text-fg block text-[13px] font-medium hover:underline'>
 				{title()}
 			</a>
-			<p class='text-muted line-clamp-2 text-xs text-pretty'>{entryHeadline(props.doc)}</p>
+			<Show when={excerptOf(title(), props.doc.body)}>
+				{excerpt => <p class='text-muted line-clamp-2 text-xs text-pretty'>{excerpt()}</p>}
+			</Show>
 			<div class='text-faint flex flex-wrap items-center gap-2 pt-1 font-mono text-[11px]'>
 				<Show when={props.doc.slug}>{slug => <span class='border-line border px-1 py-0.5'>{slug()}</span>}</Show>
 				<span>{content.updated({ age: formatAge(props.doc.updatedAt, props.now) }).value}</span>
@@ -80,7 +83,7 @@ const DocDetail = (props: {
 									kindLabel={content.kind.value}
 									backHref={docPath(props.project)}
 									backLabel={content.backToDocs.value}
-									cli={`folio doc get ${entry().slug ?? entry().id} --project ${props.project}`}
+									cli={`folio doc show ${entry().slug ?? entry().id} --project ${props.project}`}
 									onThisPage={content.onThisPage.value}
 									updated={age => content.updated({ age }).value}
 									underTicket={id => content.underTicket({ id }).value}
@@ -146,13 +149,13 @@ const DocsIndex = (props: {
 				hint={content.hint.value}
 				actions={
 					<div class='flex items-center gap-2'>
-						<label class='border-line text-muted flex h-7.5 w-56 items-center gap-1.5 border px-2'>
+						<label class='border-line text-muted focus-within:outline-blue flex h-7.5 w-56 items-center gap-1.5 border px-2 focus-within:outline-2 focus-within:-outline-offset-1'>
 							<Icon svg={Search} class='size-3.5' />
 							<input
 								type='search'
 								aria-label={content.search.value}
 								placeholder={content.search.value}
-								class='text-fg placeholder:text-faint w-full bg-transparent text-[13px] outline-none'
+								class='text-fg placeholder:text-faint focus-bare w-full bg-transparent text-[13px]'
 								onInput={event => setQuery(event.currentTarget.value)}
 							/>
 						</label>
@@ -190,7 +193,9 @@ const DocsIndex = (props: {
 								{content.projectDocs.value}
 							</h2>
 							<span class='text-muted font-mono text-[11px]'>
-								{content.count({ count: String(projectDocs().length) }).value}
+								{projectDocs().length === 1
+									? content.oneDoc.value
+									: content.count({ count: String(projectDocs().length) }).value}
 							</span>
 						</div>
 						<ul>

@@ -17,6 +17,7 @@ type LoadInput = {
 
 type TicketsEvent =
 	| { readonly type: 'RETRY' }
+	| { readonly type: 'REFRESH' }
 	| { readonly type: 'TOGGLE'; readonly id: string }
 	| { readonly type: 'EXPAND'; readonly id: string }
 	| { readonly type: 'COLLAPSE'; readonly id: string }
@@ -79,6 +80,13 @@ const toggled = (expanded: ReadonlySet<string>, id: string, open: boolean): Read
 	return next
 }
 
+const withTicket = (context: TicketsContext, ticket: Ticket): readonly Ticket[] => {
+	const hidden = ticket.archived && !context.includeArchived
+	const tickets = context.tickets ?? []
+	if (!tickets.some(item => item.id === ticket.id)) return hidden ? tickets : [...tickets, ticket]
+	return tickets.flatMap(item => (item.id !== ticket.id ? [item] : hidden ? [] : [ticket]))
+}
+
 const ticketsMachine = setup({
 	types: {
 		context: {} as TicketsContext,
@@ -86,6 +94,11 @@ const ticketsMachine = setup({
 	},
 	actors: {
 		load: fromPromise<Safe<readonly Ticket[], TicketsError>, LoadInput>(missing),
+	},
+	actions: {
+		update: assign({
+			tickets: ({ context, event }) => (event.type === 'UPDATE' ? withTicket(context, event.ticket) : context.tickets),
+		}),
 	},
 }).createMachine({
 	id: 'tickets',
@@ -122,9 +135,7 @@ const ticketsMachine = setup({
 		EXPAND_ALL: {
 			actions: assign({
 				expanded: ({ context }) =>
-					new Set(
-						(context.tickets ?? []).flatMap(ticket => (ticket.parentId ? [ticket.parentId] : [])),
-					),
+					new Set((context.tickets ?? []).flatMap(ticket => (ticket.parentId ? [ticket.parentId] : []))),
 			}),
 		},
 		FOCUS: {
@@ -142,16 +153,7 @@ const ticketsMachine = setup({
 			}),
 		},
 		COLLAPSE_ALL: { actions: assign({ expanded: () => new Set<string>() }) },
-		UPDATE: {
-			actions: assign({
-				tickets: ({ context, event }) => {
-					const hidden = event.ticket.archived && !context.includeArchived
-					const tickets = context.tickets ?? []
-					if (!tickets.some(item => item.id === event.ticket.id)) return hidden ? tickets : [...tickets, event.ticket]
-					return tickets.flatMap(item => (item.id !== event.ticket.id ? [item] : hidden ? [] : [event.ticket]))
-				},
-			}),
-		},
+		UPDATE: { actions: 'update' },
 	},
 	states: {
 		idle: {},
@@ -173,8 +175,22 @@ const ticketsMachine = setup({
 				onError: { target: 'failed' },
 			},
 		},
-		failed: { on: { RETRY: { target: 'loading' } } },
-		ready: { on: { RETRY: { target: 'loading' } } },
+		refreshing: {
+			on: { UPDATE: { target: 'refreshing', reenter: true, actions: 'update' } },
+			invoke: {
+				src: 'load',
+				input: ({ context }) => ({ project: context.project, includeArchived: context.includeArchived }),
+				onDone: {
+					target: 'ready',
+					actions: assign({
+						tickets: ({ context, event }) => (event.output.success ? event.output.data : context.tickets),
+					}),
+				},
+				onError: { target: 'ready' },
+			},
+		},
+		failed: { on: { RETRY: { target: 'loading' }, REFRESH: { target: 'loading' } } },
+		ready: { on: { RETRY: { target: 'loading' }, REFRESH: { target: 'refreshing' } } },
 	},
 })
 

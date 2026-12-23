@@ -1,6 +1,6 @@
 import type { WorkspaceError } from '@thom/desktop-core/ports/workspace'
 import { FolderPlus } from 'lucide-static'
-import { createSignal, Show } from 'solid-js'
+import { createSignal, Show, untrack } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { Icon } from '_/components/icon'
 import { Button } from '_/components/ui/button'
@@ -10,6 +10,7 @@ type CreateWorkspaceProps = {
 	readonly error?: WorkspaceError
 	readonly pending: boolean
 	readonly onCreate: (name: string) => void
+	readonly current?: string
 	readonly onBack: () => void
 }
 
@@ -21,7 +22,7 @@ const folderName = (path: string): string =>
 
 const CreateWorkspace = (props: CreateWorkspaceProps) => {
 	const content = useIntlayer('navigation')
-	const [name, setName] = createSignal(folderName(props.path))
+	const [name, setName] = createSignal(untrack(() => folderName(props.path)))
 
 	return (
 		<main class='flex h-full flex-col'>
@@ -53,7 +54,7 @@ const CreateWorkspace = (props: CreateWorkspaceProps) => {
 					}
 					spellcheck={false}
 					autocomplete='off'
-					class='border-line text-fg focus:border-fg h-8 border bg-transparent px-2 text-xs outline-none select-text'
+					class='border-line text-fg h-8 border bg-transparent px-2 text-xs select-text'
 				/>
 				<Show when={props.error}>
 					{error => (
@@ -67,7 +68,9 @@ const CreateWorkspace = (props: CreateWorkspaceProps) => {
 						{content.create.submit.value}
 					</Button>
 					<Button tone='outline' type='button' disabled={props.pending} onClick={() => props.onBack()}>
-						{content.create.other.value}
+						{props.current === undefined
+							? content.create.other.value
+							: content.create.backTo({ workspace: props.current }).value}
 					</Button>
 				</div>
 			</form>

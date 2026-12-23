@@ -1,4 +1,4 @@
-import type { CheckRun } from '@thom/desktop-core/domain/check'
+import type { CheckRun, WaitingReview } from '@thom/desktop-core/domain/check'
 import type { ChecksPort } from '@thom/desktop-core/ports/checks'
 import { ok } from '@thom/safe-return'
 import { hoursBefore } from './clock'
@@ -34,11 +34,26 @@ const DEMO_VERIFY_RUN: CheckRun = {
 	skipped: [],
 }
 
-const createFixtureChecks = (runs: readonly CheckRun[] = DEMO_CHECK_RUNS): ChecksPort => {
+const DEMO_WAITING_REVIEWS: readonly WaitingReview[] = [
+	{
+		id: 'rv_4f1c9a20',
+		repo: 'folio',
+		dir: '/work/folio',
+		goal: 'Fixture review that waits for a decision',
+		at: hoursBefore(0.5),
+	},
+]
+
+const createFixtureChecks = (
+	runs: readonly CheckRun[] = DEMO_CHECK_RUNS,
+	reviews: readonly WaitingReview[] = DEMO_WAITING_REVIEWS,
+): ChecksPort => {
 	let current = runs
 
 	return {
 		list: async () => ok(current),
+		reviews: async () => ok(reviews),
+		watch: () => () => {},
 		available: async () => ok(true),
 		run: async () => {
 			current = [DEMO_VERIFY_RUN, ...current]
@@ -47,4 +62,4 @@ const createFixtureChecks = (runs: readonly CheckRun[] = DEMO_CHECK_RUNS): Check
 	}
 }
 
-export { createFixtureChecks, DEMO_CHECK_RUNS, DEMO_VERIFY_RUN }
+export { createFixtureChecks, DEMO_CHECK_RUNS, DEMO_VERIFY_RUN, DEMO_WAITING_REVIEWS }

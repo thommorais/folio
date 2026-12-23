@@ -12,7 +12,6 @@ type PanelOptions = {
 	readonly key: string
 	readonly min: number
 	readonly max: number
-	readonly inset?: string
 }
 
 type PanelWidth = {
@@ -23,7 +22,6 @@ type PanelWidth = {
 	readonly reset: () => void
 	readonly min: number
 	readonly max: number
-	readonly inset?: string
 }
 
 const storageKey = (key: string): string => `${STORAGE_PREFIX}${key}`
@@ -46,11 +44,10 @@ const createPanelWidth = (options: PanelOptions): PanelWidth => {
 		width,
 		min: options.min,
 		max: options.max,
-		...(options.inset ? { inset: options.inset } : {}),
 		style: () => {
 			const value = width()
 			if (value === undefined) return {}
-			return { width: options.inset ? `calc(${value}px + var(${options.inset}, 0px))` : `${value}px` }
+			return { width: `${value}px` }
 		},
 		preview: next => setWidth(clamp(next, options.min, options.max)),
 		commit: next => {
@@ -81,13 +78,8 @@ const ResizeHandle = (props: ResizeHandleProps) => {
 	const [dragging, setDragging] = createSignal(false)
 	let restoreBody: (() => void) | undefined
 
-	const measure = (panel: HTMLElement): number => {
-		const inset = props.panel.inset ? Number.parseFloat(getComputedStyle(panel).getPropertyValue(props.panel.inset)) : 0
-		return panel.getBoundingClientRect().width - (Number.isFinite(inset) ? inset : 0)
-	}
-
 	const currentWidth = (handle: HTMLElement): number =>
-		props.panel.width() ?? (handle.parentElement ? measure(handle.parentElement) : props.panel.min)
+		props.panel.width() ?? (handle.parentElement ? handle.parentElement.getBoundingClientRect().width : props.panel.min)
 
 	const stopDragging = () => {
 		restoreBody?.()
@@ -167,7 +159,7 @@ const ResizeHandle = (props: ResizeHandleProps) => {
 			aria-valuenow={value()}
 			tabindex={0}
 			class={cn(
-				'group focus-visible:outline-fg/50 absolute inset-y-0 z-20 w-1.5 touch-none cursor-col-resize outline-none focus-visible:outline-1',
+				'group absolute inset-y-0 z-20 w-1.5 touch-none cursor-col-resize',
 				props.edge === 'right' ? '-right-[3px]' : '-left-[3px]',
 				props.class,
 			)}

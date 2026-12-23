@@ -69,6 +69,27 @@ impl Folio {
         Ok(entry)
     }
 
+    pub(crate) fn entry_of_kind(
+        &self,
+        project: &Project,
+        kind: EntryKind,
+        reference: &str,
+    ) -> DomainResult<Entry> {
+        if let Ok(slug) = Slug::parse(reference.trim())
+            && let Some(entry) = self.entries.by_slug(&project.id, kind, &slug)?
+        {
+            return Ok(entry);
+        }
+        let entry = self.entry_by_ref(project, reference)?;
+        if entry.kind != kind {
+            return Err(DomainError::NotFound(format!(
+                "{} {reference}",
+                kind.as_str()
+            )));
+        }
+        Ok(entry)
+    }
+
     pub(crate) fn knowledge_by_ref(
         &self,
         reference: &str,

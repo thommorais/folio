@@ -19,6 +19,10 @@ const createTauriFeedback = (invoke: Invoke): FeedbackPort => ({
 		const result = await call<FeedbackDto>(invoke, 'resolve_feedback', { project, feedback })
 		return result.success ? ok(toFeedback(result.data)) : err(toFeedbackError(result.error))
 	},
+	reopen: async (project, feedback) => {
+		const result = await call<FeedbackDto>(invoke, 'reopen_feedback', { project, feedback })
+		return result.success ? ok(toFeedback(result.data)) : err(toFeedbackError(result.error))
+	},
 	linkIssue: async (project, feedback, ticket) => {
 		const result = await call<FeedbackDto>(invoke, 'link_feedback', { project, feedback, ticket: ticket ?? null })
 		return result.success ? ok(toFeedback(result.data)) : err(toFeedbackError(result.error))

@@ -15,6 +15,7 @@ import {
 	LayoutDashboard,
 	ListTree,
 	MessageSquare,
+	MessagesSquare,
 	Moon,
 	Notebook,
 	PanelLeft,
@@ -48,6 +49,7 @@ const SECTIONS: readonly { readonly key: ProjectSection; readonly icon: string }
 	{ key: 'activity', icon: Activity },
 	{ key: 'journal', icon: Notebook },
 	{ key: 'decisions', icon: Scale },
+	{ key: 'interviews', icon: MessagesSquare },
 	{ key: 'feedback', icon: MessageSquare },
 ]
 
@@ -58,12 +60,14 @@ type SidebarProps = {
 	readonly projects: readonly Project[]
 	readonly unread: number
 	readonly failedChecks: number
+	readonly waitingReviews: number
 	readonly accountName?: string
 	readonly accountInitials?: string
 	readonly theme: Theme
 	readonly onCycleTheme: () => void
 	readonly onToggle: () => void
 	readonly onSearch: () => void
+	readonly onSwitchWorkspace?: () => void
 	readonly titlebarInset: boolean
 	readonly onCreateProject: (name: string) => Promise<ProjectsError | undefined>
 }
@@ -100,7 +104,7 @@ const NewProjectField = (props: {
 				disabled={pending()}
 				spellcheck={false}
 				autocomplete='off'
-				class='border-line text-fg focus:border-fg placeholder:text-faint h-7 border bg-transparent px-2 text-[13px] outline-none'
+				class='border-line text-fg placeholder:text-faint h-7 border bg-transparent px-2 text-[13px]'
 				onKeyDown={(event: KeyboardEvent & { readonly currentTarget: HTMLInputElement }) => {
 					if (event.key === 'Enter') {
 						event.preventDefault()
@@ -185,6 +189,13 @@ const ProjectBranch = (props: ProjectBranchProps) => {
 
 const Sidebar = (props: SidebarProps) => {
 	const content = useIntlayer('navigation')
+	const checksMeta = () => {
+		const parts = [
+			...(props.failedChecks > 0 ? [`${props.failedChecks} ${content.failed.value}`] : []),
+			...(props.waitingReviews > 0 ? [`${props.waitingReviews} ${content.waiting.value}`] : []),
+		]
+		return parts.length > 0 ? parts.join(' · ') : undefined
+	}
 	const location = useLocation()
 	const current = createMemo(() => currentProject(location.pathname))
 	const [open, setOpen] = createSignal<ReadonlySet<string>>(() => {
@@ -224,12 +235,16 @@ const Sidebar = (props: SidebarProps) => {
 			</div>
 			<button
 				type='button'
-				class='hover:bg-dim flex items-center gap-2 p-2 text-left'
+				class='enabled:hover:bg-dim flex items-center gap-2 p-2 text-left'
+				disabled={props.onSwitchWorkspace === undefined}
+				onClick={() => props.onSwitchWorkspace?.()}
 				aria-label={`${content.switchWorkspace.value}: ${props.workspaceName}`}
 			>
 				<span class='bg-fg size-5 shrink-0' />
 				<span class='text-fg flex-1 truncate text-[13px] font-medium'>{props.workspaceName}</span>
-				<Icon svg={ChevronsUpDown} class='text-muted size-3.5' />
+				<Show when={props.onSwitchWorkspace}>
+					<Icon svg={ChevronsUpDown} class='text-muted size-3.5' />
+				</Show>
 			</button>
 			<button
 				type='button'
@@ -258,7 +273,7 @@ const Sidebar = (props: SidebarProps) => {
 					<IconButton
 						icon={Plus}
 						label={content.addProject.value}
-						class='size-5 [&_span]:size-[13px]'
+						class='-mr-0.5 size-6 [&_span]:size-[13px]'
 						onClick={() => setAdding(true)}
 					/>
 				</div>
@@ -283,7 +298,7 @@ const Sidebar = (props: SidebarProps) => {
 						href={workspacePath('checks')}
 						icon={ShieldCheck}
 						label={content.workspace.checks.value}
-						meta={props.failedChecks > 0 ? `${props.failedChecks} ${content.failed.value}` : undefined}
+						meta={checksMeta()}
 					/>
 				</div>
 			</nav>

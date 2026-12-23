@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
-use folio_application::Resume;
 use folio_application::ports::{SyncReport, SyncStatus, WorkspaceInfo};
+use folio_application::{FinishedInterview, PendingInterview, Removal, Resume, TagCount};
 use folio_domain::{
     Claim, Decision, DecisionOption, Entry, Feedback, FeedbackAnchor, FeedbackCorrection,
     FeedbackMessage, Interview, InterviewAction, InterviewAnswer, InterviewEvent, InterviewMessage,
@@ -97,6 +97,23 @@ impl From<&Ticket> for TicketView {
             archived: ticket.archived,
             created_at: ticket.created_at,
             updated_at: ticket.updated_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct RemovalView {
+    pub id: String,
+    pub detached: usize,
+    pub deleted: usize,
+}
+
+impl From<&Removal> for RemovalView {
+    fn from(removal: &Removal) -> Self {
+        Self {
+            id: removal.id.to_string(),
+            detached: removal.detached,
+            deleted: removal.deleted,
         }
     }
 }
@@ -532,6 +549,7 @@ pub struct InterviewQuestionView {
     pub body: String,
     pub options: Vec<InterviewOptionView>,
     pub recommendation: Option<InterviewRecommendationView>,
+    pub durable: bool,
     pub status: String,
     pub answer: Option<InterviewAnswerView>,
     pub thread: Vec<InterviewMessageView>,
@@ -554,6 +572,7 @@ impl From<&InterviewQuestion> for InterviewQuestionView {
                 .recommendation
                 .as_ref()
                 .map(InterviewRecommendationView::from),
+            durable: question.durable,
             status: question.status.as_str().to_string(),
             answer: question.answer.as_ref().map(InterviewAnswerView::from),
             thread: question
@@ -575,6 +594,7 @@ pub struct InterviewView {
     pub issue_id: Option<String>,
     pub terms: Vec<InterviewTermView>,
     pub questions: Vec<InterviewQuestionView>,
+    pub handled: u32,
     pub created_by: String,
     pub finished_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
@@ -600,6 +620,7 @@ impl From<&Interview> for InterviewView {
                 .iter()
                 .map(InterviewQuestionView::from)
                 .collect(),
+            handled: interview.handled,
             created_by: interview.created_by.clone(),
             finished_at: interview.finished_at,
             created_at: interview.created_at,
@@ -764,6 +785,65 @@ impl From<&InterviewEvent> for InterviewEventView {
                 .collect(),
             created_at: event.created_at,
             updated_at: event.updated_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct TagCountView {
+    pub tag: String,
+    pub total: usize,
+    pub tickets: usize,
+    pub plans: usize,
+    pub journal: usize,
+    pub docs: usize,
+}
+
+impl From<&TagCount> for TagCountView {
+    fn from(count: &TagCount) -> Self {
+        Self {
+            tag: count.tag.clone(),
+            total: count.total(),
+            tickets: count.tickets,
+            plans: count.plans,
+            journal: count.journal,
+            docs: count.docs,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct PendingInterviewView {
+    pub handled: u32,
+    pub events: Vec<InterviewEventView>,
+}
+
+impl From<&PendingInterview> for PendingInterviewView {
+    fn from(pending: &PendingInterview) -> Self {
+        Self {
+            handled: pending.handled,
+            events: pending
+                .events
+                .iter()
+                .map(InterviewEventView::from)
+                .collect(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct FinishedInterviewView {
+    pub interview: InterviewView,
+    pub ticket: TicketView,
+    pub decisions: Vec<DecisionView>,
+}
+
+impl From<&FinishedInterview> for FinishedInterviewView {
+    fn from(finished: &FinishedInterview) -> Self {
+        Self {
+            interview: InterviewView::from(&finished.interview),
+            ticket: TicketView::from(&finished.ticket),
+            decisions: finished.decisions.iter().map(DecisionView::from).collect(),
         }
     }
 }

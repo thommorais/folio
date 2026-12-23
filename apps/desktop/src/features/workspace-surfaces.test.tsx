@@ -1,7 +1,7 @@
 import { createFixtureChecks } from '@thom/adapter-desktop-fixtures/checks'
 import type { TicketsPort } from '@thom/desktop-core/ports/tickets'
 import { err, ok } from '@thom/safe-return'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { click, heading, mountApp, named, press, settle, text, type, useAppTests } from '_/test/render-app'
 
 useAppTests()
@@ -158,6 +158,59 @@ describe('Checks', () => {
 		await mountApp('/checks', { checks: createFixtureChecks([]) })
 
 		expect(body()).toContain('No verify runs yet.')
+	})
+
+	it('lists a waiting review and copies the command that shows it', async () => {
+		const writeText = vi.fn(async () => {})
+		Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+		const review = { id: 'rv_1', repo: 'acme', dir: "/work/it's acme", goal: 'Green labels', at: new Date() }
+		await mountApp('/checks', { checks: createFixtureChecks([], [review]) })
+
+		expect(body()).toContain('Waiting for your decision')
+		expect(body()).toContain('Green labels')
+
+		await click(named('Copy the command that shows this review'))
+
+		expect(writeText).toHaveBeenCalledWith(String.raw`cd '/work/it'\''s acme' && folio-review status rv_1`)
+		expect(document.querySelector('main [role="status"]')?.textContent).toBe('Copied')
+	})
+
+	it('hides the waiting section when no review waits', async () => {
+		await mountApp('/checks', { checks: createFixtureChecks([], []) })
+
+		expect(body()).not.toContain('Waiting for your decision')
+	})
+
+	it('updates the page and the sidebar when the backend reports a change', async () => {
+		const watchers = new Set<() => void>()
+		const run = { id: 'r1', goal: 'Live run', repo: 'acme', startedAt: new Date() }
+		let status: 'running' | 'failed' = 'running'
+		const checks = {
+			...createFixtureChecks([], []),
+			list: async () => ok([{ ...run, status }]),
+			watch: (changed: () => void) => {
+				watchers.add(changed)
+				return () => watchers.delete(changed)
+			},
+		}
+		const { history } = await mountApp('/checks', { checks })
+		const badge = () => text(document.querySelector('a[href="/checks"]'))
+
+		expect(body()).toContain('Running')
+		expect(badge()).not.toContain('failed')
+
+		status = 'failed'
+		for (const changed of watchers) changed()
+		await settle()
+
+		expect(body()).toContain('Failed')
+		expect(body()).not.toContain('Running')
+		expect(badge()).toContain('1 failed')
+
+		const mounted = watchers.size
+		history.set({ value: '/' })
+		await settle()
+		expect(watchers.size).toBe(mounted - 1)
 	})
 })
 

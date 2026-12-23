@@ -2,6 +2,7 @@ use std::process::Command;
 
 fn run(root: &std::path::Path, args: &[&str]) -> String {
     let output = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(root)
         .arg("--root")
         .arg(root)
         .args(args)
@@ -54,6 +55,7 @@ fn drives_a_workspace_from_the_cli() {
         &[
             "ticket",
             "history",
+            "--project",
             "acme-web",
             "oauth-callback-rejects-state",
             "--json",
@@ -96,7 +98,12 @@ fn drives_a_workspace_from_the_cli() {
 
     let resume = run(
         root,
-        &["resume", "acme-web", "oauth-callback-rejects-state"],
+        &[
+            "resume",
+            "--project",
+            "acme-web",
+            "oauth-callback-rejects-state",
+        ],
     );
     assert!(resume.contains("OAuth callback rejects state"));
     assert!(resume.contains("handoff (succeeded)"));
@@ -105,6 +112,7 @@ fn drives_a_workspace_from_the_cli() {
         root,
         &[
             "resume",
+            "--project",
             "acme-web",
             "oauth-callback-rejects-state",
             "--compact",
@@ -121,6 +129,7 @@ fn drives_a_workspace_from_the_cli() {
         &[
             "ticket",
             "resolve",
+            "--project",
             "acme-web",
             "oauth-callback-rejects-state",
             "State per attempt",
@@ -191,7 +200,14 @@ fn emits_json_and_agent_guide() {
 
     let ticket = run(
         root,
-        &["ticket", "show", "acme-web", "oauth-callback", "--json"],
+        &[
+            "ticket",
+            "show",
+            "--project",
+            "acme-web",
+            "oauth-callback",
+            "--json",
+        ],
     );
     let value: serde_json::Value = serde_json::from_str(&ticket).unwrap();
     assert_eq!(value["slug"], "oauth-callback");
@@ -257,6 +273,7 @@ fn records_decisions() {
         &[
             "decision",
             "revise",
+            "--project",
             "acme-web",
             "1",
             "Use Markdown",
@@ -270,13 +287,19 @@ fn records_decisions() {
             "Portable",
         ],
     );
-    let revised = run(root, &["decision", "show", "acme-web", "1", "--json"]);
+    let revised = run(
+        root,
+        &["decision", "show", "--project", "acme-web", "1", "--json"],
+    );
     let value: serde_json::Value = serde_json::from_str(&revised).unwrap();
     assert_eq!(value["version"], 2);
     assert_eq!(value["context"], "Revised context");
 
-    run(root, &["decision", "accept", "acme-web", "1"]);
-    let show = run(root, &["decision", "show", "acme-web", "1", "--json"]);
+    run(root, &["decision", "accept", "--project", "acme-web", "1"]);
+    let show = run(
+        root,
+        &["decision", "show", "--project", "acme-web", "1", "--json"],
+    );
     let value: serde_json::Value = serde_json::from_str(&show).unwrap();
     assert_eq!(value["status"], "accepted");
 
@@ -296,9 +319,20 @@ fn records_decisions() {
     );
     run(
         root,
-        &["decision", "supersede", "acme-web", "1", "--by", "2"],
+        &[
+            "decision",
+            "supersede",
+            "--project",
+            "acme-web",
+            "1",
+            "--by",
+            "2",
+        ],
     );
-    let show = run(root, &["decision", "show", "acme-web", "1", "--json"]);
+    let show = run(
+        root,
+        &["decision", "show", "--project", "acme-web", "1", "--json"],
+    );
     let value: serde_json::Value = serde_json::from_str(&show).unwrap();
     assert_eq!(value["status"], "superseded");
     assert!(!value["superseded_by"].as_str().unwrap().is_empty());
@@ -330,6 +364,7 @@ fn runs_an_interview() {
         &[
             "interview",
             "term",
+            "--project",
             "acme-web",
             "storage-approach",
             "ADR",
@@ -343,6 +378,7 @@ fn runs_an_interview() {
         &[
             "interview",
             "add-question",
+            "--project",
             "acme-web",
             "storage-approach",
             "Where does state live?",
@@ -359,6 +395,7 @@ fn runs_an_interview() {
         &[
             "interview",
             "recommend",
+            "--project",
             "acme-web",
             "storage-approach",
             "q1",
@@ -373,6 +410,7 @@ fn runs_an_interview() {
         &[
             "interview",
             "answer",
+            "--project",
             "acme-web",
             "storage-approach",
             "q1",
@@ -385,6 +423,7 @@ fn runs_an_interview() {
         &[
             "interview",
             "show",
+            "--project",
             "acme-web",
             "storage-approach",
             "--json",
@@ -399,6 +438,7 @@ fn runs_an_interview() {
         &[
             "interview",
             "message",
+            "--project",
             "acme-web",
             "storage-approach",
             "q1",
@@ -412,6 +452,7 @@ fn runs_an_interview() {
         &[
             "decision",
             "from-interview",
+            "--project",
             "acme-web",
             "storage-approach",
             "q1",
@@ -424,7 +465,13 @@ fn runs_an_interview() {
 
     run(
         root,
-        &["interview", "complete", "acme-web", "storage-approach"],
+        &[
+            "interview",
+            "complete",
+            "--project",
+            "acme-web",
+            "storage-approach",
+        ],
     );
     let list = run(
         root,
@@ -446,6 +493,7 @@ fn runs_an_interview() {
         &[
             "interview",
             "history",
+            "--project",
             "acme-web",
             "storage-approach",
             "--json",
@@ -477,6 +525,7 @@ fn records_feedback() {
         &[
             "feedback",
             "create",
+            "--project",
             "acme-web",
             "Shorten this paragraph.",
             "--page",
@@ -501,7 +550,14 @@ fn records_feedback() {
     run(
         root,
         &[
-            "feedback", "message", "acme-web", &id, "Agreed.", "--author", "reviewer",
+            "feedback",
+            "message",
+            "--project",
+            "acme-web",
+            &id,
+            "Agreed.",
+            "--author",
+            "reviewer",
         ],
     );
     run(
@@ -509,6 +565,7 @@ fn records_feedback() {
         &[
             "feedback",
             "correction",
+            "--project",
             "acme-web",
             &id,
             "Shorter intro.",
@@ -516,7 +573,10 @@ fn records_feedback() {
             "reviewer",
         ],
     );
-    let showed = run(root, &["feedback", "show", "acme-web", &id, "--json"]);
+    let showed = run(
+        root,
+        &["feedback", "show", "--project", "acme-web", &id, "--json"],
+    );
     let value: serde_json::Value = serde_json::from_str(&showed).unwrap();
     let correction_id = value["corrections"][0]["id"].as_str().unwrap().to_string();
     run(
@@ -524,13 +584,17 @@ fn records_feedback() {
         &[
             "feedback",
             "correction-resolve",
+            "--project",
             "acme-web",
             &id,
             &correction_id,
         ],
     );
-    run(root, &["feedback", "resolve", "acme-web", &id]);
-    let show = run(root, &["feedback", "show", "acme-web", &id, "--json"]);
+    run(root, &["feedback", "resolve", "--project", "acme-web", &id]);
+    let show = run(
+        root,
+        &["feedback", "show", "--project", "acme-web", &id, "--json"],
+    );
     let value: serde_json::Value = serde_json::from_str(&show).unwrap();
     assert_eq!(value["status"], "resolved");
     assert_eq!(value["messages"][0]["content"], "Agreed.");
@@ -623,7 +687,10 @@ fn imports_a_claude_transcript() {
     let value: serde_json::Value = serde_json::from_str(&doctor).unwrap();
     assert_eq!(value["sessions"], 1);
 
-    let show = run(root, &["session", "show", "acme-web", "abc", "--json"]);
+    let show = run(
+        root,
+        &["session", "show", "--project", "acme-web", "abc", "--json"],
+    );
     let value: serde_json::Value = serde_json::from_str(&show).unwrap();
     assert!(value["events"].as_array().unwrap().len() >= 3);
     assert!(root.join(".folio/capture/raw/abc.jsonl.gz").exists());
@@ -637,12 +704,22 @@ fn imports_a_claude_transcript() {
         .to_string_lossy()
         .to_string();
     assert_eq!(std::fs::read_dir(&blobs).unwrap().count(), 1);
-    let content = run(root, &["session", "blob", "acme-web", "abc", &blob]);
+    let content = run(
+        root,
+        &["session", "blob", "--project", "acme-web", "abc", &blob],
+    );
     assert_eq!(content, "fn callback() {}");
 
     run(
         root,
-        &["session", "attach", "acme-web", "abc", "callback-work"],
+        &[
+            "session",
+            "attach",
+            "--project",
+            "acme-web",
+            "abc",
+            "callback-work",
+        ],
     );
     let report = run(
         root,
@@ -674,7 +751,10 @@ fn imports_a_claude_transcript() {
         ],
     );
     assert!(watched.contains("watched: imported 1 sessions"));
-    let watched_show = run(root, &["session", "show", "acme-web", "abc", "--json"]);
+    let watched_show = run(
+        root,
+        &["session", "show", "--project", "acme-web", "abc", "--json"],
+    );
     let value: serde_json::Value = serde_json::from_str(&watched_show).unwrap();
     assert_eq!(
         value["events"].as_array().unwrap().last().unwrap()["kind"],
@@ -691,7 +771,10 @@ fn imports_a_claude_transcript() {
             "--once",
         ],
     );
-    let watched_show = run(root, &["session", "show", "acme-web", "abc", "--json"]);
+    let watched_show = run(
+        root,
+        &["session", "show", "--project", "acme-web", "abc", "--json"],
+    );
     let value: serde_json::Value = serde_json::from_str(&watched_show).unwrap();
     let snapshots = value["events"]
         .as_array()
@@ -701,13 +784,33 @@ fn imports_a_claude_transcript() {
         .count();
     assert_eq!(snapshots, 1);
 
-    let summarized = run(root, &["session", "summarize", "acme-web", "abc", "--json"]);
+    let summarized = run(
+        root,
+        &[
+            "session",
+            "summarize",
+            "--project",
+            "acme-web",
+            "abc",
+            "--json",
+        ],
+    );
     let value: serde_json::Value = serde_json::from_str(&summarized).unwrap();
     assert_eq!(value["kind"], "log");
     assert_eq!(value["meta"]["source"], "capture");
     assert!(value["body"].as_str().unwrap().contains("## Session"));
 
-    run(root, &["session", "summarize", "acme-web", "abc", "--json"]);
+    run(
+        root,
+        &[
+            "session",
+            "summarize",
+            "--project",
+            "acme-web",
+            "abc",
+            "--json",
+        ],
+    );
     let logs = run(
         root,
         &[
@@ -723,7 +826,17 @@ fn imports_a_claude_transcript() {
     let value: serde_json::Value = serde_json::from_str(&logs).unwrap();
     assert_eq!(value.as_array().unwrap().len(), 1);
 
-    let snapshot = run(root, &["session", "snapshot", "acme-web", "abc", "--json"]);
+    let snapshot = run(
+        root,
+        &[
+            "session",
+            "snapshot",
+            "--project",
+            "acme-web",
+            "abc",
+            "--json",
+        ],
+    );
     let value: serde_json::Value = serde_json::from_str(&snapshot).unwrap();
     assert_eq!(
         value["events"].as_array().unwrap().last().unwrap()["kind"],
@@ -1077,10 +1190,1340 @@ fn imports_review_findings_as_children() {
     assert!(output.status.success());
     let children = run(
         root,
-        &["ticket", "children", "acme-web", "callback-work", "--json"],
+        &[
+            "ticket",
+            "children",
+            "--project",
+            "acme-web",
+            "callback-work",
+            "--json",
+        ],
     );
     let value: serde_json::Value = serde_json::from_str(&children).unwrap();
     assert_eq!(value.as_array().unwrap().len(), 1);
     assert_eq!(value[0]["title"], "State is not checked on retry");
     assert_eq!(value[0]["priority"], "high");
+}
+
+fn attempt(root: &std::path::Path, args: &[&str]) -> (i32, String) {
+    let output = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(root)
+        .arg("--root")
+        .arg(root)
+        .args(args)
+        .output()
+        .unwrap();
+    (
+        output.status.code().unwrap(),
+        String::from_utf8_lossy(&output.stderr).to_string(),
+    )
+}
+
+fn workspace_with_ticket(root: &std::path::Path) -> String {
+    run(root, &["init", "--path", root.to_str().unwrap()]);
+    run(root, &["project", "create", "Acme Web"]);
+    let ticket = run(
+        root,
+        &[
+            "ticket",
+            "create",
+            "Callback",
+            "--project",
+            "acme-web",
+            "--json",
+        ],
+    );
+    let value: serde_json::Value = serde_json::from_str(&ticket).unwrap();
+    value["id"].as_str().unwrap().to_string()
+}
+
+#[test]
+fn a_missing_record_exits_three() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+
+    for args in [
+        &["ticket", "show", "--project", "acme-web", "nope"][..],
+        &["ticket", "show", "--project", "nope", "callback"],
+        &["session", "show", "--project", "acme-web", "nope"],
+        &["session", "list", "--project", "nope"],
+        &["worklog", "write", "x", "--ticket", "nope"],
+        &[
+            "worklog",
+            "write",
+            "x",
+            "--ticket",
+            "nope",
+            "--project",
+            "acme-web",
+        ],
+    ] {
+        let (code, stderr) = attempt(root, args);
+        assert_eq!(code, 3, "{args:?}: {stderr}");
+    }
+}
+
+#[test]
+fn a_rejected_input_exits_four() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+
+    for args in [
+        &[
+            "ticket",
+            "create",
+            "X",
+            "--project",
+            "acme-web",
+            "--priority",
+            "urgent",
+        ][..],
+        &[
+            "ticket",
+            "update",
+            "--project",
+            "acme-web",
+            "callback",
+            "--archive",
+            "--unarchive",
+        ],
+        &[
+            "ticket",
+            "update",
+            "--project",
+            "acme-web",
+            "callback",
+            "--expect-updated-at",
+            "yesterday",
+        ],
+        &["log", "write", "x", "--project", "acme-web"],
+        &[
+            "worklog", "write", "x", "--ticket", "callback", "--plan", "p",
+        ],
+    ] {
+        let (code, stderr) = attempt(root, args);
+        assert_eq!(code, 4, "{args:?}: {stderr}");
+    }
+}
+
+#[test]
+fn a_failure_outside_the_input_exits_one() {
+    let directory = tempfile::tempdir().unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(directory.path())
+        .env_remove("FOLIO_ROOT")
+        .args(["project", "list"])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+}
+
+#[test]
+fn a_worklog_finds_the_ticket_by_id_without_a_project() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let id = workspace_with_ticket(root);
+
+    run(root, &["worklog", "write", "verified", "--ticket", &id]);
+
+    let logs = run(
+        root,
+        &[
+            "log",
+            "list",
+            "--project",
+            "acme-web",
+            "--ticket",
+            "callback",
+        ],
+    );
+    assert!(logs.contains("verified"), "{logs}");
+}
+
+#[test]
+fn plans_a_ticket_and_reads_the_frontier() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+    let json = |args: &[&str]| -> serde_json::Value {
+        serde_json::from_str(&run(root, &[args, &["--json"]].concat())).unwrap()
+    };
+
+    let created = json(&[
+        "ticket",
+        "create",
+        "Child",
+        "--project",
+        "acme-web",
+        "--parent",
+        "callback",
+        "--assignee",
+        "Ana",
+        "--due",
+        "2027-01-15",
+        "--external-ref",
+        "JIRA-1",
+        "--wayfinder",
+        "task",
+    ]);
+    assert_eq!(created["assignee"], "Ana");
+    assert_eq!(created["due_date"], "2027-01-15T00:00:00Z");
+    assert_eq!(created["external_ref"], "JIRA-1");
+    assert_eq!(created["wayfinder"], "task");
+
+    let mine = json(&[
+        "ticket",
+        "list",
+        "--project",
+        "acme-web",
+        "--assignee",
+        "ana",
+    ]);
+    assert_eq!(mine.as_array().unwrap().len(), 1);
+    let taken = json(&["ticket", "frontier", "--project", "acme-web", "callback"]);
+    assert!(taken.as_array().unwrap().is_empty());
+
+    let cleared = json(&[
+        "ticket",
+        "update",
+        "--project",
+        "acme-web",
+        "child",
+        "--assignee",
+        "",
+        "--due",
+        "",
+        "--wayfinder",
+        "",
+    ]);
+    assert_eq!(cleared["assignee"], "");
+    assert!(cleared["due_date"].is_null() && cleared["wayfinder"].is_null());
+    let free = json(&["ticket", "frontier", "--project", "acme-web", "callback"]);
+    assert_eq!(free[0]["slug"], "child");
+
+    run(
+        root,
+        &["ticket", "create", "Later", "--project", "acme-web"],
+    );
+    let later = json(&[
+        "ticket",
+        "update",
+        "--project",
+        "acme-web",
+        "later",
+        "--depends-on",
+        "child,callback",
+    ]);
+    assert_eq!(later["depends_on"].as_array().unwrap().len(), 2);
+    let shown = run(root, &["ticket", "show", "--project", "acme-web", "later"]);
+    assert!(shown.contains("depends on:"), "{shown}");
+
+    let (code, stderr) = attempt(
+        root,
+        &[
+            "ticket",
+            "update",
+            "--project",
+            "acme-web",
+            "child",
+            "--depends-on",
+            "later",
+        ],
+    );
+    assert_eq!(code, 4, "{stderr}");
+    let (code, _) = attempt(
+        root,
+        &[
+            "ticket",
+            "update",
+            "--project",
+            "acme-web",
+            "child",
+            "--due",
+            "soon",
+        ],
+    );
+    assert_eq!(code, 4);
+}
+
+#[test]
+fn creates_with_a_status_and_cancels_with_a_reason() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+    let json = |args: &[&str]| -> serde_json::Value {
+        serde_json::from_str(&run(root, &[args, &["--json"]].concat())).unwrap()
+    };
+    let create = [
+        "ticket",
+        "create",
+        "Rotate the keys",
+        "--project",
+        "acme-web",
+        "--slug",
+        "keys",
+        "--status",
+        "in_progress",
+    ];
+
+    let created = json(&create);
+    assert_eq!(created["slug"], "keys");
+    assert_eq!(created["status"], "in_progress");
+    assert_eq!(attempt(root, &create).0, 4);
+
+    let cancelled = json(&[
+        "ticket",
+        "resolve",
+        "--project",
+        "acme-web",
+        "keys",
+        "Out of scope",
+        "--cancel",
+    ]);
+    assert_eq!(cancelled["status"], "cancelled");
+    assert_eq!(cancelled["resolution"], "Out of scope");
+}
+
+#[test]
+fn updates_records_and_keeps_the_other_fields() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+    let json = |args: &[&str]| -> serde_json::Value {
+        serde_json::from_str(&run(root, &[args, &["--json"]].concat())).unwrap()
+    };
+    let project = ["--project", "acme-web"];
+
+    run(
+        root,
+        &[
+            &["plan", "create", "Harden", "--goal", "Retry"][..],
+            &["--ticket", "callback"],
+            &project,
+        ]
+        .concat(),
+    );
+    let plan = json(&[
+        "plan",
+        "update",
+        "--project",
+        "acme-web",
+        "harden",
+        "--status",
+        "active",
+    ]);
+    assert_eq!(plan["status"], "active");
+    assert_eq!(plan["goal"], "Retry");
+    let plan = json(&[
+        "plan",
+        "update",
+        "--project",
+        "acme-web",
+        "harden",
+        "--ticket",
+        "",
+    ]);
+    assert!(plan["ticket_id"].is_null());
+
+    for kind in ["doc", "journal"] {
+        run(
+            root,
+            &[&[kind, "create", "Release", "--body", kind][..], &project].concat(),
+        );
+    }
+    let entry = json(&[
+        "journal",
+        "update",
+        "--project",
+        "acme-web",
+        "release",
+        "--branch",
+        "main",
+        "--pr",
+        "42",
+    ]);
+    assert_eq!(entry["kind"], "journal");
+    assert_eq!(entry["body"], "journal");
+    assert_eq!(entry["branch"], "main");
+    assert_eq!(entry["pr"], "42");
+    let entry = json(&["journal", "show", "--project", "acme-web", "release"]);
+    assert_eq!(entry["kind"], "journal");
+    let entry = json(&[
+        "doc",
+        "update",
+        "--project",
+        "acme-web",
+        "release",
+        "--body",
+        "New",
+    ]);
+    assert_eq!(entry["kind"], "doc");
+    assert_eq!(entry["body"], "New");
+    let refused = [
+        "doc",
+        "update",
+        "--project",
+        "acme-web",
+        "release",
+        "--branch",
+        "main",
+    ];
+    assert_eq!(attempt(root, &refused).0, 4);
+
+    let note = json(&[
+        "knowledge",
+        "create",
+        "Locked",
+        "--symptom",
+        "It stops",
+        "--error",
+        "is locked, wait",
+        "--error",
+        "busy",
+    ]);
+    assert_eq!(
+        note["errors"],
+        serde_json::json!(["is locked, wait", "busy"])
+    );
+    let note = json(&["knowledge", "update", "locked", "--fix", "Wait"]);
+    assert_eq!(note["symptom"], "It stops");
+    assert_eq!(note["fix"], "Wait");
+    assert!(run(root, &["knowledge", "show", "locked"]).contains("It stops"));
+
+    let updated = json(&[
+        "project",
+        "update",
+        "acme-web",
+        "--description",
+        "Web",
+        "--archive",
+    ]);
+    assert_eq!(updated["description"], "Web");
+    assert_eq!(updated["archived"], true);
+
+    for empty in [
+        &["plan", "update", "--project", "acme-web", "harden"][..],
+        &["doc", "update", "--project", "acme-web", "release"],
+        &["knowledge", "update", "locked"],
+        &["project", "update", "acme-web"],
+    ] {
+        assert_eq!(attempt(root, empty).0, 4, "{empty:?}");
+    }
+}
+
+#[test]
+fn deletes_records_and_moves_their_files() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let id = workspace_with_ticket(root);
+    let json = |args: &[&str]| -> serde_json::Value {
+        serde_json::from_str(&run(root, &[args, &["--json"]].concat())).unwrap()
+    };
+    let project = ["--project", "acme-web"];
+    let folder = root.join("projects/acme-web");
+    run(
+        root,
+        &[
+            &["log", "write", "Did it", "--ticket", "callback"][..],
+            &project,
+        ]
+        .concat(),
+    );
+    run(
+        root,
+        &[
+            &["doc", "create", "Quirks", "--ticket", "callback"][..],
+            &project,
+        ]
+        .concat(),
+    );
+    run(root, &["knowledge", "create", "Locked"]);
+
+    run(
+        root,
+        &[
+            "ticket",
+            "update",
+            "--project",
+            "acme-web",
+            "callback",
+            "--slug",
+            "oauth",
+        ],
+    );
+    assert!(folder.join("tickets/oauth.md").exists());
+    assert!(!folder.join("tickets/callback.md").exists());
+    assert!(folder.join("tickets").join(&id).exists());
+    run(
+        root,
+        &[
+            "doc",
+            "update",
+            "--project",
+            "acme-web",
+            "quirks",
+            "--slug",
+            "provider",
+        ],
+    );
+    assert!(folder.join("entries/docs/provider.md").exists());
+    assert!(!folder.join("entries/docs/quirks.md").exists());
+    run(root, &["knowledge", "update", "locked", "--slug", "lock"]);
+    assert!(root.join("knowledge/lock.md").exists());
+    assert!(!root.join("knowledge/locked.md").exists());
+
+    let removal = json(&["ticket", "delete", "--project", "acme-web", "oauth"]);
+    assert_eq!(removal["id"], id.as_str());
+    assert_eq!(removal["detached"], 1);
+    assert_eq!(removal["deleted"], 1);
+    assert!(!folder.join("tickets/oauth.md").exists());
+    assert!(!folder.join("tickets").join(&id).exists());
+    let logs = json(&[&["log", "list"][..], &project].concat());
+    assert_eq!(logs, serde_json::json!([]));
+    let doc = json(&["doc", "show", "--project", "acme-web", "provider"]);
+    assert!(doc["ticket_id"].is_null());
+
+    run(
+        root,
+        &["doc", "delete", "--project", "acme-web", "provider"],
+    );
+    run(root, &["knowledge", "delete", "lock"]);
+    run(
+        root,
+        &[&["plan", "create", "Harden"][..], &project].concat(),
+    );
+    run(root, &["plan", "delete", "--project", "acme-web", "harden"]);
+    let log = json(&[&["plan", "create", "Logged"][..], &project].concat());
+    let log = json(
+        &[
+            &[
+                "log",
+                "write",
+                "Step",
+                "--plan",
+                log["slug"].as_str().unwrap(),
+            ][..],
+            &project,
+        ]
+        .concat(),
+    );
+    run(
+        root,
+        &[
+            "log",
+            "delete",
+            "--project",
+            "acme-web",
+            log["id"].as_str().unwrap(),
+        ],
+    );
+    assert_eq!(
+        attempt(
+            root,
+            &["ticket", "delete", "--project", "acme-web", "oauth"]
+        )
+        .0,
+        3
+    );
+
+    let (code, message) = attempt(root, &["project", "delete", "acme-web"]);
+    assert_eq!(code, 4);
+    assert!(message.contains("--yes"));
+    assert!(folder.exists());
+    run(root, &["project", "delete", "acme-web", "--yes"]);
+    assert!(!folder.exists());
+}
+
+#[test]
+fn deleting_a_ticket_detaches_its_sessions() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let id = workspace_with_ticket(root);
+    let sessions = root.join("projects/acme-web/sessions");
+    std::fs::create_dir_all(&sessions).unwrap();
+    let project: serde_json::Value =
+        serde_json::from_str(&run(root, &["project", "show", "acme-web", "--json"])).unwrap();
+    let path = sessions.join("s1.md");
+    std::fs::write(
+        &path,
+        format!(
+            "---\nid: s1\nkind: session\nproject: {}\nticket: {id}\nagent: claude\nsource_session_id: s1\nstatus: ended\nstarted_at: 2026-12-03T12:00:00Z\ncreated_at: 2026-12-03T12:00:00Z\nupdated_at: 2026-12-03T12:00:00Z\n---\n",
+            project["id"].as_str().unwrap()
+        ),
+    )
+    .unwrap();
+
+    run(
+        root,
+        &["ticket", "delete", "--project", "acme-web", "callback"],
+    );
+
+    assert!(!std::fs::read_to_string(&path).unwrap().contains(&id));
+}
+
+#[test]
+fn a_journal_entry_records_the_branch_it_was_written_on() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+    run(root, &["plan", "create", "Harden", "--project", "acme-web"]);
+    let checkout = tempfile::tempdir().unwrap();
+    let git = |folder: &std::path::Path, args: &[&str]| {
+        let status = Command::new("git")
+            .current_dir(folder)
+            .args(["-c", "user.name=Test", "-c", "user.email=test@example.com"])
+            .args(args)
+            .output()
+            .unwrap()
+            .status;
+        assert!(status.success(), "{args:?}");
+    };
+    for folder in [checkout.path(), root] {
+        git(folder, &["init", "--initial-branch=feat/nav"]);
+        git(folder, &["commit", "--allow-empty", "-m", "start"]);
+    }
+    let write = |folder: &std::path::Path, args: &[&str]| -> serde_json::Value {
+        let output = Command::new(env!("CARGO_BIN_EXE_folio"))
+            .current_dir(folder)
+            .arg("--root")
+            .arg(root)
+            .args([
+                "journal",
+                "create",
+                "Shipped",
+                "--project",
+                "acme-web",
+                "--json",
+            ])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        serde_json::from_slice(&output.stdout).unwrap()
+    };
+
+    let detected = write(
+        checkout.path(),
+        &["--plan", "harden", "--external-ref", "JIRA-1"],
+    );
+    assert_eq!(detected["branch"], "feat/nav");
+    assert_eq!(detected["pr"], "");
+    assert_eq!(detected["external_ref"], "JIRA-1");
+    assert!(detected["plan_id"].is_string());
+
+    let given = write(checkout.path(), &["--branch", "main", "--pr", "42"]);
+    assert_eq!(given["branch"], "main");
+    assert_eq!(given["pr"], "42");
+    assert_eq!(write(checkout.path(), &["--branch", ""])["branch"], "");
+    assert_eq!(write(root, &[])["branch"], "");
+
+    let refused = [
+        "doc",
+        "create",
+        "Quirks",
+        "--project",
+        "acme-web",
+        "--branch",
+        "main",
+    ];
+    assert_eq!(attempt(root, &refused).0, 4);
+}
+
+fn pipe(root: &std::path::Path, args: &[&str], input: &str) -> (i32, String, String) {
+    use std::io::Write;
+    let mut child = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(root)
+        .arg("--root")
+        .arg(root)
+        .args(args)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    (
+        output.status.code().unwrap(),
+        String::from_utf8_lossy(&output.stdout).to_string(),
+        String::from_utf8_lossy(&output.stderr).to_string(),
+    )
+}
+
+#[test]
+fn runs_an_interview_in_rounds_and_finishes_it() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+    let json = |args: &[&str]| -> serde_json::Value {
+        serde_json::from_str(&run(root, &[args, &["--json"]].concat())).unwrap()
+    };
+    run(
+        root,
+        &[
+            "interview",
+            "create",
+            "Storage",
+            "--project",
+            "acme-web",
+            "--issue",
+            "callback",
+        ],
+    );
+    let patch = [
+        "interview",
+        "patch",
+        "--project",
+        "acme-web",
+        "storage",
+        "--json",
+    ];
+
+    let (code, out, error) = pipe(
+        root,
+        &patch,
+        r#"{"terms":[{"term":"ADR","def":"A record"}],
+            "questions":[{"id":"q1","round":1,"durable":true,"title":"Where?","options":[{"k":"a","text":"Files"},{"k":"b","text":"Database"}],"rec":{"option":"a","why":"Portable"}}]}"#,
+    );
+    assert_eq!(code, 0, "{error}");
+    let interview: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(interview["questions"][0]["recommendation"]["option"], "a");
+    assert_eq!(interview["terms"][0]["definition"], "A record");
+    assert_eq!(interview["questions"][0]["durable"], true);
+
+    for refused in [
+        r#"{"questions":[{"id":"q1","answer":{"kind":"option","option":"a"}}]}"#,
+        r#"{"questions":[{"id":"q1","status":"answered"}]}"#,
+        r#"{"questions":[{"id":"q1","thread":[{"who":"user","text":"Yes"}]}]}"#,
+        "{}",
+        "not json",
+        "",
+    ] {
+        assert_eq!(pipe(root, &patch, refused).0, 4, "{refused}");
+    }
+
+    run(
+        root,
+        &[
+            "interview",
+            "answer",
+            "--project",
+            "acme-web",
+            "storage",
+            "q1",
+            "--option",
+            "b",
+        ],
+    );
+    let pending = json(&["interview", "pending", "--project", "acme-web", "storage"]);
+    assert_eq!(pending["handled"], 0);
+    assert_eq!(pending["events"][0]["actions"][0]["option"], "b");
+    let seq = pending["events"][0]["seq"].as_u64().unwrap();
+    assert!(
+        run(
+            root,
+            &["interview", "pending", "--project", "acme-web", "storage"]
+        )
+        .contains(&format!("\"handled\":{seq}"))
+    );
+    let (code, out, _) = pipe(
+        root,
+        &patch,
+        &format!(
+            r#"{{"questions":[{{"id":"q1","thread":[{{"who":"agent","text":"Noted"}}]}}],"agent":{{"handled":{seq}}}}}"#
+        ),
+    );
+    assert_eq!(code, 0);
+    let interview: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(interview["handled"], seq);
+    let pending = json(&["interview", "pending", "--project", "acme-web", "storage"]);
+    assert_eq!(pending["events"], serde_json::json!([]));
+
+    let (code, out, error) = pipe(
+        root,
+        &[
+            "interview",
+            "finish",
+            "--project",
+            "acme-web",
+            "storage",
+            "A database.",
+            "--doc",
+            "-",
+            "--json",
+        ],
+        "# Storage\n",
+    );
+    assert_eq!(code, 0, "{error}");
+    let finished: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(finished["interview"]["status"], "completed");
+    assert_eq!(finished["ticket"]["resolution"], "A database.");
+    assert_eq!(finished["decisions"][0]["status"], "proposed");
+    assert_eq!(pipe(root, &patch, r#"{"agent":{"handled":2}}"#).0, 4);
+}
+
+#[test]
+fn shows_the_history_of_a_decision_and_exports_it() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+    let json = |args: &[&str]| -> serde_json::Value {
+        serde_json::from_str(&run(root, &[args, &["--json"]].concat())).unwrap()
+    };
+    let propose = |title: &str| {
+        run(
+            root,
+            &[
+                "decision",
+                "propose",
+                title,
+                "--project",
+                "acme-web",
+                "--context",
+                "Why now",
+                "--driver",
+                "Git",
+                "--option",
+                "a=Tree",
+                "--option",
+                "b=Graph",
+                "--chosen",
+                "b",
+                "--why",
+                "It fits.",
+                "--positive",
+                "Simple",
+                "--link",
+                "https://example.com",
+            ],
+        );
+    };
+    propose("Draft");
+    run(
+        root,
+        &[
+            "decision",
+            "revise",
+            "--project",
+            "acme-web",
+            "1",
+            "Tree | graph",
+            "--option",
+            "a=Tree",
+            "--chosen",
+            "a",
+        ],
+    );
+    propose("Graph after all");
+    for args in [
+        &["decision", "accept", "--project", "acme-web", "1"][..],
+        &["decision", "accept", "--project", "acme-web", "2"],
+        &[
+            "decision",
+            "supersede",
+            "--project",
+            "acme-web",
+            "1",
+            "--by",
+            "2",
+        ],
+    ] {
+        run(root, args);
+    }
+
+    let history = json(&["decision", "history", "--project", "acme-web", "1"]);
+    let titles: Vec<_> = history
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|version| {
+            (
+                version["version"].as_u64().unwrap(),
+                version["title"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(titles, [(1, "Draft"), (2, "Tree | graph")]);
+    assert_eq!(
+        attempt(root, &["decision", "history", "--project", "acme-web", "9"]).0,
+        3
+    );
+
+    let target = root.join("export/adr");
+    let export = [
+        "decision",
+        "export",
+        "--project",
+        "acme-web",
+        "--dir",
+        target.to_str().unwrap(),
+    ];
+    run(root, &export);
+    run(root, &export);
+    let read = |name: &str| std::fs::read_to_string(target.join(name)).unwrap();
+    assert_eq!(
+        read("README.md"),
+        "<!-- written by folio decision export; it is rewritten on each export -->\n\
+         # Architecture decision records\n\n\
+         | ADR | Title | Status |\n\
+         | --- | --- | --- |\n\
+         | [ADR-0001](0001-draft.md) | Tree \\| graph | superseded by ADR-0002 |\n\
+         | [ADR-0002](0002-graph-after-all.md) | Graph after all | accepted |\n"
+    );
+    assert!(read("0001-draft.md").contains("- Status: superseded by ADR-0002"));
+    let second = read("0002-graph-after-all.md");
+    let date = json(&["decision", "show", "--project", "acme-web", "2"])["decided_at"]
+        .as_str()
+        .unwrap()[..10]
+        .to_string();
+    assert_eq!(
+        second,
+        format!(
+            "# Graph after all\n\n- Status: accepted\n- Date: {date}\n\n\
+             ## Context and Problem Statement\n\nWhy now\n\n\
+             ## Decision Drivers\n\n- Git\n\n\
+             ## Considered Options\n\n- Tree\n- Graph\n\n\
+             ## Decision Outcome\n\nChosen option: \"Graph\".\n\nIt fits.\n\n\
+             ### Positive Consequences\n\n- Simple\n\n\
+             ## Links\n\n- Supersedes ADR-0001\n- https://example.com\n"
+        )
+    );
+}
+
+#[test]
+fn an_export_does_not_overwrite_files_it_does_not_own() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+    let target = root.join("adr");
+    let export = [
+        "decision",
+        "export",
+        "--project",
+        "acme-web",
+        "--dir",
+        target.to_str().unwrap(),
+    ];
+    run(root, &export);
+    assert!(!target.exists());
+    run(
+        root,
+        &["decision", "propose", "Use Git", "--project", "acme-web"],
+    );
+    std::fs::create_dir_all(&target).unwrap();
+
+    for (name, text) in [
+        ("0001-use-postgres.md", "# Postgres\n"),
+        ("README.md", "# Ours\n"),
+    ] {
+        let path = target.join(name);
+        std::fs::write(&path, text).unwrap();
+        let (code, message) = attempt(root, &export);
+        assert_eq!(code, 4);
+        assert!(message.contains(name), "{message}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+        assert!(!target.join("0001-use-git.md").exists());
+        std::fs::remove_file(&path).unwrap();
+    }
+    std::fs::write(
+        target.join("README.md"),
+        "<!-- written by folio adr export; it is rewritten on each export -->\n# Old\n",
+    )
+    .unwrap();
+    run(root, &export);
+    assert!(target.join("0001-use-git.md").exists());
+    let index = std::fs::read_to_string(target.join("README.md")).unwrap();
+    assert!(index.contains("[ADR-0001](0001-use-git.md)"));
+
+    let checkout = tempfile::tempdir().unwrap();
+    let nested = checkout.path().join("apps/web");
+    std::fs::create_dir_all(&nested).unwrap();
+    let init = Command::new("git")
+        .current_dir(checkout.path())
+        .arg("init")
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    let output = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(&nested)
+        .arg("--root")
+        .arg(root)
+        .args(["decision", "export", "--project", "acme-web"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    assert!(checkout.path().join("docs/adr/0001-use-git.md").exists());
+}
+
+#[test]
+fn filters_and_pages_the_lists() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+    let titles = |args: &[&str]| -> Vec<String> {
+        let text = run(root, &[args, &["--project", "acme-web", "--json"]].concat());
+        let rows: Vec<serde_json::Value> = serde_json::from_str(&text).unwrap();
+        rows.iter()
+            .map(|row| row["title"].as_str().unwrap().to_string())
+            .collect()
+    };
+    let write = |args: &[&str]| {
+        run(root, &[args, &["--project", "acme-web"]].concat());
+    };
+
+    write(&["ticket", "create", "Alpha", "--priority", "high"]);
+    write(&["ticket", "create", "Beta", "--priority", "high"]);
+    write(&["ticket", "create", "Old"]);
+    run(
+        root,
+        &[
+            "ticket",
+            "update",
+            "--project",
+            "acme-web",
+            "old",
+            "--archive",
+        ],
+    );
+    assert_eq!(
+        titles(&["ticket", "list", "--priority", "high"]),
+        ["Alpha", "Beta"]
+    );
+    assert_eq!(titles(&["ticket", "list", "--archived"]), ["Old"]);
+    assert_eq!(
+        titles(&["ticket", "list", "--limit", "1", "--offset", "1"]),
+        ["Beta"]
+    );
+    let page = ["ticket", "list", "--project", "acme-web", "--limit", "2"];
+    let (code, note) = attempt(root, &page);
+    assert_eq!(code, 0);
+    assert!(
+        note.contains("2 of 3") && note.contains("--offset 2"),
+        "{note}"
+    );
+    let last = [&page[..], &["--offset", "2"]].concat();
+    assert_eq!(attempt(root, &last), (0, String::new()));
+    assert_eq!(
+        attempt(
+            root,
+            &["ticket", "list", "--project", "acme-web", "--limit", "0"]
+        )
+        .0,
+        2
+    );
+
+    write(&[
+        "plan", "create", "Ship", "--goal", "x", "--ticket", "alpha", "--status", "active",
+    ]);
+    write(&["plan", "create", "Later", "--goal", "x"]);
+    assert_eq!(
+        titles(&["plan", "list", "--status", "active,done"]),
+        ["Ship"]
+    );
+    assert_eq!(titles(&["plan", "list", "--ticket", "alpha"]), ["Ship"]);
+
+    write(&[
+        "journal",
+        "create",
+        "Tagged",
+        "--body",
+        "body",
+        "--tags",
+        "web,bug",
+        "--branch",
+        "feat/x",
+        "--external-ref",
+        "WEB-1",
+        "--plan",
+        "ship",
+    ]);
+    write(&[
+        "journal", "create", "Plain", "--body", "body", "--tags", "web",
+    ]);
+    for filter in [
+        &["--tags", "web,bug"][..],
+        &["--branch", "feat/x"],
+        &["--external-ref", "WEB-1"],
+        &["--plan", "ship"],
+    ] {
+        assert_eq!(
+            titles(&[&["journal", "list"][..], filter].concat()),
+            ["Tagged"],
+            "{filter:?}"
+        );
+    }
+    assert_eq!(
+        titles(&["journal", "list", "--since", "2020-01-01"]).len(),
+        2
+    );
+    assert!(titles(&["journal", "list", "--until", "2020-01-01"]).is_empty());
+    assert_eq!(
+        attempt(
+            root,
+            &[
+                "journal",
+                "list",
+                "--project",
+                "acme-web",
+                "--since",
+                "soon"
+            ]
+        )
+        .0,
+        4
+    );
+
+    write(&["decision", "propose", "Use Git"]);
+    write(&["decision", "propose", "Use Rust"]);
+    assert_eq!(
+        titles(&["decision", "list", "--query", "rust"]),
+        ["Use Rust"]
+    );
+
+    run(
+        root,
+        &[
+            "knowledge",
+            "create",
+            "Lock",
+            "--body",
+            "Wait",
+            "--tags",
+            "db",
+            "--symptom",
+            "Hangs",
+        ],
+    );
+    run(root, &["knowledge", "create", "Other", "--body", "Text"]);
+    for filter in [["--tags", "db"], ["--query", "hangs"]] {
+        let text = run(
+            root,
+            &[&["knowledge", "list", "--json"][..], &filter].concat(),
+        );
+        let rows: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(rows.as_array().unwrap().len(), 1, "{filter:?}");
+        assert_eq!(rows[0]["title"], "Lock");
+    }
+
+    assert_eq!(titles(&["search", "body", "--tags", "bug"]), ["Tagged"]);
+    assert_eq!(
+        titles(&["search", "body", "--kind", "journal,plan"]).len(),
+        2
+    );
+    assert_eq!(titles(&["search", "body", "--limit", "1"]).len(), 1);
+}
+
+#[test]
+fn lists_the_handoffs_of_the_open_tickets() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+    run(
+        root,
+        &["ticket", "create", "Closed", "--project", "acme-web"],
+    );
+    for ticket in ["callback", "closed"] {
+        run(
+            root,
+            &[
+                "handoff",
+                "write",
+                ticket,
+                "--project",
+                "acme-web",
+                "--ticket",
+                ticket,
+                "--outcome",
+                "succeeded",
+            ],
+        );
+    }
+    run(
+        root,
+        &[
+            "ticket",
+            "resolve",
+            "--project",
+            "acme-web",
+            "closed",
+            "Done.",
+        ],
+    );
+    let count = |args: &[&str]| {
+        let base = ["handoff", "list", "--project", "acme-web", "--json"];
+        let text = run(root, &[&base[..], args].concat());
+        let rows: Vec<serde_json::Value> = serde_json::from_str(&text).unwrap();
+        rows.len()
+    };
+    assert_eq!(count(&[]), 1);
+    assert_eq!(count(&["--all"]), 2);
+    assert_eq!(count(&["--ticket", "closed"]), 1);
+}
+
+#[test]
+fn counts_the_tags_of_a_project() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+    let write = |args: &[&str]| {
+        run(root, &[args, &["--project", "acme-web"]].concat());
+    };
+    assert!(run(root, &["tags", "--project", "acme-web"]).contains("no tags"));
+    write(&["ticket", "create", "One", "--tags", "web,bug"]);
+    write(&["ticket", "create", "Two", "--tags", "web"]);
+    run(
+        root,
+        &[
+            "ticket",
+            "update",
+            "--project",
+            "acme-web",
+            "two",
+            "--archive",
+        ],
+    );
+    write(&["plan", "create", "Ship", "--goal", "x", "--tags", "web"]);
+    write(&["journal", "create", "Day", "--body", "x", "--tags", "api"]);
+    write(&["doc", "create", "Guide", "--body", "x", "--tags", "api"]);
+    let counts: serde_json::Value =
+        serde_json::from_str(&run(root, &["tags", "--project", "acme-web", "--json"])).unwrap();
+    assert_eq!(
+        counts,
+        serde_json::json!([
+            {"tag": "web", "total": 3, "tickets": 2, "plans": 1, "journal": 0, "docs": 0},
+            {"tag": "api", "total": 2, "tickets": 0, "plans": 0, "journal": 1, "docs": 1},
+            {"tag": "bug", "total": 1, "tickets": 1, "plans": 0, "journal": 0, "docs": 0},
+        ])
+    );
+}
+
+fn attempt_in(
+    root: &std::path::Path,
+    directory: &std::path::Path,
+    project: Option<&str>,
+    args: &[&str],
+) -> (i32, String, String) {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_folio"));
+    command
+        .current_dir(directory)
+        .env_remove("FOLIO_PROJECT")
+        .arg("--root")
+        .arg(root)
+        .args(args);
+    if let Some(project) = project {
+        command.env("FOLIO_PROJECT", project);
+    }
+    let output = command.output().unwrap();
+    (
+        output.status.code().unwrap(),
+        String::from_utf8_lossy(&output.stdout).to_string(),
+        String::from_utf8_lossy(&output.stderr).to_string(),
+    )
+}
+
+#[test]
+fn selects_the_default_project() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+    run(root, &["project", "create", "Other"]);
+    run(root, &["ticket", "create", "Elsewhere", "-p", "other"]);
+    let checkout = tempfile::tempdir().unwrap();
+    let nested = checkout.path().join("apps/web");
+    std::fs::create_dir_all(&nested).unwrap();
+    let list = |project: Option<&str>, args: &[&str]| {
+        let (code, stdout, stderr) = attempt_in(
+            root,
+            &nested,
+            project,
+            &[&["ticket", "list"][..], args].concat(),
+        );
+        assert_eq!(code, 0, "{stderr}");
+        stdout
+    };
+
+    let (code, _, stderr) = attempt_in(root, &nested, None, &["ticket", "list"]);
+    assert_eq!(code, 2);
+    assert!(stderr.contains("folio use"), "{stderr}");
+    let (code, _, _) = attempt_in(
+        root,
+        &nested,
+        None,
+        &["ticket", "show", "acme-web", "callback"],
+    );
+    assert_eq!(code, 2);
+
+    let (code, stdout, _) = attempt_in(root, &nested, None, &["use", "acme-web"]);
+    assert_eq!(
+        (code, stdout.as_str()),
+        (0, "export FOLIO_PROJECT=acme-web\n")
+    );
+    let (_, stdout, _) = attempt_in(root, &nested, None, &["use", "--clear"]);
+    assert_eq!(stdout, "unset FOLIO_PROJECT\n");
+    assert_eq!(
+        attempt_in(root, &nested, None, &["use", "nope", "--here"]).0,
+        3
+    );
+    assert_eq!(attempt_in(root, &nested, None, &["use", "--here"]).0, 2);
+
+    let bind = attempt_in(root, checkout.path(), None, &["use", "acme-web", "--here"]);
+    assert_eq!((bind.0, bind.1.as_str()), (0, ""));
+    assert!(list(None, &[]).contains("Callback"));
+    assert!(list(Some("other"), &[]).contains("Elsewhere"));
+    assert!(list(Some("other"), &["-p", "acme-web"]).contains("Callback"));
+    let show = ["ticket", "-p", "other", "show", "elsewhere"];
+    assert_eq!(attempt_in(root, &nested, None, &show).0, 0);
+    let (_, stdout, _) = attempt_in(root, &nested, None, &["use", "--json"]);
+    let current: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(current["project"], "acme-web");
+    assert!(current["source"].as_str().unwrap().contains("folder"));
+
+    let hits = |args: &[&str]| {
+        let args = [&["search", "elsewhere", "--json"][..], args].concat();
+        let (_, stdout, _) = attempt_in(root, &nested, None, &args);
+        let rows: Vec<serde_json::Value> = serde_json::from_str(&stdout).unwrap();
+        rows.len()
+    };
+    assert_eq!(hits(&[]), 0);
+    assert_eq!(hits(&["--all"]), 1);
+    let log = ["worklog", "write", "ran", "--ticket", "elsewhere"];
+    assert_eq!(attempt_in(root, &nested, None, &log).0, 0);
+    run(root, &["ticket", "create", "Callback", "-p", "other"]);
+    let log = ["worklog", "write", "ran", "--ticket", "callback"];
+    assert_eq!(
+        attempt_in(root, checkout.path().parent().unwrap(), None, &log).0,
+        4
+    );
+    assert_eq!(attempt_in(root, &nested, None, &log).0, 0);
+
+    let payload = serde_json::json!({"cwd": nested, "hook_event_name": "SessionStart"});
+    let mut hook = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(root)
+        .env_remove("FOLIO_PROJECT")
+        .env("FOLIO_TICKET", "callback")
+        .arg("--root")
+        .arg(root)
+        .args(["capture", "hook", "session-start"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::io::Write::write_all(
+        &mut hook.stdin.take().unwrap(),
+        payload.to_string().as_bytes(),
+    )
+    .unwrap();
+    let context = String::from_utf8(hook.wait_with_output().unwrap().stdout).unwrap();
+    assert!(context.contains("callback"), "{context}");
+
+    let clear = ["use", "--clear", "--here"];
+    assert_eq!(attempt_in(root, checkout.path(), None, &clear).0, 0);
+    assert_eq!(attempt_in(root, &nested, None, &["ticket", "list"]).0, 2);
 }

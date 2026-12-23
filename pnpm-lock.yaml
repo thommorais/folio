@@ -251,11 +251,8 @@ importers:
         specifier: ^5.3.2
         version: 5.3.2
       '@journ/bloom-solid':
-        specifier: 0.1.8
-        version: 0.1.8(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)(tailwind-merge@3.7.0)(tailwindcss@4.3.3)
-      '@journ/nude-solid':
-        specifier: 0.1.6
-        version: 0.1.6(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)
+        specifier: 0.1.11
+        version: 0.1.11(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)(tailwind-merge@3.7.0)(tailwindcss@4.3.3)
       '@solidjs/router':
         specifier: ^2.0.1
         version: 2.0.1(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)
@@ -369,6 +366,10 @@ importers:
         specifier: 0.21.4
         version: 0.21.4(esbuild@0.28.2)(rolldown@1.2.13)(rollup@4.64.2)(typescript@7.0.2)(vite@8.3.3(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.0))
 
+  apps/review: {}
+
+  apps/verify: {}
+
   packages/desktop-adapter-fixtures:
     dependencies:
       '@thom/desktop-core':
@@ -434,6 +435,8 @@ importers:
   packages/folio-application: {}
 
   packages/folio-domain: {}
+
+  packages/folio-search: {}
 
   packages/idle-queue:
     devDependencies:
@@ -518,6 +521,8 @@ importers:
         specifier: 'catalog:'
         version: 5.0.3(@types/node@26.6.4)(happy-dom@20.14.5)(jsdom@30.1.3)(vite@8.3.3(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.0))
 
+  packages/plugin-setup: {}
+
   packages/safe-return:
     devDependencies:
       '@thom/typescript-config':
@@ -559,6 +564,8 @@ importers:
       vitest:
         specifier: ^3.2.4
         version: 3.2.7(@types/debug@4.1.13)(@types/node@26.6.4)(happy-dom@20.14.5)(jiti@2.7.0)(jsdom@30.1.3)(lightningcss@1.33.0)(supports-color@7.2.0)(terser@5.51.2)(yaml@2.9.0)
+
+  packages/verify-events: {}
 
   packages/workspace-tools:
     devDependencies:
@@ -1062,23 +1069,38 @@ packages:
     resolution: {integrity: sha512-n5H8QLDJ47QqbCNn5SuFjCRDrOLEZ0h8vAHCK5RL9Ls7Xa8AQLa/YxAc9UjFqoEDM48muwtBGjtMY5cr0PLDCw==}
     engines: {node: ^18.14.0 || ^20.0.0 || ^22.0.0 || >=24.0.0}
 
-  '@journ/bloom-solid@0.1.8':
-    resolution: {integrity: sha512-SId2rlNFULIkeusDDxuebDvqRLYjoV7s0YRhDJKMdpzojrhAQtF+yT+J8L08g5ZsOLgCOvwFq2jyJ+HX4Ca5fA==}
+  '@journ/bloom-solid@0.1.11':
+    resolution: {integrity: sha512-Ot9581aF8Ic+A6G50XFveq4BA3bELtPg3ZaU4QR9Jd3d2m7x6dUAZukKYO3tcFnugv+mmNQVR4dO1WTd3uyR5Q==}
     peerDependencies:
       '@solidjs/web': ^2.0.4
       solid-js: ^2.0.4
 
-  '@journ/nude-solid@0.1.6':
-    resolution: {integrity: sha512-cIdgAy50ypAuPtMvoOVekZEZsesGFIs4PWRQ9e7dJydaSLDfWU5ms9XwdEIoxOp1rW164Aeg7EPPcepN5NBuXg==}
+  '@journ/fitter-happier@0.3.9':
+    resolution: {integrity: sha512-6a62MykIaai2NVw1NNPL7w+LPZfFqio9AjAH0AUd4aB4BkYFDw/BKLpRBMJ7qdtM8y08PyWLqLOZEPngGBUZHQ==}
+
+  '@journ/nude-solid@0.1.11':
+    resolution: {integrity: sha512-v00c7JOuKYGbkm2tf8WVTFh3uBo846Pf1O7jH99HyR+vkugBPfTZ6DjpPa1f51hiuWuRxD2Y6R6Vtub6j9s1dQ==}
     peerDependencies:
       '@solidjs/web': ^2.0.4
       solid-js: ^2.0.4
 
-  '@journ/nude-solid@0.1.8':
-    resolution: {integrity: sha512-jo5MRLWQ30WcCQlt6Zd8ZiP3+wl7xEbZEiMGnlzjHygChmqFyaaB7wE11irqYxs7eq//laYWpIdv5f6C0kgTlA==}
+  '@journ/ok-computer-core@0.1.1':
+    resolution: {integrity: sha512-JMlrGFQvJIf03s8CwpzHS2aNdx0WY+MNIVXRGswmqs9ozWShGLDWT4QtYB9crxQ0vHkLSdM168NpIpcQXHqnlA==}
+    peerDependencies:
+      ai: ^7.0.0
+    peerDependenciesMeta:
+      ai:
+        optional: true
+
+  '@journ/ok-computer-solid@0.1.2':
+    resolution: {integrity: sha512-n3NjLWIHuh1dwxmzWlUKQHm+r869LhMThgsL4EcmdpXJ/2VjcCAPYD+3xtEJ3CkTR/x91VOQFk73/1P+GZVSEw==}
     peerDependencies:
       '@solidjs/web': ^2.0.4
+      ai: ^7.0.0
       solid-js: ^2.0.4
+    peerDependenciesMeta:
+      ai:
+        optional: true
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -2333,17 +2355,6 @@ packages:
   agent-base@6.0.2:
     resolution: {integrity: sha512-RZNwNclF7+MS/8bDg70amg32dyeZGZxiDuQmZxKLAlQjr3jGyLx+4Kkk58UO7D2QdgFIQCovuSuZESne6RG6XQ==}
     engines: {node: '>= 6.0.0'}
-
-  animejs@4.5.0:
-    resolution: {integrity: sha512-NQimYX+lz8WaXonGS9zVVoviCIAjONeJayxacUditaivYLqyXgGjFKjuyl0aUUhFKm5MriX9ty1TGovNzoJQWA==}
-    peerDependencies:
-      '@types/three': '>=0.150.0'
-      three: '>=0.150.0'
-    peerDependenciesMeta:
-      '@types/three':
-        optional: true
-      three:
-        optional: true
 
   animejs@5.0.1:
     resolution: {integrity: sha512-GHtCu9uDUcVxDjGFiZ5VGN5OZSt3KExdMrtITnRXYQIZXt8GmHeImjI5uno6lDXhdEQ0SIoWbqX73m1kFaDYhw==}
@@ -4972,26 +4983,31 @@ snapshots:
 
   '@jest/diff-sequences@30.0.1': {}
 
-  '@journ/bloom-solid@0.1.8(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)(tailwind-merge@3.7.0)(tailwindcss@4.3.3)':
+  '@journ/bloom-solid@0.1.11(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)(tailwind-merge@3.7.0)(tailwindcss@4.3.3)':
     dependencies:
-      '@journ/nude-solid': 0.1.8(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)
+      '@journ/nude-solid': 0.1.11(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)
+      '@journ/ok-computer-solid': 0.1.2(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)
       '@solidjs/web': 2.0.5(solid-js@2.0.5)
       animejs: 5.0.1
       solid-js: 2.0.5
       tailwind-variants: 3.3.1(tailwind-merge@3.7.0)(tailwindcss@4.3.3)
     transitivePeerDependencies:
       - '@types/three'
+      - ai
       - supports-color
       - tailwind-merge
       - tailwindcss
       - three
 
-  '@journ/nude-solid@0.1.6(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)':
+  '@journ/fitter-happier@0.3.9': {}
+
+  '@journ/nude-solid@0.1.11(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)':
     dependencies:
+      '@journ/fitter-happier': 0.3.9
       '@solidjs/web': 2.0.5(solid-js@2.0.5)
       '@types/hast': 3.0.5
       '@types/mdast': 4.0.4
-      animejs: 4.5.0
+      animejs: 5.0.1
       comma-separated-tokens: 2.0.3
       html-url-attributes: 3.0.1
       property-information: 7.2.0
@@ -5007,22 +5023,14 @@ snapshots:
       - supports-color
       - three
 
-  '@journ/nude-solid@0.1.8(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)':
+  '@journ/ok-computer-core@0.1.1': {}
+
+  '@journ/ok-computer-solid@0.1.2(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)':
     dependencies:
+      '@journ/nude-solid': 0.1.11(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)
+      '@journ/ok-computer-core': 0.1.1
       '@solidjs/web': 2.0.5(solid-js@2.0.5)
-      '@types/hast': 3.0.5
-      '@types/mdast': 4.0.4
-      animejs: 5.0.1
-      comma-separated-tokens: 2.0.3
-      html-url-attributes: 3.0.1
-      property-information: 7.2.0
-      remark-parse: 11.0.0(supports-color@7.2.0)
-      remark-rehype: 11.1.2
       solid-js: 2.0.5
-      space-separated-tokens: 2.0.2
-      unified: 11.0.5
-      unist-util-visit: 5.2.0
-      vfile: 6.0.3
     transitivePeerDependencies:
       - '@types/three'
       - supports-color
@@ -5884,8 +5892,6 @@ snapshots:
       debug: 4.4.3(supports-color@7.2.0)
     transitivePeerDependencies:
       - supports-color
-
-  animejs@4.5.0: {}
 
   animejs@5.0.1: {}
 

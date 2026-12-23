@@ -8,16 +8,17 @@ use folio_application::ports::{
     WorkspaceInfo, WorkspaceStore,
 };
 use folio_application::{
-    DecisionFilter, FeedbackFilter, Folio, InterviewFilter, NewAnswer, NewDecision, NewEntry,
-    NewFeedback, NewFeedbackCorrection, NewFeedbackMessage, NewInterview, NewPlan, NewQuestion,
-    NewTicket, SearchQuery, TicketUpdate,
+    DecisionFilter, EntryUpdate, FeedbackFilter, Folio, InterviewFilter, KnowledgeUpdate,
+    NewAnswer, NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection, NewFeedbackMessage,
+    NewInterview, NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate, ProjectUpdate,
+    SearchQuery, TicketUpdate,
 };
 use folio_domain::{
     Claim, Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError, DomainResult,
     Entry, EntryKind, Feedback, FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id,
-    Interview, InterviewEvent, InterviewOption, InterviewStatus, InterviewTerm, Knowledge, Plan,
-    PlanStatus, Priority, Project, QuestionStatus, Size, Slug, Status, Ticket, TicketEvent,
-    TicketFilter,
+    Interview, InterviewEvent, InterviewOption, InterviewPatch, InterviewRecommendation,
+    InterviewStatus, InterviewTerm, Knowledge, Plan, PlanStatus, Priority, Project, QuestionPatch,
+    QuestionStatus, Size, Slug, Status, Ticket, TicketEvent, TicketFilter, Wayfinder,
 };
 
 #[derive(Default)]
@@ -114,6 +115,14 @@ impl TicketEventStore for Memory {
             .cloned()
             .collect())
     }
+
+    fn remove(&self, _project: &Id, ticket: &Id) -> DomainResult<()> {
+        self.ticket_events
+            .lock()
+            .unwrap()
+            .retain(|event| &event.ticket_id != ticket);
+        Ok(())
+    }
 }
 
 impl ProjectStore for Memory {
@@ -146,6 +155,14 @@ impl ProjectStore for Memory {
 
     fn list(&self) -> DomainResult<Vec<Project>> {
         Ok(self.projects.lock().unwrap().clone())
+    }
+
+    fn delete(&self, project: &Project) -> DomainResult<()> {
+        self.projects
+            .lock()
+            .unwrap()
+            .retain(|current| current.id != project.id);
+        Ok(())
     }
 }
 
@@ -187,6 +204,14 @@ impl TicketStore for Memory {
             .cloned()
             .collect())
     }
+
+    fn delete(&self, ticket: &Ticket) -> DomainResult<()> {
+        self.tickets
+            .lock()
+            .unwrap()
+            .retain(|current| current.id != ticket.id || current.slug != ticket.slug);
+        Ok(())
+    }
 }
 
 impl PlanStore for Memory {
@@ -226,6 +251,14 @@ impl PlanStore for Memory {
             .filter(|plan| &plan.project_id == project)
             .cloned()
             .collect())
+    }
+
+    fn delete(&self, plan: &Plan) -> DomainResult<()> {
+        self.plans
+            .lock()
+            .unwrap()
+            .retain(|current| current.id != plan.id || current.slug != plan.slug);
+        Ok(())
     }
 }
 
@@ -276,7 +309,7 @@ impl EntryStore for Memory {
         self.entries
             .lock()
             .unwrap()
-            .retain(|current| current.id != entry.id);
+            .retain(|current| current.id != entry.id || current.slug != entry.slug);
         Ok(())
     }
 }
@@ -457,6 +490,14 @@ impl KnowledgeStore for Memory {
     fn list(&self) -> DomainResult<Vec<Knowledge>> {
         Ok(self.knowledge.lock().unwrap().clone())
     }
+
+    fn delete(&self, knowledge: &Knowledge) -> DomainResult<()> {
+        self.knowledge
+            .lock()
+            .unwrap()
+            .retain(|current| current.id != knowledge.id || current.slug != knowledge.slug);
+        Ok(())
+    }
 }
 
 struct FixedClock(DateTime<Utc>);
@@ -530,6 +571,7 @@ fn ticket(folio: &Folio, project: &Project, title: &str) -> Ticket {
                 plan: None,
                 tags: vec!["bug".to_string()],
                 note: "state".to_string(),
+                ..Default::default()
             },
         )
         .unwrap()
@@ -619,6 +661,7 @@ fn resolves_with_detail() {
         )
         .unwrap();
     assert_eq!(resolutions.len(), 1);
+    assert_eq!(resolved.resolution_entry, Some(resolutions[0].id.clone()));
 }
 
 #[test]
@@ -640,6 +683,7 @@ fn writes_entries_and_resumes() {
         .unwrap();
     folio
         .write_entry(NewEntry {
+            origin: Default::default(),
             project: project.slug.to_string(),
             kind: EntryKind::Doc,
             ticket: Some(entry.slug.to_string()),
@@ -654,6 +698,7 @@ fn writes_entries_and_resumes() {
         .unwrap();
     folio
         .write_entry(NewEntry {
+            origin: Default::default(),
             project: project.slug.to_string(),
             kind: EntryKind::Log,
             ticket: Some(entry.slug.to_string()),
@@ -668,6 +713,7 @@ fn writes_entries_and_resumes() {
         .unwrap();
     folio
         .write_entry(NewEntry {
+            origin: Default::default(),
             project: project.slug.to_string(),
             kind: EntryKind::Handoff,
             ticket: Some(entry.slug.to_string()),
@@ -700,6 +746,7 @@ fn searches_across_records() {
     let entry = ticket(&folio, &project, "OAuth callback");
     folio
         .write_entry(NewEntry {
+            origin: Default::default(),
             project: project.slug.to_string(),
             kind: EntryKind::Doc,
             ticket: Some(entry.slug.to_string()),
@@ -816,6 +863,7 @@ fn records_and_supersedes_decisions() {
             project.slug.as_str(),
             &DecisionFilter {
                 status: Some(DecisionStatus::Accepted),
+                ..DecisionFilter::default()
             },
         )
         .unwrap();
@@ -1138,6 +1186,40 @@ fn records_feedback_and_threads() {
 }
 
 #[test]
+fn reopens_closed_feedback_only() {
+    let folio = folio();
+    let project = project(&folio);
+    let slug = project.slug.as_str();
+    let feedback = folio
+        .create_feedback(
+            slug,
+            NewFeedback {
+                issue: None,
+                kind: FeedbackKind::Doc,
+                page: "/".to_string(),
+                host: "localhost".to_string(),
+                widget_id: String::new(),
+                anchor: FeedbackAnchor::default(),
+                content: "Shorten this paragraph.".to_string(),
+                author: "tester".to_string(),
+            },
+        )
+        .unwrap();
+    let id = feedback.id.as_str();
+    assert!(matches!(
+        folio.reopen_feedback(slug, id),
+        Err(DomainError::Conflict(_))
+    ));
+    folio.dismiss_feedback(slug, id).unwrap();
+    let reopened = folio.reopen_feedback(slug, id).unwrap();
+    assert_eq!(reopened.status, FeedbackStatus::Open);
+    assert_eq!(
+        folio.get_feedback(slug, id).unwrap().status,
+        FeedbackStatus::Open
+    );
+}
+
+#[test]
 fn searches_feedback() {
     let folio = folio();
     let project = project(&folio);
@@ -1220,5 +1302,1179 @@ fn claims_and_releases_a_ticket() {
             .claim_for_ticket(project.slug.as_str(), ticket.slug.as_str())
             .unwrap()
             .is_none()
+    );
+}
+
+fn titled(title: &str) -> NewTicket {
+    NewTicket {
+        title: title.to_string(),
+        ..NewTicket::default()
+    }
+}
+
+#[test]
+fn creates_a_ticket_with_its_planning_fields() {
+    let folio = folio();
+    let project = project(&folio);
+    let blocker = ticket(&folio, &project, "Blocker");
+
+    let created = folio
+        .create_ticket(
+            "acme-web",
+            NewTicket {
+                assignee: " Ana ".to_string(),
+                due_date: Some(now()),
+                external_ref: "JIRA-1".to_string(),
+                wayfinder: Some(Wayfinder::Research),
+                depends_on: vec!["blocker".to_string()],
+                ..titled("Planned")
+            },
+        )
+        .unwrap();
+
+    let stored = folio.get_ticket("acme-web", "planned").unwrap();
+    assert_eq!(stored, created);
+    assert_eq!(stored.assignee, "Ana");
+    assert_eq!(stored.due_date, Some(now()));
+    assert_eq!(stored.external_ref, "JIRA-1");
+    assert_eq!(stored.wayfinder, Some(Wayfinder::Research));
+    assert_eq!(stored.depends_on, vec![blocker.id]);
+}
+
+#[test]
+fn updates_and_clears_the_planning_fields() {
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Blocker");
+    ticket(&folio, &project, "Work");
+
+    let set = folio
+        .update_ticket(
+            "acme-web",
+            "work",
+            TicketUpdate {
+                assignee: Some("Ana".to_string()),
+                due_date: Some(Some(now())),
+                external_ref: Some("JIRA-1".to_string()),
+                wayfinder: Some(Some(Wayfinder::Task)),
+                depends_on: Some(vec!["blocker".to_string()]),
+                ..TicketUpdate::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(set.assignee, "Ana");
+    assert_eq!(set.depends_on.len(), 1);
+    let events = folio.ticket_events("acme-web", "work").unwrap();
+    assert_eq!(
+        events.last().unwrap().meta["fields"],
+        "assignee,due_date,external_ref,wayfinder,depends_on"
+    );
+
+    let cleared = folio
+        .update_ticket(
+            "acme-web",
+            "work",
+            TicketUpdate {
+                assignee: Some(String::new()),
+                due_date: Some(None),
+                external_ref: Some(String::new()),
+                wayfinder: Some(None),
+                depends_on: Some(Vec::new()),
+                ..TicketUpdate::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(cleared.assignee, "");
+    assert_eq!(cleared.due_date, None);
+    assert_eq!(cleared.external_ref, "");
+    assert_eq!(cleared.wayfinder, None);
+    assert!(cleared.depends_on.is_empty());
+}
+
+#[test]
+fn relates_tickets_without_repeats_or_itself() {
+    let folio = folio();
+    let project = project(&folio);
+    let one = ticket(&folio, &project, "One");
+    let two = ticket(&folio, &project, "Two");
+    let relate = |references: Vec<&str>| {
+        folio.update_ticket(
+            "acme-web",
+            "one",
+            TicketUpdate {
+                related_to: Some(references.into_iter().map(ToString::to_string).collect()),
+                ..TicketUpdate::default()
+            },
+        )
+    };
+
+    let related = relate(vec!["two", two.id.as_str(), one.id.as_str()]).unwrap();
+    assert_eq!(related.related_to, vec![two.id]);
+    assert!(matches!(
+        relate(vec!["missing"]),
+        Err(DomainError::NotFound(_))
+    ));
+    assert!(relate(Vec::new()).unwrap().related_to.is_empty());
+}
+
+#[test]
+fn refuses_dependency_and_parent_cycles() {
+    let folio = folio();
+    let project = project(&folio);
+    for title in ["One", "Two", "Three"] {
+        ticket(&folio, &project, title);
+    }
+    let depend = |on: &str, reference: &str| {
+        folio.update_ticket(
+            "acme-web",
+            reference,
+            TicketUpdate {
+                depends_on: Some(vec![on.to_string()]),
+                ..TicketUpdate::default()
+            },
+        )
+    };
+    let nest = |parent: &str, reference: &str| {
+        folio.update_ticket(
+            "acme-web",
+            reference,
+            TicketUpdate {
+                parent: Some(Some(parent.to_string())),
+                ..TicketUpdate::default()
+            },
+        )
+    };
+
+    depend("one", "two").unwrap();
+    depend("two", "three").unwrap();
+    for result in [depend("three", "one"), depend("one", "one")] {
+        assert!(matches!(
+            result,
+            Err(DomainError::Invalid {
+                field: "depends_on",
+                ..
+            })
+        ));
+    }
+
+    nest("one", "two").unwrap();
+    nest("two", "three").unwrap();
+    for result in [nest("three", "one"), nest("one", "one")] {
+        assert!(matches!(
+            result,
+            Err(DomainError::Invalid {
+                field: "parent",
+                ..
+            })
+        ));
+    }
+    let one = folio.get_ticket("acme-web", "one").unwrap();
+    assert!(one.depends_on.is_empty() && one.parent_id.is_none());
+}
+
+#[test]
+fn the_frontier_lists_the_children_that_can_start() {
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Map");
+    let child = |title: &str, input: NewTicket| {
+        folio
+            .create_ticket(
+                "acme-web",
+                NewTicket {
+                    parent: Some("map".to_string()),
+                    ..NewTicket {
+                        title: title.to_string(),
+                        ..input
+                    }
+                },
+            )
+            .unwrap()
+    };
+    child("Free", NewTicket::default());
+    child(
+        "Waiting",
+        NewTicket {
+            depends_on: vec!["free".to_string()],
+            ..NewTicket::default()
+        },
+    );
+    child(
+        "Taken",
+        NewTicket {
+            assignee: "Ana".to_string(),
+            ..NewTicket::default()
+        },
+    );
+    child("Stuck", NewTicket::default());
+    folio
+        .set_ticket_status("acme-web", "stuck", Status::Blocked)
+        .unwrap();
+    let slugs = || {
+        folio
+            .ticket_frontier("acme-web", "map")
+            .unwrap()
+            .iter()
+            .map(|ticket| ticket.slug.to_string())
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(slugs(), ["free"]);
+    folio
+        .set_ticket_status("acme-web", "free", Status::Done)
+        .unwrap();
+    assert_eq!(slugs(), ["waiting"]);
+}
+
+#[test]
+fn lists_the_tickets_of_an_assignee() {
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Free");
+    folio
+        .create_ticket(
+            "acme-web",
+            NewTicket {
+                assignee: "Ana".to_string(),
+                ..titled("Taken")
+            },
+        )
+        .unwrap();
+
+    let listed = folio
+        .list_tickets(
+            "acme-web",
+            &TicketFilter {
+                assignee: Some("ana".to_string()),
+                ..TicketFilter::default()
+            },
+        )
+        .unwrap();
+
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].slug.as_str(), "taken");
+}
+
+#[test]
+fn creates_a_ticket_with_a_status_and_a_slug() {
+    let folio = folio();
+    project(&folio);
+    let input = || NewTicket {
+        status: Some(Status::InProgress),
+        slug: Some("oauth".to_string()),
+        ..titled("Wire the callback")
+    };
+
+    let created = folio.create_ticket("acme-web", input()).unwrap();
+    assert_eq!(created.slug.as_str(), "oauth");
+    assert_eq!(created.status, Status::InProgress);
+
+    assert!(matches!(
+        folio.create_ticket("acme-web", input()),
+        Err(DomainError::Conflict(_))
+    ));
+}
+
+#[test]
+fn reopening_a_ticket_clears_its_answer() {
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Work");
+    folio
+        .resolve_ticket("acme-web", "work", "Use Markdown", None)
+        .unwrap();
+
+    let reopened = folio
+        .set_ticket_status("acme-web", "work", Status::Open)
+        .unwrap();
+
+    assert_eq!(reopened.status, Status::Open);
+    assert_eq!(reopened.resolution, "");
+    assert_eq!(reopened.resolution_entry, None);
+}
+
+#[test]
+fn cancels_a_ticket_with_its_reason() {
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Work");
+
+    let cancelled = folio
+        .cancel_ticket("acme-web", "work", "Out of scope", Some("The why."))
+        .unwrap();
+
+    assert_eq!(cancelled.status, Status::Cancelled);
+    assert_eq!(cancelled.resolution, "Out of scope");
+    let entries = folio
+        .list_entries("acme-web", &folio_domain::EntryFilter::default())
+        .unwrap();
+    assert!(
+        entries
+            .iter()
+            .any(|entry| entry.kind == EntryKind::Resolution && entry.body == "The why.")
+    );
+    let events = folio.ticket_events("acme-web", "work").unwrap();
+    assert_eq!(events.last().unwrap().to, "cancelled");
+    assert!(matches!(
+        folio.resolve_ticket("acme-web", "work", "Done after all", None),
+        Err(DomainError::Conflict(_))
+    ));
+}
+
+fn addressed(kind: EntryKind, title: &str, body: &str) -> NewEntry {
+    NewEntry {
+        origin: Default::default(),
+        project: "acme-web".to_string(),
+        kind,
+        ticket: None,
+        plan: None,
+        title: Some(title.to_string()),
+        slug: None,
+        body: body.to_string(),
+        tags: vec!["bug".to_string()],
+        outcome: None,
+        meta: BTreeMap::new(),
+    }
+}
+
+#[test]
+fn updates_only_the_given_plan_fields() {
+    let folio = folio();
+    let project = project(&folio);
+    let work = ticket(&folio, &project, "Work");
+    folio
+        .create_plan(
+            "acme-web",
+            NewPlan {
+                title: "Harden OAuth".to_string(),
+                goal: "Survive retries".to_string(),
+                ticket: Some("work".to_string()),
+                status: PlanStatus::Draft,
+                tags: vec!["auth".to_string()],
+            },
+        )
+        .unwrap();
+
+    let updated = folio
+        .update_plan(
+            "acme-web",
+            "harden-oauth",
+            PlanUpdate {
+                status: Some(PlanStatus::Active),
+                ..PlanUpdate::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(updated.status, PlanStatus::Active);
+    assert_eq!(updated.title, "Harden OAuth");
+    assert_eq!(updated.goal, "Survive retries");
+    assert_eq!(updated.tags, ["auth"]);
+    assert_eq!(updated.ticket_id, Some(work.id));
+
+    let detached = folio
+        .update_plan(
+            "acme-web",
+            "harden-oauth",
+            PlanUpdate {
+                ticket: Some(None),
+                ..PlanUpdate::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(detached.ticket_id, None);
+}
+
+#[test]
+fn updates_only_the_given_entry_fields() {
+    let folio = folio();
+    let project = project(&folio);
+    let work = ticket(&folio, &project, "Work");
+    folio
+        .write_entry(addressed(EntryKind::Journal, "Shipped", "Body"))
+        .unwrap();
+
+    let updated = folio
+        .update_entry(
+            "acme-web",
+            EntryKind::Journal,
+            "shipped",
+            EntryUpdate {
+                ticket: Some(Some("work".to_string())),
+                branch: Some("feat/nav".to_string()),
+                pr: Some("42".to_string()),
+                external_ref: Some("JIRA-1".to_string()),
+                ..EntryUpdate::default()
+            },
+        )
+        .unwrap();
+
+    assert_eq!(updated.title, "Shipped");
+    assert_eq!(updated.body, "Body");
+    assert_eq!(updated.tags, ["bug"]);
+    assert_eq!(updated.ticket_id, Some(work.id));
+    assert_eq!(updated.branch, "feat/nav");
+    assert_eq!(updated.pr, "42");
+    assert_eq!(updated.external_ref, "JIRA-1");
+}
+
+#[test]
+fn writes_to_the_named_kind_when_a_doc_and_a_journal_share_a_slug() {
+    let folio = folio();
+    project(&folio);
+    folio
+        .write_entry(addressed(EntryKind::Doc, "Release", "Doc body"))
+        .unwrap();
+    folio
+        .write_entry(addressed(EntryKind::Journal, "Release", "Journal body"))
+        .unwrap();
+
+    let updated = folio
+        .update_entry(
+            "acme-web",
+            EntryKind::Journal,
+            "release",
+            EntryUpdate {
+                body: Some("New body".to_string()),
+                ..EntryUpdate::default()
+            },
+        )
+        .unwrap();
+    let appended = folio
+        .append_entry("acme-web", EntryKind::Journal, "release", "More")
+        .unwrap();
+
+    assert_eq!(updated.kind, EntryKind::Journal);
+    assert_eq!(appended.kind, EntryKind::Journal);
+    assert_eq!(appended.body, "New body\n\nMore");
+    let doc = folio.get_entry("acme-web", "release").unwrap();
+    assert_eq!(doc.kind, EntryKind::Doc);
+    assert_eq!(doc.body, "Doc body");
+    assert!(matches!(
+        folio.update_entry(
+            "acme-web",
+            EntryKind::Journal,
+            doc.id.as_str(),
+            EntryUpdate::default()
+        ),
+        Err(DomainError::NotFound(_))
+    ));
+}
+
+#[test]
+fn updates_only_the_given_knowledge_fields() {
+    let folio = folio();
+    let created = folio
+        .create_knowledge(NewKnowledge {
+            slug: None,
+            title: "Lock contention".to_string(),
+            body: "One writer.".to_string(),
+            symptom: "The CLI stops".to_string(),
+            errors: vec!["workspace is locked".to_string()],
+            ..NewKnowledge::default()
+        })
+        .unwrap();
+    assert_eq!(created.symptom, "The CLI stops");
+
+    let updated = folio
+        .update_knowledge(
+            "lock-contention",
+            KnowledgeUpdate {
+                cause: Some("Two writers".to_string()),
+                fix: Some("Wait".to_string()),
+                verification: Some("The next command runs".to_string()),
+                source: Some("folio".to_string()),
+                ..KnowledgeUpdate::default()
+            },
+        )
+        .unwrap();
+
+    assert_eq!(updated.title, "Lock contention");
+    assert_eq!(updated.body, "One writer.");
+    assert_eq!(updated.symptom, "The CLI stops");
+    assert_eq!(updated.errors, ["workspace is locked"]);
+    assert_eq!(updated.cause, "Two writers");
+    assert_eq!(updated.fix, "Wait");
+    assert_eq!(updated.verification, "The next command runs");
+    assert_eq!(updated.source, "folio");
+}
+
+#[test]
+fn updates_only_the_given_project_fields() {
+    let folio = folio();
+    project(&folio);
+
+    let updated = folio
+        .update_project(
+            "acme-web",
+            ProjectUpdate {
+                archived: Some(true),
+                ..ProjectUpdate::default()
+            },
+        )
+        .unwrap();
+
+    assert!(updated.archived);
+    assert_eq!(updated.name, "Acme Web");
+    assert_eq!(updated.description, "Client");
+}
+
+fn linked(
+    kind: EntryKind,
+    title: Option<&str>,
+    ticket: Option<&str>,
+    plan: Option<&str>,
+) -> NewEntry {
+    NewEntry {
+        title: title.map(str::to_string),
+        ticket: ticket.map(str::to_string),
+        plan: plan.map(str::to_string),
+        outcome: (kind == EntryKind::Handoff).then_some(HandoffOutcome::Succeeded),
+        ..addressed(kind, "", "Body")
+    }
+}
+
+fn draft_plan(title: &str, ticket: Option<&str>) -> NewPlan {
+    NewPlan {
+        title: title.to_string(),
+        goal: String::new(),
+        ticket: ticket.map(str::to_string),
+        status: PlanStatus::Draft,
+        tags: Vec::new(),
+    }
+}
+
+#[test]
+fn deleting_a_ticket_detaches_the_work_and_removes_its_own_records() {
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Work");
+    folio
+        .create_ticket(
+            "acme-web",
+            NewTicket {
+                parent: Some("work".to_string()),
+                depends_on: vec!["work".to_string()],
+                ..titled("Child")
+            },
+        )
+        .unwrap();
+    folio
+        .create_plan("acme-web", draft_plan("Harden", Some("work")))
+        .unwrap();
+    for (kind, title) in [
+        (EntryKind::Doc, Some("Quirks")),
+        (EntryKind::Journal, Some("Today")),
+        (EntryKind::Log, None),
+        (EntryKind::Handoff, None),
+    ] {
+        folio
+            .write_entry(linked(kind, title, Some("work"), None))
+            .unwrap();
+    }
+    folio
+        .create_interview(
+            "acme-web",
+            NewInterview {
+                topic: "Storage".to_string(),
+                issue: Some("work".to_string()),
+                terms: Vec::new(),
+                created_by: String::new(),
+            },
+        )
+        .unwrap();
+    folio
+        .claim_ticket("acme-web", "work", "ana", "s1", 30, false)
+        .unwrap();
+
+    let removal = folio.delete_ticket("acme-web", "work").unwrap();
+
+    assert_eq!(removal.detached, 5);
+    assert_eq!(removal.deleted, 2);
+    assert!(matches!(
+        folio.get_ticket("acme-web", "work"),
+        Err(DomainError::NotFound(_))
+    ));
+    let child = folio.get_ticket("acme-web", "child").unwrap();
+    assert_eq!(child.parent_id, None);
+    assert!(child.depends_on.is_empty());
+    assert_eq!(
+        folio.get_plan("acme-web", "harden").unwrap().ticket_id,
+        None
+    );
+    let entries = folio
+        .list_entries("acme-web", &folio_domain::EntryFilter::default())
+        .unwrap();
+    assert_eq!(entries.len(), 2);
+    assert!(entries.iter().all(|entry| entry.ticket_id.is_none()));
+    assert_eq!(
+        folio.get_interview("acme-web", "storage").unwrap().issue_id,
+        None
+    );
+    assert!(folio.claims("acme-web").unwrap().is_empty());
+}
+
+#[test]
+fn deleting_a_plan_detaches_its_tickets_and_removes_its_logs() {
+    let folio = folio();
+    project(&folio);
+    folio
+        .create_plan("acme-web", draft_plan("Harden", None))
+        .unwrap();
+    folio
+        .create_ticket(
+            "acme-web",
+            NewTicket {
+                plan: Some("harden".to_string()),
+                ..titled("Step")
+            },
+        )
+        .unwrap();
+    folio
+        .write_entry(linked(EntryKind::Log, None, None, Some("harden")))
+        .unwrap();
+    folio
+        .write_entry(linked(EntryKind::Doc, Some("Quirks"), None, Some("harden")))
+        .unwrap();
+
+    let removal = folio.delete_plan("acme-web", "harden").unwrap();
+
+    assert_eq!((removal.detached, removal.deleted), (2, 1));
+    assert_eq!(folio.get_ticket("acme-web", "step").unwrap().plan_id, None);
+    assert_eq!(folio.get_entry("acme-web", "quirks").unwrap().plan_id, None);
+    assert!(
+        folio
+            .list_plans("acme-web", &Default::default())
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+fn deletes_an_entry_of_the_named_kind_only() {
+    let folio = folio();
+    project(&folio);
+    for kind in [EntryKind::Doc, EntryKind::Journal] {
+        folio
+            .write_entry(addressed(kind, "Release", "Body"))
+            .unwrap();
+    }
+
+    folio
+        .delete_entry("acme-web", EntryKind::Journal, "release")
+        .unwrap();
+
+    let doc = folio.get_entry("acme-web", "release").unwrap();
+    assert_eq!(doc.kind, EntryKind::Doc);
+    assert!(matches!(
+        folio.delete_entry("acme-web", EntryKind::Journal, "release"),
+        Err(DomainError::NotFound(_))
+    ));
+}
+
+#[test]
+fn deletes_a_note_and_a_project_with_its_claims() {
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Work");
+    folio
+        .claim_ticket("acme-web", "work", "ana", "s1", 30, false)
+        .unwrap();
+    folio
+        .create_knowledge(NewKnowledge {
+            slug: None,
+            title: "Locked".to_string(),
+            ..NewKnowledge::default()
+        })
+        .unwrap();
+
+    folio.delete_knowledge("locked").unwrap();
+    folio.delete_project("acme-web").unwrap();
+
+    assert!(
+        folio
+            .list_knowledge(&Default::default())
+            .unwrap()
+            .is_empty()
+    );
+    assert!(folio.list_projects().unwrap().is_empty());
+}
+
+#[test]
+fn changes_a_slug_and_refuses_one_in_use() {
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Work");
+    ticket(&folio, &project, "Other");
+    let slug = |value: &str| TicketUpdate {
+        slug: Some(value.to_string()),
+        ..TicketUpdate::default()
+    };
+
+    assert!(matches!(
+        folio.update_ticket("acme-web", "work", slug("other")),
+        Err(DomainError::Conflict(_))
+    ));
+    folio
+        .update_ticket("acme-web", "work", slug("work"))
+        .unwrap();
+    let renamed = folio
+        .update_ticket("acme-web", "work", slug("oauth"))
+        .unwrap();
+    assert_eq!(renamed.slug.as_str(), "oauth");
+    assert!(folio.get_ticket("acme-web", "work").is_err());
+    let events = folio.ticket_events("acme-web", "oauth").unwrap();
+    assert_eq!(events.last().unwrap().meta["fields"], "slug");
+
+    folio
+        .write_entry(addressed(EntryKind::Doc, "Quirks", "Body"))
+        .unwrap();
+    let doc = folio
+        .update_entry(
+            "acme-web",
+            EntryKind::Doc,
+            "quirks",
+            EntryUpdate {
+                slug: Some("provider".to_string()),
+                ..EntryUpdate::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(doc.slug.unwrap().as_str(), "provider");
+
+    folio
+        .create_knowledge(NewKnowledge {
+            slug: None,
+            title: "Locked".to_string(),
+            ..NewKnowledge::default()
+        })
+        .unwrap();
+    let note = folio
+        .update_knowledge(
+            "locked",
+            KnowledgeUpdate {
+                slug: Some("lock".to_string()),
+                ..KnowledgeUpdate::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(note.slug.as_str(), "lock");
+}
+
+fn asked(id: &str, title: &str) -> QuestionPatch {
+    QuestionPatch {
+        id: id.to_string(),
+        title: Some(title.to_string()),
+        options: Some(vec![
+            InterviewOption::create("md", "Markdown").unwrap(),
+            InterviewOption::create("db", "Database").unwrap(),
+        ]),
+        recommendation: Some(InterviewRecommendation {
+            option: "md".to_string(),
+            why: "Portable".to_string(),
+        }),
+        ..QuestionPatch::default()
+    }
+}
+
+fn round(questions: Vec<QuestionPatch>) -> InterviewPatch {
+    InterviewPatch {
+        questions,
+        ..InterviewPatch::default()
+    }
+}
+
+fn interview_on_a_ticket() -> Folio {
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Work");
+    folio
+        .create_interview(
+            "acme-web",
+            NewInterview {
+                topic: "Storage".to_string(),
+                issue: Some("work".to_string()),
+                terms: Vec::new(),
+                created_by: String::new(),
+            },
+        )
+        .unwrap();
+    folio
+        .patch_interview(
+            "acme-web",
+            "storage",
+            round(vec![
+                asked("q1", "Where does state live?"),
+                asked("q2", "Which format?"),
+            ]),
+        )
+        .unwrap();
+    folio
+}
+
+fn choose(folio: &Folio, question: &str, option: &str) {
+    folio
+        .answer_question(
+            "acme-web",
+            "storage",
+            question,
+            NewAnswer {
+                option: Some(option.to_string()),
+                text: None,
+            },
+        )
+        .unwrap();
+}
+
+#[test]
+fn pending_lists_only_the_users_input_that_is_not_handled() {
+    let folio = interview_on_a_ticket();
+    assert!(
+        folio
+            .pending_interview("acme-web", "storage")
+            .unwrap()
+            .events
+            .is_empty()
+    );
+    choose(&folio, "q1", "db");
+    for role in ["agent", "user"] {
+        folio
+            .add_interview_message(
+                "acme-web",
+                "storage",
+                "q2",
+                role.to_string(),
+                format!("From the {role}"),
+            )
+            .unwrap();
+    }
+
+    let pending = folio.pending_interview("acme-web", "storage").unwrap();
+    let actions: Vec<_> = pending
+        .events
+        .iter()
+        .map(|event| event.actions[0].action.as_str())
+        .collect();
+    assert_eq!(actions, ["answer", "message"]);
+    let last = pending.events.last().unwrap().seq;
+
+    let patched = folio
+        .patch_interview(
+            "acme-web",
+            "storage",
+            InterviewPatch {
+                handled: Some(last),
+                ..InterviewPatch::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(patched.handled, last);
+    assert!(
+        folio
+            .pending_interview("acme-web", "storage")
+            .unwrap()
+            .events
+            .is_empty()
+    );
+    for wrong in [last - 1, last + 100] {
+        assert!(matches!(
+            folio.patch_interview(
+                "acme-web",
+                "storage",
+                InterviewPatch {
+                    handled: Some(wrong),
+                    ..InterviewPatch::default()
+                },
+            ),
+            Err(DomainError::Invalid { .. })
+        ));
+    }
+}
+
+#[test]
+fn a_patch_merges_by_id_and_writes_all_or_nothing() {
+    let folio = interview_on_a_ticket();
+    let patched = folio
+        .patch_interview(
+            "acme-web",
+            "storage",
+            InterviewPatch {
+                terms: vec![InterviewTerm::create("ADR", "A record", Vec::new()).unwrap()],
+                questions: vec![
+                    QuestionPatch {
+                        id: "q2".to_string(),
+                        round: Some(2),
+                        deps: Some(vec!["q3".to_string()]),
+                        replies: vec!["Think of Git.".to_string()],
+                        ..QuestionPatch::default()
+                    },
+                    asked("q3", "Who writes?"),
+                ],
+                handled: None,
+            },
+        )
+        .unwrap();
+    assert_eq!(patched.questions.len(), 3);
+    assert_eq!(patched.questions[1].title, "Which format?");
+    assert_eq!(patched.questions[1].round, 2);
+    assert_eq!(patched.questions[1].thread[0].role, "agent");
+    let redefined = folio
+        .patch_interview(
+            "acme-web",
+            "storage",
+            InterviewPatch {
+                terms: vec![InterviewTerm::create("ADR", "A decision", Vec::new()).unwrap()],
+                ..InterviewPatch::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(redefined.terms.len(), 1);
+    assert_eq!(redefined.terms[0].definition, "A decision");
+
+    let refused = [
+        InterviewPatch::default(),
+        round(vec![QuestionPatch {
+            id: "q9".to_string(),
+            ..QuestionPatch::default()
+        }]),
+        round(vec![
+            asked("q4", "Fine"),
+            QuestionPatch {
+                deps: Some(vec!["nope".to_string()]),
+                ..asked("q5", "Unknown dependency")
+            },
+        ]),
+        round(vec![QuestionPatch {
+            id: "q3".to_string(),
+            deps: Some(vec!["q2".to_string()]),
+            ..QuestionPatch::default()
+        }]),
+        round(vec![QuestionPatch {
+            id: "q1".to_string(),
+            recommendation: Some(InterviewRecommendation {
+                option: "nope".to_string(),
+                why: String::new(),
+            }),
+            ..QuestionPatch::default()
+        }]),
+    ];
+    for patch in refused {
+        assert!(folio.patch_interview("acme-web", "storage", patch).is_err());
+    }
+    let kept = folio.get_interview("acme-web", "storage").unwrap();
+    assert_eq!(kept.questions.len(), 3);
+}
+
+#[test]
+fn a_patch_cannot_rewrite_a_question_the_user_answered() {
+    let folio = interview_on_a_ticket();
+    choose(&folio, "q1", "db");
+
+    assert!(matches!(
+        folio.patch_interview(
+            "acme-web",
+            "storage",
+            round(vec![asked("q1", "Another question")])
+        ),
+        Err(DomainError::Conflict(_))
+    ));
+    let replied = folio
+        .patch_interview(
+            "acme-web",
+            "storage",
+            round(vec![QuestionPatch {
+                id: "q1".to_string(),
+                replies: vec!["Noted.".to_string()],
+                ..QuestionPatch::default()
+            }]),
+        )
+        .unwrap();
+    assert_eq!(replied.questions[0].thread.len(), 1);
+}
+
+#[test]
+fn a_question_added_after_a_patch_gets_a_free_id() {
+    let folio = interview_on_a_ticket();
+    folio
+        .patch_interview(
+            "acme-web",
+            "storage",
+            round(vec![asked("q4", "Skipped ahead")]),
+        )
+        .unwrap();
+    let added = folio
+        .add_question(
+            "acme-web",
+            "storage",
+            NewQuestion {
+                title: "Next".to_string(),
+                body: String::new(),
+                options: Vec::new(),
+                deps: Vec::new(),
+                round: None,
+            },
+        )
+        .unwrap();
+    assert_eq!(added.questions.last().unwrap().id, "q5");
+}
+
+#[test]
+fn finishing_resolves_the_ticket_and_proposes_decisions() {
+    let folio = interview_on_a_ticket();
+    choose(&folio, "q1", "md");
+    folio
+        .patch_interview(
+            "acme-web",
+            "storage",
+            round(vec![
+                QuestionPatch {
+                    id: "q1".to_string(),
+                    durable: Some(true),
+                    ..QuestionPatch::default()
+                },
+                asked("q3", "Which editor?"),
+            ]),
+        )
+        .unwrap();
+    choose(&folio, "q3", "md");
+    assert!(matches!(
+        folio.finish_interview("acme-web", "storage", "Markdown", "# Design", "tester"),
+        Err(DomainError::Conflict(_))
+    ));
+    assert_ne!(
+        folio.get_ticket("acme-web", "work").unwrap().status,
+        Status::Done
+    );
+    folio.skip_question("acme-web", "storage", "q2").unwrap();
+    assert!(
+        folio
+            .finish_interview("acme-web", "storage", "Markdown", " ", "tester")
+            .is_err()
+    );
+
+    let finished = folio
+        .finish_interview("acme-web", "storage", "Markdown", "# Design", "tester")
+        .unwrap();
+
+    assert_eq!(finished.interview.status, InterviewStatus::Completed);
+    assert_eq!(finished.ticket.status, Status::Done);
+    assert_eq!(finished.ticket.resolution, "Markdown");
+    let entry = finished.ticket.resolution_entry.unwrap();
+    assert_eq!(
+        folio.get_entry("acme-web", entry.as_str()).unwrap().body,
+        "# Design"
+    );
+    assert_eq!(finished.decisions.len(), 1);
+    assert_eq!(finished.decisions[0].status, DecisionStatus::Proposed);
+    assert_eq!(finished.decisions[0].question_id, "q1");
+    assert_eq!(finished.decisions[0].content.chosen, "md");
+    assert_eq!(finished.decisions[0].content.why, "Portable");
+    assert!(matches!(
+        folio.finish_interview("acme-web", "storage", "Again", "# Design", "tester"),
+        Err(DomainError::Conflict(_))
+    ));
+    assert!(matches!(
+        folio.pending_interview("acme-web", "storage"),
+        Err(DomainError::Conflict(_))
+    ));
+}
+
+#[test]
+fn a_long_answer_does_not_block_the_finish() {
+    let folio = interview_on_a_ticket();
+    folio
+        .patch_interview(
+            "acme-web",
+            "storage",
+            round(vec![QuestionPatch {
+                id: "q3".to_string(),
+                title: Some("?".repeat(400)),
+                durable: Some(true),
+                ..QuestionPatch::default()
+            }]),
+        )
+        .unwrap();
+    folio
+        .answer_question(
+            "acme-web",
+            "storage",
+            "q3",
+            NewAnswer {
+                option: None,
+                text: Some("a".repeat(5000)),
+            },
+        )
+        .unwrap();
+    for question in ["q1", "q2"] {
+        folio
+            .skip_question("acme-web", "storage", question)
+            .unwrap();
+    }
+
+    let finished = folio
+        .finish_interview("acme-web", "storage", "Done", "# Design", "tester")
+        .unwrap();
+
+    assert_eq!(finished.decisions[0].content.title.chars().count(), 200);
+    assert_eq!(finished.decisions[0].slug.as_str(), "decision");
+    assert_eq!(finished.decisions[0].content.outcome.chars().count(), 4000);
+}
+
+#[test]
+fn a_closed_interview_does_not_change() {
+    let folio = interview_on_a_ticket();
+    folio
+        .patch_interview(
+            "acme-web",
+            "storage",
+            InterviewPatch {
+                questions: vec![QuestionPatch {
+                    id: "late".to_string(),
+                    title: Some("Anything else?".to_string()),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    folio.complete_interview("acme-web", "storage").unwrap();
+    let closed = folio.get_interview("acme-web", "storage").unwrap();
+
+    let text = NewAnswer {
+        option: None,
+        text: Some("Yes".to_string()),
+    };
+    let attempts = [
+        folio.answer_question("acme-web", "storage", "late", text),
+        folio.skip_question("acme-web", "storage", "late"),
+        folio.add_interview_message(
+            "acme-web",
+            "storage",
+            "late",
+            "user".to_string(),
+            "Wait".to_string(),
+        ),
+        folio.recommend_question(
+            "acme-web",
+            "storage",
+            "late",
+            "yes".to_string(),
+            String::new(),
+        ),
+        folio.add_interview_term(
+            "acme-web",
+            "storage",
+            InterviewTerm::create("vault", "A folder", Vec::new()).unwrap(),
+        ),
+    ];
+
+    for attempt in attempts {
+        assert!(
+            matches!(&attempt, Err(DomainError::Conflict(reason)) if reason.contains("closed")),
+            "{attempt:?}"
+        );
+    }
+    assert_eq!(
+        folio.get_interview("acme-web", "storage").unwrap(),
+        closed
     );
 }

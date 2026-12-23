@@ -35,6 +35,7 @@ type InterviewQuestion = {
 	readonly options: readonly InterviewOption[]
 	readonly recommendation?: InterviewRecommendation
 	readonly status: QuestionStatus
+	readonly durable: boolean
 	readonly answer?: InterviewAnswer
 	readonly thread: readonly InterviewMessage[]
 }
@@ -68,6 +69,9 @@ type InterviewRound = {
 const openQuestions = (interview: Interview): readonly InterviewQuestion[] =>
 	interview.questions.filter(question => question.status === 'open')
 
+const durableAnswers = (interview: Interview): number =>
+	interview.questions.filter(question => question.durable && question.status === 'answered').length
+
 const settledCount = (interview: Interview): number =>
 	interview.questions.filter(question => question.status !== 'open').length
 
@@ -84,7 +88,15 @@ const interviewRounds = (interview: Interview): readonly InterviewRound[] => {
 const nextQuestion = (interview: Interview): InterviewQuestion | undefined =>
 	openQuestions(interview)[0] ?? interview.questions[0]
 
-export { INTERVIEW_STATUSES, interviewRounds, nextQuestion, openQuestions, QUESTION_STATUSES, settledCount }
+export {
+	durableAnswers,
+	INTERVIEW_STATUSES,
+	interviewRounds,
+	nextQuestion,
+	openQuestions,
+	QUESTION_STATUSES,
+	settledCount,
+}
 export type {
 	Interview,
 	InterviewAnswer,

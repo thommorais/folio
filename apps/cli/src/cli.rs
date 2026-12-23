@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use clap::{Parser, Subcommand};
+use clap::{Args, Parser, Subcommand};
 
 #[derive(Parser)]
 #[command(name = "folio", version, about = "Local Markdown workspace")]
@@ -11,6 +11,25 @@ pub struct Cli {
     pub json: bool,
     #[command(subcommand)]
     pub command: Command,
+}
+
+#[derive(Args)]
+pub struct Scope {
+    #[arg(
+        short,
+        long,
+        global = true,
+        help = "project slug; defaults to FOLIO_PROJECT, then to the folder binding of `folio use`"
+    )]
+    pub project: Option<String>,
+}
+
+#[derive(Args)]
+pub struct Page {
+    #[arg(long, value_parser = clap::value_parser!(u32).range(1..), help = "maximum rows")]
+    pub limit: Option<u32>,
+    #[arg(long, default_value_t = 0, help = "rows to skip")]
+    pub offset: u32,
 }
 
 #[derive(Subcommand)]
@@ -25,58 +44,138 @@ pub enum Command {
         #[arg(long)]
         hooks: bool,
     },
+    #[command(
+        about = "Show or select the default project",
+        long_about = "Show or select the default project.\n\nWithout --here it prints a shell command, so each terminal can hold its own project:\n\n  eval \"$(folio use PROJECT)\"\n  eval \"$(folio use --clear)\"\n\n--here binds the current folder and everything below it. FOLIO_PROJECT wins over a binding."
+    )]
+    Use {
+        #[arg(conflicts_with = "clear")]
+        project: Option<String>,
+        #[arg(long, help = "remove the selection")]
+        clear: bool,
+        #[arg(
+            long,
+            help = "bind the current folder instead of printing a shell command"
+        )]
+        here: bool,
+    },
     Status,
     Stats,
     Doctor,
+    #[command(alias = "projects")]
     Project {
         #[command(subcommand)]
         command: ProjectCommand,
     },
+    #[command(alias = "tickets")]
     Ticket {
+        #[command(flatten)]
+        scope: Scope,
         #[command(subcommand)]
         command: TicketCommand,
     },
     Plan {
+        #[command(flatten)]
+        scope: Scope,
         #[command(subcommand)]
         command: PlanCommand,
     },
+    #[command(alias = "docs")]
     Doc {
+        #[command(flatten)]
+        scope: Scope,
         #[command(subcommand)]
         command: EntryCommand,
     },
     Journal {
+        #[command(flatten)]
+        scope: Scope,
         #[command(subcommand)]
         command: EntryCommand,
     },
     Log {
+        #[command(flatten)]
+        scope: Scope,
         #[command(subcommand)]
         command: LogCommand,
     },
+    #[command(aliases = ["worklogs", "wl"])]
     Worklog {
+        #[command(flatten)]
+        scope: Scope,
         #[command(subcommand)]
         command: WorklogCommand,
     },
     Review {
+        #[command(flatten)]
+        scope: Scope,
         #[command(subcommand)]
         command: ReviewCommand,
     },
     Handoff {
+        #[command(flatten)]
+        scope: Scope,
         #[command(subcommand)]
         command: HandoffCommand,
     },
+    #[command(about = "List the handoffs, like `handoff list`")]
+    Handoffs {
+        #[command(flatten)]
+        scope: Scope,
+        #[arg(long)]
+        ticket: Option<String>,
+        #[arg(long, help = "include the handoffs of done and cancelled tickets")]
+        all: bool,
+        #[command(flatten)]
+        page: Page,
+    },
+    #[command(
+        about = "End a session on a ticket with a handoff",
+        long_about = "End a session on a ticket with a handoff.\n\nRecords the note with the branch, commit and pull request of the current folder. Refuses while that folder has uncommitted changes: commit first, or pass --allow-dirty to record the paths.\n\nUse it only for a ticket that stays open with work left."
+    )]
+    Stop {
+        #[command(flatten)]
+        scope: Scope,
+        ticket: String,
+        #[arg(help = "the note: state, next step, traps; or - for stdin")]
+        note: String,
+        #[arg(
+            long,
+            help = "succeeded or failed; failed means the session could not finish its step"
+        )]
+        outcome: String,
+        #[arg(
+            long,
+            help = "hand off with uncommitted changes and record their paths"
+        )]
+        allow_dirty: bool,
+    },
     Resume {
-        project: String,
+        #[command(flatten)]
+        scope: Scope,
         ticket: String,
         #[arg(long)]
         compact: bool,
     },
     Search {
+        #[command(flatten)]
+        scope: Scope,
         query: String,
-        #[arg(long)]
-        project: Option<String>,
-        #[arg(long)]
-        kind: Option<String>,
+        #[arg(long, help = "search every project")]
+        all: bool,
+        #[arg(long, value_delimiter = ',')]
+        kind: Vec<String>,
+        #[arg(long, value_delimiter = ',', help = "only rows with all of these tags")]
+        tags: Vec<String>,
+        #[command(flatten)]
+        page: Page,
     },
+    #[command(about = "Count the tags of tickets, plans, journal entries and docs")]
+    Tags {
+        #[command(flatten)]
+        scope: Scope,
+    },
+    #[command(alias = "kb")]
     Knowledge {
         #[command(subcommand)]
         command: KnowledgeCommand,
@@ -86,27 +185,36 @@ pub enum Command {
         command: SyncCommand,
     },
     #[command(alias = "guide")]
-    Skills,
+    Skills {
+        #[command(subcommand)]
+        command: Option<SkillsCommand>,
+    },
     Migrate {
         #[command(subcommand)]
         command: MigrateCommand,
     },
     Decision {
+        #[command(flatten)]
+        scope: Scope,
         #[command(subcommand)]
         command: DecisionCommand,
     },
     Interview {
+        #[command(flatten)]
+        scope: Scope,
         #[command(subcommand)]
         command: InterviewCommand,
     },
     Feedback {
+        #[command(flatten)]
+        scope: Scope,
         #[command(subcommand)]
         command: FeedbackCommand,
     },
     Claim {
+        #[command(flatten)]
+        scope: Scope,
         ticket: String,
-        #[arg(long)]
-        project: String,
         #[arg(long, default_value_t = 30)]
         ttl_minutes: u64,
         #[arg(long)]
@@ -115,18 +223,18 @@ pub enum Command {
         force: bool,
     },
     Release {
+        #[command(flatten)]
+        scope: Scope,
         ticket: String,
-        #[arg(long)]
-        project: String,
     },
     Claims {
-        #[arg(long)]
-        project: String,
+        #[command(flatten)]
+        scope: Scope,
     },
     Note {
+        #[command(flatten)]
+        scope: Scope,
         body: String,
-        #[arg(long)]
-        project: String,
         #[arg(long)]
         ticket: Option<String>,
         #[arg(long)]
@@ -145,6 +253,8 @@ pub enum Command {
         command: CaptureCommand,
     },
     Session {
+        #[command(flatten)]
+        scope: Scope,
         #[command(subcommand)]
         command: SessionCommand,
     },
@@ -171,6 +281,7 @@ pub enum ProjectCommand {
         description: String,
     },
     List,
+    #[command(alias = "get")]
     Show {
         project: String,
     },
@@ -178,14 +289,30 @@ pub enum ProjectCommand {
         project: String,
         name: String,
     },
+    #[command(about = "Update a project, leaving unset fields alone")]
+    Update {
+        project: String,
+        #[arg(long)]
+        name: Option<String>,
+        #[arg(long, help = "empty clears it")]
+        description: Option<String>,
+        #[arg(long)]
+        archive: bool,
+        #[arg(long)]
+        unarchive: bool,
+    },
+    #[command(about = "Delete a project and everything under it")]
+    Delete {
+        project: String,
+        #[arg(long, help = "confirm that everything under the project goes too")]
+        yes: bool,
+    },
 }
 
 #[derive(Subcommand)]
 pub enum TicketCommand {
     Create {
         title: String,
-        #[arg(long)]
-        project: String,
         #[arg(long, default_value = "")]
         body: String,
         #[arg(long, default_value = "medium")]
@@ -200,10 +327,22 @@ pub enum TicketCommand {
         tags: Vec<String>,
         #[arg(long, default_value = "")]
         note: String,
+        #[arg(long, default_value = "")]
+        assignee: String,
+        #[arg(long, help = "YYYY-MM-DD or RFC 3339")]
+        due: Option<String>,
+        #[arg(long, default_value = "")]
+        external_ref: String,
+        #[arg(long, help = "map, research, prototype, grilling or task")]
+        wayfinder: Option<String>,
+        #[arg(long, value_delimiter = ',', help = "tickets that block this one")]
+        depends_on: Vec<String>,
+        #[arg(long, help = "defaults to open")]
+        status: Option<String>,
+        #[arg(long, help = "derived from the title when omitted")]
+        slug: Option<String>,
     },
     List {
-        #[arg(long)]
-        project: String,
         #[arg(long, value_delimiter = ',')]
         status: Vec<String>,
         #[arg(long)]
@@ -212,17 +351,24 @@ pub enum TicketCommand {
         plan: Option<String>,
         #[arg(long, value_delimiter = ',')]
         tags: Vec<String>,
-        #[arg(long)]
+        #[arg(short, long)]
         query: Option<String>,
         #[arg(long)]
+        assignee: Option<String>,
+        #[arg(long)]
         all: bool,
+        #[arg(long)]
+        priority: Option<String>,
+        #[arg(long, conflicts_with = "all", help = "only archived tickets")]
+        archived: bool,
+        #[command(flatten)]
+        page: Page,
     },
+    #[command(alias = "get")]
     Show {
-        project: String,
         ticket: String,
     },
     Update {
-        project: String,
         ticket: String,
         #[arg(long)]
         title: Option<String>,
@@ -238,6 +384,8 @@ pub enum TicketCommand {
         note: Option<String>,
         #[arg(long)]
         expect_updated_at: Option<String>,
+        #[arg(long)]
+        slug: Option<String>,
         #[arg(long, value_delimiter = ',')]
         tags: Option<Vec<String>>,
         #[arg(long)]
@@ -252,22 +400,54 @@ pub enum TicketCommand {
         archive: bool,
         #[arg(long)]
         unarchive: bool,
+        #[arg(long, help = "empty clears it")]
+        assignee: Option<String>,
+        #[arg(long, help = "YYYY-MM-DD or RFC 3339; empty clears it")]
+        due: Option<String>,
+        #[arg(long, help = "empty clears it")]
+        external_ref: Option<String>,
+        #[arg(
+            long,
+            help = "map, research, prototype, grilling or task; empty clears it"
+        )]
+        wayfinder: Option<String>,
+        #[arg(
+            long,
+            value_delimiter = ',',
+            help = "replaces the blockers; empty clears them"
+        )]
+        depends_on: Option<Vec<String>>,
     },
     Resolve {
-        project: String,
         ticket: String,
         answer: String,
         #[arg(long)]
         detail: Option<String>,
+        #[arg(long, help = "close as cancelled: ruled out of scope")]
+        cancel: bool,
     },
     Children {
-        project: String,
         ticket: String,
         #[arg(long)]
         all: bool,
     },
+    #[command(about = "List the children that can start: open, unblocked and unassigned")]
+    Frontier {
+        ticket: String,
+    },
+    #[command(about = "Show a ticket with its children, plans, docs and journal")]
+    Brief {
+        ticket: String,
+        #[arg(long, default_value_t = 5, help = "how many journal entries to show")]
+        recent_journal: usize,
+    },
     History {
-        project: String,
+        ticket: String,
+    },
+    #[command(
+        about = "Delete a ticket: its logs, handoffs and resolution go too, other records are detached"
+    )]
+    Delete {
         ticket: String,
     },
 }
@@ -276,8 +456,6 @@ pub enum TicketCommand {
 pub enum PlanCommand {
     Create {
         title: String,
-        #[arg(long)]
-        project: String,
         #[arg(long, default_value = "")]
         goal: String,
         #[arg(long)]
@@ -288,47 +466,106 @@ pub enum PlanCommand {
         tags: Vec<String>,
     },
     List {
+        #[arg(long, value_delimiter = ',')]
+        status: Vec<String>,
         #[arg(long)]
-        project: String,
+        ticket: Option<String>,
+        #[command(flatten)]
+        page: Page,
     },
-    Show {
-        project: String,
+    #[command(alias = "get")]
+    Show { plan: String },
+    #[command(about = "Update a plan, leaving unset fields alone")]
+    Update {
         plan: String,
+        #[arg(long)]
+        title: Option<String>,
+        #[arg(long, help = "empty clears it")]
+        goal: Option<String>,
+        #[arg(long, help = "draft, active, done or abandoned")]
+        status: Option<String>,
+        #[arg(long, help = "move under this ticket; empty detaches it")]
+        ticket: Option<String>,
+        #[arg(long, value_delimiter = ',', help = "replaces the tags")]
+        tags: Option<Vec<String>>,
     },
+    #[command(about = "Delete a plan: its logs go too, other records are detached")]
+    Delete { plan: String },
 }
 
 #[derive(Subcommand)]
 pub enum EntryCommand {
+    #[command(alias = "write")]
     Create {
         title: String,
-        #[arg(long)]
-        project: String,
         #[arg(long, default_value = "")]
         body: String,
         #[arg(long)]
         ticket: Option<String>,
         #[arg(long)]
+        plan: Option<String>,
+        #[arg(long)]
         slug: Option<String>,
         #[arg(long, value_delimiter = ',')]
         tags: Vec<String>,
+        #[arg(long, help = "journal only; read from Git when omitted")]
+        branch: Option<String>,
+        #[arg(long, help = "journal only; read from gh when omitted")]
+        pr: Option<String>,
+        #[arg(long, help = "journal only")]
+        external_ref: Option<String>,
     },
     List {
         #[arg(long)]
-        project: String,
-        #[arg(long)]
         ticket: Option<String>,
-        #[arg(long)]
+        #[arg(short, long)]
         query: Option<String>,
+        #[arg(long)]
+        plan: Option<String>,
+        #[arg(long, value_delimiter = ',', help = "only rows with all of these tags")]
+        tags: Vec<String>,
+        #[arg(long)]
+        branch: Option<String>,
+        #[arg(long)]
+        external_ref: Option<String>,
+        #[arg(long, help = "created on or after this date or RFC 3339 time")]
+        since: Option<String>,
+        #[arg(long, help = "created on or before this date or RFC 3339 time")]
+        until: Option<String>,
+        #[command(flatten)]
+        page: Page,
     },
-    Show {
-        project: String,
-        entry: String,
-    },
+    #[command(alias = "get")]
+    Show { entry: String },
     Append {
-        project: String,
         entry: String,
-        section: String,
+        #[arg(required_unless_present = "section_flag")]
+        section: Option<String>,
+        #[arg(long = "section", conflicts_with = "section", hide = true)]
+        section_flag: Option<String>,
     },
+    #[command(about = "Update an entry, leaving unset fields alone")]
+    Update {
+        entry: String,
+        #[arg(long)]
+        slug: Option<String>,
+        #[arg(long)]
+        title: Option<String>,
+        #[arg(long, help = "replaces the body, or - for stdin")]
+        body: Option<String>,
+        #[arg(long, help = "move under this ticket; empty detaches it")]
+        ticket: Option<String>,
+        #[arg(long, value_delimiter = ',', help = "replaces the tags")]
+        tags: Option<Vec<String>>,
+        #[arg(long, help = "journal only; empty clears it")]
+        branch: Option<String>,
+        #[arg(long, help = "journal only; empty clears it")]
+        pr: Option<String>,
+        #[arg(long, help = "journal only; empty clears it")]
+        external_ref: Option<String>,
+    },
+    #[command(about = "Delete an entry")]
+    Delete { entry: String },
 }
 
 #[derive(Subcommand)]
@@ -336,8 +573,6 @@ pub enum LogCommand {
     Write {
         body: String,
         #[arg(long)]
-        project: String,
-        #[arg(long)]
         ticket: Option<String>,
         #[arg(long)]
         plan: Option<String>,
@@ -346,21 +581,21 @@ pub enum LogCommand {
     },
     List {
         #[arg(long)]
-        project: String,
-        #[arg(long)]
         ticket: Option<String>,
         #[arg(long)]
         plan: Option<String>,
-        #[arg(long)]
+        #[arg(short, long)]
         query: Option<String>,
+        #[command(flatten)]
+        page: Page,
     },
+    #[command(about = "Delete a log")]
+    Delete { log: String },
 }
 
 #[derive(Subcommand)]
 pub enum HandoffCommand {
     Write {
-        #[arg(long)]
-        project: String,
         #[arg(long)]
         ticket: String,
         body: String,
@@ -371,25 +606,70 @@ pub enum HandoffCommand {
     },
     List {
         #[arg(long)]
-        project: String,
-        #[arg(long)]
-        ticket: String,
+        ticket: Option<String>,
+        #[arg(long, help = "include the handoffs of done and cancelled tickets")]
+        all: bool,
+        #[command(flatten)]
+        page: Page,
     },
+}
+
+#[derive(Args)]
+pub struct KnowledgeFields {
+    #[arg(long, help = "what was observed")]
+    pub symptom: Option<String>,
+    #[arg(long = "error", help = "error text, verbatim; repeat for each message")]
+    pub errors: Option<Vec<String>>,
+    #[arg(long, help = "why it happens")]
+    pub cause: Option<String>,
+    #[arg(long, help = "what resolves it")]
+    pub fix: Option<String>,
+    #[arg(long = "verify", help = "what proves the fix worked")]
+    pub verification: Option<String>,
+    #[arg(long, help = "where it was found: a URL or reference")]
+    pub source: Option<String>,
 }
 
 #[derive(Subcommand)]
 pub enum KnowledgeCommand {
+    #[command(aliases = ["add", "new"])]
     Create {
         title: String,
+        #[arg(long, help = "derived from the title when omitted")]
+        slug: Option<String>,
         #[arg(long, default_value = "")]
         body: String,
         #[arg(long, value_delimiter = ',')]
         tags: Vec<String>,
+        #[command(flatten)]
+        fields: KnowledgeFields,
     },
-    List,
-    Show {
+    List {
+        #[arg(long, value_delimiter = ',', help = "only rows with all of these tags")]
+        tags: Vec<String>,
+        #[arg(short, long)]
+        query: Option<String>,
+        #[command(flatten)]
+        page: Page,
+    },
+    #[command(alias = "get")]
+    Show { note: String },
+    #[command(about = "Update a note, leaving unset fields alone")]
+    Update {
         note: String,
+        #[arg(long)]
+        slug: Option<String>,
+        #[arg(long)]
+        title: Option<String>,
+        #[arg(long, help = "replaces the body, or - for stdin")]
+        body: Option<String>,
+        #[arg(long, value_delimiter = ',', help = "replaces the tags")]
+        tags: Option<Vec<String>>,
+        #[command(flatten)]
+        fields: KnowledgeFields,
     },
+    #[command(about = "Delete a note")]
+    Delete { note: String },
 }
 
 #[derive(Subcommand)]
@@ -413,8 +693,6 @@ pub enum SyncCommand {
 pub enum DecisionCommand {
     Propose {
         title: String,
-        #[arg(long)]
-        project: String,
         #[arg(long, default_value = "")]
         context: String,
         #[arg(long = "driver")]
@@ -445,14 +723,12 @@ pub enum DecisionCommand {
         slug: Option<String>,
     },
     FromInterview {
-        project: String,
         interview: String,
         question: String,
         #[arg(long)]
         created_by: Option<String>,
     },
     Revise {
-        project: String,
         number: u32,
         title: String,
         #[arg(long, default_value = "")]
@@ -476,31 +752,40 @@ pub enum DecisionCommand {
     },
     List {
         #[arg(long)]
-        project: String,
-        #[arg(long)]
         status: Option<String>,
+        #[arg(short, long, help = "match the title")]
+        query: Option<String>,
+        #[command(flatten)]
+        page: Page,
     },
     Show {
-        project: String,
         number: u32,
     },
     Accept {
-        project: String,
         number: u32,
     },
     Reject {
-        project: String,
         number: u32,
     },
     Deprecate {
-        project: String,
         number: u32,
     },
     Supersede {
-        project: String,
         number: u32,
         #[arg(long)]
         by: u32,
+    },
+    #[command(about = "List every version of a decision, oldest first")]
+    History {
+        number: u32,
+    },
+    #[command(about = "Write every decision as MADR markdown with an index")]
+    Export {
+        #[arg(
+            long,
+            help = "defaults to docs/adr at the root of the current Git repository"
+        )]
+        dir: Option<PathBuf>,
     },
 }
 
@@ -510,24 +795,20 @@ pub enum InterviewCommand {
     Create {
         topic: String,
         #[arg(long)]
-        project: String,
-        #[arg(long)]
         issue: Option<String>,
         #[arg(long)]
         created_by: Option<String>,
     },
     List {
         #[arg(long)]
-        project: String,
-        #[arg(long)]
         status: Option<String>,
+        #[command(flatten)]
+        page: Page,
     },
     Show {
-        project: String,
         interview: String,
     },
     AddQuestion {
-        project: String,
         interview: String,
         title: String,
         #[arg(long, default_value = "")]
@@ -540,7 +821,6 @@ pub enum InterviewCommand {
         round: Option<u32>,
     },
     Answer {
-        project: String,
         interview: String,
         question: String,
         #[arg(long)]
@@ -549,20 +829,33 @@ pub enum InterviewCommand {
         text: Option<String>,
     },
     Skip {
-        project: String,
         interview: String,
         question: String,
     },
     Complete {
-        project: String,
         interview: String,
     },
     History {
-        project: String,
         interview: String,
     },
+    #[command(about = "List the user's answers, skips and messages that are not handled yet")]
+    Pending {
+        interview: String,
+    },
+    #[command(about = "Apply a JSON patch from stdin: questions, terms, replies and agent.handled")]
+    Patch {
+        interview: String,
+    },
+    #[command(about = "Close the interview, resolve its ticket and propose its decisions")]
+    Finish {
+        interview: String,
+        answer: String,
+        #[arg(long, help = "the design doc, kept as the resolution, or - for stdin")]
+        doc: String,
+        #[arg(long)]
+        created_by: Option<String>,
+    },
     Term {
-        project: String,
         interview: String,
         term: String,
         definition: String,
@@ -570,7 +863,6 @@ pub enum InterviewCommand {
         avoid: Vec<String>,
     },
     Recommend {
-        project: String,
         interview: String,
         question: String,
         #[arg(long)]
@@ -579,7 +871,6 @@ pub enum InterviewCommand {
         why: String,
     },
     Message {
-        project: String,
         interview: String,
         question: String,
         text: String,
@@ -592,7 +883,6 @@ pub enum InterviewCommand {
 #[derive(Subcommand)]
 pub enum FeedbackCommand {
     Create {
-        project: String,
         content: Option<String>,
         #[arg(long, default_value = "doc")]
         kind: String,
@@ -615,39 +905,33 @@ pub enum FeedbackCommand {
     },
     List {
         #[arg(long)]
-        project: String,
-        #[arg(long)]
         status: Option<String>,
+        #[command(flatten)]
+        page: Page,
     },
     Show {
-        project: String,
         feedback: String,
     },
     Message {
-        project: String,
         feedback: String,
         content: String,
         #[arg(long)]
         author: Option<String>,
     },
     Correction {
-        project: String,
         feedback: String,
         content: String,
         #[arg(long)]
         author: Option<String>,
     },
     CorrectionResolve {
-        project: String,
         feedback: String,
         correction: String,
     },
     Resolve {
-        project: String,
         feedback: String,
     },
     Dismiss {
-        project: String,
         feedback: String,
     },
 }
@@ -656,7 +940,7 @@ pub enum FeedbackCommand {
 pub enum CaptureCommand {
     Import {
         path: Option<PathBuf>,
-        #[arg(long)]
+        #[arg(short, long)]
         project: Option<String>,
         #[arg(long)]
         dry_run: bool,
@@ -667,7 +951,7 @@ pub enum CaptureCommand {
     },
     Watch {
         path: Option<PathBuf>,
-        #[arg(long)]
+        #[arg(short, long)]
         project: Option<String>,
         #[arg(long, default_value_t = 2)]
         interval: u64,
@@ -691,22 +975,19 @@ pub enum CaptureCommand {
 #[derive(Subcommand)]
 pub enum SessionCommand {
     List {
-        #[arg(long)]
-        project: Option<String>,
+        #[arg(long, help = "list the sessions of every project")]
+        all: bool,
         #[arg(long)]
         live: bool,
     },
     Show {
-        project: String,
         session: String,
     },
     Attach {
-        project: String,
         session: String,
         ticket: String,
     },
     Summarize {
-        project: String,
         session: String,
         #[arg(long)]
         handoff: bool,
@@ -714,34 +995,53 @@ pub enum SessionCommand {
         outcome: Option<String>,
     },
     Snapshot {
-        project: String,
         session: String,
     },
     Blob {
-        project: String,
         session: String,
         blob: String,
     },
 }
 
 #[derive(Subcommand)]
+pub enum SkillsCommand {
+    #[command(about = "Print the agent guide")]
+    Get {
+        #[arg(long, hide = true)]
+        reference: Option<String>,
+    },
+}
+
+#[derive(Subcommand)]
 pub enum WorklogCommand {
     Write {
-        body: String,
+        #[arg(required_unless_present = "body_flag")]
+        body: Option<String>,
+        #[arg(long = "body", conflicts_with = "body", hide = true)]
+        body_flag: Option<String>,
         #[arg(long)]
         ticket: Option<String>,
         #[arg(long)]
         plan: Option<String>,
-        #[arg(long)]
-        project: Option<String>,
     },
+    #[command(about = "List the logs of a ticket or plan, like `log list`")]
+    List {
+        #[arg(long)]
+        ticket: Option<String>,
+        #[arg(long)]
+        plan: Option<String>,
+        #[arg(short, long)]
+        query: Option<String>,
+        #[command(flatten)]
+        page: Page,
+    },
+    #[command(about = "Delete a log")]
+    Delete { log: String },
 }
 
 #[derive(Subcommand)]
 pub enum ReviewCommand {
     Import {
-        #[arg(long)]
-        project: String,
         #[arg(long)]
         ticket: String,
         #[arg(long)]

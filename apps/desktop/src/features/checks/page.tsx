@@ -1,6 +1,7 @@
 import { formatAge } from '@thom/desktop-core/domain/age'
-import type { CheckResult, CheckRun } from '@thom/desktop-core/domain/check'
-import { ShieldCheck } from 'lucide-static'
+import type { CheckResult, CheckRun, WaitingReview } from '@thom/desktop-core/domain/check'
+import { Check, Copy, ShieldCheck } from 'lucide-static'
+import { ok } from '@thom/safe-return'
 import { createSignal, For, onSettled, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { fromPromise } from 'xstate'
@@ -10,6 +11,7 @@ import { useContainer } from '_/app/container'
 import { Icon } from '_/components/icon'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
+import { createHighlight } from '_/components/ui/highlight'
 import { PageHeader } from '_/features/project/page-header'
 import { checksMachine } from './checks.machine'
 
@@ -30,12 +32,58 @@ const RESULT_TONE: Record<CheckResult['status'], string> = {
 	not_configured: 'text-faint',
 }
 
-const RunRow = (props: { readonly run: CheckRun; readonly selected: boolean; readonly onSelect: () => void }) => {
+const reviewCommand = (review: WaitingReview): string =>
+	`cd '${review.dir.replaceAll("'", String.raw`'\''`)}' && folio-review status ${review.id}`
+
+const ReviewRow = (props: { readonly review: WaitingReview; readonly arrived: boolean }) => {
+	const content = useIntlayer('checks')
+	const [copied, setCopied] = createSignal(false)
+
+	return (
+		<li
+			data-highlight={props.arrived ? 'arrive' : undefined}
+			class='border-line flex items-start gap-2 border-b px-3 py-2.5'
+		>
+			<span class='bg-amber mt-1.5 size-2 shrink-0 rounded-full' />
+			<span class='flex min-w-0 flex-1 flex-col'>
+				<span class='text-fg truncate text-[13px]'>{props.review.goal || props.review.id}</span>
+				<span class='text-muted truncate font-mono text-[11px]'>
+					{props.review.repo} · {props.review.id} · {formatAge(props.review.at, new Date())}
+				</span>
+			</span>
+			<button
+				type='button'
+				class='text-muted hover:text-fg hover:bg-dim shrink-0 p-1'
+				aria-label={content.copyReview.value}
+				title={reviewCommand(props.review)}
+				onClick={async () => {
+					await navigator.clipboard.writeText(reviewCommand(props.review))
+					setCopied(true)
+					setTimeout(() => setCopied(false), 1500)
+				}}
+			>
+				<Icon svg={copied() ? Check : Copy} class='size-3.5' />
+			</button>
+			<Show when={copied()}>
+				<span role='status' class='sr-only'>
+					{content.copied.value}
+				</span>
+			</Show>
+		</li>
+	)
+}
+
+const RunRow = (props: {
+	readonly run: CheckRun
+	readonly selected: boolean
+	readonly highlight?: 'arrive' | 'change'
+	readonly onSelect: () => void
+}) => {
 	const content = useIntlayer('checks')
 	const now = () => new Date()
 
 	return (
-		<li class={`border-line border-b ${props.selected ? 'bg-dim' : ''}`}>
+		<li data-highlight={props.highlight} class={`border-line border-b ${props.selected ? 'bg-dim' : ''}`}>
 			<button
 				type='button'
 				class='flex w-full items-start gap-2 px-3 py-2.5 text-left'
@@ -62,21 +110,23 @@ const ChecksPage = () => {
 	const [snapshot, send] = useActor(
 		checksMachine.provide({
 			actors: {
-				load: fromPromise(() =>
-					container.checks === undefined
-						? Promise.resolve({ success: true as const, data: [] })
-						: container.checks.list(),
-				),
+				load: fromPromise(async () => {
+					if (container.checks === undefined) return ok({ runs: [], reviews: [] })
+					const [runs, reviews] = await Promise.all([container.checks.list(), container.checks.reviews()])
+					if (!runs.success) return runs
+					if (!reviews.success) return reviews
+					return ok({ runs: runs.data, reviews: reviews.data })
+				}),
 			},
 		}),
 	)
-	const [extra, setExtra] = createSignal<readonly CheckRun[]>([])
 	const [selectedId, setSelectedId] = createSignal<string>()
 	const [pending, setPending] = createSignal(false)
 	const [runError, setRunError] = createSignal(false)
 	const [available, setAvailable] = createSignal(false)
 	const now = () => new Date()
 	useDataRefresh(() => send({ type: 'RETRY' }))
+	onSettled(() => container.checks?.watch(() => send({ type: 'RETRY' })))
 
 	onSettled(() => {
 		void (async () => {
@@ -86,7 +136,14 @@ const ChecksPage = () => {
 		})()
 	})
 
-	const runs = () => [...extra(), ...(snapshot().context.runs ?? [])]
+	const runs = () => snapshot().context.data?.runs ?? []
+	const reviews = () => snapshot().context.data?.reviews ?? []
+	const outcome = (run: CheckRun) => `${run.id}:${run.status}`
+	const arrivedRun = createHighlight(() => snapshot().context.data?.runs.map(run => run.id))
+	const changedRun = createHighlight(() => snapshot().context.data?.runs.map(outcome))
+	const arrivedReview = createHighlight(() => snapshot().context.data?.reviews.map(review => review.id))
+	const highlightOf = (run: CheckRun) =>
+		arrivedRun(run.id) ? 'arrive' : changedRun(outcome(run)) ? 'change' : undefined
 	const selected = () => runs().find(run => run.id === selectedId()) ?? runs()[0]
 	const runChecks = async () => {
 		if (container.checks === undefined) return
@@ -98,8 +155,8 @@ const ChecksPage = () => {
 			setRunError(true)
 			return
 		}
-		setExtra([result.data, ...extra()])
 		setSelectedId(result.data.id)
+		send({ type: 'RETRY' })
 	}
 
 	return (
@@ -133,7 +190,10 @@ const ChecksPage = () => {
 				<Show when={snapshot().matches('failed')}>
 					<LoadError class='m-5' message={content.loadFailed.value} onRetry={() => send({ type: 'RETRY' })} />
 				</Show>
-				<Show when={!snapshot().matches('loading')} fallback={<RowSkeleton class='p-5' rows={4} />}>
+				<Show
+					when={!snapshot().matches('loading') || snapshot().context.data !== undefined}
+					fallback={<RowSkeleton class='p-5' rows={4} />}
+				>
 					<Show when={runError()}>
 						<p role='alert' class='text-red px-4 pt-3 text-xs'>
 							{content.runFailed.value}
@@ -141,6 +201,19 @@ const ChecksPage = () => {
 					</Show>
 					<div class='flex min-h-0 flex-1'>
 						<section class='border-line flex w-90 shrink-0 flex-col overflow-y-auto border-r'>
+							<Show when={reviews().length > 0}>
+								<h2 class='text-fg border-line border-b px-3 pt-4 pb-1.5 text-[13px] font-medium'>
+									{content.waiting.value}
+								</h2>
+								<ul>
+									<For each={reviews()}>
+										{review => <ReviewRow review={review} arrived={arrivedReview(review.id)} />}
+									</For>
+								</ul>
+								<h2 class='text-fg border-line border-b px-3 pt-4 pb-1.5 text-[13px] font-medium'>
+									{content.runs.value}
+								</h2>
+							</Show>
 							<Show
 								when={runs().length > 0}
 								fallback={<p class='text-muted px-4 py-4 text-[13px]'>{content.noRuns.value}</p>}
@@ -148,7 +221,12 @@ const ChecksPage = () => {
 								<ul>
 									<For each={runs()}>
 										{run => (
-											<RunRow run={run} selected={selected()?.id === run.id} onSelect={() => setSelectedId(run.id)} />
+											<RunRow
+												run={run}
+												selected={selected()?.id === run.id}
+												highlight={highlightOf(run)}
+												onSelect={() => setSelectedId(run.id)}
+											/>
 										)}
 									</For>
 								</ul>

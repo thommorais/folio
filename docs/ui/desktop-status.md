@@ -11,7 +11,7 @@ tracks which designed surfaces are wired, so the next slice starts from facts.
 | Inbox | `/inbox` | derived handoffs + open feedback, local read marks |
 | My work | `/my-work` | tickets whose `assignee` matches the account, else the workspace user |
 | Knowledge | `/knowledge`, `/knowledge/:note` | notes, structured bug fields, create and inline edit |
-| Checks | `/checks` | runs `folio-verify --format json` on demand and reads the cached run |
+| Checks | `/checks` | live `folio-verify` runs from any repository, `folio-review` reviews that wait for the human, and a run of the open workspace on demand |
 | Project overview | `/projects/:project` | tickets, plans, entries, decisions |
 | Tickets | `/projects/:project/tickets[/:ticket]` | tree, board (drag or status control), map (with connectors and path dimming), a read-only full page, detail with whole-subtree children, activity, history, writes, answer and status note |
 | Plans | `/projects/:project/plans[/:plan]` | plans, create and edit, add step tickets |
@@ -39,15 +39,23 @@ and there is no web client.
 
 ## Known backend limits
 
-- Checks shell out to `folio-verify` when it is on PATH and parse a tolerant
-  superset of its JSON. There is still no socket bridge, and the current Go tool
-  is external to this repository; the parser is ready for the Rust rewrite.
+- `folio-verify` and `folio-review` send events to `verify.sock` in the
+  `folio-desktop` folder of the user config directory. `FOLIO_DESKTOP_CONFIG_DIR`
+  changes the folder. The app shows only events that arrive while it is open,
+  keeps the newest 50 runs in memory and stores none of them.
+- "Run checks" starts `folio-verify` from PATH with `--no-desktop` and parses
+  its JSON report, so that run appears when it finishes, not live.
 - Search uses the shared `folio-search` crate: an in-process inverted index
   (title and body tokens, prefix matching, weighted ranking, snippets). The
   desktop rebuilds it when workspace files change, at most once per second;
   the CLI builds it per invocation, so both rank the same way.
-- `folio-verify` runs are killed after 120 seconds and report a timeout.
+- A run that "Run checks" starts is stopped after 120 seconds and reports a
+  timeout. Live runs keep the limits of the command that started them.
 - Git sync and verify run on blocking tasks, so a slow operation does not hold
   the IPC thread.
-- `My work` only sees tickets whose assignee is set; neither ticket create nor
-  edit can set an assignee yet.
+- An interview without a ticket has nothing to resolve, so its Finish button
+  only closes it and proposes no decisions.
+- `My work` shows only tickets whose assignee matches your user name. "Assign to
+  me" on a ticket writes that name.
+- A due date is a calendar day. It is stored as midnight UTC and shown in UTC, so
+  every time zone shows the same day.

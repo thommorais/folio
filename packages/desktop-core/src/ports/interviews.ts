@@ -15,6 +15,17 @@ type InterviewAnswerInput = {
 	readonly text?: string
 }
 
+type InterviewFinishInput = {
+	readonly answer: string
+	readonly doc: string
+}
+
+type FinishedInterview = {
+	readonly interview: Interview
+	readonly ticket: string
+	readonly decisions: number
+}
+
 type InterviewsPort = {
 	readonly list: (project: string) => Promise<Safe<readonly Interview[], InterviewsError>>
 	readonly get: (project: string, interview: string) => Promise<Safe<Interview, InterviewsError>>
@@ -26,7 +37,12 @@ type InterviewsPort = {
 	) => Promise<Safe<Interview, InterviewsError>>
 	readonly skip: (project: string, interview: string, question: string) => Promise<Safe<Interview, InterviewsError>>
 	readonly complete: (project: string, interview: string) => Promise<Safe<Interview, InterviewsError>>
+	readonly finish: (
+		project: string,
+		interview: string,
+		input: InterviewFinishInput,
+	) => Promise<Safe<FinishedInterview, InterviewsError>>
 }
 
 export { InterviewsError }
-export type { InterviewAnswerInput, InterviewsPort }
+export type { FinishedInterview, InterviewAnswerInput, InterviewFinishInput, InterviewsPort }

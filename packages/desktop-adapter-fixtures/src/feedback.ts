@@ -73,6 +73,10 @@ const createFixtureFeedback = (seed: readonly Feedback[] = DEMO_FEEDBACK): Feedb
 			const found = find(id)
 			return found ? ok(save({ ...found, status: 'resolved', updatedAt: new Date() })) : err(FeedbackError.NotFound)
 		},
+		reopen: async (_project, id) => {
+			const found = find(id)
+			return found ? ok(save({ ...found, status: 'open', updatedAt: new Date() })) : err(FeedbackError.NotFound)
+		},
 		linkIssue: async (_project, id, ticket) => {
 			const found = find(id)
 			if (found === undefined) return err(FeedbackError.NotFound)

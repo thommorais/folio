@@ -8,7 +8,10 @@ import { useContainer } from '_/app/container'
 import { KindLabel } from '_/components/records/kind'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
+import { createHighlight } from '_/components/ui/highlight'
 import { Hint } from '_/components/ui/keycap'
+import { modalOpen } from '_/components/ui/modal'
+import { OptionSwitch } from '_/components/ui/option-switch'
 import { PageHeader } from '_/features/project/page-header'
 
 type GroupBy = 'project' | 'kind'
@@ -34,6 +37,7 @@ const InboxPage = () => {
 	const [selectedId, setSelectedId] = createSignal<string>()
 	const navigate = useNavigate()
 	const { items } = inbox
+	const arrived = createHighlight(() => (inbox.loaded() ? items().map(item => item.id) : undefined))
 	const groups = createMemo(() => {
 		const map = new Map<string, InboxItem[]>()
 		for (const item of items()) {
@@ -53,6 +57,7 @@ const InboxPage = () => {
 	)
 	onSettled(() => {
 		const onKey = (event: KeyboardEvent) => {
+			if (modalOpen()) return
 			if (event.metaKey || event.ctrlKey || event.altKey) return
 			const target = event.target
 			if (
@@ -92,20 +97,14 @@ const InboxPage = () => {
 				title={content.title.value}
 				actions={
 					<>
-						<div class='bg-dim flex h-7 items-center'>
-							<For each={['project', 'kind'] as const}>
-								{mode => (
-									<button
-										type='button'
-										aria-pressed={groupBy() === mode ? 'true' : 'false'}
-										class='text-muted aria-pressed:bg-canvas aria-pressed:text-fg h-full px-2 text-[13px]'
-										onClick={() => setGroupBy(mode)}
-									>
-										{mode === 'project' ? content.byProject.value : content.byKind.value}
-									</button>
-								)}
-							</For>
-						</div>
+						<OptionSwitch
+							options={[
+								{ value: 'project', label: content.byProject.value },
+								{ value: 'kind', label: content.byKind.value },
+							]}
+							value={groupBy()}
+							onChange={setGroupBy}
+						/>
 						<button
 							type='button'
 							class='border-line text-fg hover:bg-dim inline-flex h-7.5 items-center gap-1.5 border px-2.5 text-[13px]'
@@ -158,6 +157,7 @@ const InboxPage = () => {
 											<For each={group()[1]} keyed={item => item.id}>
 												{item => (
 													<li
+														data-highlight={arrived(item().id) ? 'arrive' : undefined}
 														data-selected={selectedId() === item().id ? 'true' : undefined}
 														class={`border-line flex h-12 items-center gap-3 border-b ${selectedId() === item().id ? 'bg-dim/60' : ''}`}
 														onClick={() => setSelectedId(item().id)}

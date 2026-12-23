@@ -26,11 +26,13 @@ allowBuilds:
   nx: true
   sharp: true
 minimumReleaseAgeExclude:
-  - '@journ/bloom-solid@0.1.6 || 0.1.7 || 0.1.8'
-  - '@journ/nude-solid@0.1.6 || 0.1.7 || 0.1.8'
+  - '@journ/bloom-solid@0.1.6 || 0.1.7 || 0.1.8 || 0.1.11'
+  - '@journ/nude-solid@0.1.6 || 0.1.7 || 0.1.8 || 0.1.11'
+  - '@journ/ok-computer-solid@0.1.2'
   - '@vitest/mocker@5.0.0'
   - '@vitest/spy@5.0.0'
   - vitest@5.0.0
-  - '@journ/fitter-happier@0.3.1'
+  - '@journ/fitter-happier@0.3.1 || 0.3.9'
   - '@journ/lift@0.3.1'
   - '@journ/reckoner@0.2.1 || 0.2.3 || 0.2.4'
+  - '@journ/ok-computer-core@0.1.1'

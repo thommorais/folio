@@ -39,6 +39,21 @@ const createTauriInterviews = (invoke: Invoke): InterviewsPort => ({
 		const result = await call<InterviewDto>(invoke, 'complete_interview', { project, interview })
 		return result.success ? ok(toInterview(result.data)) : err(toInterviewsError(result.error))
 	},
+	finish: async (project, interview, input) => {
+		const result = await call<{ interview: InterviewDto; ticket: string; decisions: number }>(
+			invoke,
+			'finish_interview',
+			{
+				project,
+				interview,
+				answer: input.answer,
+				doc: input.doc,
+			},
+		)
+		return result.success
+			? ok({ ...result.data, interview: toInterview(result.data.interview) })
+			: err(toInterviewsError(result.error))
+	},
 })
 
 export { createTauriInterviews }

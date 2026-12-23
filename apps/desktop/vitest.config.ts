@@ -14,5 +14,6 @@ export default defineConfig({
 		include: ['src/**/*.test.{ts,tsx}'],
 		environment: 'happy-dom',
 		restoreMocks: true,
+		css: { include: [/src\/styles\.css/] },
 	},
 })

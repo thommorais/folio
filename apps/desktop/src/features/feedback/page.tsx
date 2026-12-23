@@ -3,13 +3,15 @@ import { groupFeedbackByPage } from '@thom/desktop-core/domain/feedback'
 import { useNavigate, useParams } from '@solidjs/router'
 import { useContainer } from '_/app/container'
 import { Globe, MessageSquare, MessageSquareText } from 'lucide-static'
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { createMemo, createSignal, For, onSettled, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { ticketPath } from '_/app/route-paths'
 import { Icon } from '_/components/icon'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
 import { PageHeader } from '_/features/project/page-header'
+import { useNotify } from '_/components/ui/notice'
+import { OptionSwitch } from '_/components/ui/option-switch'
 import { useProjectData } from '_/features/project/use-project'
 
 const dayOf = (date: Date) =>
@@ -23,7 +25,22 @@ const FeedbackPage = () => {
 	const { data, loading, failed, retry } = useProjectData(() => params.project, ['feedback', 'tickets'])
 	const [pendingId, setPendingId] = createSignal<string>()
 	const [actionError, setActionError] = createSignal(false)
+	const notices = useIntlayer('notice')
+	const notify = useNotify()
+	let mounted = true
+	onSettled(() => () => {
+		mounted = false
+	})
+	const reopen = async (project: string, id: string) => {
+		const result = await feedback.reopen(project, id)
+		if (!result.success) {
+			notify({ text: notices.undoFailed.value, undo: () => void reopen(project, id) })
+			return
+		}
+		if (mounted) retry()
+	}
 	const act = async (item: Feedback, action: 'resolve' | 'dismiss') => {
+		const project = params.project
 		setPendingId(item.id)
 		setActionError(false)
 		const result =
@@ -35,6 +52,10 @@ const FeedbackPage = () => {
 			setActionError(true)
 			return
 		}
+		notify({
+			text: action === 'resolve' ? content.resolvedNotice.value : content.dismissedNotice.value,
+			undo: () => void reopen(project, item.id),
+		})
 		retry()
 	}
 	const createTicket = async (item: Feedback) => {
@@ -66,36 +87,18 @@ const FeedbackPage = () => {
 	const tickets = () => data()?.tickets ?? []
 	const ticketTitle = (feedback: Feedback) =>
 		feedback.ticketId === undefined ? undefined : tickets().find(ticket => ticket.id === feedback.ticketId)
+	const countOf = (wanted: FeedbackStatus) => all().filter(item => item.status === wanted).length
 	const statuses = () => [
-		{ key: 'open' as const, label: content.open.value },
-		{ key: 'resolved' as const, label: content.resolved.value },
-		{ key: 'dismissed' as const, label: content.dismissed.value },
+		{ value: 'open' as const, label: content.open.value, count: countOf('open') },
+		{ value: 'resolved' as const, label: content.resolved.value, count: countOf('resolved') },
+		{ value: 'dismissed' as const, label: content.dismissed.value, count: countOf('dismissed') },
 	]
 
 	return (
 		<div class='flex h-full flex-col'>
 			<PageHeader
 				title={content.title.value}
-				actions={
-					<div class='bg-dim flex h-7 items-center'>
-						<For each={statuses()}>
-							{entry => (
-								<button
-									type='button'
-									aria-label={entry.label}
-									aria-pressed={status() === entry.key ? 'true' : 'false'}
-									class='text-muted aria-pressed:bg-canvas aria-pressed:text-fg h-full px-2 text-[13px]'
-									onClick={() => setStatus(entry.key)}
-								>
-									{entry.label}
-									<span class='ps-1 font-mono text-[11px]'>
-										{String(all().filter(item => item.status === entry.key).length)}
-									</span>
-								</button>
-							)}
-						</For>
-					</div>
-				}
+				actions={<OptionSwitch options={statuses()} value={status()} onChange={setStatus} />}
 			/>
 			<div class='h-full overflow-y-auto'>
 				<div class='mx-auto flex w-full max-w-220 flex-col px-[max(1.5rem,var(--shell-inset,0px))] pb-16'>
@@ -111,11 +114,15 @@ const FeedbackPage = () => {
 						<Show
 							when={groups().length > 0}
 							fallback={
-								<div class='flex flex-col items-start gap-2 pt-10'>
-									<Icon svg={MessageSquare} class='text-muted size-5' />
-									<h2 class='text-fg text-[15px] font-medium'>{content.emptyTitle.value}</h2>
-									<p class='text-muted max-w-96 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
-								</div>
+								all().length > 0 ? (
+									<p class='text-muted pt-6 text-[13px]'>{content.emptyStatus.value}</p>
+								) : (
+									<div class='flex flex-col items-start gap-2 pt-10'>
+										<Icon svg={MessageSquare} class='text-muted size-5' />
+										<h2 class='text-fg text-[15px] font-medium'>{content.emptyTitle.value}</h2>
+										<p class='text-muted max-w-96 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
+									</div>
+								)
 							}
 						>
 							<For each={groups()}>
@@ -127,7 +134,9 @@ const FeedbackPage = () => {
 											<span class='text-muted truncate font-mono text-[11px]'>{group.page}</span>
 											<span class='flex-1' />
 											<span class='text-muted font-mono text-[11px]'>
-												{content.items({ count: String(group.items.length) }).value}
+												{group.items.length === 1
+													? content.oneItem.value
+													: content.items({ count: String(group.items.length) }).value}
 											</span>
 										</div>
 										<ul>
@@ -142,7 +151,9 @@ const FeedbackPage = () => {
 															<span class='text-fg truncate text-[13px]'>{item.content}</span>
 															<span class='text-muted text-xs'>
 																{item.author || 'local'} · {dayOf(item.createdAt)} ·{' '}
-																{content.replies({ count: String(item.messages.length) }).value}
+																{item.messages.length === 1
+																	? content.oneReply.value
+																	: content.replies({ count: String(item.messages.length) }).value}
 															</span>
 														</span>
 														<Show when={ticketTitle(item)}>

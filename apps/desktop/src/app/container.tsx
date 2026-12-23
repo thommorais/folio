@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
 import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link'
 import { open } from '@tauri-apps/plugin-dialog'
 import { createFixtureChecks } from '@thom/adapter-desktop-fixtures/checks'
@@ -106,7 +107,7 @@ const createTauriContainer = (): Container => {
 	const interviews = createTauriInterviews(invoke)
 
 	return {
-		checks: createTauriChecks(invoke),
+		checks: createTauriChecks(invoke, listen),
 		clock: { now: () => new Date() },
 		decisions: createTauriDecisions(invoke),
 		entries,

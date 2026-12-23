@@ -1,21 +1,22 @@
 mod dto;
 mod edits;
+mod feed;
 mod interviews;
 mod reads;
 mod state;
 mod verify;
 
 use dto::{
-    DecisionDto, EntryDto, FeedbackDto, InterviewDto, KnowledgeDto, PlanDto, ProjectDto,
+    DecisionDto, EntryDto, FeedbackDto, FinishedInterviewDto, InterviewDto, KnowledgeDto, PlanDto, ProjectDto,
     SearchHitDto, SyncReportDto, SyncStatusDto, TicketDto, TicketEventDto, VerifyRunDto,
-    WorkspaceDto,
+    WaitingReviewDto, WorkspaceDto,
 };
 use folio_application::ports::SyncPort;
-use folio_domain::TicketFilter;
-use folio_search::SearchIndex;
+use folio_domain::{SearchKind, TicketFilter};
+use folio_search::{SearchFilter, SearchIndex};
 use state::{AppState, WorkspaceState};
 use tauri::menu::{Menu, PredefinedMenuItem, Submenu};
-use tauri::{Manager, State};
+use tauri::{Emitter, Manager, State};
 
 fn with_workspace<T>(
     state: &State<'_, AppState>,
@@ -307,9 +308,38 @@ fn verify_available() -> bool {
 }
 
 #[tauri::command]
-fn last_verify(state: State<'_, AppState>) -> Result<Option<VerifyRunDto>, String> {
+fn list_runs(state: State<'_, AppState>) -> Result<Vec<VerifyRunDto>, String> {
+    let mut runs = state.feed.runs();
     let cached = state.verify.lock().map_err(|error| error.to_string())?;
-    Ok(cached.as_ref().map(VerifyRunDto::from))
+    runs.extend(cached.clone());
+    runs.sort_by_key(|run| std::cmp::Reverse(run.started_at));
+    Ok(runs.iter().map(VerifyRunDto::from).collect())
+}
+
+#[tauri::command]
+fn waiting_reviews(state: State<'_, AppState>) -> Vec<WaitingReviewDto> {
+    state
+        .feed
+        .reviews()
+        .iter()
+        .map(WaitingReviewDto::from)
+        .collect()
+}
+
+fn listen_for_checks(app: &tauri::AppHandle) {
+    let feed = app.state::<AppState>().feed.clone();
+    let handle = app.clone();
+    let started = verify_events::socket_path()
+        .map_err(|error| error.to_string())
+        .and_then(|path| {
+            feed::listen(&path, feed, move || {
+                let _ = handle.emit("checks-changed", ());
+            })
+            .map_err(|error| error.to_string())
+        });
+    if let Err(error) = started {
+        eprintln!("folio: live checks are off: {error}");
+    }
 }
 
 #[tauri::command]
@@ -546,6 +576,27 @@ fn complete_interview(
 }
 
 #[tauri::command]
+fn finish_interview(
+    project: String,
+    interview: String,
+    answer: String,
+    doc: String,
+    state: State<'_, AppState>,
+) -> Result<FinishedInterviewDto, String> {
+    with_workspace(&state, |workspace| {
+        interviews::finish_interview(
+            &workspace.folio,
+            &project,
+            &interview,
+            &answer,
+            &doc,
+            &workspace.git.user(),
+        )
+    })
+    .map(|finished| FinishedInterviewDto::from(&finished))
+}
+
+#[tauri::command]
 fn list_decisions(
     project: String,
     status: Option<String>,
@@ -615,7 +666,19 @@ fn search(
             *cached = Some(SearchIndex::build(&workspace.folio, &workspace.root)?);
         }
         match cached.as_ref() {
-            Some(index) => index.query(&text, project.as_deref(), kind.as_deref(), 50),
+            Some(index) => {
+                let filter = SearchFilter {
+                    project: project.clone(),
+                    kinds: kind
+                        .as_deref()
+                        .map(SearchKind::parse)
+                        .transpose()?
+                        .into_iter()
+                        .collect(),
+                    tags: Vec::new(),
+                };
+                Ok(index.query(&text, &filter, 50))
+            }
             None => reads::search(&workspace.folio, &text, project.as_deref(), kind.as_deref()),
         }
     })?;
@@ -674,6 +737,18 @@ fn dismiss_feedback(
 }
 
 #[tauri::command]
+fn reopen_feedback(
+    project: String,
+    feedback: String,
+    state: State<'_, AppState>,
+) -> Result<FeedbackDto, String> {
+    with_workspace(&state, |workspace| {
+        workspace.folio.reopen_feedback(&project, &feedback)
+    })
+    .map(|item| FeedbackDto::from(&item))
+}
+
+#[tauri::command]
 fn show_feedback(
     project: String,
     feedback: String,
@@ -695,16 +770,12 @@ fn workspace_dto(workspace: &WorkspaceState) -> folio_domain::DomainResult<Works
             .list_tickets(project.slug.as_str(), &TicketFilter::default())?
             .len();
     }
-    let user = std::env::var("USER")
-        .or_else(|_| std::env::var("USERNAME"))
-        .or_else(|_| std::env::var("LOGNAME"))
-        .unwrap_or_else(|_| "local".to_string());
     Ok(WorkspaceDto {
         name: info.name,
         root: workspace.root.display().to_string(),
         projects: projects.len(),
         tickets,
-        user,
+        user: workspace.git.user(),
     })
 }
 
@@ -760,6 +831,7 @@ pub fn run() {
                 handle,
                 &[&app_menu, &edit_menu, &window_menu],
             )?)?;
+            listen_for_checks(handle);
             Ok(())
         })
         .manage(AppState::default())
@@ -790,8 +862,10 @@ pub fn run() {
             answer_interview_question,
             skip_interview_question,
             complete_interview,
+            finish_interview,
             verify_available,
-            last_verify,
+            list_runs,
+            waiting_reviews,
             run_verify,
             sync_status,
             sync_init,
@@ -814,6 +888,7 @@ pub fn run() {
             show_feedback,
             resolve_feedback,
             link_feedback,
+            reopen_feedback,
             dismiss_feedback
         ])
         .run(tauri::generate_context!())

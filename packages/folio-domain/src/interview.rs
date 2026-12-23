@@ -179,6 +179,7 @@ pub struct InterviewQuestion {
     pub body: String,
     pub options: Vec<InterviewOption>,
     pub recommendation: Option<InterviewRecommendation>,
+    pub durable: bool,
     pub status: QuestionStatus,
     pub answer: Option<InterviewAnswer>,
     pub thread: Vec<InterviewMessage>,
@@ -201,6 +202,7 @@ impl InterviewQuestion {
             body: normalize_optional(body.into(), "question body", 20_000)?,
             options,
             recommendation: None,
+            durable: false,
             status: QuestionStatus::Open,
             answer: None,
             thread: Vec::new(),
@@ -246,6 +248,7 @@ pub struct Interview {
     pub issue_id: Option<Id>,
     pub terms: Vec<InterviewTerm>,
     pub questions: Vec<InterviewQuestion>,
+    pub handled: u32,
     pub created_by: String,
     pub finished_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
@@ -253,6 +256,11 @@ pub struct Interview {
 }
 
 impl Interview {
+    pub fn set_issue(&mut self, issue_id: Option<Id>, now: DateTime<Utc>) {
+        self.issue_id = issue_id;
+        self.updated_at = now;
+    }
+
     pub fn create(
         id: Id,
         project_id: Id,
@@ -271,6 +279,7 @@ impl Interview {
             issue_id,
             terms: Vec::new(),
             questions: Vec::new(),
+            handled: 0,
             created_by: created_by.into(),
             finished_at: None,
             created_at: now,
@@ -300,15 +309,16 @@ impl Interview {
                 });
             }
         }
-        let next = self.questions.len() + 1;
+        let mut next = self.questions.len() + 1;
+        while self
+            .questions
+            .iter()
+            .any(|question| question.id == format!("q{next}"))
+        {
+            next += 1;
+        }
         let id = format!("q{next}");
-        let round = round.unwrap_or_else(|| {
-            self.questions
-                .iter()
-                .map(|question| question.round)
-                .max()
-                .unwrap_or(1)
-        });
+        let round = round.unwrap_or_else(|| self.latest_round());
         let question = InterviewQuestion::create(id, round, deps, title, body, options)?;
         self.questions.push(question);
         self.updated_at = now;
@@ -321,6 +331,7 @@ impl Interview {
         answer: InterviewAnswer,
         now: DateTime<Utc>,
     ) -> DomainResult<()> {
+        self.ensure_active()?;
         let question = self
             .questions
             .iter_mut()
@@ -347,6 +358,7 @@ impl Interview {
     }
 
     pub fn add_term(&mut self, term: InterviewTerm, now: DateTime<Utc>) -> DomainResult<()> {
+        self.ensure_active()?;
         if self.terms.iter().any(|item| item.term == term.term) {
             return Err(DomainError::Conflict(format!(
                 "term {} already exists",
@@ -365,6 +377,7 @@ impl Interview {
         why: impl Into<String>,
         now: DateTime<Utc>,
     ) -> DomainResult<()> {
+        self.ensure_active()?;
         let option = option.into();
         let why = normalize_optional(why.into(), "recommendation", 20_000)?;
         let question = self
@@ -390,6 +403,7 @@ impl Interview {
         body: impl Into<String>,
         now: DateTime<Utc>,
     ) -> DomainResult<()> {
+        self.ensure_active()?;
         let role = normalize_text(role.into(), "message role", 40)?;
         let body = normalize_text(body.into(), "message body", 20_000)?;
         let question = self
@@ -407,6 +421,7 @@ impl Interview {
     }
 
     pub fn skip(&mut self, question_id: &str, now: DateTime<Utc>) -> DomainResult<()> {
+        self.ensure_active()?;
         let question = self
             .questions
             .iter_mut()
@@ -424,15 +439,28 @@ impl Interview {
     }
 
     pub fn complete(&mut self, now: DateTime<Utc>) -> DomainResult<()> {
-        if self.status != InterviewStatus::Active {
-            return Err(DomainError::Conflict(
-                "interview is already closed".to_string(),
-            ));
-        }
+        self.ensure_active()?;
         self.status = InterviewStatus::Completed;
         self.finished_at = Some(now);
         self.updated_at = now;
         Ok(())
+    }
+
+    pub(crate) fn ensure_active(&self) -> DomainResult<()> {
+        if self.status == InterviewStatus::Active {
+            return Ok(());
+        }
+        Err(DomainError::Conflict(
+            "interview is already closed".to_string(),
+        ))
+    }
+
+    pub(crate) fn latest_round(&self) -> u32 {
+        self.questions
+            .iter()
+            .map(|question| question.round)
+            .max()
+            .unwrap_or(1)
     }
 
     pub fn open_questions(&self) -> usize {

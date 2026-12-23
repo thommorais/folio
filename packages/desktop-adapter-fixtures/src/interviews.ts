@@ -1,4 +1,4 @@
-import type { Interview } from '@thom/desktop-core/domain/interview'
+import { durableAnswers, type Interview, openQuestions } from '@thom/desktop-core/domain/interview'
 import { InterviewsError, type InterviewsPort } from '@thom/desktop-core/ports/interviews'
 import { err, ok } from '@thom/safe-return'
 import { hoursBefore } from './clock'
@@ -34,6 +34,7 @@ const DEMO_INTERVIEWS: readonly Interview[] = [
 					why: 'Real maps in this workspace top out around 12 children, so ~40 is enough headroom.',
 				},
 				status: 'answered',
+				durable: true,
 				answer: { kind: 'option', option: 'no' },
 				thread: [
 					{
@@ -58,6 +59,7 @@ const DEMO_INTERVIEWS: readonly Interview[] = [
 					why: 'The map is read beside the ticket, not instead of it.',
 				},
 				status: 'open',
+				durable: false,
 				thread: [],
 			},
 			{
@@ -71,6 +73,7 @@ const DEMO_INTERVIEWS: readonly Interview[] = [
 					{ key: 'hide', text: 'Hide them entirely' },
 				],
 				status: 'open',
+				durable: false,
 				thread: [],
 			},
 		],
@@ -140,6 +143,17 @@ const createFixtureInterviews = (seed: readonly Interview[] = DEMO_INTERVIEWS): 
 			const interview = find(project, reference)
 			if (!interview) return err(InterviewsError.NotFound)
 			return ok(save({ ...interview, status: 'completed', finishedAt: new Date(), updatedAt: new Date() }))
+		},
+		finish: async (project, reference, input) => {
+			const interview = find(project, reference)
+			if (!interview) return err(InterviewsError.NotFound)
+			if (input.answer.trim() === '' || input.doc.trim() === '') return err(InterviewsError.Invalid)
+			if (interview.status !== 'active' || openQuestions(interview).length > 0) return err(InterviewsError.Conflict)
+			return ok({
+				interview: save({ ...interview, status: 'completed', finishedAt: new Date(), updatedAt: new Date() }),
+				ticket: interview.ticketId ?? '',
+				decisions: durableAnswers(interview),
+			})
 		},
 	}
 }

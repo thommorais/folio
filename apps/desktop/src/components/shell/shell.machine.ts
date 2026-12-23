@@ -7,7 +7,6 @@ import { assign, fromPromise, setup } from 'xstate'
 type ShellData = {
 	readonly workspace: WorkspaceInfo
 	readonly projects: readonly Project[]
-	readonly failedChecks: number
 }
 
 type ShellEvent =
@@ -70,8 +69,18 @@ const shellMachine = setup({
 		},
 		missing: {
 			on: {
-				OPEN: { target: 'opening', actions: 'rememberPath' },
-				BACK: { target: 'closed', actions: assign({ openError: undefined, createError: undefined }) },
+				OPEN: [
+					{ guard: ({ context }) => context.data !== undefined, target: 'switching', actions: 'rememberPath' },
+					{ target: 'opening', actions: 'rememberPath' },
+				],
+				BACK: [
+					{
+						guard: ({ context }) => context.data !== undefined,
+						target: 'ready',
+						actions: assign({ openError: undefined, createError: undefined }),
+					},
+					{ target: 'closed', actions: assign({ openError: undefined, createError: undefined }) },
+				],
 				CREATE: { target: 'creating', actions: assign({ name: ({ event }) => event.name }) },
 			},
 		},
@@ -122,10 +131,34 @@ const shellMachine = setup({
 				onError: { target: 'closed', actions: assign({ openError: 'unavailable' }) },
 			},
 		},
+		switching: {
+			invoke: {
+				src: 'open',
+				input: ({ context }) => context.path ?? '',
+				onDone: [
+					{
+						guard: ({ event }) => event.output.success,
+						target: 'ready',
+						actions: assign({ data: ({ event }) => (event.output.success ? event.output.data : undefined) }),
+					},
+					{
+						guard: ({ event }) => !event.output.success && event.output.error === 'no-workspace',
+						target: 'missing',
+						actions: assign({ createError: undefined }),
+					},
+					{
+						target: 'ready',
+						actions: assign({ openError: ({ event }) => (event.output.success ? undefined : event.output.error) }),
+					},
+				],
+				onError: { target: 'ready', actions: assign({ openError: 'unavailable' }) },
+			},
+		},
 		failed: { on: { RETRY: { target: 'loading' } } },
 		ready: {
 			on: {
 				RETRY: { target: 'loading' },
+				OPEN: { target: 'switching', actions: ['rememberPath', assign({ openError: undefined })] },
 				PROJECT_CHANGED: {
 					actions: assign({
 						data: ({ context, event }) =>

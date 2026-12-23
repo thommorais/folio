@@ -56,6 +56,7 @@ titles and made unique within their scope.
 
 ```
 folio init [--name NAME] [--path PATH] [--agent claude|codex|both] [--hooks]
+folio use [PROJECT] [--here] [--clear]
 folio status
 folio stats
 folio doctor
@@ -65,101 +66,101 @@ folio project list
 folio project show PROJECT
 folio project rename PROJECT NAME
 
-folio worklog write BODY|- [--ticket TICKET|--plan PLAN] [--project PROJECT]
+folio worklog write BODY|- [--ticket TICKET|--plan PLAN]
 
-folio review import --project PROJECT --ticket TICKET [--review ID] [--all]
+folio review import --ticket TICKET [--review ID] [--all]
 
-folio note BODY|- --project PROJECT [--ticket TICKET] [--plan PLAN]
+folio note BODY|- [--ticket TICKET] [--plan PLAN]
                   [--kind auto|log|journal|doc|handoff|resolution]
                   [--title TITLE] [--tags a,b] [--outcome succeeded|failed]
 
-folio ticket create TITLE --project PROJECT [--body TEXT] [--priority low|medium|high]
+folio ticket create TITLE [--body TEXT] [--priority low|medium|high]
                      [--size 1|2|3|5|8] [--parent TICKET] [--plan PLAN]
                      [--tags a,b] [--note TEXT]
-folio ticket list --project PROJECT [--status open,in_progress] [--parent TICKET]
+folio ticket list [--status open,in_progress] [--parent TICKET]
                    [--plan PLAN] [--tags a,b] [--query TEXT] [--all]
-folio ticket show PROJECT TICKET
-folio ticket update PROJECT TICKET [--title TEXT] [--body TEXT] [--status STATUS]
+folio ticket show TICKET
+folio ticket update TICKET [--title TEXT] [--body TEXT] [--status STATUS]
                      [--priority PRIORITY] [--size N] [--note TEXT] [--tags a,b]
                      [--parent TICKET|--clear-parent] [--plan PLAN|--clear-plan]
                      [--expect-updated-at RFC3339] [--archive|--unarchive]
-folio ticket resolve PROJECT TICKET ANSWER [--detail TEXT|-]
-folio ticket children PROJECT TICKET [--all]
-folio ticket history PROJECT TICKET
+folio ticket resolve TICKET ANSWER [--detail TEXT|-]
+folio ticket children TICKET [--all]
+folio ticket history TICKET
 
-folio claim TICKET --project PROJECT [--ttl-minutes 30] [--session ID] [--force]
-folio release TICKET --project PROJECT
-folio claims --project PROJECT
+folio claim TICKET [--ttl-minutes 30] [--session ID] [--force]
+folio release TICKET
+folio claims
 
-folio plan create TITLE --project PROJECT [--goal TEXT] [--ticket TICKET]
+folio plan create TITLE [--goal TEXT] [--ticket TICKET]
                    [--status draft|active|done|abandoned] [--tags a,b]
-folio plan list --project PROJECT
-folio plan show PROJECT PLAN
+folio plan list
+folio plan show PLAN
 
-folio doc create TITLE --project PROJECT [--body TEXT|-] [--ticket TICKET]
+folio doc create TITLE [--body TEXT|-] [--ticket TICKET]
                  [--slug SLUG] [--tags a,b]
-folio doc list --project PROJECT [--ticket TICKET] [--query TEXT]
-folio doc show PROJECT ENTRY
-folio doc append PROJECT ENTRY SECTION
+folio doc list [--ticket TICKET] [--query TEXT]
+folio doc show ENTRY
+folio doc append ENTRY SECTION
 
-folio journal create TITLE --project PROJECT [--body TEXT|-] [--ticket TICKET]
+folio journal create TITLE [--body TEXT|-] [--ticket TICKET]
                       [--slug SLUG] [--tags a,b]
-folio journal list --project PROJECT [--ticket TICKET] [--query TEXT]
-folio journal show PROJECT ENTRY
+folio journal list [--ticket TICKET] [--query TEXT]
+folio journal show ENTRY
 
-folio log write BODY|- --project PROJECT (--ticket TICKET|--plan PLAN) [--tags a,b]
-folio log list --project PROJECT [--ticket TICKET] [--plan PLAN] [--query TEXT]
+folio log write BODY|- (--ticket TICKET|--plan PLAN) [--tags a,b]
+folio log list [--ticket TICKET] [--plan PLAN] [--query TEXT]
 
-folio handoff write BODY|- --project PROJECT --ticket TICKET
+folio handoff write BODY|- --ticket TICKET
                   --outcome succeeded|failed [--tags a,b]
-folio handoff list --project PROJECT --ticket TICKET
+folio handoff list [--ticket TICKET] [--all]
 
-folio resume PROJECT TICKET [--compact]
-folio search QUERY [--project PROJECT]
+folio resume TICKET [--compact]
+folio search QUERY [--all]
 
 folio knowledge create TITLE [--body TEXT|-] [--tags a,b]
 folio knowledge list
 folio knowledge show NOTE
 
-folio decision propose TITLE --project PROJECT [--context TEXT]
+folio decision propose TITLE [--context TEXT]
                       [--driver TEXT] [--option KEY=TEXT] [--chosen KEY]
                       [--why TEXT] [--positive TEXT] [--negative TEXT]
                       [--link URL] [--issue TICKET] [--interview INTERVIEW]
                       [--question ID] [--created-by WHO] [--slug SLUG]
-folio decision from-interview PROJECT INTERVIEW QUESTION [--created-by WHO]
-folio decision revise PROJECT NUMBER TITLE [--context TEXT] [--driver TEXT]
+folio decision from-interview INTERVIEW QUESTION [--created-by WHO]
+folio decision revise NUMBER TITLE [--context TEXT] [--driver TEXT]
                       [--option KEY=TEXT] [--chosen KEY] [--why TEXT]
                       [--positive TEXT] [--negative TEXT] [--link URL]
-folio decision list --project PROJECT [--status proposed|accepted|rejected|deprecated|superseded]
-folio decision show PROJECT NUMBER
-folio decision accept PROJECT NUMBER
-folio decision reject PROJECT NUMBER
-folio decision deprecate PROJECT NUMBER
-folio decision supersede PROJECT NUMBER --by NUMBER
+folio decision list [--status proposed|accepted|rejected|deprecated|superseded]
+folio decision show NUMBER
+folio decision accept NUMBER
+folio decision reject NUMBER
+folio decision deprecate NUMBER
+folio decision supersede NUMBER --by NUMBER
 
-folio interview create TOPIC --project PROJECT [--issue TICKET] [--created-by WHO]
-folio interview list --project PROJECT [--status active|completed|abandoned]
-folio interview show PROJECT INTERVIEW
-folio interview add-question PROJECT INTERVIEW TITLE [--body TEXT]
+folio interview create TOPIC [--issue TICKET] [--created-by WHO]
+folio interview list [--status active|completed|abandoned]
+folio interview show INTERVIEW
+folio interview add-question INTERVIEW TITLE [--body TEXT]
                          [--option KEY=TEXT] [--dep QUESTION] [--round N]
-folio interview answer PROJECT INTERVIEW QUESTION (--option KEY|--text TEXT)
-folio interview skip PROJECT INTERVIEW QUESTION
-folio interview complete PROJECT INTERVIEW
-folio interview history PROJECT INTERVIEW
-folio interview term PROJECT INTERVIEW TERM DEFINITION [--avoid SYNONYM]
-folio interview recommend PROJECT INTERVIEW QUESTION --option KEY [--why TEXT]
-folio interview message PROJECT INTERVIEW QUESTION TEXT [--role agent|user]
+folio interview answer INTERVIEW QUESTION (--option KEY|--text TEXT)
+folio interview skip INTERVIEW QUESTION
+folio interview complete INTERVIEW
+folio interview history INTERVIEW
+folio interview term INTERVIEW TERM DEFINITION [--avoid SYNONYM]
+folio interview recommend INTERVIEW QUESTION --option KEY [--why TEXT]
+folio interview message INTERVIEW QUESTION TEXT [--role agent|user]
 
-folio feedback create PROJECT [CONTENT] --page PATH [--host HOST] [--kind doc|thread]
+folio feedback create [CONTENT] --page PATH [--host HOST] [--kind doc|thread]
                         [--xpath XPATH] [--x X] [--y Y] [--issue TICKET]
                         [--author WHO]
-folio feedback list --project PROJECT [--status open|resolved|dismissed]
-folio feedback show PROJECT FEEDBACK
-folio feedback message PROJECT FEEDBACK TEXT [--author WHO]
-folio feedback correction PROJECT FEEDBACK TEXT [--author WHO]
-folio feedback resolve PROJECT FEEDBACK
-folio feedback dismiss PROJECT FEEDBACK
-folio feedback correction-resolve PROJECT FEEDBACK CORRECTION
+folio feedback list [--status open|resolved|dismissed]
+folio feedback show FEEDBACK
+folio feedback message FEEDBACK TEXT [--author WHO]
+folio feedback correction FEEDBACK TEXT [--author WHO]
+folio feedback resolve FEEDBACK
+folio feedback dismiss FEEDBACK
+folio feedback correction-resolve FEEDBACK CORRECTION
 
 folio sync status
 folio sync init
@@ -172,6 +173,10 @@ folio skills
 folio migrate pocketbase --db PATH [--dry-run] [--force]
 ```
 
+Every command that works in a project takes `--project PROJECT` or `-p PROJECT`. Without it
+the project comes from `FOLIO_PROJECT`, then from the folder binding that `folio use PROJECT
+--here` writes to `.folio/bindings.json`.
+
 `--root` selects the workspace and defaults to walking up from the current
 directory to the nearest `folio.toml`. `-` reads a body from stdin. Search
 covers tickets, plans, entries, decisions, interviews and knowledge.
@@ -183,11 +188,11 @@ Add `--json` to any command. Lists return arrays; single records return objects;
 errors go to stderr as `{"error": "..."}`. Examples:
 
 ```
-folio ticket show acme-web oauth-callback --json
-folio ticket list --project acme-web --json
-folio resume acme-web oauth-callback --json
-folio search replay --project acme-web --json
-folio search replay --project acme-web --kind decision --json
+folio ticket show oauth-callback --json
+folio ticket list --json
+folio resume oauth-callback --json
+folio search replay --json
+folio search replay --kind decision --json
 folio sync status --json
 ```
 

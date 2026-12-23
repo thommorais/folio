@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createTauriChecks } from './checks'
+import { createTauriChecks, type Listen } from './checks'
 import type { Invoke } from './invoke'
 import type { VerifyRunDto } from './checks'
 
@@ -34,8 +34,8 @@ const fakeInvoke = (responses: Record<string, unknown>): Invoke =>
 	}) as unknown as Invoke
 
 describe('createTauriChecks', () => {
-	it('maps the last verify run from the cache', async () => {
-		const result = await createTauriChecks(fakeInvoke({ last_verify: runDto() })).list()
+	it('maps the runs that the backend holds', async () => {
+		const result = await createTauriChecks(fakeInvoke({ list_runs: [runDto()] })).list()
 
 		expect(result).toMatchObject({
 			success: true,
@@ -51,11 +51,49 @@ describe('createTauriChecks', () => {
 		})
 	})
 
-	it('has no runs when the cache is empty', async () => {
-		expect(await createTauriChecks(fakeInvoke({ last_verify: null })).list()).toEqual({
+	it('has no runs when the backend holds none', async () => {
+		expect(await createTauriChecks(fakeInvoke({ list_runs: [] })).list()).toEqual({
 			success: true,
 			data: [],
 		})
+	})
+
+	it('maps the reviews that wait for the human', async () => {
+		const review = { id: 'rv_1', repo: 'acme', dir: '/work/acme', goal: '', at: '2026-12-22T12:00:00Z' }
+
+		expect(await createTauriChecks(fakeInvoke({ waiting_reviews: [review] })).reviews()).toEqual({
+			success: true,
+			data: [{ ...review, at: new Date('2026-12-22T12:00:00Z') }],
+		})
+	})
+
+	it('calls the watcher on a backend change until it stops', async () => {
+		const handlers = new Set<() => void>()
+		const listen: Listen = vi.fn(async (_event, handler) => {
+			handlers.add(handler)
+			return () => handlers.delete(handler)
+		})
+		const changed = vi.fn()
+
+		const stop = createTauriChecks(fakeInvoke({}), listen).watch(changed)
+		await Promise.resolve()
+		for (const handler of handlers) handler()
+		expect(listen).toHaveBeenCalledWith('checks-changed', expect.any(Function))
+		expect(changed).toHaveBeenCalledTimes(1)
+
+		stop()
+		expect(handlers.size).toBe(0)
+	})
+
+	it('stops a watcher that ends before the subscription is ready', async () => {
+		const unlisten = vi.fn()
+		const stop = createTauriChecks(fakeInvoke({}), async () => unlisten).watch(vi.fn())
+
+		stop()
+		await Promise.resolve()
+		await Promise.resolve()
+
+		expect(unlisten).toHaveBeenCalledTimes(1)
 	})
 
 	it('asks whether folio-verify is on PATH', async () => {

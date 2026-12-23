@@ -1,4 +1,6 @@
-use folio_domain::{Decision, DomainResult, Feedback, Interview, SearchHit, SearchKind};
+use folio_domain::{
+    Decision, DomainResult, Feedback, Interview, SearchHit, SearchKind, search_snippet,
+};
 
 use crate::{Folio, SearchQuery};
 
@@ -28,7 +30,11 @@ impl Folio {
                         project_slug: Some(project.slug.to_string()),
                         slug: Some(ticket.slug.to_string()),
                         title: ticket.title.clone(),
-                        snippet: snippet(&format!("{} {}", ticket.title, ticket.body), &needle),
+                        snippet: search_snippet(
+                            &ticket.title,
+                            &format!("{} {}", ticket.title, ticket.body),
+                            &[&needle],
+                        ),
                     });
                 }
             }
@@ -42,7 +48,11 @@ impl Folio {
                         project_slug: Some(project.slug.to_string()),
                         slug: Some(plan.slug.to_string()),
                         title: plan.title.clone(),
-                        snippet: snippet(&format!("{} {}", plan.title, plan.goal), &needle),
+                        snippet: search_snippet(
+                            &plan.title,
+                            &format!("{} {}", plan.title, plan.goal),
+                            &[&needle],
+                        ),
                     });
                 }
             }
@@ -58,7 +68,7 @@ impl Folio {
                         project_slug: Some(project.slug.to_string()),
                         slug: Some(decision.slug.to_string()),
                         title: decision.content.title.clone(),
-                        snippet: snippet(&text, &needle),
+                        snippet: search_snippet(&decision.content.title, &text, &[&needle]),
                     });
                 }
             }
@@ -74,7 +84,7 @@ impl Folio {
                         project_slug: Some(project.slug.to_string()),
                         slug: Some(interview.slug.to_string()),
                         title: interview.topic.clone(),
-                        snippet: snippet(&text, &needle),
+                        snippet: search_snippet(&interview.topic, &text, &[&needle]),
                     });
                 }
             }
@@ -94,7 +104,7 @@ impl Folio {
                         } else {
                             first_line(&item.content)
                         },
-                        snippet: snippet(&text, &needle),
+                        snippet: search_snippet("", &text, &[&needle]),
                     });
                 }
             }
@@ -104,17 +114,22 @@ impl Folio {
                     continue;
                 }
                 if contains(&format!("{} {}", entry.title, entry.body), &needle) {
+                    let title = if entry.title.is_empty() {
+                        first_line(&entry.body)
+                    } else {
+                        entry.title.clone()
+                    };
                     hits.push(SearchHit {
                         kind,
                         id: entry.id.clone(),
                         project_slug: Some(project.slug.to_string()),
                         slug: entry.slug.as_ref().map(ToString::to_string),
-                        title: if entry.title.is_empty() {
-                            first_line(&entry.body)
-                        } else {
-                            entry.title.clone()
-                        },
-                        snippet: snippet(&format!("{} {}", entry.title, entry.body), &needle),
+                        snippet: search_snippet(
+                            &title,
+                            &format!("{} {}", entry.title, entry.body),
+                            &[&needle],
+                        ),
+                        title,
                     });
                 }
             }
@@ -128,7 +143,11 @@ impl Folio {
                         project_slug: None,
                         slug: Some(note.slug.to_string()),
                         title: note.title.clone(),
-                        snippet: snippet(&format!("{} {}", note.title, note.body), &needle),
+                        snippet: search_snippet(
+                            &note.title,
+                            &format!("{} {}", note.title, note.body),
+                            &[&needle],
+                        ),
                     });
                 }
             }
@@ -247,20 +266,4 @@ fn contains(haystack: &str, needle: &str) -> bool {
 
 fn first_line(text: &str) -> String {
     text.lines().next().unwrap_or_default().trim().to_string()
-}
-
-fn snippet(text: &str, needle: &str) -> String {
-    let lower = text.to_lowercase();
-    let Some(position) = lower.find(needle) else {
-        return text.chars().take(160).collect();
-    };
-    let before = lower[..position].chars().count();
-    let start = before.saturating_sub(60);
-    lower
-        .chars()
-        .skip(start)
-        .take(160)
-        .collect::<String>()
-        .trim()
-        .to_string()
 }

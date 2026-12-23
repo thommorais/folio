@@ -1,0 +1,6 @@
+{
+	"name": "folio-verify",
+	"version": "0.1.0",
+	"author": { "name": "Thom Morais" },
+	"description": "Tells agents to verify a change with folio-verify and how to read its report."
+}

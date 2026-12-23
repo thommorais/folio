@@ -174,12 +174,53 @@ const ticketWindow = (tickets: readonly Ticket[], currentId: string, radius: num
 	return { tickets: tickets.slice(start, end), hiddenBefore: start, hiddenAfter: tickets.length - end }
 }
 
+const RELATION_KINDS = ['dependsOn', 'blocks', 'relatedTo'] as const
+
+type RelationKind = (typeof RELATION_KINDS)[number]
+
+type RelationEdit = {
+	readonly ticket: string
+	readonly edit: { readonly dependsOn: readonly string[] } | { readonly relatedTo: readonly string[] }
+}
+
+const isRelated = (ticket: Ticket, other: Ticket, kind: RelationKind): boolean => {
+	if (kind === 'dependsOn') return ticket.dependsOn.includes(other.id)
+	if (kind === 'blocks') return other.dependsOn.includes(ticket.id)
+	return ticket.relatedTo.includes(other.id) || other.relatedTo.includes(ticket.id)
+}
+
+const relationCandidates = (tickets: readonly Ticket[], ticket: Ticket, kind: RelationKind): readonly Ticket[] =>
+	tickets.filter(other => {
+		if (other.id === ticket.id || isRelated(ticket, other, kind)) return false
+		return kind === 'relatedTo' || !(isRelated(ticket, other, 'dependsOn') || isRelated(ticket, other, 'blocks'))
+	})
+
+const dependencyEdit = (ticket: Ticket, on: Ticket, linked: boolean): RelationEdit => {
+	const kept = ticket.dependsOn.filter(id => id !== on.id)
+	return { ticket: ticket.slug, edit: { dependsOn: linked ? [...kept, on.id] : kept } }
+}
+
+const relationEdits = (ticket: Ticket, other: Ticket, kind: RelationKind, linked: boolean): readonly RelationEdit[] => {
+	if (isRelated(ticket, other, kind) === linked) return []
+	if (kind === 'dependsOn') return [dependencyEdit(ticket, other, linked)]
+	if (kind === 'blocks') return [dependencyEdit(other, ticket, linked)]
+	if (linked) return [{ ticket: ticket.slug, edit: { relatedTo: [...ticket.relatedTo, other.id] } }]
+	return [[ticket, other] as const, [other, ticket] as const].flatMap(([holder, target]) =>
+		holder.relatedTo.includes(target.id)
+			? [{ ticket: holder.slug, edit: { relatedTo: holder.relatedTo.filter(id => id !== target.id) } }]
+			: [],
+	)
+}
+
 export {
 	buildTicketTree,
 	childProgress,
 	isDecisionTicket,
 	isTerminal,
 	PRIORITIES,
+	RELATION_KINDS,
+	relationCandidates,
+	relationEdits,
 	SIZES,
 	TICKET_STATUSES,
 	ticketAncestry,
@@ -193,6 +234,8 @@ export {
 export type {
 	Priority,
 	Progress,
+	RelationEdit,
+	RelationKind,
 	Size,
 	Ticket,
 	TicketDescendant,

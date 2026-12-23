@@ -11,7 +11,7 @@ const journalContent = {
 		allBranches: t({ en: 'All branches' }),
 		hint: t({ en: 'the project narrative, newest first' }),
 		empty: t({ en: 'No journal entries yet.' }),
-		emptyHint: t({ en: 'Write one from the CLI: folio journal write "<title>" --project <project>' }),
+		emptyHint: t({ en: 'Write one from the CLI: folio journal create "<title>" --project <project>' }),
 		kind: t({ en: 'journal entry' }),
 		onThisPage: t({ en: 'On this page' }),
 		updated: t({ en: insert('updated {{age}}') }),

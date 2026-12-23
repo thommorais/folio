@@ -1,6 +1,6 @@
 use chrono::{DateTime, Utc};
 
-use crate::project::{normalize_optional, normalize_tags, normalize_text};
+use crate::project::{has_tags, normalize_optional, normalize_tags, normalize_text};
 use crate::{DomainError, DomainResult, Id, Slug};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -283,6 +283,22 @@ impl Ticket {
         Ok(())
     }
 
+    pub fn set_slug(&mut self, slug: Slug, now: DateTime<Utc>) {
+        self.slug = slug;
+        self.updated_at = now;
+    }
+
+    pub fn set_related_to(&mut self, related_to: Vec<Id>, now: DateTime<Utc>) {
+        let mut unique = Vec::new();
+        for id in related_to {
+            if id != self.id && !unique.contains(&id) {
+                unique.push(id);
+            }
+        }
+        self.related_to = unique;
+        self.updated_at = now;
+    }
+
     pub fn set_parent(&mut self, parent_id: Option<Id>, now: DateTime<Utc>) {
         self.parent_id = parent_id;
         self.updated_at = now;
@@ -304,6 +320,36 @@ impl Ticket {
         self.updated_at = now;
     }
 
+    pub fn set_assignee(
+        &mut self,
+        assignee: impl Into<String>,
+        now: DateTime<Utc>,
+    ) -> DomainResult<()> {
+        self.assignee = normalize_optional(assignee.into(), "assignee", 200)?;
+        self.updated_at = now;
+        Ok(())
+    }
+
+    pub fn set_external_ref(
+        &mut self,
+        external_ref: impl Into<String>,
+        now: DateTime<Utc>,
+    ) -> DomainResult<()> {
+        self.external_ref = normalize_optional(external_ref.into(), "external_ref", 200)?;
+        self.updated_at = now;
+        Ok(())
+    }
+
+    pub fn set_due_date(&mut self, due_date: Option<DateTime<Utc>>, now: DateTime<Utc>) {
+        self.due_date = due_date;
+        self.updated_at = now;
+    }
+
+    pub fn set_wayfinder(&mut self, wayfinder: Option<Wayfinder>, now: DateTime<Utc>) {
+        self.wayfinder = wayfinder;
+        self.updated_at = now;
+    }
+
     pub fn set_status(&mut self, status: Status, now: DateTime<Utc>) -> DomainResult<()> {
         if self.status == Status::Cancelled && status != Status::Cancelled {
             return Err(DomainError::Conflict(
@@ -313,15 +359,36 @@ impl Ticket {
         if self.status == status {
             return Ok(());
         }
+        if self.status.is_terminal() && !status.is_terminal() {
+            self.resolution.clear();
+            self.resolution_entry = None;
+        }
         self.status = status;
         self.updated_at = now;
         Ok(())
     }
 
     pub fn resolve(&mut self, answer: impl Into<String>, now: DateTime<Utc>) -> DomainResult<()> {
-        let answer = normalize_text(answer.into(), "resolution", 300)?;
-        self.resolution = answer;
-        self.status = Status::Done;
+        self.close(answer, Status::Done, now)
+    }
+
+    pub fn set_resolution_entry(&mut self, entry: Id, now: DateTime<Utc>) {
+        self.resolution_entry = Some(entry);
+        self.updated_at = now;
+    }
+
+    pub fn cancel(&mut self, answer: impl Into<String>, now: DateTime<Utc>) -> DomainResult<()> {
+        self.close(answer, Status::Cancelled, now)
+    }
+
+    fn close(
+        &mut self,
+        answer: impl Into<String>,
+        status: Status,
+        now: DateTime<Utc>,
+    ) -> DomainResult<()> {
+        self.resolution = normalize_text(answer.into(), "resolution", 300)?;
+        self.status = status;
         self.updated_at = now;
         Ok(())
     }
@@ -351,12 +418,23 @@ pub struct TicketFilter {
     pub plan_id: Option<Id>,
     pub tags: Vec<String>,
     pub query: Option<String>,
+    pub assignee: Option<String>,
+    pub priority: Option<Priority>,
     pub include_archived: bool,
+    pub only_archived: bool,
 }
 
 impl TicketFilter {
     pub fn matches(&self, ticket: &Ticket) -> bool {
-        if !self.include_archived && ticket.archived {
+        if self.only_archived && !ticket.archived {
+            return false;
+        }
+        if !self.include_archived && !self.only_archived && ticket.archived {
+            return false;
+        }
+        if let Some(priority) = self.priority
+            && ticket.priority != priority
+        {
             return false;
         }
         if !self.statuses.is_empty() && !self.statuses.contains(&ticket.status) {
@@ -372,7 +450,12 @@ impl TicketFilter {
         {
             return false;
         }
-        if !self.tags.is_empty() && !self.tags.iter().all(|tag| ticket.tags.contains(tag)) {
+        if let Some(assignee) = &self.assignee
+            && ticket.assignee.to_lowercase() != assignee.trim().to_lowercase()
+        {
+            return false;
+        }
+        if !has_tags(&ticket.tags, &self.tags) {
             return false;
         }
         if let Some(query) = &self.query {

@@ -6,7 +6,7 @@ use folio_domain::{
 };
 
 pub fn list_plans(folio: &Folio, project: &str) -> DomainResult<Vec<Plan>> {
-    folio.list_plans(project)
+    folio.list_plans(project, &Default::default())
 }
 
 pub fn show_plan(folio: &Folio, project: &str, plan: &str) -> DomainResult<Plan> {
@@ -65,7 +65,7 @@ pub fn list_decisions(
     status: Option<&str>,
 ) -> DomainResult<Vec<Decision>> {
     let status = status.map(DecisionStatus::parse).transpose()?;
-    folio.list_decisions(project, &DecisionFilter { status })
+    folio.list_decisions(project, &DecisionFilter { status, ..DecisionFilter::default() })
 }
 
 pub fn resolve_ticket(
@@ -91,7 +91,7 @@ pub fn decision_versions(
 }
 
 pub fn list_knowledge(folio: &Folio) -> DomainResult<Vec<Knowledge>> {
-    folio.list_knowledge()
+    folio.list_knowledge(&Default::default())
 }
 
 pub fn show_knowledge(folio: &Folio, reference: &str) -> DomainResult<Knowledge> {
@@ -154,6 +154,7 @@ mod tests {
 
     fn draft(kind: folio_domain::EntryKind, title: &str, body: &str) -> NewEntry {
         NewEntry {
+            origin: Default::default(),
             project: "acme".to_string(),
             kind,
             ticket: None,
@@ -252,6 +253,7 @@ mod tests {
                     plan: None,
                     tags: Vec::new(),
                     note: String::new(),
+                    ..Default::default()
                 },
             )
             .unwrap();
@@ -301,6 +303,7 @@ mod tests {
                     plan: None,
                     tags: Vec::new(),
                     note: String::new(),
+                    ..Default::default()
                 },
             )
             .unwrap();
@@ -420,10 +423,11 @@ mod tests {
         workspace
             .folio
             .create_knowledge(NewKnowledge {
+                slug: None,
                 title: "Lock contention".to_string(),
                 body: "Body".to_string(),
                 tags: vec!["bug".to_string()],
-                meta: Default::default(),
+                ..Default::default()
             })
             .unwrap();
 

@@ -87,6 +87,14 @@ pub(crate) fn normalize_optional(
     Ok(value)
 }
 
+pub fn has_tags(tags: &[String], wanted: &[String]) -> bool {
+    wanted
+        .iter()
+        .map(|tag| tag.trim().to_lowercase())
+        .filter(|tag| !tag.is_empty())
+        .all(|tag| tags.contains(&tag))
+}
+
 pub(crate) fn normalize_tags(tags: Vec<String>) -> DomainResult<Vec<String>> {
     let mut out = Vec::new();
     for tag in tags {
