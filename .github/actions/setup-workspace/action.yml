@@ -1,0 +1,21 @@
+name: Set up the pnpm workspace
+description: Install pnpm and Node from .nvmrc, then install workspace dependencies.
+
+inputs:
+  install:
+    description: Run pnpm install. Set to false when only the pnpm CLI is needed.
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v6
+
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+
+    - if: inputs.install == 'true'
+      shell: bash
+      run: pnpm install --frozen-lockfile

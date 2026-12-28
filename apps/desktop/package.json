@@ -11,6 +11,7 @@
 		"lint": "oxlint src vite.config.ts vitest.config.ts intlayer.config.ts",
 		"format": "oxfmt ./src",
 		"test": "vitest run",
+		"test:run": "vitest run",
 		"test:watch": "vitest --watch",
 		"tauri": "tauri",
 		"tauri:dev": "tauri dev",
