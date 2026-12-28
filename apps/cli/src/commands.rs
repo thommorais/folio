@@ -1534,7 +1534,8 @@ fn ticket(
         } => {
             let ticket = folio.get_ticket(&project, &ticket)?;
             let reference = ticket.id.to_string();
-            let children = folio.ticket_children(&project, &reference, true)?;
+            let mut children = folio.ticket_children(&project, &reference, true)?;
+            children.retain(|child| !child.audit.archived);
             let plans = folio.list_plans(
                 &project,
                 &PlanFilter {
@@ -1542,8 +1543,10 @@ fn ticket(
                     ..PlanFilter::default()
                 },
             )?;
-            let docs = folio.entries_for_ticket(&project, &reference, EntryKind::Doc)?;
+            let mut docs = folio.entries_for_ticket(&project, &reference, EntryKind::Doc)?;
+            docs.retain(|doc| !doc.audit.archived);
             let mut journal = folio.entries_for_ticket(&project, &reference, EntryKind::Journal)?;
+            journal.retain(|entry| !entry.audit.archived);
             journal.sort_by_key(|entry| std::cmp::Reverse(entry.created_at));
             journal.truncate(recent_journal);
             output::brief(&ticket, &children, &plans, &docs, &journal);

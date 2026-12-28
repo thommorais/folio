@@ -2680,3 +2680,33 @@ fn archives_and_unarchives_every_record_kind() {
     assert!(project.contains("\"archived\": true") || project.contains("\"archived\":true"));
     run(root, &["project", "unarchive", "acme-web"]);
 }
+
+#[test]
+fn brief_leaves_out_archived_records() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    run(root, &["init", "--path", root.to_str().unwrap()]);
+    run(root, &["project", "create", "Acme Web"]);
+    let p = ["--project", "acme-web"];
+    run(root, &[&["ticket", "create", "Callback"][..], &p].concat());
+    run(root, &[&["ticket", "create", "Child", "--parent", "callback"][..], &p].concat());
+    run(root, &[&["plan", "create", "Rollout", "--ticket", "callback"][..], &p].concat());
+    let on = ["--ticket", "callback", "--body", "x"];
+    run(root, &[&["doc", "create", "Live"][..], &on, &p].concat());
+    run(root, &[&["doc", "create", "Old"][..], &on, &p].concat());
+    run(root, &[&["journal", "create", "Standup"][..], &on, &p].concat());
+    run(root, &[&["ticket", "archive", "child"][..], &p].concat());
+    run(root, &[&["plan", "archive", "rollout"][..], &p].concat());
+    run(root, &[&["doc", "archive", "old"][..], &p].concat());
+    run(root, &[&["journal", "archive", "standup"][..], &p].concat());
+
+    let output = run(root, &[&["ticket", "brief", "callback", "--json"][..], &p].concat());
+    let brief: serde_json::Value = serde_json::from_str(&output).unwrap();
+
+    assert_eq!(brief["children"].as_array().unwrap().len(), 0);
+    assert_eq!(brief["plans"].as_array().unwrap().len(), 0);
+    assert_eq!(brief["journal"].as_array().unwrap().len(), 0);
+    let docs = brief["docs"].as_array().unwrap();
+    assert_eq!(docs.len(), 1);
+    assert_eq!(docs[0]["title"], "Live");
+}
