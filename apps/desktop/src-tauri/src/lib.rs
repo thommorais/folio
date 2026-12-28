@@ -409,6 +409,16 @@ async fn sync_push(state: State<'_, AppState>) -> Result<SyncReportDto, String> 
         .map_err(|error| error.to_string())
 }
 
+#[tauri::command]
+async fn sync_auto(message: String, state: State<'_, AppState>) -> Result<SyncReportDto, String> {
+    let sync = locked_sync(&state)?;
+    tauri::async_runtime::spawn_blocking(move || sync.run(|git| git.auto(&message)))
+        .await
+        .map_err(|error| error.to_string())?
+        .map(SyncReportDto::from)
+        .map_err(|error| error.to_string())
+}
+
 #[tauri::command(async)]
 fn create_plan(
     project: String,
@@ -864,6 +874,7 @@ pub fn run() {
             sync_pull,
             sync_commit,
             sync_push,
+            sync_auto,
             create_plan,
             update_plan,
             create_knowledge,

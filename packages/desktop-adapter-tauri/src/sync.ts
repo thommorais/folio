@@ -54,6 +54,10 @@ const createTauriSync = (invoke: Invoke): SyncPort => ({
 		const result = await call<SyncReportDto>(invoke, 'sync_push')
 		return result.success ? ok(toReport(result.data)) : err(toSyncError(result.error))
 	},
+	auto: async message => {
+		const result = await call<SyncReportDto>(invoke, 'sync_auto', { message })
+		return result.success ? ok(toReport(result.data)) : err(toSyncError(result.error))
+	},
 })
 
 export { createTauriSync, toReport, toStatus }

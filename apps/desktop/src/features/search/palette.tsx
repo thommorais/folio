@@ -21,6 +21,9 @@ import { MagnifyingGlass as Search } from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 import { Modal } from '_/components/ui/modal'
 import { useShell } from '_/components/shell/shell-context'
+import { useSyncWorkspace } from '_/features/sync/use-sync-workspace'
+
+type PaletteAction = { readonly label: string } & ({ readonly href: string } | { readonly run: () => void })
 
 const hrefOf = (hit: SearchHit): string | undefined => {
 	const project = hit.projectSlug
@@ -41,6 +44,7 @@ const CommandPalette = (props: { readonly open: boolean; readonly onOpenChange: 
 	const location = useLocation()
 	const { search, hits, pending, failed } = useSearch()
 	const navigate = useNavigate()
+	const syncWorkspace = useSyncWorkspace()
 	const [query, setQuery] = createSignal('')
 	const [active, setActive] = createSignal(0)
 
@@ -63,13 +67,14 @@ const CommandPalette = (props: { readonly open: boolean; readonly onOpenChange: 
 	)
 	const project = () => /^\/projects\/([^/]+)/.exec(location.pathname)?.[1] ?? shell.projects()[0]?.slug
 	const actions = createMemo(() => {
-		const list: { label: string; href: string }[] = [
+		const list: PaletteAction[] = [
 			{ label: content.goHome.value, href: homePath() },
 			{ label: navigation.workspace.inbox.value, href: workspacePath('inbox') },
 			{ label: navigation.workspace['my-work'].value, href: workspacePath('my-work') },
 			{ label: navigation.workspace.recent.value, href: workspacePath('recent') },
 			{ label: navigation.workspace.knowledge.value, href: knowledgePath() },
 			{ label: navigation.workspace.checks.value, href: workspacePath('checks') },
+			{ label: content.syncWorkspace.value, run: () => void syncWorkspace() },
 		]
 		const slug = project()
 		if (slug !== undefined) {
@@ -145,12 +150,14 @@ const CommandPalette = (props: { readonly open: boolean; readonly onOpenChange: 
 									{action => (
 										<li>
 											<a
-												href={action.href}
+												href={'href' in action ? action.href : '#'}
+												role={'run' in action ? 'button' : undefined}
 												class='hover:bg-dim/50 flex items-center gap-3 px-2 py-2'
 												onClick={event => {
 													event.preventDefault()
 													props.onOpenChange(false)
-													navigate(action.href)
+													if ('href' in action) navigate(action.href)
+													else action.run()
 												}}
 											>
 												<span class='text-muted w-24 shrink-0 font-mono text-[11px]'>{content.actions.value}</span>

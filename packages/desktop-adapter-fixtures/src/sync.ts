@@ -29,6 +29,10 @@ const createFixtureSync = (seed: SyncStatus = DEMO_SYNC): SyncPort => {
 			status = { ...status, ahead: 0, behind: 0 }
 			return ok({ message: 'pushed', conflicts: [] })
 		},
+		auto: async message => {
+			status = { ...status, dirty: false, ahead: 0, behind: 0 }
+			return ok({ message: `committed: ${message}; pulled; pushed`, conflicts: [] })
+		},
 	}
 }
 
