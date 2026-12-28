@@ -30,6 +30,11 @@ type Ticket = {
 	readonly archived: boolean
 	readonly createdAt: Date
 	readonly updatedAt: Date
+	readonly startedAt?: Date
+	readonly closedAt?: Date
+	readonly updatedBy?: string
+	readonly archivedAt?: Date
+	readonly archivedBy?: string
 }
 
 type TicketNode = {

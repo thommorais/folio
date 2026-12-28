@@ -21,6 +21,7 @@ type SearchHit = {
 	readonly slug?: string
 	readonly title: string
 	readonly snippet: string
+	readonly archived?: boolean
 }
 
 const SEARCH_KIND_ORDER: readonly SearchKind[] = [

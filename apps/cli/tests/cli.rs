@@ -2880,3 +2880,49 @@ fn backfills_ticket_times_from_history() {
     assert!(filled.contains("started_at:"));
     assert!(filled.contains("closed_at:"));
 }
+
+#[test]
+fn shows_the_audit_fields() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+    let p = ["--project", "acme-web"];
+    for status in ["in_progress", "done"] {
+        run(
+            root,
+            &[
+                &["ticket", "update", "callback", "--status", status][..],
+                &p,
+            ]
+            .concat(),
+        );
+    }
+    run(root, &[&["ticket", "archive", "callback"][..], &p].concat());
+    run(
+        root,
+        &[&["doc", "create", "Quirks", "--body", "x"][..], &p].concat(),
+    );
+    run(root, &[&["doc", "delete", "quirks"][..], &p].concat());
+    let json = |args: &[&str]| -> serde_json::Value {
+        serde_json::from_str(&run(root, &[args, &p, &["--json"]].concat())).unwrap()
+    };
+
+    let ticket = json(&["ticket", "show", "callback"]);
+    for key in ["started_at", "closed_at", "archived_at"] {
+        assert!(ticket[key].is_string(), "{key}: {ticket}");
+    }
+    assert_eq!(ticket["archived"], true);
+    let actor = ticket["updated_by"].as_str().unwrap();
+    assert!(!actor.is_empty());
+    assert_eq!(ticket["archived_by"], actor);
+    assert!(ticket["deleted_at"].is_null());
+    let doc = &json(&["doc", "list", "--deleted"])[0];
+    assert!(doc["deleted_at"].is_string());
+    assert_eq!(doc["deleted_by"], actor);
+
+    let text = run(root, &[&["ticket", "show", "callback"][..], &p].concat());
+    for label in ["started: ", "closed: ", "archived: ", "updated: "] {
+        assert!(text.contains(label), "{label} missing in {text}");
+    }
+    assert!(text.contains(&format!("by {actor}")));
+}

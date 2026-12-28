@@ -7,6 +7,7 @@ import { cn } from 'tailwind-variants'
 import { interviewPath, ticketLink } from '_/app/route-paths'
 import { Check, Checks as CheckCheck, Hash, Link, Terminal } from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
+import { AuditTrail } from '_/components/records/audit'
 import { StatusGlyph } from '_/components/records/status'
 import { Button } from '_/components/ui/button'
 import { createPanelWidth, ResizeHandle } from '_/components/ui/resizer'
@@ -198,6 +199,27 @@ const DecisionBlock = (props: {
 	)
 }
 
+const History = (props: { readonly ticket: Ticket }) => {
+	const content = useIntlayer('tickets')
+	const records = useIntlayer('records')
+
+	return (
+		<Block title={content.history.value}>
+			<AuditTrail
+				rows={[
+					{ label: records.audit.created.value, at: props.ticket.createdAt },
+					{ label: records.audit.started.value, at: props.ticket.startedAt },
+					{ label: records.audit.closed.value, at: props.ticket.closedAt },
+					{ label: records.audit.updated.value, at: props.ticket.updatedAt, by: props.ticket.updatedBy },
+					...(props.ticket.archived
+						? [{ label: records.audit.archived.value, at: props.ticket.archivedAt, by: props.ticket.archivedBy }]
+						: []),
+				]}
+			/>
+		</Block>
+	)
+}
+
 const ContextRail = (props: ContextRailProps) => {
 	const content = useIntlayer('tickets')
 	const panel = createPanelWidth(RAIL_PANEL)
@@ -240,6 +262,7 @@ const ContextRail = (props: ContextRailProps) => {
 						</ul>
 					</Block>
 				</Show>
+				<History ticket={props.ticket} />
 				<Block title={content.copy.value}>
 					<div class='flex flex-col'>
 						<CopyRow icon={Link} label={content.link.value} value={ticketLink(props.project, props.ticket.slug)} />

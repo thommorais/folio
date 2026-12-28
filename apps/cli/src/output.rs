@@ -146,9 +146,38 @@ pub fn ticket(ticket: &Ticket) {
         println!("  depends on: {}", ids.join(", "));
     }
     println!("  id: {}", ticket.id);
+    for (label, at) in [("started", ticket.started_at), ("closed", ticket.closed_at)] {
+        if let Some(at) = at {
+            println!("  {label}: {}", at.format("%Y-%m-%d %H:%M"));
+        }
+    }
+    audit_lines(ticket.updated_at, &ticket.audit);
     if !ticket.body.is_empty() {
         println!();
         println!("{}", ticket.body);
+    }
+}
+
+fn audit_lines(updated_at: chrono::DateTime<chrono::Utc>, audit: &folio_domain::audit::Audit) {
+    let when = |at: Option<chrono::DateTime<chrono::Utc>>| {
+        at.map(|at| at.format("%Y-%m-%d %H:%M").to_string())
+    };
+    let line = |label: &str, at: Option<String>, by: &str| {
+        let mut text = format!("  {label}:");
+        if let Some(at) = at {
+            text.push_str(&format!(" {at}"));
+        }
+        if !by.is_empty() {
+            text.push_str(&format!(" by {by}"));
+        }
+        println!("{text}");
+    };
+    line("updated", when(Some(updated_at)), &audit.updated_by);
+    if audit.archived {
+        line("archived", when(audit.archived_at), &audit.archived_by);
+    }
+    if audit.is_deleted() {
+        line("deleted", when(audit.deleted_at), &audit.deleted_by);
     }
 }
 
@@ -271,6 +300,7 @@ pub fn entry(entry: &Entry) {
             println!("  {label}: {value}");
         }
     }
+    audit_lines(entry.updated_at, &entry.audit);
     if !entry.body.is_empty() {
         println!();
         println!("{}", entry.body);
