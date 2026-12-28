@@ -1,109 +1,173 @@
 # folio
 
 The shared channel between developers and their coding agents: tickets, plans,
-work logs and docs, scoped per project, reachable from any client.
+decisions, work logs and docs, grouped by project.
 
-folio is local-first. A workspace is a directory of Markdown files with YAML
-frontmatter, committed to the project's own Git repository. The `folio` CLI is
-the interface; the Tauri desktop shell reads and writes the same files. There is
-no server, no account and no database to sync. Git is how a workspace moves
-between machines and how teammates share it.
+folio is local-first. A workspace is a folder of Markdown files with YAML
+frontmatter in a Git repository. There is no server and no account. Git moves a
+workspace between machines and shares it with teammates.
 
-## Layout
+| Tool           | What it does                                                                  |
+| -------------- | ----------------------------------------------------------------------------- |
+| `folio`        | CLI for people and agents. Reads and writes the workspace.                    |
+| folio desktop  | Tauri app over the same files, with live checks and reviews.                  |
+| `folio-verify` | Runs the type, lint, test, UI and security checks that a repository declares. |
+| `folio-review` | Two agents review a change, and a human decides.                              |
 
-| Path | What it is |
-| --- | --- |
-| `apps/cli` | Rust CLI (`folio`): composition root, terminal interface and agent guide. |
-| `apps/desktop` | Tauri 2 desktop shell: SolidJS UI over the Rust application layer. |
-| `apps/verify` | Rust CLI (`folio-verify`): runs the lint, type, test, UI and security checks of a repository. |
-| `apps/review` | Rust CLI (`folio-review`): two agents review a change and the human decides. |
-| `packages/verify-events` | Events that `folio-verify` and `folio-review` send to the desktop app over a local socket. |
-| `packages/desktop-core` | Domain types and ports of the desktop UI. |
-| `packages/desktop-adapter-tauri`, `packages/desktop-adapter-fixtures` | Tauri and demo-data implementations of those ports. |
-| `packages/folio-domain` | Entities, value objects, validation and domain errors. |
-| `packages/folio-application` | Ports and use cases. |
-| `packages/folio-adapter-markdown` | Markdown, filesystem and workspace lock implementation of the ports. |
-| `packages/folio-adapter-git` | Git status, pull, commit and push implementation of the sync port. |
-| `packages/folio-adapter-claude` | Claude Code transcript discovery, parsing and tailing. |
-| `packages/folio-adapter-pocketbase` | Read-only importer for an old PocketBase SQLite database. |
-| `packages/folio-search` | In-process search index shared by the CLI and the desktop. |
-| `apps/pipelined-chrome-extension` | Separate browser extension product, built on `@thom/pipelined-ui`. |
-| `packages/workspace-tools`, `packages/typescript-config` | Nx generators and shared tooling for the monorepo. |
+## Install
 
-The Rust crates form one Cargo workspace at the repository root, and the
-JavaScript and TypeScript projects are pnpm workspace packages under `apps/` and
-`packages/`. Nx runs both: each crate exposes `build`, `test`, `typecheck`,
-`lint`, `format` and `clean` scripts that shell out to `cargo`.
-
-Dependencies point inward: `folio-domain` depends on nothing local,
-`folio-application` depends only on the domain, and the adapters depend on the
-domain and application. Only the Markdown adapter reads or writes files.
-
-## Getting started
+You need Node 26 (see `.nvmrc`), pnpm 12 and stable Rust.
 
 ```bash
 pnpm install
-pnpm cli:install      # cargo build --release, then install `folio` on PATH
-cd path/to/repo
-folio init --agent claude   # or codex, or both
-folio status
+pnpm cli:install                                # folio
+pnpm --filter @thom/verify install:verify       # folio-verify
+pnpm --filter @thom/review install:review       # folio-review
 ```
 
-`folio init` writes `folio.toml`, the workspace directories and an agent block
-(`CLAUDE.md`, `AGENTS.md`). `folio skills` prints the agent guide that ships in
-`apps/cli/AGENT.md`.
+The commands go to `~/.local/bin`. Set `PREFIX` to use another folder.
 
-Daily use:
+To use the checks and reviews from Claude Code, install the plugins. They load
+in every new session:
 
 ```bash
-folio use acme-web --here
-folio ticket create "OAuth callback" --priority high
-folio resume oauth-callback
-folio log write "wired the callback" --ticket oauth-callback
-folio handoff write - --ticket oauth-callback --outcome succeeded
-folio sync commit -m "ticket: oauth callback" && folio sync push
+folio-verify plugin install
+folio-review plugin install
 ```
 
-Every command accepts `--json` for agents and scripts. `folio doctor` checks the
-workspace, while `folio stats` reports capture and sync counts.
+## Quick start
+
+Create a workspace and a project:
+
+```bash
+cd path/to/repo
+folio init --agent claude          # or codex, or both
+folio project create "Acme Web"
+folio use acme-web --here          # default project for this folder
+```
+
+`folio init` writes `folio.toml`, the workspace folders and a block for the
+agent in `CLAUDE.md` or `AGENTS.md`. Add `--hooks` to capture Claude Code
+sessions.
+
+Work on a ticket:
+
+```bash
+folio ticket create "OAuth callback" --priority high
+folio claim oauth-callback
+folio resume oauth-callback        # the ticket and its last handoff
+folio log write "Connected the callback" --ticket oauth-callback
+folio handoff write "Next: refresh tokens" --ticket oauth-callback --outcome succeeded
+```
+
+Save and share it:
+
+```bash
+folio sync commit -m "ticket: oauth callback"
+folio sync push                    # needs a Git remote
+```
+
+- `folio skills` prints the agent guide.
+- `--json` works on every data command.
+- `--root` or `FOLIO_ROOT` selects a workspace in another folder.
+- `folio doctor` checks the workspace.
+
+[BACKEND.md](BACKEND.md) describes the file format and the commands.
+
+## Checks and reviews
+
+Run the checks from the root of any repository:
+
+```bash
+folio-verify --goal "Add the OAuth callback"
+```
+
+`folio-verify` finds the checks in `package.json` scripts, Makefile and justfile
+targets, and tool configs. A `.verify.yaml` file overrides them. A check that the
+repository does not declare is reported as `not_configured`.
+
+`folio-review start --base <commit>` runs `folio-verify` and opens a review. The
+first agent records its findings, and the second agent reviews without seeing
+them. Only a person can run `folio-review decide`.
 
 ## Desktop
 
 ```bash
-pnpm desktop:dev     # Vite dev server plus the Tauri shell
-pnpm desktop:bundle  # release bundle
+pnpm desktop:dev      # development app
+pnpm desktop:bundle   # release build
 ```
 
-Open a folder that contains `folio.toml`. The shell covers Home, Inbox, My work,
-Knowledge, Checks, the project Overview, Tickets, Plans, Docs, Activity, Journal
-and Decisions, plus Interviews, Recent, Search, Settings and a command palette
-on `cmd+k`. Checks shows `folio-verify` runs from any repository while they run,
-and the `folio-review` reviews that wait for your decision.
+Open a folder that contains `folio.toml`, or create a workspace in the app.
+Press `cmd+k` to search and `?` to see the shortcuts.
 
-The desktop app creates and edits tickets, plans, docs and knowledge notes,
-creates journal entries, answers and finishes interviews, revises decisions and changes their
-status. Finishing an interview resolves its ticket and proposes decisions. These
-tasks need the CLI: propose or supersede a decision, and delete a record.
+The app creates and edits tickets, plans, docs and knowledge notes. It also
+creates journal entries and logs, answers interviews, revises decisions and
+syncs with Git. Checks shows `folio-verify` runs from any repository while they
+run, and the reviews that wait for your decision. Install the app and the
+commands from the same version.
+
+Some tasks need the CLI: propose or supersede a decision, and delete a record.
+
+The [desktop status page](docs/ui/desktop-status.md) lists the screens and the
+known limits.
+
+## Repository layout
+
+| Path                                                                                                   | What it is                                                   |
+| ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| `apps/cli`                                                                                             | The `folio` command and the agent guide, `AGENT.md`.         |
+| `apps/verify`, `apps/review`                                                                           | The `folio-verify` and `folio-review` commands.              |
+| `apps/desktop`                                                                                         | Desktop app: SolidJS UI, and the Tauri shell in `src-tauri`. |
+| `apps/pipelined-chrome-extension`                                                                      | Browser extension built on `packages/pipelined-ui`.          |
+| `packages/folio-domain`                                                                                | Entities, validation and domain errors.                      |
+| `packages/folio-application`                                                                           | Use cases and the ports that adapters implement.             |
+| `packages/folio-adapter-markdown`                                                                      | Workspace files and the workspace lock.                      |
+| `packages/folio-adapter-git`                                                                           | Git status, pull, commit and push.                           |
+| `packages/folio-adapter-claude`                                                                        | Reads Claude Code transcripts.                               |
+| `packages/folio-adapter-pocketbase`                                                                    | Imports an old PocketBase database.                          |
+| `packages/folio-search`                                                                                | Search index shared by the CLI and the desktop app.          |
+| `packages/verify-events`                                                                               | Events that the checks and reviews send to the desktop app.  |
+| `packages/plugin-setup`                                                                                | Installs the Claude Code plugins.                            |
+| `packages/desktop-core`                                                                                | Domain types and ports of the desktop UI.                    |
+| `packages/desktop-adapter-tauri`, `packages/desktop-adapter-fixtures`                                  | Tauri and demo-data implementations of those ports.          |
+| `packages/pipelined-ui`                                                                                | Feedback widget used by the browser extension.               |
+| `packages/safe-return`, `packages/try-catch`, `packages/utils`, `packages/libs`, `packages/idle-queue` | Small TypeScript helpers.                                    |
+| `packages/workspace-tools`, `packages/typescript-config`                                               | Nx generators and shared TypeScript config.                  |
+
+The Rust crates form one Cargo workspace. The TypeScript projects are pnpm
+packages. Nx runs both, because each crate has a `package.json` whose scripts
+call `cargo`.
+
+Dependencies point inward: `folio-domain` depends on no local crate,
+`folio-application` depends only on the domain, and the `folio-adapter-*` crates
+depend only on those two.
 
 ## Development
 
 ```bash
-pnpm build           # nx run-many -t build (Rust crates, extension, desktop)
-pnpm test            # nx run-many -t test
-pnpm typecheck       # cargo check and tsc across projects
-pnpm lint            # oxlint for JS/TS
-pnpm lint:rust       # cargo clippy --workspace --all-targets -D warnings
-pnpm format          # oxfmt plus cargo fmt
+folio-verify         # the checks of this repository
+pnpm build           # every project
+pnpm test            # every project
+pnpm typecheck       # cargo check and tsc
+pnpm lint            # oxlint
+pnpm lint:rust       # clippy, warnings fail
+pnpm format          # oxfmt and cargo fmt
+pnpm fallow          # dead code, duplication and complexity in the TypeScript code
+pnpm fallow:audit    # the same, only for what your branch adds to develop
 ```
 
-Rust-only shortcuts: `pnpm cargo:build`, `pnpm cargo:test`, and
-`cargo test -p folio-domain` from the root. `pnpm local:install` installs the
-CLI and bundles the desktop app in one step.
+`pnpm ext:dev` starts the browser extension. `pnpm local:install` installs
+`folio` and builds the desktop app.
+
+Open pull requests against `develop`. CI runs the fallow audit when a pull
+request is ready for review and changes files that fallow covers.
 
 ## Docs
 
-- [Backend architecture, workspace layout and every command](BACKEND.md)
+- [Backend architecture, workspace layout and commands](BACKEND.md)
+- [Desktop app architecture](apps/desktop/README.md)
+- [Desktop implementation status](docs/ui/desktop-status.md)
+- [Browser extension](apps/pipelined-chrome-extension/README.md)
 - [Agent value and proposed solutions](docs/product/agent-value-and-solutions.md)
 - [Automatic capture](docs/product/automatic-capture.md)
 - [UI redesign brief](docs/ui/redesign-brief.md)
-- [Desktop implementation status](docs/ui/desktop-status.md)
