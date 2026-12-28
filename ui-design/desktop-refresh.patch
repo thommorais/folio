@@ -1,0 +1,2283 @@
+diff --git a/apps/desktop/package.json b/apps/desktop/package.json
+index 77b7afa..f0d0cbc 100644
+--- a/apps/desktop/package.json
++++ b/apps/desktop/package.json
+@@ -18,9 +18,10 @@
+ 		"clean": "rm -rf dist node_modules .intlayer"
+ 	},
+ 	"dependencies": {
++		"@fontsource-variable/inter": "^5.3.0",
+ 		"@fontsource-variable/jetbrains-mono": "^5.3.1",
+-		"@fontsource/hedvig-letters-sans": "^5.3.2",
+ 		"@journ/bloom-solid": "0.1.11",
++		"@phosphor-icons/core": "^2.1.1",
+ 		"@solidjs/router": "^2.0.1",
+ 		"@solidjs/web": "^2.0.4",
+ 		"@tauri-apps/api": "2.13.0",
+@@ -31,7 +32,6 @@
+ 		"@thom/desktop-core": "workspace:*",
+ 		"@thom/safe-return": "workspace:*",
+ 		"intlayer": "^9.9.3",
+-		"lucide-static": "^1.52.0",
+ 		"mdast-util-from-markdown": "^2.1.0",
+ 		"mdast-util-gfm": "^3.1.0",
+ 		"micromark-extension-gfm": "^3.0.0",
+diff --git a/apps/desktop/src/assets/phosphor.ts b/apps/desktop/src/assets/phosphor.ts
+new file mode 100644
+index 0000000..2e99d13
+--- /dev/null
++++ b/apps/desktop/src/assets/phosphor.ts
+@@ -0,0 +1,74 @@
++export { default as Archive } from '@phosphor-icons/core/regular/archive.svg?raw'
++export { default as ArrowBendDownRight } from '@phosphor-icons/core/regular/arrow-bend-down-right.svg?raw'
++export { default as ArrowClockwise } from '@phosphor-icons/core/regular/arrow-clockwise.svg?raw'
++export { default as ArrowLeft } from '@phosphor-icons/core/regular/arrow-left.svg?raw'
++export { default as ArrowLeftThin } from '@phosphor-icons/core/thin/arrow-left-thin.svg?raw'
++export { default as ArrowRightThin } from '@phosphor-icons/core/thin/arrow-right-thin.svg?raw'
++export { default as ArrowsLeftRight } from '@phosphor-icons/core/regular/arrows-left-right.svg?raw'
++export { default as ArrowsOutSimple } from '@phosphor-icons/core/regular/arrows-out-simple.svg?raw'
++export { default as BookOpenThin } from '@phosphor-icons/core/thin/book-open-thin.svg?raw'
++export { default as BoxArrowUp } from '@phosphor-icons/core/regular/box-arrow-up.svg?raw'
++export { default as Calendar } from '@phosphor-icons/core/regular/calendar.svg?raw'
++export { default as CaretDown } from '@phosphor-icons/core/regular/caret-down.svg?raw'
++export { default as CaretDownThin } from '@phosphor-icons/core/thin/caret-down-thin.svg?raw'
++export { default as CaretRight } from '@phosphor-icons/core/regular/caret-right.svg?raw'
++export { default as CaretRightThin } from '@phosphor-icons/core/thin/caret-right-thin.svg?raw'
++export { default as CaretUp } from '@phosphor-icons/core/regular/caret-up.svg?raw'
++export { default as CaretUpDown } from '@phosphor-icons/core/regular/caret-up-down.svg?raw'
++export { default as CaretUpDownThin } from '@phosphor-icons/core/thin/caret-up-down-thin.svg?raw'
++export { default as ChatCenteredText } from '@phosphor-icons/core/regular/chat-centered-text.svg?raw'
++export { default as ChatTextThin } from '@phosphor-icons/core/thin/chat-text-thin.svg?raw'
++export { default as Chats } from '@phosphor-icons/core/regular/chats.svg?raw'
++export { default as ChatsThin } from '@phosphor-icons/core/thin/chats-thin.svg?raw'
++export { default as Check } from '@phosphor-icons/core/regular/check.svg?raw'
++export { default as CheckCircleThin } from '@phosphor-icons/core/thin/check-circle-thin.svg?raw'
++export { default as CheckSquare } from '@phosphor-icons/core/regular/check-square.svg?raw'
++export { default as Checks } from '@phosphor-icons/core/regular/checks.svg?raw'
++export { default as Circle } from '@phosphor-icons/core/regular/circle.svg?raw'
++export { default as Clock } from '@phosphor-icons/core/regular/clock.svg?raw'
++export { default as ClockCounterClockwiseThin } from '@phosphor-icons/core/thin/clock-counter-clockwise-thin.svg?raw'
++export { default as Copy } from '@phosphor-icons/core/regular/copy.svg?raw'
++export { default as CornersOut } from '@phosphor-icons/core/regular/corners-out.svg?raw'
++export { default as DotsThree } from '@phosphor-icons/core/regular/dots-three.svg?raw'
++export { default as FileTextThin } from '@phosphor-icons/core/thin/file-text-thin.svg?raw'
++export { default as FileX } from '@phosphor-icons/core/regular/file-x.svg?raw'
++export { default as Flask } from '@phosphor-icons/core/regular/flask.svg?raw'
++export { default as FolderOpen } from '@phosphor-icons/core/regular/folder-open.svg?raw'
++export { default as FolderPlus } from '@phosphor-icons/core/regular/folder-plus.svg?raw'
++export { default as FunnelSimple } from '@phosphor-icons/core/regular/funnel-simple.svg?raw'
++export { default as GearThin } from '@phosphor-icons/core/thin/gear-thin.svg?raw'
++export { default as GitBranch } from '@phosphor-icons/core/regular/git-branch.svg?raw'
++export { default as Globe } from '@phosphor-icons/core/regular/globe.svg?raw'
++export { default as Hash } from '@phosphor-icons/core/regular/hash.svg?raw'
++export { default as Link } from '@phosphor-icons/core/regular/link.svg?raw'
++export { default as ListBulletsThin } from '@phosphor-icons/core/thin/list-bullets-thin.svg?raw'
++export { default as MagnifyingGlass } from '@phosphor-icons/core/regular/magnifying-glass.svg?raw'
++export { default as MagnifyingGlassThin } from '@phosphor-icons/core/thin/magnifying-glass-thin.svg?raw'
++export { default as MapPin } from '@phosphor-icons/core/regular/map-pin.svg?raw'
++export { default as MapTrifold } from '@phosphor-icons/core/regular/map-trifold.svg?raw'
++export { default as MoonStarsThin } from '@phosphor-icons/core/thin/moon-stars-thin.svg?raw'
++export { default as MoonThin } from '@phosphor-icons/core/thin/moon-thin.svg?raw'
++export { default as NotebookThin } from '@phosphor-icons/core/thin/notebook-thin.svg?raw'
++export { default as PauseCircle } from '@phosphor-icons/core/regular/pause-circle.svg?raw'
++export { default as Pencil } from '@phosphor-icons/core/regular/pencil.svg?raw'
++export { default as Plus } from '@phosphor-icons/core/regular/plus.svg?raw'
++export { default as PlusThin } from '@phosphor-icons/core/thin/plus-thin.svg?raw'
++export { default as PulseThin } from '@phosphor-icons/core/thin/pulse-thin.svg?raw'
++export { default as RadioButton } from '@phosphor-icons/core/regular/radio-button.svg?raw'
++export { default as Scales } from '@phosphor-icons/core/regular/scales.svg?raw'
++export { default as ScalesThin } from '@phosphor-icons/core/thin/scales-thin.svg?raw'
++export { default as Scroll } from '@phosphor-icons/core/regular/scroll.svg?raw'
++export { default as ShieldCheckThin } from '@phosphor-icons/core/thin/shield-check-thin.svg?raw'
++export { default as Sidebar } from '@phosphor-icons/core/regular/sidebar.svg?raw'
++export { default as SidebarThin } from '@phosphor-icons/core/thin/sidebar-thin.svg?raw'
++export { default as SkipForward } from '@phosphor-icons/core/regular/skip-forward.svg?raw'
++export { default as SquaresFourThin } from '@phosphor-icons/core/thin/squares-four-thin.svg?raw'
++export { default as SunThin } from '@phosphor-icons/core/thin/sun-thin.svg?raw'
++export { default as TargetThin } from '@phosphor-icons/core/thin/target-thin.svg?raw'
++export { default as Terminal } from '@phosphor-icons/core/regular/terminal.svg?raw'
++export { default as TrayThin } from '@phosphor-icons/core/thin/tray-thin.svg?raw'
++export { default as User } from '@phosphor-icons/core/regular/user.svg?raw'
++export { default as UserCircleThin } from '@phosphor-icons/core/thin/user-circle-thin.svg?raw'
++export { default as WarningCircle } from '@phosphor-icons/core/regular/warning-circle.svg?raw'
++export { default as X } from '@phosphor-icons/core/regular/x.svg?raw'
++export { default as XCircle } from '@phosphor-icons/core/regular/x-circle.svg?raw'
+diff --git a/apps/desktop/src/assets/priority/high.svg b/apps/desktop/src/assets/priority/high.svg
+new file mode 100644
+index 0000000..0fb4fe2
+--- /dev/null
++++ b/apps/desktop/src/assets/priority/high.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><path d="M3 12.75V10 M8 12.75V6.5 M13 12.75V3"/></svg>
+\ No newline at end of file
+diff --git a/apps/desktop/src/assets/priority/low.svg b/apps/desktop/src/assets/priority/low.svg
+new file mode 100644
+index 0000000..b0088b6
+--- /dev/null
++++ b/apps/desktop/src/assets/priority/low.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><path d="M3 12.75V10"/><path d="M8 12.75V6.5 M13 12.75V3" opacity="0.18"/></svg>
+\ No newline at end of file
+diff --git a/apps/desktop/src/assets/priority/medium.svg b/apps/desktop/src/assets/priority/medium.svg
+new file mode 100644
+index 0000000..1760c9e
+--- /dev/null
++++ b/apps/desktop/src/assets/priority/medium.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><path d="M3 12.75V10 M8 12.75V6.5"/><path d="M13 12.75V3" opacity="0.18"/></svg>
+\ No newline at end of file
+diff --git a/apps/desktop/src/components/records/kind.tsx b/apps/desktop/src/components/records/kind.tsx
+index 28c893d..3c742c1 100644
+--- a/apps/desktop/src/components/records/kind.tsx
++++ b/apps/desktop/src/components/records/kind.tsx
+@@ -1,17 +1,17 @@
+ import type { ActivityKind } from '@thom/desktop-core/domain/activity'
+-import {
+-	ArrowRightLeft,
+-	CheckCheck,
+-	FileText,
+-	MessageSquare,
+-	MessagesSquare,
+-	Notebook,
+-	Scale,
+-	ScrollText,
+-	ShieldCheck,
+-} from 'lucide-static'
+ import { useIntlayer } from 'solid-intlayer'
+ import { cn } from 'tailwind-variants'
++import {
++	ArrowsLeftRight as ArrowRightLeft,
++	Checks as CheckCheck,
++	FileTextThin as FileText,
++	ChatTextThin as MessageSquare,
++	Chats as MessagesSquare,
++	NotebookThin as Notebook,
++	Scales as Scale,
++	Scroll as ScrollText,
++	ShieldCheckThin as ShieldCheck,
++} from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ 
+ const GLYPHS: Record<ActivityKind, { readonly svg: string; readonly color: string }> = {
+diff --git a/apps/desktop/src/components/records/priority.tsx b/apps/desktop/src/components/records/priority.tsx
+index 5783ac4..02478be 100644
+--- a/apps/desktop/src/components/records/priority.tsx
++++ b/apps/desktop/src/components/records/priority.tsx
+@@ -1,23 +1,21 @@
+ import type { Priority } from '@thom/desktop-core/domain/ticket'
+-import { SignalHigh, SignalLow, SignalMedium } from 'lucide-static'
+ import { useIntlayer } from 'solid-intlayer'
+ import { cn } from 'tailwind-variants'
++import high from '_/assets/priority/high.svg?raw'
++import low from '_/assets/priority/low.svg?raw'
++import medium from '_/assets/priority/medium.svg?raw'
+ import { Icon } from '_/components/icon'
+ 
+-const GLYPHS: Record<Priority, { readonly svg: string; readonly color: string }> = {
+-	high: { svg: SignalHigh, color: 'text-fg' },
+-	medium: { svg: SignalMedium, color: 'text-muted' },
+-	low: { svg: SignalLow, color: 'text-muted' },
+-}
++const GLYPHS: Record<Priority, string> = { low, medium, high }
+ 
+ const PriorityGlyph = (props: { readonly priority: Priority; readonly class?: string }) => {
+ 	const content = useIntlayer('records')
+ 
+ 	return (
+ 		<Icon
+-			svg={GLYPHS[props.priority].svg}
++			svg={GLYPHS[props.priority]}
+ 			label={`${content.priorityLabel.value}: ${content.priorities[props.priority].value}`}
+-			class={cn('size-4', GLYPHS[props.priority].color, props.class)}
++			class={cn('text-fg size-4', props.class)}
+ 		/>
+ 	)
+ }
+@@ -26,8 +24,8 @@ const PriorityChip = (props: { readonly priority: Priority }) => {
+ 	const content = useIntlayer('records')
+ 
+ 	return (
+-		<span class='border-line text-fg inline-flex items-center gap-1 border px-1.5 py-[3px] font-mono text-[11px]/4'>
+-			<Icon svg={GLYPHS[props.priority].svg} class={cn('size-4', GLYPHS[props.priority].color)} />
++		<span class='border-line text-fg bg-raised inline-flex items-center gap-1 rounded-[4px] border px-1.5 py-[3px] font-mono text-[11px]/4'>
++			<Icon svg={GLYPHS[props.priority]} class='size-4' />
+ 			{content.priorities[props.priority].value}
+ 		</span>
+ 	)
+diff --git a/apps/desktop/src/components/records/progress.tsx b/apps/desktop/src/components/records/progress.tsx
+index 43cfd73..36b5380 100644
+--- a/apps/desktop/src/components/records/progress.tsx
++++ b/apps/desktop/src/components/records/progress.tsx
+@@ -12,8 +12,8 @@ const ProgressMeter = (props: { readonly progress: Progress; readonly barClass?:
+ 			role='img'
+ 			aria-label={`${props.progress.done}/${props.progress.total} ${content.progress.value}`}
+ 		>
+-			<span class={cn('bg-track relative h-[3px] w-12', props.barClass)}>
+-				<span class='bg-indigo absolute inset-y-0 left-0' style={{ width: `${ratio() * 100}%` }} />
++			<span class={cn('bg-track rounded-full relative h-[3px] w-12', props.barClass)}>
++				<span class='bg-indigo absolute inset-y-0 left-0 rounded-full' style={{ width: `${ratio() * 100}%` }} />
+ 			</span>
+ 			<span class='text-muted font-mono text-[11px]'>
+ 				{props.progress.done}/{props.progress.total}
+diff --git a/apps/desktop/src/components/records/status.tsx b/apps/desktop/src/components/records/status.tsx
+index 1417239..aefbfe3 100644
+--- a/apps/desktop/src/components/records/status.tsx
++++ b/apps/desktop/src/components/records/status.tsx
+@@ -1,7 +1,14 @@
+ import type { TicketStatus } from '@thom/desktop-core/domain/ticket'
+-import { CircleCheck, CircleDot, CircleExclamationPoint, CirclePause, Circle, CircleX } from 'lucide-static'
+ import { useIntlayer } from 'solid-intlayer'
+ import { cn } from 'tailwind-variants'
++import {
++	CheckCircleThin as CircleCheck,
++	RadioButton as CircleDot,
++	WarningCircle as CircleExclamationPoint,
++	PauseCircle as CirclePause,
++	Circle,
++	XCircle as CircleX,
++} from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ 
+ const GLYPHS: Record<TicketStatus, { readonly svg: string; readonly color: string }> = {
+@@ -9,7 +16,7 @@ const GLYPHS: Record<TicketStatus, { readonly svg: string; readonly color: strin
+ 	in_progress: { svg: CircleDot, color: 'text-amber' },
+ 	blocked: { svg: CircleExclamationPoint, color: 'text-red' },
+ 	pending: { svg: CirclePause, color: 'text-pending' },
+-	done: { svg: CircleCheck, color: 'text-indigo' },
++	done: { svg: CircleCheck, color: 'text-mint' },
+ 	cancelled: { svg: CircleX, color: 'text-faint' },
+ }
+ 
+@@ -38,7 +45,12 @@ const StatusBadge = (props: { readonly status: TicketStatus }) => {
+ 	const content = useIntlayer('records')
+ 
+ 	return (
+-		<span class={cn('inline-flex items-center gap-1.5 px-2 py-[3px] font-mono text-[11px]/4', BADGES[props.status])}>
++		<span
++			class={cn(
++				'rounded-[4px] inline-flex items-center gap-1.5 px-2 py-[3px] font-mono text-[11px]/4',
++				BADGES[props.status],
++			)}
++		>
+ 			<Icon svg={GLYPHS[props.status].svg} class={cn('size-[13px]', GLYPHS[props.status].color)} />
+ 			{content.statuses[props.status].value}
+ 		</span>
+diff --git a/apps/desktop/src/components/records/wayfinder.tsx b/apps/desktop/src/components/records/wayfinder.tsx
+index 7d8a855..e08984b 100644
+--- a/apps/desktop/src/components/records/wayfinder.tsx
++++ b/apps/desktop/src/components/records/wayfinder.tsx
+@@ -1,6 +1,12 @@
+ import type { Wayfinder } from '@thom/desktop-core/domain/ticket'
+-import { FlaskConical, Map, MessagesSquare, Search, SquareCheck } from 'lucide-static'
+ import { useIntlayer } from 'solid-intlayer'
++import {
++	Flask as FlaskConical,
++	MapTrifold as Map,
++	Chats as MessagesSquare,
++	MagnifyingGlass as Search,
++	CheckSquare as SquareCheck,
++} from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ 
+ const GLYPHS: Record<Wayfinder, string> = {
+@@ -15,7 +21,7 @@ const WayfinderChip = (props: { readonly kind: Wayfinder }) => {
+ 	const content = useIntlayer('records')
+ 
+ 	return (
+-		<span class='border-line text-muted inline-flex items-center gap-[5px] border px-1.5 py-0.5 font-mono text-[11px]/4'>
++		<span class='border-line text-muted bg-raised inline-flex items-center gap-[5px] rounded-[4px] border px-1.5 py-0.5 font-mono text-[11px]/4'>
+ 			<Icon svg={GLYPHS[props.kind]} class='size-3' />
+ 			{content.wayfinders[props.kind].value}
+ 		</span>
+diff --git a/apps/desktop/src/components/shell/app-shell.tsx b/apps/desktop/src/components/shell/app-shell.tsx
+index d656069..fcac02f 100644
+--- a/apps/desktop/src/components/shell/app-shell.tsx
++++ b/apps/desktop/src/components/shell/app-shell.tsx
+@@ -5,7 +5,6 @@ import { WorkspaceError } from '@thom/desktop-core/ports/workspace'
+ import { err, ok, type Safe } from '@thom/safe-return'
+ import { useLocation, useNavigate } from '@solidjs/router'
+ import type { JSX } from '@solidjs/web'
+-import { PanelLeft } from 'lucide-static'
+ import { createEffect, createSignal, Match, onSettled, Show, Switch } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
+ import { fromPromise } from 'xstate'
+@@ -14,6 +13,7 @@ import { type Container, useContainer } from '_/app/container'
+ import { installLinkHandler } from '_/app/links'
+ import { deepLinkPath, homePath, projectPath, workspacePath } from '_/app/route-paths'
+ import { createThemeControl } from '_/app/theme'
++import { SidebarThin as PanelLeft } from '_/assets/phosphor'
+ import { LoadError } from '_/components/states/load-error'
+ import { RowSkeleton } from '_/components/states/row-skeleton'
+ import { modalOpen } from '_/components/ui/modal'
+diff --git a/apps/desktop/src/components/shell/create-workspace.tsx b/apps/desktop/src/components/shell/create-workspace.tsx
+index 4072683..e48f743 100644
+--- a/apps/desktop/src/components/shell/create-workspace.tsx
++++ b/apps/desktop/src/components/shell/create-workspace.tsx
+@@ -1,7 +1,7 @@
+ import type { WorkspaceError } from '@thom/desktop-core/ports/workspace'
+-import { FolderPlus } from 'lucide-static'
+ import { createSignal, Show, untrack } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
++import { FolderPlus } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ import { Button } from '_/components/ui/button'
+ 
+diff --git a/apps/desktop/src/components/shell/nav-item.tsx b/apps/desktop/src/components/shell/nav-item.tsx
+index 3d051cc..37d6f7f 100644
+--- a/apps/desktop/src/components/shell/nav-item.tsx
++++ b/apps/desktop/src/components/shell/nav-item.tsx
+@@ -13,10 +13,12 @@ type NavItemProps = {
+ }
+ 
+ const ITEM =
+-	'text-fg hover:bg-dim flex h-7.5 shrink-0 items-center justify-between gap-2 px-2 text-[13px]/4'
++	'rounded-[5px] text-muted hover:text-fg hover:bg-dim flex h-7.5 shrink-0 items-center justify-between gap-2 px-2 text-[13px]/4'
+ 
+-const ACTIVE_PREFIX = 'data-active:bg-dim data-active:text-strong data-active:[&_[data-nav-icon]]:text-accent'
+-const ACTIVE_EXACT = 'aria-[current=page]:bg-dim aria-[current=page]:text-strong aria-[current=page]:[&_[data-nav-icon]]:text-accent'
++const ACTIVE_PREFIX =
++	'data-active:bg-dim data-active:text-strong data-active:font-medium data-active:[&_[data-nav-icon]]:text-accent'
++const ACTIVE_EXACT =
++	'aria-[current=page]:bg-dim aria-[current=page]:text-strong aria-[current=page]:font-medium aria-[current=page]:[&_[data-nav-icon]]:text-accent'
+ 
+ const NavItem = (props: NavItemProps) => (
+ 	<a href={props.href} class={cn(ITEM, props.exact ? ACTIVE_EXACT : ACTIVE_PREFIX)}>
+diff --git a/apps/desktop/src/components/shell/open-workspace.tsx b/apps/desktop/src/components/shell/open-workspace.tsx
+index b948286..8039a6a 100644
+--- a/apps/desktop/src/components/shell/open-workspace.tsx
++++ b/apps/desktop/src/components/shell/open-workspace.tsx
+@@ -1,7 +1,7 @@
+ import type { WorkspaceError } from '@thom/desktop-core/ports/workspace'
+-import { FolderOpen } from 'lucide-static'
+ import { createSignal, Show } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
++import { FolderOpen } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ import { Button } from '_/components/ui/button'
+ 
+diff --git a/apps/desktop/src/components/shell/sidebar.tsx b/apps/desktop/src/components/shell/sidebar.tsx
+index 5c524d8..f3eefae 100644
+--- a/apps/desktop/src/components/shell/sidebar.tsx
++++ b/apps/desktop/src/components/shell/sidebar.tsx
+@@ -1,38 +1,38 @@
+ import type { Project } from '@thom/desktop-core/domain/project'
+ import type { ProjectsError } from '@thom/desktop-core/ports/projects'
+ import { useLocation } from '@solidjs/router'
+-import {
+-	Activity,
+-	ArrowLeft,
+-	ArrowRight,
+-	BookOpen,
+-	ChevronDown,
+-	ChevronRight,
+-	ChevronsUpDown,
+-	CircleUser,
+-	FileText,
+-	Inbox,
+-	LayoutDashboard,
+-	ListTree,
+-	MessageSquare,
+-	MessagesSquare,
+-	Moon,
+-	Notebook,
+-	PanelLeft,
+-	Plus,
+-	RotateCcwClock,
+-	Scale,
+-	Search,
+-	Settings,
+-	ShieldCheck,
+-	Sun,
+-	SunMoon,
+-	Target,
+-} from 'lucide-static'
+ import { createMemo, createSignal, For, Show } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
+ import { type ProjectSection, projectPath, settingsPath, workspacePath } from '_/app/route-paths'
+ import type { Theme } from '_/app/theme'
++import {
++	PulseThin as Activity,
++	ArrowLeftThin as ArrowLeft,
++	ArrowRightThin as ArrowRight,
++	BookOpenThin as BookOpen,
++	CaretDownThin as ChevronDown,
++	CaretRightThin as ChevronRight,
++	CaretUpDownThin as ChevronsUpDown,
++	UserCircleThin as CircleUser,
++	FileTextThin as FileText,
++	TrayThin as Inbox,
++	SquaresFourThin as LayoutDashboard,
++	ListBulletsThin as ListTree,
++	ChatTextThin as MessageSquare,
++	ChatsThin as MessagesSquare,
++	MoonThin as Moon,
++	NotebookThin as Notebook,
++	SidebarThin as PanelLeft,
++	PlusThin as Plus,
++	ClockCounterClockwiseThin as RotateCcwClock,
++	ScalesThin as Scale,
++	MagnifyingGlassThin as Search,
++	GearThin as Settings,
++	ShieldCheckThin as ShieldCheck,
++	SunThin as Sun,
++	MoonStarsThin as SunMoon,
++	TargetThin as Target,
++} from '_/assets/phosphor'
+ import logo from '_/assets/logo.svg?raw'
+ import { Icon } from '_/components/icon'
+ import { Avatar } from '_/components/ui/avatar'
+@@ -154,7 +154,7 @@ const ProjectBranch = (props: ProjectBranchProps) => {
+ 					aria-expanded={props.open ? 'true' : 'false'}
+ 					data-current={props.current && !props.open ? '' : undefined}
+ 					aria-label={`${props.open ? content.collapseProject.value : content.expandProject.value}: ${props.project.name}`}
+-					class='text-fg group-hover:bg-dim data-current:bg-dim flex h-7.5 w-full items-center gap-2 px-2 text-left text-[13px]/4 group-has-focus-visible:pr-8 group-hover:pr-8'
++					class='text-fg group-hover:bg-dim data-current:bg-dim flex h-7.5 w-full items-center gap-2 rounded-[5px] px-2 text-left text-[13px]/4 group-hover:pr-8 group-has-focus-visible:pr-8'
+ 					onClick={() => props.onToggle()}
+ 				>
+ 					<Icon svg={props.open ? ChevronDown : ChevronRight} class='text-icon size-4' />
+@@ -163,7 +163,7 @@ const ProjectBranch = (props: ProjectBranchProps) => {
+ 				<a
+ 					href={settingsPath(props.project.slug)}
+ 					aria-label={`${content.projectSettings.value}: ${props.project.name}`}
+-					class='text-muted hover:text-fg absolute top-[3px] right-[3px] flex size-6 items-center justify-center opacity-0 group-has-focus-visible:opacity-100 group-hover:opacity-100'
++					class='text-muted hover:text-fg absolute top-[3px] right-[3px] flex size-6 items-center justify-center opacity-0 group-hover:opacity-100 group-has-focus-visible:opacity-100'
+ 				>
+ 					<Icon svg={Settings} class='size-3.5' />
+ 				</a>
+@@ -241,7 +241,7 @@ const Sidebar = (props: SidebarProps) => {
+ 				onClick={() => props.onSwitchWorkspace?.()}
+ 				aria-label={`${content.switchWorkspace.value}: ${props.workspaceName}`}
+ 			>
+-				<Icon svg={logo} class='text-strong size-4' />
++				<Icon svg={logo} class='bg-strong text-canvas size-4 rounded-[4px] p-0.5' />
+ 				<span class='text-fg flex-1 truncate text-[13px] font-medium'>{props.workspaceName}</span>
+ 				<Show when={props.onSwitchWorkspace}>
+ 					<Icon svg={ChevronsUpDown} class='text-icon size-3.5' />
+diff --git a/apps/desktop/src/components/states/gone.tsx b/apps/desktop/src/components/states/gone.tsx
+index 7c3064c..ec9d74a 100644
+--- a/apps/desktop/src/components/states/gone.tsx
++++ b/apps/desktop/src/components/states/gone.tsx
+@@ -1,4 +1,4 @@
+-import { ArrowLeft, FileX } from 'lucide-static'
++import { ArrowLeft, FileX } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ 
+ type GoneProps = {
+@@ -11,11 +11,11 @@ type GoneProps = {
+ const Gone = (props: GoneProps) => (
+ 	<div class='flex h-full flex-col items-center justify-center gap-2 px-8 text-center'>
+ 		<Icon svg={FileX} class='text-muted mb-2 size-5' />
+-		<h2 class='text-strong text-[15px] font-medium'>{props.title}</h2>
++		<h2 class='text-strong text-[15px] font-semibold'>{props.title}</h2>
+ 		<p class='text-muted max-w-60 text-xs text-pretty'>{props.detail}</p>
+ 		<a
+ 			href={props.backHref}
+-			class='border-edge bg-raised text-fg hover:bg-dim mt-2 inline-flex h-7.5 items-center gap-1.5 border px-2.5 text-[13px]'
++			class='border-edge bg-raised text-fg hover:bg-dim mt-2 inline-flex h-7.5 items-center gap-1.5 rounded-[5px] border px-2.5 text-[13px]'
+ 		>
+ 			<Icon svg={ArrowLeft} class='size-3.5' />
+ 			{props.backLabel}
+diff --git a/apps/desktop/src/components/states/load-error.tsx b/apps/desktop/src/components/states/load-error.tsx
+index 376a7e6..b949738 100644
+--- a/apps/desktop/src/components/states/load-error.tsx
++++ b/apps/desktop/src/components/states/load-error.tsx
+@@ -1,6 +1,6 @@
+-import { CircleExclamationPoint, RefreshCw } from 'lucide-static'
+ import { useIntlayer } from 'solid-intlayer'
+ import { cn } from 'tailwind-variants'
++import { WarningCircle as CircleExclamationPoint, ArrowClockwise as RefreshCw } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ import { Button } from '_/components/ui/button'
+ 
+@@ -16,7 +16,10 @@ const LoadError = (props: LoadErrorProps) => {
+ 	return (
+ 		<div
+ 			role='alert'
+-			class={cn('border-edge-coral bg-tint-coral flex items-center gap-2.5 border py-2.5 pr-2.5 pl-3', props.class)}
++			class={cn(
++				'border-edge-coral bg-tint-coral rounded-md flex items-center gap-2.5 border py-2.5 pr-2.5 pl-3',
++				props.class,
++			)}
+ 		>
+ 			<Icon svg={CircleExclamationPoint} class='text-red size-3.5' />
+ 			<p class='text-fg flex-1 text-[13px]'>{props.message}</p>
+diff --git a/apps/desktop/src/components/ui/avatar.tsx b/apps/desktop/src/components/ui/avatar.tsx
+index dcbba8f..41c1b9d 100644
+--- a/apps/desktop/src/components/ui/avatar.tsx
++++ b/apps/desktop/src/components/ui/avatar.tsx
+@@ -4,7 +4,7 @@ const Avatar = (props: { readonly initials: string; readonly class?: string }) =
+ 	<span
+ 		aria-hidden='true'
+ 		class={cn(
+-			'bg-track text-muted dark:text-fg inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[9px]',
++			'bg-wash-pending text-text-pending font-semibold inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[9px]',
+ 			props.class,
+ 		)}
+ 	>
+diff --git a/apps/desktop/src/components/ui/button.tsx b/apps/desktop/src/components/ui/button.tsx
+index 4389394..9377881 100644
+--- a/apps/desktop/src/components/ui/button.tsx
++++ b/apps/desktop/src/components/ui/button.tsx
+@@ -5,8 +5,8 @@ import { cn } from 'tailwind-variants'
+ type ButtonTone = 'primary' | 'outline' | 'ghost'
+ 
+ const TONES: Record<ButtonTone, { readonly tone: BloomButtonProps['tone']; readonly class: string }> = {
+-	primary: { tone: 'neutral', class: 'bg-fg text-on-fg dark:bg-fg dark:text-on-fg hover:opacity-90' },
+-	outline: { tone: 'ghost', class: 'border-edge bg-raised text-fg hover:bg-dim border' },
++	primary: { tone: 'ghost', class: 'folio-primary rounded-[5px] font-medium text-white hover:brightness-95' },
++	outline: { tone: 'ghost', class: 'border-edge bg-raised text-fg hover:bg-dim rounded-[5px] border' },
+ 	ghost: { tone: 'ghost', class: 'text-fg hover:bg-dim' },
+ }
+ 
+diff --git a/apps/desktop/src/components/ui/drop-panel.tsx b/apps/desktop/src/components/ui/drop-panel.tsx
+index 3ffea09..4887fb4 100644
+--- a/apps/desktop/src/components/ui/drop-panel.tsx
++++ b/apps/desktop/src/components/ui/drop-panel.tsx
+@@ -59,7 +59,7 @@ const DropPanel = (props: DropPanelProps) => {
+ 					role='group'
+ 					aria-label={props.label}
+ 					class={cn(
+-						'border-field bg-overlay motion-safe:animate-folio-open absolute top-8 left-0 z-20 flex flex-col border shadow-lg',
++						'border-field bg-overlay rounded-lg motion-safe:animate-folio-open absolute top-8 left-0 z-20 flex flex-col border shadow-lg',
+ 						props.class,
+ 					)}
+ 				>
+diff --git a/apps/desktop/src/components/ui/filter-chip.tsx b/apps/desktop/src/components/ui/filter-chip.tsx
+index 7d5157d..4d78054 100644
+--- a/apps/desktop/src/components/ui/filter-chip.tsx
++++ b/apps/desktop/src/components/ui/filter-chip.tsx
+@@ -1,4 +1,4 @@
+-import { X } from 'lucide-static'
++import { X } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ 
+ type FilterChipProps = {
+@@ -9,7 +9,7 @@ type FilterChipProps = {
+ }
+ 
+ const FilterChip = (props: FilterChipProps) => (
+-	<span class='border-line inline-flex items-center gap-1.5 border px-2 py-[3px] text-xs'>
++	<span class='border-line bg-raised inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-[3px] text-xs'>
+ 		<span class='text-muted'>{props.name}</span>
+ 		<span class='text-fg'>{props.value}</span>
+ 		<button
+diff --git a/apps/desktop/src/components/ui/icon-button.tsx b/apps/desktop/src/components/ui/icon-button.tsx
+index 9f0e85f..d61a2ac 100644
+--- a/apps/desktop/src/components/ui/icon-button.tsx
++++ b/apps/desktop/src/components/ui/icon-button.tsx
+@@ -15,7 +15,7 @@ const IconButton = (props: IconButtonProps) => (
+ 		aria-label={props.label}
+ 		title={props.title ?? props.label}
+ 		class={cn(
+-			'text-muted hover:text-fg hover:bg-dim inline-flex size-7 shrink-0 items-center justify-center transition-colors disabled:opacity-35 disabled:hover:bg-transparent',
++			'text-muted hover:text-fg hover:bg-dim rounded-[5px] inline-flex size-7 shrink-0 items-center justify-center transition-colors disabled:opacity-35 disabled:hover:bg-transparent',
+ 			props.class,
+ 		)}
+ 	>
+diff --git a/apps/desktop/src/components/ui/keycap.tsx b/apps/desktop/src/components/ui/keycap.tsx
+index 83d9f15..04cb780 100644
+--- a/apps/desktop/src/components/ui/keycap.tsx
++++ b/apps/desktop/src/components/ui/keycap.tsx
+@@ -4,7 +4,10 @@ import { cn } from 'tailwind-variants'
+ const Keycap = (props: JSX.HTMLAttributes<HTMLElement>) => (
+ 	<kbd
+ 		{...props}
+-		class={cn('border-line text-muted inline-flex items-center border px-[5px] py-px font-mono text-[11px]/4', props.class)}
++		class={cn(
++			'border-line text-muted rounded-[4px] bg-raised inline-flex items-center border px-[5px] py-px font-mono text-[11px]/4',
++			props.class,
++		)}
+ 	/>
+ )
+ 
+diff --git a/apps/desktop/src/components/ui/modal.tsx b/apps/desktop/src/components/ui/modal.tsx
+index 6e23b7c..8d53a33 100644
+--- a/apps/desktop/src/components/ui/modal.tsx
++++ b/apps/desktop/src/components/ui/modal.tsx
+@@ -56,7 +56,7 @@ const Modal = (props: ModalProps) => {
+ 				props.onClose()
+ 			}}
+ 		>
+-			<div class={cn('border-field bg-overlay flex flex-col shadow-2xl', props.class)}>{props.children}</div>
++			<div class={cn('border-field bg-overlay rounded-lg flex flex-col shadow-2xl', props.class)}>{props.children}</div>
+ 		</dialog>
+ 	)
+ }
+diff --git a/apps/desktop/src/components/ui/notice.tsx b/apps/desktop/src/components/ui/notice.tsx
+index db77232..22dbb20 100644
+--- a/apps/desktop/src/components/ui/notice.tsx
++++ b/apps/desktop/src/components/ui/notice.tsx
+@@ -1,7 +1,7 @@
+ import type { JSX } from '@solidjs/web'
+-import { X } from 'lucide-static'
+ import { createContext, createEffect, createSignal, Show, useContext } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
++import { X } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ 
+ const NOTICE_MS = 8000
+@@ -55,7 +55,7 @@ const NoticeProvider = (props: { readonly children: JSX.Element }) => {
+ 				<Show when={notice()} keyed>
+ 					{current => (
+ 						<div
+-							class='border-field bg-overlay motion-safe:animate-folio-notice pointer-events-auto flex max-w-120 items-center gap-3 border py-1.5 pr-2 pl-3 shadow-lg'
++							class='border-field bg-overlay motion-safe:animate-folio-notice pointer-events-auto flex max-w-120 items-center gap-3 rounded-lg border py-1.5 pr-2 pl-3 shadow-lg'
+ 							onMouseEnter={() => setHeld(true)}
+ 							onMouseLeave={() => setHeld(false)}
+ 							onFocusIn={() => setHeld(true)}
+diff --git a/apps/desktop/src/components/ui/option-switch.tsx b/apps/desktop/src/components/ui/option-switch.tsx
+index 0c70f98..1438a46 100644
+--- a/apps/desktop/src/components/ui/option-switch.tsx
++++ b/apps/desktop/src/components/ui/option-switch.tsx
+@@ -15,14 +15,14 @@ type OptionSwitchProps<Value extends string> = {
+ }
+ 
+ const OptionSwitch = <Value extends string>(props: OptionSwitchProps<Value>) => (
+-	<div role='group' class={cn('bg-dim flex shrink-0 items-stretch gap-0.5 p-0.5', props.class)}>
++	<div role='group' class={cn('bg-dim rounded-md flex shrink-0 items-stretch gap-0.5 p-0.5', props.class)}>
+ 		<For each={props.options} keyed={option => option.value}>
+ 			{option => (
+ 				<button
+ 					type='button'
+ 					aria-label={option().label}
+ 					aria-pressed={props.value === option().value ? 'true' : 'false'}
+-					class='text-muted hover:text-fg aria-pressed:bg-canvas aria-pressed:text-fg aria-pressed:border-fg flex flex-1 items-center justify-center gap-1 border-b-[1.5px] border-transparent px-2.5 py-0.5 text-[13px]/5 whitespace-nowrap transition-colors duration-120'
++					class='text-muted hover:text-fg aria-pressed:bg-canvas aria-pressed:text-fg flex flex-1 items-center justify-center gap-1 rounded-[4px] px-2.5 py-0.5 text-[13px]/5 whitespace-nowrap transition-colors duration-120 aria-pressed:font-medium'
+ 					onClick={() => props.onChange(option().value)}
+ 				>
+ 					{option().label}
+diff --git a/apps/desktop/src/components/ui/section-heading.tsx b/apps/desktop/src/components/ui/section-heading.tsx
+index aa69f12..b4c3112 100644
+--- a/apps/desktop/src/components/ui/section-heading.tsx
++++ b/apps/desktop/src/components/ui/section-heading.tsx
+@@ -10,7 +10,7 @@ type SectionHeadingProps = {
+ 
+ const SectionHeading = (props: SectionHeadingProps) => (
+ 	<div class={`flex items-center gap-2 pb-2 ${props.class ?? ''}`}>
+-		<h2 id={props.id} class='text-strong text-[15px] font-medium'>
++		<h2 id={props.id} class='text-strong text-[15px] font-semibold'>
+ 			{props.title}
+ 		</h2>
+ 		<Show when={props.hint}>
+diff --git a/apps/desktop/src/components/ui/segmented.tsx b/apps/desktop/src/components/ui/segmented.tsx
+index cf78777..fbf51ba 100644
+--- a/apps/desktop/src/components/ui/segmented.tsx
++++ b/apps/desktop/src/components/ui/segmented.tsx
+@@ -3,14 +3,14 @@ import type { ComponentProps } from 'solid-js'
+ import { cn } from 'tailwind-variants'
+ 
+ const List = (props: ComponentProps<typeof Tabs.List>) => (
+-	<Tabs.List {...props} class={cn('bg-dim h-auto w-auto gap-0.5 p-0.5 dark:bg-dim', props.class)} />
++	<Tabs.List {...props} class={cn('bg-dim rounded-md h-auto w-auto gap-0.5 p-[3px] dark:bg-dim', props.class)} />
+ )
+ 
+ const Trigger = (props: ComponentProps<typeof Tabs.Trigger>) => (
+ 	<Tabs.Trigger
+ 		{...props}
+ 		class={cn(
+-			'text-muted flex-none data-[state=active]:bg-canvas data-[state=active]:text-fg dark:data-[state=active]:bg-canvas border-b-[1.5px] border-transparent px-2.5 py-1 text-[13px]/5 font-normal whitespace-nowrap data-[state=active]:border-fg data-[state=active]:font-medium sm:py-1 sm:text-[13px]/5',
++			'text-muted flex-none data-[state=active]:bg-canvas data-[state=active]:text-fg dark:data-[state=active]:bg-canvas rounded-[3px] px-2.5 py-0.5 text-[13px]/5 font-normal whitespace-nowrap data-[state=active]:font-medium sm:py-0.5 sm:text-[13px]/5',
+ 			props.class,
+ 		)}
+ 	/>
+diff --git a/apps/desktop/src/components/ui/tag-chip.tsx b/apps/desktop/src/components/ui/tag-chip.tsx
+index f4cecbd..3ef9d38 100644
+--- a/apps/desktop/src/components/ui/tag-chip.tsx
++++ b/apps/desktop/src/components/ui/tag-chip.tsx
+@@ -4,7 +4,10 @@ import { cn } from 'tailwind-variants'
+ const TagChip = (props: JSX.HTMLAttributes<HTMLSpanElement>) => (
+ 	<span
+ 		{...props}
+-		class={cn('border-edge text-muted inline-flex items-center border px-1.5 py-0.5 font-mono text-[11px]/4', props.class)}
++		class={cn(
++			'border-edge text-muted rounded-[4px] bg-raised inline-flex items-center border px-1.5 py-0.5 font-mono text-[11px]/4',
++			props.class,
++		)}
+ 	/>
+ )
+ 
+diff --git a/apps/desktop/src/features/activity/page.tsx b/apps/desktop/src/features/activity/page.tsx
+index 6f58b9e..b412703 100644
+--- a/apps/desktop/src/features/activity/page.tsx
++++ b/apps/desktop/src/features/activity/page.tsx
+@@ -1,9 +1,9 @@
+ import { formatAge, relativeDay } from '@thom/desktop-core/domain/age'
+ import type { ActivityKind } from '@thom/desktop-core/domain/activity'
+ import { useParams } from '@solidjs/router'
+-import { ChevronRight, CornerDownRight } from 'lucide-static'
+ import { createMemo, createSignal, For, Show } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
++import { CaretRight as ChevronRight, ArrowBendDownRight as CornerDownRight } from '_/assets/phosphor'
+ import { PageHeader, PageScroll } from '_/features/project/page-header'
+ import { digestDays, digestItems } from '_/features/project/digest'
+ import { useProjectData } from '_/features/project/use-project'
+diff --git a/apps/desktop/src/features/checks/page.tsx b/apps/desktop/src/features/checks/page.tsx
+index 4a0ff4e..8af3afa 100644
+--- a/apps/desktop/src/features/checks/page.tsx
++++ b/apps/desktop/src/features/checks/page.tsx
+@@ -1,7 +1,6 @@
+ import { formatAge } from '@thom/desktop-core/domain/age'
+ import type { CheckResult, CheckRun, WaitingReview } from '@thom/desktop-core/domain/check'
+ import { useLocation, useSearchParams } from '@solidjs/router'
+-import { Check, Copy, ShieldCheck } from 'lucide-static'
+ import { ok } from '@thom/safe-return'
+ import { createSignal, For, onSettled, Show } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
+@@ -9,6 +8,7 @@ import { fromPromise } from 'xstate'
+ import { useActor } from '_/app/actor/use-actor'
+ import { useDataRefresh } from '_/app/refresh'
+ import { useContainer } from '_/app/container'
++import { Check, Copy, ShieldCheckThin as ShieldCheck } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ import { LoadError } from '_/components/states/load-error'
+ import { RowSkeleton } from '_/components/states/row-skeleton'
+@@ -172,7 +172,7 @@ const ChecksPage = () => {
+ 					<Show when={container.checks}>
+ 						<button
+ 							type='button'
+-							class='bg-fg text-on-fg inline-flex h-7.5 items-center gap-1.5 px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
++							class='folio-primary inline-flex h-7.5 items-center gap-1.5 px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
+ 							disabled={pending() || !available()}
+ 							title={available() ? undefined : content.emptyTitle.value}
+ 							onClick={() => void runChecks()}
+@@ -186,7 +186,7 @@ const ChecksPage = () => {
+ 			<Show when={container.checks === undefined}>
+ 				<div class='flex flex-col items-start gap-2 px-8 pt-10'>
+ 					<Icon svg={ShieldCheck} class='text-muted size-5' />
+-					<h2 class='text-strong text-[15px] font-medium'>{content.emptyTitle.value}</h2>
++					<h2 class='text-strong text-[15px] font-semibold'>{content.emptyTitle.value}</h2>
+ 					<p class='text-muted max-w-96 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
+ 				</div>
+ 			</Show>
+@@ -244,7 +244,7 @@ const ChecksPage = () => {
+ 										when={available()}
+ 										fallback={
+ 											<div class='flex flex-col items-start gap-2'>
+-												<h2 class='text-strong text-[15px] font-medium'>{content.emptyTitle.value}</h2>
++												<h2 class='text-strong text-[15px] font-semibold'>{content.emptyTitle.value}</h2>
+ 												<p class='text-muted max-w-96 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
+ 											</div>
+ 										}
+@@ -260,7 +260,7 @@ const ChecksPage = () => {
+ 												<span class={`font-mono text-[12px] ${TONE[run().status]}`}>
+ 													{content.statuses[run().status].value}
+ 												</span>
+-												<h2 class='text-strong text-[20px]/7 font-medium'>{run().goal || content.untitled.value}</h2>
++												<h2 class='text-strong text-[20px]/7 font-semibold'>{run().goal || content.untitled.value}</h2>
+ 											</div>
+ 											<span class='text-muted font-mono text-[11px]'>
+ 												{run().repo} · {content.started({ age: formatAge(run().startedAt, now()) }).value}
+diff --git a/apps/desktop/src/features/decisions/page.tsx b/apps/desktop/src/features/decisions/page.tsx
+index 57e7ce5..91a394b 100644
+--- a/apps/desktop/src/features/decisions/page.tsx
++++ b/apps/desktop/src/features/decisions/page.tsx
+@@ -2,10 +2,10 @@ import { formatAge } from '@thom/desktop-core/domain/age'
+ import type { Decision, DecisionStatus } from '@thom/desktop-core/domain/decision'
+ import { useParams } from '@solidjs/router'
+ import { useDecision } from './use-decision'
+-import { Scale } from 'lucide-static'
+ import { untrack, createEffect, createMemo, createSignal, For, Show } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
+ import { decisionPath, projectPath } from '_/app/route-paths'
++import { Scales as Scale } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ import { Markdown } from '_/components/markdown/markdown'
+ import { LoadError } from '_/components/states/load-error'
+@@ -97,7 +97,7 @@ const DecisionDetail = (props: {
+ 						<Show when={decision().status === 'proposed'}>
+ 							<button
+ 								type='button'
+-								class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center border px-2 text-[12px] disabled:opacity-50'
++								class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center rounded-[5px] border px-2 text-[12px] disabled:opacity-50'
+ 								disabled={acting()}
+ 								onClick={() => act('reject')}
+ 							>
+@@ -105,7 +105,7 @@ const DecisionDetail = (props: {
+ 							</button>
+ 							<button
+ 								type='button'
+-								class='bg-fg text-on-fg inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
++								class='folio-primary inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
+ 								disabled={acting()}
+ 								onClick={() => act('accept')}
+ 							>
+@@ -114,7 +114,7 @@ const DecisionDetail = (props: {
+ 						</Show>
+ 						<button
+ 							type='button'
+-							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center border px-2 text-[12px]'
++							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center rounded-[5px] border px-2 text-[12px]'
+ 							onClick={() => startRevision()}
+ 						>
+ 							{content.revise.value}
+@@ -130,7 +130,7 @@ const DecisionDetail = (props: {
+ 							</button>
+ 						</Show>
+ 					</div>
+-					<h2 class='text-strong text-[20px]/7 font-medium text-balance select-text'>{decision().title}</h2>
++					<h2 class='text-strong text-[20px]/7 font-semibold text-balance select-text'>{decision().title}</h2>
+ 					<Show when={error()}>
+ 						{failure => (
+ 							<p role='alert' class='text-red text-xs'>
+@@ -199,7 +199,7 @@ const DecisionDetail = (props: {
+ 							<button
+ 								type='button'
+ 								disabled={revising()}
+-								class='bg-fg text-on-fg inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
++								class='folio-primary inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
+ 								onClick={() => saveRevision()}
+ 							>
+ 								{revising() ? content.saving.value : content.saveRevision.value}
+@@ -369,7 +369,7 @@ const DecisionsPage = () => {
+ 					data-tauri-drag-region
+ 					class='border-line flex h-12 shrink-0 items-center border-b pr-3 pl-[calc(var(--shell-inset,0px)+1rem)]'
+ 				>
+-					<h1 class='text-strong text-[15px] font-medium'>{content.title.value}</h1>
++					<h1 class='text-strong text-[15px] font-semibold'>{content.title.value}</h1>
+ 				</header>
+ 				<OptionSwitch options={tabs()} value={tab()} onChange={setTab} />
+ 				<div class='min-h-0 flex-1 overflow-y-auto'>
+diff --git a/apps/desktop/src/features/docs/document-editor.tsx b/apps/desktop/src/features/docs/document-editor.tsx
+index 4b9472e..3394380 100644
+--- a/apps/desktop/src/features/docs/document-editor.tsx
++++ b/apps/desktop/src/features/docs/document-editor.tsx
+@@ -1,8 +1,8 @@
+ import { type Entry, entryHeadline } from '@thom/desktop-core/domain/entry'
+-import { ChevronRight } from 'lucide-static'
+ import { createSignal, For, Show } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
+ import { docPath } from '_/app/route-paths'
++import { CaretRight as ChevronRight } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ import type { useDocumentEditor } from './use-document-editor'
+ 
+@@ -61,7 +61,7 @@ const DocumentEditor = (props: { project: string; entry: Entry; editor: ReturnTy
+ 				</button>
+ 				<button
+ 					type='button'
+-					class='bg-fg text-on-fg inline-flex h-7 items-center px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
++					class='folio-primary inline-flex h-7 items-center px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
+ 					disabled={saving()}
+ 					onClick={() => save(props.entry)}
+ 				>
+@@ -72,7 +72,7 @@ const DocumentEditor = (props: { project: string; entry: Entry; editor: ReturnTy
+ 				disabled={saving()}
+ 				class='mx-auto flex w-full max-w-200 flex-col gap-3 px-[max(1.5rem,var(--shell-inset,0px))] py-6'
+ 			>
+-				<h1 class='text-strong text-[26px]/8 font-medium'>{props.entry.title || entryHeadline(props.entry)}</h1>
++				<h1 class='text-strong text-[26px]/8 font-semibold'>{props.entry.title || entryHeadline(props.entry)}</h1>
+ 				<div
+ 					class='border-line flex flex-wrap items-center gap-0.5 border px-1 py-1'
+ 					role='toolbar'
+@@ -128,7 +128,7 @@ const DocumentEditor = (props: { project: string; entry: Entry; editor: ReturnTy
+ 						<div
+ 							role='menu'
+ 							aria-label={content.insertBlock.value}
+-							class='border-field bg-overlay absolute bottom-2 left-2 flex w-64 flex-col border shadow-lg'
++							class='border-field bg-overlay absolute bottom-2 left-2 flex w-64 flex-col rounded-lg border shadow-lg'
+ 						>
+ 							<For
+ 								each={[
+diff --git a/apps/desktop/src/features/docs/page.tsx b/apps/desktop/src/features/docs/page.tsx
+index 7607758..d89a00b 100644
+--- a/apps/desktop/src/features/docs/page.tsx
++++ b/apps/desktop/src/features/docs/page.tsx
+@@ -3,10 +3,10 @@ import { type Entry, entryHeadline } from '@thom/desktop-core/domain/entry'
+ import { excerptOf } from '@thom/desktop-core/domain/excerpt'
+ import type { Ticket } from '@thom/desktop-core/domain/ticket'
+ import { useNavigate, useParams } from '@solidjs/router'
+-import { Search } from 'lucide-static'
+ import { createMemo, createSignal, For, Show } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
+ import { docPath, ticketPath } from '_/app/route-paths'
++import { MagnifyingGlass as Search } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ import { LoadError } from '_/components/states/load-error'
+ import { RowSkeleton } from '_/components/states/row-skeleton'
+@@ -91,7 +91,7 @@ const DocDetail = (props: {
+ 									actions={
+ 										<button
+ 											type='button'
+-											class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center border px-2 text-[13px]'
++											class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center rounded-[5px] border px-2 text-[13px]'
+ 											onClick={() => editor.start(entry())}
+ 										>
+ 											{content.edit.value}
+@@ -161,7 +161,7 @@ const DocsIndex = (props: {
+ 						</label>
+ 						<button
+ 							type='button'
+-							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center border px-2 text-[13px]'
++							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center rounded-[5px] border px-2 text-[13px]'
+ 							onClick={() => setCreating(true)}
+ 						>
+ 							{content.newDoc.value}
+@@ -189,7 +189,7 @@ const DocsIndex = (props: {
+ 				<Show when={!props.loading} fallback={<RowSkeleton rows={5} />}>
+ 					<section aria-labelledby='docs-project'>
+ 						<div class='flex items-baseline gap-2 pb-1'>
+-							<h2 id='docs-project' class='text-strong text-[15px] font-medium'>
++							<h2 id='docs-project' class='text-strong text-[15px] font-semibold'>
+ 								{content.projectDocs.value}
+ 							</h2>
+ 							<span class='text-muted font-mono text-[11px]'>
+diff --git a/apps/desktop/src/features/entries/new-entry-form.tsx b/apps/desktop/src/features/entries/new-entry-form.tsx
+index dfe747d..7a07aa6 100644
+--- a/apps/desktop/src/features/entries/new-entry-form.tsx
++++ b/apps/desktop/src/features/entries/new-entry-form.tsx
+@@ -105,7 +105,7 @@ const NewEntryForm = (props: NewEntryFormProps) => {
+ 				<button
+ 					type='submit'
+ 					disabled={pending()}
+-					class='bg-fg text-on-fg inline-flex h-8 items-center px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
++					class='folio-primary inline-flex h-8 items-center px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
+ 				>
+ 					{content.submit.value}
+ 				</button>
+diff --git a/apps/desktop/src/features/entries/reader.tsx b/apps/desktop/src/features/entries/reader.tsx
+index 118885c..7f7439f 100644
+--- a/apps/desktop/src/features/entries/reader.tsx
++++ b/apps/desktop/src/features/entries/reader.tsx
+@@ -2,8 +2,8 @@ import type { Entry } from '@thom/desktop-core/domain/entry'
+ import { entryHeadline } from '@thom/desktop-core/domain/entry'
+ import { formatAge } from '@thom/desktop-core/domain/age'
+ import type { JSX } from '@solidjs/web'
+-import { ChevronRight } from 'lucide-static'
+ import { For, Show } from 'solid-js'
++import { CaretRight as ChevronRight } from '_/assets/phosphor'
+ import { Markdown } from '_/components/markdown/markdown'
+ import { Icon } from '_/components/icon'
+ import { outlineOf } from '_/features/docs/outline'
+@@ -37,7 +37,7 @@ const EntryReader = (props: EntryReaderProps) => {
+ 			</div>
+ 			<div class='mx-auto grid w-full max-w-260 grid-cols-1 gap-10 px-[max(1.5rem,var(--shell-inset,0px))] py-8 xl:grid-cols-[minmax(0,1fr)_11rem]'>
+ 				<article class='max-w-[46rem] min-w-0'>
+-					<h1 class='text-strong text-[26px]/8 font-medium text-pretty'>
++					<h1 class='text-strong text-[26px]/8 font-semibold text-pretty'>
+ 						{props.entry.title || entryHeadline(props.entry)}
+ 					</h1>
+ 					<div class='text-muted flex flex-wrap items-center gap-2 pt-3 font-mono text-[11px]'>
+diff --git a/apps/desktop/src/features/feedback/page.tsx b/apps/desktop/src/features/feedback/page.tsx
+index 08fdf17..6087122 100644
+--- a/apps/desktop/src/features/feedback/page.tsx
++++ b/apps/desktop/src/features/feedback/page.tsx
+@@ -2,10 +2,10 @@ import type { Feedback, FeedbackStatus } from '@thom/desktop-core/domain/feedbac
+ import { groupFeedbackByPage } from '@thom/desktop-core/domain/feedback'
+ import { useNavigate, useParams } from '@solidjs/router'
+ import { useContainer } from '_/app/container'
+-import { Globe, MessageSquare, MessageSquareText } from 'lucide-static'
+ import { createMemo, createSignal, For, onSettled, Show } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
+ import { ticketPath } from '_/app/route-paths'
++import { Globe, ChatTextThin as MessageSquare, ChatCenteredText as MessageSquareText } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ import { LoadError } from '_/components/states/load-error'
+ import { RowSkeleton } from '_/components/states/row-skeleton'
+@@ -119,7 +119,7 @@ const FeedbackPage = () => {
+ 								) : (
+ 									<div class='flex flex-col items-start gap-2 pt-10'>
+ 										<Icon svg={MessageSquare} class='text-muted size-5' />
+-										<h2 class='text-strong text-[15px] font-medium'>{content.emptyTitle.value}</h2>
++										<h2 class='text-strong text-[15px] font-semibold'>{content.emptyTitle.value}</h2>
+ 										<p class='text-muted max-w-96 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
+ 									</div>
+ 								)
+@@ -160,7 +160,7 @@ const FeedbackPage = () => {
+ 															{ticket => (
+ 																<a
+ 																	href={ticketPath(params.project, ticket().slug)}
+-																	class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 shrink-0 items-center border px-2 text-[13px]'
++																	class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 shrink-0 items-center rounded-[5px] border px-2 text-[13px]'
+ 																>
+ 																	{content.openTicket.value}
+ 																</a>
+@@ -170,7 +170,7 @@ const FeedbackPage = () => {
+ 															<Show when={ticketTitle(item) === undefined}>
+ 																<button
+ 																	type='button'
+-																	class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 shrink-0 items-center border px-2 text-[12px] disabled:opacity-50'
++																	class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 shrink-0 items-center rounded-[5px] border px-2 text-[12px] disabled:opacity-50'
+ 																	disabled={pendingId() !== undefined}
+ 																	onClick={() => void createTicket(item)}
+ 																>
+@@ -179,7 +179,7 @@ const FeedbackPage = () => {
+ 															</Show>
+ 															<button
+ 																type='button'
+-																class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 shrink-0 items-center border px-2 text-[12px] disabled:opacity-50'
++																class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 shrink-0 items-center rounded-[5px] border px-2 text-[12px] disabled:opacity-50'
+ 																disabled={pendingId() !== undefined}
+ 																onClick={() => void act(item, 'resolve')}
+ 															>
+diff --git a/apps/desktop/src/features/home/page.tsx b/apps/desktop/src/features/home/page.tsx
+index 5999423..b1e37e7 100644
+--- a/apps/desktop/src/features/home/page.tsx
++++ b/apps/desktop/src/features/home/page.tsx
+@@ -2,13 +2,13 @@ import { formatAge } from '@thom/desktop-core/domain/age'
+ import type { InboxItem, RecentRecord } from '@thom/desktop-core/domain/activity'
+ import { projectMark, projectPulse } from '@thom/desktop-core/domain/project'
+ import { ok, type Safe } from '@thom/safe-return'
+-import { GitBranch } from 'lucide-static'
+ import { onSettled, For, Show } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
+ import { fromPromise } from 'xstate'
+ import { useActor } from '_/app/actor/use-actor'
+ import { useContainer } from '_/app/container'
+ import { projectPath } from '_/app/route-paths'
++import { GitBranch } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ import { KindGlyph } from '_/components/records/kind'
+ import { StatusGlyph } from '_/components/records/status'
+diff --git a/apps/desktop/src/features/inbox/page.tsx b/apps/desktop/src/features/inbox/page.tsx
+index 617d3a1..dfd6120 100644
+--- a/apps/desktop/src/features/inbox/page.tsx
++++ b/apps/desktop/src/features/inbox/page.tsx
+@@ -107,7 +107,7 @@ const InboxPage = () => {
+ 						/>
+ 						<button
+ 							type='button'
+-							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center gap-1.5 border px-2.5 text-[13px]'
++							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center gap-1.5 rounded-[5px] border px-2.5 text-[13px]'
+ 							onClick={markAll}
+ 						>
+ 							{content.markAllRead.value}
+@@ -130,7 +130,7 @@ const InboxPage = () => {
+ 							when={items().length > 0}
+ 							fallback={
+ 								<div class='border-line mt-5 border-y py-6'>
+-									<h2 class='text-strong text-[15px] font-medium'>{content.whatLandsHere.value}</h2>
++									<h2 class='text-strong text-[15px] font-semibold'>{content.whatLandsHere.value}</h2>
+ 									<ul class='pt-2'>
+ 										<For each={KIND_ORDER}>
+ 											{kind => (
+diff --git a/apps/desktop/src/features/interviews/page.tsx b/apps/desktop/src/features/interviews/page.tsx
+index 7ab73be..3071d79 100644
+--- a/apps/desktop/src/features/interviews/page.tsx
++++ b/apps/desktop/src/features/interviews/page.tsx
+@@ -9,7 +9,6 @@ import {
+ } from '@thom/desktop-core/domain/interview'
+ import type { FinishedInterview, InterviewFinishInput, InterviewsError } from '@thom/desktop-core/ports/interviews'
+ import { useParams } from '@solidjs/router'
+-import { Check, ChevronRight, SkipForward } from 'lucide-static'
+ import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
+ import type { Safe } from '@thom/safe-return'
+ import { useIntlayer } from 'solid-intlayer'
+@@ -18,6 +17,7 @@ import { useActor } from '_/app/actor/use-actor'
+ import { useDataRefresh } from '_/app/refresh'
+ import { useContainer } from '_/app/container'
+ import { decisionPath, interviewPath, ticketPath } from '_/app/route-paths'
++import { Check, CaretRight as ChevronRight, SkipForward } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ import { Button } from '_/components/ui/button'
+ import { LoadError } from '_/components/states/load-error'
+@@ -103,7 +103,7 @@ const QuestionCard = (props: {
+ 			<span class='text-muted font-mono text-[11px]'>
+ 				{content.question({ round: String(props.question.round), number: String(props.index + 1) }).value}
+ 			</span>
+-			<h1 class='text-strong text-[22px]/7 font-medium'>{props.question.title}</h1>
++			<h1 class='text-strong text-[22px]/7 font-semibold'>{props.question.title}</h1>
+ 			<p class='text-muted text-[13px]/6 select-text'>{props.question.body}</p>
+ 			<Show when={props.question.options.length > 0}>
+ 				<div class='flex flex-col gap-2'>
+@@ -162,7 +162,7 @@ const QuestionCard = (props: {
+ 				<div class='flex items-center gap-2'>
+ 					<button
+ 						type='button'
+-						class='bg-fg text-on-fg inline-flex h-7.5 items-center gap-1.5 px-2.5 text-[13px] hover:opacity-90 disabled:opacity-40'
++						class='folio-primary inline-flex h-7.5 items-center gap-1.5 px-2.5 text-[13px] hover:opacity-90 disabled:opacity-40'
+ 						disabled={!canSend() || props.pending !== undefined}
+ 						onClick={() => props.onAnswer(option() === undefined ? { text: text().trim() } : { option: option() })}
+ 					>
+@@ -254,7 +254,7 @@ const FinishForm = (props: {
+ 
+ 	return (
+ 		<section class='border-line flex shrink-0 flex-col gap-3 border-b px-8 py-5' aria-label={content.finishTitle.value}>
+-			<h2 class='text-strong text-[15px] font-medium'>{content.finishTitle.value}</h2>
++			<h2 class='text-strong text-[15px] font-semibold'>{content.finishTitle.value}</h2>
+ 			<p class='text-muted text-xs'>
+ 				{open() > 0
+ 					? content.finishBlocked({ count: String(open()) }).value
+@@ -371,7 +371,7 @@ const InterviewRoom = (props: {
+ 					<Show when={props.interview.status === 'active' && !finishing()}>
+ 						<button
+ 							type='button'
+-							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center border px-2.5 text-[13px]'
++							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center rounded-[5px] border px-2.5 text-[13px]'
+ 							disabled={pending() !== undefined}
+ 							onClick={() => (props.interview.ticketId === undefined ? void complete() : setFinishing(true))}
+ 						>
+diff --git a/apps/desktop/src/features/journal/page.tsx b/apps/desktop/src/features/journal/page.tsx
+index e0a2b6f..d41447b 100644
+--- a/apps/desktop/src/features/journal/page.tsx
++++ b/apps/desktop/src/features/journal/page.tsx
+@@ -1,10 +1,10 @@
+ import { type Entry, entryHeadline } from '@thom/desktop-core/domain/entry'
+ import { excerptOf } from '@thom/desktop-core/domain/excerpt'
+ import { useNavigate, useParams } from '@solidjs/router'
+-import { GitBranch } from 'lucide-static'
+ import { createSignal, For, Show } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
+ import { journalEntryPath } from '_/app/route-paths'
++import { GitBranch } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ import { LoadError } from '_/components/states/load-error'
+ import { RowSkeleton } from '_/components/states/row-skeleton'
+@@ -84,7 +84,7 @@ const JournalPage = () => {
+ 						actions={
+ 							<button
+ 								type='button'
+-								class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center border px-2 text-[13px]'
++								class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center rounded-[5px] border px-2 text-[13px]'
+ 								onClick={() => setCreating(true)}
+ 							>
+ 								{content.newEntry.value}
+diff --git a/apps/desktop/src/features/knowledge/page.tsx b/apps/desktop/src/features/knowledge/page.tsx
+index 4b054b8..0e5fd6a 100644
+--- a/apps/desktop/src/features/knowledge/page.tsx
++++ b/apps/desktop/src/features/knowledge/page.tsx
+@@ -2,7 +2,6 @@ import { formatAge } from '@thom/desktop-core/domain/age'
+ import { excerptOf } from '@thom/desktop-core/domain/excerpt'
+ import { hasBugWriteup, type Knowledge } from '@thom/desktop-core/domain/knowledge'
+ import { useNavigate, useParams } from '@solidjs/router'
+-import { BookOpen, Copy, Plus, Search } from 'lucide-static'
+ import { createMemo, createSignal, For, Show } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
+ import { fromPromise } from 'xstate'
+@@ -10,6 +9,7 @@ import { useActor } from '_/app/actor/use-actor'
+ import { useDataRefresh } from '_/app/refresh'
+ import { useContainer } from '_/app/container'
+ import { knowledgePath } from '_/app/route-paths'
++import { BookOpenThin as BookOpen, Copy, Plus, MagnifyingGlass as Search } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ import { Markdown } from '_/components/markdown/markdown'
+ import { LoadError } from '_/components/states/load-error'
+@@ -73,7 +73,7 @@ const KnowledgeDetail = (props: { readonly note: Knowledge; readonly now: Date;
+ 						<h2 class='text-strong min-w-0 flex-1 text-[22px]/7 font-medium'>{props.note.title}</h2>
+ 						<button
+ 							type='button'
+-							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 shrink-0 items-center border px-2 text-[12px]'
++							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 shrink-0 items-center rounded-[5px] border px-2 text-[12px]'
+ 							onClick={() => start()}
+ 						>
+ 							{content.edit.value}
+@@ -149,7 +149,7 @@ const KnowledgeDetail = (props: { readonly note: Knowledge; readonly now: Date;
+ 							<button
+ 								type='button'
+ 								disabled={pending()}
+-								class='bg-fg text-on-fg inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
++								class='folio-primary inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
+ 								onClick={() => void save()}
+ 							>
+ 								{pending() ? content.saving.value : content.save.value}
+@@ -236,12 +236,12 @@ const KnowledgePage = () => {
+ 					class='border-line flex h-12 shrink-0 items-center justify-between gap-2 border-b pr-3 pl-[calc(var(--shell-inset,0px)+1rem)]'
+ 				>
+ 					<div class='flex min-w-0 flex-col'>
+-						<h1 class='text-strong text-[15px] font-medium'>{content.title.value}</h1>
++						<h1 class='text-strong text-[15px] font-semibold'>{content.title.value}</h1>
+ 						<span class='text-muted text-[11px]'>{content.hint.value}</span>
+ 					</div>
+ 					<button
+ 						type='button'
+-						class='bg-fg text-on-fg inline-flex h-6 items-center gap-1 px-2 text-[12px] hover:opacity-90'
++						class='folio-primary inline-flex h-6 items-center gap-1 px-2 text-[12px] hover:opacity-90'
+ 						onClick={() => setCreating(value => !value)}
+ 					>
+ 						<Icon svg={Plus} class='size-3' />
+@@ -281,7 +281,7 @@ const KnowledgePage = () => {
+ 						<div class='flex gap-2'>
+ 							<button
+ 								type='button'
+-								class='bg-fg text-on-fg inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
++								class='folio-primary inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
+ 								disabled={pending()}
+ 								onClick={() => void create()}
+ 							>
+diff --git a/apps/desktop/src/features/logs/page.tsx b/apps/desktop/src/features/logs/page.tsx
+index fc6d4f4..55528c5 100644
+--- a/apps/desktop/src/features/logs/page.tsx
++++ b/apps/desktop/src/features/logs/page.tsx
+@@ -1,9 +1,9 @@
+ import { entryHeadline } from '@thom/desktop-core/domain/entry'
+ import { useParams } from '@solidjs/router'
+-import { ChevronRight } from 'lucide-static'
+ import { For, Show } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
+ import { activityPath, logPath, ticketPath } from '_/app/route-paths'
++import { CaretRight as ChevronRight } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ import { Markdown } from '_/components/markdown/markdown'
+ import { KindLabel } from '_/components/records/kind'
+@@ -68,12 +68,12 @@ const LogPage = () => {
+ 									)}
+ 								</Show>
+ 							</div>
+-							<h1 class='text-strong text-[24px]/8 font-medium text-pretty'>{entryHeadline(current())}</h1>
++							<h1 class='text-strong text-[24px]/8 font-semibold text-pretty'>{entryHeadline(current())}</h1>
+ 							<Show when={ticket()}>
+ 								{linked => (
+ 									<a
+ 										href={ticketPath(params.project, linked().slug)}
+-										class='border-line hover:bg-dim mt-4 flex items-center gap-2 border px-3 py-2'
++										class='border-line bg-raised hover:bg-dim mt-4 flex items-center gap-2 rounded-lg border px-3 py-2'
+ 									>
+ 										<StatusGlyph status={linked().status} />
+ 										<span class='text-fg min-w-0 flex-1 truncate text-[13px]'>{linked().title}</span>
+diff --git a/apps/desktop/src/features/my-work/page.tsx b/apps/desktop/src/features/my-work/page.tsx
+index 8990633..557c161 100644
+--- a/apps/desktop/src/features/my-work/page.tsx
++++ b/apps/desktop/src/features/my-work/page.tsx
+@@ -1,7 +1,6 @@
+ import { dayOf, formatDay } from '@thom/desktop-core/domain/day'
+ import { TICKET_STATUSES, type TicketStatus } from '@thom/desktop-core/domain/ticket'
+ import { err, ok, type Safe } from '@thom/safe-return'
+-import { ChevronDown, ChevronRight } from 'lucide-static'
+ import { createMemo, createSignal, For, Show } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
+ import { fromPromise } from 'xstate'
+@@ -10,7 +9,9 @@ import { useDataRefresh } from '_/app/refresh'
+ import { useContainer } from '_/app/container'
+ import { ticketPath } from '_/app/route-paths'
+ import { useUserName } from '_/app/use-user-name'
++import { CaretDown as ChevronDown, CaretRight as ChevronRight } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
++import { PriorityGlyph } from '_/components/records/priority'
+ import { StatusGlyph } from '_/components/records/status'
+ import { TagChip } from '_/components/ui/tag-chip'
+ import { LoadError } from '_/components/states/load-error'
+@@ -118,7 +119,7 @@ const MyWorkPage = () => {
+ 							when={mine().length > 0}
+ 							fallback={
+ 								<div class='flex flex-col items-start gap-2 pt-10 pr-4 pl-[calc(var(--shell-inset,0px)+1.5rem)]'>
+-									<h2 class='text-strong text-[15px] font-medium'>{content.emptyTitle.value}</h2>
++									<h2 class='text-strong text-[15px] font-semibold'>{content.emptyTitle.value}</h2>
+ 									<p class='text-muted max-w-96 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
+ 									<code class='bg-dim text-muted mt-1 px-2 py-1 font-mono text-[12px]'>{content.emptyHint.value}</code>
+ 								</div>
+@@ -151,6 +152,7 @@ const MyWorkPage = () => {
+ 												<For each={group}>
+ 													{item => (
+ 														<li class='border-line flex h-8 items-center gap-2 border-b pr-4 pl-[calc(var(--shell-inset,0px)+1.5rem)]'>
++															<PriorityGlyph priority={item.ticket.priority} />
+ 															<Show when={groupBy() === 'project'}>
+ 																<StatusGlyph status={item.ticket.status} />
+ 															</Show>
+diff --git a/apps/desktop/src/features/plans/page.tsx b/apps/desktop/src/features/plans/page.tsx
+index a7b97e0..c16ab20 100644
+--- a/apps/desktop/src/features/plans/page.tsx
++++ b/apps/desktop/src/features/plans/page.tsx
+@@ -3,15 +3,16 @@ import { type Entry, entryHeadline } from '@thom/desktop-core/domain/entry'
+ import { type Plan, type PlanStatus } from '@thom/desktop-core/domain/plan'
+ import { type Progress, type Ticket } from '@thom/desktop-core/domain/ticket'
+ import { useNavigate, useParams } from '@solidjs/router'
+-import { Plus } from 'lucide-static'
+ import { createSignal, For, Show } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
+ import { planPath, ticketPath } from '_/app/route-paths'
+ import { useContainer } from '_/app/container'
++import { Plus } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ import { Markdown } from '_/components/markdown/markdown'
+ import { KindLabel } from '_/components/records/kind'
+ import { ProgressMeter } from '_/components/records/progress'
++import { PriorityGlyph } from '_/components/records/priority'
+ import { StatusGlyph } from '_/components/records/status'
+ import { LoadError } from '_/components/states/load-error'
+ import { RowSkeleton } from '_/components/states/row-skeleton'
+@@ -21,7 +22,7 @@ import { useProjectData } from '_/features/project/use-project'
+ 
+ const WASH: Record<PlanStatus, string> = {
+ 	draft: 'bg-dim text-fg',
+-	active: 'bg-wash-progress text-text-progress',
++	active: 'bg-wash-pending text-text-pending',
+ 	done: 'bg-wash-done text-text-done',
+ 	abandoned: 'bg-wash-cancelled text-muted',
+ }
+@@ -30,7 +31,9 @@ const PlanBadge = (props: { readonly status: PlanStatus }) => {
+ 	const content = useIntlayer('plans')
+ 
+ 	return (
+-		<span class={`inline-flex items-center px-1.5 py-[2px] font-mono text-[11px]/4 ${WASH[props.status]}`}>
++		<span
++			class={`inline-flex items-center rounded-[4px] px-1.5 py-[2px] font-mono text-[11px]/4 ${WASH[props.status]}`}
++		>
+ 			{content.statuses[props.status].value}
+ 		</span>
+ 	)
+@@ -128,7 +131,7 @@ const PlanForm = (props: {
+ 			<div class='flex gap-2'>
+ 				<button
+ 					type='button'
+-					class='bg-fg text-on-fg inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
++					class='folio-primary inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
+ 					disabled={pending()}
+ 					onClick={() => void create()}
+ 				>
+@@ -159,11 +162,11 @@ const PlanList = (props: {
+ 				class='border-line flex h-12 shrink-0 items-center border-b pr-3 pl-[calc(var(--shell-inset,0px)+1rem)]'
+ 			>
+ 				<span class='flex w-full items-center justify-between'>
+-					<h1 class='text-strong text-[15px] font-medium'>{content.title.value}</h1>
++					<h1 class='text-strong text-[15px] font-semibold'>{content.title.value}</h1>
+ 					<button
+ 						type='button'
+ 						aria-expanded={creating() ? 'true' : 'false'}
+-						class='bg-fg text-on-fg inline-flex h-6 items-center gap-1 px-2 text-[12px] hover:opacity-90'
++						class='folio-primary inline-flex h-6 items-center gap-1 px-2 text-[12px] hover:opacity-90'
+ 						onClick={() => setCreating(value => !value)}
+ 					>
+ 						<Icon svg={Plus} class='size-3' />
+@@ -286,7 +289,7 @@ const PlanDetail = (props: {
+ 				<div class='flex items-start gap-3'>
+ 					<div class='flex min-w-0 flex-1 flex-col gap-2'>
+ 						<div class='flex flex-wrap items-center gap-2'>
+-							<h2 class='text-strong text-[22px]/7 font-medium'>{props.plan.title}</h2>
++							<h2 class='text-strong text-[22px]/7 font-semibold'>{props.plan.title}</h2>
+ 							<PlanBadge status={props.plan.status} />
+ 						</div>
+ 						<div class='text-muted flex flex-wrap items-center gap-2 font-mono text-[11px]'>
+@@ -307,7 +310,7 @@ const PlanDetail = (props: {
+ 					</div>
+ 					<button
+ 						type='button'
+-						class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center border px-2.5 text-[13px]'
++						class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center rounded-[5px] border px-2.5 text-[13px]'
+ 						onClick={() => start()}
+ 					>
+ 						{content.edit.value}
+@@ -348,7 +351,7 @@ const PlanDetail = (props: {
+ 							<button
+ 								type='button'
+ 								disabled={pending()}
+-								class='bg-fg text-on-fg inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
++								class='folio-primary inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
+ 								onClick={() => void save()}
+ 							>
+ 								{pending() ? content.saving.value : content.save.value}
+@@ -380,7 +383,7 @@ const PlanDetail = (props: {
+ 						<span class='flex-1' />
+ 						<button
+ 							type='button'
+-							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center border px-2 text-[12px]'
++							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center rounded-[5px] border px-2 text-[12px]'
+ 							onClick={() => setAdding(true)}
+ 						>
+ 							{content.addStep.value}
+@@ -404,7 +407,7 @@ const PlanDetail = (props: {
+ 								<button
+ 									type='button'
+ 									disabled={stepPending()}
+-									class='bg-fg text-on-fg inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
++									class='folio-primary inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
+ 									onClick={() => void addStep()}
+ 								>
+ 									{content.createStep.value}
+@@ -419,6 +422,7 @@ const PlanDetail = (props: {
+ 						<For each={steps()} fallback={<li class='text-muted py-2 text-[13px]'>{content.noSteps.value}</li>}>
+ 							{step => (
+ 								<li class='border-line flex h-[34px] items-center gap-2 border-b'>
++									<PriorityGlyph priority={step.priority} />
+ 									<StatusGlyph status={step.status} />
+ 									<a href={ticketPath(props.project, step.slug)} class='text-fg min-w-0 flex-1 truncate text-[13px]'>
+ 										{step.title}
+diff --git a/apps/desktop/src/features/project/page-header.tsx b/apps/desktop/src/features/project/page-header.tsx
+index be9d01d..a52df8e 100644
+--- a/apps/desktop/src/features/project/page-header.tsx
++++ b/apps/desktop/src/features/project/page-header.tsx
+@@ -13,7 +13,7 @@ const PageHeader = (props: PageHeaderProps) => (
+ 		data-tauri-drag-region
+ 		class={`border-line flex h-12 shrink-0 items-center gap-3 border-b pr-3 pl-[calc(var(--shell-inset,0px)+1.5rem)] ${props.class ?? ''}`}
+ 	>
+-		<h1 class='text-strong text-[15px] font-medium'>{props.title}</h1>
++		<h1 class='text-strong text-[15px] font-semibold'>{props.title}</h1>
+ 		<Show when={props.hint}>
+ 			<span class='text-muted min-w-0 truncate text-xs'>{props.hint}</span>
+ 		</Show>
+diff --git a/apps/desktop/src/features/project/page.tsx b/apps/desktop/src/features/project/page.tsx
+index 24addd6..a931476 100644
+--- a/apps/desktop/src/features/project/page.tsx
++++ b/apps/desktop/src/features/project/page.tsx
+@@ -4,13 +4,20 @@ import { isOpenPlan, type Plan } from '@thom/desktop-core/domain/plan'
+ import { type Progress, type Ticket, isDecisionTicket, isTerminal } from '@thom/desktop-core/domain/ticket'
+ import { useParams } from '@solidjs/router'
+ import type { JSX } from '@solidjs/web'
+-import { CircleDot, CircleExclamationPoint, CirclePause, Clock, CornerDownRight } from 'lucide-static'
+ import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
+ import { decisionPath, docPath, homePath, planPath, ticketPath } from '_/app/route-paths'
++import {
++	RadioButton as CircleDot,
++	WarningCircle as CircleExclamationPoint,
++	PauseCircle as CirclePause,
++	Clock,
++	ArrowBendDownRight as CornerDownRight,
++} from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ import { KindLabel } from '_/components/records/kind'
+ import { ProgressMeter } from '_/components/records/progress'
++import { PriorityGlyph } from '_/components/records/priority'
+ import { StatusGlyph } from '_/components/records/status'
+ import { WayfinderChip } from '_/components/records/wayfinder'
+ import { useShell } from '_/components/shell/shell-context'
+@@ -47,7 +54,7 @@ const Stat = (props: {
+ 	readonly value: JSX.Element
+ 	readonly children: JSX.Element
+ }) => (
+-	<div class='border-line flex min-w-0 flex-col gap-1 border p-3'>
++	<div class='border-line bg-raised flex min-w-0 flex-col gap-1 rounded-lg border p-3'>
+ 		<span class='text-muted flex items-center gap-1.5 text-[11px]/4'>
+ 			<Icon svg={props.icon} class={`size-3.5 ${props.tone}`} />
+ 			{props.label}
+@@ -61,7 +68,10 @@ const OverviewPage = () => {
+ 	const content = useIntlayer('overview')
+ 	const params = useParams<{ readonly project: string }>()
+ 	const shell = useShell()
+-	const { data, loading, failed, retry } = useProjectData(() => params.project, ['tickets', 'entries', 'decisions', 'plans'])
++	const { data, loading, failed, retry } = useProjectData(
++		() => params.project,
++		['tickets', 'entries', 'decisions', 'plans'],
++	)
+ 	const project = () => shell.projects().find(item => item.slug === params.project)
+ 	const now = () => new Date()
+ 	const [marker, setMarker] = createSignal<Date>()
+@@ -147,7 +157,7 @@ const OverviewPage = () => {
+ 				actions={
+ 					<button
+ 						type='button'
+-						class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center gap-1.5 border px-2.5 text-[13px]'
++						class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center gap-1.5 rounded-[5px] border px-2.5 text-[13px]'
+ 						onClick={markSeen}
+ 					>
+ 						{content.markSeen.value}
+@@ -211,7 +221,7 @@ const OverviewPage = () => {
+ 
+ 								<section class='pt-8' aria-labelledby='overview-digest'>
+ 									<div class='flex items-center gap-2 pb-2'>
+-										<h2 id='overview-digest' class='text-strong text-[15px] font-medium'>
++										<h2 id='overview-digest' class='text-strong text-[15px] font-semibold'>
+ 											{marker() ? content.sinceLastVisit.value : content.recentActivity.value}
+ 										</h2>
+ 										<span class='text-muted font-mono text-[11px]'>{content.readMarker.value}</span>
+@@ -289,7 +299,7 @@ const OverviewPage = () => {
+ 
+ 								<section class='pt-8' aria-labelledby='overview-in-flight'>
+ 									<div class='flex items-baseline gap-2 pb-2'>
+-										<h2 id='overview-in-flight' class='text-strong text-[15px] font-medium'>
++										<h2 id='overview-in-flight' class='text-strong text-[15px] font-semibold'>
+ 											{content.inFlight.value}
+ 										</h2>
+ 										<span class='text-muted font-mono text-[11px]'>{content.inFlightHint.value}</span>
+@@ -301,6 +311,7 @@ const OverviewPage = () => {
+ 										>
+ 											{ticket => (
+ 												<li class='border-line flex h-10 items-center gap-2 border-b'>
++													<PriorityGlyph priority={ticket.priority} />
+ 													<StatusGlyph status={ticket.status} />
+ 													<a
+ 														href={ticketPath(params.project, ticket.slug)}
+@@ -329,7 +340,7 @@ const OverviewPage = () => {
+ 
+ 								<section class='pt-8' aria-labelledby='overview-waiting'>
+ 									<div class='flex items-baseline gap-2 pb-2'>
+-										<h2 id='overview-waiting' class='text-strong text-[15px] font-medium'>
++										<h2 id='overview-waiting' class='text-strong text-[15px] font-semibold'>
+ 											{content.waiting.value}
+ 										</h2>
+ 										<span class='text-muted font-mono text-[11px]'>{content.waitingHint.value}</span>
+@@ -351,7 +362,7 @@ const OverviewPage = () => {
+ 													<span class='flex-1' />
+ 													<a
+ 														href={ticketPath(params.project, ticket.slug)}
+-														class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center gap-1.5 border px-2 text-[13px]'
++														class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center gap-1.5 rounded-[5px] border px-2 text-[13px]'
+ 													>
+ 														{content.recordAnswer.value}
+ 													</a>
+diff --git a/apps/desktop/src/features/recent/page.tsx b/apps/desktop/src/features/recent/page.tsx
+index 4195732..51bb8e6 100644
+--- a/apps/desktop/src/features/recent/page.tsx
++++ b/apps/desktop/src/features/recent/page.tsx
+@@ -1,6 +1,5 @@
+ import { formatAge } from '@thom/desktop-core/domain/age'
+ import type { RecentRecord } from '@thom/desktop-core/domain/activity'
+-import { GitBranch } from 'lucide-static'
+ import { For, Show } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
+ import { fromPromise } from 'xstate'
+@@ -8,6 +7,7 @@ import { useActor } from '_/app/actor/use-actor'
+ import { useDataRefresh } from '_/app/refresh'
+ import { useContainer } from '_/app/container'
+ import { docPath, journalEntryPath, projectPath, ticketPath } from '_/app/route-paths'
++import { GitBranch } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ import { KindLabel } from '_/components/records/kind'
+ import { LoadError } from '_/components/states/load-error'
+diff --git a/apps/desktop/src/features/search/page.tsx b/apps/desktop/src/features/search/page.tsx
+index 3b493ec..9ec22c3 100644
+--- a/apps/desktop/src/features/search/page.tsx
++++ b/apps/desktop/src/features/search/page.tsx
+@@ -1,12 +1,12 @@
+ import type { SearchKind } from '@thom/desktop-core/domain/search'
+ import { groupHits } from '@thom/desktop-core/domain/search'
+ import { useLocation, useNavigate } from '@solidjs/router'
+-import { Search } from 'lucide-static'
+ import { createEffect, createSignal, For, Show, untrack } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
+ import { useSearch } from './use-search'
+ import { dataRevision } from '_/app/refresh'
+ import { searchPath } from '_/app/route-paths'
++import { MagnifyingGlass as Search } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ import { PageHeader, PageScroll } from '_/features/project/page-header'
+ import { hrefOf } from './palette'
+@@ -99,7 +99,7 @@ const SearchPage = () => {
+ 					when={query().trim() !== ''}
+ 					fallback={
+ 						<div class='px-1 py-10'>
+-							<h2 class='text-strong text-[15px] font-medium'>{page.emptyTitle.value}</h2>
++							<h2 class='text-strong text-[15px] font-semibold'>{page.emptyTitle.value}</h2>
+ 							<p class='text-muted max-w-96 pt-1 text-[13px] text-pretty'>{page.emptyDetail.value}</p>
+ 						</div>
+ 					}
+diff --git a/apps/desktop/src/features/search/palette.tsx b/apps/desktop/src/features/search/palette.tsx
+index 1240e9e..c9f8eb5 100644
+--- a/apps/desktop/src/features/search/palette.tsx
++++ b/apps/desktop/src/features/search/palette.tsx
+@@ -1,7 +1,6 @@
+ import type { SearchHit } from '@thom/desktop-core/domain/search'
+ import { groupHits } from '@thom/desktop-core/domain/search'
+ import { useLocation, useNavigate } from '@solidjs/router'
+-import { Search } from 'lucide-static'
+ import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
+ import {
+@@ -18,6 +17,7 @@ import {
+ 	workspacePath,
+ } from '_/app/route-paths'
+ import { useSearch } from './use-search'
++import { MagnifyingGlass as Search } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ import { Modal } from '_/components/ui/modal'
+ import { useShell } from '_/components/shell/shell-context'
+diff --git a/apps/desktop/src/features/settings/general-settings.tsx b/apps/desktop/src/features/settings/general-settings.tsx
+index c93d895..d35ec4c 100644
+--- a/apps/desktop/src/features/settings/general-settings.tsx
++++ b/apps/desktop/src/features/settings/general-settings.tsx
+@@ -69,7 +69,7 @@ const GeneralSettings = (props: { project: Project }) => {
+ 			<div class='flex items-center gap-2 pt-2'>
+ 				<button
+ 					type='button'
+-					class='bg-fg text-on-fg inline-flex h-7.5 items-center px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
++					class='folio-primary inline-flex h-7.5 items-center px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
+ 					disabled={operation.pending()}
+ 					onClick={save}
+ 				>
+diff --git a/apps/desktop/src/features/settings/sync-settings.tsx b/apps/desktop/src/features/settings/sync-settings.tsx
+index 270eb68..c54cf2a 100644
+--- a/apps/desktop/src/features/settings/sync-settings.tsx
++++ b/apps/desktop/src/features/settings/sync-settings.tsx
+@@ -33,7 +33,7 @@ const SyncSettings = () => {
+ 										<p class='text-muted flex-1 text-[13px]'>{content.notRepo.value}</p>
+ 										<button
+ 											type='button'
+-											class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center border px-2.5 text-[13px] disabled:opacity-50'
++											class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center rounded-[5px] border px-2.5 text-[13px] disabled:opacity-50'
+ 											disabled={sync.pending()}
+ 											onClick={() => sync.run('init', commitMessage())}
+ 										>
+@@ -65,7 +65,7 @@ const SyncSettings = () => {
+ 								<div class='flex flex-wrap items-center gap-2'>
+ 									<button
+ 										type='button'
+-										class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center border px-2.5 text-[13px] disabled:opacity-50'
++										class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center rounded-[5px] border px-2.5 text-[13px] disabled:opacity-50'
+ 										disabled={sync.pending()}
+ 										onClick={() => sync.run('pull', commitMessage())}
+ 									>
+@@ -73,7 +73,7 @@ const SyncSettings = () => {
+ 									</button>
+ 									<button
+ 										type='button'
+-										class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center border px-2.5 text-[13px] disabled:opacity-50'
++										class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center rounded-[5px] border px-2.5 text-[13px] disabled:opacity-50'
+ 										disabled={sync.pending()}
+ 										onClick={() => sync.run('push', commitMessage())}
+ 									>
+@@ -90,7 +90,7 @@ const SyncSettings = () => {
+ 									/>
+ 									<button
+ 										type='button'
+-										class='bg-fg text-on-fg inline-flex h-7.5 items-center px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
++										class='folio-primary inline-flex h-7.5 items-center px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
+ 										disabled={sync.pending()}
+ 										onClick={() => sync.run('commit', commitMessage())}
+ 									>
+diff --git a/apps/desktop/src/features/tickets/activity-feed.tsx b/apps/desktop/src/features/tickets/activity-feed.tsx
+index d8f9b3c..f378eca 100644
+--- a/apps/desktop/src/features/tickets/activity-feed.tsx
++++ b/apps/desktop/src/features/tickets/activity-feed.tsx
+@@ -1,8 +1,8 @@
+ import { relativeDay } from '@thom/desktop-core/domain/age'
+ import { type Entry, groupEntriesByDay } from '@thom/desktop-core/domain/entry'
+-import { GitBranch } from 'lucide-static'
+ import { For, Show } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
++import { GitBranch } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ import { KindLabel } from '_/components/records/kind'
+ 
+@@ -32,7 +32,10 @@ const ActivityFeed = (props: { readonly entries: readonly Entry[]; readonly now:
+ 								<For each={day.entries}>
+ 									{entry => (
+ 										<li class='border-line flex gap-3 border-b py-2.5'>
+-											<time class='text-faint w-10 shrink-0 font-mono text-[11px]/5' datetime={entry.createdAt.toISOString()}>
++											<time
++												class='text-faint w-10 shrink-0 font-mono text-[11px]/5'
++												datetime={entry.createdAt.toISOString()}
++											>
+ 												{timeOf(entry.createdAt)}
+ 											</time>
+ 											<KindLabel kind={entry.kind} class='h-5' />
+diff --git a/apps/desktop/src/features/tickets/board-panel.tsx b/apps/desktop/src/features/tickets/board-panel.tsx
+index 57c5e88..fe627e7 100644
+--- a/apps/desktop/src/features/tickets/board-panel.tsx
++++ b/apps/desktop/src/features/tickets/board-panel.tsx
+@@ -1,7 +1,7 @@
+ import type { JSX } from '@solidjs/web'
+-import { X } from 'lucide-static'
+ import { createEffect, onSettled } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
++import { X } from '_/assets/phosphor'
+ import { IconButton } from '_/components/ui/icon-button'
+ import { modalOpen } from '_/components/ui/modal'
+ 
+diff --git a/apps/desktop/src/features/tickets/board.tsx b/apps/desktop/src/features/tickets/board.tsx
+index 31daed0..0942149 100644
+--- a/apps/desktop/src/features/tickets/board.tsx
++++ b/apps/desktop/src/features/tickets/board.tsx
+@@ -40,7 +40,7 @@ const BoardCard = (props: {
+ 				setDragging(true)
+ 			}}
+ 			onDragEnd={() => setDragging(false)}
+-			class={`hover:border-fg border transition-colors ${props.selected ? 'border-fg bg-dim' : 'border-line'} ${dragging() ? 'opacity-40' : ''}`}
++			class={`hover:border-fg rounded-lg border transition-colors ${props.selected ? 'border-fg bg-dim' : 'border-line bg-raised'} ${dragging() ? 'opacity-40' : ''}`}
+ 		>
+ 			<a
+ 				href={hrefOf(props.project, props.ticket.slug)}
+diff --git a/apps/desktop/src/features/tickets/context-rail.tsx b/apps/desktop/src/features/tickets/context-rail.tsx
+index 6fc9dfc..eab0c51 100644
+--- a/apps/desktop/src/features/tickets/context-rail.tsx
++++ b/apps/desktop/src/features/tickets/context-rail.tsx
+@@ -1,11 +1,11 @@
+ import type { Interview } from '@thom/desktop-core/domain/interview'
+ import { isDecisionTicket, isTerminal, type Ticket, ticketWindow } from '@thom/desktop-core/domain/ticket'
+-import { Check, CheckCheck, Hash, Link, Terminal } from 'lucide-static'
+ import { createSignal, For, type ParentProps, Show } from 'solid-js'
+ import type { TicketsError } from '@thom/desktop-core/ports/tickets'
+ import { useIntlayer } from 'solid-intlayer'
+ import { cn } from 'tailwind-variants'
+ import { interviewPath, ticketLink } from '_/app/route-paths'
++import { Check, Checks as CheckCheck, Hash, Link, Terminal } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ import { StatusGlyph } from '_/components/records/status'
+ import { Button } from '_/components/ui/button'
+diff --git a/apps/desktop/src/features/tickets/full-page.tsx b/apps/desktop/src/features/tickets/full-page.tsx
+index 5648c16..048be1d 100644
+--- a/apps/desktop/src/features/tickets/full-page.tsx
++++ b/apps/desktop/src/features/tickets/full-page.tsx
+@@ -2,7 +2,6 @@ import { formatDay } from '@thom/desktop-core/domain/day'
+ import { isTerminal } from '@thom/desktop-core/domain/ticket'
+ import { useParams } from '@solidjs/router'
+ import type { JSX } from '@solidjs/web'
+-import { ChevronRight } from 'lucide-static'
+ import { createEffect, For, Show } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
+ import { fromPromise } from 'xstate'
+@@ -10,6 +9,7 @@ import { useActor } from '_/app/actor/use-actor'
+ import { useDataRefresh } from '_/app/refresh'
+ import { useContainer } from '_/app/container'
+ import { projectPath, ticketPath } from '_/app/route-paths'
++import { CaretRight as ChevronRight } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ import { Markdown } from '_/components/markdown/markdown'
+ import { PriorityChip } from '_/components/records/priority'
+@@ -85,7 +85,7 @@ const TicketFullPage = () => {
+ 				<span class='border-line text-muted border px-1.5 py-0.5 font-mono text-[10px]'>{content.readOnly.value}</span>
+ 				<a
+ 					href={ticketPath(params.project, params.ticket)}
+-					class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center border px-2 text-[12px]'
++					class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center rounded-[5px] border px-2 text-[12px]'
+ 				>
+ 					{content.openInList.value}
+ 				</a>
+@@ -99,7 +99,7 @@ const TicketFullPage = () => {
+ 						<div class='h-full overflow-y-auto'>
+ 							<div class='mx-auto grid w-full max-w-240 grid-cols-1 gap-10 px-[max(1.5rem,var(--shell-inset,0px))] py-8 xl:grid-cols-[minmax(0,1fr)_17rem]'>
+ 								<article class='min-w-0'>
+-									<h1 class='text-strong text-[24px]/8 font-medium text-pretty'>{current().title}</h1>
++									<h1 class='text-strong text-[24px]/8 font-semibold text-pretty'>{current().title}</h1>
+ 									<div class='border-line bg-dim/30 mt-3 flex items-center gap-2 border px-3 py-1.5'>
+ 										<span class='text-muted font-mono text-[10px]'>{content.note.value}</span>
+ 										<span class={`flex-1 text-[13px] ${current().note ? 'text-fg' : 'text-muted'}`}>
+diff --git a/apps/desktop/src/features/tickets/map.tsx b/apps/desktop/src/features/tickets/map.tsx
+index fa934b1..4460d26 100644
+--- a/apps/desktop/src/features/tickets/map.tsx
++++ b/apps/desktop/src/features/tickets/map.tsx
+@@ -26,7 +26,7 @@ const Node = (props: {
+ 			href={ticketPath(props.project, props.ticket.slug, focus())}
+ 			data-node={props.ticket.id}
+ 			onMouseEnter={() => props.onHover()}
+-			class={`flex w-56 flex-col gap-1 border p-3 transition-opacity ${props.dimmed ? 'opacity-40' : ''} ${props.root ? 'border-amber border-2' : 'border-line hover:border-fg'}`}
++			class={`flex w-56 flex-col gap-1 rounded-lg border p-3 transition-opacity ${props.dimmed ? 'opacity-40' : ''} ${props.root ? 'border-amber border-2' : 'border-line hover:border-fg'}`}
+ 		>
+ 			<span class='flex items-center gap-1.5'>
+ 				<StatusGlyph status={props.ticket.status} />
+@@ -109,7 +109,7 @@ const MapView = (props: MapViewProps) => {
+ 				when={root()}
+ 				fallback={
+ 					<div class='flex flex-1 flex-col items-center justify-center gap-2 px-8 text-center'>
+-						<h2 class='text-strong text-[15px] font-medium'>{content.mapEmptyTitle.value}</h2>
++						<h2 class='text-strong text-[15px] font-semibold'>{content.mapEmptyTitle.value}</h2>
+ 						<p class='text-muted max-w-80 text-[13px] text-pretty'>{content.mapEmptyDetail.value}</p>
+ 						<code class='bg-dim text-muted mt-1 px-2 py-1 font-mono text-[12px]'>{content.mapEmptyHint.value}</code>
+ 					</div>
+diff --git a/apps/desktop/src/features/tickets/new-ticket-dialog.tsx b/apps/desktop/src/features/tickets/new-ticket-dialog.tsx
+index b2dc2e9..fa76cd7 100644
+--- a/apps/desktop/src/features/tickets/new-ticket-dialog.tsx
++++ b/apps/desktop/src/features/tickets/new-ticket-dialog.tsx
+@@ -1,11 +1,11 @@
+ import { PRIORITIES, type Priority, SIZES, type Size, type Ticket } from '@thom/desktop-core/domain/ticket'
+ import { localDay } from '@thom/desktop-core/domain/day'
+ import type { TicketDraft, TicketsError } from '@thom/desktop-core/ports/tickets'
+-import { CornerDownRight, Plus, X } from 'lucide-static'
+ import { createEffect, createSignal, For, Show } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
+ import { useContainer } from '_/app/container'
+ import { useUserName } from '_/app/use-user-name'
++import { ArrowBendDownRight as CornerDownRight, Plus, X } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ import { Modal } from '_/components/ui/modal'
+ 
+@@ -266,7 +266,7 @@ const NewTicketForm = (props: NewTicketFormProps) => {
+ 				</button>
+ 				<button
+ 					type='submit'
+-					class='bg-fg text-on-fg inline-flex h-7.5 items-center gap-1.5 px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
++					class='folio-primary inline-flex h-7.5 items-center gap-1.5 px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
+ 					disabled={pending()}
+ 				>
+ 					<Icon svg={Plus} />
+@@ -302,7 +302,7 @@ const NewTicketPanel = (props: Omit<NewTicketDialogProps, 'open'>) => {
+ 		>
+ 			<header class='border-line flex h-14 shrink-0 items-center gap-3 border-b pr-3 pl-4'>
+ 				<div class='flex min-w-0 flex-1 flex-col'>
+-					<h2 class='text-strong text-[15px] font-medium'>{content.newTicketTitle.value}</h2>
++					<h2 class='text-strong text-[15px] font-semibold'>{content.newTicketTitle.value}</h2>
+ 					<span class='text-muted text-[11px]'>{content.newTicketIn({ project: props.projectName }).value}</span>
+ 				</div>
+ 				<button
+@@ -331,7 +331,7 @@ const NewTicketPanel = (props: Omit<NewTicketDialogProps, 'open'>) => {
+ 					<button
+ 						ref={element => queueMicrotask(() => element.focus())}
+ 						type='button'
+-						class='bg-fg text-on-fg h-7 shrink-0 px-2 text-[12px] hover:opacity-90'
++						class='folio-primary h-7 shrink-0 px-2 text-[12px] hover:opacity-90'
+ 						onClick={keepEditing}
+ 					>
+ 						{content.draft.keepEditing.value}
+diff --git a/apps/desktop/src/features/tickets/planning-fields.tsx b/apps/desktop/src/features/tickets/planning-fields.tsx
+index 3d4f847..fb82b22 100644
+--- a/apps/desktop/src/features/tickets/planning-fields.tsx
++++ b/apps/desktop/src/features/tickets/planning-fields.tsx
+@@ -1,9 +1,9 @@
+ import { dayOf, formatDay, localDay } from '@thom/desktop-core/domain/day'
+-import { Calendar, User } from 'lucide-static'
+ import { createSignal, Show } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
+ import { useContainer } from '_/app/container'
+ import { useUserName } from '_/app/use-user-name'
++import { Calendar, User } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ 
+ const TRIGGER =
+diff --git a/apps/desktop/src/features/tickets/relations.tsx b/apps/desktop/src/features/tickets/relations.tsx
+index 4f66783..8adf0a9 100644
+--- a/apps/desktop/src/features/tickets/relations.tsx
++++ b/apps/desktop/src/features/tickets/relations.tsx
+@@ -6,9 +6,9 @@ import {
+ 	type Ticket,
+ } from '@thom/desktop-core/domain/ticket'
+ import type { TicketsError } from '@thom/desktop-core/ports/tickets'
+-import { Plus, X } from 'lucide-static'
+ import { createMemo, createSignal, For, Show } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
++import { Plus, X } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ import { StatusGlyph } from '_/components/records/status'
+ import { Button } from '_/components/ui/button'
+diff --git a/apps/desktop/src/features/tickets/ticket-controls.tsx b/apps/desktop/src/features/tickets/ticket-controls.tsx
+index 57e23e7..1c4bed4 100644
+--- a/apps/desktop/src/features/tickets/ticket-controls.tsx
++++ b/apps/desktop/src/features/tickets/ticket-controls.tsx
+@@ -1,8 +1,15 @@
+ import { DropdownMenu } from '@journ/bloom-solid/dropdown-menu'
+ import { PRIORITIES, type Priority, TICKET_STATUSES, type TicketStatus } from '@thom/desktop-core/domain/ticket'
+-import { Archive, ArchiveRestore, Check, ChevronDown, Ellipsis, Pencil } from 'lucide-static'
+ import { createSignal, For, Show, untrack } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
++import {
++	Archive,
++	BoxArrowUp as ArchiveRestore,
++	Check,
++	CaretDown as ChevronDown,
++	DotsThree as Ellipsis,
++	Pencil,
++} from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ import { PriorityChip, PriorityGlyph } from '_/components/records/priority'
+ import { StatusBadge, StatusGlyph } from '_/components/records/status'
+diff --git a/apps/desktop/src/features/tickets/ticket-detail.tsx b/apps/desktop/src/features/tickets/ticket-detail.tsx
+index 3d3a20e..163aec6 100644
+--- a/apps/desktop/src/features/tickets/ticket-detail.tsx
++++ b/apps/desktop/src/features/tickets/ticket-detail.tsx
+@@ -3,14 +3,23 @@ import type { TicketEvent } from '@thom/desktop-core/domain/event'
+ import type { Plan } from '@thom/desktop-core/domain/plan'
+ import { isTerminal, type Progress, type Ticket, ticketDescendants } from '@thom/desktop-core/domain/ticket'
+ import type { TicketsError } from '@thom/desktop-core/ports/tickets'
+-import { ChevronDown, ChevronRight, ChevronUp, Focus, MapPin, Maximize2, PanelRight } from 'lucide-static'
+ import { createMemo, createSignal, For, Match, onSettled, Show, Switch } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
+ import { decisionPath, docPath, planPath, projectPath, ticketFullPath } from '_/app/route-paths'
++import {
++	CaretDown as ChevronDown,
++	CaretRight as ChevronRight,
++	CaretUp as ChevronUp,
++	CornersOut as Focus,
++	MapPin,
++	ArrowsOutSimple as Maximize2,
++	Sidebar as PanelRight,
++} from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ import { modalOpen } from '_/components/ui/modal'
+ import { Markdown } from '_/components/markdown/markdown'
+ import { ProgressMeter } from '_/components/records/progress'
++import { PriorityGlyph } from '_/components/records/priority'
+ import { StatusGlyph } from '_/components/records/status'
+ import { WayfinderChip } from '_/components/records/wayfinder'
+ import { Gone } from '_/components/states/gone'
+@@ -139,7 +148,7 @@ const AncestryStrip = (
+ 			<IconButton
+ 				icon={PanelRight}
+ 				label={content.toggleRail.value}
+-				class='@min-[800px]:hidden'
++				class='@min-[800px]:hidden [&_svg]:-scale-x-100'
+ 				onClick={() => props.onToggleRail()}
+ 			/>
+ 		</div>
+@@ -237,18 +246,18 @@ const Properties = (props: {
+ 					<button
+ 						type='button'
+ 						aria-label={content.statusNote.value}
+-						class='border-line flex items-center gap-2.5 border px-3 py-2.5 text-left'
++						class='border-line flex items-center gap-2.5 rounded-md border px-3 py-2.5 text-left'
+ 						onClick={startNote}
+ 					>
+ 						<Icon svg={MapPin} class='text-faint size-3.5' />
+-						<p class={`flex-1 text-[13px] ${props.ticket.note ? 'text-fg' : 'text-muted'}`}>
++						<p class={`flex-1 text-[13px]/5 ${props.ticket.note ? 'text-fg' : 'text-muted'}`}>
+ 							{props.ticket.note || content.noNote.value}
+ 						</p>
+ 						<Keycap>n</Keycap>
+ 					</button>
+ 				}
+ 			>
+-				<div class='border-line focus-within:outline-blue flex items-center gap-2.5 border px-3 py-1.5 focus-within:outline-2 focus-within:-outline-offset-1'>
++				<div class='border-line focus-within:outline-blue flex items-center gap-2.5 rounded-md border px-3 py-2.5 focus-within:outline-2 focus-within:-outline-offset-1'>
+ 					<Icon svg={MapPin} class='text-faint size-3.5' />
+ 					<input
+ 						ref={element => queueMicrotask(() => element.select())}
+@@ -256,7 +265,7 @@ const Properties = (props: {
+ 						maxlength={200}
+ 						spellcheck={false}
+ 						value={noteDraft()}
+-						class='text-fg focus-bare flex-1 bg-transparent text-[13px]'
++						class='text-fg focus-bare flex-1 bg-transparent text-[13px]/5'
+ 						onInput={event => setNoteDraft(event.currentTarget.value)}
+ 						onKeyDown={event => {
+ 							if (event.key === 'Enter') {
+@@ -325,6 +334,7 @@ const SubtreeList = (props: {
+ 								style={{ 'padding-left': `${row.depth * 15}px` }}
+ 								class='hover:bg-dim/50 flex h-[34px] items-center gap-2 px-1'
+ 							>
++								<PriorityGlyph priority={row.ticket.priority} />
+ 								<StatusGlyph status={row.ticket.status} />
+ 								<span class={`truncate text-[13px] ${isTerminal(row.ticket.status) ? 'text-muted' : 'text-fg'}`}>
+ 									{row.ticket.title}
+@@ -375,7 +385,7 @@ const TicketBody = (props: {
+ 		<div class='flex flex-col gap-4 px-8 py-6 @max-[560px]:px-5'>
+ 			<Show
+ 				when={props.editingTitle}
+-				fallback={<h2 class='text-strong text-[22px]/7 font-medium select-text'>{props.ticket.title}</h2>}
++				fallback={<h2 class='text-strong text-[22px]/7 font-semibold select-text'>{props.ticket.title}</h2>}
+ 			>
+ 				<TitleEditor
+ 					title={props.ticket.title}
+@@ -395,10 +405,7 @@ const TicketBody = (props: {
+ 			</Show>
+ 			<Properties ticket={props.ticket} saving={props.saving} onChange={props.onChange} />
+ 			<Segmented.Root defaultValue='overview' value={tab()} onValueChange={value => setTab(value as RecordTab)}>
+-				<Segmented.List
+-					aria-label={content.recordTabs.value}
+-					class='border-line w-full flex-wrap justify-start border-b'
+-				>
++				<Segmented.List aria-label={content.recordTabs.value} class='w-full flex-wrap justify-start'>
+ 					<Segmented.Trigger value='overview'>{content.overview.value}</Segmented.Trigger>
+ 					<Segmented.Trigger value='activity'>
+ 						{content.activity.value}
+diff --git a/apps/desktop/src/features/tickets/tickets-header.tsx b/apps/desktop/src/features/tickets/tickets-header.tsx
+index f9e0a11..fe52016 100644
+--- a/apps/desktop/src/features/tickets/tickets-header.tsx
++++ b/apps/desktop/src/features/tickets/tickets-header.tsx
+@@ -1,5 +1,5 @@
+-import { Plus } from 'lucide-static'
+ import { useIntlayer } from 'solid-intlayer'
++import { Plus } from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ import { Button } from '_/components/ui/button'
+ import { Segmented } from '_/components/ui/segmented'
+@@ -20,7 +20,7 @@ const TicketsHeader = (props: TicketsHeaderProps) => {
+ 			data-tauri-drag-region
+ 			class='border-line flex h-12 shrink-0 items-center gap-4 border-b pr-3 pl-[calc(var(--shell-inset,0px)+1rem)]'
+ 		>
+-			<h1 id='tickets-title' class='text-strong text-[15px] font-medium'>
++			<h1 id='tickets-title' class='text-strong text-[15px] font-semibold'>
+ 				{content.title.value}
+ 			</h1>
+ 			<Segmented.Root defaultValue='list' value={props.view} onValueChange={value => props.onView(value as TicketView)}>
+diff --git a/apps/desktop/src/features/tickets/tickets.test.tsx b/apps/desktop/src/features/tickets/tickets.test.tsx
+index 783b441..9b7bc45 100644
+--- a/apps/desktop/src/features/tickets/tickets.test.tsx
++++ b/apps/desktop/src/features/tickets/tickets.test.tsx
+@@ -63,6 +63,21 @@ describe('ticket tree', () => {
+ 		expect(treeTitles()).toEqual(['Make the work legible', 'Search ranking ignores recency'])
+ 	})
+ 
++	it('shows one, two or three active bars for each ticket priority', async () => {
++		await mountApp(tickets())
++		await click(named('Expand all'))
++
++		for (const [priority, count] of [
++			['low', 1],
++			['medium', 2],
++			['high', 3],
++		] as const) {
++			const glyph = document.querySelector(`[role="treeitem"] [aria-label="Priority: ${priority}"] svg`)
++			expect(glyph?.getAttribute('viewBox')).toBe('0 0 16 16')
++			expect(glyph?.querySelector('path:not([opacity])')?.getAttribute('d')?.match(/M/g)).toHaveLength(count)
++		}
++	})
++
+ 	it('expands and collapses every ticket', async () => {
+ 		await mountApp(tickets())
+ 
+diff --git a/apps/desktop/src/features/tickets/tree-pane.tsx b/apps/desktop/src/features/tickets/tree-pane.tsx
+index e4b1c22..a4a2a62 100644
+--- a/apps/desktop/src/features/tickets/tree-pane.tsx
++++ b/apps/desktop/src/features/tickets/tree-pane.tsx
+@@ -1,9 +1,14 @@
+ import type { Ticket, TicketRow, TicketStatus } from '@thom/desktop-core/domain/ticket'
+-import { ChevronDown, ChevronRight, ChevronsUpDown, ListFilter } from 'lucide-static'
+ import { For, Show } from 'solid-js'
+ import { useIntlayer } from 'solid-intlayer'
+ import { cn } from 'tailwind-variants'
+ import { ticketPath } from '_/app/route-paths'
++import {
++	CaretDown as ChevronDown,
++	CaretRight as ChevronRight,
++	CaretUpDown as ChevronsUpDown,
++	FunnelSimple as ListFilter,
++} from '_/assets/phosphor'
+ import { Icon } from '_/components/icon'
+ import { PriorityGlyph } from '_/components/records/priority'
+ import { ProgressMeter } from '_/components/records/progress'
+diff --git a/apps/desktop/src/features/workspace-surfaces.test.tsx b/apps/desktop/src/features/workspace-surfaces.test.tsx
+index 5dc7883..4514261 100644
+--- a/apps/desktop/src/features/workspace-surfaces.test.tsx
++++ b/apps/desktop/src/features/workspace-surfaces.test.tsx
+@@ -174,10 +174,14 @@ describe('My work', () => {
+ 		await mountApp('/my-work', { tickets: assigned })
+ 
+ 		expect(rows()).toHaveLength(1)
+-		expect(rows()[0]?.querySelector('svg')).toBeNull()
++		const statusIcon = () => rows()[0]?.querySelector('[role="img"][aria-label="In progress"] svg')
++		const priorityIcon = () => rows()[0]?.querySelector('[role="img"][aria-label="Priority: high"] svg')
++		expect(statusIcon()).toBeNull()
++		expect(priorityIcon()).not.toBeNull()
+ 
+ 		await click(named('By project'))
+-		expect(rows()[0]?.querySelector('svg')).not.toBeNull()
++		expect(statusIcon()).not.toBeNull()
++		expect(priorityIcon()).not.toBeNull()
+ 	})
+ 
+ 	it('leaves the note empty when a ticket has none', async () => {
+diff --git a/apps/desktop/src/styles.css b/apps/desktop/src/styles.css
+index 6c3c82e..a274894 100644
+--- a/apps/desktop/src/styles.css
++++ b/apps/desktop/src/styles.css
+@@ -1,49 +1,51 @@
+ @import 'tailwindcss';
+ @import '@journ/bloom-solid/tokens.css';
+-@import '@fontsource/hedvig-letters-sans';
++@import '@fontsource-variable/inter';
+ @import '@fontsource-variable/jetbrains-mono';
+ 
+ @source '../node_modules/@journ/bloom-solid/dist';
+ 
+ :root {
+ 	color-scheme: light dark;
+-	--folio-canvas: light-dark(#ffffff, #262626);
+-	--folio-fg: light-dark(#121212, #e5e5e5);
+-	--folio-muted: light-dark(#121212b3, #b2b2b2);
+-	--folio-faint: light-dark(#1212129e, #9c9c9c);
+-	--folio-line: light-dark(#dbdad7, #333333);
+-	--folio-dim: light-dark(#12121214, #333333);
+-	--folio-amber: light-dark(#935b00, #f4be40);
+-	--folio-red: light-dark(#c62828, #f18392);
+-	--folio-blue: light-dark(#0b6bcb, #51ace3);
+-	--folio-mint: light-dark(#007a42, #63d18d);
+-	--folio-highlight: light-dark(#12121238, #fafafa47);
+-	--folio-scrim: light-dark(#ffffff99, #1a1a1acc);
+-	--folio-wash-open: light-dark(#12121214, #333333);
+-	--folio-wash-progress: light-dark(#fccf2840, #333333);
+-	--folio-wash-cancelled: light-dark(#1212120a, #2b2b2b);
+-	--folio-text-progress: light-dark(#121212, #f4be40);
+-	--folio-text-blocked: light-dark(#121212, #f18392);
+-	--folio-text-pending: light-dark(#121212, #a692cf);
+-	--folio-text-done: light-dark(#121212, #51ace3);
+-	--folio-strong: light-dark(#121212, #ffffff);
+-	--folio-icon: light-dark(#121212b3, #999999);
+-	--folio-accent: light-dark(#121212, #ff5714);
+-	--folio-sidebar: light-dark(#ffffff, #1a1a1a);
+-	--folio-panel: light-dark(#ffffff, #242424);
+-	--folio-overlay: light-dark(#ffffff, #2b2b2b);
+-	--folio-raised: light-dark(#ffffff, #303030);
+-	--folio-edge: light-dark(#dbdad7, #4d4d4d);
+-	--folio-field: light-dark(#dbdad7, #404040);
+-	--folio-track: light-dark(#12121214, #4d4d4d);
+-	--folio-on-fg: light-dark(#ffffff, #1a1a1a);
+-	--folio-pending: light-dark(#0b6bcb, #a692cf);
+-	--folio-indigo: light-dark(#6875f6, #51ace3);
+-	--folio-wash-blocked: light-dark(#ef444426, #333333);
+-	--folio-wash-pending: light-dark(#3ba6f526, #333333);
+-	--folio-wash-done: light-dark(#6875f626, #333333);
+-	--folio-tint-coral: light-dark(#ef44441a, #ed45561a);
+-	--folio-edge-coral: light-dark(#ef444466, #ed455666);
++	--folio-primary-start: light-dark(#0b70df, #0b70df);
++	--folio-primary-end: light-dark(#095fc9, #095fc9);
++	--folio-canvas: light-dark(#ffffff, #111111);
++	--folio-fg: light-dark(#202125, #e2e2e6);
++	--folio-muted: light-dark(#60626b, #a2a2a8);
++	--folio-faint: light-dark(#686b75, #919198);
++	--folio-line: light-dark(#e6e7eb, #242424);
++	--folio-dim: light-dark(#f0f1f4, #1e1e20);
++	--folio-amber: light-dark(#ac4d08, #ff9956);
++	--folio-red: light-dark(#c52349, #fa6583);
++	--folio-blue: light-dark(#0865d2, #67acff);
++	--folio-mint: light-dark(#107046, #4bcd87);
++	--folio-highlight: light-dark(#297fff30, #4799ff45);
++	--folio-scrim: light-dark(#14182435, #00000088);
++	--folio-wash-open: light-dark(#f0f1f4, #262629);
++	--folio-wash-progress: light-dark(#fff0e2, #401e10);
++	--folio-wash-cancelled: light-dark(#f5f5f6, #222225);
++	--folio-text-progress: light-dark(#a54708, #ff9956);
++	--folio-text-blocked: light-dark(#ba1b43, #ff7991);
++	--folio-text-pending: light-dark(#125dbe, #74b4ff);
++	--folio-text-done: light-dark(#107046, #54d88f);
++	--folio-strong: light-dark(#101115, #f5f5f6);
++	--folio-icon: light-dark(#61646e, #a2a2a8);
++	--folio-accent: light-dark(#101115, #f5f5f6);
++	--folio-sidebar: light-dark(#fafafb, #111111);
++	--folio-panel: light-dark(#ffffff, #141414);
++	--folio-overlay: light-dark(#ffffff, #191919);
++	--folio-raised: light-dark(#f9f9fa, #202020);
++	--folio-edge: light-dark(#dcdddf, #303030);
++	--folio-field: light-dark(#dcdddf, #303030);
++	--folio-track: light-dark(#e5e6ea, #323236);
++	--folio-on-fg: light-dark(#ffffff, #111111);
++	--folio-pending: light-dark(#125dbe, #74b4ff);
++	--folio-indigo: light-dark(#267df0, #4799ff);
++	--folio-wash-blocked: light-dark(#ffe9ee, #42101f);
++	--folio-wash-pending: light-dark(#e7f1ff, #102a51);
++	--folio-wash-done: light-dark(#dff7ea, #0a311d);
++	--folio-tint-coral: light-dark(#fff3f6, #351620);
++	--folio-edge-coral: light-dark(#f8becd, #5c2935);
+ }
+ 
+ :root.light {
+@@ -55,19 +57,19 @@
+ }
+ 
+ @theme inline {
+-	--font-sans: 'Hedvig Letters Sans', ui-sans-serif, system-ui, sans-serif;
++	--font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+ 	--font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+ 	--font-bloom-display: var(--font-sans);
+-	--radius-bloom: 0rem;
++	--radius-bloom: 0.375rem;
+ 
+ 	--color-bloom-canvas: #ffffff;
+-	--color-bloom-surface: #ffffff;
+-	--color-bloom-foreground: #121212;
+-	--color-bloom-line: #dbdad7;
+-	--color-bloom-canvas-dark: #262626;
+-	--color-bloom-surface-dark: #2b2b2b;
+-	--color-bloom-foreground-dark: #e5e5e5;
+-	--color-bloom-line-dark: #404040;
++	--color-bloom-surface: #f9f9fa;
++	--color-bloom-foreground: #202125;
++	--color-bloom-line: #e6e7eb;
++	--color-bloom-canvas-dark: #111111;
++	--color-bloom-surface-dark: #191919;
++	--color-bloom-foreground-dark: #e2e2e6;
++	--color-bloom-line-dark: #303030;
+ 
+ 	--color-canvas: var(--folio-canvas);
+ 	--color-fg: var(--folio-fg);
+@@ -148,6 +150,15 @@
+ 		-webkit-font-smoothing: antialiased;
+ 	}
+ 
++	h1,
++	h2 {
++		letter-spacing: -0.025em;
++	}
++
++	:where(input, select, textarea, button).border-field {
++		border-radius: 6px;
++	}
++
+ 	body {
+ 		overflow: hidden;
+ 		user-select: none;
+@@ -185,6 +196,14 @@
+ 	animation: folio-arrive 600ms ease-out;
+ }
+ 
++@utility folio-primary {
++	background-color: var(--folio-primary-end);
++	background-image: linear-gradient(var(--folio-primary-start), var(--folio-primary-end));
++	color: #fff;
++	border-radius: 5px;
++	font-weight: 500;
++}
++
+ @utility focus-bare {
+ 	outline: none;
+ }
+@@ -198,6 +217,7 @@
+ 	outline-offset: -1px;
+ }
+ 
++.folio-primary:focus-visible,
+ .bg-fg:focus-visible {
+ 	outline-offset: 2px;
+ }
+diff --git a/apps/desktop/src/styles.test.ts b/apps/desktop/src/styles.test.ts
+index 75d9d8b..821fd13 100644
+--- a/apps/desktop/src/styles.test.ts
++++ b/apps/desktop/src/styles.test.ts
+@@ -67,6 +67,10 @@ describe.each(['light', 'dark'] as const)('%s theme', theme => {
+ 		expect(contrast(over(token('on-fg', theme), button), button)).toBeGreaterThanOrEqual(4.5)
+ 	})
+ 
++	it.each(['primary-start', 'primary-end'])('keeps white button text readable over %s', name => {
++		expect(contrast(over(token(name, theme), canvas), [255, 255, 255])).toBeGreaterThanOrEqual(4.5)
++	})
++
+ 	it('keeps the focus ring visible', () => {
+ 		const ring = over(token('blue', theme), canvas)
+ 		expect(contrast(ring, canvas)).toBeGreaterThanOrEqual(3)
+diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
+index e4825d2..46aacc9 100644
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -244,15 +244,18 @@ importers:
+ 
+   apps/desktop:
+     dependencies:
++      '@fontsource-variable/inter':
++        specifier: ^5.3.0
++        version: 5.3.0
+       '@fontsource-variable/jetbrains-mono':
+         specifier: ^5.3.1
+         version: 5.3.1
+-      '@fontsource/hedvig-letters-sans':
+-        specifier: ^5.3.2
+-        version: 5.3.2
+       '@journ/bloom-solid':
+         specifier: 0.1.11
+         version: 0.1.11(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)(tailwind-merge@3.7.0)(tailwindcss@4.3.3)
++      '@phosphor-icons/core':
++        specifier: ^2.1.1
++        version: 2.1.1
+       '@solidjs/router':
+         specifier: ^2.0.1
+         version: 2.0.1(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)
+@@ -283,9 +286,6 @@ importers:
+       intlayer:
+         specifier: ^9.9.3
+         version: 9.10.0(supports-color@7.2.0)(zod@4.6.7)
+-      lucide-static:
+-        specifier: ^1.52.0
+-        version: 1.88.0
+       mdast-util-from-markdown:
+         specifier: ^2.1.0
+         version: 2.1.0(supports-color@7.2.0)
+@@ -946,12 +946,12 @@ packages:
+       '@noble/hashes':
+         optional: true
+ 
++  '@fontsource-variable/inter@5.3.0':
++    resolution: {integrity: sha512-OupL48va4JNofb97w6NYeF9S7W/kHNKM0Er8Dem5nqi4jeOLrVJDoE8tZEpnMJmtkvNbB1EIPPwHcdkF6b1oUA==}
++
+   '@fontsource-variable/jetbrains-mono@5.3.1':
+     resolution: {integrity: sha512-vMT6GZLekHGSS+WxmiIcIiA7rStudDPKVMNezDVonS/8cVB12vyF0bhGAHWWBJuTq4c8VYf36/N+eMLhlPsQBg==}
+ 
+-  '@fontsource/hedvig-letters-sans@5.3.2':
+-    resolution: {integrity: sha512-0g/OfwZ6N0fFK7UMDKIC3UhX4sNiXoWBpC9ZhPL82ljI4cPcBninkpe6C9Ut7e9tLXMIBDljhzIBvDDxfLeLWA==}
+-
+   '@intlayer/analytics@9.10.0':
+     resolution: {integrity: sha512-0Ptl2vSXEAw8z88hkJ4OwUAX2vyw/DamTnJVRvS8HnpJBeZxsAYX2+sAeUA4y6XmY8yxHGJiN3VcsIWGf291Qg==}
+     engines: {node: '>=14.18'}
+@@ -3278,9 +3278,6 @@ packages:
+     resolution: {integrity: sha512-U4N8FgzmWxc8k1VH8Kr6lQg18U7Fjvby6wXHVRX/ZZ7IwWbRMgrRbP0Wrb5q5NVinryp4SQampHKdvtecItxUg==}
+     engines: {node: 20 || >=22}
+ 
+-  lucide-static@1.88.0:
+-    resolution: {integrity: sha512-/E43zb8yw9O9PKXZQjH9lxf/5Bqq5FhRgVx23y+b+WlHhLsMxjUMo6N59L6A18DVjBx31GRGek303JI4Ia+/2A==}
+-
+   lz-string@1.5.0:
+     resolution: {integrity: sha512-h5bgJWpxJNswbU7qCrV0tIKQCaS3blPDrqKWx+QxzuzL1zGUzij9XCWLrSLsJPu5t+eWA/ycetzYAO5IOMcWAQ==}
+     hasBin: true
+@@ -4708,9 +4705,9 @@ snapshots:
+ 
+   '@exodus/bytes@1.16.0': {}
+ 
+-  '@fontsource-variable/jetbrains-mono@5.3.1': {}
++  '@fontsource-variable/inter@5.3.0': {}
+ 
+-  '@fontsource/hedvig-letters-sans@5.3.2': {}
++  '@fontsource-variable/jetbrains-mono@5.3.1': {}
+ 
+   '@intlayer/analytics@9.10.0(zod@4.6.7)':
+     dependencies:
+@@ -6724,8 +6721,6 @@ snapshots:
+ 
+   lru-cache@11.5.3: {}
+ 
+-  lucide-static@1.88.0: {}
+-
+   lz-string@1.5.0: {}
+ 
+   magic-string@0.30.21:

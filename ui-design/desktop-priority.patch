@@ -1,0 +1,67 @@
+diff --git a/apps/desktop/src/assets/priority/high.svg b/apps/desktop/src/assets/priority/high.svg
+new file mode 100644
+index 0000000..0fb4fe2
+--- /dev/null
++++ b/apps/desktop/src/assets/priority/high.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><path d="M3 12.75V10 M8 12.75V6.5 M13 12.75V3"/></svg>
+\ No newline at end of file
+diff --git a/apps/desktop/src/assets/priority/low.svg b/apps/desktop/src/assets/priority/low.svg
+new file mode 100644
+index 0000000..b0088b6
+--- /dev/null
++++ b/apps/desktop/src/assets/priority/low.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><path d="M3 12.75V10"/><path d="M8 12.75V6.5 M13 12.75V3" opacity="0.18"/></svg>
+\ No newline at end of file
+diff --git a/apps/desktop/src/assets/priority/medium.svg b/apps/desktop/src/assets/priority/medium.svg
+new file mode 100644
+index 0000000..1760c9e
+--- /dev/null
++++ b/apps/desktop/src/assets/priority/medium.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><path d="M3 12.75V10 M8 12.75V6.5"/><path d="M13 12.75V3" opacity="0.18"/></svg>
+\ No newline at end of file
+diff --git a/apps/desktop/src/components/records/priority.tsx b/apps/desktop/src/components/records/priority.tsx
+index 5783ac4..33289d6 100644
+--- a/apps/desktop/src/components/records/priority.tsx
++++ b/apps/desktop/src/components/records/priority.tsx
+@@ -1,23 +1,21 @@
+ import type { Priority } from '@thom/desktop-core/domain/ticket'
+-import { SignalHigh, SignalLow, SignalMedium } from 'lucide-static'
+ import { useIntlayer } from 'solid-intlayer'
+ import { cn } from 'tailwind-variants'
++import high from '_/assets/priority/high.svg?raw'
++import low from '_/assets/priority/low.svg?raw'
++import medium from '_/assets/priority/medium.svg?raw'
+ import { Icon } from '_/components/icon'
+ 
+-const GLYPHS: Record<Priority, { readonly svg: string; readonly color: string }> = {
+-	high: { svg: SignalHigh, color: 'text-fg' },
+-	medium: { svg: SignalMedium, color: 'text-muted' },
+-	low: { svg: SignalLow, color: 'text-muted' },
+-}
++const GLYPHS: Record<Priority, string> = { low, medium, high }
+ 
+ const PriorityGlyph = (props: { readonly priority: Priority; readonly class?: string }) => {
+ 	const content = useIntlayer('records')
+ 
+ 	return (
+ 		<Icon
+-			svg={GLYPHS[props.priority].svg}
++			svg={GLYPHS[props.priority]}
+ 			label={`${content.priorityLabel.value}: ${content.priorities[props.priority].value}`}
+-			class={cn('size-4', GLYPHS[props.priority].color, props.class)}
++			class={cn('text-fg size-4', props.class)}
+ 		/>
+ 	)
+ }
+@@ -27,7 +25,7 @@ const PriorityChip = (props: { readonly priority: Priority }) => {
+ 
+ 	return (
+ 		<span class='border-line text-fg inline-flex items-center gap-1 border px-1.5 py-[3px] font-mono text-[11px]/4'>
+-			<Icon svg={GLYPHS[props.priority].svg} class={cn('size-4', GLYPHS[props.priority].color)} />
++			<Icon svg={GLYPHS[props.priority]} class='size-4' />
+ 			{content.priorities[props.priority].value}
+ 		</span>
+ 	)
