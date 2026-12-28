@@ -183,6 +183,8 @@ pub struct Ticket {
     pub created_by: String,
     pub resolution_entry: Option<Id>,
     pub archived: bool,
+    pub started_at: Option<DateTime<Utc>>,
+    pub closed_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -237,6 +239,8 @@ impl Ticket {
             created_by: String::new(),
             resolution_entry: None,
             archived: false,
+            started_at: None,
+            closed_at: None,
             created_at: now,
             updated_at: now,
         })
@@ -364,8 +368,20 @@ impl Ticket {
             self.resolution_entry = None;
         }
         self.status = status;
+        self.stamp_lifecycle(now);
         self.updated_at = now;
         Ok(())
+    }
+
+    fn stamp_lifecycle(&mut self, now: DateTime<Utc>) {
+        if self.status == Status::InProgress && self.started_at.is_none() {
+            self.started_at = Some(now);
+        }
+        if self.status.is_terminal() {
+            self.closed_at.get_or_insert(now);
+        } else {
+            self.closed_at = None;
+        }
     }
 
     pub fn resolve(&mut self, answer: impl Into<String>, now: DateTime<Utc>) -> DomainResult<()> {
@@ -389,6 +405,7 @@ impl Ticket {
     ) -> DomainResult<()> {
         self.resolution = normalize_text(answer.into(), "resolution", 300)?;
         self.status = status;
+        self.stamp_lifecycle(now);
         self.updated_at = now;
         Ok(())
     }
@@ -511,6 +528,60 @@ mod tests {
         ticket.resolve("done", now()).unwrap();
         assert_eq!(ticket.status, Status::Done);
         assert_eq!(ticket.resolution, "done");
+    }
+
+    fn at(hour: u32) -> DateTime<Utc> {
+        Utc.with_ymd_and_hms(2026, 12, 4, hour, 0, 0).unwrap()
+    }
+
+    #[test]
+    fn a_new_ticket_has_no_lifecycle_times() {
+        let ticket = ticket();
+        assert_eq!(ticket.started_at, None);
+        assert_eq!(ticket.closed_at, None);
+    }
+
+    #[test]
+    fn started_at_keeps_the_first_move_to_in_progress() {
+        let mut ticket = ticket();
+        ticket.set_status(Status::InProgress, at(1)).unwrap();
+        ticket.set_status(Status::Open, at(2)).unwrap();
+        ticket.set_status(Status::InProgress, at(3)).unwrap();
+        assert_eq!(ticket.started_at, Some(at(1)));
+    }
+
+    #[test]
+    fn closed_at_is_set_when_the_ticket_is_done() {
+        let mut ticket = ticket();
+        ticket.set_status(Status::Done, at(1)).unwrap();
+        assert_eq!(ticket.closed_at, Some(at(1)));
+    }
+
+    #[test]
+    fn resolve_and_cancel_set_closed_at() {
+        let mut resolved = ticket();
+        resolved.resolve("done", at(1)).unwrap();
+        assert_eq!(resolved.closed_at, Some(at(1)));
+
+        let mut cancelled = ticket();
+        cancelled.cancel("dropped", at(2)).unwrap();
+        assert_eq!(cancelled.closed_at, Some(at(2)));
+    }
+
+    #[test]
+    fn reopening_a_done_ticket_clears_closed_at() {
+        let mut ticket = ticket();
+        ticket.set_status(Status::Done, at(1)).unwrap();
+        ticket.set_status(Status::InProgress, at(2)).unwrap();
+        assert_eq!(ticket.closed_at, None);
+    }
+
+    #[test]
+    fn closing_again_keeps_the_first_close_time() {
+        let mut ticket = ticket();
+        ticket.set_status(Status::Done, at(1)).unwrap();
+        ticket.set_status(Status::Cancelled, at(2)).unwrap();
+        assert_eq!(ticket.closed_at, Some(at(1)));
     }
 
     #[test]
