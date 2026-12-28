@@ -1,0 +1,12 @@
+{
+	"$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
+	"minimumVersion": "3.37.0",
+	"ignoreDependencies": ["@thom/workspace-tools"],
+	"ignoreExportsUsedInFile": true,
+	"entry": [
+		"packages/workspace-tools/generators/*/generator.ts",
+		"apps/desktop/intlayer.config.ts",
+		"apps/desktop/src/**/*.content.ts",
+		"apps/verify/src/ui/capture.cjs"
+	]
+}

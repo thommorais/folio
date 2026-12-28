@@ -12,6 +12,7 @@
 		"lint": "oxlint ./src",
 		"format": "oxfmt ./src",
 		"test": "vitest run",
+		"test:run": "vitest run",
 		"test:watch": "vitest --watch"
 	},
 	"dependencies": {
