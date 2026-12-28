@@ -4,7 +4,6 @@ fallow:
   - '.github/actions/**'
   - '.fallowrc.json'
   - 'apps/desktop/**'
-  - 'apps/pipelined-chrome-extension/**'
   - 'packages/**/*.{js,mjs,ts,tsx,css,html,json}'
   - 'scripts/**'
   - 'package.json'

@@ -118,7 +118,6 @@ known limits.
 | `apps/cli`                                                                                             | The `folio` command and the agent guide, `AGENT.md`.         |
 | `apps/verify`, `apps/review`                                                                           | The `folio-verify` and `folio-review` commands.              |
 | `apps/desktop`                                                                                         | Desktop app: SolidJS UI, and the Tauri shell in `src-tauri`. |
-| `apps/pipelined-chrome-extension`                                                                      | Browser extension built on `packages/pipelined-ui`.          |
 | `packages/folio-domain`                                                                                | Entities, validation and domain errors.                      |
 | `packages/folio-application`                                                                           | Use cases and the ports that adapters implement.             |
 | `packages/folio-adapter-markdown`                                                                      | Workspace files and the workspace lock.                      |
@@ -130,7 +129,6 @@ known limits.
 | `packages/plugin-setup`                                                                                | Installs the Claude Code plugins.                            |
 | `packages/desktop-core`                                                                                | Domain types and ports of the desktop UI.                    |
 | `packages/desktop-adapter-tauri`, `packages/desktop-adapter-fixtures`                                  | Tauri and demo-data implementations of those ports.          |
-| `packages/pipelined-ui`                                                                                | Feedback widget used by the browser extension.               |
 | `packages/safe-return`, `packages/try-catch`, `packages/utils`, `packages/libs`, `packages/idle-queue` | Small TypeScript helpers.                                    |
 | `packages/workspace-tools`, `packages/typescript-config`                                               | Nx generators and shared TypeScript config.                  |
 
@@ -156,8 +154,7 @@ pnpm fallow          # dead code, duplication and complexity in the TypeScript c
 pnpm fallow:audit    # the same, only for what your branch adds to develop
 ```
 
-`pnpm ext:dev` starts the browser extension. `pnpm local:install` installs
-`folio` and builds the desktop app.
+`pnpm local:install` installs `folio` and builds the desktop app.
 
 Open pull requests against `develop`. CI runs the fallow audit when a pull
 request is ready for review and changes files that fallow covers.
@@ -167,7 +164,6 @@ request is ready for review and changes files that fallow covers.
 - [Backend architecture, workspace layout and commands](BACKEND.md)
 - [Desktop app architecture](apps/desktop/README.md)
 - [Desktop implementation status](docs/ui/desktop-status.md)
-- [Browser extension](apps/pipelined-chrome-extension/README.md)
 - [Agent value and proposed solutions](docs/product/agent-value-and-solutions.md)
 - [Automatic capture](docs/product/automatic-capture.md)
 - [UI redesign brief](docs/ui/redesign-brief.md)
