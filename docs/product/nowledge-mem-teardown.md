@@ -9,6 +9,17 @@ Sources: [mem.nowledge.co](https://mem.nowledge.co), [community repo](https://gi
 Based on public docs and the community repo as of 2026-12-02. Behavior behind the
 product may differ from what is documented.
 
+**Implementation status (checked 2026-12-28).** None of the borrow list is
+implemented. Each item is a child ticket of `product-gaps-nowledge-borrow-list`
+in the `folio` project. Two parts of this doc are out of date:
+
+- Sections 3, 5 and 7 name Go files (`*_service.go`), PocketBase HTTP routes
+  (`GET /api/folio/context`) and MCP. folio is now a Rust CLI over Markdown, and
+  [agent-value-and-solutions](agent-value-and-solutions.md) section 6 rules out
+  HTTP APIs and MCP. Map each idea to the Rust crates before building it.
+- Section 2 marks threads as planned. Claude Code capture now exists; see
+  [automatic-capture](automatic-capture.md).
+
 ---
 
 ## 1. Verdict

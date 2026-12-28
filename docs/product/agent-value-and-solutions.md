@@ -4,6 +4,13 @@
 
 Status: proposal · Companion: [UI redesign brief](../ui/redesign-brief.md) · Capture spec: [automatic-capture](automatic-capture.md)
 
+**Implementation status (checked 2026-12-28).** Done: `init --agent`,
+`init --hooks`, `note` (doc, log, journal inference), entry provenance
+(`source`, `agent`, `session`, `cwd`), ticket history, local claims,
+`worklog write`, `review import`, `stats` and `doctor` (counts only).
+Each open gap below has a **Status** line and a child ticket under
+`product-gaps-agent-loop` in the `folio` project.
+
 ---
 
 ## 1. Verdict
@@ -118,6 +125,12 @@ Each proposal states what to build, the mechanics, effort (**S** ≈ 1 day,
 `handoff write` at the end. Agents forget, especially at the end of a long
 session.
 
+**Status (2026-12-28).** Partly done under another name: `folio capture hook
+session-start|stop|pre-compact` exists, and session-start prints the compact
+ticket context. Not done: the `folio hook` names, `folio session start|end` and
+its `.folio/` marker, `FOLIO_HOOKS=0`, the pre-compact checkpoint log, and the
+hint line when no ticket resolves.
+
 **Proposal.** Treat session boundaries as the integration point, not the CLI
 invocation. Add a `folio hook` family and ship it in the Claude Code plugin. The
 commands are also callable by hand, so nothing is Claude-specific at the core.
@@ -188,6 +201,12 @@ host-private; never make them the only path.
 **The issue.** Asking for a three-part prose briefing and an outcome at the end
 of a session is the worst possible moment to ask for writing.
 
+**Status (2026-12-28).** `folio stop` requires `--outcome` and the note text.
+`session summarize --handoff` writes a draft (`meta.draft = true`) keyed by
+session id, but only when run by hand. Not done: the stop hook writing the
+draft, `--draft`, `--auto`, `--from`, `--summarize`, `--yes`, the evidence-built
+draft and the "draft handoff" label in `resume`.
+
 **Proposal.** Make the handoff **draft-first**: build a draft from local evidence
 already in the workspace, then let the agent or human edit it.
 
@@ -253,7 +272,10 @@ on the host's Stop hook. `init --hooks` installs SessionStart, Stop and
 PreCompact hooks; SessionStart prints compact ticket context. Write content is
 stored as blobs, snapshots are turn-linked and idempotent, and live sessions
 reconcile to ended after 60 seconds. MCP is explicitly **out of scope for this version**; the CLI
-and the agent instruction block are the only interfaces.
+and the agent instruction block are the only interfaces. Not done (2026-12-28):
+`init --project`, `--git`, `--force`, Git hooks for commits, and a `doctor`
+that checks the block content, installed hooks and plugin version (today it
+checks only that `CLAUDE.md` and `AGENTS.md` exist).
 
 **Proposal.** One idempotent command that wires the agent environment.
 
@@ -304,7 +326,9 @@ reconsidered later; it is not part of this version.
 `handoff` and `resolution` commands. It will choose wrong, and the dataset gets
 noisy.
 
-**Status.** `folio note` is implemented with inference and provenance.
+**Status.** `folio note` is implemented with inference and provenance. It
+infers `doc`, `log` and `journal` only; rules 2 and 3 (`resolution`, `handoff`)
+are not done (2026-12-28).
 
 **Proposal.** One write verb for agents, inference for the kind, typed records
 underneath.
@@ -382,7 +406,8 @@ Use it immediately for:
 - review findings published as tickets;
 - a future filter: "by Claude Code", "by me".
 
-**Status.** Phase A provenance is stamped by `note` and the entry commands.
+**Status.** Phase A provenance is stamped by `note` and the entry commands,
+without `model` (not done, 2026-12-28).
 Phase B is implemented as an append-only `tickets/<ticket-id>/events.ndjson`
 with `folio ticket history`.
 
@@ -472,6 +497,11 @@ make `--force` one flag away, and do not pretend Git gives strong coordination.
 
 **The issue.** The best evidence in the product is not wired into the work.
 
+**Status (2026-12-28).** Items 1 (body only) and 2 are done. Not done:
+structured verify `meta` (`run_id`, pass and fail counts), the latest-run
+summary and ticket badge, the completion gate (3), and the `## Evidence`
+section in `resume --compact` (4).
+
 **Proposal.** Make evidence a first-class part of the ticket.
 
 1. **Verify evidence.** `folio worklog write` is implemented for compatibility
@@ -506,7 +536,8 @@ link and evidence, not a full sync.
 ### 4.8 Prove it: instrumentation and a benchmark
 
 **Status.** `folio stats` and `folio doctor` now expose local workspace, capture
-and sync counts. The benchmark is not run yet.
+and sync counts. `stats` has no `--since` and none of the loop metrics below
+(2026-12-28). The benchmark is not run yet.
 
 **Proposal.** Instrument the loop locally, then run a small honest benchmark.
 
@@ -596,6 +627,9 @@ stale dataset teaches the wrong lesson.
 
 `folio resume <ticket> --compact` should be deterministic, capped at ~1,200
 tokens, and ordered so truncation removes the least important lines first.
+
+**Status (2026-12-28).** `--compact` exists with fixed per-section limits. The
+token budget, the truncation order and the `## Evidence` section are not done.
 
 ```
 ticket: oauth-callback-rejects-state · "OAuth callback rejects state on retry"

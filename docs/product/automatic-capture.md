@@ -4,19 +4,31 @@
 
 Status: proposal · Depends on: [agent-value-and-solutions](agent-value-and-solutions.md) · Related: [UI redesign brief](../ui/redesign-brief.md)
 
-**Implementation status (2026-12-04).** The Rust CLI now has
-`folio capture import`, `capture watch`, `capture status`, `session list`,
-`session show`, `session attach`, `session summarize`, `session snapshot`,
-`capture prune`, `stats`, `doctor` and `capture hook`. `init --hooks` installs
-SessionStart, Stop and PreCompact hooks into `.claude/settings.json`.
-SessionStart prints compact ticket context; Stop and PreCompact import and
-snapshot. Snapshots are tied to the last turn and skipped when that turn already
-has one. Write content is stored as content-addressed blobs and can be printed
-with `session blob`; live sessions reconcile to ended after 60 seconds.
-Claude transcripts are stored as session Markdown plus NDJSON events, with a
-local gzip raw archive. `capture watch` takes a Git snapshot after a changed
-session; turn-boundary precision is still coarse. Not implemented yet: full hook
-installation, automatic turn-boundary snapshots and Codex.
+**Implementation status (checked 2026-12-28).** The Rust CLI has
+`folio capture import`, `capture watch`, `capture status`, `capture prune`,
+`capture hook`, `session list`, `session show`, `session attach`,
+`session summarize`, `session snapshot`, `session blob`, `stats` and `doctor`.
+`init --hooks` installs SessionStart, Stop and PreCompact hooks into
+`.claude/settings.json`. SessionStart prints compact ticket context; Stop and
+PreCompact import and snapshot. Snapshots are tied to the last turn and skipped
+when that turn already has one. Write content is stored as content-addressed
+blobs; live sessions reconcile to ended after 60 seconds. Claude transcripts are
+stored as session Markdown plus NDJSON events, with a local gzip raw archive.
+Secret paths are redacted, sidechains are kept and `FOLIO_CAPTURE=0` disables
+the hook. Ticket mapping uses `FOLIO_TICKET`, the branch and the single
+`in_progress` ticket.
+
+Not implemented yet (each is a child ticket of `product-gaps-automatic-capture`
+in the `folio` project):
+
+- `capture import --since` and a 1 s watch interval (section 7);
+- consent output and `.folio/capture.toml` (sections 7 and 9);
+- per-project policy `off` / `metadata` / `full` (section 9);
+- the `CaptureSource` trait, and the Codex and generic adapters (section 11);
+- a snapshot at each turn end; today only hooks and `watch` take one (section 6);
+- the PostToolUse hook (section 10);
+- the desktop session reader (section 12);
+- the acceptance run (section 13).
 
 ---
 
@@ -422,6 +434,10 @@ Never render it as HTML. Keep tool output in code blocks.
 ---
 
 ## 10. Hooks (phase 2)
+
+**Status (2026-12-28).** `init --hooks` installs `session-start`, `stop` and
+`pre-compact` through `folio capture hook <event>`. `post-tool` is not
+installed, and `stop` does not record a handoff outcome yet.
 
 Add a folio Claude Code plugin. The repository's verify plugin already proves
 the hook shape:
