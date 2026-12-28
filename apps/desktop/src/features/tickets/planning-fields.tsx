@@ -1,9 +1,9 @@
 import { dayOf, formatDay, localDay } from '@thom/desktop-core/domain/day'
-import { Calendar, User } from 'lucide-static'
 import { createSignal, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { useContainer } from '_/app/container'
 import { useUserName } from '_/app/use-user-name'
+import { Calendar, User } from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 
 const TRIGGER =

@@ -2,7 +2,6 @@ import { formatAge } from '@thom/desktop-core/domain/age'
 import { excerptOf } from '@thom/desktop-core/domain/excerpt'
 import { hasBugWriteup, type Knowledge } from '@thom/desktop-core/domain/knowledge'
 import { useNavigate, useParams } from '@solidjs/router'
-import { BookOpen, Copy, Plus, Search } from 'lucide-static'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { fromPromise } from 'xstate'
@@ -10,6 +9,7 @@ import { useActor } from '_/app/actor/use-actor'
 import { useDataRefresh } from '_/app/refresh'
 import { useContainer } from '_/app/container'
 import { knowledgePath } from '_/app/route-paths'
+import { BookOpenThin as BookOpen, Copy, Plus, MagnifyingGlass as Search } from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 import { Markdown } from '_/components/markdown/markdown'
 import { LoadError } from '_/components/states/load-error'
@@ -73,7 +73,7 @@ const KnowledgeDetail = (props: { readonly note: Knowledge; readonly now: Date; 
 						<h2 class='text-strong min-w-0 flex-1 text-[22px]/7 font-medium'>{props.note.title}</h2>
 						<button
 							type='button'
-							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 shrink-0 items-center border px-2 text-[12px]'
+							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 shrink-0 items-center rounded-[5px] border px-2 text-[12px]'
 							onClick={() => start()}
 						>
 							{content.edit.value}
@@ -149,7 +149,7 @@ const KnowledgeDetail = (props: { readonly note: Knowledge; readonly now: Date; 
 							<button
 								type='button'
 								disabled={pending()}
-								class='bg-fg text-on-fg inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
+								class='folio-primary inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
 								onClick={() => void save()}
 							>
 								{pending() ? content.saving.value : content.save.value}
@@ -236,12 +236,12 @@ const KnowledgePage = () => {
 					class='border-line flex h-12 shrink-0 items-center justify-between gap-2 border-b pr-3 pl-[calc(var(--shell-inset,0px)+1rem)]'
 				>
 					<div class='flex min-w-0 flex-col'>
-						<h1 class='text-strong text-[15px] font-medium'>{content.title.value}</h1>
+						<h1 class='text-strong text-[15px] font-semibold'>{content.title.value}</h1>
 						<span class='text-muted text-[11px]'>{content.hint.value}</span>
 					</div>
 					<button
 						type='button'
-						class='bg-fg text-on-fg inline-flex h-6 items-center gap-1 px-2 text-[12px] hover:opacity-90'
+						class='folio-primary inline-flex h-6 items-center gap-1 px-2 text-[12px] hover:opacity-90'
 						onClick={() => setCreating(value => !value)}
 					>
 						<Icon svg={Plus} class='size-3' />
@@ -281,7 +281,7 @@ const KnowledgePage = () => {
 						<div class='flex gap-2'>
 							<button
 								type='button'
-								class='bg-fg text-on-fg inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
+								class='folio-primary inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
 								disabled={pending()}
 								onClick={() => void create()}
 							>

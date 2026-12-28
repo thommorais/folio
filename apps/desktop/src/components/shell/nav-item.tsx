@@ -13,10 +13,12 @@ type NavItemProps = {
 }
 
 const ITEM =
-	'text-fg hover:bg-dim flex h-7.5 shrink-0 items-center justify-between gap-2 px-2 text-[13px]/4'
+	'rounded-[5px] text-muted hover:text-fg hover:bg-dim flex h-7.5 shrink-0 items-center justify-between gap-2 px-2 text-[13px]/4'
 
-const ACTIVE_PREFIX = 'data-active:bg-dim data-active:text-strong data-active:[&_[data-nav-icon]]:text-accent'
-const ACTIVE_EXACT = 'aria-[current=page]:bg-dim aria-[current=page]:text-strong aria-[current=page]:[&_[data-nav-icon]]:text-accent'
+const ACTIVE_PREFIX =
+	'data-active:bg-dim data-active:text-strong data-active:font-medium data-active:[&_[data-nav-icon]]:text-accent'
+const ACTIVE_EXACT =
+	'aria-[current=page]:bg-dim aria-[current=page]:text-strong aria-[current=page]:font-medium aria-[current=page]:[&_[data-nav-icon]]:text-accent'
 
 const NavItem = (props: NavItemProps) => (
 	<a href={props.href} class={cn(ITEM, props.exact ? ACTIVE_EXACT : ACTIVE_PREFIX)}>

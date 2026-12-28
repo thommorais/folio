@@ -2,7 +2,6 @@ import { formatDay } from '@thom/desktop-core/domain/day'
 import { isTerminal } from '@thom/desktop-core/domain/ticket'
 import { useParams } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
-import { ChevronRight } from 'lucide-static'
 import { createEffect, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { fromPromise } from 'xstate'
@@ -10,6 +9,7 @@ import { useActor } from '_/app/actor/use-actor'
 import { useDataRefresh } from '_/app/refresh'
 import { useContainer } from '_/app/container'
 import { projectPath, ticketPath } from '_/app/route-paths'
+import { CaretRight as ChevronRight } from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 import { Markdown } from '_/components/markdown/markdown'
 import { PriorityChip } from '_/components/records/priority'
@@ -85,7 +85,7 @@ const TicketFullPage = () => {
 				<span class='border-line text-muted border px-1.5 py-0.5 font-mono text-[10px]'>{content.readOnly.value}</span>
 				<a
 					href={ticketPath(params.project, params.ticket)}
-					class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center border px-2 text-[12px]'
+					class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center rounded-[5px] border px-2 text-[12px]'
 				>
 					{content.openInList.value}
 				</a>
@@ -99,7 +99,7 @@ const TicketFullPage = () => {
 						<div class='h-full overflow-y-auto'>
 							<div class='mx-auto grid w-full max-w-240 grid-cols-1 gap-10 px-[max(1.5rem,var(--shell-inset,0px))] py-8 xl:grid-cols-[minmax(0,1fr)_17rem]'>
 								<article class='min-w-0'>
-									<h1 class='text-strong text-[24px]/8 font-medium text-pretty'>{current().title}</h1>
+									<h1 class='text-strong text-[24px]/8 font-semibold text-pretty'>{current().title}</h1>
 									<div class='border-line bg-dim/30 mt-3 flex items-center gap-2 border px-3 py-1.5'>
 										<span class='text-muted font-mono text-[10px]'>{content.note.value}</span>
 										<span class={`flex-1 text-[13px] ${current().note ? 'text-fg' : 'text-muted'}`}>

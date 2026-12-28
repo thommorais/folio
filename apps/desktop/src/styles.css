@@ -1,49 +1,51 @@
 @import 'tailwindcss';
 @import '@journ/bloom-solid/tokens.css';
-@import '@fontsource/hedvig-letters-sans';
+@import '@fontsource-variable/inter';
 @import '@fontsource-variable/jetbrains-mono';
 
 @source '../node_modules/@journ/bloom-solid/dist';
 
 :root {
 	color-scheme: light dark;
+	--folio-primary: light-dark(#ff5714, #ff5714);
+	--folio-on-primary: light-dark(#ffffff, #ffffff);
 	--folio-canvas: light-dark(#ffffff, #262626);
-	--folio-fg: light-dark(#121212, #e5e5e5);
-	--folio-muted: light-dark(#121212b3, #b2b2b2);
-	--folio-faint: light-dark(#1212129e, #9c9c9c);
-	--folio-line: light-dark(#dbdad7, #333333);
-	--folio-dim: light-dark(#12121214, #333333);
-	--folio-amber: light-dark(#935b00, #f4be40);
-	--folio-red: light-dark(#c62828, #f18392);
-	--folio-blue: light-dark(#0b6bcb, #51ace3);
-	--folio-mint: light-dark(#007a42, #63d18d);
-	--folio-highlight: light-dark(#12121238, #fafafa47);
-	--folio-scrim: light-dark(#ffffff99, #1a1a1acc);
-	--folio-wash-open: light-dark(#12121214, #333333);
-	--folio-wash-progress: light-dark(#fccf2840, #333333);
-	--folio-wash-cancelled: light-dark(#1212120a, #2b2b2b);
-	--folio-text-progress: light-dark(#121212, #f4be40);
-	--folio-text-blocked: light-dark(#121212, #f18392);
-	--folio-text-pending: light-dark(#121212, #a692cf);
-	--folio-text-done: light-dark(#121212, #51ace3);
-	--folio-strong: light-dark(#121212, #ffffff);
-	--folio-icon: light-dark(#121212b3, #999999);
-	--folio-accent: light-dark(#121212, #ff5714);
-	--folio-sidebar: light-dark(#ffffff, #1a1a1a);
+	--folio-fg: light-dark(#202125, #e5e5e5);
+	--folio-muted: light-dark(#60626b, #b2b2b2);
+	--folio-faint: light-dark(#686b75, #9c9c9c);
+	--folio-line: light-dark(#e6e7eb, #333333);
+	--folio-dim: light-dark(#f0f1f4, #333333);
+	--folio-amber: light-dark(#ac4d08, #f4be40);
+	--folio-red: light-dark(#c52349, #f18392);
+	--folio-blue: light-dark(#0865d2, #51ace3);
+	--folio-mint: light-dark(#107046, #63d18d);
+	--folio-highlight: light-dark(#297fff30, #fafafa47);
+	--folio-scrim: light-dark(#14182435, #1a1a1acc);
+	--folio-wash-open: light-dark(#f0f1f4, #333333);
+	--folio-wash-progress: light-dark(#fff0e2, #333333);
+	--folio-wash-cancelled: light-dark(#f5f5f6, #2b2b2b);
+	--folio-text-progress: light-dark(#a54708, #f4be40);
+	--folio-text-blocked: light-dark(#ba1b43, #f18392);
+	--folio-text-pending: light-dark(#125dbe, #a692cf);
+	--folio-text-done: light-dark(#107046, #51ace3);
+	--folio-strong: light-dark(#101115, #ffffff);
+	--folio-icon: light-dark(#61646e, #999999);
+	--folio-accent: light-dark(#101115, #ff5714);
+	--folio-sidebar: light-dark(#fafafb, #1a1a1a);
 	--folio-panel: light-dark(#ffffff, #242424);
 	--folio-overlay: light-dark(#ffffff, #2b2b2b);
-	--folio-raised: light-dark(#ffffff, #303030);
-	--folio-edge: light-dark(#dbdad7, #4d4d4d);
-	--folio-field: light-dark(#dbdad7, #404040);
-	--folio-track: light-dark(#12121214, #4d4d4d);
+	--folio-raised: light-dark(#f9f9fa, #303030);
+	--folio-edge: light-dark(#dcdddf, #4d4d4d);
+	--folio-field: light-dark(#dcdddf, #404040);
+	--folio-track: light-dark(#e5e6ea, #4d4d4d);
 	--folio-on-fg: light-dark(#ffffff, #1a1a1a);
-	--folio-pending: light-dark(#0b6bcb, #a692cf);
-	--folio-indigo: light-dark(#6875f6, #51ace3);
-	--folio-wash-blocked: light-dark(#ef444426, #333333);
-	--folio-wash-pending: light-dark(#3ba6f526, #333333);
-	--folio-wash-done: light-dark(#6875f626, #333333);
-	--folio-tint-coral: light-dark(#ef44441a, #ed45561a);
-	--folio-edge-coral: light-dark(#ef444466, #ed455666);
+	--folio-pending: light-dark(#125dbe, #a692cf);
+	--folio-indigo: light-dark(#267df0, #51ace3);
+	--folio-wash-blocked: light-dark(#ffe9ee, #333333);
+	--folio-wash-pending: light-dark(#e7f1ff, #333333);
+	--folio-wash-done: light-dark(#dff7ea, #333333);
+	--folio-tint-coral: light-dark(#fff3f6, #ed45561a);
+	--folio-edge-coral: light-dark(#f8becd, #ed455666);
 }
 
 :root.light {
@@ -55,20 +57,22 @@
 }
 
 @theme inline {
-	--font-sans: 'Hedvig Letters Sans', ui-sans-serif, system-ui, sans-serif;
+	--font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
 	--font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
 	--font-bloom-display: var(--font-sans);
-	--radius-bloom: 0rem;
+	--radius-bloom: 0.375rem;
 
 	--color-bloom-canvas: #ffffff;
-	--color-bloom-surface: #ffffff;
-	--color-bloom-foreground: #121212;
-	--color-bloom-line: #dbdad7;
+	--color-bloom-surface: #f9f9fa;
+	--color-bloom-foreground: #202125;
+	--color-bloom-line: #e6e7eb;
 	--color-bloom-canvas-dark: #262626;
 	--color-bloom-surface-dark: #2b2b2b;
 	--color-bloom-foreground-dark: #e5e5e5;
 	--color-bloom-line-dark: #404040;
 
+	--color-primary: var(--folio-primary);
+	--color-on-primary: var(--folio-on-primary);
 	--color-canvas: var(--folio-canvas);
 	--color-fg: var(--folio-fg);
 	--color-muted: var(--folio-muted);
@@ -148,6 +152,15 @@
 		-webkit-font-smoothing: antialiased;
 	}
 
+	h1,
+	h2 {
+		letter-spacing: -0.025em;
+	}
+
+	:where(input, select, textarea, button).border-field {
+		border-radius: 6px;
+	}
+
 	body {
 		overflow: hidden;
 		user-select: none;
@@ -185,6 +198,13 @@
 	animation: folio-arrive 600ms ease-out;
 }
 
+@utility folio-primary {
+	background-color: var(--folio-primary);
+	color: var(--folio-on-primary);
+	border-radius: 5px;
+	font-weight: 500;
+}
+
 @utility focus-bare {
 	outline: none;
 }
@@ -198,6 +218,7 @@
 	outline-offset: -1px;
 }
 
+.folio-primary:focus-visible,
 .bg-fg:focus-visible {
 	outline-offset: 2px;
 }

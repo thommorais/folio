@@ -1,23 +1,21 @@
 import type { Priority } from '@thom/desktop-core/domain/ticket'
-import { SignalHigh, SignalLow, SignalMedium } from 'lucide-static'
 import { useIntlayer } from 'solid-intlayer'
 import { cn } from 'tailwind-variants'
+import high from '_/assets/priority/high.svg?raw'
+import low from '_/assets/priority/low.svg?raw'
+import medium from '_/assets/priority/medium.svg?raw'
 import { Icon } from '_/components/icon'
 
-const GLYPHS: Record<Priority, { readonly svg: string; readonly color: string }> = {
-	high: { svg: SignalHigh, color: 'text-fg' },
-	medium: { svg: SignalMedium, color: 'text-muted' },
-	low: { svg: SignalLow, color: 'text-muted' },
-}
+const GLYPHS: Record<Priority, string> = { low, medium, high }
 
 const PriorityGlyph = (props: { readonly priority: Priority; readonly class?: string }) => {
 	const content = useIntlayer('records')
 
 	return (
 		<Icon
-			svg={GLYPHS[props.priority].svg}
+			svg={GLYPHS[props.priority]}
 			label={`${content.priorityLabel.value}: ${content.priorities[props.priority].value}`}
-			class={cn('size-4', GLYPHS[props.priority].color, props.class)}
+			class={cn('text-fg size-4', props.class)}
 		/>
 	)
 }
@@ -26,8 +24,8 @@ const PriorityChip = (props: { readonly priority: Priority }) => {
 	const content = useIntlayer('records')
 
 	return (
-		<span class='border-line text-fg inline-flex items-center gap-1 border px-1.5 py-[3px] font-mono text-[11px]/4'>
-			<Icon svg={GLYPHS[props.priority].svg} class={cn('size-4', GLYPHS[props.priority].color)} />
+		<span class='border-line text-fg bg-raised inline-flex items-center gap-1 rounded-[4px] border px-1.5 py-[3px] font-mono text-[11px]/4'>
+			<Icon svg={GLYPHS[props.priority]} class='size-4' />
 			{content.priorities[props.priority].value}
 		</span>
 	)

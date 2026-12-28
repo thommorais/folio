@@ -1,7 +1,7 @@
 import type { WorkspaceError } from '@thom/desktop-core/ports/workspace'
-import { FolderOpen } from 'lucide-static'
 import { createSignal, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
+import { FolderOpen } from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 import { Button } from '_/components/ui/button'
 

@@ -1,11 +1,11 @@
 import { PRIORITIES, type Priority, SIZES, type Size, type Ticket } from '@thom/desktop-core/domain/ticket'
 import { localDay } from '@thom/desktop-core/domain/day'
 import type { TicketDraft, TicketsError } from '@thom/desktop-core/ports/tickets'
-import { CornerDownRight, Plus, X } from 'lucide-static'
 import { createEffect, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { useContainer } from '_/app/container'
 import { useUserName } from '_/app/use-user-name'
+import { ArrowBendDownRight as CornerDownRight, Plus, X } from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 import { Modal } from '_/components/ui/modal'
 
@@ -266,7 +266,7 @@ const NewTicketForm = (props: NewTicketFormProps) => {
 				</button>
 				<button
 					type='submit'
-					class='bg-fg text-on-fg inline-flex h-7.5 items-center gap-1.5 px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
+					class='folio-primary inline-flex h-7.5 items-center gap-1.5 px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
 					disabled={pending()}
 				>
 					<Icon svg={Plus} />
@@ -302,7 +302,7 @@ const NewTicketPanel = (props: Omit<NewTicketDialogProps, 'open'>) => {
 		>
 			<header class='border-line flex h-14 shrink-0 items-center gap-3 border-b pr-3 pl-4'>
 				<div class='flex min-w-0 flex-1 flex-col'>
-					<h2 class='text-strong text-[15px] font-medium'>{content.newTicketTitle.value}</h2>
+					<h2 class='text-strong text-[15px] font-semibold'>{content.newTicketTitle.value}</h2>
 					<span class='text-muted text-[11px]'>{content.newTicketIn({ project: props.projectName }).value}</span>
 				</div>
 				<button
@@ -331,7 +331,7 @@ const NewTicketPanel = (props: Omit<NewTicketDialogProps, 'open'>) => {
 					<button
 						ref={element => queueMicrotask(() => element.focus())}
 						type='button'
-						class='bg-fg text-on-fg h-7 shrink-0 px-2 text-[12px] hover:opacity-90'
+						class='folio-primary h-7 shrink-0 px-2 text-[12px] hover:opacity-90'
 						onClick={keepEditing}
 					>
 						{content.draft.keepEditing.value}

@@ -1,5 +1,5 @@
-import { Plus } from 'lucide-static'
 import { useIntlayer } from 'solid-intlayer'
+import { Plus } from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 import { Button } from '_/components/ui/button'
 import { Segmented } from '_/components/ui/segmented'
@@ -18,9 +18,9 @@ const TicketsHeader = (props: TicketsHeaderProps) => {
 	return (
 		<header
 			data-tauri-drag-region
-			class='border-line flex h-12 shrink-0 items-center gap-4 border-b pr-3 pl-[calc(var(--shell-inset,0px)+1rem)]'
+			class='border-line grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 border-b px-3'
 		>
-			<h1 id='tickets-title' class='text-strong text-[15px] font-medium'>
+			<h1 id='tickets-title' class='text-strong pl-[calc(var(--shell-inset,0px)+0.25rem)] text-[15px] font-semibold'>
 				{content.title.value}
 			</h1>
 			<Segmented.Root defaultValue='list' value={props.view} onValueChange={value => props.onView(value as TicketView)}>
@@ -30,7 +30,7 @@ const TicketsHeader = (props: TicketsHeaderProps) => {
 					<Segmented.Trigger value='map'>{content.map.value}</Segmented.Trigger>
 				</Segmented.List>
 			</Segmented.Root>
-			<Button tone='primary' class='ml-auto shrink-0' onClick={() => props.onNew()}>
+			<Button tone='primary' class='shrink-0 justify-self-end' onClick={() => props.onNew()}>
 				<Icon svg={Plus} />
 				{content.newTicket.value}
 			</Button>

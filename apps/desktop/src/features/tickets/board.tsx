@@ -40,7 +40,7 @@ const BoardCard = (props: {
 				setDragging(true)
 			}}
 			onDragEnd={() => setDragging(false)}
-			class={`hover:border-fg border transition-colors ${props.selected ? 'border-fg bg-dim' : 'border-line'} ${dragging() ? 'opacity-40' : ''}`}
+			class={`hover:border-fg rounded-lg border transition-colors ${props.selected ? 'border-fg bg-dim' : 'border-line bg-raised'} ${dragging() ? 'opacity-40' : ''}`}
 		>
 			<a
 				href={hrefOf(props.project, props.ticket.slug)}

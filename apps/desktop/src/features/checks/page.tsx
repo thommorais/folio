@@ -1,7 +1,6 @@
 import { formatAge } from '@thom/desktop-core/domain/age'
 import type { CheckResult, CheckRun, WaitingReview } from '@thom/desktop-core/domain/check'
 import { useLocation, useSearchParams } from '@solidjs/router'
-import { Check, Copy, ShieldCheck } from 'lucide-static'
 import { ok } from '@thom/safe-return'
 import { createSignal, For, onSettled, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
@@ -9,6 +8,7 @@ import { fromPromise } from 'xstate'
 import { useActor } from '_/app/actor/use-actor'
 import { useDataRefresh } from '_/app/refresh'
 import { useContainer } from '_/app/container'
+import { Check, Copy, ShieldCheckThin as ShieldCheck } from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
@@ -172,7 +172,7 @@ const ChecksPage = () => {
 					<Show when={container.checks}>
 						<button
 							type='button'
-							class='bg-fg text-on-fg inline-flex h-7.5 items-center gap-1.5 px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
+							class='folio-primary inline-flex h-7.5 items-center gap-1.5 px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
 							disabled={pending() || !available()}
 							title={available() ? undefined : content.emptyTitle.value}
 							onClick={() => void runChecks()}
@@ -186,7 +186,7 @@ const ChecksPage = () => {
 			<Show when={container.checks === undefined}>
 				<div class='flex flex-col items-start gap-2 px-8 pt-10'>
 					<Icon svg={ShieldCheck} class='text-muted size-5' />
-					<h2 class='text-strong text-[15px] font-medium'>{content.emptyTitle.value}</h2>
+					<h2 class='text-strong text-[15px] font-semibold'>{content.emptyTitle.value}</h2>
 					<p class='text-muted max-w-96 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
 				</div>
 			</Show>
@@ -244,7 +244,7 @@ const ChecksPage = () => {
 										when={available()}
 										fallback={
 											<div class='flex flex-col items-start gap-2'>
-												<h2 class='text-strong text-[15px] font-medium'>{content.emptyTitle.value}</h2>
+												<h2 class='text-strong text-[15px] font-semibold'>{content.emptyTitle.value}</h2>
 												<p class='text-muted max-w-96 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
 											</div>
 										}
@@ -260,7 +260,7 @@ const ChecksPage = () => {
 												<span class={`font-mono text-[12px] ${TONE[run().status]}`}>
 													{content.statuses[run().status].value}
 												</span>
-												<h2 class='text-strong text-[20px]/7 font-medium'>{run().goal || content.untitled.value}</h2>
+												<h2 class='text-strong text-[20px]/7 font-semibold'>{run().goal || content.untitled.value}</h2>
 											</div>
 											<span class='text-muted font-mono text-[11px]'>
 												{run().repo} · {content.started({ age: formatAge(run().startedAt, now()) }).value}

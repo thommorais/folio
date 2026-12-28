@@ -56,7 +56,7 @@ const Modal = (props: ModalProps) => {
 				props.onClose()
 			}}
 		>
-			<div class={cn('border-field bg-overlay flex flex-col shadow-2xl', props.class)}>{props.children}</div>
+			<div class={cn('border-field bg-overlay rounded-lg flex flex-col shadow-2xl', props.class)}>{props.children}</div>
 		</dialog>
 	)
 }

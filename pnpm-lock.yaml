@@ -244,15 +244,18 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@fontsource-variable/inter':
+        specifier: ^5.3.0
+        version: 5.3.0
       '@fontsource-variable/jetbrains-mono':
         specifier: ^5.3.1
         version: 5.3.1
-      '@fontsource/hedvig-letters-sans':
-        specifier: ^5.3.2
-        version: 5.3.2
       '@journ/bloom-solid':
         specifier: 0.1.11
         version: 0.1.11(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(supports-color@7.2.0)(tailwind-merge@3.7.0)(tailwindcss@4.3.3)
+      '@phosphor-icons/core':
+        specifier: ^2.1.1
+        version: 2.1.1
       '@solidjs/router':
         specifier: ^2.0.1
         version: 2.0.1(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)
@@ -283,9 +286,6 @@ importers:
       intlayer:
         specifier: ^9.9.3
         version: 9.10.0(supports-color@7.2.0)(zod@4.6.7)
-      lucide-static:
-        specifier: ^1.52.0
-        version: 1.88.0
       mdast-util-from-markdown:
         specifier: ^2.1.0
         version: 2.1.0(supports-color@7.2.0)
@@ -946,11 +946,11 @@ packages:
       '@noble/hashes':
         optional: true
 
+  '@fontsource-variable/inter@5.3.0':
+    resolution: {integrity: sha512-OupL48va4JNofb97w6NYeF9S7W/kHNKM0Er8Dem5nqi4jeOLrVJDoE8tZEpnMJmtkvNbB1EIPPwHcdkF6b1oUA==}
+
   '@fontsource-variable/jetbrains-mono@5.3.1':
     resolution: {integrity: sha512-vMT6GZLekHGSS+WxmiIcIiA7rStudDPKVMNezDVonS/8cVB12vyF0bhGAHWWBJuTq4c8VYf36/N+eMLhlPsQBg==}
-
-  '@fontsource/hedvig-letters-sans@5.3.2':
-    resolution: {integrity: sha512-0g/OfwZ6N0fFK7UMDKIC3UhX4sNiXoWBpC9ZhPL82ljI4cPcBninkpe6C9Ut7e9tLXMIBDljhzIBvDDxfLeLWA==}
 
   '@intlayer/analytics@9.10.0':
     resolution: {integrity: sha512-0Ptl2vSXEAw8z88hkJ4OwUAX2vyw/DamTnJVRvS8HnpJBeZxsAYX2+sAeUA4y6XmY8yxHGJiN3VcsIWGf291Qg==}
@@ -3278,9 +3278,6 @@ packages:
     resolution: {integrity: sha512-U4N8FgzmWxc8k1VH8Kr6lQg18U7Fjvby6wXHVRX/ZZ7IwWbRMgrRbP0Wrb5q5NVinryp4SQampHKdvtecItxUg==}
     engines: {node: 20 || >=22}
 
-  lucide-static@1.88.0:
-    resolution: {integrity: sha512-/E43zb8yw9O9PKXZQjH9lxf/5Bqq5FhRgVx23y+b+WlHhLsMxjUMo6N59L6A18DVjBx31GRGek303JI4Ia+/2A==}
-
   lz-string@1.5.0:
     resolution: {integrity: sha512-h5bgJWpxJNswbU7qCrV0tIKQCaS3blPDrqKWx+QxzuzL1zGUzij9XCWLrSLsJPu5t+eWA/ycetzYAO5IOMcWAQ==}
     hasBin: true
@@ -4708,9 +4705,9 @@ snapshots:
 
   '@exodus/bytes@1.16.0': {}
 
-  '@fontsource-variable/jetbrains-mono@5.3.1': {}
+  '@fontsource-variable/inter@5.3.0': {}
 
-  '@fontsource/hedvig-letters-sans@5.3.2': {}
+  '@fontsource-variable/jetbrains-mono@5.3.1': {}
 
   '@intlayer/analytics@9.10.0(zod@4.6.7)':
     dependencies:
@@ -6723,8 +6720,6 @@ snapshots:
   loupe@3.2.1: {}
 
   lru-cache@11.5.3: {}
-
-  lucide-static@1.88.0: {}
 
   lz-string@1.5.0: {}
 

@@ -6,9 +6,9 @@ import {
 	type Ticket,
 } from '@thom/desktop-core/domain/ticket'
 import type { TicketsError } from '@thom/desktop-core/ports/tickets'
-import { Plus, X } from 'lucide-static'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
+import { Plus, X } from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 import { StatusGlyph } from '_/components/records/status'
 import { Button } from '_/components/ui/button'

@@ -1,9 +1,9 @@
 import { entryHeadline } from '@thom/desktop-core/domain/entry'
 import { useParams } from '@solidjs/router'
-import { ChevronRight } from 'lucide-static'
 import { For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { activityPath, logPath, ticketPath } from '_/app/route-paths'
+import { CaretRight as ChevronRight } from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 import { Markdown } from '_/components/markdown/markdown'
 import { KindLabel } from '_/components/records/kind'
@@ -68,12 +68,12 @@ const LogPage = () => {
 									)}
 								</Show>
 							</div>
-							<h1 class='text-strong text-[24px]/8 font-medium text-pretty'>{entryHeadline(current())}</h1>
+							<h1 class='text-strong text-[24px]/8 font-semibold text-pretty'>{entryHeadline(current())}</h1>
 							<Show when={ticket()}>
 								{linked => (
 									<a
 										href={ticketPath(params.project, linked().slug)}
-										class='border-line hover:bg-dim mt-4 flex items-center gap-2 border px-3 py-2'
+										class='border-line bg-raised hover:bg-dim mt-4 flex items-center gap-2 rounded-lg border px-3 py-2'
 									>
 										<StatusGlyph status={linked().status} />
 										<span class='text-fg min-w-0 flex-1 truncate text-[13px]'>{linked().title}</span>

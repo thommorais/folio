@@ -105,7 +105,7 @@ const NewEntryForm = (props: NewEntryFormProps) => {
 				<button
 					type='submit'
 					disabled={pending()}
-					class='bg-fg text-on-fg inline-flex h-8 items-center px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
+					class='folio-primary inline-flex h-8 items-center px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
 				>
 					{content.submit.value}
 				</button>

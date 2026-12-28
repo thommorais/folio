@@ -1,7 +1,6 @@
 import { dayOf, formatDay } from '@thom/desktop-core/domain/day'
 import { TICKET_STATUSES, type TicketStatus } from '@thom/desktop-core/domain/ticket'
 import { err, ok, type Safe } from '@thom/safe-return'
-import { ChevronDown, ChevronRight } from 'lucide-static'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { fromPromise } from 'xstate'
@@ -10,7 +9,9 @@ import { useDataRefresh } from '_/app/refresh'
 import { useContainer } from '_/app/container'
 import { ticketPath } from '_/app/route-paths'
 import { useUserName } from '_/app/use-user-name'
+import { CaretDown as ChevronDown, CaretRight as ChevronRight } from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
+import { PriorityGlyph } from '_/components/records/priority'
 import { StatusGlyph } from '_/components/records/status'
 import { TagChip } from '_/components/ui/tag-chip'
 import { LoadError } from '_/components/states/load-error'
@@ -118,7 +119,7 @@ const MyWorkPage = () => {
 							when={mine().length > 0}
 							fallback={
 								<div class='flex flex-col items-start gap-2 pt-10 pr-4 pl-[calc(var(--shell-inset,0px)+1.5rem)]'>
-									<h2 class='text-strong text-[15px] font-medium'>{content.emptyTitle.value}</h2>
+									<h2 class='text-strong text-[15px] font-semibold'>{content.emptyTitle.value}</h2>
 									<p class='text-muted max-w-96 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
 									<code class='bg-dim text-muted mt-1 px-2 py-1 font-mono text-[12px]'>{content.emptyHint.value}</code>
 								</div>
@@ -151,6 +152,7 @@ const MyWorkPage = () => {
 												<For each={group}>
 													{item => (
 														<li class='border-line flex h-8 items-center gap-2 border-b pr-4 pl-[calc(var(--shell-inset,0px)+1.5rem)]'>
+															<PriorityGlyph priority={item.ticket.priority} />
 															<Show when={groupBy() === 'project'}>
 																<StatusGlyph status={item.ticket.status} />
 															</Show>

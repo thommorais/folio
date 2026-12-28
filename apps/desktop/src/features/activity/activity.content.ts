@@ -1,15 +1,14 @@
-import { type Dictionary, t } from 'intlayer'
+import { type Dictionary, insert, t } from 'intlayer'
 
 const activityContent = {
 	key: 'activity',
 	content: {
 		title: t({ en: 'Activity' }),
-		hint: t({ en: 'every record, newest first' }),
 		all: t({ en: 'All' }),
 		ticketFilter: t({ en: 'Ticket' }),
-		allTickets: t({ en: 'All tickets' }),
+		allTickets: t({ en: 'any' }),
 		sinceFilter: t({ en: 'Since' }),
-		anyTime: t({ en: 'Any time' }),
+		anyTime: t({ en: 'any' }),
 		last24h: t({ en: 'Last 24 hours' }),
 		last7d: t({ en: 'Last 7 days' }),
 		last30d: t({ en: 'Last 30 days' }),
@@ -24,7 +23,21 @@ const activityContent = {
 		loadFailed: t({ en: 'Could not load the activity.' }),
 		today: t({ en: 'Today' }),
 		yesterday: t({ en: 'Yesterday' }),
-		open: t({ en: 'Open' }),
+		kindFilter: t({ en: 'Kind' }),
+		newItems: t({ en: insert('{{count}} new') }),
+		openPermalink: t({ en: 'Open permalink' }),
+		copyLink: t({ en: 'Copy link' }),
+		copied: t({ en: 'Copied' }),
+		writeLog: t({ en: 'Write log' }),
+		logTicket: t({ en: 'Ticket for this log' }),
+		chooseTicket: t({ en: 'Choose a ticket' }),
+		logBody: t({ en: 'Log' }),
+		logPlaceholder: t({ en: 'What happened, in markdown.' }),
+		logRequired: t({ en: 'A log needs a ticket and some text.' }),
+		logFailed: t({ en: 'Could not save the log.' }),
+		saveLog: t({ en: 'Save log' }),
+		savingLog: t({ en: 'Saving…' }),
+		cancel: t({ en: 'Cancel' }),
 	},
 } satisfies Dictionary
 

@@ -67,6 +67,12 @@ describe.each(['light', 'dark'] as const)('%s theme', theme => {
 		expect(contrast(over(token('on-fg', theme), button), button)).toBeGreaterThanOrEqual(4.5)
 	})
 
+	it('keeps white icons and labels visible on the orange call to action', () => {
+		const button = over(token('primary', theme), canvas)
+		expect(token('on-primary', theme)).toBe('#ffffff')
+		expect(contrast(over(token('on-primary', theme), button), button)).toBeGreaterThanOrEqual(3)
+	})
+
 	it('keeps the focus ring visible', () => {
 		const ring = over(token('blue', theme), canvas)
 		expect(contrast(ring, canvas)).toBeGreaterThanOrEqual(3)

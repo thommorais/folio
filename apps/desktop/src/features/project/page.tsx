@@ -4,13 +4,20 @@ import { isOpenPlan, type Plan } from '@thom/desktop-core/domain/plan'
 import { type Progress, type Ticket, isDecisionTicket, isTerminal } from '@thom/desktop-core/domain/ticket'
 import { useParams } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
-import { CircleDot, CircleExclamationPoint, CirclePause, Clock, CornerDownRight } from 'lucide-static'
 import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { decisionPath, docPath, homePath, planPath, ticketPath } from '_/app/route-paths'
+import {
+	RadioButton as CircleDot,
+	WarningCircle as CircleExclamationPoint,
+	PauseCircle as CirclePause,
+	Clock,
+	ArrowBendDownRight as CornerDownRight,
+} from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 import { KindLabel } from '_/components/records/kind'
 import { ProgressMeter } from '_/components/records/progress'
+import { PriorityGlyph } from '_/components/records/priority'
 import { StatusGlyph } from '_/components/records/status'
 import { WayfinderChip } from '_/components/records/wayfinder'
 import { useShell } from '_/components/shell/shell-context'
@@ -47,7 +54,7 @@ const Stat = (props: {
 	readonly value: JSX.Element
 	readonly children: JSX.Element
 }) => (
-	<div class='border-line flex min-w-0 flex-col gap-1 border p-3'>
+	<div class='border-line bg-raised flex min-w-0 flex-col gap-1 rounded-lg border p-3'>
 		<span class='text-muted flex items-center gap-1.5 text-[11px]/4'>
 			<Icon svg={props.icon} class={`size-3.5 ${props.tone}`} />
 			{props.label}
@@ -61,7 +68,10 @@ const OverviewPage = () => {
 	const content = useIntlayer('overview')
 	const params = useParams<{ readonly project: string }>()
 	const shell = useShell()
-	const { data, loading, failed, retry } = useProjectData(() => params.project, ['tickets', 'entries', 'decisions', 'plans'])
+	const { data, loading, failed, retry } = useProjectData(
+		() => params.project,
+		['tickets', 'entries', 'decisions', 'plans'],
+	)
 	const project = () => shell.projects().find(item => item.slug === params.project)
 	const now = () => new Date()
 	const [marker, setMarker] = createSignal<Date>()
@@ -147,7 +157,7 @@ const OverviewPage = () => {
 				actions={
 					<button
 						type='button'
-						class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center gap-1.5 border px-2.5 text-[13px]'
+						class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center gap-1.5 rounded-[5px] border px-2.5 text-[13px]'
 						onClick={markSeen}
 					>
 						{content.markSeen.value}
@@ -211,7 +221,7 @@ const OverviewPage = () => {
 
 								<section class='pt-8' aria-labelledby='overview-digest'>
 									<div class='flex items-center gap-2 pb-2'>
-										<h2 id='overview-digest' class='text-strong text-[15px] font-medium'>
+										<h2 id='overview-digest' class='text-strong text-[15px] font-semibold'>
 											{marker() ? content.sinceLastVisit.value : content.recentActivity.value}
 										</h2>
 										<span class='text-muted font-mono text-[11px]'>{content.readMarker.value}</span>
@@ -289,7 +299,7 @@ const OverviewPage = () => {
 
 								<section class='pt-8' aria-labelledby='overview-in-flight'>
 									<div class='flex items-baseline gap-2 pb-2'>
-										<h2 id='overview-in-flight' class='text-strong text-[15px] font-medium'>
+										<h2 id='overview-in-flight' class='text-strong text-[15px] font-semibold'>
 											{content.inFlight.value}
 										</h2>
 										<span class='text-muted font-mono text-[11px]'>{content.inFlightHint.value}</span>
@@ -301,6 +311,7 @@ const OverviewPage = () => {
 										>
 											{ticket => (
 												<li class='border-line flex h-10 items-center gap-2 border-b'>
+													<PriorityGlyph priority={ticket.priority} />
 													<StatusGlyph status={ticket.status} />
 													<a
 														href={ticketPath(params.project, ticket.slug)}
@@ -329,7 +340,7 @@ const OverviewPage = () => {
 
 								<section class='pt-8' aria-labelledby='overview-waiting'>
 									<div class='flex items-baseline gap-2 pb-2'>
-										<h2 id='overview-waiting' class='text-strong text-[15px] font-medium'>
+										<h2 id='overview-waiting' class='text-strong text-[15px] font-semibold'>
 											{content.waiting.value}
 										</h2>
 										<span class='text-muted font-mono text-[11px]'>{content.waitingHint.value}</span>
@@ -351,7 +362,7 @@ const OverviewPage = () => {
 													<span class='flex-1' />
 													<a
 														href={ticketPath(params.project, ticket.slug)}
-														class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center gap-1.5 border px-2 text-[13px]'
+														class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center gap-1.5 rounded-[5px] border px-2 text-[13px]'
 													>
 														{content.recordAnswer.value}
 													</a>

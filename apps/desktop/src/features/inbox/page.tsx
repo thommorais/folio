@@ -107,7 +107,7 @@ const InboxPage = () => {
 						/>
 						<button
 							type='button'
-							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center gap-1.5 border px-2.5 text-[13px]'
+							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center gap-1.5 rounded-[5px] border px-2.5 text-[13px]'
 							onClick={markAll}
 						>
 							{content.markAllRead.value}
@@ -130,7 +130,7 @@ const InboxPage = () => {
 							when={items().length > 0}
 							fallback={
 								<div class='border-line mt-5 border-y py-6'>
-									<h2 class='text-strong text-[15px] font-medium'>{content.whatLandsHere.value}</h2>
+									<h2 class='text-strong text-[15px] font-semibold'>{content.whatLandsHere.value}</h2>
 									<ul class='pt-2'>
 										<For each={KIND_ORDER}>
 											{kind => (

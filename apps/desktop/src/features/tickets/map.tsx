@@ -26,7 +26,7 @@ const Node = (props: {
 			href={ticketPath(props.project, props.ticket.slug, focus())}
 			data-node={props.ticket.id}
 			onMouseEnter={() => props.onHover()}
-			class={`flex w-56 flex-col gap-1 border p-3 transition-opacity ${props.dimmed ? 'opacity-40' : ''} ${props.root ? 'border-amber border-2' : 'border-line hover:border-fg'}`}
+			class={`flex w-56 flex-col gap-1 rounded-lg border p-3 transition-opacity ${props.dimmed ? 'opacity-40' : ''} ${props.root ? 'border-amber border-2' : 'border-line hover:border-fg'}`}
 		>
 			<span class='flex items-center gap-1.5'>
 				<StatusGlyph status={props.ticket.status} />
@@ -109,7 +109,7 @@ const MapView = (props: MapViewProps) => {
 				when={root()}
 				fallback={
 					<div class='flex flex-1 flex-col items-center justify-center gap-2 px-8 text-center'>
-						<h2 class='text-strong text-[15px] font-medium'>{content.mapEmptyTitle.value}</h2>
+						<h2 class='text-strong text-[15px] font-semibold'>{content.mapEmptyTitle.value}</h2>
 						<p class='text-muted max-w-80 text-[13px] text-pretty'>{content.mapEmptyDetail.value}</p>
 						<code class='bg-dim text-muted mt-1 px-2 py-1 font-mono text-[12px]'>{content.mapEmptyHint.value}</code>
 					</div>

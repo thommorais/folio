@@ -69,7 +69,7 @@ const GeneralSettings = (props: { project: Project }) => {
 			<div class='flex items-center gap-2 pt-2'>
 				<button
 					type='button'
-					class='bg-fg text-on-fg inline-flex h-7.5 items-center px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
+					class='folio-primary inline-flex h-7.5 items-center px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
 					disabled={operation.pending()}
 					onClick={save}
 				>

@@ -3,10 +3,10 @@ import { type Entry, entryHeadline } from '@thom/desktop-core/domain/entry'
 import { excerptOf } from '@thom/desktop-core/domain/excerpt'
 import type { Ticket } from '@thom/desktop-core/domain/ticket'
 import { useNavigate, useParams } from '@solidjs/router'
-import { Search } from 'lucide-static'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { docPath, ticketPath } from '_/app/route-paths'
+import { MagnifyingGlass as Search } from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
@@ -91,7 +91,7 @@ const DocDetail = (props: {
 									actions={
 										<button
 											type='button'
-											class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center border px-2 text-[13px]'
+											class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center rounded-[5px] border px-2 text-[13px]'
 											onClick={() => editor.start(entry())}
 										>
 											{content.edit.value}
@@ -161,7 +161,7 @@ const DocsIndex = (props: {
 						</label>
 						<button
 							type='button'
-							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center border px-2 text-[13px]'
+							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center rounded-[5px] border px-2 text-[13px]'
 							onClick={() => setCreating(true)}
 						>
 							{content.newDoc.value}
@@ -189,7 +189,7 @@ const DocsIndex = (props: {
 				<Show when={!props.loading} fallback={<RowSkeleton rows={5} />}>
 					<section aria-labelledby='docs-project'>
 						<div class='flex items-baseline gap-2 pb-1'>
-							<h2 id='docs-project' class='text-strong text-[15px] font-medium'>
+							<h2 id='docs-project' class='text-strong text-[15px] font-semibold'>
 								{content.projectDocs.value}
 							</h2>
 							<span class='text-muted font-mono text-[11px]'>

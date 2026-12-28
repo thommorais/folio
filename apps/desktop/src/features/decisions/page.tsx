@@ -2,10 +2,10 @@ import { formatAge } from '@thom/desktop-core/domain/age'
 import type { Decision, DecisionStatus } from '@thom/desktop-core/domain/decision'
 import { useParams } from '@solidjs/router'
 import { useDecision } from './use-decision'
-import { Scale } from 'lucide-static'
 import { untrack, createEffect, createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { decisionPath, projectPath } from '_/app/route-paths'
+import { Scales as Scale } from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 import { Markdown } from '_/components/markdown/markdown'
 import { LoadError } from '_/components/states/load-error'
@@ -97,7 +97,7 @@ const DecisionDetail = (props: {
 						<Show when={decision().status === 'proposed'}>
 							<button
 								type='button'
-								class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center border px-2 text-[12px] disabled:opacity-50'
+								class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center rounded-[5px] border px-2 text-[12px] disabled:opacity-50'
 								disabled={acting()}
 								onClick={() => act('reject')}
 							>
@@ -105,7 +105,7 @@ const DecisionDetail = (props: {
 							</button>
 							<button
 								type='button'
-								class='bg-fg text-on-fg inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
+								class='folio-primary inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
 								disabled={acting()}
 								onClick={() => act('accept')}
 							>
@@ -114,7 +114,7 @@ const DecisionDetail = (props: {
 						</Show>
 						<button
 							type='button'
-							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center border px-2 text-[12px]'
+							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center rounded-[5px] border px-2 text-[12px]'
 							onClick={() => startRevision()}
 						>
 							{content.revise.value}
@@ -130,7 +130,7 @@ const DecisionDetail = (props: {
 							</button>
 						</Show>
 					</div>
-					<h2 class='text-strong text-[20px]/7 font-medium text-balance select-text'>{decision().title}</h2>
+					<h2 class='text-strong text-[20px]/7 font-semibold text-balance select-text'>{decision().title}</h2>
 					<Show when={error()}>
 						{failure => (
 							<p role='alert' class='text-red text-xs'>
@@ -199,7 +199,7 @@ const DecisionDetail = (props: {
 							<button
 								type='button'
 								disabled={revising()}
-								class='bg-fg text-on-fg inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
+								class='folio-primary inline-flex h-7 items-center px-2 text-[12px] hover:opacity-90 disabled:opacity-50'
 								onClick={() => saveRevision()}
 							>
 								{revising() ? content.saving.value : content.saveRevision.value}
@@ -369,7 +369,7 @@ const DecisionsPage = () => {
 					data-tauri-drag-region
 					class='border-line flex h-12 shrink-0 items-center border-b pr-3 pl-[calc(var(--shell-inset,0px)+1rem)]'
 				>
-					<h1 class='text-strong text-[15px] font-medium'>{content.title.value}</h1>
+					<h1 class='text-strong text-[15px] font-semibold'>{content.title.value}</h1>
 				</header>
 				<OptionSwitch options={tabs()} value={tab()} onChange={setTab} />
 				<div class='min-h-0 flex-1 overflow-y-auto'>

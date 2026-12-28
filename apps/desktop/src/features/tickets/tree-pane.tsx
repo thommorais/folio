@@ -1,9 +1,14 @@
 import type { Ticket, TicketRow, TicketStatus } from '@thom/desktop-core/domain/ticket'
-import { ChevronDown, ChevronRight, ChevronsUpDown, ListFilter } from 'lucide-static'
 import { For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { cn } from 'tailwind-variants'
 import { ticketPath } from '_/app/route-paths'
+import {
+	CaretDown as ChevronDown,
+	CaretRight as ChevronRight,
+	CaretUpDown as ChevronsUpDown,
+	FunnelSimple as ListFilter,
+} from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 import { PriorityGlyph } from '_/components/records/priority'
 import { ProgressMeter } from '_/components/records/progress'

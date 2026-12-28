@@ -2,8 +2,8 @@ import type { Entry } from '@thom/desktop-core/domain/entry'
 import { entryHeadline } from '@thom/desktop-core/domain/entry'
 import { formatAge } from '@thom/desktop-core/domain/age'
 import type { JSX } from '@solidjs/web'
-import { ChevronRight } from 'lucide-static'
 import { For, Show } from 'solid-js'
+import { CaretRight as ChevronRight } from '_/assets/phosphor'
 import { Markdown } from '_/components/markdown/markdown'
 import { Icon } from '_/components/icon'
 import { outlineOf } from '_/features/docs/outline'
@@ -37,7 +37,7 @@ const EntryReader = (props: EntryReaderProps) => {
 			</div>
 			<div class='mx-auto grid w-full max-w-260 grid-cols-1 gap-10 px-[max(1.5rem,var(--shell-inset,0px))] py-8 xl:grid-cols-[minmax(0,1fr)_11rem]'>
 				<article class='max-w-[46rem] min-w-0'>
-					<h1 class='text-strong text-[26px]/8 font-medium text-pretty'>
+					<h1 class='text-strong text-[26px]/8 font-semibold text-pretty'>
 						{props.entry.title || entryHeadline(props.entry)}
 					</h1>
 					<div class='text-muted flex flex-wrap items-center gap-2 pt-3 font-mono text-[11px]'>

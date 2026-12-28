@@ -1,4 +1,4 @@
-import { X } from 'lucide-static'
+import { X } from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 
 type FilterChipProps = {
@@ -9,7 +9,7 @@ type FilterChipProps = {
 }
 
 const FilterChip = (props: FilterChipProps) => (
-	<span class='border-line inline-flex items-center gap-1.5 border px-2 py-[3px] text-xs'>
+	<span class='border-line bg-raised inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-[3px] text-xs'>
 		<span class='text-muted'>{props.name}</span>
 		<span class='text-fg'>{props.value}</span>
 		<button

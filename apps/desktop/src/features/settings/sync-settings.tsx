@@ -33,7 +33,7 @@ const SyncSettings = () => {
 										<p class='text-muted flex-1 text-[13px]'>{content.notRepo.value}</p>
 										<button
 											type='button'
-											class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center border px-2.5 text-[13px] disabled:opacity-50'
+											class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center rounded-[5px] border px-2.5 text-[13px] disabled:opacity-50'
 											disabled={sync.pending()}
 											onClick={() => sync.run('init', commitMessage())}
 										>
@@ -65,7 +65,7 @@ const SyncSettings = () => {
 								<div class='flex flex-wrap items-center gap-2'>
 									<button
 										type='button'
-										class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center border px-2.5 text-[13px] disabled:opacity-50'
+										class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center rounded-[5px] border px-2.5 text-[13px] disabled:opacity-50'
 										disabled={sync.pending()}
 										onClick={() => sync.run('pull', commitMessage())}
 									>
@@ -73,7 +73,7 @@ const SyncSettings = () => {
 									</button>
 									<button
 										type='button'
-										class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center border px-2.5 text-[13px] disabled:opacity-50'
+										class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center rounded-[5px] border px-2.5 text-[13px] disabled:opacity-50'
 										disabled={sync.pending()}
 										onClick={() => sync.run('push', commitMessage())}
 									>
@@ -90,7 +90,7 @@ const SyncSettings = () => {
 									/>
 									<button
 										type='button'
-										class='bg-fg text-on-fg inline-flex h-7.5 items-center px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
+										class='folio-primary inline-flex h-7.5 items-center px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
 										disabled={sync.pending()}
 										onClick={() => sync.run('commit', commitMessage())}
 									>

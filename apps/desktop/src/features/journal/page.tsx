@@ -1,10 +1,10 @@
 import { type Entry, entryHeadline } from '@thom/desktop-core/domain/entry'
 import { excerptOf } from '@thom/desktop-core/domain/excerpt'
 import { useNavigate, useParams } from '@solidjs/router'
-import { GitBranch } from 'lucide-static'
 import { createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { journalEntryPath } from '_/app/route-paths'
+import { GitBranch } from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
@@ -84,7 +84,7 @@ const JournalPage = () => {
 						actions={
 							<button
 								type='button'
-								class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center border px-2 text-[13px]'
+								class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center rounded-[5px] border px-2 text-[13px]'
 								onClick={() => setCreating(true)}
 							>
 								{content.newEntry.value}

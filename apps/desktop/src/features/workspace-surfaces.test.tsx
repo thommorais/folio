@@ -174,10 +174,14 @@ describe('My work', () => {
 		await mountApp('/my-work', { tickets: assigned })
 
 		expect(rows()).toHaveLength(1)
-		expect(rows()[0]?.querySelector('svg')).toBeNull()
+		const statusIcon = () => rows()[0]?.querySelector('[role="img"][aria-label="In progress"] svg')
+		const priorityIcon = () => rows()[0]?.querySelector('[role="img"][aria-label="Priority: high"] svg')
+		expect(statusIcon()).toBeNull()
+		expect(priorityIcon()).not.toBeNull()
 
 		await click(named('By project'))
-		expect(rows()[0]?.querySelector('svg')).not.toBeNull()
+		expect(statusIcon()).not.toBeNull()
+		expect(priorityIcon()).not.toBeNull()
 	})
 
 	it('leaves the note empty when a ticket has none', async () => {

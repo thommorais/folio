@@ -1,38 +1,38 @@
 import type { Project } from '@thom/desktop-core/domain/project'
 import type { ProjectsError } from '@thom/desktop-core/ports/projects'
 import { useLocation } from '@solidjs/router'
-import {
-	Activity,
-	ArrowLeft,
-	ArrowRight,
-	BookOpen,
-	ChevronDown,
-	ChevronRight,
-	ChevronsUpDown,
-	CircleUser,
-	FileText,
-	Inbox,
-	LayoutDashboard,
-	ListTree,
-	MessageSquare,
-	MessagesSquare,
-	Moon,
-	Notebook,
-	PanelLeft,
-	Plus,
-	RotateCcwClock,
-	Scale,
-	Search,
-	Settings,
-	ShieldCheck,
-	Sun,
-	SunMoon,
-	Target,
-} from 'lucide-static'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { type ProjectSection, projectPath, settingsPath, workspacePath } from '_/app/route-paths'
 import type { Theme } from '_/app/theme'
+import {
+	PulseThin as Activity,
+	ArrowLeftThin as ArrowLeft,
+	ArrowRightThin as ArrowRight,
+	BookOpenThin as BookOpen,
+	CaretDownThin as ChevronDown,
+	CaretRightThin as ChevronRight,
+	CaretUpDownThin as ChevronsUpDown,
+	UserCircleThin as CircleUser,
+	FileTextThin as FileText,
+	TrayThin as Inbox,
+	SquaresFourThin as LayoutDashboard,
+	ListBulletsThin as ListTree,
+	ChatTextThin as MessageSquare,
+	ChatsThin as MessagesSquare,
+	MoonThin as Moon,
+	NotebookThin as Notebook,
+	SidebarThin as PanelLeft,
+	PlusThin as Plus,
+	ClockCounterClockwiseThin as RotateCcwClock,
+	ScalesThin as Scale,
+	MagnifyingGlassThin as Search,
+	GearThin as Settings,
+	ShieldCheckThin as ShieldCheck,
+	SunThin as Sun,
+	MoonStarsThin as SunMoon,
+	TargetThin as Target,
+} from '_/assets/phosphor'
 import logo from '_/assets/logo.svg?raw'
 import { Icon } from '_/components/icon'
 import { Avatar } from '_/components/ui/avatar'
@@ -154,7 +154,7 @@ const ProjectBranch = (props: ProjectBranchProps) => {
 					aria-expanded={props.open ? 'true' : 'false'}
 					data-current={props.current && !props.open ? '' : undefined}
 					aria-label={`${props.open ? content.collapseProject.value : content.expandProject.value}: ${props.project.name}`}
-					class='text-fg group-hover:bg-dim data-current:bg-dim flex h-7.5 w-full items-center gap-2 px-2 text-left text-[13px]/4 group-has-focus-visible:pr-8 group-hover:pr-8'
+					class='text-fg group-hover:bg-dim data-current:bg-dim flex h-7.5 w-full items-center gap-2 rounded-[5px] px-2 text-left text-[13px]/4 group-hover:pr-8 group-has-focus-visible:pr-8'
 					onClick={() => props.onToggle()}
 				>
 					<Icon svg={props.open ? ChevronDown : ChevronRight} class='text-icon size-4' />
@@ -163,7 +163,7 @@ const ProjectBranch = (props: ProjectBranchProps) => {
 				<a
 					href={settingsPath(props.project.slug)}
 					aria-label={`${content.projectSettings.value}: ${props.project.name}`}
-					class='text-muted hover:text-fg absolute top-[3px] right-[3px] flex size-6 items-center justify-center opacity-0 group-has-focus-visible:opacity-100 group-hover:opacity-100'
+					class='text-muted hover:text-fg absolute top-[3px] right-[3px] flex size-6 items-center justify-center opacity-0 group-hover:opacity-100 group-has-focus-visible:opacity-100'
 				>
 					<Icon svg={Settings} class='size-3.5' />
 				</a>
@@ -241,7 +241,7 @@ const Sidebar = (props: SidebarProps) => {
 				onClick={() => props.onSwitchWorkspace?.()}
 				aria-label={`${content.switchWorkspace.value}: ${props.workspaceName}`}
 			>
-				<Icon svg={logo} class='text-strong size-4' />
+				<Icon svg={logo} class='text-strong size-5' />
 				<span class='text-fg flex-1 truncate text-[13px] font-medium'>{props.workspaceName}</span>
 				<Show when={props.onSwitchWorkspace}>
 					<Icon svg={ChevronsUpDown} class='text-icon size-3.5' />
