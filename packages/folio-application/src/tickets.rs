@@ -14,7 +14,7 @@ impl Folio {
         let slug = match input.slug.as_deref() {
             Some(value) => {
                 let slug = Slug::parse(value)?;
-                if self.tickets.by_slug(&project.id, &slug)?.is_some() {
+                if self.raw.tickets.by_slug(&project.id, &slug)?.is_some() {
                     return Err(DomainError::Conflict(format!("ticket {slug} exists")));
                 }
                 slug
@@ -70,7 +70,7 @@ impl Folio {
         filter: &TicketFilter,
     ) -> DomainResult<Vec<Ticket>> {
         let project = self.project(project_ref)?;
-        let mut tickets = self.tickets.list(&project.id)?;
+        let mut tickets = self.raw.tickets.list(&project.id)?;
         tickets.retain(|ticket| filter.matches(ticket));
         tickets.sort_by(|left, right| {
             status_rank(left.status)
@@ -106,7 +106,7 @@ impl Folio {
         let now = self.clock.now();
         if let Some(slug) = update.slug {
             let slug = Slug::parse(&slug)?;
-            if let Some(other) = self.tickets.by_slug(&project.id, &slug)?
+            if let Some(other) = self.raw.tickets.by_slug(&project.id, &slug)?
                 && other.id != ticket.id
             {
                 return Err(DomainError::Conflict(format!("ticket {slug} exists")));

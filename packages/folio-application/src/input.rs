@@ -166,6 +166,7 @@ pub struct KnowledgeFilter {
     pub tags: Vec<String>,
     pub query: Option<String>,
     pub archived: Archived,
+    pub deleted: bool,
 }
 
 #[derive(Clone, Debug)]

@@ -1,3 +1,4 @@
+use folio_application::PurgeFilter;
 use folio_domain::audit::Archived;
 use std::collections::BTreeMap;
 use std::env;
@@ -65,6 +66,11 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
         } => select_project(cli.root, project, clear, here),
         Command::Status => status(cli.root),
         Command::Stats => stats(cli.root),
+        Command::Purge {
+            project,
+            older_than,
+            yes,
+        } => purge(cli.root, project, older_than, yes),
         Command::Doctor => doctor(cli.root),
         Command::Project { command } => project(cli.root, command),
         Command::Ticket { scope, command } => ticket(cli.root, scope.project, command),
@@ -420,6 +426,7 @@ fn worklog(
             plan,
             query,
             archive,
+            deleted,
             page,
         } => {
             return logs(
@@ -430,6 +437,7 @@ fn worklog(
                     plan,
                     query,
                     archive,
+                    deleted,
                     page,
                 },
             );
@@ -1278,8 +1286,16 @@ fn project(root: Option<PathBuf>, command: ProjectCommand) -> anyhow::Result<()>
             let project = folio.create_project(&name, &description)?;
             output::project(&project);
         }
-        ProjectCommand::List => {
-            output::project_list(&folio.list_projects()?);
+        ProjectCommand::List { deleted } => {
+            let projects = if deleted {
+                folio.list_deleted_projects()?
+            } else {
+                folio.list_projects()?
+            };
+            output::project_list(&projects);
+        }
+        ProjectCommand::Restore { project } => {
+            output::project(&folio.restore_project(&project)?);
         }
         ProjectCommand::Archive { project } => {
             output::project(&folio.set_project_archived(&project, true)?);
@@ -1327,7 +1343,9 @@ fn ticket(
 ) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
     let reference = match &command {
-        TicketCommand::Create { .. } | TicketCommand::List { .. } => None,
+        TicketCommand::Create { .. }
+        | TicketCommand::List { .. }
+        | TicketCommand::Restore { .. } => None,
         TicketCommand::Show { ticket }
         | TicketCommand::Update { ticket, .. }
         | TicketCommand::Resolve { ticket, .. }
@@ -1341,7 +1359,6 @@ fn ticket(
     };
     let project = project_of(&root, project, reference)?;
     let _lock = runtime::lock(root.clone())?;
-    let store = MarkdownStore::new(root.clone());
     let folio = runtime::build(root.clone());
     match command {
         TicketCommand::Create {
@@ -1390,6 +1407,7 @@ fn ticket(
             all,
             priority,
             archived,
+            deleted,
             page,
         } => {
             let project_record = folio.project_ref(&project)?;
@@ -1415,8 +1433,12 @@ fn ticket(
                 priority: priority.as_deref().map(Priority::parse).transpose()?,
                 include_archived: all,
                 only_archived: archived,
+                deleted,
             };
             output::ticket_list(&paged(folio.list_tickets(&project, &filter)?, &page));
+        }
+        TicketCommand::Restore { ticket } => {
+            output::ticket(&folio.restore_ticket(&project, &ticket)?);
         }
         TicketCommand::Archive { ticket } => {
             let update = TicketUpdate {
@@ -1555,17 +1577,7 @@ fn ticket(
             output::ticket_events(&folio.ticket_events(&project, &ticket)?);
         }
         TicketCommand::Delete { ticket } => {
-            let project = folio.get_project(&project)?;
-            let sessions = SessionStore::list(&store, &project.id)?;
-            let mut removal = folio.delete_ticket(project.slug.as_str(), &ticket)?;
-            for mut session in sessions {
-                if session.ticket_id.as_ref() == Some(&removal.id) {
-                    session.detach(chrono::Utc::now());
-                    SessionStore::put(&store, &session)?;
-                    removal.detached += 1;
-                }
-            }
-            output::removal(&removal);
+            output::removal(&folio.delete_ticket(&project, &ticket)?);
         }
     }
     Ok(())
@@ -1578,7 +1590,7 @@ fn plan(
 ) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
     let reference = match &command {
-        PlanCommand::Create { .. } | PlanCommand::List { .. } => None,
+        PlanCommand::Create { .. } | PlanCommand::List { .. } | PlanCommand::Restore { .. } => None,
         PlanCommand::Show { plan }
         | PlanCommand::Update { plan, .. }
         | PlanCommand::Archive { plan }
@@ -1609,6 +1621,7 @@ fn plan(
             status,
             ticket,
             archive,
+            deleted,
             page,
         } => {
             let project_record = folio.project_ref(&project)?;
@@ -1622,8 +1635,12 @@ fn plan(
                     None => None,
                 },
                 archived: archive.filter(),
+                deleted,
             };
             output::plan_list(&paged(folio.list_plans(&project, &filter)?, &page));
+        }
+        PlanCommand::Restore { plan } => {
+            output::plan(&folio.restore_plan(&project, &plan)?);
         }
         PlanCommand::Archive { plan } => {
             output::plan(&folio.set_plan_archived(&project, &plan, true)?);
@@ -1667,7 +1684,9 @@ fn entries(
 ) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
     let reference = match &command {
-        EntryCommand::Create { .. } | EntryCommand::List { .. } => None,
+        EntryCommand::Create { .. } | EntryCommand::List { .. } | EntryCommand::Restore { .. } => {
+            None
+        }
         EntryCommand::Show { entry }
         | EntryCommand::Append { entry, .. }
         | EntryCommand::Update { entry, .. }
@@ -1721,6 +1740,7 @@ fn entries(
             since,
             until,
             archive,
+            deleted,
             page,
         } => {
             let project_record = folio.project_ref(&project)?;
@@ -1749,8 +1769,12 @@ fn entries(
                     .map(|value| day_or_time(value, true))
                     .transpose()?,
                 archived: archive.filter(),
+                deleted,
             };
             output::entry_list(&paged(folio.list_entries(&project, &filter)?, &page));
+        }
+        EntryCommand::Restore { entry } => {
+            output::entry(&folio.restore_entry(&project, kind, &entry)?);
         }
         EntryCommand::Archive { entry } => {
             let found = folio.get_entry_of_kind(&project, kind, &entry)?;
@@ -1813,6 +1837,7 @@ fn logs(root: Option<PathBuf>, project: Option<String>, command: LogCommand) -> 
         LogCommand::Write { ticket, plan, .. } | LogCommand::List { ticket, plan, .. } => {
             ticket_or_plan(ticket.as_deref(), plan.as_deref())
         }
+        LogCommand::Restore { .. } => None,
         LogCommand::Delete { log }
         | LogCommand::Archive { log }
         | LogCommand::Unarchive { log } => Some((Target::Entry(EntryKind::Log), log.as_str())),
@@ -1850,6 +1875,7 @@ fn logs(root: Option<PathBuf>, project: Option<String>, command: LogCommand) -> 
             plan,
             query,
             archive,
+            deleted,
             page,
         } => {
             let project_record = folio.project_ref(&project)?;
@@ -1867,9 +1893,13 @@ fn logs(root: Option<PathBuf>, project: Option<String>, command: LogCommand) -> 
                 plan_id,
                 query,
                 archived: archive.filter(),
+                deleted,
                 ..EntryFilter::default()
             };
             output::entry_list(&paged(folio.list_entries(&project, &filter)?, &page));
+        }
+        LogCommand::Restore { log } => {
+            output::entry(&folio.restore_entry(&project, EntryKind::Log, &log)?);
         }
         LogCommand::Archive { log } => {
             let found = folio.get_entry_of_kind(&project, EntryKind::Log, &log)?;
@@ -1950,6 +1980,65 @@ fn handoffs(
         }
     }
     Ok(())
+}
+
+fn purge(
+    root: Option<PathBuf>,
+    project: Option<String>,
+    older_than: Option<String>,
+    yes: bool,
+) -> anyhow::Result<()> {
+    if !yes {
+        bail!(Failure::rejected(
+            "refusing to purge deleted records for good without --yes"
+        ));
+    }
+    let root = workspace_root(root)?;
+    let deleted_before = older_than
+        .as_deref()
+        .map(age)
+        .transpose()?
+        .map(|age| chrono::Utc::now() - age);
+    let _lock = runtime::lock(root.clone())?;
+    let folio = runtime::build(root.clone());
+    let filter = PurgeFilter {
+        project,
+        deleted_before,
+    };
+    let mut purged = folio.purge(&filter)?;
+    let store = MarkdownStore::new(root);
+    for project in ProjectStore::list(&store)? {
+        for mut session in SessionStore::list(&store, &project.id)? {
+            if session
+                .ticket_id
+                .as_ref()
+                .is_some_and(|ticket| purged.tickets.contains(ticket))
+            {
+                session.detach(chrono::Utc::now());
+                SessionStore::put(&store, &session)?;
+                purged.detached += 1;
+            }
+        }
+    }
+    output::purged(&purged);
+    Ok(())
+}
+
+fn age(value: &str) -> anyhow::Result<chrono::Duration> {
+    let value = value.trim();
+    let split = value.len().saturating_sub(1);
+    let (amount, unit) = value.split_at(split);
+    let amount: i64 = amount
+        .parse()
+        .map_err(|_| Failure::rejected(format!("age {value} is not like 12h, 30d or 2w")))?;
+    match unit {
+        "h" => Ok(chrono::Duration::hours(amount)),
+        "d" => Ok(chrono::Duration::days(amount)),
+        "w" => Ok(chrono::Duration::weeks(amount)),
+        _ => bail!(Failure::rejected(format!(
+            "age {value} is not like 12h, 30d or 2w"
+        ))),
+    }
 }
 
 fn resume(
@@ -2067,14 +2156,19 @@ fn knowledge(root: Option<PathBuf>, command: KnowledgeCommand) -> anyhow::Result
             tags,
             query,
             archive,
+            deleted,
             page,
         } => {
             let notes = folio.list_knowledge(&KnowledgeFilter {
                 tags,
                 query,
                 archived: archive.filter(),
+                deleted,
             })?;
             output::knowledge_list(&paged(notes, &page));
+        }
+        KnowledgeCommand::Restore { note } => {
+            output::knowledge(&folio.restore_knowledge(&note)?);
         }
         KnowledgeCommand::Archive { note } => {
             output::knowledge(&folio.set_knowledge_archived(&note, true)?);
@@ -2486,7 +2580,7 @@ fn capture_context(
 )> {
     let root = workspace_root(root)?;
     let store = MarkdownStore::new(root.clone());
-    let projects = ProjectStore::list(&store)?;
+    let projects = live_projects(&store)?;
     if projects.is_empty() {
         bail!("no projects; create one with folio project create");
     }
@@ -2494,6 +2588,7 @@ fn capture_context(
         Some(reference) => {
             let slug = Slug::parse(&reference)?;
             ProjectStore::by_slug(&store, &slug)?
+                .filter(|project| !project.audit.is_deleted())
                 .ok_or_else(|| Failure::not_found(format!("project {reference} not found")))?
         }
         None if projects.len() == 1 => projects[0].clone(),
@@ -2614,7 +2709,7 @@ fn import_reference(
 fn capture_status(root: Option<PathBuf>) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
     let store = MarkdownStore::new(root.clone());
-    let projects = ProjectStore::list(&store)?;
+    let projects = live_projects(&store)?;
     let mut sessions = 0usize;
     let mut events = 0usize;
     for project in &projects {
@@ -2659,11 +2754,15 @@ fn sessions(
             let projects = match project.filter(|_| !all) {
                 Some(reference) => {
                     let slug = Slug::parse(&reference)?;
-                    vec![ProjectStore::by_slug(&store, &slug)?.ok_or_else(|| {
-                        Failure::not_found(format!("project {reference} not found"))
-                    })?]
+                    vec![
+                        ProjectStore::by_slug(&store, &slug)?
+                            .filter(|project| !project.audit.is_deleted())
+                            .ok_or_else(|| {
+                                Failure::not_found(format!("project {reference} not found"))
+                            })?,
+                    ]
                 }
-                None => ProjectStore::list(&store)?,
+                None => live_projects(&store)?,
             };
             let mut sessions = Vec::new();
             for project in &projects {
@@ -2958,12 +3057,19 @@ fn git_output(cwd: &str, args: &[&str]) -> anyhow::Result<String> {
     Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
 }
 
+fn live_projects(store: &MarkdownStore) -> anyhow::Result<Vec<folio_domain::Project>> {
+    let mut projects = ProjectStore::list(store)?;
+    projects.retain(|project| !project.audit.is_deleted());
+    Ok(projects)
+}
+
 fn resolve_project(
     store: &MarkdownStore,
     reference: &str,
 ) -> anyhow::Result<folio_domain::Project> {
     let slug = Slug::parse(&scope::short_name(store.root(), reference.to_string())?)?;
     ProjectStore::by_slug(store, &slug)?
+        .filter(|project| !project.audit.is_deleted())
         .ok_or_else(|| Failure::not_found(format!("project {reference} not found")).into())
 }
 
@@ -2993,13 +3099,14 @@ fn resolve_session_ticket(
         .unwrap_or(branch);
     if let Ok(slug) = Slug::parse(candidate)
         && let Some(ticket) = TicketStore::by_slug(store, &project.id, &slug)?
+            .filter(|ticket| !ticket.audit.is_deleted())
     {
         return Ok(Some(ticket.id));
     }
     let tickets = TicketStore::list(store, &project.id)?;
     let in_progress: Vec<_> = tickets
         .into_iter()
-        .filter(|ticket| ticket.status == Status::InProgress)
+        .filter(|ticket| ticket.status == Status::InProgress && !ticket.audit.is_deleted())
         .collect();
     if in_progress.len() == 1 {
         Ok(Some(in_progress[0].id.clone()))
@@ -3015,10 +3122,14 @@ fn resolve_ticket(
 ) -> anyhow::Result<folio_domain::Ticket> {
     if let Ok(slug) = Slug::parse(reference)
         && let Some(ticket) = TicketStore::by_slug(store, &project.id, &slug)?
+            .filter(|ticket| !ticket.audit.is_deleted())
     {
         return Ok(ticket);
     }
     let ticket = TicketStore::get(store, &Id::parse(reference)?)?;
+    if ticket.audit.is_deleted() {
+        bail!(Failure::not_found(format!("ticket {reference} not found")));
+    }
     if ticket.project_id != project.id {
         bail!(Failure::not_found(format!(
             "ticket {reference} is not in {}",
@@ -3079,7 +3190,7 @@ fn sanitize_component(value: &str) -> String {
 fn stats(root: Option<PathBuf>) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
     let store = MarkdownStore::new(root);
-    let projects = ProjectStore::list(&store)?;
+    let projects = live_projects(&store)?;
     let mut view = crate::present::StatsView {
         projects: projects.len(),
         tickets: 0,
@@ -3092,15 +3203,24 @@ fn stats(root: Option<PathBuf>) -> anyhow::Result<()> {
         decisions: 0,
         interviews: 0,
         feedback: 0,
-        knowledge: KnowledgeStore::list(&store)?.len(),
+        knowledge: KnowledgeStore::list(&store)?
+            .iter()
+            .filter(|note| !note.audit.is_deleted())
+            .count(),
     };
     for project in &projects {
-        view.tickets += TicketStore::list(&store, &project.id)?.len();
+        view.tickets += TicketStore::list(&store, &project.id)?
+            .iter()
+            .filter(|ticket| !ticket.audit.is_deleted())
+            .count();
         for session in SessionStore::list(&store, &project.id)? {
             view.sessions += 1;
             view.events += session.event_count as usize;
         }
         for entry in EntryStore::list(&store, &project.id)? {
+            if entry.audit.is_deleted() {
+                continue;
+            }
             match entry.kind {
                 EntryKind::Log => view.logs += 1,
                 EntryKind::Handoff => view.handoffs += 1,
@@ -3121,7 +3241,7 @@ fn doctor(root: Option<PathBuf>) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
     let store = MarkdownStore::new(root.clone());
     let info = WorkspaceStore::info(&store)?;
-    let projects = ProjectStore::list(&store)?;
+    let projects = live_projects(&store)?;
     let mut sessions = 0usize;
     for project in &projects {
         sessions += SessionStore::list(&store, &project.id)?.len();
@@ -3175,7 +3295,7 @@ fn capture_hook_inner(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> 
         .map(PathBuf::from);
     let root = workspace_root(root.or(cwd.clone()))?;
     let store = MarkdownStore::new(root.clone());
-    let projects = ProjectStore::list(&store)?;
+    let projects = live_projects(&store)?;
     if projects.is_empty() {
         bail!("no projects");
     }
@@ -3187,6 +3307,7 @@ fn capture_hook_inner(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> 
         Some(reference) => {
             let slug = Slug::parse(&reference)?;
             ProjectStore::by_slug(&store, &slug)?
+                .filter(|project| !project.audit.is_deleted())
                 .ok_or_else(|| Failure::not_found(format!("project {reference} not found")))?
         }
         None if projects.len() == 1 => projects[0].clone(),
@@ -3233,7 +3354,7 @@ fn session_start_context(root: Option<PathBuf>, payload: &serde_json::Value) -> 
         .map(PathBuf::from);
     let root = workspace_root(root.or(cwd.clone()))?;
     let store = MarkdownStore::new(root.clone());
-    let projects = ProjectStore::list(&store)?;
+    let projects = live_projects(&store)?;
     if projects.is_empty() {
         return Ok(());
     }
@@ -3245,6 +3366,7 @@ fn session_start_context(root: Option<PathBuf>, payload: &serde_json::Value) -> 
         Some(reference) => {
             let slug = Slug::parse(&reference)?;
             ProjectStore::by_slug(&store, &slug)?
+                .filter(|project| !project.audit.is_deleted())
                 .ok_or_else(|| Failure::not_found(format!("project {reference} not found")))?
         }
         None if projects.len() == 1 => projects[0].clone(),

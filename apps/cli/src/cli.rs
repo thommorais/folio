@@ -75,6 +75,21 @@ pub enum Command {
     },
     Status,
     Stats,
+    #[command(
+        about = "Remove deleted records for good",
+        long_about = "Remove deleted records for good.\n\nDeleting a record only marks it, so `restore` can bring it back. Purge removes every deleted record, unlinks what points to it, and removes the logs and handoffs that belong to a purged ticket or plan."
+    )]
+    Purge {
+        #[arg(short, long, help = "purge only this project; leaves knowledge alone")]
+        project: Option<String>,
+        #[arg(
+            long,
+            help = "purge only records deleted at least this long ago: 12h, 30d, 2w"
+        )]
+        older_than: Option<String>,
+        #[arg(long, help = "confirm that the records go for good")]
+        yes: bool,
+    },
     Doctor,
     #[command(alias = "projects")]
     Project {
@@ -294,7 +309,10 @@ pub enum ProjectCommand {
         #[arg(long, default_value = "")]
         description: String,
     },
-    List,
+    List {
+        #[arg(long, help = "only deleted records, which purge removes for good")]
+        deleted: bool,
+    },
     #[command(alias = "get")]
     Show {
         project: String,
@@ -327,6 +345,10 @@ pub enum ProjectCommand {
     },
     #[command(about = "Bring an archived record back to the lists")]
     Unarchive {
+        project: String,
+    },
+    #[command(about = "Bring back a deleted record")]
+    Restore {
         project: String,
     },
 }
@@ -383,6 +405,8 @@ pub enum TicketCommand {
         priority: Option<String>,
         #[arg(long, conflicts_with = "all", help = "only archived tickets")]
         archived: bool,
+        #[arg(long, help = "only deleted records, which purge removes for good")]
+        deleted: bool,
         #[command(flatten)]
         page: Page,
     },
@@ -480,6 +504,10 @@ pub enum TicketCommand {
     Unarchive {
         ticket: String,
     },
+    #[command(about = "Bring back a deleted record")]
+    Restore {
+        ticket: String,
+    },
 }
 
 #[derive(Subcommand)]
@@ -502,6 +530,8 @@ pub enum PlanCommand {
         ticket: Option<String>,
         #[command(flatten)]
         archive: ArchiveFlags,
+        #[arg(long, help = "only deleted records, which purge removes for good")]
+        deleted: bool,
         #[command(flatten)]
         page: Page,
     },
@@ -527,6 +557,8 @@ pub enum PlanCommand {
     Archive { plan: String },
     #[command(about = "Bring an archived record back to the lists")]
     Unarchive { plan: String },
+    #[command(about = "Bring back a deleted record")]
+    Restore { plan: String },
 }
 
 #[derive(Subcommand)]
@@ -570,6 +602,8 @@ pub enum EntryCommand {
         until: Option<String>,
         #[command(flatten)]
         archive: ArchiveFlags,
+        #[arg(long, help = "only deleted records, which purge removes for good")]
+        deleted: bool,
         #[command(flatten)]
         page: Page,
     },
@@ -608,6 +642,8 @@ pub enum EntryCommand {
     Archive { entry: String },
     #[command(about = "Bring an archived record back to the lists")]
     Unarchive { entry: String },
+    #[command(about = "Bring back a deleted record")]
+    Restore { entry: String },
 }
 
 #[derive(Subcommand)]
@@ -630,6 +666,8 @@ pub enum LogCommand {
         query: Option<String>,
         #[command(flatten)]
         archive: ArchiveFlags,
+        #[arg(long, help = "only deleted records, which purge removes for good")]
+        deleted: bool,
         #[command(flatten)]
         page: Page,
     },
@@ -639,6 +677,8 @@ pub enum LogCommand {
     Archive { log: String },
     #[command(about = "Bring an archived record back to the lists")]
     Unarchive { log: String },
+    #[command(about = "Bring back a deleted record")]
+    Restore { log: String },
 }
 
 #[derive(Subcommand)]
@@ -708,6 +748,8 @@ pub enum KnowledgeCommand {
         query: Option<String>,
         #[command(flatten)]
         archive: ArchiveFlags,
+        #[arg(long, help = "only deleted records, which purge removes for good")]
+        deleted: bool,
         #[command(flatten)]
         page: Page,
     },
@@ -733,6 +775,8 @@ pub enum KnowledgeCommand {
     Archive { note: String },
     #[command(about = "Bring an archived record back to the lists")]
     Unarchive { note: String },
+    #[command(about = "Bring back a deleted record")]
+    Restore { note: String },
 }
 
 #[derive(Subcommand)]
@@ -1127,6 +1171,8 @@ pub enum WorklogCommand {
         query: Option<String>,
         #[command(flatten)]
         archive: ArchiveFlags,
+        #[arg(long, help = "only deleted records, which purge removes for good")]
+        deleted: bool,
         #[command(flatten)]
         page: Page,
     },

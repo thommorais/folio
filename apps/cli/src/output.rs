@@ -1,3 +1,5 @@
+use crate::present::PurgedView;
+use folio_application::Purged;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -44,6 +46,24 @@ pub fn removal(removal: &Removal) {
     }
     if removal.deleted > 0 {
         println!("  linked records deleted: {}", removal.deleted);
+    }
+}
+
+pub fn purged(purged: &Purged) {
+    if is_json() {
+        emit(&PurgedView::from(purged));
+        return;
+    }
+    println!(
+        "purged {} projects, {} tickets, {} plans, {} entries, {} knowledge notes",
+        purged.projects,
+        purged.tickets.len(),
+        purged.plans,
+        purged.entries,
+        purged.knowledge
+    );
+    if purged.detached > 0 {
+        println!("  records detached: {}", purged.detached);
     }
 }
 

@@ -52,11 +52,13 @@ pub struct PlanFilter {
     pub statuses: Vec<PlanStatus>,
     pub ticket_id: Option<Id>,
     pub archived: Archived,
+    pub deleted: bool,
 }
 
 impl PlanFilter {
     pub fn matches(&self, plan: &Plan) -> bool {
-        self.archived.keeps(&plan.audit)
+        plan.audit.is_deleted() == self.deleted
+            && (self.deleted || self.archived.keeps(&plan.audit))
             && (self.statuses.is_empty() || self.statuses.contains(&plan.status))
             && self
                 .ticket_id

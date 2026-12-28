@@ -109,7 +109,7 @@ impl Folio {
     pub(crate) fn unique_project_slug(&self, base: Slug) -> DomainResult<Slug> {
         let mut candidate = base.clone();
         let mut suffix = 2;
-        while self.projects.by_slug(&candidate)?.is_some() {
+        while self.raw.projects.by_slug(&candidate)?.is_some() {
             candidate = numbered_slug(&base, suffix)?;
             suffix += 1;
             if suffix > 1000 {
@@ -124,7 +124,7 @@ impl Folio {
     pub(crate) fn unique_ticket_slug(&self, project: &Project, base: Slug) -> DomainResult<Slug> {
         let mut candidate = base.clone();
         let mut suffix = 2;
-        while self.tickets.by_slug(&project.id, &candidate)?.is_some() {
+        while self.raw.tickets.by_slug(&project.id, &candidate)?.is_some() {
             candidate = numbered_slug(&base, suffix)?;
             suffix += 1;
             if suffix > 1000 {
@@ -139,7 +139,7 @@ impl Folio {
     pub(crate) fn unique_plan_slug(&self, project: &Project, base: Slug) -> DomainResult<Slug> {
         let mut candidate = base.clone();
         let mut suffix = 2;
-        while self.plans.by_slug(&project.id, &candidate)?.is_some() {
+        while self.raw.plans.by_slug(&project.id, &candidate)?.is_some() {
             candidate = numbered_slug(&base, suffix)?;
             suffix += 1;
             if suffix > 1000 {
@@ -160,6 +160,7 @@ impl Folio {
         let mut candidate = base.clone();
         let mut suffix = 2;
         while self
+            .raw
             .entries
             .by_slug(&project.id, kind, &candidate)?
             .is_some()

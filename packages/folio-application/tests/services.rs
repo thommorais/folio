@@ -11,7 +11,7 @@ use folio_application::{
     DecisionFilter, EntryUpdate, FeedbackFilter, Folio, InterviewFilter, KnowledgeFilter,
     KnowledgeUpdate, NewAnswer, NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection,
     NewFeedbackMessage, NewInterview, NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate,
-    ProjectUpdate, SearchQuery, TicketUpdate,
+    ProjectUpdate, PurgeFilter, SearchQuery, TicketUpdate,
 };
 use folio_domain::audit::Archived;
 use folio_domain::{
@@ -1851,7 +1851,7 @@ fn draft_plan(title: &str, ticket: Option<&str>) -> NewPlan {
 }
 
 #[test]
-fn deleting_a_ticket_detaches_the_work_and_removes_its_own_records() {
+fn purging_a_deleted_ticket_detaches_the_work_and_removes_its_own_records() {
     let folio = folio();
     let project = project(&folio);
     ticket(&folio, &project, "Work");
@@ -1893,10 +1893,16 @@ fn deleting_a_ticket_detaches_the_work_and_removes_its_own_records() {
         .claim_ticket("acme-web", "work", "ana", "s1", 30, false)
         .unwrap();
 
-    let removal = folio.delete_ticket("acme-web", "work").unwrap();
+    let work = folio.get_ticket("acme-web", "work").unwrap();
+    folio.delete_ticket("acme-web", "work").unwrap();
+    let kept = folio.get_ticket("acme-web", "child").unwrap();
+    assert_eq!(kept.parent_id, Some(work.id.clone()));
 
-    assert_eq!(removal.detached, 5);
-    assert_eq!(removal.deleted, 2);
+    let purged = folio.purge(&PurgeFilter::default()).unwrap();
+
+    assert_eq!(purged.tickets, vec![work.id]);
+    assert_eq!(purged.detached, 5);
+    assert_eq!(purged.entries, 2);
     assert!(matches!(
         folio.get_ticket("acme-web", "work"),
         Err(DomainError::NotFound(_))
@@ -1921,7 +1927,7 @@ fn deleting_a_ticket_detaches_the_work_and_removes_its_own_records() {
 }
 
 #[test]
-fn deleting_a_plan_detaches_its_tickets_and_removes_its_logs() {
+fn purging_a_deleted_plan_detaches_its_tickets_and_removes_its_logs() {
     let folio = folio();
     project(&folio);
     folio
@@ -1943,9 +1949,18 @@ fn deleting_a_plan_detaches_its_tickets_and_removes_its_logs() {
         .write_entry(linked(EntryKind::Doc, Some("Quirks"), None, Some("harden")))
         .unwrap();
 
-    let removal = folio.delete_plan("acme-web", "harden").unwrap();
+    folio.delete_plan("acme-web", "harden").unwrap();
+    assert!(
+        folio
+            .get_ticket("acme-web", "step")
+            .unwrap()
+            .plan_id
+            .is_some()
+    );
 
-    assert_eq!((removal.detached, removal.deleted), (2, 1));
+    let purged = folio.purge(&PurgeFilter::default()).unwrap();
+
+    assert_eq!((purged.plans, purged.detached, purged.entries), (1, 2, 1));
     assert_eq!(folio.get_ticket("acme-web", "step").unwrap().plan_id, None);
     assert_eq!(folio.get_entry("acme-web", "quirks").unwrap().plan_id, None);
     assert!(
@@ -2587,6 +2602,7 @@ fn deleting_a_ticket_records_the_actor_on_detached_children() {
 
     bob.delete_ticket(project.slug.as_str(), parent.slug.as_str())
         .unwrap();
+    bob.purge(&PurgeFilter::default()).unwrap();
 
     let detached = bob
         .list_tickets(project.slug.as_str(), &TicketFilter::default())
@@ -3036,4 +3052,200 @@ fn resume_leaves_out_archived_records() {
     assert!(resume.open_children.is_empty());
     assert!(resume.interviews.is_empty());
     assert!(resume.feedback.is_empty());
+}
+
+fn deleter() -> (Folio, Project) {
+    let folio = folio().with_actor("ann@example.com");
+    let project = project(&folio);
+    ticket(&folio, &project, "Work");
+    folio
+        .create_plan("acme-web", draft_plan("Harden", None))
+        .unwrap();
+    folio
+        .write_entry(addressed(EntryKind::Doc, "Quirks", "Body"))
+        .unwrap();
+    folio
+        .create_knowledge(NewKnowledge {
+            slug: None,
+            title: "Locked".to_string(),
+            ..NewKnowledge::default()
+        })
+        .unwrap();
+    (folio, project)
+}
+
+fn delete_all(folio: &Folio) {
+    folio.delete_ticket("acme-web", "work").unwrap();
+    folio.delete_plan("acme-web", "harden").unwrap();
+    folio
+        .delete_entry("acme-web", EntryKind::Doc, "quirks")
+        .unwrap();
+    folio.delete_knowledge("locked").unwrap();
+}
+
+#[test]
+fn deleting_hides_records_from_reads_and_search() {
+    let (folio, _) = deleter();
+
+    delete_all(&folio);
+
+    assert!(matches!(
+        folio.get_ticket("acme-web", "work"),
+        Err(DomainError::NotFound(_))
+    ));
+    assert!(folio.get_plan("acme-web", "harden").is_err());
+    assert!(folio.get_entry("acme-web", "quirks").is_err());
+    assert!(folio.get_knowledge("locked").is_err());
+    let all = TicketFilter {
+        include_archived: true,
+        ..TicketFilter::default()
+    };
+    assert!(folio.list_tickets("acme-web", &all).unwrap().is_empty());
+    let hits = folio
+        .search(&SearchQuery {
+            text: "work".to_string(),
+            ..SearchQuery::default()
+        })
+        .unwrap();
+    assert!(hits.is_empty());
+}
+
+#[test]
+fn lists_deleted_records_only_when_asked() {
+    let (folio, _) = deleter();
+    delete_all(&folio);
+
+    let tickets = folio
+        .list_tickets(
+            "acme-web",
+            &TicketFilter {
+                deleted: true,
+                ..TicketFilter::default()
+            },
+        )
+        .unwrap();
+    let plans = folio
+        .list_plans(
+            "acme-web",
+            &PlanFilter {
+                deleted: true,
+                ..PlanFilter::default()
+            },
+        )
+        .unwrap();
+    let entries = folio
+        .list_entries(
+            "acme-web",
+            &EntryFilter {
+                deleted: true,
+                ..EntryFilter::default()
+            },
+        )
+        .unwrap();
+    let notes = folio
+        .list_knowledge(&KnowledgeFilter {
+            deleted: true,
+            ..KnowledgeFilter::default()
+        })
+        .unwrap();
+
+    assert_eq!(tickets.len(), 1);
+    assert_eq!(tickets[0].audit.deleted_by, "ann@example.com");
+    assert_eq!(tickets[0].audit.deleted_at, Some(now()));
+    assert_eq!((plans.len(), entries.len(), notes.len()), (1, 1, 1));
+}
+
+#[test]
+fn restores_deleted_records() {
+    let (folio, _) = deleter();
+    delete_all(&folio);
+
+    let ticket = folio.restore_ticket("acme-web", "work").unwrap();
+    folio.restore_plan("acme-web", "harden").unwrap();
+    folio
+        .restore_entry("acme-web", EntryKind::Doc, "quirks")
+        .unwrap();
+    folio.restore_knowledge("locked").unwrap();
+
+    assert!(!ticket.audit.is_deleted());
+    assert_eq!(ticket.audit.deleted_by, "");
+    assert!(folio.get_ticket("acme-web", "work").is_ok());
+    assert!(folio.get_plan("acme-web", "harden").is_ok());
+    assert!(folio.get_entry("acme-web", "quirks").is_ok());
+    assert!(folio.get_knowledge("locked").is_ok());
+}
+
+#[test]
+fn deleting_a_project_hides_it_until_restored() {
+    let (folio, _) = deleter();
+
+    folio.delete_project("acme-web").unwrap();
+
+    assert!(folio.list_projects().unwrap().is_empty());
+    assert!(folio.get_ticket("acme-web", "work").is_err());
+    assert_eq!(folio.list_deleted_projects().unwrap().len(), 1);
+    folio.restore_project("acme-web").unwrap();
+    assert!(folio.get_ticket("acme-web", "work").is_ok());
+}
+
+#[test]
+fn new_records_do_not_take_the_slug_of_a_deleted_one() {
+    let (folio, project) = deleter();
+    delete_all(&folio);
+
+    let ticket = ticket(&folio, &project, "Work");
+    let plan = folio
+        .create_plan("acme-web", draft_plan("Harden", None))
+        .unwrap();
+    let note = folio
+        .create_knowledge(NewKnowledge {
+            slug: None,
+            title: "Locked".to_string(),
+            ..NewKnowledge::default()
+        })
+        .unwrap();
+
+    assert_eq!(ticket.slug.as_str(), "work-2");
+    assert_eq!(plan.slug.as_str(), "harden-2");
+    assert_eq!(note.slug.as_str(), "locked-2");
+}
+
+#[test]
+fn purges_every_deleted_record_and_a_deleted_project() {
+    let (folio, _) = deleter();
+    delete_all(&folio);
+    folio.create_project("Other", "").unwrap();
+    folio.delete_project("other").unwrap();
+
+    let purged = folio.purge(&PurgeFilter::default()).unwrap();
+
+    assert_eq!(purged.projects, 1);
+    assert_eq!(purged.tickets.len(), 1);
+    assert_eq!((purged.plans, purged.entries, purged.knowledge), (1, 1, 1));
+    assert!(folio.restore_ticket("acme-web", "work").is_err());
+    assert!(folio.list_deleted_projects().unwrap().is_empty());
+}
+
+#[test]
+fn purge_keeps_records_deleted_after_the_cutoff_or_outside_the_project() {
+    let (folio, _) = deleter();
+    delete_all(&folio);
+
+    let early = folio
+        .purge(&PurgeFilter {
+            deleted_before: Some(now() - chrono::Duration::days(1)),
+            ..PurgeFilter::default()
+        })
+        .unwrap();
+    folio.create_project("Other", "").unwrap();
+    let elsewhere = folio
+        .purge(&PurgeFilter {
+            project: Some("other".to_string()),
+            ..PurgeFilter::default()
+        })
+        .unwrap();
+
+    assert_eq!(early, Default::default());
+    assert_eq!(elsewhere, Default::default());
+    assert!(folio.restore_ticket("acme-web", "work").is_ok());
 }

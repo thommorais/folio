@@ -1676,8 +1676,11 @@ fn deletes_records_and_moves_their_files() {
 
     let removal = json(&["ticket", "delete", "--project", "acme-web", "oauth"]);
     assert_eq!(removal["id"], id.as_str());
-    assert_eq!(removal["detached"], 1);
-    assert_eq!(removal["deleted"], 1);
+    assert!(folder.join("tickets/oauth.md").exists());
+    let purged = json(&["purge", "--yes"]);
+    assert_eq!(purged["tickets"], 1);
+    assert_eq!(purged["detached"], 1);
+    assert_eq!(purged["entries"], 1);
     assert!(!folder.join("tickets/oauth.md").exists());
     assert!(!folder.join("tickets").join(&id).exists());
     let logs = json(&[&["log", "list"][..], &project].concat());
@@ -1733,11 +1736,13 @@ fn deletes_records_and_moves_their_files() {
     assert!(message.contains("--yes"));
     assert!(folder.exists());
     run(root, &["project", "delete", "acme-web", "--yes"]);
+    assert!(folder.exists());
+    run(root, &["purge", "--yes"]);
     assert!(!folder.exists());
 }
 
 #[test]
-fn deleting_a_ticket_detaches_its_sessions() {
+fn purging_a_deleted_ticket_detaches_its_sessions() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
     let id = workspace_with_ticket(root);
@@ -1759,6 +1764,8 @@ fn deleting_a_ticket_detaches_its_sessions() {
         root,
         &["ticket", "delete", "--project", "acme-web", "callback"],
     );
+    assert!(std::fs::read_to_string(&path).unwrap().contains(&id));
+    run(root, &["purge", "--yes"]);
 
     assert!(!std::fs::read_to_string(&path).unwrap().contains(&id));
 }
@@ -2689,18 +2696,38 @@ fn brief_leaves_out_archived_records() {
     run(root, &["project", "create", "Acme Web"]);
     let p = ["--project", "acme-web"];
     run(root, &[&["ticket", "create", "Callback"][..], &p].concat());
-    run(root, &[&["ticket", "create", "Child", "--parent", "callback"][..], &p].concat());
-    run(root, &[&["plan", "create", "Rollout", "--ticket", "callback"][..], &p].concat());
+    run(
+        root,
+        &[
+            &["ticket", "create", "Child", "--parent", "callback"][..],
+            &p,
+        ]
+        .concat(),
+    );
+    run(
+        root,
+        &[
+            &["plan", "create", "Rollout", "--ticket", "callback"][..],
+            &p,
+        ]
+        .concat(),
+    );
     let on = ["--ticket", "callback", "--body", "x"];
     run(root, &[&["doc", "create", "Live"][..], &on, &p].concat());
     run(root, &[&["doc", "create", "Old"][..], &on, &p].concat());
-    run(root, &[&["journal", "create", "Standup"][..], &on, &p].concat());
+    run(
+        root,
+        &[&["journal", "create", "Standup"][..], &on, &p].concat(),
+    );
     run(root, &[&["ticket", "archive", "child"][..], &p].concat());
     run(root, &[&["plan", "archive", "rollout"][..], &p].concat());
     run(root, &[&["doc", "archive", "old"][..], &p].concat());
     run(root, &[&["journal", "archive", "standup"][..], &p].concat());
 
-    let output = run(root, &[&["ticket", "brief", "callback", "--json"][..], &p].concat());
+    let output = run(
+        root,
+        &[&["ticket", "brief", "callback", "--json"][..], &p].concat(),
+    );
     let brief: serde_json::Value = serde_json::from_str(&output).unwrap();
 
     assert_eq!(brief["children"].as_array().unwrap().len(), 0);
@@ -2709,4 +2736,108 @@ fn brief_leaves_out_archived_records() {
     let docs = brief["docs"].as_array().unwrap();
     assert_eq!(docs.len(), 1);
     assert_eq!(docs[0]["title"], "Live");
+}
+
+#[test]
+fn deletes_restores_and_purges_records() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    run(root, &["init", "--path", root.to_str().unwrap()]);
+    run(root, &["project", "create", "Acme Web"]);
+    let p = ["--project", "acme-web"];
+    run(root, &[&["ticket", "create", "Callback"][..], &p].concat());
+    run(root, &[&["plan", "create", "Rollout"][..], &p].concat());
+    run(
+        root,
+        &[&["doc", "create", "Quirks", "--body", "x"][..], &p].concat(),
+    );
+    run(
+        root,
+        &[&["journal", "create", "Standup", "--body", "x"][..], &p].concat(),
+    );
+    let log = run(
+        root,
+        &[
+            &["log", "write", "Did it", "--ticket", "callback", "--json"][..],
+            &p,
+        ]
+        .concat(),
+    );
+    let log = id_of(&log);
+    run(root, &["knowledge", "create", "Locked"]);
+
+    let cases: Vec<(&str, String, Vec<&str>)> = vec![
+        (
+            "ticket",
+            "callback".into(),
+            [&["ticket", "list"][..], &p].concat(),
+        ),
+        (
+            "plan",
+            "rollout".into(),
+            [&["plan", "list"][..], &p].concat(),
+        ),
+        ("doc", "quirks".into(), [&["doc", "list"][..], &p].concat()),
+        (
+            "journal",
+            "standup".into(),
+            [&["journal", "list"][..], &p].concat(),
+        ),
+        ("log", log, [&["log", "list"][..], &p].concat()),
+        ("knowledge", "locked".into(), vec!["knowledge", "list"]),
+    ];
+    for (group, reference, list) in &cases {
+        let scope: &[&str] = if *group == "knowledge" { &[] } else { &p };
+        run(
+            root,
+            &[&[*group, "delete", reference.as_str()][..], scope].concat(),
+        );
+        assert_eq!(listed(root, list, None), 0, "{group} hidden");
+        assert_eq!(
+            listed(root, list, Some("--deleted")),
+            1,
+            "{group} --deleted"
+        );
+        run(
+            root,
+            &[&[*group, "restore", reference.as_str()][..], scope].concat(),
+        );
+        assert_eq!(listed(root, list, None), 1, "{group} restored");
+        assert_eq!(
+            listed(root, list, Some("--deleted")),
+            0,
+            "{group} trash empty"
+        );
+    }
+
+    for (group, reference, _) in &cases {
+        let scope: &[&str] = if *group == "knowledge" { &[] } else { &p };
+        run(
+            root,
+            &[&[*group, "delete", reference.as_str()][..], scope].concat(),
+        );
+    }
+    let refused = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(root)
+        .args(["--root", root.to_str().unwrap(), "purge"])
+        .output()
+        .unwrap();
+    assert!(!refused.status.success());
+    let kept = run(root, &["purge", "--older-than", "1d", "--yes", "--json"]);
+    let kept: serde_json::Value = serde_json::from_str(&kept).unwrap();
+    assert_eq!(kept["tickets"], 0);
+    let purged = run(root, &["purge", "--yes", "--json"]);
+    let purged: serde_json::Value = serde_json::from_str(&purged).unwrap();
+    assert_eq!(purged["tickets"], 1);
+    assert_eq!(purged["plans"], 1);
+    assert_eq!(purged["knowledge"], 1);
+    for (group, _, list) in &cases {
+        assert_eq!(listed(root, list, Some("--deleted")), 0, "{group} purged");
+    }
+
+    run(root, &["project", "delete", "acme-web", "--yes"]);
+    assert_eq!(listed(root, &["project", "list"], None), 0);
+    assert_eq!(listed(root, &["project", "list"], Some("--deleted")), 1);
+    run(root, &["project", "restore", "acme-web"]);
+    assert_eq!(listed(root, &["project", "list"], None), 1);
 }

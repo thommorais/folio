@@ -298,11 +298,15 @@ pub struct EntryFilter {
     pub since: Option<DateTime<Utc>>,
     pub until: Option<DateTime<Utc>>,
     pub archived: Archived,
+    pub deleted: bool,
 }
 
 impl EntryFilter {
     pub fn matches(&self, entry: &Entry) -> bool {
-        if !self.archived.keeps(&entry.audit) {
+        if entry.audit.is_deleted() != self.deleted {
+            return false;
+        }
+        if !self.deleted && !self.archived.keeps(&entry.audit) {
             return false;
         }
         if let Some(kind) = self.kind

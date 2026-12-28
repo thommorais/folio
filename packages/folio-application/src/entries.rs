@@ -60,7 +60,7 @@ impl Folio {
         filter: &EntryFilter,
     ) -> DomainResult<Vec<Entry>> {
         let project = self.project(project_ref)?;
-        let mut entries = self.entries.list(&project.id)?;
+        let mut entries = self.raw.entries.list(&project.id)?;
         entries.retain(|entry| filter.matches(entry));
         entries.sort_by_key(|entry| std::cmp::Reverse(entry.created_at));
         Ok(entries)
@@ -107,7 +107,7 @@ impl Folio {
         let now = self.clock.now();
         if let Some(slug) = update.slug {
             let slug = Slug::parse(&slug)?;
-            if let Some(other) = self.entries.by_slug(&project.id, kind, &slug)?
+            if let Some(other) = self.raw.entries.by_slug(&project.id, kind, &slug)?
                 && other.id != entry.id
             {
                 return Err(DomainError::Conflict(format!(

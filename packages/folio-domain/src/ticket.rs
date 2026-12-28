@@ -435,14 +435,18 @@ pub struct TicketFilter {
     pub priority: Option<Priority>,
     pub include_archived: bool,
     pub only_archived: bool,
+    pub deleted: bool,
 }
 
 impl TicketFilter {
     pub fn matches(&self, ticket: &Ticket) -> bool {
-        if self.only_archived && !ticket.audit.archived {
+        if ticket.audit.is_deleted() != self.deleted {
             return false;
         }
-        if !self.include_archived && !self.only_archived && ticket.audit.archived {
+        if !self.deleted && self.only_archived && !ticket.audit.archived {
+            return false;
+        }
+        if !self.deleted && !self.include_archived && !self.only_archived && ticket.audit.archived {
             return false;
         }
         if let Some(priority) = self.priority

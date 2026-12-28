@@ -1027,3 +1027,26 @@ impl From<&Claim> for ClaimView {
         }
     }
 }
+
+#[derive(Serialize)]
+pub struct PurgedView {
+    pub projects: usize,
+    pub tickets: usize,
+    pub plans: usize,
+    pub entries: usize,
+    pub knowledge: usize,
+    pub detached: usize,
+}
+
+impl From<&folio_application::Purged> for PurgedView {
+    fn from(purged: &folio_application::Purged) -> Self {
+        Self {
+            projects: purged.projects,
+            tickets: purged.tickets.len(),
+            plans: purged.plans,
+            entries: purged.entries,
+            knowledge: purged.knowledge,
+            detached: purged.detached,
+        }
+    }
+}

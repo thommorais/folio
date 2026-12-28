@@ -4,6 +4,7 @@ mod entries;
 mod feedback;
 mod interviews;
 mod knowledge;
+mod live;
 mod locate;
 mod plans;
 mod projects;
@@ -37,7 +38,7 @@ pub use crate::input::{
 pub use crate::interviews::{FinishedInterview, PendingInterview};
 pub use crate::locate::Target;
 pub use crate::ports::WorkspaceInfo;
-pub use crate::removal::Removal;
+pub use crate::removal::{PurgeFilter, Purged, Removal};
 pub use crate::resume::Resume;
 pub use crate::tags::TagCount;
 
@@ -57,6 +58,15 @@ pub struct Folio {
     clock: Arc<dyn Clock>,
     ids: Arc<dyn IdSource>,
     actor: String,
+    raw: Raw,
+}
+
+struct Raw {
+    projects: Arc<dyn ProjectStore>,
+    tickets: Arc<dyn TicketStore>,
+    plans: Arc<dyn PlanStore>,
+    entries: Arc<dyn EntryStore>,
+    knowledge: Arc<dyn KnowledgeStore>,
 }
 
 impl Folio {
@@ -77,22 +87,30 @@ impl Folio {
         clock: Arc<dyn Clock>,
         ids: Arc<dyn IdSource>,
     ) -> Self {
+        let raw = Raw {
+            projects: projects.clone(),
+            tickets: tickets.clone(),
+            plans: plans.clone(),
+            entries: entries.clone(),
+            knowledge: knowledge.clone(),
+        };
         Self {
-            projects,
-            tickets,
+            projects: Arc::new(live::Live(projects)),
+            tickets: Arc::new(live::Live(tickets)),
             ticket_events,
             claims,
-            plans,
-            entries,
+            plans: Arc::new(live::Live(plans)),
+            entries: Arc::new(live::Live(entries)),
             decisions,
             interviews,
             interview_events,
             feedback,
-            knowledge,
+            knowledge: Arc::new(live::Live(knowledge)),
             workspace,
             clock,
             ids,
             actor: folio_domain::audit::LOCAL_ACTOR.to_string(),
+            raw,
         }
     }
 

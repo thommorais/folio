@@ -30,9 +30,11 @@ impl Folio {
     }
 
     pub fn list_knowledge(&self, filter: &KnowledgeFilter) -> DomainResult<Vec<Knowledge>> {
-        let mut notes = self.knowledge.list()?;
+        let mut notes = self.raw.knowledge.list()?;
         notes.retain(|note| {
-            filter.archived.keeps(&note.audit) && has_tags(&note.tags, &filter.tags)
+            note.audit.is_deleted() == filter.deleted
+                && (filter.deleted || filter.archived.keeps(&note.audit))
+                && has_tags(&note.tags, &filter.tags)
         });
         if let Some(query) = &filter.query {
             let needle = query.to_lowercase();
@@ -65,7 +67,7 @@ impl Folio {
         let now = self.clock.now();
         if let Some(slug) = update.slug {
             let slug = Slug::parse(&slug)?;
-            if let Some(other) = self.knowledge.by_slug(&slug)?
+            if let Some(other) = self.raw.knowledge.by_slug(&slug)?
                 && other.id != note.id
             {
                 return Err(DomainError::Conflict(format!("knowledge {slug} exists")));
@@ -124,7 +126,7 @@ impl Folio {
     fn unique_knowledge_slug(&self, base: Slug) -> DomainResult<Slug> {
         let mut candidate = base.clone();
         let mut suffix = 2;
-        while self.knowledge.by_slug(&candidate)?.is_some() {
+        while self.raw.knowledge.by_slug(&candidate)?.is_some() {
             candidate = Slug::parse(&format!("{}-{suffix}", base.as_str()))?;
             suffix += 1;
             if suffix > 1000 {

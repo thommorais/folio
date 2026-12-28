@@ -61,7 +61,7 @@ impl Folio {
 
     pub fn list_plans(&self, project_ref: &str, filter: &PlanFilter) -> DomainResult<Vec<Plan>> {
         let project = self.project(project_ref)?;
-        let mut plans = self.plans.list(&project.id)?;
+        let mut plans = self.raw.plans.list(&project.id)?;
         plans.retain(|plan| filter.matches(plan));
         plans.sort_by(|left, right| {
             left.status
