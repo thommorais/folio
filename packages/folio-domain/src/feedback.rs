@@ -2,6 +2,7 @@ use chrono::{DateTime, Utc};
 
 use crate::project::{normalize_optional, normalize_text};
 use crate::{DomainError, DomainResult, Id};
+use crate::audit::Audit;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FeedbackKind {
@@ -105,6 +106,7 @@ pub struct Feedback {
     pub corrections: Vec<FeedbackCorrection>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    pub audit: Audit,
 }
 
 impl Feedback {
@@ -144,6 +146,7 @@ impl Feedback {
             corrections: Vec::new(),
             created_at: now,
             updated_at: now,
+            audit: Audit::default(),
         })
     }
 
@@ -236,3 +239,5 @@ impl Feedback {
         Ok(())
     }
 }
+
+crate::audited!(Feedback);

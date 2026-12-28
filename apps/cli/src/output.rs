@@ -56,7 +56,7 @@ pub fn project(project: &Project) {
     if !project.description.is_empty() {
         println!("  {}", project.description);
     }
-    if project.archived {
+    if project.audit.archived {
         println!("  archived");
     }
     println!("  id: {}", project.id);

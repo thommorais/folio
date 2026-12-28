@@ -1813,7 +1813,7 @@ fn updates_only_the_given_project_fields() {
         )
         .unwrap();
 
-    assert!(updated.archived);
+    assert!(updated.audit.archived);
     assert_eq!(updated.name, "Acme Web");
     assert_eq!(updated.description, "Client");
 }

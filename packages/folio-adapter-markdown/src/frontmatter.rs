@@ -425,7 +425,7 @@ impl Frontmatter {
             resolution: None,
             outcome: None,
             meta: BTreeMap::new(),
-            archived: project.archived,
+            archived: project.audit.archived,
             created_at: project.created_at,
             updated_at: project.updated_at,
             ..Self::blank()
@@ -465,7 +465,7 @@ impl Frontmatter {
             created_by: ticket.created_by.clone(),
             outcome: None,
             meta: BTreeMap::new(),
-            archived: ticket.archived,
+            archived: ticket.audit.archived,
             created_at: ticket.created_at,
             updated_at: ticket.updated_at,
             ..Self::blank()
@@ -865,7 +865,7 @@ impl Frontmatter {
         )?;
         project.client = self.client;
         project.domain = self.domain;
-        project.archived = self.archived;
+        project.audit.archived = self.archived;
         project.updated_at = self.updated_at;
         Ok(project)
     }
@@ -935,7 +935,7 @@ impl Frontmatter {
             Some(value) => Some(Id::parse(&value)?),
             None => None,
         };
-        ticket.archived = self.archived;
+        ticket.audit.archived = self.archived;
         ticket.updated_at = self.updated_at;
         Ok(ticket)
     }

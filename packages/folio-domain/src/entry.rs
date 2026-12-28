@@ -4,6 +4,7 @@ use chrono::{DateTime, Utc};
 
 use crate::project::{has_tags, normalize_optional, normalize_tags, normalize_text};
 use crate::{DomainError, DomainResult, Id, Slug};
+use crate::audit::Audit;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum EntryKind {
@@ -106,6 +107,7 @@ pub struct Entry {
     pub meta: BTreeMap<String, String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    pub audit: Audit,
 }
 
 impl Entry {
@@ -149,6 +151,7 @@ impl Entry {
             meta,
             created_at: now,
             updated_at: now,
+            audit: Audit::default(),
         };
         entry.validate()?;
         Ok(entry)
@@ -342,6 +345,8 @@ impl EntryFilter {
         true
     }
 }
+
+crate::audited!(Entry);
 
 #[cfg(test)]
 mod tests {

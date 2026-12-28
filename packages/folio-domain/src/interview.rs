@@ -2,6 +2,7 @@ use chrono::{DateTime, Utc};
 
 use crate::project::{normalize_optional, normalize_text};
 use crate::{DomainError, DomainResult, Id, Slug};
+use crate::audit::Audit;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum InterviewStatus {
@@ -253,6 +254,7 @@ pub struct Interview {
     pub finished_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    pub audit: Audit,
 }
 
 impl Interview {
@@ -284,6 +286,7 @@ impl Interview {
             finished_at: None,
             created_at: now,
             updated_at: now,
+            audit: Audit::default(),
         })
     }
 
@@ -490,3 +493,5 @@ fn normalize_list(values: Vec<String>, field: &'static str) -> DomainResult<Vec<
     }
     Ok(out)
 }
+
+crate::audited!(Interview);

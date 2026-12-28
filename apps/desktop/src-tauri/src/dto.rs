@@ -35,7 +35,7 @@ impl From<&Project> for ProjectDto {
             description: project.description.clone(),
             client: project.client.clone(),
             domain: project.domain.clone(),
-            archived: project.archived,
+            archived: project.audit.archived,
         }
     }
 }
@@ -86,7 +86,7 @@ impl From<&Ticket> for TicketDto {
             assignee: ticket.assignee.clone(),
             due_date: ticket.due_date,
             wayfinder: ticket.wayfinder.map(|kind| kind.as_str().to_string()),
-            archived: ticket.archived,
+            archived: ticket.audit.archived,
             created_at: ticket.created_at,
             updated_at: ticket.updated_at,
         }

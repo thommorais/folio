@@ -1,3 +1,4 @@
+pub mod audit;
 pub mod claim;
 pub mod decision;
 pub mod entry;

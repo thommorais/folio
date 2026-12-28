@@ -2,6 +2,7 @@ use chrono::{DateTime, Utc};
 
 use crate::project::{normalize_optional, normalize_tags, normalize_text};
 use crate::{DomainError, DomainResult, Id, Slug};
+use crate::audit::Audit;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PlanStatus {
@@ -75,6 +76,7 @@ pub struct Plan {
     pub created_by: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    pub audit: Audit,
 }
 
 impl Plan {
@@ -105,6 +107,7 @@ impl Plan {
             created_by: String::new(),
             created_at: now,
             updated_at: now,
+            audit: Audit::default(),
         })
     }
 
@@ -136,3 +139,5 @@ impl Plan {
         Ok(())
     }
 }
+
+crate::audited!(Plan);

@@ -122,3 +122,17 @@ impl Folio {
         Id::parse(value).is_ok()
     }
 }
+
+pub(crate) const LOCAL_ACTOR: &str = "local";
+
+pub(crate) fn set_archived<T: folio_domain::audit::Audited>(
+    record: &mut T,
+    archived: bool,
+    now: chrono::DateTime<chrono::Utc>,
+) -> folio_domain::DomainResult<()> {
+    if archived {
+        record.archive(LOCAL_ACTOR, now)
+    } else {
+        record.unarchive(LOCAL_ACTOR, now)
+    }
+}

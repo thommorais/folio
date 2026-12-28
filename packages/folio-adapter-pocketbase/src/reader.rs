@@ -480,7 +480,7 @@ fn read_projects(connection: &Connection, skipped: &mut Skipped) -> DomainResult
         .map_err(|_| DomainError::Storage("invalid project".to_string()))?;
         record.client = project.client_name;
         record.domain = project.domain_name;
-        record.archived = project.archived != 0;
+        record.audit.archived = project.archived != 0;
         record.updated_at = time_or_now(project.updated);
         projects.push(record);
     }
@@ -611,7 +611,7 @@ fn read_tickets(
             .or(ticket.created_by)
             .unwrap_or_default();
         record.resolution_entry = resolution_entry;
-        record.archived = ticket.archived != 0;
+        record.audit.archived = ticket.archived != 0;
         record.updated_at = time_or_now(ticket.updated);
         if let Some((blocks, relates)) = links.get(&ticket.id) {
             record.depends_on = blocks.clone();

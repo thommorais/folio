@@ -33,7 +33,7 @@ impl From<&Project> for ProjectView {
             description: project.description.clone(),
             client: project.client.clone(),
             domain: project.domain.clone(),
-            archived: project.archived,
+            archived: project.audit.archived,
             created_at: project.created_at,
             updated_at: project.updated_at,
         }
@@ -94,7 +94,7 @@ impl From<&Ticket> for TicketView {
             related_to: ticket.related_to.iter().map(ToString::to_string).collect(),
             created_by: ticket.created_by.clone(),
             resolution_entry: ticket.resolution_entry.as_ref().map(ToString::to_string),
-            archived: ticket.archived,
+            archived: ticket.audit.archived,
             created_at: ticket.created_at,
             updated_at: ticket.updated_at,
         }

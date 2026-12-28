@@ -155,7 +155,7 @@ impl Folio {
             ticket.set_plan(id, now);
         }
         if let Some(archived) = update.archived {
-            ticket.set_archived(archived, now);
+            crate::set_archived(&mut ticket, archived, now)?;
         }
         if let Some(assignee) = update.assignee {
             ticket.set_assignee(assignee, now)?;
@@ -192,10 +192,10 @@ impl Folio {
                 BTreeMap::new(),
             )?;
         }
-        if ticket.archived != before.archived {
+        if ticket.audit.archived != before.audit.archived {
             self.record_ticket_event(
                 &ticket,
-                if ticket.archived {
+                if ticket.audit.archived {
                     TicketEventKind::Archived
                 } else {
                     TicketEventKind::Unarchived
@@ -376,14 +376,14 @@ impl Folio {
         let tickets = self.tickets.list(&project.id)?;
         let unfinished: HashSet<Id> = tickets
             .iter()
-            .filter(|ticket| !ticket.archived && !ticket.status.is_terminal())
+            .filter(|ticket| !ticket.audit.archived && !ticket.status.is_terminal())
             .map(|ticket| ticket.id.clone())
             .collect();
         let mut frontier: Vec<Ticket> = tickets
             .into_iter()
             .filter(|ticket| {
                 ticket.parent_id.as_ref() == Some(&parent.id)
-                    && !ticket.archived
+                    && !ticket.audit.archived
                     && matches!(ticket.status, Status::Open | Status::Pending)
                     && ticket.assignee.is_empty()
                     && !ticket.depends_on.iter().any(|id| unfinished.contains(id))
@@ -470,7 +470,7 @@ impl Folio {
             kind,
             from,
             to,
-            "local",
+            crate::LOCAL_ACTOR,
             "cli",
             "",
             self.clock.now(),

@@ -2,6 +2,7 @@ use chrono::{DateTime, Utc};
 
 use crate::project::{has_tags, normalize_optional, normalize_tags, normalize_text};
 use crate::{DomainError, DomainResult, Id, Slug};
+use crate::audit::Audit;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Status {
@@ -182,11 +183,11 @@ pub struct Ticket {
     pub related_to: Vec<Id>,
     pub created_by: String,
     pub resolution_entry: Option<Id>,
-    pub archived: bool,
     pub started_at: Option<DateTime<Utc>>,
     pub closed_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    pub audit: Audit,
 }
 
 impl Ticket {
@@ -238,11 +239,11 @@ impl Ticket {
             related_to: Vec::new(),
             created_by: String::new(),
             resolution_entry: None,
-            archived: false,
             started_at: None,
             closed_at: None,
             created_at: now,
             updated_at: now,
+            audit: Audit::default(),
         })
     }
 
@@ -410,11 +411,6 @@ impl Ticket {
         Ok(())
     }
 
-    pub fn set_archived(&mut self, archived: bool, now: DateTime<Utc>) {
-        self.archived = archived;
-        self.updated_at = now;
-    }
-
     pub fn progress(&self, children: &[Ticket]) -> (usize, usize) {
         let live: Vec<&Ticket> = children
             .iter()
@@ -443,10 +439,10 @@ pub struct TicketFilter {
 
 impl TicketFilter {
     pub fn matches(&self, ticket: &Ticket) -> bool {
-        if self.only_archived && !ticket.archived {
+        if self.only_archived && !ticket.audit.archived {
             return false;
         }
-        if !self.include_archived && !self.only_archived && ticket.archived {
+        if !self.include_archived && !self.only_archived && ticket.audit.archived {
             return false;
         }
         if let Some(priority) = self.priority
@@ -486,6 +482,8 @@ impl TicketFilter {
         true
     }
 }
+
+crate::audited!(Ticket);
 
 #[cfg(test)]
 mod tests {
