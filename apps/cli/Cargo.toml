@@ -16,7 +16,6 @@ clap.workspace = true
 folio-adapter-claude = { path = "../../packages/folio-adapter-claude" }
 folio-adapter-git = { path = "../../packages/folio-adapter-git" }
 folio-adapter-markdown = { path = "../../packages/folio-adapter-markdown" }
-folio-adapter-pocketbase = { path = "../../packages/folio-adapter-pocketbase" }
 folio-application = { path = "../../packages/folio-application" }
 folio-domain = { path = "../../packages/folio-domain" }
 flate2 = "1"

@@ -15,7 +15,6 @@ The code is split into seven crates with dependencies pointing inward.
 | `folio-application` | Ports and use cases | `folio-domain` |
 | `folio-adapter-markdown` | Markdown, filesystem and workspace lock implementation of the ports | `folio-domain`, `folio-application` |
 | `folio-adapter-git` | Git status, pull, commit and push implementation of the sync port | `folio-domain`, `folio-application` |
-| `folio-adapter-pocketbase` | Read-only importer for the old PocketBase SQLite database | `folio-domain` |
 | `folio-adapter-claude` | Claude Code transcript discovery, parsing and tailing | `folio-domain` |
 | `folio-cli` | Composition root and terminal interface | all |
 
@@ -229,8 +228,6 @@ folio sync push
 folio sync auto [-m MESSAGE]
 
 folio skills
-
-folio migrate pocketbase --db PATH [--dry-run] [--force]
 ```
 
 Every command that works in a project takes `--project PROJECT` or `-p PROJECT`. Without it
@@ -261,29 +258,6 @@ folio sync status --json
 
 The agent guide is in `apps/cli/AGENT.md` and is printed by
 `folio skills` (`folio guide` is an alias).
-
-## Migration
-
-`folio migrate pocketbase --db PATH` imports the old PocketBase database into
-the Markdown workspace. It preserves projects, tickets, plans, entries,
-decisions, interviews, interview events, feedback, links, tags, client/domain
-grouping, authored-by emails and knowledge writeups.
-
-- The target workspace must exist (`folio init`).
-- A non-empty workspace requires `--force`.
-- `--dry-run` reads and reports without writing.
-- Handoffs with no `outcome` in their legacy metadata are recorded as
-  `succeeded` and counted in the report.
-- Share links are deliberately out of scope and counted as
-  `shares_out_of_scope`; there is no local equivalent for published read-only
-  pages. Feedback page anchors, widget IDs, messages and corrections are
-  preserved. Old decision versions are folded into the current decision;
-  version history remains in Git.
-
-Decisions keep their old IDs and numbers, so `supersedes` and `superseded_by`
-survive without remapping. Projects keep their old IDs, so parent, plan,
-dependency and resolution links survive without remapping. Project slugs that collided across the old
-client/domain hierarchy are suffixed with the domain slug.
 
 ## Review compatibility
 

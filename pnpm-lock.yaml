@@ -423,8 +423,6 @@ importers:
 
   packages/folio-adapter-markdown: {}
 
-  packages/folio-adapter-pocketbase: {}
-
   packages/folio-application: {}
 
   packages/folio-domain: {}
