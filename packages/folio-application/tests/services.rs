@@ -3249,3 +3249,34 @@ fn purge_keeps_records_deleted_after_the_cutoff_or_outside_the_project() {
     assert_eq!(elsewhere, Default::default());
     assert!(folio.restore_ticket("acme-web", "work").is_ok());
 }
+
+#[test]
+fn backfills_ticket_times_from_history() {
+    let memory = Arc::new(Memory::new());
+    let folio = folio_on(memory.clone()).with_actor("ann@example.com");
+    let project = project(&folio);
+    let slug = project.slug.as_str();
+    let work = ticket(&folio, &project, "Work");
+    folio
+        .set_ticket_status(slug, "work", Status::InProgress)
+        .unwrap();
+    folio.set_ticket_status(slug, "work", Status::Done).unwrap();
+    let mut old = TicketStore::get(memory.as_ref(), &work.id).unwrap();
+    old.started_at = None;
+    old.closed_at = None;
+    old.audit.updated_by = "legacy".to_string();
+    TicketStore::put(memory.as_ref(), &old).unwrap();
+
+    let preview = folio.backfill_audit(false).unwrap();
+    let untouched = TicketStore::get(memory.as_ref(), &work.id).unwrap();
+    let written = folio.backfill_audit(true).unwrap();
+    let again = folio.backfill_audit(true).unwrap();
+
+    assert_eq!((preview, written, again), (1, 1, 0));
+    assert_eq!(untouched.closed_at, None);
+    let filled = TicketStore::get(memory.as_ref(), &work.id).unwrap();
+    assert_eq!(filled.started_at, Some(now()));
+    assert_eq!(filled.closed_at, Some(now()));
+    assert_eq!(filled.audit.updated_by, "legacy");
+    assert_eq!(filled.updated_at, old.updated_at);
+}

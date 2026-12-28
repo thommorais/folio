@@ -76,6 +76,14 @@ pub enum Command {
     Status,
     Stats,
     #[command(
+        about = "Fill ticket start, close and archive times from ticket history",
+        long_about = "Fill ticket start, close and archive times from ticket history.\n\nReads events.ndjson of each ticket. A time stays empty when no event records it. Values that are set are kept."
+    )]
+    Backfill {
+        #[arg(long, help = "count the tickets to fill and write nothing")]
+        dry_run: bool,
+    },
+    #[command(
         about = "Remove deleted records for good",
         long_about = "Remove deleted records for good.\n\nDeleting a record only marks it, so `restore` can bring it back. Purge removes every deleted record, unlinks what points to it, and removes the logs and handoffs that belong to a purged ticket or plan."
     )]

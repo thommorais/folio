@@ -66,6 +66,7 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
         } => select_project(cli.root, project, clear, here),
         Command::Status => status(cli.root),
         Command::Stats => stats(cli.root),
+        Command::Backfill { dry_run } => backfill(cli.root, dry_run),
         Command::Purge {
             project,
             older_than,
@@ -1979,6 +1980,14 @@ fn handoffs(
             output::entry(&folio.set_entry_archived(&project, found.id.as_str(), false)?);
         }
     }
+    Ok(())
+}
+
+fn backfill(root: Option<PathBuf>, dry_run: bool) -> anyhow::Result<()> {
+    let root = workspace_root(root)?;
+    let _lock = runtime::lock(root.clone())?;
+    let tickets = runtime::build(root).backfill_audit(!dry_run)?;
+    output::backfilled(tickets, dry_run);
     Ok(())
 }
 

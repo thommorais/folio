@@ -49,6 +49,18 @@ pub fn removal(removal: &Removal) {
     }
 }
 
+pub fn backfilled(tickets: usize, dry_run: bool) {
+    if is_json() {
+        emit(&serde_json::json!({ "tickets": tickets, "dry_run": dry_run }));
+        return;
+    }
+    if dry_run {
+        println!("{tickets} tickets would get times from their history");
+    } else {
+        println!("filled times on {tickets} tickets from their history");
+    }
+}
+
 pub fn purged(purged: &Purged) {
     if is_json() {
         emit(&PurgedView::from(purged));

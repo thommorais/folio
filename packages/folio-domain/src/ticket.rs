@@ -2,6 +2,7 @@ use chrono::{DateTime, Utc};
 
 use crate::audit::Audit;
 use crate::project::{has_tags, normalize_optional, normalize_tags, normalize_text};
+use crate::ticket_event::{TicketEvent, TicketEventKind};
 use crate::{DomainError, DomainResult, Id, Slug};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -374,6 +375,53 @@ impl Ticket {
         Ok(())
     }
 
+    pub fn backfill(&mut self, events: &[TicketEvent]) -> bool {
+        let mut events: Vec<&TicketEvent> = events.iter().collect();
+        events.sort_by_key(|event| event.at);
+        let moves = || {
+            events.iter().filter(|event| {
+                matches!(
+                    event.kind,
+                    TicketEventKind::Status | TicketEventKind::Resolved
+                )
+            })
+        };
+        let before = (
+            self.started_at,
+            self.closed_at,
+            self.audit.archived_at,
+            self.audit.archived_by.clone(),
+        );
+        if self.started_at.is_none() {
+            self.started_at = moves()
+                .find(|event| event.to == Status::InProgress.as_str())
+                .map(|event| event.at);
+        }
+        if self.closed_at.is_none() && self.status.is_terminal() {
+            self.closed_at = moves()
+                .rfind(|event| event.to == self.status.as_str())
+                .map(|event| event.at);
+        }
+        if self.audit.archived && self.audit.archived_at.is_none() {
+            let archive = events
+                .iter()
+                .rfind(|event| event.kind == TicketEventKind::Archived);
+            if let Some(archive) = archive {
+                self.audit.archived_at = Some(archive.at);
+                if self.audit.archived_by.is_empty() {
+                    self.audit.archived_by = archive.actor.trim().to_string();
+                }
+            }
+        }
+        before
+            != (
+                self.started_at,
+                self.closed_at,
+                self.audit.archived_at,
+                self.audit.archived_by.clone(),
+            )
+    }
+
     fn stamp_lifecycle(&mut self, now: DateTime<Utc>) {
         if self.status == Status::InProgress && self.started_at.is_none() {
             self.started_at = Some(now);
@@ -491,6 +539,8 @@ crate::audited!(Ticket);
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use chrono::TimeZone;
 
     use super::*;
@@ -515,6 +565,96 @@ mod tests {
             now(),
         )
         .unwrap()
+    }
+
+    fn event(kind: TicketEventKind, to: &str, actor: &str, hour: u32) -> TicketEvent {
+        TicketEvent {
+            id: Id::new(format!("e{hour}")),
+            project_id: Id::new("p1"),
+            ticket_id: Id::new("t1"),
+            kind,
+            from: String::new(),
+            to: to.to_string(),
+            actor: actor.to_string(),
+            source: "cli".to_string(),
+            agent: String::new(),
+            at: at(hour),
+            meta: BTreeMap::new(),
+        }
+    }
+
+    fn old(status: Status, archived: bool) -> Ticket {
+        let mut ticket = ticket();
+        ticket.status = status;
+        ticket.audit.archived = archived;
+        ticket
+    }
+
+    #[test]
+    fn backfills_times_from_status_history() {
+        let mut ticket = old(Status::Done, false);
+        let events = [
+            event(TicketEventKind::Status, "in_progress", "ann", 3),
+            event(TicketEventKind::Status, "open", "ann", 4),
+            event(TicketEventKind::Status, "in_progress", "ann", 5),
+            event(TicketEventKind::Status, "done", "ann", 6),
+            event(TicketEventKind::Status, "in_progress", "ann", 7),
+            event(TicketEventKind::Resolved, "done", "ann", 8),
+        ];
+
+        assert!(ticket.backfill(&events));
+
+        assert_eq!(ticket.started_at, Some(at(3)));
+        assert_eq!(ticket.closed_at, Some(at(8)));
+        assert_eq!(ticket.updated_at, now());
+    }
+
+    #[test]
+    fn backfills_the_last_archive_and_its_actor() {
+        let mut ticket = old(Status::Open, true);
+        let events = [
+            event(TicketEventKind::Archived, "", "ann", 3),
+            event(TicketEventKind::Unarchived, "", "bob", 4),
+            event(TicketEventKind::Archived, "", "bob", 5),
+        ];
+
+        assert!(ticket.backfill(&events));
+
+        assert_eq!(ticket.audit.archived_at, Some(at(5)));
+        assert_eq!(ticket.audit.archived_by, "bob");
+        assert_eq!(ticket.closed_at, None);
+    }
+
+    #[test]
+    fn backfill_leaves_fields_empty_without_a_matching_event() {
+        let mut ticket = old(Status::Cancelled, true);
+        let events = [event(TicketEventKind::Status, "done", "ann", 3)];
+
+        assert!(!ticket.backfill(&events));
+
+        assert_eq!(ticket.started_at, None);
+        assert_eq!(ticket.closed_at, None);
+        assert_eq!(ticket.audit.archived_at, None);
+    }
+
+    #[test]
+    fn backfill_keeps_values_that_are_set() {
+        let mut ticket = old(Status::Done, true);
+        ticket.started_at = Some(at(1));
+        ticket.closed_at = Some(at(2));
+        ticket.audit.archived_at = Some(at(2));
+        ticket.audit.archived_by = "carol".to_string();
+        let events = [
+            event(TicketEventKind::Status, "in_progress", "ann", 3),
+            event(TicketEventKind::Status, "done", "ann", 4),
+            event(TicketEventKind::Archived, "", "ann", 5),
+        ];
+
+        assert!(!ticket.backfill(&events));
+
+        assert_eq!(ticket.started_at, Some(at(1)));
+        assert_eq!(ticket.closed_at, Some(at(2)));
+        assert_eq!(ticket.audit.archived_by, "carol");
     }
 
     #[test]

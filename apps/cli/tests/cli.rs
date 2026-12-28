@@ -2841,3 +2841,42 @@ fn deletes_restores_and_purges_records() {
     run(root, &["project", "restore", "acme-web"]);
     assert_eq!(listed(root, &["project", "list"], None), 1);
 }
+
+#[test]
+fn backfills_ticket_times_from_history() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+    let p = ["--project", "acme-web"];
+    for status in ["in_progress", "done"] {
+        run(
+            root,
+            &[
+                &["ticket", "update", "callback", "--status", status][..],
+                &p,
+            ]
+            .concat(),
+        );
+    }
+    let path = root.join("projects/acme-web/tickets/callback.md");
+    let stripped: String = std::fs::read_to_string(&path)
+        .unwrap()
+        .lines()
+        .filter(|line| !line.starts_with("started_at:") && !line.starts_with("closed_at:"))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    std::fs::write(&path, &stripped).unwrap();
+
+    let preview = run(root, &["backfill", "--dry-run", "--json"]);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), stripped);
+    let written = run(root, &["backfill", "--json"]);
+
+    let count = |output: &str| -> serde_json::Value {
+        serde_json::from_str::<serde_json::Value>(output).unwrap()["tickets"].clone()
+    };
+    assert_eq!(count(&preview), 1);
+    assert_eq!(count(&written), 1);
+    let filled = std::fs::read_to_string(&path).unwrap();
+    assert!(filled.contains("started_at:"));
+    assert!(filled.contains("closed_at:"));
+}
