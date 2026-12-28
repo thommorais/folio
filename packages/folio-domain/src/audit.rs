@@ -27,6 +27,20 @@ impl Audit {
     }
 }
 
+pub const LOCAL_ACTOR: &str = "local";
+
+pub fn pick_actor<I>(candidates: I) -> String
+where
+    I: IntoIterator<Item = Option<String>>,
+{
+    candidates
+        .into_iter()
+        .flatten()
+        .map(|value| value.trim().to_string())
+        .find(|value| !value.is_empty())
+        .unwrap_or_else(|| LOCAL_ACTOR.to_string())
+}
+
 fn author(by: &str, field: &'static str) -> DomainResult<String> {
     let by = by.trim();
     if by.is_empty() {
@@ -254,6 +268,28 @@ mod tests {
         audited::<crate::Interview>();
         audited::<crate::Feedback>();
         audited::<crate::Session>();
+    }
+
+    fn some(value: &str) -> Option<String> {
+        Some(value.to_string())
+    }
+
+    #[test]
+    fn pick_actor_takes_the_first_value_given() {
+        let actor = pick_actor([some("ann@example.com"), some("bob@example.com")]);
+        assert_eq!(actor, "ann@example.com");
+    }
+
+    #[test]
+    fn pick_actor_skips_missing_and_blank_values() {
+        let actor = pick_actor([None, some("  "), some(" bob@example.com ")]);
+        assert_eq!(actor, "bob@example.com");
+    }
+
+    #[test]
+    fn pick_actor_falls_back_to_local() {
+        assert_eq!(pick_actor([None, some("")]), LOCAL_ACTOR);
+        assert_eq!(LOCAL_ACTOR, "local");
     }
 
     #[test]

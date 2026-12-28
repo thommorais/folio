@@ -95,6 +95,7 @@ impl AppState {
 }
 
 pub fn build(root: PathBuf) -> Folio {
+    let actor = folio_adapter_git::GitSync::new(&root).user();
     let store = Arc::new(MarkdownStore::new(root));
     let projects: Arc<dyn ProjectStore> = store.clone();
     let tickets: Arc<dyn TicketStore> = store.clone();
@@ -124,6 +125,7 @@ pub fn build(root: PathBuf) -> Folio {
         Arc::new(SystemClock),
         Arc::new(UlidSource),
     )
+    .with_actor(actor)
 }
 
 pub fn workspace_path(input: &str, home: Option<&Path>) -> PathBuf {

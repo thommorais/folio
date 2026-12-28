@@ -174,7 +174,7 @@ fn claim(
     let project = project_of(&root, project, Some((Target::Ticket, &ticket)))?;
     let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root);
-    let actor = env::var("USER").unwrap_or_else(|_| "local".to_string());
+    let actor = folio.actor().to_string();
     let session = session
         .or_else(|| env::var("FOLIO_SESSION").ok())
         .or_else(|| env::var("CLAUDE_SESSION_ID").ok())
@@ -593,8 +593,7 @@ fn feedback(
         } => {
             let kind = FeedbackKind::parse(&kind)?;
             let author = author
-                .or_else(|| env::var("USER").ok())
-                .unwrap_or_else(|| "local".to_string());
+                .unwrap_or_else(|| folio.actor().to_string());
             let feedback = folio.create_feedback(
                 &project,
                 NewFeedback {
@@ -626,8 +625,7 @@ fn feedback(
             author,
         } => {
             let author = author
-                .or_else(|| env::var("USER").ok())
-                .unwrap_or_else(|| "local".to_string());
+                .unwrap_or_else(|| folio.actor().to_string());
             let feedback = folio.add_feedback_message(
                 &project,
                 &feedback,
@@ -641,8 +639,7 @@ fn feedback(
             author,
         } => {
             let author = author
-                .or_else(|| env::var("USER").ok())
-                .unwrap_or_else(|| "local".to_string());
+                .unwrap_or_else(|| folio.actor().to_string());
             let feedback = folio.add_feedback_correction(
                 &project,
                 &feedback,
@@ -686,8 +683,7 @@ fn interview(
             created_by,
         } => {
             let created_by = created_by
-                .or_else(|| env::var("USER").ok())
-                .unwrap_or_else(|| "local".to_string());
+                .unwrap_or_else(|| folio.actor().to_string());
             let interview = folio.create_interview(
                 &project,
                 NewInterview {
@@ -777,8 +773,7 @@ fn interview(
             created_by,
         } => {
             let created_by = created_by
-                .or_else(|| env::var("USER").ok())
-                .unwrap_or_else(|| "local".to_string());
+                .unwrap_or_else(|| folio.actor().to_string());
             let doc = read_text(&doc)?;
             output::finished_interview(&folio.finish_interview(
                 &project,
@@ -872,8 +867,7 @@ fn decision(
                 links,
             )?;
             let created_by = created_by
-                .or_else(|| env::var("USER").ok())
-                .unwrap_or_else(|| "local".to_string());
+                .unwrap_or_else(|| folio.actor().to_string());
             let decision = folio.create_decision(
                 &project,
                 NewDecision {
@@ -894,8 +888,7 @@ fn decision(
             created_by,
         } => {
             let created_by = created_by
-                .or_else(|| env::var("USER").ok())
-                .unwrap_or_else(|| "local".to_string());
+                .unwrap_or_else(|| folio.actor().to_string());
             let decision = folio
                 .create_decision_from_interview(&project, &interview, &question, created_by)?;
             output::decision(&decision);

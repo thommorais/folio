@@ -32,7 +32,7 @@ impl Folio {
             project.set_description(description, now)?;
         }
         if let Some(archived) = update.archived {
-            crate::set_archived(&mut project, archived, now)?;
+            crate::set_archived(&mut project, archived, &self.actor, now)?;
         }
         self.projects.put(&project)?;
         Ok(project)
@@ -58,7 +58,7 @@ impl Folio {
 
     pub fn set_project_archived(&self, reference: &str, archived: bool) -> DomainResult<Project> {
         let mut project = self.project(reference)?;
-        crate::set_archived(&mut project, archived, self.clock.now())?;
+        crate::set_archived(&mut project, archived, &self.actor, self.clock.now())?;
         self.projects.put(&project)?;
         Ok(project)
     }

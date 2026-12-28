@@ -56,6 +56,7 @@ pub struct Folio {
     workspace: Arc<dyn WorkspaceStore>,
     clock: Arc<dyn Clock>,
     ids: Arc<dyn IdSource>,
+    actor: String,
 }
 
 impl Folio {
@@ -91,7 +92,17 @@ impl Folio {
             workspace,
             clock,
             ids,
+            actor: folio_domain::audit::LOCAL_ACTOR.to_string(),
         }
+    }
+
+    pub fn with_actor(mut self, actor: impl Into<String>) -> Self {
+        self.actor = folio_domain::audit::pick_actor([Some(actor.into())]);
+        self
+    }
+
+    pub fn actor(&self) -> &str {
+        &self.actor
     }
 
     pub fn project_ref(&self, reference: &str) -> folio_domain::DomainResult<Project> {
@@ -123,16 +134,15 @@ impl Folio {
     }
 }
 
-pub(crate) const LOCAL_ACTOR: &str = "local";
-
 pub(crate) fn set_archived<T: folio_domain::audit::Audited>(
     record: &mut T,
     archived: bool,
+    by: &str,
     now: chrono::DateTime<chrono::Utc>,
 ) -> folio_domain::DomainResult<()> {
     if archived {
-        record.archive(LOCAL_ACTOR, now)
+        record.archive(by, now)
     } else {
-        record.unarchive(LOCAL_ACTOR, now)
+        record.unarchive(by, now)
     }
 }

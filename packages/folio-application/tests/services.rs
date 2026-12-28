@@ -2478,3 +2478,54 @@ fn a_closed_interview_does_not_change() {
         closed
     );
 }
+
+fn archive_ticket(folio: &Folio, project: &Project, ticket: &Ticket) -> Ticket {
+    folio
+        .update_ticket(
+            project.slug.as_str(),
+            ticket.slug.as_str(),
+            TicketUpdate {
+                archived: Some(true),
+                ..TicketUpdate::default()
+            },
+        )
+        .unwrap()
+}
+
+#[test]
+fn archiving_records_the_actor() {
+    let folio = folio().with_actor("ann@example.com");
+    let project = project(&folio);
+    let created = ticket(&folio, &project, "Work");
+
+    let archived = archive_ticket(&folio, &project, &created);
+
+    assert_eq!(archived.audit.archived_by, "ann@example.com");
+    assert_eq!(archived.audit.archived_at, Some(now()));
+}
+
+#[test]
+fn ticket_history_records_the_actor() {
+    let folio = folio().with_actor("ann@example.com");
+    let project = project(&folio);
+    let created = ticket(&folio, &project, "Work");
+    archive_ticket(&folio, &project, &created);
+
+    let events = folio
+        .ticket_events(project.slug.as_str(), created.slug.as_str())
+        .unwrap();
+
+    assert!(!events.is_empty());
+    assert!(events.iter().all(|event| event.actor == "ann@example.com"));
+}
+
+#[test]
+fn the_actor_defaults_to_local() {
+    let folio = folio();
+    let project = project(&folio);
+    let created = ticket(&folio, &project, "Work");
+
+    let archived = archive_ticket(&folio, &project, &created);
+
+    assert_eq!(archived.audit.archived_by, "local");
+}

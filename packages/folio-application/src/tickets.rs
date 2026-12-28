@@ -155,7 +155,7 @@ impl Folio {
             ticket.set_plan(id, now);
         }
         if let Some(archived) = update.archived {
-            crate::set_archived(&mut ticket, archived, now)?;
+            crate::set_archived(&mut ticket, archived, &self.actor, now)?;
         }
         if let Some(assignee) = update.assignee {
             ticket.set_assignee(assignee, now)?;
@@ -470,7 +470,7 @@ impl Folio {
             kind,
             from,
             to,
-            crate::LOCAL_ACTOR,
+            &self.actor,
             "cli",
             "",
             self.clock.now(),
