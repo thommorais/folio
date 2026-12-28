@@ -25,7 +25,7 @@ impl Folio {
         note.set_fix(input.fix, now)?;
         note.set_verification(input.verification, now)?;
         note.set_source(input.source, now)?;
-        self.knowledge.put(&note)?;
+        self.knowledge.put(self.stamped(&mut note))?;
         Ok(note)
     }
 
@@ -97,7 +97,7 @@ impl Folio {
         if let Some(source) = update.source {
             note.set_source(source, now)?;
         }
-        self.knowledge.put(&note)?;
+        self.knowledge.put(self.stamped(&mut note))?;
         if note.slug != before.slug {
             self.knowledge.delete(&before)?;
         }

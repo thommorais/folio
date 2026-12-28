@@ -43,7 +43,7 @@ impl Folio {
             now,
         )?;
         interview.terms = input.terms;
-        self.interviews.put(&interview)?;
+        self.interviews.put(self.stamped(&mut interview))?;
         self.record_interview_event(&interview, vec![InterviewAction::create(&interview.topic)])?;
         Ok(interview)
     }
@@ -90,7 +90,7 @@ impl Folio {
             input.round,
             self.clock.now(),
         )?;
-        self.interviews.put(&interview)?;
+        self.interviews.put(self.stamped(&mut interview))?;
         if let Some(question) = interview.questions.last() {
             self.record_interview_event(
                 &interview,
@@ -114,7 +114,7 @@ impl Folio {
             .ok_or_else(|| DomainError::NotFound(format!("interview {interview_ref}")))?;
         let action = InterviewAction::term(&term.term, &term.definition);
         interview.add_term(term, self.clock.now())?;
-        self.interviews.put(&interview)?;
+        self.interviews.put(self.stamped(&mut interview))?;
         self.record_interview_event(&interview, vec![action])?;
         Ok(interview)
     }
@@ -135,7 +135,7 @@ impl Folio {
             .ok_or_else(|| DomainError::NotFound(format!("interview {interview_ref}")))?;
         let action = InterviewAction::recommend(question_id, &option, &why);
         interview.recommend(question_id, option, why, self.clock.now())?;
-        self.interviews.put(&interview)?;
+        self.interviews.put(self.stamped(&mut interview))?;
         self.record_interview_event(&interview, vec![action])?;
         Ok(interview)
     }
@@ -156,7 +156,7 @@ impl Folio {
             .ok_or_else(|| DomainError::NotFound(format!("interview {interview_ref}")))?;
         let action = InterviewAction::message(question_id, &role, &body);
         interview.add_message(question_id, role, body, self.clock.now())?;
-        self.interviews.put(&interview)?;
+        self.interviews.put(self.stamped(&mut interview))?;
         self.record_interview_event(&interview, vec![action])?;
         Ok(interview)
     }
@@ -191,7 +191,7 @@ impl Folio {
             answer.text.clone(),
         );
         interview.answer(question_id, answer, self.clock.now())?;
-        self.interviews.put(&interview)?;
+        self.interviews.put(self.stamped(&mut interview))?;
         self.record_interview_event(&interview, vec![action])?;
         Ok(interview)
     }
@@ -209,7 +209,7 @@ impl Folio {
             .by_slug(&project.id, &slug)?
             .ok_or_else(|| DomainError::NotFound(format!("interview {interview_ref}")))?;
         interview.skip(question_id, self.clock.now())?;
-        self.interviews.put(&interview)?;
+        self.interviews.put(self.stamped(&mut interview))?;
         self.record_interview_event(&interview, vec![InterviewAction::skip(question_id)])?;
         Ok(interview)
     }
@@ -226,7 +226,7 @@ impl Folio {
             .by_slug(&project.id, &slug)?
             .ok_or_else(|| DomainError::NotFound(format!("interview {interview_ref}")))?;
         interview.complete(self.clock.now())?;
-        self.interviews.put(&interview)?;
+        self.interviews.put(self.stamped(&mut interview))?;
         self.record_interview_event(&interview, vec![InterviewAction::complete()])?;
         Ok(interview)
     }
@@ -258,8 +258,8 @@ impl Folio {
     ) -> DomainResult<Interview> {
         let interview = self.active_interview(project_ref, interview_ref)?;
         let last_seq = self.last_interview_seq(&interview)?;
-        let (next, actions) = interview.patched(patch, last_seq, self.clock.now())?;
-        self.interviews.put(&next)?;
+        let (mut next, actions) = interview.patched(patch, last_seq, self.clock.now())?;
+        self.interviews.put(self.stamped(&mut next))?;
         if !actions.is_empty() {
             self.record_interview_event(&next, actions)?;
         }
@@ -317,7 +317,7 @@ impl Folio {
             .collect::<DomainResult<Vec<_>>>()?;
         interview.handled = self.last_interview_seq(&interview)?;
         interview.complete(self.clock.now())?;
-        self.interviews.put(&interview)?;
+        self.interviews.put(self.stamped(&mut interview))?;
         self.record_interview_event(&interview, vec![InterviewAction::finish(answer.trim())])?;
         Ok(FinishedInterview {
             interview,

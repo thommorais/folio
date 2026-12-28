@@ -523,7 +523,10 @@ fn now() -> DateTime<Utc> {
 }
 
 fn folio() -> Folio {
-    let memory = Arc::new(Memory::new());
+    folio_on(Arc::new(Memory::new()))
+}
+
+fn folio_on(memory: Arc<Memory>) -> Folio {
     let projects: Arc<dyn ProjectStore> = memory.clone();
     let tickets: Arc<dyn TicketStore> = memory.clone();
     let ticket_events: Arc<dyn TicketEventStore> = memory.clone();
@@ -2528,4 +2531,67 @@ fn the_actor_defaults_to_local() {
     let archived = archive_ticket(&folio, &project, &created);
 
     assert_eq!(archived.audit.archived_by, "local");
+}
+
+#[test]
+fn creating_records_the_actor_as_updated_by() {
+    let folio = folio().with_actor("ann@example.com");
+    let project = project(&folio);
+    let created = ticket(&folio, &project, "Work");
+
+    assert_eq!(project.audit.updated_by, "ann@example.com");
+    assert_eq!(created.audit.updated_by, "ann@example.com");
+}
+
+#[test]
+fn updating_records_the_actor_as_updated_by() {
+    let memory = Arc::new(Memory::new());
+    let ann = folio_on(memory.clone()).with_actor("ann@example.com");
+    let project = project(&ann);
+    let created = ticket(&ann, &project, "Work");
+    let bob = folio_on(memory).with_actor("bob@example.com");
+
+    let updated = bob
+        .update_ticket(
+            project.slug.as_str(),
+            created.slug.as_str(),
+            TicketUpdate {
+                note: Some("new state".to_string()),
+                ..TicketUpdate::default()
+            },
+        )
+        .unwrap();
+
+    assert_eq!(created.audit.updated_by, "ann@example.com");
+    assert_eq!(updated.audit.updated_by, "bob@example.com");
+}
+
+#[test]
+fn deleting_a_ticket_records_the_actor_on_detached_children() {
+    let memory = Arc::new(Memory::new());
+    let ann = folio_on(memory.clone()).with_actor("ann@example.com");
+    let project = project(&ann);
+    let parent = ticket(&ann, &project, "Parent");
+    let child = ann
+        .create_ticket(
+            project.slug.as_str(),
+            NewTicket {
+                title: "Child".to_string(),
+                parent: Some(parent.slug.to_string()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let bob = folio_on(memory).with_actor("bob@example.com");
+
+    bob.delete_ticket(project.slug.as_str(), parent.slug.as_str())
+        .unwrap();
+
+    let detached = bob
+        .list_tickets(project.slug.as_str(), &TicketFilter::default())
+        .unwrap()
+        .into_iter()
+        .find(|ticket| ticket.id == child.id)
+        .unwrap();
+    assert_eq!(detached.audit.updated_by, "bob@example.com");
 }

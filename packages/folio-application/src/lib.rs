@@ -105,6 +105,11 @@ impl Folio {
         &self.actor
     }
 
+    pub(crate) fn stamped<'a, T: folio_domain::audit::Audited>(&self, record: &'a mut T) -> &'a T {
+        record.audit_mut().updated_by = self.actor.clone();
+        record
+    }
+
     pub fn project_ref(&self, reference: &str) -> folio_domain::DomainResult<Project> {
         self.project(reference)
     }

@@ -53,7 +53,7 @@ impl Folio {
         if let Some(status) = input.status {
             ticket.set_status(status, now)?;
         }
-        self.tickets.put(&ticket)?;
+        self.tickets.put(self.stamped(&mut ticket))?;
         self.record_ticket_event(
             &ticket,
             TicketEventKind::Created,
@@ -179,7 +179,7 @@ impl Folio {
         if let Some(references) = update.related_to {
             ticket.set_related_to(self.ticket_ids(&project, &references)?, now);
         }
-        self.tickets.put(&ticket)?;
+        self.tickets.put(self.stamped(&mut ticket))?;
         if ticket.slug != before.slug {
             self.tickets.delete(&before)?;
         }
@@ -266,7 +266,7 @@ impl Folio {
         let mut ticket = self.ticket(&project, reference)?;
         let before = ticket.status;
         ticket.set_status(status, self.clock.now())?;
-        self.tickets.put(&ticket)?;
+        self.tickets.put(self.stamped(&mut ticket))?;
         self.record_ticket_event(
             &ticket,
             TicketEventKind::Status,
@@ -321,7 +321,7 @@ impl Folio {
         if let Some(detail) = detail {
             let body = detail.trim();
             if !body.is_empty() {
-                let entry = Entry::create(
+                let mut entry = Entry::create(
                     self.ids.next(),
                     project.id.clone(),
                     Some(ticket.id.clone()),
@@ -334,11 +334,11 @@ impl Folio {
                     BTreeMap::new(),
                     now,
                 )?;
-                self.entries.put(&entry)?;
+                self.entries.put(self.stamped(&mut entry))?;
                 ticket.set_resolution_entry(entry.id, now);
             }
         }
-        self.tickets.put(&ticket)?;
+        self.tickets.put(self.stamped(&mut ticket))?;
         self.record_ticket_event(
             &ticket,
             TicketEventKind::Resolved,

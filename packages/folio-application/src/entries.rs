@@ -49,7 +49,7 @@ impl Folio {
         entry.set_branch(input.origin.branch, now)?;
         entry.set_pr(input.origin.pr, now)?;
         entry.set_external_ref(input.origin.external_ref, now)?;
-        self.entries.put(&entry)?;
+        self.entries.put(self.stamped(&mut entry))?;
         Ok(entry)
     }
 
@@ -129,7 +129,7 @@ impl Folio {
             entry.set_external_ref(external_ref, now)?;
         }
         entry.validate()?;
-        self.entries.put(&entry)?;
+        self.entries.put(self.stamped(&mut entry))?;
         if entry.slug != before.slug {
             self.entries.delete(&before)?;
         }
@@ -146,7 +146,7 @@ impl Folio {
         let project = self.project(project_ref)?;
         let mut entry = self.entry_of_kind(&project, kind, reference)?;
         entry.append(section, self.clock.now())?;
-        self.entries.put(&entry)?;
+        self.entries.put(self.stamped(&mut entry))?;
         Ok(entry)
     }
 
@@ -162,7 +162,7 @@ impl Folio {
         entry.body = body;
         entry.meta = meta;
         entry.updated_at = self.clock.now();
-        self.entries.put(&entry)?;
+        self.entries.put(self.stamped(&mut entry))?;
         Ok(entry)
     }
 

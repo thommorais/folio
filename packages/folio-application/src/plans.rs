@@ -12,7 +12,7 @@ impl Folio {
             None => None,
         };
         let now = self.clock.now();
-        let plan = Plan::create(
+        let mut plan = Plan::create(
             self.ids.next(),
             project.id,
             ticket_id,
@@ -23,7 +23,7 @@ impl Folio {
             input.tags,
             now,
         )?;
-        self.plans.put(&plan)?;
+        self.plans.put(self.stamped(&mut plan))?;
         Ok(plan)
     }
 
@@ -55,7 +55,7 @@ impl Folio {
         if let Some(status) = update.status {
             plan.set_status(status, now);
         }
-        self.plans.put(&plan)?;
+        self.plans.put(self.stamped(&mut plan))?;
         Ok(plan)
     }
 

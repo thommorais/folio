@@ -48,35 +48,35 @@ impl Folio {
                 other.set_related_to(kept, now);
             }
             if other != before {
-                self.tickets.put(&other)?;
+                self.tickets.put(self.stamped(&mut other))?;
                 removal.detached += 1;
             }
         }
         for mut plan in self.plans.list(&project.id)? {
             if plan.ticket_id.as_ref() == Some(&ticket.id) {
                 plan.set_ticket(None, now);
-                self.plans.put(&plan)?;
+                self.plans.put(self.stamped(&mut plan))?;
                 removal.detached += 1;
             }
         }
         for mut decision in self.decisions.list(&project.id)? {
             if decision.issue_id.as_ref() == Some(&ticket.id) {
                 decision.set_issue(None, now);
-                self.decisions.put(&decision)?;
+                self.decisions.put(self.stamped(&mut decision))?;
                 removal.detached += 1;
             }
         }
         for mut interview in self.interviews.list(&project.id)? {
             if interview.issue_id.as_ref() == Some(&ticket.id) {
                 interview.set_issue(None, now);
-                self.interviews.put(&interview)?;
+                self.interviews.put(self.stamped(&mut interview))?;
                 removal.detached += 1;
             }
         }
         for mut feedback in self.feedback.list(&project.id)? {
             if feedback.issue_id.as_ref() == Some(&ticket.id) {
                 feedback.set_issue(None, now);
-                self.feedback.put(&feedback)?;
+                self.feedback.put(self.stamped(&mut feedback))?;
                 removal.detached += 1;
             }
         }
@@ -86,7 +86,7 @@ impl Folio {
             }
             if entry.kind.is_addressable() {
                 entry.set_ticket(None, now);
-                self.entries.put(&entry)?;
+                self.entries.put(self.stamped(&mut entry))?;
                 removal.detached += 1;
             } else {
                 self.entries.delete(&entry)?;
@@ -107,7 +107,7 @@ impl Folio {
         for mut ticket in self.tickets.list(&project.id)? {
             if ticket.plan_id.as_ref() == Some(&plan.id) {
                 ticket.set_plan(None, now);
-                self.tickets.put(&ticket)?;
+                self.tickets.put(self.stamped(&mut ticket))?;
                 removal.detached += 1;
             }
         }
@@ -120,7 +120,7 @@ impl Folio {
                 removal.deleted += 1;
             } else {
                 entry.set_plan(None, now);
-                self.entries.put(&entry)?;
+                self.entries.put(self.stamped(&mut entry))?;
                 removal.detached += 1;
             }
         }

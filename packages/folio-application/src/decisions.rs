@@ -29,7 +29,7 @@ impl Folio {
             None => None,
         };
         let now = self.clock.now();
-        let decision = Decision::create(
+        let mut decision = Decision::create(
             self.ids.next(),
             project.id,
             number,
@@ -42,7 +42,7 @@ impl Folio {
             input.created_by,
             now,
         )?;
-        self.decisions.put(&decision)?;
+        self.decisions.put(self.stamped(&mut decision))?;
         Ok(decision)
     }
 
@@ -124,7 +124,7 @@ impl Folio {
         let project = self.project(project_ref)?;
         let mut decision = self.decision(&project, number)?;
         decision.accept(self.clock.now())?;
-        self.decisions.put(&decision)?;
+        self.decisions.put(self.stamped(&mut decision))?;
         Ok(decision)
     }
 
@@ -132,7 +132,7 @@ impl Folio {
         let project = self.project(project_ref)?;
         let mut decision = self.decision(&project, number)?;
         decision.reject(self.clock.now())?;
-        self.decisions.put(&decision)?;
+        self.decisions.put(self.stamped(&mut decision))?;
         Ok(decision)
     }
 
@@ -140,7 +140,7 @@ impl Folio {
         let project = self.project(project_ref)?;
         let mut decision = self.decision(&project, number)?;
         decision.deprecate(self.clock.now())?;
-        self.decisions.put(&decision)?;
+        self.decisions.put(self.stamped(&mut decision))?;
         Ok(decision)
     }
 
@@ -157,8 +157,8 @@ impl Folio {
         decision.supersede(replacement.id.clone(), now)?;
         replacement.supersedes = Some(decision.id.clone());
         replacement.updated_at = now;
-        self.decisions.put(&decision)?;
-        self.decisions.put(&replacement)?;
+        self.decisions.put(self.stamped(&mut decision))?;
+        self.decisions.put(self.stamped(&mut replacement))?;
         Ok(decision)
     }
 
@@ -171,7 +171,7 @@ impl Folio {
         let project = self.project(project_ref)?;
         let mut decision = self.decision(&project, number)?;
         decision.revise(content, self.clock.now())?;
-        self.decisions.put(&decision)?;
+        self.decisions.put(self.stamped(&mut decision))?;
         Ok(decision)
     }
 
