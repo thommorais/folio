@@ -9,6 +9,7 @@ use folio_domain::{
     InterviewStatus, InterviewTerm, Knowledge, Plan, PlanStatus, Priority, Project, QuestionStatus,
     Session, SessionStatus, Size, Slug, Status, Ticket, Wayfinder,
 };
+use folio_domain::audit::Audit;
 use serde::{Deserialize, Serialize};
 
 pub const SCHEMA_VERSION: u32 = 1;
@@ -175,6 +176,18 @@ pub struct Frontmatter {
     pub meta: BTreeMap<String, String>,
     #[serde(default)]
     pub archived: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub archived_at: Option<DateTime<Utc>>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub archived_by: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deleted_at: Option<DateTime<Utc>>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub deleted_by: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub updated_by: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closed_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -393,8 +406,35 @@ impl Frontmatter {
             source: String::new(),
             meta: BTreeMap::new(),
             archived: false,
+            archived_at: None,
+            archived_by: String::new(),
+            deleted_at: None,
+            deleted_by: String::new(),
+            updated_by: String::new(),
+            closed_at: None,
             created_at: Utc::now(),
             updated_at: Utc::now(),
+        }
+    }
+
+    fn with_audit(mut self, audit: &Audit) -> Self {
+        self.archived = audit.archived;
+        self.archived_at = audit.archived_at;
+        self.archived_by = audit.archived_by.clone();
+        self.deleted_at = audit.deleted_at;
+        self.deleted_by = audit.deleted_by.clone();
+        self.updated_by = audit.updated_by.clone();
+        self
+    }
+
+    fn audit(&self) -> Audit {
+        Audit {
+            updated_by: self.updated_by.clone(),
+            archived: self.archived,
+            archived_at: self.archived_at,
+            archived_by: self.archived_by.clone(),
+            deleted_at: self.deleted_at,
+            deleted_by: self.deleted_by.clone(),
         }
     }
 }
@@ -425,11 +465,11 @@ impl Frontmatter {
             resolution: None,
             outcome: None,
             meta: BTreeMap::new(),
-            archived: project.audit.archived,
             created_at: project.created_at,
             updated_at: project.updated_at,
             ..Self::blank()
         }
+        .with_audit(&project.audit)
     }
 
     pub fn ticket(ticket: &Ticket) -> Self {
@@ -465,11 +505,13 @@ impl Frontmatter {
             created_by: ticket.created_by.clone(),
             outcome: None,
             meta: BTreeMap::new(),
-            archived: ticket.audit.archived,
+            started_at: ticket.started_at,
+            closed_at: ticket.closed_at,
             created_at: ticket.created_at,
             updated_at: ticket.updated_at,
             ..Self::blank()
         }
+        .with_audit(&ticket.audit)
     }
 
     pub fn plan(plan: &Plan) -> Self {
@@ -501,6 +543,7 @@ impl Frontmatter {
             updated_at: plan.updated_at,
             ..Self::blank()
         }
+        .with_audit(&plan.audit)
     }
 
     pub fn entry(entry: &Entry) -> Self {
@@ -536,6 +579,7 @@ impl Frontmatter {
             updated_at: entry.updated_at,
             ..Self::blank()
         }
+        .with_audit(&entry.audit)
     }
 
     pub fn knowledge(note: &Knowledge) -> Self {
@@ -573,6 +617,7 @@ impl Frontmatter {
             updated_at: note.updated_at,
             ..Self::blank()
         }
+        .with_audit(&note.audit)
     }
 
     pub fn decision(decision: &Decision) -> Self {
@@ -611,6 +656,7 @@ impl Frontmatter {
             updated_at: decision.updated_at,
             ..Self::blank()
         }
+        .with_audit(&decision.audit)
     }
 
     pub fn interview(interview: &Interview) -> Self {
@@ -640,9 +686,11 @@ impl Frontmatter {
             updated_at: interview.updated_at,
             ..Self::blank()
         }
+        .with_audit(&interview.audit)
     }
 
     pub fn into_interview(self) -> DomainResult<Interview> {
+        let audit = self.audit();
         let id = Id::parse(&self.id)?;
         let project_id = required_id(self.project.as_deref(), "project")?;
         let slug = self.slug_slug()?;
@@ -679,6 +727,7 @@ impl Frontmatter {
         interview.handled = self.handled.unwrap_or(0);
         interview.finished_at = self.finished_at;
         interview.updated_at = self.updated_at;
+        interview.audit = audit;
         Ok(interview)
     }
 
@@ -711,9 +760,11 @@ impl Frontmatter {
             updated_at: feedback.updated_at,
             ..Self::blank()
         }
+        .with_audit(&feedback.audit)
     }
 
     pub fn into_feedback(self) -> DomainResult<Feedback> {
+        let audit = self.audit();
         let id = Id::parse(&self.id)?;
         let project_id = required_id(self.project.as_deref(), "project")?;
         let issue_id = match self.issue.as_deref() {
@@ -751,6 +802,7 @@ impl Frontmatter {
             .map(FeedbackCorrection::from)
             .collect();
         feedback.updated_at = self.updated_at;
+        feedback.audit = audit;
         Ok(feedback)
     }
 
@@ -814,9 +866,11 @@ impl Frontmatter {
             updated_at: session.updated_at,
             ..Self::blank()
         }
+        .with_audit(&session.audit)
     }
 
     pub fn into_session(self) -> DomainResult<Session> {
+        let audit = self.audit();
         let id = Id::parse(&self.id)?;
         let project_id = required_id(self.project.as_deref(), "project")?;
         let started_at = self.started_at.ok_or(DomainError::Required {
@@ -848,10 +902,12 @@ impl Frontmatter {
         session.event_count = self.event_count;
         session.created_at = self.created_at;
         session.updated_at = self.updated_at;
+        session.audit = audit;
         Ok(session)
     }
 
     pub fn into_project(self) -> DomainResult<Project> {
+        let audit = self.audit();
         if self.kind != "project" {
             return Err(invalid_kind("project", &self.kind));
         }
@@ -865,12 +921,13 @@ impl Frontmatter {
         )?;
         project.client = self.client;
         project.domain = self.domain;
-        project.audit.archived = self.archived;
         project.updated_at = self.updated_at;
+        project.audit = audit;
         Ok(project)
     }
 
     pub fn into_ticket(self, body: String) -> DomainResult<Ticket> {
+        let audit = self.audit();
         if self.kind != "ticket" {
             return Err(invalid_kind("ticket", &self.kind));
         }
@@ -935,12 +992,15 @@ impl Frontmatter {
             Some(value) => Some(Id::parse(&value)?),
             None => None,
         };
-        ticket.audit.archived = self.archived;
+        ticket.started_at = self.started_at;
+        ticket.closed_at = self.closed_at;
         ticket.updated_at = self.updated_at;
+        ticket.audit = audit;
         Ok(ticket)
     }
 
     pub fn into_plan(self) -> DomainResult<Plan> {
+        let audit = self.audit();
         if self.kind != "plan" {
             return Err(invalid_kind("plan", &self.kind));
         }
@@ -967,10 +1027,12 @@ impl Frontmatter {
         )?;
         plan.created_by = self.created_by;
         plan.updated_at = self.updated_at;
+        plan.audit = audit;
         Ok(plan)
     }
 
     pub fn into_entry(self, body: String) -> DomainResult<Entry> {
+        let audit = self.audit();
         let kind = EntryKind::parse(&self.kind)?;
         let project_id = required_id(self.project.as_deref(), "project")?;
         let ticket_id = match self.ticket.as_deref() {
@@ -1007,10 +1069,12 @@ impl Frontmatter {
         entry.external_ref = self.external_ref;
         entry.created_by = self.created_by;
         entry.updated_at = self.updated_at;
+        entry.audit = audit;
         Ok(entry)
     }
 
     pub fn into_knowledge(self, body: String) -> DomainResult<Knowledge> {
+        let audit = self.audit();
         if self.kind != "knowledge" {
             return Err(invalid_kind("knowledge", &self.kind));
         }
@@ -1032,10 +1096,12 @@ impl Frontmatter {
         note.source = self.source;
         note.created_by = self.created_by;
         note.updated_at = self.updated_at;
+        note.audit = audit;
         Ok(note)
     }
 
     pub fn into_decision(self) -> DomainResult<Decision> {
+        let audit = self.audit();
         let id = Id::parse(&self.id)?;
         let project_id = required_id(self.project.as_deref(), "project")?;
         let number = self
@@ -1091,6 +1157,7 @@ impl Frontmatter {
             None => None,
         };
         decision.updated_at = self.updated_at;
+        decision.audit = audit;
         Ok(decision)
     }
 
