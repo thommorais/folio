@@ -45,6 +45,15 @@ describe('createTauriSync', () => {
 		expect(result).toEqual({ success: true, data: { message: 'committed: docs', conflicts: [] } })
 	})
 
+	it('runs a full sync with the message and maps the report', async () => {
+		const call = invoke({ sync_auto: { message: 'committed; pulled; pushed', conflicts: [] } })
+
+		const result = await createTauriSync(call).auto('folio: sync workspace')
+
+		expect(call).toHaveBeenCalledWith('sync_auto', { message: 'folio: sync workspace' })
+		expect(result).toEqual({ success: true, data: { message: 'committed; pulled; pushed', conflicts: [] } })
+	})
+
 	it('reports a failed git operation as unavailable', async () => {
 		const result = await createTauriSync(invoke({ sync_pull: new Error('sync error: no upstream') })).pull()
 

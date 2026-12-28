@@ -13,6 +13,7 @@ type SyncPort = {
 	readonly pull: () => Promise<Safe<SyncReport, SyncError>>
 	readonly commit: (message: string) => Promise<Safe<SyncReport, SyncError>>
 	readonly push: () => Promise<Safe<SyncReport, SyncError>>
+	readonly auto: (message: string) => Promise<Safe<SyncReport, SyncError>>
 }
 
 export { SyncError }

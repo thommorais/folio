@@ -2,6 +2,7 @@ import { createEffect, createSignal } from 'solid-js'
 
 const [revision, setRevision] = createSignal(0)
 const dataRevision = revision
+const refreshData = () => setRevision(value => value + 1)
 
 const useDataRefresh = (reload: () => void) => {
 	let first = true
@@ -24,7 +25,7 @@ const installRefreshListener = (extra?: () => void): (() => void) => {
 		const now = Date.now()
 		if (now - last < 2000) return
 		last = now
-		setRevision(value => value + 1)
+		refreshData()
 		extra?.()
 	}
 	const onFocus = () => refresh()
@@ -39,4 +40,4 @@ const installRefreshListener = (extra?: () => void): (() => void) => {
 	}
 }
 
-export { dataRevision, installRefreshListener, useDataRefresh }
+export { dataRevision, installRefreshListener, refreshData, useDataRefresh }
