@@ -137,6 +137,29 @@ const createFixtureEntries = (seed: readonly Entry[] = DEMO_ENTRIES): EntriesPor
 	return {
 		create: async (project, draft: EntryDraft) => {
 			const title = draft.title.trim()
+			const now = new Date()
+			if (draft.kind === 'log') {
+				if ((draft.ticket === undefined) === (draft.plan === undefined) || draft.body.trim() === '') {
+					return err(EntriesError.Unavailable)
+				}
+				const logged: Entry = {
+					id: `log-${String(now.getTime())}-${String(entries.length)}`,
+					projectId: project,
+					kind: 'log',
+					title,
+					body: draft.body.trim(),
+					branch: '',
+					pr: '',
+					createdBy: 'Demo User',
+					tags: [...(draft.tags ?? [])],
+					createdAt: now,
+					updatedAt: now,
+					...(draft.ticket === undefined ? {} : { ticketId: draft.ticket }),
+					...(draft.plan === undefined ? {} : { planId: draft.plan }),
+				}
+				entries = [logged, ...entries]
+				return ok(logged)
+			}
 			if (title === '') return err(EntriesError.Unavailable)
 			const base =
 				draft.slug ??
@@ -147,7 +170,6 @@ const createFixtureEntries = (seed: readonly Entry[] = DEMO_ENTRIES): EntriesPor
 			const slug = entries.some(item => item.projectId === project && item.kind === draft.kind && item.slug === base)
 				? `${base}-2`
 				: base
-			const now = new Date()
 			const created: Entry = {
 				id: `${draft.kind}-${slug}`,
 				projectId: project,

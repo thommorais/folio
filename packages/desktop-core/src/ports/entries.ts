@@ -16,7 +16,7 @@ type EntryQuery = {
 }
 
 type EntryDraft = {
-	readonly kind: 'journal' | 'doc'
+	readonly kind: 'journal' | 'doc' | 'log'
 	readonly title: string
 	readonly body: string
 	readonly tags?: readonly string[]
