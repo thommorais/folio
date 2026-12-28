@@ -24,6 +24,20 @@ pub struct Scope {
     pub project: Option<String>,
 }
 
+#[derive(Args, Clone, Copy, Debug, Default)]
+pub struct ArchiveFlags {
+    #[arg(long, help = "include archived records")]
+    pub all: bool,
+    #[arg(long, conflicts_with = "all", help = "only archived records")]
+    pub archived: bool,
+}
+
+impl ArchiveFlags {
+    pub fn filter(self) -> folio_domain::audit::Archived {
+        folio_domain::audit::Archived::from_flags(self.all, self.archived)
+    }
+}
+
 #[derive(Args)]
 pub struct Page {
     #[arg(long, value_parser = clap::value_parser!(u32).range(1..), help = "maximum rows")]
@@ -307,6 +321,14 @@ pub enum ProjectCommand {
         #[arg(long, help = "confirm that everything under the project goes too")]
         yes: bool,
     },
+    #[command(about = "Archive: hide from lists until unarchived")]
+    Archive {
+        project: String,
+    },
+    #[command(about = "Bring an archived record back to the lists")]
+    Unarchive {
+        project: String,
+    },
 }
 
 #[derive(Subcommand)]
@@ -450,6 +472,14 @@ pub enum TicketCommand {
     Delete {
         ticket: String,
     },
+    #[command(about = "Archive: hide from lists until unarchived")]
+    Archive {
+        ticket: String,
+    },
+    #[command(about = "Bring an archived record back to the lists")]
+    Unarchive {
+        ticket: String,
+    },
 }
 
 #[derive(Subcommand)]
@@ -471,6 +501,8 @@ pub enum PlanCommand {
         #[arg(long)]
         ticket: Option<String>,
         #[command(flatten)]
+        archive: ArchiveFlags,
+        #[command(flatten)]
         page: Page,
     },
     #[command(alias = "get")]
@@ -491,6 +523,10 @@ pub enum PlanCommand {
     },
     #[command(about = "Delete a plan: its logs go too, other records are detached")]
     Delete { plan: String },
+    #[command(about = "Archive: hide from lists until unarchived")]
+    Archive { plan: String },
+    #[command(about = "Bring an archived record back to the lists")]
+    Unarchive { plan: String },
 }
 
 #[derive(Subcommand)]
@@ -533,6 +569,8 @@ pub enum EntryCommand {
         #[arg(long, help = "created on or before this date or RFC 3339 time")]
         until: Option<String>,
         #[command(flatten)]
+        archive: ArchiveFlags,
+        #[command(flatten)]
         page: Page,
     },
     #[command(alias = "get")]
@@ -566,6 +604,10 @@ pub enum EntryCommand {
     },
     #[command(about = "Delete an entry")]
     Delete { entry: String },
+    #[command(about = "Archive: hide from lists until unarchived")]
+    Archive { entry: String },
+    #[command(about = "Bring an archived record back to the lists")]
+    Unarchive { entry: String },
 }
 
 #[derive(Subcommand)]
@@ -587,10 +629,16 @@ pub enum LogCommand {
         #[arg(short, long)]
         query: Option<String>,
         #[command(flatten)]
+        archive: ArchiveFlags,
+        #[command(flatten)]
         page: Page,
     },
     #[command(about = "Delete a log")]
     Delete { log: String },
+    #[command(about = "Archive: hide from lists until unarchived")]
+    Archive { log: String },
+    #[command(about = "Bring an archived record back to the lists")]
+    Unarchive { log: String },
 }
 
 #[derive(Subcommand)]
@@ -607,11 +655,20 @@ pub enum HandoffCommand {
     List {
         #[arg(long)]
         ticket: Option<String>,
-        #[arg(long, help = "include the handoffs of done and cancelled tickets")]
+        #[arg(
+            long,
+            help = "include the handoffs of done and cancelled tickets, and archived handoffs"
+        )]
         all: bool,
+        #[arg(long, conflicts_with = "all", help = "only archived handoffs")]
+        archived: bool,
         #[command(flatten)]
         page: Page,
     },
+    #[command(about = "Archive: hide from lists until unarchived")]
+    Archive { handoff: String },
+    #[command(about = "Bring an archived record back to the lists")]
+    Unarchive { handoff: String },
 }
 
 #[derive(Args)]
@@ -650,6 +707,8 @@ pub enum KnowledgeCommand {
         #[arg(short, long)]
         query: Option<String>,
         #[command(flatten)]
+        archive: ArchiveFlags,
+        #[command(flatten)]
         page: Page,
     },
     #[command(alias = "get")]
@@ -670,6 +729,10 @@ pub enum KnowledgeCommand {
     },
     #[command(about = "Delete a note")]
     Delete { note: String },
+    #[command(about = "Archive: hide from lists until unarchived")]
+    Archive { note: String },
+    #[command(about = "Bring an archived record back to the lists")]
+    Unarchive { note: String },
 }
 
 #[derive(Subcommand)]
@@ -756,6 +819,8 @@ pub enum DecisionCommand {
         #[arg(short, long, help = "match the title")]
         query: Option<String>,
         #[command(flatten)]
+        archive: ArchiveFlags,
+        #[command(flatten)]
         page: Page,
     },
     Show {
@@ -787,6 +852,14 @@ pub enum DecisionCommand {
         )]
         dir: Option<PathBuf>,
     },
+    #[command(about = "Archive: hide from lists until unarchived")]
+    Archive {
+        number: u32,
+    },
+    #[command(about = "Bring an archived record back to the lists")]
+    Unarchive {
+        number: u32,
+    },
 }
 
 #[allow(clippy::large_enum_variant)]
@@ -802,6 +875,8 @@ pub enum InterviewCommand {
     List {
         #[arg(long)]
         status: Option<String>,
+        #[command(flatten)]
+        archive: ArchiveFlags,
         #[command(flatten)]
         page: Page,
     },
@@ -877,6 +952,14 @@ pub enum InterviewCommand {
         #[arg(long, default_value = "agent")]
         role: String,
     },
+    #[command(about = "Archive: hide from lists until unarchived")]
+    Archive {
+        interview: String,
+    },
+    #[command(about = "Bring an archived record back to the lists")]
+    Unarchive {
+        interview: String,
+    },
 }
 
 #[allow(clippy::large_enum_variant)]
@@ -907,6 +990,8 @@ pub enum FeedbackCommand {
         #[arg(long)]
         status: Option<String>,
         #[command(flatten)]
+        archive: ArchiveFlags,
+        #[command(flatten)]
         page: Page,
     },
     Show {
@@ -932,6 +1017,14 @@ pub enum FeedbackCommand {
         feedback: String,
     },
     Dismiss {
+        feedback: String,
+    },
+    #[command(about = "Archive: hide from lists until unarchived")]
+    Archive {
+        feedback: String,
+    },
+    #[command(about = "Bring an archived record back to the lists")]
+    Unarchive {
         feedback: String,
     },
 }
@@ -1032,6 +1125,8 @@ pub enum WorklogCommand {
         plan: Option<String>,
         #[arg(short, long)]
         query: Option<String>,
+        #[command(flatten)]
+        archive: ArchiveFlags,
         #[command(flatten)]
         page: Page,
     },

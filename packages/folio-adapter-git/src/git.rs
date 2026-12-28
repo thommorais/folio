@@ -20,7 +20,8 @@ impl GitSync {
         let env = |name: &str| std::env::var(name).ok();
         pick_actor([
             env("FOLIO_USER"),
-            self.output(&["config", "user.email"], "read the Git email").ok(),
+            self.output(&["config", "user.email"], "read the Git email")
+                .ok(),
             env("USER"),
             env("USERNAME"),
             env("LOGNAME"),

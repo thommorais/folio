@@ -1,6 +1,7 @@
 use folio_domain::{DomainError, DomainResult, Entry, EntryFilter, EntryKind, Slug, Status};
 
 use crate::{EntryUpdate, Folio, NewEntry};
+use folio_domain::audit::Archived;
 
 impl Folio {
     pub fn write_entry(&self, input: NewEntry) -> DomainResult<Entry> {
@@ -63,6 +64,19 @@ impl Folio {
         entries.retain(|entry| filter.matches(entry));
         entries.sort_by_key(|entry| std::cmp::Reverse(entry.created_at));
         Ok(entries)
+    }
+
+    pub fn set_entry_archived(
+        &self,
+        project_ref: &str,
+        reference: &str,
+        archived: bool,
+    ) -> DomainResult<Entry> {
+        let project = self.project(project_ref)?;
+        let mut entry = self.entry_by_ref(&project, reference)?;
+        crate::set_archived(&mut entry, archived, &self.actor, self.clock.now())?;
+        self.entries.put(self.stamped(&mut entry))?;
+        Ok(entry)
     }
 
     pub fn get_entry(&self, project_ref: &str, reference: &str) -> DomainResult<Entry> {
@@ -170,9 +184,11 @@ impl Folio {
         &self,
         project_ref: &str,
         include_closed: bool,
+        archived: Archived,
     ) -> DomainResult<Vec<Entry>> {
         let filter = EntryFilter {
             kind: Some(EntryKind::Handoff),
+            archived,
             ..EntryFilter::default()
         };
         let mut handoffs = self.list_entries(project_ref, &filter)?;

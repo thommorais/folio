@@ -31,7 +31,9 @@ impl Folio {
 
     pub fn list_knowledge(&self, filter: &KnowledgeFilter) -> DomainResult<Vec<Knowledge>> {
         let mut notes = self.knowledge.list()?;
-        notes.retain(|note| has_tags(&note.tags, &filter.tags));
+        notes.retain(|note| {
+            filter.archived.keeps(&note.audit) && has_tags(&note.tags, &filter.tags)
+        });
         if let Some(query) = &filter.query {
             let needle = query.to_lowercase();
             notes.retain(|note| {
@@ -101,6 +103,17 @@ impl Folio {
         if note.slug != before.slug {
             self.knowledge.delete(&before)?;
         }
+        Ok(note)
+    }
+
+    pub fn set_knowledge_archived(
+        &self,
+        reference: &str,
+        archived: bool,
+    ) -> DomainResult<Knowledge> {
+        let mut note = self.knowledge_by_ref(reference)?;
+        crate::set_archived(&mut note, archived, &self.actor, self.clock.now())?;
+        self.knowledge.put(self.stamped(&mut note))?;
         Ok(note)
     }
 

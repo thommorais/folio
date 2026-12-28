@@ -2,9 +2,9 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
 
+use crate::audit::Audit;
 use crate::project::{normalize_optional, normalize_tags, normalize_text};
 use crate::{DomainError, DomainResult, Id, Slug};
-use crate::audit::Audit;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Knowledge {

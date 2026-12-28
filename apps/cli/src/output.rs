@@ -337,12 +337,14 @@ pub fn search_hits(hits: &[SearchHit]) {
             .map(|project| format!("{project}/"))
             .unwrap_or_default();
         let slug = hit.slug.as_deref().unwrap_or("");
+        let archived = if hit.archived { "  (archived)" } else { "" };
         println!(
-            "{:<10} {}{}  {}",
+            "{:<10} {}{}  {}{}",
             hit.kind.as_str(),
             where_,
             slug,
-            hit.title
+            hit.title,
+            archived
         );
         if !hit.snippet.is_empty() {
             println!("  {}", hit.snippet);

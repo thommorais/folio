@@ -72,6 +72,19 @@ impl Folio {
         Ok(plans)
     }
 
+    pub fn set_plan_archived(
+        &self,
+        project_ref: &str,
+        reference: &str,
+        archived: bool,
+    ) -> DomainResult<Plan> {
+        let project = self.project(project_ref)?;
+        let mut plan = self.plan(&project, reference)?;
+        crate::set_archived(&mut plan, archived, &self.actor, self.clock.now())?;
+        self.plans.put(self.stamped(&mut plan))?;
+        Ok(plan)
+    }
+
     pub fn get_plan(&self, project_ref: &str, reference: &str) -> DomainResult<Plan> {
         let project = self.project(project_ref)?;
         self.plan(&project, reference)

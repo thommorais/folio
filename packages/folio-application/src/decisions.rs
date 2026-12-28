@@ -1,6 +1,6 @@
 use folio_domain::{
-    Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError, DomainResult, Interview,
-    InterviewQuestion, Slug,
+    Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError, DomainResult,
+    Interview, InterviewQuestion, Slug,
 };
 
 use crate::{DecisionFilter, Folio, NewDecision};
@@ -91,23 +91,19 @@ impl Folio {
     ) -> DomainResult<Vec<Decision>> {
         let project = self.project(project_ref)?;
         let mut decisions = self.decisions.list(&project.id)?;
+        decisions.retain(|decision| filter.archived.keeps(&decision.audit));
         if let Some(status) = filter.status {
             decisions.retain(|decision| decision.status == status);
         }
         if let Some(query) = &filter.query {
             let needle = query.to_lowercase();
-            decisions
-                .retain(|decision| decision.content.title.to_lowercase().contains(&needle));
+            decisions.retain(|decision| decision.content.title.to_lowercase().contains(&needle));
         }
         decisions.sort_by_key(|decision| decision.number);
         Ok(decisions)
     }
 
-    pub fn decision_versions(
-        &self,
-        project_ref: &str,
-        number: u32,
-    ) -> DomainResult<Vec<Decision>> {
+    pub fn decision_versions(&self, project_ref: &str, number: u32) -> DomainResult<Vec<Decision>> {
         let project = self.project(project_ref)?;
         let decision = self.decision(&project, number)?;
         let mut versions = self.decisions.versions(&project.id, decision.number)?;
@@ -118,6 +114,19 @@ impl Folio {
     pub fn get_decision(&self, project_ref: &str, number: u32) -> DomainResult<Decision> {
         let project = self.project(project_ref)?;
         self.decision(&project, number)
+    }
+
+    pub fn set_decision_archived(
+        &self,
+        project_ref: &str,
+        number: u32,
+        archived: bool,
+    ) -> DomainResult<Decision> {
+        let project = self.project(project_ref)?;
+        let mut decision = self.decision(&project, number)?;
+        crate::set_archived(&mut decision, archived, &self.actor, self.clock.now())?;
+        self.decisions.put(self.stamped(&mut decision))?;
+        Ok(decision)
     }
 
     pub fn accept_decision(&self, project_ref: &str, number: u32) -> DomainResult<Decision> {
@@ -211,9 +220,10 @@ pub(crate) fn interview_decision(
     question: &InterviewQuestion,
     created_by: impl Into<String>,
 ) -> DomainResult<NewDecision> {
-    let answer = question.answer.as_ref().ok_or_else(|| {
-        DomainError::Conflict(format!("question {} has no answer", question.id))
-    })?;
+    let answer = question
+        .answer
+        .as_ref()
+        .ok_or_else(|| DomainError::Conflict(format!("question {} has no answer", question.id)))?;
     let chosen = answer.option.clone().unwrap_or_default();
     let why = question
         .recommendation

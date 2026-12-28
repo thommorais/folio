@@ -1,8 +1,8 @@
 use chrono::{DateTime, Utc};
 
+use crate::audit::Audit;
 use crate::project::{has_tags, normalize_optional, normalize_tags, normalize_text};
 use crate::{DomainError, DomainResult, Id, Slug};
-use crate::audit::Audit;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Status {

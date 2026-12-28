@@ -2527,3 +2527,156 @@ fn selects_the_default_project() {
     assert_eq!(attempt_in(root, checkout.path(), None, &clear).0, 0);
     assert_eq!(attempt_in(root, &nested, None, &["ticket", "list"]).0, 2);
 }
+
+fn listed(root: &std::path::Path, list: &[&str], flag: Option<&str>) -> usize {
+    let mut args = list.to_vec();
+    args.push("--json");
+    if let Some(flag) = flag {
+        args.push(flag);
+    }
+    let value: serde_json::Value = serde_json::from_str(&run(root, &args)).unwrap();
+    value.as_array().unwrap().len()
+}
+
+fn id_of(output: &str) -> String {
+    let value: serde_json::Value = serde_json::from_str(output).unwrap();
+    value["id"].as_str().unwrap().to_string()
+}
+
+#[test]
+fn archives_and_unarchives_every_record_kind() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    run(root, &["init", "--path", root.to_str().unwrap()]);
+    run(root, &["project", "create", "Acme Web"]);
+    let p = ["--project", "acme-web"];
+    run(root, &[&["ticket", "create", "Callback"][..], &p].concat());
+    run(root, &[&["plan", "create", "Rollout"][..], &p].concat());
+    run(
+        root,
+        &[&["doc", "create", "Quirks", "--body", "x"][..], &p].concat(),
+    );
+    run(
+        root,
+        &[&["journal", "create", "Standup", "--body", "x"][..], &p].concat(),
+    );
+    let log = run(
+        root,
+        &[
+            &["log", "write", "Did it", "--ticket", "callback", "--json"][..],
+            &p,
+        ]
+        .concat(),
+    );
+    let handoff = run(
+        root,
+        &[
+            &["handoff", "write", "Next", "--ticket", "callback"][..],
+            &["--outcome", "succeeded", "--json"],
+            &p,
+        ]
+        .concat(),
+    );
+    run(root, &["knowledge", "create", "Locked"]);
+    run(
+        root,
+        &[
+            &["decision", "propose", "Use Markdown"][..],
+            &["--option", "md=Markdown", "--chosen", "md"],
+            &p,
+        ]
+        .concat(),
+    );
+    run(
+        root,
+        &[&["interview", "create", "Storage"][..], &p].concat(),
+    );
+    let feedback = run(
+        root,
+        &[
+            &["feedback", "create", "Shorten.", "--page", "/"][..],
+            &["--host", "localhost", "--xpath", "/html/body", "--json"],
+            &p,
+        ]
+        .concat(),
+    );
+    let log = id_of(&log);
+    let handoff = id_of(&handoff);
+    let feedback = id_of(&feedback);
+
+    let cases: Vec<(&str, String, Vec<&str>)> = vec![
+        (
+            "plan",
+            "rollout".into(),
+            [&["plan", "list"][..], &p].concat(),
+        ),
+        ("doc", "quirks".into(), [&["doc", "list"][..], &p].concat()),
+        (
+            "journal",
+            "standup".into(),
+            [&["journal", "list"][..], &p].concat(),
+        ),
+        (
+            "log",
+            log,
+            [&["log", "list", "--ticket", "callback"][..], &p].concat(),
+        ),
+        ("knowledge", "locked".into(), vec!["knowledge", "list"]),
+        (
+            "decision",
+            "1".into(),
+            [&["decision", "list"][..], &p].concat(),
+        ),
+        (
+            "interview",
+            "storage".into(),
+            [&["interview", "list"][..], &p].concat(),
+        ),
+        (
+            "feedback",
+            feedback,
+            [&["feedback", "list"][..], &p].concat(),
+        ),
+    ];
+    for (group, reference, list) in cases {
+        let scope: &[&str] = if group == "knowledge" { &[] } else { &p };
+        assert_eq!(listed(root, &list, None), 1, "{group} before");
+        run(
+            root,
+            &[&[group, "archive", reference.as_str()][..], scope].concat(),
+        );
+        assert_eq!(listed(root, &list, None), 0, "{group} hidden");
+        assert_eq!(listed(root, &list, Some("--all")), 1, "{group} --all");
+        assert_eq!(
+            listed(root, &list, Some("--archived")),
+            1,
+            "{group} --archived"
+        );
+        run(
+            root,
+            &[&[group, "unarchive", reference.as_str()][..], scope].concat(),
+        );
+        assert_eq!(listed(root, &list, None), 1, "{group} after");
+    }
+
+    let handoffs = [&["handoff", "list"][..], &p].concat();
+    run(
+        root,
+        &[&["handoff", "archive", handoff.as_str()][..], &p].concat(),
+    );
+    assert_eq!(listed(root, &handoffs, None), 0);
+    assert_eq!(listed(root, &handoffs, Some("--archived")), 1);
+
+    let tickets = [&["ticket", "list"][..], &p].concat();
+    run(root, &[&["ticket", "archive", "callback"][..], &p].concat());
+    assert_eq!(listed(root, &tickets, None), 0);
+    run(
+        root,
+        &[&["ticket", "unarchive", "callback"][..], &p].concat(),
+    );
+    assert_eq!(listed(root, &tickets, None), 1);
+
+    let project = run(root, &["project", "archive", "acme-web", "--json"]);
+    assert!(project.contains("\"archived\": true") || project.contains("\"archived\":true"));
+    run(root, &["project", "unarchive", "acme-web"]);
+}

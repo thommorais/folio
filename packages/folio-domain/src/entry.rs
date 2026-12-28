@@ -2,9 +2,9 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
 
+use crate::audit::{Archived, Audit};
 use crate::project::{has_tags, normalize_optional, normalize_tags, normalize_text};
 use crate::{DomainError, DomainResult, Id, Slug};
-use crate::audit::Audit;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum EntryKind {
@@ -297,10 +297,14 @@ pub struct EntryFilter {
     pub external_ref: Option<String>,
     pub since: Option<DateTime<Utc>>,
     pub until: Option<DateTime<Utc>>,
+    pub archived: Archived,
 }
 
 impl EntryFilter {
     pub fn matches(&self, entry: &Entry) -> bool {
+        if !self.archived.keeps(&entry.audit) {
+            return false;
+        }
         if let Some(kind) = self.kind
             && entry.kind != kind
         {

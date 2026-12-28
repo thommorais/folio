@@ -55,11 +55,24 @@ impl Folio {
     ) -> DomainResult<Vec<Interview>> {
         let project = self.project(project_ref)?;
         let mut interviews = self.interviews.list(&project.id)?;
+        interviews.retain(|interview| filter.archived.keeps(&interview.audit));
         if let Some(status) = filter.status {
             interviews.retain(|interview| interview.status == status);
         }
         interviews.sort_by_key(|interview| std::cmp::Reverse(interview.updated_at));
         Ok(interviews)
+    }
+
+    pub fn set_interview_archived(
+        &self,
+        project_ref: &str,
+        interview_ref: &str,
+        archived: bool,
+    ) -> DomainResult<Interview> {
+        let mut interview = self.get_interview(project_ref, interview_ref)?;
+        crate::set_archived(&mut interview, archived, &self.actor, self.clock.now())?;
+        self.interviews.put(self.stamped(&mut interview))?;
+        Ok(interview)
     }
 
     pub fn get_interview(&self, project_ref: &str, interview_ref: &str) -> DomainResult<Interview> {

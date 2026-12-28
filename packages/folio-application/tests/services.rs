@@ -8,11 +8,12 @@ use folio_application::ports::{
     WorkspaceInfo, WorkspaceStore,
 };
 use folio_application::{
-    DecisionFilter, EntryUpdate, FeedbackFilter, Folio, InterviewFilter, KnowledgeUpdate,
-    NewAnswer, NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection, NewFeedbackMessage,
-    NewInterview, NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate, ProjectUpdate,
-    SearchQuery, TicketUpdate,
+    DecisionFilter, EntryUpdate, FeedbackFilter, Folio, InterviewFilter, KnowledgeFilter,
+    KnowledgeUpdate, NewAnswer, NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection,
+    NewFeedbackMessage, NewInterview, NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate,
+    ProjectUpdate, SearchQuery, TicketUpdate,
 };
+use folio_domain::audit::Archived;
 use folio_domain::{
     Claim, Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError, DomainResult,
     Entry, EntryKind, Feedback, FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id,
@@ -20,6 +21,7 @@ use folio_domain::{
     InterviewStatus, InterviewTerm, Knowledge, Plan, PlanStatus, Priority, Project, QuestionPatch,
     QuestionStatus, Size, Slug, Status, Ticket, TicketEvent, TicketFilter, Wayfinder,
 };
+use folio_domain::{EntryFilter, PlanFilter};
 
 #[derive(Default)]
 struct Memory {
@@ -1030,6 +1032,7 @@ fn runs_an_interview() {
             project.slug.as_str(),
             &InterviewFilter {
                 status: Some(InterviewStatus::Completed),
+                ..InterviewFilter::default()
             },
         )
         .unwrap();
@@ -1178,6 +1181,7 @@ fn records_feedback_and_threads() {
             project.slug.as_str(),
             &FeedbackFilter {
                 status: Some(FeedbackStatus::Open),
+                ..FeedbackFilter::default()
             },
         )
         .unwrap();
@@ -2476,10 +2480,7 @@ fn a_closed_interview_does_not_change() {
             "{attempt:?}"
         );
     }
-    assert_eq!(
-        folio.get_interview("acme-web", "storage").unwrap(),
-        closed
-    );
+    assert_eq!(folio.get_interview("acme-web", "storage").unwrap(), closed);
 }
 
 fn archive_ticket(folio: &Folio, project: &Project, ticket: &Ticket) -> Ticket {
@@ -2594,4 +2595,445 @@ fn deleting_a_ticket_records_the_actor_on_detached_children() {
         .find(|ticket| ticket.id == child.id)
         .unwrap();
     assert_eq!(detached.audit.updated_by, "bob@example.com");
+}
+
+fn archiver() -> (Folio, Project) {
+    let folio = folio().with_actor("ann@example.com");
+    let project = project(&folio);
+    (folio, project)
+}
+
+#[test]
+fn archives_and_unarchives_an_entry() {
+    let (folio, project) = archiver();
+    let entry = folio
+        .write_entry(NewEntry {
+            origin: Default::default(),
+            project: project.slug.to_string(),
+            kind: EntryKind::Journal,
+            ticket: None,
+            plan: None,
+            title: Some("Standup".to_string()),
+            slug: None,
+            body: "Notes".to_string(),
+            tags: Vec::new(),
+            outcome: None,
+            meta: BTreeMap::new(),
+        })
+        .unwrap();
+    let slug = project.slug.as_str();
+
+    let archived = folio
+        .set_entry_archived(slug, entry.id.as_str(), true)
+        .unwrap();
+    assert_eq!(archived.audit.archived_by, "ann@example.com");
+    let hidden = folio.list_entries(slug, &EntryFilter::default()).unwrap();
+    assert!(hidden.is_empty());
+    let all = EntryFilter {
+        archived: Archived::Include,
+        ..EntryFilter::default()
+    };
+    assert_eq!(folio.list_entries(slug, &all).unwrap().len(), 1);
+
+    folio
+        .set_entry_archived(slug, entry.id.as_str(), false)
+        .unwrap();
+    let shown = folio.list_entries(slug, &EntryFilter::default()).unwrap();
+    assert_eq!(shown.len(), 1);
+}
+
+#[test]
+fn archives_and_unarchives_a_plan() {
+    let (folio, project) = archiver();
+    let slug = project.slug.as_str();
+    let plan = folio
+        .create_plan(
+            slug,
+            NewPlan {
+                title: "Rollout".to_string(),
+                goal: String::new(),
+                ticket: None,
+                status: PlanStatus::Active,
+                tags: Vec::new(),
+            },
+        )
+        .unwrap();
+
+    let archived = folio
+        .set_plan_archived(slug, plan.slug.as_str(), true)
+        .unwrap();
+    assert_eq!(archived.audit.archived_by, "ann@example.com");
+    assert!(
+        folio
+            .list_plans(slug, &PlanFilter::default())
+            .unwrap()
+            .is_empty()
+    );
+    let only = PlanFilter {
+        archived: Archived::Only,
+        ..PlanFilter::default()
+    };
+    assert_eq!(folio.list_plans(slug, &only).unwrap().len(), 1);
+
+    folio
+        .set_plan_archived(slug, plan.slug.as_str(), false)
+        .unwrap();
+    assert_eq!(
+        folio
+            .list_plans(slug, &PlanFilter::default())
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[test]
+fn archives_and_unarchives_a_knowledge_note() {
+    let (folio, _) = archiver();
+    let note = folio
+        .create_knowledge(NewKnowledge {
+            slug: None,
+            title: "Lock contention".to_string(),
+            body: "One writer.".to_string(),
+            ..NewKnowledge::default()
+        })
+        .unwrap();
+
+    let archived = folio
+        .set_knowledge_archived(note.slug.as_str(), true)
+        .unwrap();
+    assert_eq!(archived.audit.archived_by, "ann@example.com");
+    assert!(
+        folio
+            .list_knowledge(&KnowledgeFilter::default())
+            .unwrap()
+            .is_empty()
+    );
+    let all = KnowledgeFilter {
+        archived: Archived::Include,
+        ..KnowledgeFilter::default()
+    };
+    assert_eq!(folio.list_knowledge(&all).unwrap().len(), 1);
+
+    folio
+        .set_knowledge_archived(note.slug.as_str(), false)
+        .unwrap();
+    assert_eq!(
+        folio
+            .list_knowledge(&KnowledgeFilter::default())
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[test]
+fn archives_and_unarchives_a_decision() {
+    let (folio, project) = archiver();
+    let slug = project.slug.as_str();
+    let content = DecisionContent::create(
+        "Use Markdown",
+        "Context",
+        Vec::new(),
+        vec![DecisionOption::create("md", "Markdown", Vec::new(), Vec::new()).unwrap()],
+        "md",
+        "Portable",
+        "Why",
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+    )
+    .unwrap();
+    let decision = folio
+        .create_decision(
+            slug,
+            NewDecision {
+                content,
+                issue: None,
+                interview_id: None,
+                question_id: "storage".to_string(),
+                supersedes: None,
+                created_by: "tester".to_string(),
+                slug: None,
+            },
+        )
+        .unwrap();
+
+    let archived = folio
+        .set_decision_archived(slug, decision.number, true)
+        .unwrap();
+    assert_eq!(archived.audit.archived_by, "ann@example.com");
+    assert!(
+        folio
+            .list_decisions(slug, &DecisionFilter::default())
+            .unwrap()
+            .is_empty()
+    );
+    let all = DecisionFilter {
+        archived: Archived::Include,
+        ..DecisionFilter::default()
+    };
+    assert_eq!(folio.list_decisions(slug, &all).unwrap().len(), 1);
+
+    folio
+        .set_decision_archived(slug, decision.number, false)
+        .unwrap();
+    assert_eq!(
+        folio
+            .list_decisions(slug, &DecisionFilter::default())
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[test]
+fn archives_and_unarchives_an_interview() {
+    let (folio, project) = archiver();
+    let slug = project.slug.as_str();
+    let interview = folio
+        .create_interview(
+            slug,
+            NewInterview {
+                topic: "Storage approach".to_string(),
+                issue: None,
+                terms: Vec::new(),
+                created_by: "tester".to_string(),
+            },
+        )
+        .unwrap();
+
+    let archived = folio
+        .set_interview_archived(slug, interview.slug.as_str(), true)
+        .unwrap();
+    assert_eq!(archived.audit.archived_by, "ann@example.com");
+    assert!(
+        folio
+            .list_interviews(slug, &InterviewFilter::default())
+            .unwrap()
+            .is_empty()
+    );
+    let all = InterviewFilter {
+        archived: Archived::Include,
+        ..InterviewFilter::default()
+    };
+    assert_eq!(folio.list_interviews(slug, &all).unwrap().len(), 1);
+
+    folio
+        .set_interview_archived(slug, interview.slug.as_str(), false)
+        .unwrap();
+    assert_eq!(
+        folio
+            .list_interviews(slug, &InterviewFilter::default())
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[test]
+fn archives_and_unarchives_feedback() {
+    let (folio, project) = archiver();
+    let slug = project.slug.as_str();
+    let feedback = folio
+        .create_feedback(
+            slug,
+            NewFeedback {
+                issue: None,
+                kind: FeedbackKind::Doc,
+                page: "/".to_string(),
+                host: "localhost".to_string(),
+                widget_id: "seed-d1".to_string(),
+                anchor: FeedbackAnchor {
+                    xpath: "/html/body".to_string(),
+                    x: 0.1,
+                    y: 0.1,
+                },
+                content: "Shorten this.".to_string(),
+                author: "tester".to_string(),
+            },
+        )
+        .unwrap();
+
+    let archived = folio
+        .set_feedback_archived(slug, feedback.id.as_str(), true)
+        .unwrap();
+    assert_eq!(archived.audit.archived_by, "ann@example.com");
+    assert!(
+        folio
+            .list_feedback(slug, &FeedbackFilter::default())
+            .unwrap()
+            .is_empty()
+    );
+    let all = FeedbackFilter {
+        archived: Archived::Include,
+        ..FeedbackFilter::default()
+    };
+    assert_eq!(folio.list_feedback(slug, &all).unwrap().len(), 1);
+
+    folio
+        .set_feedback_archived(slug, feedback.id.as_str(), false)
+        .unwrap();
+    assert_eq!(
+        folio
+            .list_feedback(slug, &FeedbackFilter::default())
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[test]
+fn resume_leaves_out_archived_records() {
+    let (folio, project) = archiver();
+    let slug = project.slug.as_str();
+    let parent = ticket(&folio, &project, "Callback");
+    let parent_ref = parent.slug.to_string();
+    let entry = |kind: EntryKind, body: &str, outcome: Option<HandoffOutcome>| {
+        folio
+            .write_entry(NewEntry {
+                origin: Default::default(),
+                project: slug.to_string(),
+                kind,
+                ticket: Some(parent_ref.clone()),
+                plan: None,
+                title: (kind == EntryKind::Doc).then(|| body.to_string()),
+                slug: None,
+                body: body.to_string(),
+                tags: Vec::new(),
+                outcome,
+                meta: BTreeMap::new(),
+            })
+            .unwrap()
+    };
+    let live_handoff = entry(EntryKind::Handoff, "live", Some(HandoffOutcome::Succeeded));
+    let live_log = entry(EntryKind::Log, "live", None);
+    let archived = [
+        entry(EntryKind::Handoff, "old", Some(HandoffOutcome::Succeeded)),
+        entry(EntryKind::Log, "old", None),
+        entry(EntryKind::Doc, "old", None),
+    ];
+    for record in &archived {
+        folio
+            .set_entry_archived(slug, record.id.as_str(), true)
+            .unwrap();
+    }
+    let plan = folio
+        .create_plan(
+            slug,
+            NewPlan {
+                title: "Rollout".to_string(),
+                goal: String::new(),
+                ticket: Some(parent_ref.clone()),
+                status: PlanStatus::Active,
+                tags: Vec::new(),
+            },
+        )
+        .unwrap();
+    folio
+        .set_plan_archived(slug, plan.slug.as_str(), true)
+        .unwrap();
+    let child = folio
+        .create_ticket(
+            slug,
+            NewTicket {
+                title: "Child".to_string(),
+                parent: Some(parent_ref.clone()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    folio
+        .update_ticket(
+            slug,
+            child.slug.as_str(),
+            TicketUpdate {
+                archived: Some(true),
+                ..TicketUpdate::default()
+            },
+        )
+        .unwrap();
+    let interview = folio
+        .create_interview(
+            slug,
+            NewInterview {
+                topic: "Storage".to_string(),
+                issue: None,
+                terms: Vec::new(),
+                created_by: "tester".to_string(),
+            },
+        )
+        .unwrap();
+    folio
+        .set_interview_archived(slug, interview.slug.as_str(), true)
+        .unwrap();
+    let feedback = folio
+        .create_feedback(
+            slug,
+            NewFeedback {
+                issue: None,
+                kind: FeedbackKind::Doc,
+                page: "/".to_string(),
+                host: "localhost".to_string(),
+                widget_id: "seed-d1".to_string(),
+                anchor: FeedbackAnchor {
+                    xpath: "/html/body".to_string(),
+                    x: 0.1,
+                    y: 0.1,
+                },
+                content: "Shorten this.".to_string(),
+                author: "tester".to_string(),
+            },
+        )
+        .unwrap();
+    folio
+        .set_feedback_archived(slug, feedback.id.as_str(), true)
+        .unwrap();
+
+    let content = DecisionContent::create(
+        "Use Markdown",
+        "Context",
+        Vec::new(),
+        vec![DecisionOption::create("md", "Markdown", Vec::new(), Vec::new()).unwrap()],
+        "md",
+        "Portable",
+        "Why",
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+    )
+    .unwrap();
+    let decision = folio
+        .create_decision(
+            slug,
+            NewDecision {
+                content,
+                issue: None,
+                interview_id: None,
+                question_id: "storage".to_string(),
+                supersedes: None,
+                created_by: "tester".to_string(),
+                slug: None,
+            },
+        )
+        .unwrap();
+    folio.accept_decision(slug, decision.number).unwrap();
+    folio
+        .set_decision_archived(slug, decision.number, true)
+        .unwrap();
+
+    let resume = folio.resume(slug, &parent_ref).unwrap();
+
+    assert!(resume.decisions.is_empty());
+    assert_eq!(
+        resume.handoff.map(|handoff| handoff.id),
+        Some(live_handoff.id)
+    );
+    let logs: Vec<_> = resume.logs.iter().map(|log| log.id.clone()).collect();
+    assert_eq!(logs, vec![live_log.id]);
+    assert!(resume.docs.is_empty());
+    assert!(resume.plans.is_empty());
+    assert!(resume.open_children.is_empty());
+    assert!(resume.interviews.is_empty());
+    assert!(resume.feedback.is_empty());
 }

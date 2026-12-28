@@ -1,8 +1,8 @@
 use chrono::{DateTime, Utc};
 
+use crate::audit::{Archived, Audit};
 use crate::project::{normalize_optional, normalize_tags, normalize_text};
 use crate::{DomainError, DomainResult, Id, Slug};
-use crate::audit::Audit;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PlanStatus {
@@ -51,11 +51,13 @@ impl PlanStatus {
 pub struct PlanFilter {
     pub statuses: Vec<PlanStatus>,
     pub ticket_id: Option<Id>,
+    pub archived: Archived,
 }
 
 impl PlanFilter {
     pub fn matches(&self, plan: &Plan) -> bool {
-        (self.statuses.is_empty() || self.statuses.contains(&plan.status))
+        self.archived.keeps(&plan.audit)
+            && (self.statuses.is_empty() || self.statuses.contains(&plan.status))
             && self
                 .ticket_id
                 .as_ref()

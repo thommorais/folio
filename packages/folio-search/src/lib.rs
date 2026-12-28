@@ -1,3 +1,4 @@
+use folio_domain::audit::Archived;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
@@ -30,6 +31,7 @@ struct Document {
     text: String,
     title_tokens: Vec<String>,
     body_tokens: Vec<String>,
+    archived: bool,
 }
 
 const CHECK_INTERVAL: Duration = Duration::from_secs(1);
@@ -114,8 +116,15 @@ impl SearchIndex {
 
         for project in folio.list_projects()? {
             let project_slug = Some(project.slug.to_string());
-            for ticket in folio.list_tickets(project.slug.as_str(), &Default::default())? {
+            for ticket in folio.list_tickets(
+                project.slug.as_str(),
+                &folio_domain::TicketFilter {
+                    include_archived: true,
+                    ..Default::default()
+                },
+            )? {
                 documents.push(Document {
+                    archived: ticket.audit.archived,
                     kind: SearchKind::Ticket,
                     id: ticket.id.to_string(),
                     project_slug: project_slug.clone(),
@@ -127,8 +136,15 @@ impl SearchIndex {
                     body_tokens: tokenize(&format!("{} {}", ticket.body, ticket.note)),
                 });
             }
-            for plan in folio.list_plans(project.slug.as_str(), &Default::default())? {
+            for plan in folio.list_plans(
+                project.slug.as_str(),
+                &folio_domain::PlanFilter {
+                    archived: Archived::Include,
+                    ..Default::default()
+                },
+            )? {
                 documents.push(Document {
+                    archived: plan.audit.archived,
                     kind: SearchKind::Plan,
                     id: plan.id.to_string(),
                     project_slug: project_slug.clone(),
@@ -140,7 +156,13 @@ impl SearchIndex {
                     body_tokens: tokenize(&plan.goal),
                 });
             }
-            for decision in folio.list_decisions(project.slug.as_str(), &Default::default())? {
+            for decision in folio.list_decisions(
+                project.slug.as_str(),
+                &folio_application::DecisionFilter {
+                    archived: Archived::Include,
+                    ..Default::default()
+                },
+            )? {
                 let content = &decision.content;
                 let mut text = format!(
                     "{} {} {} {} {}",
@@ -151,6 +173,7 @@ impl SearchIndex {
                     text.push_str(&option.text);
                 }
                 documents.push(Document {
+                    archived: decision.audit.archived,
                     kind: SearchKind::Decision,
                     id: decision.id.to_string(),
                     project_slug: project_slug.clone(),
@@ -165,7 +188,13 @@ impl SearchIndex {
                     )),
                 });
             }
-            for interview in folio.list_interviews(project.slug.as_str(), &Default::default())? {
+            for interview in folio.list_interviews(
+                project.slug.as_str(),
+                &folio_application::InterviewFilter {
+                    archived: Archived::Include,
+                    ..Default::default()
+                },
+            )? {
                 let mut text = interview.topic.clone();
                 for question in &interview.questions {
                     text.push(' ');
@@ -174,6 +203,7 @@ impl SearchIndex {
                     text.push_str(&question.body);
                 }
                 documents.push(Document {
+                    archived: interview.audit.archived,
                     kind: SearchKind::Interview,
                     id: interview.id.to_string(),
                     project_slug: project_slug.clone(),
@@ -191,7 +221,13 @@ impl SearchIndex {
                         .collect(),
                 });
             }
-            for item in folio.list_feedback(project.slug.as_str(), &Default::default())? {
+            for item in folio.list_feedback(
+                project.slug.as_str(),
+                &folio_application::FeedbackFilter {
+                    archived: Archived::Include,
+                    ..Default::default()
+                },
+            )? {
                 let title = if item.content.trim().is_empty() {
                     item.page.clone()
                 } else {
@@ -203,6 +239,7 @@ impl SearchIndex {
                         .to_string()
                 };
                 documents.push(Document {
+                    archived: item.audit.archived,
                     kind: SearchKind::Feedback,
                     id: item.id.to_string(),
                     project_slug: project_slug.clone(),
@@ -217,7 +254,13 @@ impl SearchIndex {
                     )),
                 });
             }
-            for entry in folio.list_entries(project.slug.as_str(), &Default::default())? {
+            for entry in folio.list_entries(
+                project.slug.as_str(),
+                &folio_domain::EntryFilter {
+                    archived: Archived::Include,
+                    ..Default::default()
+                },
+            )? {
                 let kind = SearchKind::from_entry(entry.kind);
                 let title = if entry.title.is_empty() {
                     entry
@@ -231,6 +274,7 @@ impl SearchIndex {
                     entry.title.clone()
                 };
                 documents.push(Document {
+                    archived: entry.audit.archived,
                     kind,
                     id: entry.id.to_string(),
                     project_slug: project_slug.clone(),
@@ -244,8 +288,12 @@ impl SearchIndex {
             }
         }
 
-        for note in folio.list_knowledge(&Default::default())? {
+        for note in folio.list_knowledge(&folio_application::KnowledgeFilter {
+            archived: Archived::Include,
+            ..Default::default()
+        })? {
             documents.push(Document {
+                archived: note.audit.archived,
                 kind: SearchKind::Knowledge,
                 id: note.id.to_string(),
                 project_slug: None,
@@ -391,6 +439,7 @@ impl SearchIndex {
                     slug: document.slug.clone(),
                     title: document.title.clone(),
                     snippet: search_snippet(&document.title, &document.text, &needles),
+                    archived: document.archived,
                 }
             })
             .collect()
@@ -455,6 +504,7 @@ mod tests {
                 text: format!("{title} {body}"),
                 title_tokens,
                 body_tokens,
+                archived: false,
             });
         }
         SearchIndex {
@@ -661,6 +711,101 @@ mod tests {
             .unwrap();
 
         assert!(index.is_stale(folder.path()));
+    }
+
+    #[test]
+    fn finds_archived_records_and_marks_them() {
+        use folio_application::input::{NewEntry, NewKnowledge, NewPlan, NewTicket};
+        use folio_domain::{EntryKind, PlanStatus};
+
+        let folder = tempfile::tempdir().unwrap();
+        let folio = folio_at(folder.path());
+        folio.init_workspace("test").unwrap();
+        folio.create_project("acme", "").unwrap();
+        let ticket = folio
+            .create_ticket(
+                "acme",
+                NewTicket {
+                    title: "Retired ticket".to_string(),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let plan = folio
+            .create_plan(
+                "acme",
+                NewPlan {
+                    title: "Retired plan".to_string(),
+                    goal: String::new(),
+                    ticket: None,
+                    status: PlanStatus::Active,
+                    tags: Vec::new(),
+                },
+            )
+            .unwrap();
+        let doc = folio
+            .write_entry(NewEntry {
+                origin: Default::default(),
+                project: "acme".to_string(),
+                kind: EntryKind::Doc,
+                ticket: None,
+                plan: None,
+                title: Some("Retired doc".to_string()),
+                slug: None,
+                body: String::new(),
+                tags: Vec::new(),
+                outcome: None,
+                meta: Default::default(),
+            })
+            .unwrap();
+        let note = folio
+            .create_knowledge(NewKnowledge {
+                slug: None,
+                title: "Retired note".to_string(),
+                body: String::new(),
+                ..Default::default()
+            })
+            .unwrap();
+        folio
+            .create_ticket(
+                "acme",
+                NewTicket {
+                    title: "Retired but live".to_string(),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        folio
+            .update_ticket(
+                "acme",
+                ticket.slug.as_str(),
+                folio_application::input::TicketUpdate {
+                    archived: Some(true),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        folio
+            .set_plan_archived("acme", plan.slug.as_str(), true)
+            .unwrap();
+        folio
+            .set_entry_archived("acme", doc.id.as_str(), true)
+            .unwrap();
+        folio
+            .set_knowledge_archived(note.slug.as_str(), true)
+            .unwrap();
+
+        let index = SearchIndex::build(&folio, folder.path()).unwrap();
+        let hits = index.query("retired", &SearchFilter::default(), 10);
+
+        let archived: Vec<&str> = hits
+            .iter()
+            .filter(|hit| hit.archived)
+            .map(|hit| hit.title.as_str())
+            .collect();
+        assert_eq!(hits.len(), 5);
+        assert_eq!(archived.len(), 4);
+        assert!(!archived.contains(&"Retired but live"));
     }
 
     #[test]

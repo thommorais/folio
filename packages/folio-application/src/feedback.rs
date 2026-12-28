@@ -33,10 +33,23 @@ impl Folio {
     ) -> DomainResult<Vec<Feedback>> {
         let project = self.project(project_ref)?;
         let mut feedback = self.feedback.list(&project.id)?;
+        feedback.retain(|item| filter.archived.keeps(&item.audit));
         if let Some(status) = filter.status {
             feedback.retain(|item| item.status == status);
         }
         feedback.sort_by_key(|item| std::cmp::Reverse(item.updated_at));
+        Ok(feedback)
+    }
+
+    pub fn set_feedback_archived(
+        &self,
+        project_ref: &str,
+        feedback_ref: &str,
+        archived: bool,
+    ) -> DomainResult<Feedback> {
+        let mut feedback = self.get_feedback(project_ref, feedback_ref)?;
+        crate::set_archived(&mut feedback, archived, &self.actor, self.clock.now())?;
+        self.feedback.put(self.stamped(&mut feedback))?;
         Ok(feedback)
     }
 

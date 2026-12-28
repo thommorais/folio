@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
+use folio_domain::audit::Audit;
 use folio_domain::{
     AnswerKind, Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError,
     DomainResult, Entry, EntryKind, Feedback, FeedbackAnchor, FeedbackCorrection, FeedbackKind,
@@ -9,7 +10,6 @@ use folio_domain::{
     InterviewStatus, InterviewTerm, Knowledge, Plan, PlanStatus, Priority, Project, QuestionStatus,
     Session, SessionStatus, Size, Slug, Status, Ticket, Wayfinder,
 };
-use folio_domain::audit::Audit;
 use serde::{Deserialize, Serialize};
 
 pub const SCHEMA_VERSION: u32 = 1;

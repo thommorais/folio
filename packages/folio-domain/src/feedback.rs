@@ -1,8 +1,8 @@
 use chrono::{DateTime, Utc};
 
+use crate::audit::Audit;
 use crate::project::{normalize_optional, normalize_text};
 use crate::{DomainError, DomainResult, Id};
-use crate::audit::Audit;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FeedbackKind {

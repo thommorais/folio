@@ -245,6 +245,7 @@ pub struct SearchHitView {
     pub slug: Option<String>,
     pub title: String,
     pub snippet: String,
+    pub archived: bool,
 }
 
 impl From<&SearchHit> for SearchHitView {
@@ -256,6 +257,7 @@ impl From<&SearchHit> for SearchHitView {
             slug: hit.slug.clone(),
             title: hit.title.clone(),
             snippet: hit.snippet.clone(),
+            archived: hit.archived,
         }
     }
 }

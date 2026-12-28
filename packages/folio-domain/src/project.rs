@@ -1,7 +1,7 @@
 use chrono::{DateTime, Utc};
 
-use crate::{DomainError, DomainResult, Id, Slug};
 use crate::audit::Audit;
+use crate::{DomainError, DomainResult, Id, Slug};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Project {

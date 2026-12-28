@@ -29,17 +29,17 @@ use crate::ports::{
 };
 
 pub use crate::input::{
-    DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, InterviewFilter, KnowledgeFilter, KnowledgeUpdate, NewAnswer,
-    NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection, NewFeedbackMessage, NewInterview,
-    NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate, ProjectUpdate, SearchQuery,
-    TicketUpdate,
+    DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, InterviewFilter, KnowledgeFilter,
+    KnowledgeUpdate, NewAnswer, NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection,
+    NewFeedbackMessage, NewInterview, NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate,
+    ProjectUpdate, SearchQuery, TicketUpdate,
 };
 pub use crate::interviews::{FinishedInterview, PendingInterview};
 pub use crate::locate::Target;
 pub use crate::ports::WorkspaceInfo;
-pub use crate::tags::TagCount;
 pub use crate::removal::Removal;
 pub use crate::resume::Resume;
+pub use crate::tags::TagCount;
 
 pub struct Folio {
     projects: Arc<dyn ProjectStore>,

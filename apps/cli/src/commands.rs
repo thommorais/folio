@@ -1,3 +1,4 @@
+use folio_domain::audit::Archived;
 use std::collections::BTreeMap;
 use std::env;
 use std::fs;
@@ -86,7 +87,12 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
         } => handoffs(
             cli.root,
             scope.project,
-            HandoffCommand::List { ticket, all, page },
+            HandoffCommand::List {
+                ticket,
+                all,
+                archived: false,
+                page,
+            },
         ),
         Command::Stop {
             scope,
@@ -413,6 +419,7 @@ fn worklog(
             ticket,
             plan,
             query,
+            archive,
             page,
         } => {
             return logs(
@@ -422,6 +429,7 @@ fn worklog(
                     ticket,
                     plan,
                     query,
+                    archive,
                     page,
                 },
             );
@@ -592,8 +600,7 @@ fn feedback(
             author,
         } => {
             let kind = FeedbackKind::parse(&kind)?;
-            let author = author
-                .unwrap_or_else(|| folio.actor().to_string());
+            let author = author.unwrap_or_else(|| folio.actor().to_string());
             let feedback = folio.create_feedback(
                 &project,
                 NewFeedback {
@@ -609,12 +616,28 @@ fn feedback(
             )?;
             output::feedback(&feedback);
         }
-        FeedbackCommand::List { status, page } => {
+        FeedbackCommand::List {
+            status,
+            archive,
+            page,
+        } => {
             let status = status
                 .map(|value| FeedbackStatus::parse(&value))
                 .transpose()?;
-            let feedback = folio.list_feedback(&project, &FeedbackFilter { status })?;
+            let feedback = folio.list_feedback(
+                &project,
+                &FeedbackFilter {
+                    status,
+                    archived: archive.filter(),
+                },
+            )?;
             output::feedback_list(&paged(feedback, &page));
+        }
+        FeedbackCommand::Archive { feedback } => {
+            output::feedback(&folio.set_feedback_archived(&project, &feedback, true)?);
+        }
+        FeedbackCommand::Unarchive { feedback } => {
+            output::feedback(&folio.set_feedback_archived(&project, &feedback, false)?);
         }
         FeedbackCommand::Show { feedback } => {
             output::feedback(&folio.get_feedback(&project, &feedback)?);
@@ -624,8 +647,7 @@ fn feedback(
             content,
             author,
         } => {
-            let author = author
-                .unwrap_or_else(|| folio.actor().to_string());
+            let author = author.unwrap_or_else(|| folio.actor().to_string());
             let feedback = folio.add_feedback_message(
                 &project,
                 &feedback,
@@ -638,8 +660,7 @@ fn feedback(
             content,
             author,
         } => {
-            let author = author
-                .unwrap_or_else(|| folio.actor().to_string());
+            let author = author.unwrap_or_else(|| folio.actor().to_string());
             let feedback = folio.add_feedback_correction(
                 &project,
                 &feedback,
@@ -682,8 +703,7 @@ fn interview(
             issue,
             created_by,
         } => {
-            let created_by = created_by
-                .unwrap_or_else(|| folio.actor().to_string());
+            let created_by = created_by.unwrap_or_else(|| folio.actor().to_string());
             let interview = folio.create_interview(
                 &project,
                 NewInterview {
@@ -695,12 +715,28 @@ fn interview(
             )?;
             output::interview(&interview);
         }
-        InterviewCommand::List { status, page } => {
+        InterviewCommand::List {
+            status,
+            archive,
+            page,
+        } => {
             let status = status
                 .map(|value| InterviewStatus::parse(&value))
                 .transpose()?;
-            let interviews = folio.list_interviews(&project, &InterviewFilter { status })?;
+            let interviews = folio.list_interviews(
+                &project,
+                &InterviewFilter {
+                    status,
+                    archived: archive.filter(),
+                },
+            )?;
             output::interview_list(&paged(interviews, &page));
+        }
+        InterviewCommand::Archive { interview } => {
+            output::interview(&folio.set_interview_archived(&project, &interview, true)?);
+        }
+        InterviewCommand::Unarchive { interview } => {
+            output::interview(&folio.set_interview_archived(&project, &interview, false)?);
         }
         InterviewCommand::Show { interview } => {
             output::interview(&folio.get_interview(&project, &interview)?);
@@ -772,8 +808,7 @@ fn interview(
             doc,
             created_by,
         } => {
-            let created_by = created_by
-                .unwrap_or_else(|| folio.actor().to_string());
+            let created_by = created_by.unwrap_or_else(|| folio.actor().to_string());
             let doc = read_text(&doc)?;
             output::finished_interview(&folio.finish_interview(
                 &project,
@@ -866,8 +901,7 @@ fn decision(
                 negative,
                 links,
             )?;
-            let created_by = created_by
-                .unwrap_or_else(|| folio.actor().to_string());
+            let created_by = created_by.unwrap_or_else(|| folio.actor().to_string());
             let decision = folio.create_decision(
                 &project,
                 NewDecision {
@@ -887,8 +921,7 @@ fn decision(
             question,
             created_by,
         } => {
-            let created_by = created_by
-                .unwrap_or_else(|| folio.actor().to_string());
+            let created_by = created_by.unwrap_or_else(|| folio.actor().to_string());
             let decision = folio
                 .create_decision_from_interview(&project, &interview, &question, created_by)?;
             output::decision(&decision);
@@ -927,13 +960,27 @@ fn decision(
         DecisionCommand::List {
             status,
             query,
+            archive,
             page,
         } => {
             let status = status
                 .map(|value| DecisionStatus::parse(&value))
                 .transpose()?;
-            let decisions = folio.list_decisions(&project, &DecisionFilter { status, query })?;
+            let decisions = folio.list_decisions(
+                &project,
+                &DecisionFilter {
+                    status,
+                    query,
+                    archived: archive.filter(),
+                },
+            )?;
             output::decision_list(&paged(decisions, &page));
+        }
+        DecisionCommand::Archive { number } => {
+            output::decision(&folio.set_decision_archived(&project, number, true)?);
+        }
+        DecisionCommand::Unarchive { number } => {
+            output::decision(&folio.set_decision_archived(&project, number, false)?);
         }
         DecisionCommand::Show { number } => {
             output::decision(&folio.get_decision(&project, number)?);
@@ -1234,6 +1281,12 @@ fn project(root: Option<PathBuf>, command: ProjectCommand) -> anyhow::Result<()>
         ProjectCommand::List => {
             output::project_list(&folio.list_projects()?);
         }
+        ProjectCommand::Archive { project } => {
+            output::project(&folio.set_project_archived(&project, true)?);
+        }
+        ProjectCommand::Unarchive { project } => {
+            output::project(&folio.set_project_archived(&project, false)?);
+        }
         ProjectCommand::Show { project } => {
             output::project(&folio.get_project(&project)?);
         }
@@ -1282,6 +1335,8 @@ fn ticket(
         | TicketCommand::Frontier { ticket }
         | TicketCommand::Brief { ticket, .. }
         | TicketCommand::History { ticket }
+        | TicketCommand::Archive { ticket }
+        | TicketCommand::Unarchive { ticket }
         | TicketCommand::Delete { ticket } => Some((Target::Ticket, ticket.as_str())),
     };
     let project = project_of(&root, project, reference)?;
@@ -1362,6 +1417,20 @@ fn ticket(
                 only_archived: archived,
             };
             output::ticket_list(&paged(folio.list_tickets(&project, &filter)?, &page));
+        }
+        TicketCommand::Archive { ticket } => {
+            let update = TicketUpdate {
+                archived: Some(true),
+                ..TicketUpdate::default()
+            };
+            output::ticket(&folio.update_ticket(&project, &ticket, update)?);
+        }
+        TicketCommand::Unarchive { ticket } => {
+            let update = TicketUpdate {
+                archived: Some(false),
+                ..TicketUpdate::default()
+            };
+            output::ticket(&folio.update_ticket(&project, &ticket, update)?);
         }
         TicketCommand::Show { ticket } => {
             output::ticket(&folio.get_ticket(&project, &ticket)?);
@@ -1509,6 +1578,8 @@ fn plan(
         PlanCommand::Create { .. } | PlanCommand::List { .. } => None,
         PlanCommand::Show { plan }
         | PlanCommand::Update { plan, .. }
+        | PlanCommand::Archive { plan }
+        | PlanCommand::Unarchive { plan }
         | PlanCommand::Delete { plan } => Some((Target::Plan, plan.as_str())),
     };
     let project = project_of(&root, project, reference)?;
@@ -1534,6 +1605,7 @@ fn plan(
         PlanCommand::List {
             status,
             ticket,
+            archive,
             page,
         } => {
             let project_record = folio.project_ref(&project)?;
@@ -1546,8 +1618,15 @@ fn plan(
                     Some(reference) => Some(folio.ticket_ref(&project_record, reference)?.id),
                     None => None,
                 },
+                archived: archive.filter(),
             };
             output::plan_list(&paged(folio.list_plans(&project, &filter)?, &page));
+        }
+        PlanCommand::Archive { plan } => {
+            output::plan(&folio.set_plan_archived(&project, &plan, true)?);
+        }
+        PlanCommand::Unarchive { plan } => {
+            output::plan(&folio.set_plan_archived(&project, &plan, false)?);
         }
         PlanCommand::Show { plan } => {
             output::plan(&folio.get_plan(&project, &plan)?);
@@ -1589,6 +1668,8 @@ fn entries(
         EntryCommand::Show { entry }
         | EntryCommand::Append { entry, .. }
         | EntryCommand::Update { entry, .. }
+        | EntryCommand::Archive { entry }
+        | EntryCommand::Unarchive { entry }
         | EntryCommand::Delete { entry } => Some((Target::Entry(kind), entry.as_str())),
     };
     let project = project_of(&root, project, reference)?;
@@ -1636,6 +1717,7 @@ fn entries(
             external_ref,
             since,
             until,
+            archive,
             page,
         } => {
             let project_record = folio.project_ref(&project)?;
@@ -1663,8 +1745,17 @@ fn entries(
                     .as_deref()
                     .map(|value| day_or_time(value, true))
                     .transpose()?,
+                archived: archive.filter(),
             };
             output::entry_list(&paged(folio.list_entries(&project, &filter)?, &page));
+        }
+        EntryCommand::Archive { entry } => {
+            let found = folio.get_entry_of_kind(&project, kind, &entry)?;
+            output::entry(&folio.set_entry_archived(&project, found.id.as_str(), true)?);
+        }
+        EntryCommand::Unarchive { entry } => {
+            let found = folio.get_entry_of_kind(&project, kind, &entry)?;
+            output::entry(&folio.set_entry_archived(&project, found.id.as_str(), false)?);
         }
         EntryCommand::Show { entry } => {
             let found = match folio.get_entry_of_kind(&project, kind, &entry) {
@@ -1719,7 +1810,9 @@ fn logs(root: Option<PathBuf>, project: Option<String>, command: LogCommand) -> 
         LogCommand::Write { ticket, plan, .. } | LogCommand::List { ticket, plan, .. } => {
             ticket_or_plan(ticket.as_deref(), plan.as_deref())
         }
-        LogCommand::Delete { log } => Some((Target::Entry(EntryKind::Log), log.as_str())),
+        LogCommand::Delete { log }
+        | LogCommand::Archive { log }
+        | LogCommand::Unarchive { log } => Some((Target::Entry(EntryKind::Log), log.as_str())),
     };
     let project = project_of(&root, project, reference)?;
     let _lock = runtime::lock(root.clone())?;
@@ -1753,6 +1846,7 @@ fn logs(root: Option<PathBuf>, project: Option<String>, command: LogCommand) -> 
             ticket,
             plan,
             query,
+            archive,
             page,
         } => {
             let project_record = folio.project_ref(&project)?;
@@ -1769,9 +1863,18 @@ fn logs(root: Option<PathBuf>, project: Option<String>, command: LogCommand) -> 
                 ticket_id,
                 plan_id,
                 query,
+                archived: archive.filter(),
                 ..EntryFilter::default()
             };
             output::entry_list(&paged(folio.list_entries(&project, &filter)?, &page));
+        }
+        LogCommand::Archive { log } => {
+            let found = folio.get_entry_of_kind(&project, EntryKind::Log, &log)?;
+            output::entry(&folio.set_entry_archived(&project, found.id.as_str(), true)?);
+        }
+        LogCommand::Unarchive { log } => {
+            let found = folio.get_entry_of_kind(&project, EntryKind::Log, &log)?;
+            output::entry(&folio.set_entry_archived(&project, found.id.as_str(), false)?);
         }
         LogCommand::Delete { log } => {
             output::removal(&folio.delete_entry(&project, EntryKind::Log, &log)?);
@@ -1790,6 +1893,9 @@ fn handoffs(
         HandoffCommand::Write { ticket, .. } => Some((Target::Ticket, ticket.as_str())),
         HandoffCommand::List { ticket, .. } => {
             ticket.as_deref().map(|ticket| (Target::Ticket, ticket))
+        }
+        HandoffCommand::Archive { handoff } | HandoffCommand::Unarchive { handoff } => {
+            Some((Target::Entry(EntryKind::Handoff), handoff.as_str()))
         }
     };
     let project = project_of(&root, project, reference)?;
@@ -1817,12 +1923,27 @@ fn handoffs(
             };
             output::entry(&folio.write_entry(input)?);
         }
-        HandoffCommand::List { ticket, all, page } => {
-            let handoffs = match ticket {
+        HandoffCommand::List {
+            ticket,
+            all,
+            archived,
+            page,
+        } => {
+            let shown = Archived::from_flags(all, archived);
+            let mut handoffs = match ticket {
                 Some(ticket) => folio.entries_for_ticket(&project, &ticket, EntryKind::Handoff)?,
-                None => folio.list_handoffs(&project, all)?,
+                None => folio.list_handoffs(&project, all || archived, shown)?,
             };
+            handoffs.retain(|handoff| shown.keeps(&handoff.audit));
             output::entry_list(&paged(handoffs, &page));
+        }
+        HandoffCommand::Archive { handoff } => {
+            let found = folio.get_entry_of_kind(&project, EntryKind::Handoff, &handoff)?;
+            output::entry(&folio.set_entry_archived(&project, found.id.as_str(), true)?);
+        }
+        HandoffCommand::Unarchive { handoff } => {
+            let found = folio.get_entry_of_kind(&project, EntryKind::Handoff, &handoff)?;
+            output::entry(&folio.set_entry_archived(&project, found.id.as_str(), false)?);
         }
     }
     Ok(())
@@ -1939,9 +2060,24 @@ fn knowledge(root: Option<PathBuf>, command: KnowledgeCommand) -> anyhow::Result
             };
             output::knowledge(&folio.create_knowledge(input)?);
         }
-        KnowledgeCommand::List { tags, query, page } => {
-            let notes = folio.list_knowledge(&KnowledgeFilter { tags, query })?;
+        KnowledgeCommand::List {
+            tags,
+            query,
+            archive,
+            page,
+        } => {
+            let notes = folio.list_knowledge(&KnowledgeFilter {
+                tags,
+                query,
+                archived: archive.filter(),
+            })?;
             output::knowledge_list(&paged(notes, &page));
+        }
+        KnowledgeCommand::Archive { note } => {
+            output::knowledge(&folio.set_knowledge_archived(&note, true)?);
+        }
+        KnowledgeCommand::Unarchive { note } => {
+            output::knowledge(&folio.set_knowledge_archived(&note, false)?);
         }
         KnowledgeCommand::Show { note } => {
             output::knowledge(&folio.get_knowledge(&note)?);

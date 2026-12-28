@@ -8,7 +8,7 @@ pub fn list_interviews(
     status: Option<&str>,
 ) -> DomainResult<Vec<Interview>> {
     let status = status.map(InterviewStatus::parse).transpose()?;
-    folio.list_interviews(project, &InterviewFilter { status })
+    folio.list_interviews(project, &InterviewFilter { status, ..Default::default() })
 }
 
 pub fn show_interview(folio: &Folio, project: &str, interview: &str) -> DomainResult<Interview> {

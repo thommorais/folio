@@ -27,6 +27,32 @@ impl Audit {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Archived {
+    #[default]
+    Hide,
+    Include,
+    Only,
+}
+
+impl Archived {
+    pub fn from_flags(all: bool, only: bool) -> Self {
+        match (all, only) {
+            (_, true) => Archived::Only,
+            (true, false) => Archived::Include,
+            (false, false) => Archived::Hide,
+        }
+    }
+
+    pub fn keeps(self, audit: &Audit) -> bool {
+        match self {
+            Archived::Hide => !audit.archived,
+            Archived::Include => true,
+            Archived::Only => audit.archived,
+        }
+    }
+}
+
 pub const LOCAL_ACTOR: &str = "local";
 
 pub fn pick_actor<I>(candidates: I) -> String
@@ -255,6 +281,28 @@ mod tests {
         ));
     }
 
+    #[test]
+    fn the_archived_filter_hides_archived_records_by_default() {
+        let live = Audit::default();
+        let archived = Audit {
+            archived: true,
+            ..Audit::default()
+        };
+        assert!(Archived::default().keeps(&live));
+        assert!(!Archived::default().keeps(&archived));
+        assert!(Archived::Include.keeps(&live));
+        assert!(Archived::Include.keeps(&archived));
+        assert!(!Archived::Only.keeps(&live));
+        assert!(Archived::Only.keeps(&archived));
+    }
+
+    #[test]
+    fn the_archived_filter_reads_the_list_flags() {
+        assert_eq!(Archived::from_flags(false, false), Archived::Hide);
+        assert_eq!(Archived::from_flags(true, false), Archived::Include);
+        assert_eq!(Archived::from_flags(false, true), Archived::Only);
+    }
+
     fn audited<T: Audited>() {}
 
     #[test]
@@ -297,11 +345,15 @@ mod tests {
         let mut record = Record::default();
         assert!(matches!(
             record.archive("  ", at(1)),
-            Err(DomainError::Required { field: "archived_by" })
+            Err(DomainError::Required {
+                field: "archived_by"
+            })
         ));
         assert!(matches!(
             record.delete("", at(1)),
-            Err(DomainError::Required { field: "deleted_by" })
+            Err(DomainError::Required {
+                field: "deleted_by"
+            })
         ));
     }
 }
