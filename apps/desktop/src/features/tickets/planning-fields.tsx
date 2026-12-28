@@ -1,14 +1,14 @@
 import { dayOf, formatDay, localDay } from '@thom/desktop-core/domain/day'
-import { Calendar, User } from 'lucide-static'
 import { createSignal, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { useContainer } from '_/app/container'
 import { useUserName } from '_/app/use-user-name'
+import { Calendar, User } from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 
 const TRIGGER =
 	'text-muted hover:text-fg hover:bg-dim inline-flex h-6 items-center gap-1 px-1 font-mono text-[11px] disabled:opacity-60'
-const INPUT = 'border-line text-fg h-6 border bg-transparent px-1.5 font-mono text-[11px]'
+const INPUT = 'border-field text-fg h-6 border bg-transparent px-1.5 font-mono text-[11px]'
 
 const InlineField = (props: {
 	readonly type: 'text' | 'date'

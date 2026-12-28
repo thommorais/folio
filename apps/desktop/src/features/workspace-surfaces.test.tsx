@@ -174,10 +174,14 @@ describe('My work', () => {
 		await mountApp('/my-work', { tickets: assigned })
 
 		expect(rows()).toHaveLength(1)
-		expect(rows()[0]?.querySelector('svg')).toBeNull()
+		const statusIcon = () => rows()[0]?.querySelector('[role="img"][aria-label="In progress"] svg')
+		const priorityIcon = () => rows()[0]?.querySelector('[role="img"][aria-label="Priority: high"] svg')
+		expect(statusIcon()).toBeNull()
+		expect(priorityIcon()).not.toBeNull()
 
 		await click(named('By project'))
-		expect(rows()[0]?.querySelector('svg')).not.toBeNull()
+		expect(statusIcon()).not.toBeNull()
+		expect(priorityIcon()).not.toBeNull()
 	})
 
 	it('leaves the note empty when a ticket has none', async () => {
@@ -269,6 +273,56 @@ describe('Checks', () => {
 		history.set({ value: '/' })
 		await settle()
 		expect(watchers.size).toBe(mounted - 1)
+	})
+
+	it('reports a run in one toast when it ends and opens it from there', async () => {
+		const watchers = new Set<() => void>()
+		const check = { command: '', source: '', output: '' }
+		const old = { id: 'r0', goal: 'Old run', repo: 'acme', status: 'passed' as const, startedAt: new Date(0) }
+		const run = { id: 'r1', goal: 'Live run', repo: 'acme', startedAt: new Date() }
+		let status: 'running' | 'failed' = 'running'
+		const checks = {
+			...createFixtureChecks([], []),
+			list: async () =>
+				ok([
+					{
+						...run,
+						status,
+						checks: [
+							{ ...check, name: 'types', status: 'pass' as const },
+							{ ...check, name: 'web:test', status: 'fail' as const },
+						],
+						notConfigured: ['security'],
+					},
+					old,
+				]),
+			watch: (changed: () => void) => {
+				watchers.add(changed)
+				return () => watchers.delete(changed)
+			},
+		}
+		const { history } = await mountApp('/', { checks })
+		const toasts = () => [...document.querySelectorAll<HTMLElement>('[data-slot="toast-item"]')]
+		const change = async () => {
+			for (const changed of watchers) changed()
+			await settle()
+		}
+
+		await change()
+		expect(toasts()).toEqual([])
+
+		status = 'failed'
+		await change()
+		await change()
+
+		expect(toasts()).toHaveLength(1)
+		expect(text(toasts()[0])).toContain('Verify failed: Live run')
+		expect(text(toasts()[0])).toContain('acme · Failed: web:test · 1 passed · 1 not configured')
+
+		await click(named('Report', toasts()[0]))
+
+		expect(history.get()).toBe('/checks?run=r1')
+		expect(text(document.querySelector('main h2'))).toBe('Live run')
 	})
 })
 

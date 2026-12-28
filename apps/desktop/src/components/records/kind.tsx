@@ -1,17 +1,17 @@
 import type { ActivityKind } from '@thom/desktop-core/domain/activity'
-import {
-	ArrowRightLeft,
-	CheckCheck,
-	FileText,
-	MessageSquare,
-	MessagesSquare,
-	Notebook,
-	Scale,
-	ScrollText,
-	ShieldCheck,
-} from 'lucide-static'
 import { useIntlayer } from 'solid-intlayer'
 import { cn } from 'tailwind-variants'
+import {
+	ArrowsLeftRight as ArrowRightLeft,
+	Checks as CheckCheck,
+	FileTextThin as FileText,
+	ChatTextThin as MessageSquare,
+	Chats as MessagesSquare,
+	NotebookThin as Notebook,
+	Scales as Scale,
+	Scroll as ScrollText,
+	ShieldCheckThin as ShieldCheck,
+} from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 
 const GLYPHS: Record<ActivityKind, { readonly svg: string; readonly color: string }> = {
@@ -37,4 +37,16 @@ const KindLabel = (props: { readonly kind: ActivityKind; readonly class?: string
 	)
 }
 
-export { KindLabel }
+const KindGlyph = (props: { readonly kind: ActivityKind; readonly class?: string }) => {
+	const content = useIntlayer('records')
+
+	return (
+		<Icon
+			svg={GLYPHS[props.kind].svg}
+			label={content.kinds[props.kind].value}
+			class={cn('size-4', GLYPHS[props.kind].color, props.class)}
+		/>
+	)
+}
+
+export { KindGlyph, KindLabel }

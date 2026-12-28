@@ -53,7 +53,7 @@ const NewEntryForm = (props: NewEntryFormProps) => {
 				void submit()
 			}}
 		>
-			<h2 class='text-fg text-[13px] font-medium'>{props.heading}</h2>
+			<h2 class='text-strong text-[13px] font-medium'>{props.heading}</h2>
 			<div class='flex flex-col gap-1'>
 				<label class='text-muted text-xs' for='new-entry-title'>
 					{content.title.value}
@@ -63,7 +63,7 @@ const NewEntryForm = (props: NewEntryFormProps) => {
 					value={title()}
 					placeholder={content.titlePlaceholder.value}
 					aria-invalid={missingTitle() ? 'true' : undefined}
-					class='border-line text-fg h-8 w-full border bg-transparent px-2 text-[13px]'
+					class='border-field text-fg h-8 w-full border bg-transparent px-2 text-[13px]'
 					onInput={event => {
 						setTitle(event.currentTarget.value)
 						setMissingTitle(false)
@@ -82,7 +82,7 @@ const NewEntryForm = (props: NewEntryFormProps) => {
 					rows={5}
 					value={body()}
 					placeholder={content.bodyPlaceholder.value}
-					class='border-line text-fg w-full resize-y border bg-transparent px-2 py-1.5 font-mono text-xs'
+					class='border-field text-fg w-full resize-y border bg-transparent px-2 py-1.5 font-mono text-xs'
 					onInput={event => setBody(event.currentTarget.value)}
 				/>
 			</div>
@@ -95,7 +95,7 @@ const NewEntryForm = (props: NewEntryFormProps) => {
 						id='new-entry-tags'
 						value={tags()}
 						placeholder={content.tagsPlaceholder.value}
-						class='border-line text-fg h-8 w-full border bg-transparent px-2 font-mono text-xs'
+						class='border-field text-fg h-8 w-full border bg-transparent px-2 font-mono text-xs'
 						onInput={event => setTags(event.currentTarget.value)}
 					/>
 				</div>
@@ -105,7 +105,7 @@ const NewEntryForm = (props: NewEntryFormProps) => {
 				<button
 					type='submit'
 					disabled={pending()}
-					class='bg-fg text-canvas inline-flex h-8 items-center px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
+					class='folio-primary inline-flex h-8 items-center px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
 				>
 					{content.submit.value}
 				</button>

@@ -81,20 +81,79 @@ describe('Activity', () => {
 		expect(body()).not.toContain('Search repository landed')
 	})
 
-	it('opens a log permalink', async () => {
+	it('expands a row and opens its permalink', async () => {
 		const { history } = await mountApp('/projects/folio/activity')
+		const row = named('Architecture')
+		expect(row?.getAttribute('aria-expanded')).toBe('false')
+		expect(body()).not.toContain('Two rules keep it honest')
 
-		await click(linkTo('/projects/folio/logs/log-real-maps'))
+		await click(row)
 
-		expect(history.get()).toBe('/projects/folio/logs/log-real-maps')
-	})
+		expect(named('Architecture')?.getAttribute('aria-expanded')).toBe('true')
+		expect(body()).toContain('Two rules keep it honest')
+		expect(history.get()).toBe('/projects/folio/activity')
 
-	it('opens a doc row', async () => {
-		const { history } = await mountApp('/projects/folio/activity')
-
-		await click(named('Architecture'))
+		await click(named('Open permalink'))
 
 		expect(history.get()).toBe('/projects/folio/docs/architecture')
+	})
+
+	it('collapses an open row', async () => {
+		await mountApp('/projects/folio/activity')
+
+		await click(named('Architecture'))
+		await click(named('Architecture'))
+
+		expect(named('Open permalink')).toBeUndefined()
+	})
+
+	it('copies a folio link to the record', async () => {
+		await mountApp('/projects/folio/activity')
+		const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
+
+		await click(named('Architecture'))
+		await click(named('Copy link'))
+
+		expect(writeText).toHaveBeenLastCalledWith('folio://projects/folio/docs/architecture')
+		expect(named('Copied')).toBeDefined()
+	})
+
+	it('holds new records behind a pill until it is pressed', async () => {
+		const entries = createFixtureEntries()
+		await mountApp('/projects/folio/activity', { entries })
+		await entries.create('folio', {
+			kind: 'log',
+			title: '',
+			body: 'An agent wrote this.',
+			ticket: 'how-dense-does-the-graph-get',
+		})
+
+		window.dispatchEvent(new Event('focus'))
+		await settle()
+
+		expect(body()).not.toContain('An agent wrote this.')
+		await click(named('1 new'))
+
+		expect(body()).toContain('An agent wrote this.')
+		expect(named('1 new')).toBeUndefined()
+	})
+
+	it('writes a log on a ticket and shows it without the pill', async () => {
+		await mountApp('/projects/folio/activity')
+
+		await click(named('Write log'))
+		await click(named('Save log'))
+		expect(text(document.querySelector('[role="alert"]'))).toBe('A log needs a ticket and some text.')
+
+		const select = document.querySelector<HTMLSelectElement>('select[aria-label="Ticket for this log"]')!
+		select.value = 'how-dense-does-the-graph-get'
+		select.dispatchEvent(new Event('change', { bubbles: true }))
+		await type(document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Log"]'), 'Written by hand.')
+		await click(named('Save log'))
+
+		expect(body()).toContain('Written by hand.')
+		expect(named('1 new')).toBeUndefined()
+		expect(document.querySelector('form')).toBeNull()
 	})
 })
 

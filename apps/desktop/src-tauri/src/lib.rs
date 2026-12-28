@@ -294,10 +294,8 @@ fn verify_available() -> bool {
 
 #[tauri::command]
 fn list_runs(state: State<'_, AppState>) -> Result<Vec<VerifyRunDto>, String> {
-    let mut runs = state.feed.runs();
-    let cached = state.verify.lock().map_err(|error| error.to_string())?;
-    runs.extend(cached.clone());
-    runs.sort_by_key(|run| std::cmp::Reverse(run.started_at));
+    let reported = state.verify.lock().map_err(|error| error.to_string())?;
+    let runs = verify::with_reported(state.feed.runs(), reported.clone());
     Ok(runs.iter().map(VerifyRunDto::from).collect())
 }
 
@@ -328,7 +326,10 @@ fn listen_for_checks(app: &tauri::AppHandle) {
 }
 
 #[tauri::command]
-async fn run_verify(state: State<'_, AppState>) -> Result<VerifyRunDto, String> {
+async fn run_verify(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<VerifyRunDto, String> {
     let root = {
         let guard = state.workspace.lock().map_err(|error| error.to_string())?;
         guard
@@ -342,6 +343,7 @@ async fn run_verify(state: State<'_, AppState>) -> Result<VerifyRunDto, String> 
         .map_err(|error| error.to_string())?
         .map_err(|error| error.to_string())?;
     *state.verify.lock().map_err(|error| error.to_string())? = Some(run.clone());
+    let _ = app.emit("checks-changed", ());
     Ok(VerifyRunDto::from(&run))
 }
 

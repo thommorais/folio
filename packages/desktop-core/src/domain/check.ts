@@ -44,5 +44,36 @@ const failedRuns = (runs: readonly CheckRun[]): number => {
 	return [...newest.values()].filter(run => run.status === 'failed').length
 }
 
-export { CHECK_RESULT_STATUSES, CHECK_RUN_STATUSES, failedRuns }
-export type { CheckResult, CheckResultStatus, CheckRun, CheckRunStatus, WaitingReview }
+const createFinishedRuns = () => {
+	let known: Set<string> | undefined
+
+	return (runs: readonly CheckRun[]): readonly CheckRun[] => {
+		const ended = runs.filter(run => run.status !== 'running')
+		const fresh = known === undefined ? [] : ended.filter(run => !known?.has(run.id))
+		known ??= new Set()
+		for (const run of ended) known.add(run.id)
+		return fresh
+	}
+}
+
+type RunSummary = {
+	readonly passed: number
+	readonly failed: readonly string[]
+	readonly unfinished: number
+	readonly skipped: number
+	readonly notConfigured: number
+}
+
+const summarizeRun = (run: CheckRun): RunSummary => {
+	const checks = run.checks ?? []
+	return {
+		passed: checks.filter(check => check.status === 'pass').length,
+		failed: checks.filter(check => check.status === 'fail').map(check => check.name),
+		unfinished: checks.filter(check => check.status === 'unfinished').length,
+		skipped: run.skipped?.length ?? 0,
+		notConfigured: run.notConfigured?.length ?? 0,
+	}
+}
+
+export { CHECK_RESULT_STATUSES, CHECK_RUN_STATUSES, createFinishedRuns, failedRuns, summarizeRun }
+export type { CheckResult, CheckResultStatus, CheckRun, CheckRunStatus, RunSummary, WaitingReview }

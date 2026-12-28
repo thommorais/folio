@@ -63,6 +63,21 @@ describe('ticket tree', () => {
 		expect(treeTitles()).toEqual(['Make the work legible', 'Search ranking ignores recency'])
 	})
 
+	it('shows one, two or three active bars for each ticket priority', async () => {
+		await mountApp(tickets())
+		await click(named('Expand all'))
+
+		for (const [priority, count] of [
+			['low', 1],
+			['medium', 2],
+			['high', 3],
+		] as const) {
+			const glyph = document.querySelector(`[role="treeitem"] [aria-label="Priority: ${priority}"] svg`)
+			expect(glyph?.getAttribute('viewBox')).toBe('0 0 16 16')
+			expect(glyph?.querySelector('path:not([opacity])')?.getAttribute('d')?.match(/M/g)).toHaveLength(count)
+		}
+	})
+
 	it('expands and collapses every ticket', async () => {
 		await mountApp(tickets())
 

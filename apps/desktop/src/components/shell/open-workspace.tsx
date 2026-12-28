@@ -1,7 +1,7 @@
 import type { WorkspaceError } from '@thom/desktop-core/ports/workspace'
-import { FolderOpen } from 'lucide-static'
 import { createSignal, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
+import { FolderOpen } from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 import { Button } from '_/components/ui/button'
 
@@ -28,7 +28,7 @@ const OpenWorkspace = (props: OpenWorkspaceProps) => {
 				}}
 			>
 				<Icon svg={FolderOpen} class='text-muted size-5' />
-				<h1 class='text-fg text-lg font-medium'>{content.open.title.value}</h1>
+				<h1 class='text-strong text-lg font-medium'>{content.open.title.value}</h1>
 				<p class='text-muted text-[13px]'>{content.open.description.value}</p>
 				<label class='sr-only' for='workspace-path'>
 					{content.open.path.value}
@@ -41,7 +41,7 @@ const OpenWorkspace = (props: OpenWorkspaceProps) => {
 					}
 					spellcheck={false}
 					autocomplete='off'
-					class='border-line text-fg h-8 border bg-transparent px-2 font-mono text-xs select-text'
+					class='border-field text-fg h-8 border bg-transparent px-2 font-mono text-xs select-text'
 				/>
 				<Show when={props.error}>
 					{error => (

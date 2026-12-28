@@ -1,9 +1,14 @@
 import type { Ticket, TicketRow, TicketStatus } from '@thom/desktop-core/domain/ticket'
-import { ChevronDown, ChevronRight, ChevronsUpDown, ListFilter } from 'lucide-static'
 import { For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { cn } from 'tailwind-variants'
 import { ticketPath } from '_/app/route-paths'
+import {
+	CaretDown as ChevronDown,
+	CaretRight as ChevronRight,
+	CaretUpDown as ChevronsUpDown,
+	FunnelSimple as ListFilter,
+} from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 import { PriorityGlyph } from '_/components/records/priority'
 import { ProgressMeter } from '_/components/records/progress'
@@ -156,7 +161,7 @@ const TreePane = (props: TreePaneProps) => {
 
 	return (
 		<section
-			class='border-line relative flex h-full w-80 shrink-0 flex-col border-r xl:w-96'
+			class='bg-panel border-line relative flex h-full w-80 shrink-0 flex-col border-r xl:w-96'
 			aria-labelledby='tickets-title'
 			style={panel.style()}
 		>
@@ -183,7 +188,7 @@ const TreePane = (props: TreePaneProps) => {
 						aria-label={content.filter.value}
 						value={props.filter.text}
 						placeholder={content.filterPlaceholder.value}
-						class='border-line text-fg h-7 w-full border bg-transparent px-2 text-[12px]'
+						class='border-field text-fg h-7 w-full border bg-transparent px-2 text-[12px]'
 						onInput={event => props.onFilter({ ...props.filter, text: event.currentTarget.value })}
 					/>
 					<For each={FILTER_STATUSES}>

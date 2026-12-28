@@ -13,15 +13,19 @@ type NavItemProps = {
 }
 
 const ITEM =
-	'text-fg hover:bg-dim flex items-center justify-between gap-2 border border-transparent px-2 py-1.5 text-[13px]/4'
+	'rounded-[5px] text-muted hover:text-fg hover:bg-dim flex h-7.5 shrink-0 items-center justify-between gap-2 px-2 text-[13px]/4'
 
-const ACTIVE_PREFIX = 'data-active:border-line'
-const ACTIVE_EXACT = 'aria-[current=page]:border-line'
+const ACTIVE_PREFIX =
+	'data-active:bg-dim data-active:text-strong data-active:font-medium data-active:[&_[data-nav-icon]]:text-accent'
+const ACTIVE_EXACT =
+	'aria-[current=page]:bg-dim aria-[current=page]:text-strong aria-[current=page]:font-medium aria-[current=page]:[&_[data-nav-icon]]:text-accent'
 
 const NavItem = (props: NavItemProps) => (
 	<a href={props.href} class={cn(ITEM, props.exact ? ACTIVE_EXACT : ACTIVE_PREFIX)}>
 		<span class='flex min-w-0 items-center gap-2'>
-			<Icon svg={props.icon} class='text-muted size-[15px]' />
+			<span data-nav-icon class='text-icon inline-flex'>
+				<Icon svg={props.icon} class='size-4' />
+			</span>
 			<span class='truncate'>{props.label}</span>
 		</span>
 		<Show when={props.meta}>

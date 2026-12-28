@@ -17,6 +17,8 @@ type DigestItem = {
 	readonly at: Date
 	readonly headline: string
 	readonly detail?: string
+	readonly body?: string
+	readonly reference?: string
 	readonly target?: DigestTarget
 	readonly href?: string
 	readonly ticketId?: string
@@ -38,6 +40,15 @@ const entryHref = (project: string, entry: Entry): string | undefined => {
 	return undefined
 }
 
+const entryBody = (entry: Entry): string => {
+	const body = entry.body.trim()
+	if (entry.title.trim() !== '') return body === entry.title.trim() ? '' : body
+	return body.split('\n').slice(1).join('\n').trim()
+}
+
+const entryReference = (entry: Entry): string =>
+	[entry.branch, entry.pr === '' ? '' : `#${entry.pr.replace(/^#/, '')}`].filter(part => part !== '').join(' · ')
+
 const digestItems = (
 	project: string,
 	entries: readonly Entry[],
@@ -56,6 +67,8 @@ const digestItems = (
 			kind: entry.kind,
 			at: entry.createdAt,
 			headline: entryHeadline(entry),
+			body: entryBody(entry),
+			reference: entryReference(entry),
 			...(ticket
 				? { target: { label: ticket.title, href: ticketPath(project, ticket.slug) } }
 				: plan

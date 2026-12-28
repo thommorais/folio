@@ -407,7 +407,7 @@ fn a_run_streams_to_the_desktop() {
         let mut decoder = Decoder::new(BufReader::new(conn));
         let mut types = Vec::new();
         while let Ok(Some(event)) = decoder.decode() {
-            types.push(event.event_type);
+            types.push((event.event_type, event.run_id));
         }
         let _ = sender.send(types);
     });
@@ -419,8 +419,14 @@ fn a_run_streams_to_the_desktop() {
 
     assert_eq!(code, 0);
     assert_eq!(r["desktop"]["connected"], true);
+    let events = got.recv_timeout(Duration::from_secs(5)).unwrap();
+    assert!(!events.is_empty());
+    for (_, run_id) in &events {
+        assert_eq!(r["desktop"]["run_id"], run_id.as_str());
+    }
+    let types: Vec<_> = events.into_iter().map(|(kind, _)| kind).collect();
     assert_eq!(
-        got.recv_timeout(Duration::from_secs(5)).unwrap(),
+        types,
         [
             EventType::RunStarted,
             EventType::CheckStarted,

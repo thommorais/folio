@@ -107,7 +107,7 @@ const InboxPage = () => {
 						/>
 						<button
 							type='button'
-							class='border-line text-fg hover:bg-dim inline-flex h-7.5 items-center gap-1.5 border px-2.5 text-[13px]'
+							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center gap-1.5 rounded-[5px] border px-2.5 text-[13px]'
 							onClick={markAll}
 						>
 							{content.markAllRead.value}
@@ -130,7 +130,7 @@ const InboxPage = () => {
 							when={items().length > 0}
 							fallback={
 								<div class='border-line mt-5 border-y py-6'>
-									<h2 class='text-fg text-[15px] font-medium'>{content.whatLandsHere.value}</h2>
+									<h2 class='text-strong text-[15px] font-semibold'>{content.whatLandsHere.value}</h2>
 									<ul class='pt-2'>
 										<For each={KIND_ORDER}>
 											{kind => (
@@ -148,8 +148,8 @@ const InboxPage = () => {
 							<For each={groups()} keyed={group => group[0]}>
 								{group => (
 									<section class='pt-4'>
-										<div class='flex items-center gap-2 pb-1'>
-											<h2 class='text-fg text-[13px] font-medium'>{group()[0]}</h2>
+										<div class='flex items-center gap-2 px-3 pb-1.5'>
+											<h2 class='text-strong text-[13px] font-medium'>{group()[0]}</h2>
 											<span class='text-muted font-mono text-[11px]'>{String(group()[1].length)}</span>
 											<span class='bg-line h-px flex-1' />
 										</div>
@@ -159,7 +159,7 @@ const InboxPage = () => {
 													<li
 														data-highlight={arrived(item().id) ? 'arrive' : undefined}
 														data-selected={selectedId() === item().id ? 'true' : undefined}
-														class={`border-line flex h-12 items-center gap-3 border-b ${selectedId() === item().id ? 'bg-dim/60' : ''}`}
+														class={`border-line flex h-13 items-center gap-3 border-b px-3 ${selectedId() === item().id ? 'bg-dim/60' : ''}`}
 														onClick={() => setSelectedId(item().id)}
 													>
 														<span

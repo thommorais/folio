@@ -1,20 +1,25 @@
-import { formatAge, relativeDay } from '@thom/desktop-core/domain/age'
 import type { ActivityKind } from '@thom/desktop-core/domain/activity'
+import { relativeDay } from '@thom/desktop-core/domain/age'
+import type { Entry } from '@thom/desktop-core/domain/entry'
 import { useParams } from '@solidjs/router'
-import { ChevronRight, CornerDownRight } from 'lucide-static'
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
-import { PageHeader, PageScroll } from '_/features/project/page-header'
-import { digestDays, digestItems } from '_/features/project/digest'
-import { useProjectData } from '_/features/project/use-project'
+import { ArrowUp, PencilSimple } from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
-import { KindLabel } from '_/components/records/kind'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
+import { Button } from '_/components/ui/button'
+import { FilterSelect } from '_/components/ui/filter-select'
+import { digestDays, digestItems } from '_/features/project/digest'
+import { useProjectData } from '_/features/project/use-project'
+import { ActivityRow } from './activity-row'
+import { WriteLogForm } from './write-log-form'
 
 type Filter = 'all' | ActivityKind
+type Since = 'any' | '24h' | '7d' | '30d'
 
-const timeOf = (date: Date) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }).format(date)
+const COLUMN = 'mx-auto w-full max-w-[908px] px-[max(1.5rem,var(--shell-inset,0px))]'
+
 const dayOf = (date: Date) =>
 	new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(date)
 
@@ -27,7 +32,11 @@ const ActivityPage = () => {
 	)
 	const [filter, setFilter] = createSignal<Filter>('all')
 	const [ticket, setTicket] = createSignal('')
-	const [since, setSince] = createSignal<'any' | '24h' | '7d' | '30d'>('any')
+	const [since, setSince] = createSignal<Since>('any')
+	const [known, setKnown] = createSignal<ReadonlySet<string>>()
+	const [opened, setOpened] = createSignal<ReadonlySet<string>>(new Set())
+	const [writing, setWriting] = createSignal(false)
+	let scroller: HTMLDivElement | undefined
 	const now = () => new Date()
 	const cutoff = () => {
 		const days = since() === '24h' ? 1 : since() === '7d' ? 7 : since() === '30d' ? 30 : 0
@@ -44,19 +53,60 @@ const ActivityPage = () => {
 		{ key: 'decision' as const, label: content.decisions.value },
 	]
 
-	const items = createMemo(() => {
+	const records = createMemo(() => {
 		const loaded = data()
-		if (!loaded) return []
-		const all = digestItems(params.project, loaded.entries, loaded.decisions, loaded.tickets, loaded.plans)
+		return loaded === undefined
+			? undefined
+			: digestItems(params.project, loaded.entries, loaded.decisions, loaded.tickets, loaded.plans)
+	})
+
+	createEffect(
+		() => records(),
+		loaded => {
+			if (loaded === undefined) {
+				setKnown(undefined)
+				setOpened(new Set<string>())
+				setTicket('')
+				setWriting(false)
+				return
+			}
+			setKnown(previous => previous ?? new Set(loaded.map(item => item.id)))
+		},
+	)
+
+	const matching = createMemo(() => {
 		const limit = cutoff()
-		return all.filter(
+		return (records() ?? []).filter(
 			item =>
 				(filter() === 'all' || item.kind === filter()) &&
 				(ticket() === '' || item.ticketId === ticket()) &&
 				(limit === undefined || item.at.getTime() >= limit),
 		)
 	})
-	const days = createMemo(() => digestDays(items()))
+	const isKnown = (id: string) => known()?.has(id) !== false
+	const arrived = createMemo(() => matching().filter(item => !isKnown(item.id)).length)
+	const days = createMemo(() => digestDays(matching().filter(item => isKnown(item.id))))
+
+	const reveal = () => {
+		setKnown(new Set((records() ?? []).map(item => item.id)))
+		if (scroller) scroller.scrollTop = 0
+	}
+	const toggle = (id: string) =>
+		setOpened(previous => new Set(previous.has(id) ? [...previous].filter(item => item !== id) : [...previous, id]))
+	const logged = (entry: Entry) => {
+		setKnown(previous => new Set([...(previous ?? []), `entry:${entry.id}`]))
+		setWriting(false)
+		retry()
+	}
+
+	const sinceLabels = (): Record<Since, string> => ({
+		any: content.anyTime.value,
+		'24h': content.last24h.value,
+		'7d': content.last7d.value,
+		'30d': content.last30d.value,
+	})
+	const tickets = () => data()?.tickets ?? []
+	const selectedTicket = () => tickets().find(item => item.id === ticket())
 	const dayLabel = (date: Date) => {
 		const relative = relativeDay(date, now())
 		if (relative === 'today') return content.today.value
@@ -66,119 +116,128 @@ const ActivityPage = () => {
 
 	return (
 		<div class='flex h-full flex-col'>
-			<PageHeader title={content.title.value} hint={content.hint.value} />
-			<PageScroll class='pt-3'>
-				<div class='border-line flex flex-wrap items-center gap-0.5 border-b pb-2'>
-					<For each={filters()}>
-						{entry => (
-							<button
-								type='button'
-								aria-pressed={filter() === entry.key ? 'true' : 'false'}
-								class='text-muted aria-pressed:bg-canvas aria-pressed:text-fg hover:text-fg px-2 py-1 text-[13px]'
-								onClick={() => setFilter(entry.key)}
-							>
-								{entry.label}
-							</button>
-						)}
-					</For>
-					<span class='flex-1' />
-					<select
-						aria-label={content.ticketFilter.value}
+			<header data-tauri-drag-region class={`${COLUMN} shrink-0`}>
+				<div data-tauri-drag-region class='flex h-14 items-center justify-between gap-3'>
+					<h1 class='text-strong text-[18px]/6 font-semibold'>{content.title.value}</h1>
+					<Button
+						tone='outline'
+						aria-expanded={writing() ? 'true' : 'false'}
+						disabled={tickets().length === 0}
+						onClick={() => setWriting(shown => !shown)}
+					>
+						<Icon svg={PencilSimple} />
+						{content.writeLog.value}
+					</Button>
+				</div>
+				<div class='border-line flex flex-wrap items-center gap-1.5 border-b pb-2.5'>
+					<div role='group' aria-label={content.kindFilter.value} class='bg-dim flex flex-wrap gap-0.5 rounded-md p-0.5'>
+						<For each={filters()}>
+							{entry => (
+								<button
+									type='button'
+									aria-pressed={filter() === entry.key ? 'true' : 'false'}
+									class='text-muted aria-pressed:bg-canvas aria-pressed:text-fg hover:text-fg rounded-[4px] px-2 py-1 text-xs aria-pressed:shadow-sm'
+									onClick={() => setFilter(entry.key)}
+								>
+									{entry.label}
+								</button>
+							)}
+						</For>
+					</div>
+					<FilterSelect
+						name={content.ticketFilter.value}
 						value={ticket()}
-						class='border-line text-muted h-7 border bg-transparent px-1 text-[12px]'
-						onChange={event => setTicket(event.currentTarget.value)}
+						valueLabel={selectedTicket()?.title ?? content.allTickets.value}
+						onChange={setTicket}
 					>
 						<option value=''>{content.allTickets.value}</option>
-						<For each={data()?.tickets ?? []}>{item => <option value={item.id}>{item.title}</option>}</For>
-					</select>
-					<select
-						aria-label={content.sinceFilter.value}
+						<For each={tickets()}>{item => <option value={item.id}>{item.title}</option>}</For>
+					</FilterSelect>
+					<FilterSelect
+						name={content.sinceFilter.value}
 						value={since()}
-						class='border-line text-muted h-7 border bg-transparent px-1 text-[12px]'
-						onChange={event => setSince(event.currentTarget.value as 'any' | '24h' | '7d' | '30d')}
+						valueLabel={sinceLabels()[since()]}
+						onChange={value => setSince(value as Since)}
 					>
 						<option value='any'>{content.anyTime.value}</option>
 						<option value='24h'>{content.last24h.value}</option>
 						<option value='7d'>{content.last7d.value}</option>
 						<option value='30d'>{content.last30d.value}</option>
-					</select>
+					</FilterSelect>
 				</div>
-				<Show when={failed()}>
-					<LoadError class='mt-4' message={content.loadFailed.value} onRetry={retry} />
-				</Show>
-				<Show
-					when={data()}
-					fallback={
-						<Show when={loading()}>
-							<RowSkeleton class='pt-4' />
-						</Show>
-					}
-				>
+			</header>
+			<div
+				ref={element => {
+					scroller = element
+				}}
+				class='min-h-0 flex-1 overflow-y-auto'
+			>
+				<div class={`${COLUMN} pb-16`}>
+					<Show when={writing()}>
+						<WriteLogForm
+							project={params.project}
+							tickets={tickets()}
+							ticket={selectedTicket()?.slug}
+							onCreated={logged}
+							onCancel={() => setWriting(false)}
+						/>
+					</Show>
+					<Show when={arrived() > 0}>
+						<div class='pointer-events-none sticky top-3 z-10 flex h-0 justify-center'>
+							<button
+								type='button'
+								class='folio-primary pointer-events-auto inline-flex h-6 items-center gap-1.5 px-2.5 text-xs hover:brightness-95'
+								onClick={reveal}
+							>
+								<Icon svg={ArrowUp} class='size-3' />
+								{content.newItems({ count: String(arrived()) }).value}
+							</button>
+						</div>
+					</Show>
+					<Show when={failed()}>
+						<LoadError class='mt-4' message={content.loadFailed.value} onRetry={retry} />
+					</Show>
 					<Show
-						when={days().length > 0}
+						when={data()}
 						fallback={
-							<p class='text-muted py-6 text-[13px]'>
-								{data() === undefined ? '' : filter() === 'all' ? content.empty.value : content.emptyFiltered.value}
-							</p>
+							<Show when={loading()}>
+								<RowSkeleton class='pt-4' />
+							</Show>
 						}
 					>
-						<For each={days()}>
-							{day => (
-								<section>
-									<div class='flex items-center gap-3 pt-4 pb-1'>
-										<h2 class='text-fg text-xs font-medium'>{dayLabel(day.date)}</h2>
-										<span class='bg-line h-px flex-1' />
-									</div>
-									<ul>
-										<For each={day.items}>
-											{item => (
-												<li class='border-line flex items-start gap-3 border-b py-2.5'>
-													<time
-														class='text-faint w-10 shrink-0 font-mono text-[11px]/5'
-														datetime={item.at.toISOString()}
-													>
-														{timeOf(item.at)}
-													</time>
-													<KindLabel kind={item.kind} class='h-5' />
-													<div class='flex min-w-0 flex-1 flex-col gap-1'>
-														<a href={item.href ?? item.target?.href} class='text-fg text-[13px]/5 hover:underline'>
-															{item.headline}
-														</a>
-														<Show when={item.target}>
-															{target => (
-																<a
-																	href={target().href}
-																	class='text-muted hover:text-fg flex items-center gap-1 text-xs'
-																>
-																	<Icon svg={CornerDownRight} class='text-faint size-3' />
-																	<span class='truncate'>{target().label}</span>
-																</a>
-															)}
-														</Show>
-														<Show when={item.detail}>
-															{detail => <span class='text-faint font-mono text-[11px]'>{detail()}</span>}
-														</Show>
-													</div>
-													<time class='text-faint shrink-0 font-mono text-[11px]' datetime={item.at.toISOString()}>
-														{formatAge(item.at, now())}
-													</time>
-													<a
-														href={item.href ?? item.target?.href}
-														aria-label={content.open.value}
-														class='text-faint hover:text-fg'
-													>
-														<Icon svg={ChevronRight} class='size-3.5' />
-													</a>
-												</li>
-											)}
-										</For>
-									</ul>
-								</section>
-							)}
-						</For>
+						<Show
+							when={days().length > 0}
+							fallback={
+								<p class='text-muted py-6 text-[13px]'>
+									{filter() === 'all' ? content.empty.value : content.emptyFiltered.value}
+								</p>
+							}
+						>
+							<For each={days()} keyed={day => day.day}>
+								{day => (
+									<section>
+										<div class='flex items-center gap-3 pt-4 pb-2'>
+											<h2 class='text-strong text-xs font-medium'>{dayLabel(day().date)}</h2>
+											<span class='bg-line h-px flex-1' />
+										</div>
+										<ul>
+											<For each={day().items} keyed={item => item.id}>
+												{item => (
+													<ActivityRow
+														item={item()}
+														open={opened().has(item().id)}
+														onToggle={() => toggle(item().id)}
+													/>
+												)}
+											</For>
+										</ul>
+									</section>
+								)}
+							</For>
+						</Show>
 					</Show>
-				</Show>
-			</PageScroll>
+				</div>
+			</div>
 		</div>
 	)
 }

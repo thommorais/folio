@@ -13,6 +13,8 @@ pub struct Measured {
 pub struct Desktop {
     pub connected: bool,
     #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub run_id: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub reason: String,
 }
 
@@ -42,6 +44,8 @@ struct Skip<'a> {
 
 #[derive(Serialize)]
 struct Compact<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    run_id: Option<&'a str>,
     failed: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     passed: Vec<String>,
@@ -64,6 +68,11 @@ impl Report {
 
     pub fn compact(&self) -> String {
         let mut compact = Compact {
+            run_id: self
+                .desktop
+                .as_ref()
+                .filter(|desktop| desktop.connected)
+                .map(|desktop| desktop.run_id.as_str()),
             failed: self.failed(),
             passed: Vec::new(),
             failures: Vec::new(),

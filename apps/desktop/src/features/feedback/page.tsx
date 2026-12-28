@@ -2,10 +2,10 @@ import type { Feedback, FeedbackStatus } from '@thom/desktop-core/domain/feedbac
 import { groupFeedbackByPage } from '@thom/desktop-core/domain/feedback'
 import { useNavigate, useParams } from '@solidjs/router'
 import { useContainer } from '_/app/container'
-import { Globe, MessageSquare, MessageSquareText } from 'lucide-static'
 import { createMemo, createSignal, For, onSettled, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { ticketPath } from '_/app/route-paths'
+import { Globe, ChatTextThin as MessageSquare, ChatCenteredText as MessageSquareText } from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
@@ -119,7 +119,7 @@ const FeedbackPage = () => {
 								) : (
 									<div class='flex flex-col items-start gap-2 pt-10'>
 										<Icon svg={MessageSquare} class='text-muted size-5' />
-										<h2 class='text-fg text-[15px] font-medium'>{content.emptyTitle.value}</h2>
+										<h2 class='text-strong text-[15px] font-semibold'>{content.emptyTitle.value}</h2>
 										<p class='text-muted max-w-96 text-[13px] text-pretty'>{content.emptyDetail.value}</p>
 									</div>
 								)
@@ -130,7 +130,7 @@ const FeedbackPage = () => {
 									<section class='pt-4'>
 										<div class='border-line flex items-center gap-2 border-b pb-1'>
 											<Icon svg={Globe} class='text-muted size-3.5' />
-											<h2 class='text-fg text-[13px] font-medium'>{group.host}</h2>
+											<h2 class='text-strong text-[13px] font-medium'>{group.host}</h2>
 											<span class='text-muted truncate font-mono text-[11px]'>{group.page}</span>
 											<span class='flex-1' />
 											<span class='text-muted font-mono text-[11px]'>
@@ -160,7 +160,7 @@ const FeedbackPage = () => {
 															{ticket => (
 																<a
 																	href={ticketPath(params.project, ticket().slug)}
-																	class='border-line text-fg hover:bg-dim inline-flex h-7 shrink-0 items-center border px-2 text-[13px]'
+																	class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 shrink-0 items-center rounded-[5px] border px-2 text-[13px]'
 																>
 																	{content.openTicket.value}
 																</a>
@@ -170,7 +170,7 @@ const FeedbackPage = () => {
 															<Show when={ticketTitle(item) === undefined}>
 																<button
 																	type='button'
-																	class='border-line text-fg hover:bg-dim inline-flex h-7 shrink-0 items-center border px-2 text-[12px] disabled:opacity-50'
+																	class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 shrink-0 items-center rounded-[5px] border px-2 text-[12px] disabled:opacity-50'
 																	disabled={pendingId() !== undefined}
 																	onClick={() => void createTicket(item)}
 																>
@@ -179,7 +179,7 @@ const FeedbackPage = () => {
 															</Show>
 															<button
 																type='button'
-																class='border-line text-fg hover:bg-dim inline-flex h-7 shrink-0 items-center border px-2 text-[12px] disabled:opacity-50'
+																class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 shrink-0 items-center rounded-[5px] border px-2 text-[12px] disabled:opacity-50'
 																disabled={pendingId() !== undefined}
 																onClick={() => void act(item, 'resolve')}
 															>

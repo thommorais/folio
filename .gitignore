@@ -61,3 +61,7 @@ apps/desktop/.tanstack/
 /.tmp-capture
 apps/desktop/src-tauri/gen/
 .intlayer
+
+# third-party design kit, not ours to share
+/ui-design/cron.pen
+/ui-design/cron-assets/

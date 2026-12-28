@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web'
-import { X } from 'lucide-static'
 import { createEffect, onSettled } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
+import { X } from '_/assets/phosphor'
 import { IconButton } from '_/components/ui/icon-button'
 import { modalOpen } from '_/components/ui/modal'
 

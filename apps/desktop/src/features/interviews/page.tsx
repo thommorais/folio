@@ -9,7 +9,6 @@ import {
 } from '@thom/desktop-core/domain/interview'
 import type { FinishedInterview, InterviewFinishInput, InterviewsError } from '@thom/desktop-core/ports/interviews'
 import { useParams } from '@solidjs/router'
-import { Check, ChevronRight, SkipForward } from 'lucide-static'
 import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
 import type { Safe } from '@thom/safe-return'
 import { useIntlayer } from 'solid-intlayer'
@@ -18,6 +17,7 @@ import { useActor } from '_/app/actor/use-actor'
 import { useDataRefresh } from '_/app/refresh'
 import { useContainer } from '_/app/container'
 import { decisionPath, interviewPath, ticketPath } from '_/app/route-paths'
+import { Check, CaretRight as ChevronRight, SkipForward } from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 import { Button } from '_/components/ui/button'
 import { LoadError } from '_/components/states/load-error'
@@ -43,7 +43,7 @@ const QuestionNav = (props: {
 
 	return (
 		<nav
-			class='border-line flex w-64 shrink-0 flex-col gap-4 overflow-y-auto border-r p-4'
+			class='bg-panel border-line flex w-64 shrink-0 flex-col gap-4 overflow-y-auto border-r p-4'
 			aria-label={content.title.value}
 		>
 			<For each={interviewRounds(props.interview)}>
@@ -103,7 +103,7 @@ const QuestionCard = (props: {
 			<span class='text-muted font-mono text-[11px]'>
 				{content.question({ round: String(props.question.round), number: String(props.index + 1) }).value}
 			</span>
-			<h1 class='text-fg text-[22px]/7 font-medium'>{props.question.title}</h1>
+			<h1 class='text-strong text-[22px]/7 font-semibold'>{props.question.title}</h1>
 			<p class='text-muted text-[13px]/6 select-text'>{props.question.body}</p>
 			<Show when={props.question.options.length > 0}>
 				<div class='flex flex-col gap-2'>
@@ -152,7 +152,7 @@ const QuestionCard = (props: {
 				<textarea
 					aria-label={content.answer.value}
 					placeholder={content.answerPlaceholder.value}
-					class='border-line text-fg min-h-24 w-full resize-y border bg-transparent p-2.5 text-[13px]'
+					class='border-field text-fg min-h-24 w-full resize-y border bg-transparent p-2.5 text-[13px]'
 					value={text()}
 					onInput={event => {
 						setText(event.currentTarget.value)
@@ -162,7 +162,7 @@ const QuestionCard = (props: {
 				<div class='flex items-center gap-2'>
 					<button
 						type='button'
-						class='bg-fg text-canvas inline-flex h-7.5 items-center gap-1.5 px-2.5 text-[13px] hover:opacity-90 disabled:opacity-40'
+						class='folio-primary inline-flex h-7.5 items-center gap-1.5 px-2.5 text-[13px] hover:opacity-90 disabled:opacity-40'
 						disabled={!canSend() || props.pending !== undefined}
 						onClick={() => props.onAnswer(option() === undefined ? { text: text().trim() } : { option: option() })}
 					>
@@ -254,7 +254,7 @@ const FinishForm = (props: {
 
 	return (
 		<section class='border-line flex shrink-0 flex-col gap-3 border-b px-8 py-5' aria-label={content.finishTitle.value}>
-			<h2 class='text-fg text-[15px] font-medium'>{content.finishTitle.value}</h2>
+			<h2 class='text-strong text-[15px] font-semibold'>{content.finishTitle.value}</h2>
 			<p class='text-muted text-xs'>
 				{open() > 0
 					? content.finishBlocked({ count: String(open()) }).value
@@ -264,7 +264,7 @@ const FinishForm = (props: {
 				{content.finalAnswer.value}
 				<textarea
 					placeholder={content.finalAnswerPlaceholder.value}
-					class='border-line text-fg min-h-16 border bg-transparent p-2 text-[13px]'
+					class='border-field text-fg min-h-16 border bg-transparent p-2 text-[13px]'
 					value={answer()}
 					onInput={event => setAnswer(event.currentTarget.value)}
 				/>
@@ -273,7 +273,7 @@ const FinishForm = (props: {
 				{content.finalDoc.value}
 				<textarea
 					placeholder={content.finalDocPlaceholder.value}
-					class='border-line text-fg min-h-32 border bg-transparent p-2 font-mono text-xs'
+					class='border-field text-fg min-h-32 border bg-transparent p-2 font-mono text-xs'
 					value={doc()}
 					onInput={event => setDoc(event.currentTarget.value)}
 				/>
@@ -371,7 +371,7 @@ const InterviewRoom = (props: {
 					<Show when={props.interview.status === 'active' && !finishing()}>
 						<button
 							type='button'
-							class='border-line text-fg hover:bg-dim inline-flex h-7.5 items-center border px-2.5 text-[13px]'
+							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center rounded-[5px] border px-2.5 text-[13px]'
 							disabled={pending() !== undefined}
 							onClick={() => (props.interview.ticketId === undefined ? void complete() : setFinishing(true))}
 						>

@@ -25,6 +25,20 @@ const checksContent = {
 		skipped: t({ en: insert('Skipped: {{names}}') }),
 		started: t({ en: insert('started {{age}}') }),
 		output: t({ en: 'Output' }),
+		untitled: t({ en: 'Verify run' }),
+		report: t({ en: 'Report' }),
+		notices: {
+			passed: t({ en: insert('Verify passed: {{title}}') }),
+			failed: t({ en: insert('Verify failed: {{title}}') }),
+			lost: t({ en: insert('Verify run ended early: {{title}}') }),
+		},
+		counts: {
+			failed: t({ en: insert('Failed: {{names}}') }),
+			passed: t({ en: insert('{{count}} passed') }),
+			unfinished: t({ en: insert('{{count}} unfinished') }),
+			skipped: t({ en: insert('{{count}} skipped') }),
+			notConfigured: t({ en: insert('{{count}} not configured') }),
+		},
 		selectHint: t({ en: 'Select a run to read its checks.' }),
 		statuses: {
 			running: t({ en: 'Running' }),

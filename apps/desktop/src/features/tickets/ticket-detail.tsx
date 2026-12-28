@@ -3,14 +3,23 @@ import type { TicketEvent } from '@thom/desktop-core/domain/event'
 import type { Plan } from '@thom/desktop-core/domain/plan'
 import { isTerminal, type Progress, type Ticket, ticketDescendants } from '@thom/desktop-core/domain/ticket'
 import type { TicketsError } from '@thom/desktop-core/ports/tickets'
-import { ChevronDown, ChevronRight, ChevronUp, Focus, MapPin, Maximize2, PanelRight } from 'lucide-static'
 import { createMemo, createSignal, For, Match, onSettled, Show, Switch } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { decisionPath, docPath, planPath, projectPath, ticketFullPath } from '_/app/route-paths'
+import {
+	CaretDown as ChevronDown,
+	CaretRight as ChevronRight,
+	CaretUp as ChevronUp,
+	CornersOut as Focus,
+	MapPin,
+	ArrowsOutSimple as Maximize2,
+	Sidebar as PanelRight,
+} from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 import { modalOpen } from '_/components/ui/modal'
 import { Markdown } from '_/components/markdown/markdown'
 import { ProgressMeter } from '_/components/records/progress'
+import { PriorityGlyph } from '_/components/records/priority'
 import { StatusGlyph } from '_/components/records/status'
 import { WayfinderChip } from '_/components/records/wayfinder'
 import { Gone } from '_/components/states/gone'
@@ -139,7 +148,7 @@ const AncestryStrip = (
 			<IconButton
 				icon={PanelRight}
 				label={content.toggleRail.value}
-				class='@min-[800px]:hidden'
+				class='@min-[800px]:hidden [&_svg]:-scale-x-100'
 				onClick={() => props.onToggleRail()}
 			/>
 		</div>
@@ -237,18 +246,18 @@ const Properties = (props: {
 					<button
 						type='button'
 						aria-label={content.statusNote.value}
-						class='border-line flex items-center gap-2.5 border px-3 py-2.5 text-left'
+						class='border-line flex items-center gap-2.5 rounded-md border px-3 py-2.5 text-left'
 						onClick={startNote}
 					>
 						<Icon svg={MapPin} class='text-faint size-3.5' />
-						<p class={`flex-1 text-[13px] ${props.ticket.note ? 'text-fg' : 'text-muted'}`}>
+						<p class={`flex-1 text-[13px]/5 ${props.ticket.note ? 'text-fg' : 'text-muted'}`}>
 							{props.ticket.note || content.noNote.value}
 						</p>
 						<Keycap>n</Keycap>
 					</button>
 				}
 			>
-				<div class='border-line focus-within:outline-blue flex items-center gap-2.5 border px-3 py-1.5 focus-within:outline-2 focus-within:-outline-offset-1'>
+				<div class='border-line focus-within:outline-blue flex items-center gap-2.5 rounded-md border px-3 py-2.5 focus-within:outline-2 focus-within:-outline-offset-1'>
 					<Icon svg={MapPin} class='text-faint size-3.5' />
 					<input
 						ref={element => queueMicrotask(() => element.select())}
@@ -256,7 +265,7 @@ const Properties = (props: {
 						maxlength={200}
 						spellcheck={false}
 						value={noteDraft()}
-						class='text-fg focus-bare flex-1 bg-transparent text-[13px]'
+						class='text-fg focus-bare flex-1 bg-transparent text-[13px]/5'
 						onInput={event => setNoteDraft(event.currentTarget.value)}
 						onKeyDown={event => {
 							if (event.key === 'Enter') {
@@ -300,7 +309,7 @@ const SubtreeList = (props: {
 	return (
 		<>
 			<div class='flex items-center gap-2 pb-2'>
-				<h3 class='text-fg text-[13px] font-medium'>{content.wholeSubtree.value}</h3>
+				<h3 class='text-strong text-[13px] font-medium'>{content.wholeSubtree.value}</h3>
 				<Show when={subtreeProgress()}>
 					{progress => (
 						<>
@@ -325,6 +334,7 @@ const SubtreeList = (props: {
 								style={{ 'padding-left': `${row.depth * 15}px` }}
 								class='hover:bg-dim/50 flex h-[34px] items-center gap-2 px-1'
 							>
+								<PriorityGlyph priority={row.ticket.priority} />
 								<StatusGlyph status={row.ticket.status} />
 								<span class={`truncate text-[13px] ${isTerminal(row.ticket.status) ? 'text-muted' : 'text-fg'}`}>
 									{row.ticket.title}
@@ -375,7 +385,7 @@ const TicketBody = (props: {
 		<div class='flex flex-col gap-4 px-8 py-6 @max-[560px]:px-5'>
 			<Show
 				when={props.editingTitle}
-				fallback={<h2 class='text-fg text-[22px]/7 font-medium select-text'>{props.ticket.title}</h2>}
+				fallback={<h2 class='text-strong text-[22px]/7 font-semibold select-text'>{props.ticket.title}</h2>}
 			>
 				<TitleEditor
 					title={props.ticket.title}
@@ -395,10 +405,7 @@ const TicketBody = (props: {
 			</Show>
 			<Properties ticket={props.ticket} saving={props.saving} onChange={props.onChange} />
 			<Segmented.Root defaultValue='overview' value={tab()} onValueChange={value => setTab(value as RecordTab)}>
-				<Segmented.List
-					aria-label={content.recordTabs.value}
-					class='border-line w-full flex-wrap justify-start border-b'
-				>
+				<Segmented.List aria-label={content.recordTabs.value} class='w-full flex-wrap justify-start'>
 					<Segmented.Trigger value='overview'>{content.overview.value}</Segmented.Trigger>
 					<Segmented.Trigger value='activity'>
 						{content.activity.value}
@@ -429,7 +436,7 @@ const TicketBody = (props: {
 					</Show>
 					<div>
 						<div class='flex items-center gap-2 pt-3'>
-							<h3 class='text-fg text-[13px] font-medium'>{content.activity.value}</h3>
+							<h3 class='text-strong text-[13px] font-medium'>{content.activity.value}</h3>
 							<span class='text-muted font-mono text-[11px]'>{content.activityHint.value}</span>
 						</div>
 						<ActivityFeed entries={props.entries} now={props.now} />
@@ -439,7 +446,7 @@ const TicketBody = (props: {
 					<ActivityFeed entries={props.entries} now={props.now} />
 					<section class='pt-6' aria-labelledby='ticket-history'>
 						<div class='flex items-baseline gap-2 pb-2'>
-							<h3 id='ticket-history' class='text-fg text-[13px] font-medium'>
+							<h3 id='ticket-history' class='text-strong text-[13px] font-medium'>
 								{content.history.value}
 							</h3>
 							<span class='text-muted font-mono text-[11px]'>{String(props.events.length)}</span>

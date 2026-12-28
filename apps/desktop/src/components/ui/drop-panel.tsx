@@ -59,7 +59,7 @@ const DropPanel = (props: DropPanelProps) => {
 					role='group'
 					aria-label={props.label}
 					class={cn(
-						'border-line bg-canvas motion-safe:animate-folio-open absolute top-8 left-0 z-20 flex flex-col border shadow-lg',
+						'border-field bg-overlay rounded-lg motion-safe:animate-folio-open absolute top-8 left-0 z-20 flex flex-col border shadow-lg',
 						props.class,
 					)}
 				>

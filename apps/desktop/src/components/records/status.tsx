@@ -1,15 +1,22 @@
 import type { TicketStatus } from '@thom/desktop-core/domain/ticket'
-import { CircleCheck, CircleDot, CircleExclamationPoint, CirclePause, Circle, CircleX } from 'lucide-static'
 import { useIntlayer } from 'solid-intlayer'
 import { cn } from 'tailwind-variants'
+import {
+	CheckCircleThin as CircleCheck,
+	RadioButton as CircleDot,
+	WarningCircle as CircleExclamationPoint,
+	PauseCircle as CirclePause,
+	Circle,
+	XCircle as CircleX,
+} from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 
 const GLYPHS: Record<TicketStatus, { readonly svg: string; readonly color: string }> = {
 	open: { svg: Circle, color: 'text-muted' },
 	in_progress: { svg: CircleDot, color: 'text-amber' },
 	blocked: { svg: CircleExclamationPoint, color: 'text-red' },
-	pending: { svg: CirclePause, color: 'text-blue' },
-	done: { svg: CircleCheck, color: 'text-indigo' },
+	pending: { svg: CirclePause, color: 'text-pending' },
+	done: { svg: CircleCheck, color: 'text-mint' },
 	cancelled: { svg: CircleX, color: 'text-faint' },
 }
 
@@ -38,7 +45,12 @@ const StatusBadge = (props: { readonly status: TicketStatus }) => {
 	const content = useIntlayer('records')
 
 	return (
-		<span class={cn('inline-flex items-center gap-1.5 px-2 py-[3px] font-mono text-[11px]/4', BADGES[props.status])}>
+		<span
+			class={cn(
+				'rounded-[4px] inline-flex items-center gap-1.5 px-2 py-[3px] font-mono text-[11px]/4',
+				BADGES[props.status],
+			)}
+		>
 			<Icon svg={GLYPHS[props.status].svg} class={cn('size-[13px]', GLYPHS[props.status].color)} />
 			{content.statuses[props.status].value}
 		</span>

@@ -1,7 +1,6 @@
 import type { SearchHit } from '@thom/desktop-core/domain/search'
 import { groupHits } from '@thom/desktop-core/domain/search'
 import { useLocation, useNavigate } from '@solidjs/router'
-import { Search } from 'lucide-static'
 import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import {
@@ -18,6 +17,7 @@ import {
 	workspacePath,
 } from '_/app/route-paths'
 import { useSearch } from './use-search'
+import { MagnifyingGlass as Search } from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 import { Modal } from '_/components/ui/modal'
 import { useShell } from '_/components/shell/shell-context'

@@ -59,6 +59,8 @@ struct VerifyCheckJson {
 #[derive(Debug, Default, Deserialize)]
 struct VerifyReportJson {
     #[serde(default)]
+    run_id: Option<String>,
+    #[serde(default)]
     failed: bool,
     #[serde(default)]
     passed: Vec<Value>,
@@ -223,7 +225,7 @@ pub fn parse_report(body: &str, root: &Path, id: &str) -> DomainResult<VerifyRun
         .unwrap_or_default();
 
     Ok(VerifyRun {
-        id: id.to_string(),
+        id: report.run_id.clone().unwrap_or_else(|| id.to_string()),
         goal,
         repo,
         status: if report.failed {
@@ -332,6 +334,16 @@ fn collect(
     ))
 }
 
+pub fn with_reported(mut runs: Vec<VerifyRun>, reported: Option<VerifyRun>) -> Vec<VerifyRun> {
+    if let Some(reported) = reported
+        && !runs.iter().any(|run| run.id == reported.id)
+    {
+        runs.push(reported);
+    }
+    runs.sort_by_key(|run| std::cmp::Reverse(run.started_at));
+    runs
+}
+
 pub fn run(root: &Path) -> DomainResult<VerifyRun> {
     run_with_timeout(root, DEFAULT_TIMEOUT)
 }
@@ -340,12 +352,7 @@ pub fn run_with_timeout(root: &Path, timeout: Duration) -> DomainResult<VerifyRu
     let binary = find_binary()
         .ok_or_else(|| DomainError::Sync("folio-verify is not on PATH".to_string()))?;
     let started = SystemTime::now();
-    let (stdout, stderr) = collect(
-        &binary,
-        &["--format", "json", "--no-model", "--no-desktop"],
-        root,
-        timeout,
-    )?;
+    let (stdout, stderr) = collect(&binary, &["--format", "json", "--no-model"], root, timeout)?;
     let stdout = stdout.trim().to_string();
     if stdout.is_empty() {
         return Err(DomainError::Sync(format!(
@@ -373,7 +380,7 @@ pub fn run_with_timeout(root: &Path, timeout: Duration) -> DomainResult<VerifyRu
 mod tests {
     use std::path::Path;
 
-    use super::parse_report;
+    use super::{parse_report, with_reported};
 
     #[test]
     fn parses_the_compact_passed_report() {
@@ -430,6 +437,30 @@ mod tests {
 
         assert_eq!(run.checks.len(), 1);
         assert_eq!(run.checks[0].status, "not_configured");
+    }
+
+    #[test]
+    fn lists_a_streamed_run_once_and_a_run_that_did_not_stream() {
+        let parse = |body: &str| parse_report(body, Path::new("/tmp/folio"), "vr_5").unwrap();
+        let streamed = parse(r#"{"run_id":"r1","failed":true}"#);
+        let quiet = parse(r#"{"failed":false}"#);
+        let ids =
+            |runs: Vec<super::VerifyRun>| runs.into_iter().map(|run| run.id).collect::<Vec<_>>();
+
+        assert_eq!(streamed.id, "r1");
+        assert_eq!(quiet.id, "vr_5");
+        assert_eq!(
+            ids(with_reported(
+                vec![streamed.clone()],
+                Some(streamed.clone())
+            )),
+            ["r1"]
+        );
+        assert_eq!(
+            ids(with_reported(vec![streamed.clone()], Some(quiet))),
+            ["vr_5", "r1"]
+        );
+        assert_eq!(ids(with_reported(vec![streamed], None)), ["r1"]);
     }
 
     #[test]

@@ -495,6 +495,7 @@ impl Observer for Packaged<'_> {
 fn connect(off: bool, socket: &Result<PathBuf, String>) -> (Session, Desktop) {
     let desktop = |reason: String| Desktop {
         connected: false,
+        run_id: String::new(),
         reason,
     };
     if off {
@@ -919,6 +920,9 @@ fn verify(args: VerifyArgs, env: &mut Env, stdout: &mut dyn Write) -> Result<boo
         desktop.reason = "the desktop stopped receiving during the run".into();
     }
     desktop.connected = session.connected();
+    if desktop.connected {
+        desktop.run_id = session.run_id().to_string();
+    }
     report.desktop = Some(desktop);
     if target.is_set() {
         let body = folio::body(&report);

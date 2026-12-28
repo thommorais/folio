@@ -1,8 +1,8 @@
 import { relativeDay } from '@thom/desktop-core/domain/age'
 import { type Entry, groupEntriesByDay } from '@thom/desktop-core/domain/entry'
-import { GitBranch } from 'lucide-static'
 import { For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
+import { GitBranch } from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 import { KindLabel } from '_/components/records/kind'
 
@@ -25,14 +25,17 @@ const ActivityFeed = (props: { readonly entries: readonly Entry[]; readonly now:
 					{day => (
 						<section>
 							<div class='flex items-center gap-3 pt-4 pb-2'>
-								<h3 class='text-fg text-xs font-medium'>{dayLabel(day.date)}</h3>
+								<h3 class='text-strong text-xs font-medium'>{dayLabel(day.date)}</h3>
 								<span class='bg-line h-px flex-1' />
 							</div>
 							<ul>
 								<For each={day.entries}>
 									{entry => (
 										<li class='border-line flex gap-3 border-b py-2.5'>
-											<time class='text-faint w-10 shrink-0 font-mono text-[11px]/5' datetime={entry.createdAt.toISOString()}>
+											<time
+												class='text-faint w-10 shrink-0 font-mono text-[11px]/5'
+												datetime={entry.createdAt.toISOString()}
+											>
 												{timeOf(entry.createdAt)}
 											</time>
 											<KindLabel kind={entry.kind} class='h-5' />

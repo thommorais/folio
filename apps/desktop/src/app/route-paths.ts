@@ -20,6 +20,8 @@ const homePath = (): string => '/'
 
 const workspacePath = (section: WorkspaceSection): string => `/${section}`
 
+const checkRunPath = (run: string): string => `${workspacePath('checks')}?run=${encodeURIComponent(run)}`
+
 const projectPath = (project: string, section: ProjectSection = 'overview'): string =>
 	section === 'overview'
 		? `/projects/${encodeURIComponent(project)}`
@@ -73,7 +75,9 @@ const LINK_SCHEME = 'folio://'
 
 const APP_PATH = /^\/[\w\-.%/]*$/
 
-const ticketLink = (project: string, ticket: string): string => `${LINK_SCHEME}${ticketPath(project, ticket).slice(1)}`
+const appLink = (path: string): string => `${LINK_SCHEME}${path.slice(1)}`
+
+const ticketLink = (project: string, ticket: string): string => appLink(ticketPath(project, ticket))
 
 const deepLinkPath = (url: string): string | undefined => {
 	if (!url.startsWith(LINK_SCHEME)) return undefined
@@ -84,7 +88,9 @@ const deepLinkPath = (url: string): string | undefined => {
 }
 
 export {
+	checkRunPath,
 	activityPath,
+	appLink,
 	deepLinkPath,
 	decisionPath,
 	docPath,

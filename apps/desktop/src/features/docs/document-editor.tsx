@@ -1,8 +1,8 @@
 import { type Entry, entryHeadline } from '@thom/desktop-core/domain/entry'
-import { ChevronRight } from 'lucide-static'
 import { createSignal, For, Show } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
 import { docPath } from '_/app/route-paths'
+import { CaretRight as ChevronRight } from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 import type { useDocumentEditor } from './use-document-editor'
 
@@ -61,7 +61,7 @@ const DocumentEditor = (props: { project: string; entry: Entry; editor: ReturnTy
 				</button>
 				<button
 					type='button'
-					class='bg-fg text-canvas inline-flex h-7 items-center px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
+					class='folio-primary inline-flex h-7 items-center px-2.5 text-[13px] hover:opacity-90 disabled:opacity-50'
 					disabled={saving()}
 					onClick={() => save(props.entry)}
 				>
@@ -72,7 +72,7 @@ const DocumentEditor = (props: { project: string; entry: Entry; editor: ReturnTy
 				disabled={saving()}
 				class='mx-auto flex w-full max-w-200 flex-col gap-3 px-[max(1.5rem,var(--shell-inset,0px))] py-6'
 			>
-				<h1 class='text-fg text-[26px]/8 font-medium'>{props.entry.title || entryHeadline(props.entry)}</h1>
+				<h1 class='text-strong text-[26px]/8 font-semibold'>{props.entry.title || entryHeadline(props.entry)}</h1>
 				<div
 					class='border-line flex flex-wrap items-center gap-0.5 border px-1 py-1'
 					role='toolbar'
@@ -109,7 +109,7 @@ const DocumentEditor = (props: { project: string; entry: Entry; editor: ReturnTy
 							editor = element
 						}}
 						aria-label={content.editorLabel.value}
-						class='border-line text-fg min-h-120 w-full resize-y border bg-transparent p-3 font-mono text-[13px]/6 select-text'
+						class='border-field text-fg min-h-120 w-full resize-y border bg-transparent p-3 font-mono text-[13px]/6 select-text'
 						value={draft()}
 						onInput={event => {
 							const value = event.currentTarget.value
@@ -128,7 +128,7 @@ const DocumentEditor = (props: { project: string; entry: Entry; editor: ReturnTy
 						<div
 							role='menu'
 							aria-label={content.insertBlock.value}
-							class='border-line bg-canvas absolute bottom-2 left-2 flex w-64 flex-col border shadow-lg'
+							class='border-field bg-overlay absolute bottom-2 left-2 flex w-64 flex-col rounded-lg border shadow-lg'
 						>
 							<For
 								each={[

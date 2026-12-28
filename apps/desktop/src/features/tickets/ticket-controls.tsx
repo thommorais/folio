@@ -1,8 +1,15 @@
 import { DropdownMenu } from '@journ/bloom-solid/dropdown-menu'
 import { PRIORITIES, type Priority, TICKET_STATUSES, type TicketStatus } from '@thom/desktop-core/domain/ticket'
-import { Archive, ArchiveRestore, Check, ChevronDown, Ellipsis, Pencil } from 'lucide-static'
 import { createSignal, For, Show, untrack } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
+import {
+	Archive,
+	BoxArrowUp as ArchiveRestore,
+	Check,
+	CaretDown as ChevronDown,
+	DotsThree as Ellipsis,
+	Pencil,
+} from '_/assets/phosphor'
 import { Icon } from '_/components/icon'
 import { PriorityChip, PriorityGlyph } from '_/components/records/priority'
 import { StatusBadge, StatusGlyph } from '_/components/records/status'
@@ -178,7 +185,7 @@ const TitleEditor = (props: {
 			value={initial}
 			maxlength={200}
 			spellcheck={false}
-			class='border-line text-fg -mx-1.5 border bg-transparent px-1.5 text-[22px]/7 font-medium'
+			class='border-field text-fg -mx-1.5 border bg-transparent px-1.5 text-[22px]/7 font-medium'
 			onKeyDown={(event: KeyboardEvent & { readonly currentTarget: HTMLInputElement }) => {
 				if (event.key === 'Enter') {
 					event.preventDefault()

@@ -60,7 +60,7 @@ const ShortcutSheet = (props: { readonly open: boolean; readonly onClose: () => 
 				class='mx-auto mt-24 max-h-[calc(100%-8rem)] w-220 max-w-[92vw] gap-5 overflow-y-auto border p-5'
 			>
 				<div class='flex items-center gap-2'>
-					<h1 class='text-fg flex-1 text-[17px] font-medium'>{content.title.value}</h1>
+					<h1 class='text-strong flex-1 text-[17px] font-medium'>{content.title.value}</h1>
 					<button
 						type='button'
 						autofocus

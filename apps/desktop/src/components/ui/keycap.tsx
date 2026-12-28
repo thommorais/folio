@@ -4,7 +4,10 @@ import { cn } from 'tailwind-variants'
 const Keycap = (props: JSX.HTMLAttributes<HTMLElement>) => (
 	<kbd
 		{...props}
-		class={cn('border-line text-muted inline-flex items-center border px-[5px] py-px font-mono text-[11px]/4', props.class)}
+		class={cn(
+			'border-line text-muted rounded-[4px] bg-raised inline-flex items-center border px-[5px] py-px font-mono text-[11px]/4',
+			props.class,
+		)}
 	/>
 )
 
