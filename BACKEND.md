@@ -65,28 +65,32 @@ folio project create NAME [--description TEXT]
 folio project list
 folio project show PROJECT
 folio project rename PROJECT NAME
-
-folio worklog write BODY|- [--ticket TICKET|--plan PLAN]
-
-folio review import --ticket TICKET [--review ID] [--all]
-
-folio note BODY|- [--ticket TICKET] [--plan PLAN]
-                  [--kind auto|log|journal|doc|handoff|resolution]
-                  [--title TITLE] [--tags a,b] [--outcome succeeded|failed]
+folio project update PROJECT [--name NAME] [--description TEXT]
+                      [--archive|--unarchive]
+folio project delete PROJECT --yes
 
 folio ticket create TITLE [--body TEXT] [--priority low|medium|high]
-                     [--size 1|2|3|5|8] [--parent TICKET] [--plan PLAN]
-                     [--tags a,b] [--note TEXT]
-folio ticket list [--status open,in_progress] [--parent TICKET]
-                   [--plan PLAN] [--tags a,b] [--query TEXT] [--all]
+                     [--size 1|2|3|5|8] [--status STATUS] [--parent TICKET]
+                     [--plan PLAN] [--depends-on TICKET] [--assignee WHO]
+                     [--due DATE] [--tags a,b] [--note TEXT] [--slug SLUG]
+                     [--external-ref REF]
+                     [--wayfinder map|research|prototype|grilling|task]
+folio ticket list [--status open,in_progress] [--priority PRIORITY]
+                   [--parent TICKET] [--plan PLAN] [--assignee WHO]
+                   [--tags a,b] [--query TEXT] [--all] [--archived]
 folio ticket show TICKET
 folio ticket update TICKET [--title TEXT] [--body TEXT] [--status STATUS]
                      [--priority PRIORITY] [--size N] [--note TEXT] [--tags a,b]
                      [--parent TICKET|--clear-parent] [--plan PLAN|--clear-plan]
+                     [--depends-on TICKET] [--assignee WHO] [--due DATE]
+                     [--slug SLUG] [--external-ref REF] [--wayfinder KIND]
                      [--expect-updated-at RFC3339] [--archive|--unarchive]
-folio ticket resolve TICKET ANSWER [--detail TEXT|-]
+folio ticket resolve TICKET ANSWER [--detail TEXT|-] [--cancel]
 folio ticket children TICKET [--all]
+folio ticket frontier TICKET
+folio ticket brief TICKET [--recent-journal N]
 folio ticket history TICKET
+folio ticket delete TICKET
 
 folio claim TICKET [--ttl-minutes 30] [--session ID] [--force]
 folio release TICKET
@@ -94,49 +98,86 @@ folio claims
 
 folio plan create TITLE [--goal TEXT] [--ticket TICKET]
                    [--status draft|active|done|abandoned] [--tags a,b]
-folio plan list
+folio plan list [--status STATUS] [--ticket TICKET]
 folio plan show PLAN
+folio plan update PLAN [--title TEXT] [--goal TEXT] [--status STATUS]
+                   [--ticket TICKET] [--tags a,b]
+folio plan delete PLAN
 
-folio doc create TITLE [--body TEXT|-] [--ticket TICKET]
+folio doc create TITLE [--body TEXT|-] [--ticket TICKET] [--plan PLAN]
                  [--slug SLUG] [--tags a,b]
-folio doc list [--ticket TICKET] [--query TEXT]
+folio doc list [--ticket TICKET] [--plan PLAN] [--query TEXT] [--tags a,b]
+               [--since DATE] [--until DATE]
 folio doc show ENTRY
 folio doc append ENTRY SECTION
+folio doc update ENTRY [--title TEXT] [--body TEXT] [--slug SLUG]
+                 [--ticket TICKET] [--tags a,b]
+folio doc delete ENTRY
 
-folio journal create TITLE [--body TEXT|-] [--ticket TICKET]
-                      [--slug SLUG] [--tags a,b]
-folio journal list [--ticket TICKET] [--query TEXT]
+folio journal create TITLE [--body TEXT|-] [--ticket TICKET] [--plan PLAN]
+                      [--slug SLUG] [--tags a,b] [--branch BRANCH] [--pr PR]
+                      [--external-ref REF]
+folio journal list [--ticket TICKET] [--plan PLAN] [--query TEXT] [--tags a,b]
+                   [--branch BRANCH] [--external-ref REF] [--since DATE]
+                   [--until DATE]
 folio journal show ENTRY
+folio journal append ENTRY SECTION
+folio journal update ENTRY [--title TEXT] [--body TEXT] [--slug SLUG]
+                     [--ticket TICKET] [--tags a,b] [--branch BRANCH] [--pr PR]
+                     [--external-ref REF]
+folio journal delete ENTRY
 
 folio log write BODY|- (--ticket TICKET|--plan PLAN) [--tags a,b]
 folio log list [--ticket TICKET] [--plan PLAN] [--query TEXT]
+folio log delete LOG
+
+folio worklog write BODY|- [--ticket TICKET|--plan PLAN]
+folio worklog list [--ticket TICKET] [--plan PLAN] [--query TEXT]
+folio worklog delete LOG
+
+folio note BODY|- [--ticket TICKET] [--plan PLAN]
+                  [--kind auto|log|journal|doc|handoff|resolution]
+                  [--title TITLE] [--tags a,b] [--outcome succeeded|failed]
 
 folio handoff write BODY|- --ticket TICKET
                   --outcome succeeded|failed [--tags a,b]
 folio handoff list [--ticket TICKET] [--all]
+folio handoffs [--ticket TICKET] [--all]
 
 folio resume TICKET [--compact]
-folio search QUERY [--all]
+folio stop TICKET NOTE|- --outcome succeeded|failed [--allow-dirty]
 
-folio knowledge create TITLE [--body TEXT|-] [--tags a,b]
-folio knowledge list
+folio search QUERY [--all] [--kind KIND] [--tags a,b]
+folio tags
+
+folio knowledge create TITLE [--body TEXT|-] [--slug SLUG] [--tags a,b]
+                       [--symptom TEXT] [--error TEXT] [--cause TEXT]
+                       [--fix TEXT] [--verify TEXT] [--source REF]
+folio knowledge list [--query TEXT] [--tags a,b]
 folio knowledge show NOTE
+folio knowledge update NOTE [--title TEXT] [the options of create]
+folio knowledge delete NOTE
 
 folio decision propose TITLE [--context TEXT]
                       [--driver TEXT] [--option KEY=TEXT] [--chosen KEY]
-                      [--why TEXT] [--positive TEXT] [--negative TEXT]
-                      [--link URL] [--issue TICKET] [--interview INTERVIEW]
-                      [--question ID] [--created-by WHO] [--slug SLUG]
+                      [--outcome TEXT] [--why TEXT] [--positive TEXT]
+                      [--negative TEXT] [--link URL] [--issue TICKET]
+                      [--interview INTERVIEW] [--question ID]
+                      [--created-by WHO] [--slug SLUG]
 folio decision from-interview INTERVIEW QUESTION [--created-by WHO]
 folio decision revise NUMBER TITLE [--context TEXT] [--driver TEXT]
-                      [--option KEY=TEXT] [--chosen KEY] [--why TEXT]
-                      [--positive TEXT] [--negative TEXT] [--link URL]
+                      [--option KEY=TEXT] [--chosen KEY] [--outcome TEXT]
+                      [--why TEXT] [--positive TEXT] [--negative TEXT]
+                      [--link URL]
 folio decision list [--status proposed|accepted|rejected|deprecated|superseded]
+                    [--query TEXT]
 folio decision show NUMBER
 folio decision accept NUMBER
 folio decision reject NUMBER
 folio decision deprecate NUMBER
 folio decision supersede NUMBER --by NUMBER
+folio decision history NUMBER
+folio decision export [--dir DIR]
 
 folio interview create TOPIC [--issue TICKET] [--created-by WHO]
 folio interview list [--status active|completed|abandoned]
@@ -145,15 +186,18 @@ folio interview add-question INTERVIEW TITLE [--body TEXT]
                          [--option KEY=TEXT] [--dep QUESTION] [--round N]
 folio interview answer INTERVIEW QUESTION (--option KEY|--text TEXT)
 folio interview skip INTERVIEW QUESTION
+folio interview pending INTERVIEW
+folio interview patch INTERVIEW
 folio interview complete INTERVIEW
+folio interview finish INTERVIEW ANSWER --doc TEXT|- [--created-by WHO]
 folio interview history INTERVIEW
 folio interview term INTERVIEW TERM DEFINITION [--avoid SYNONYM]
 folio interview recommend INTERVIEW QUESTION --option KEY [--why TEXT]
 folio interview message INTERVIEW QUESTION TEXT [--role agent|user]
 
-folio feedback create [CONTENT] --page PATH [--host HOST] [--kind doc|thread]
-                        [--xpath XPATH] [--x X] [--y Y] [--issue TICKET]
-                        [--author WHO]
+folio feedback create [CONTENT] [--page PATH] [--host HOST] [--kind doc|thread]
+                        [--widget-id ID] [--xpath XPATH] [--x X] [--y Y]
+                        [--issue TICKET] [--author WHO]
 folio feedback list [--status open|resolved|dismissed]
 folio feedback show FEEDBACK
 folio feedback message FEEDBACK TEXT [--author WHO]
@@ -162,11 +206,27 @@ folio feedback resolve FEEDBACK
 folio feedback dismiss FEEDBACK
 folio feedback correction-resolve FEEDBACK CORRECTION
 
+folio review import --ticket TICKET [--review ID] [--all]
+
+folio capture import [PATH] [--dry-run] [--with-thinking] [--force]
+folio capture watch [PATH] [--interval SECONDS] [--once] [--with-thinking]
+folio capture hook EVENT
+folio capture prune [--before-days 90] [--dry-run]
+folio capture status
+
+folio session list [--all] [--live]
+folio session show SESSION
+folio session attach SESSION TICKET
+folio session summarize SESSION [--handoff] [--outcome succeeded|failed]
+folio session snapshot SESSION
+folio session blob SESSION BLOB
+
 folio sync status
 folio sync init
 folio sync pull
 folio sync commit -m MESSAGE
 folio sync push
+folio sync auto [-m MESSAGE]
 
 folio skills
 
@@ -177,9 +237,12 @@ Every command that works in a project takes `--project PROJECT` or `-p PROJECT`.
 the project comes from `FOLIO_PROJECT`, then from the folder binding that `folio use PROJECT
 --here` writes to `.folio/bindings.json`.
 
+The `list` commands, `handoffs` and `search` also take `--limit N` and `--offset N`. `project list`
+and `session list` do not.
+
 `--root` selects the workspace and defaults to walking up from the current
 directory to the nearest `folio.toml`. `-` reads a body from stdin. Search
-covers tickets, plans, entries, decisions, interviews and knowledge.
+covers tickets, plans, entries, decisions, interviews, feedback and knowledge.
 `session` takes a source session id or a folio session id.
 
 ## JSON output
