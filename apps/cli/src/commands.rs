@@ -170,6 +170,7 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
             outcome,
         ),
         Command::Capture { command } => capture(cli.root, command),
+        Command::Hook { event } => run_hook(cli.root, &event),
         Command::Session { scope, command } => sessions(cli.root, scope.project, command),
     }
 }
@@ -1143,7 +1144,7 @@ fn install_claude_hooks(root: &Path) -> anyhow::Result<()> {
         ("Stop", "stop"),
         ("PreCompact", "pre-compact"),
     ] {
-        let command = format!("\"{}\" capture hook {action}", executable.display());
+        let command = format!("\"{}\" hook {action}", executable.display());
         let entries = hooks
             .entry(event)
             .or_insert_with(|| serde_json::json!([]))
@@ -1157,7 +1158,7 @@ fn install_claude_hooks(root: &Path) -> anyhow::Result<()> {
                     !items.iter().any(|item| {
                         item.get("command")
                             .and_then(serde_json::Value::as_str)
-                            .map(|value| value.contains("capture hook"))
+                            .map(|value| is_folio_hook(value, &executable, action))
                             .unwrap_or(false)
                     })
                 })
@@ -1169,6 +1170,16 @@ fn install_claude_hooks(root: &Path) -> anyhow::Result<()> {
     }
     fs::write(&path, serde_json::to_string_pretty(&settings)?)?;
     Ok(())
+}
+
+fn is_folio_hook(command: &str, executable: &Path, action: &str) -> bool {
+    let name = executable
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("folio");
+    command.contains("capture hook")
+        || command == format!("folio hook {action}")
+        || command.ends_with(&format!("{name}\" hook {action}"))
 }
 
 fn install_agent_block(root: &Path, agent: &str) -> anyhow::Result<()> {
@@ -2442,7 +2453,7 @@ fn capture(root: Option<PathBuf>, command: CaptureCommand) -> anyhow::Result<()>
             once,
             with_thinking,
         } => capture_watch(root, path, project, interval, once, with_thinking),
-        CaptureCommand::Hook { event } => capture_hook(root, &event),
+        CaptureCommand::Hook { event } => run_hook(root, &event),
         CaptureCommand::Prune {
             before_days,
             dry_run,
@@ -3275,19 +3286,22 @@ fn doctor(root: Option<PathBuf>) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn capture_hook(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
-    if env::var("FOLIO_CAPTURE").ok().as_deref() == Some("0") {
+fn run_hook(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
+    let switched_off = ["FOLIO_HOOKS", "FOLIO_CAPTURE"]
+        .iter()
+        .any(|name| env::var(name).ok().as_deref() == Some("0"));
+    if switched_off {
         return Ok(());
     }
-    if let Err(error) = capture_hook_inner(root, event)
+    if let Err(error) = hook_inner(root, event)
         && env::var("FOLIO_DEBUG").is_ok()
     {
-        eprintln!("folio capture hook: {error}");
+        eprintln!("folio hook: {error}");
     }
     Ok(())
 }
 
-fn capture_hook_inner(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
+fn hook_inner(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
     let mut input = String::new();
     std::io::stdin().read_to_string(&mut input)?;
     let payload: serde_json::Value = serde_json::from_str(&input)?;

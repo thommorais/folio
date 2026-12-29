@@ -289,6 +289,9 @@ pub enum Command {
         #[command(subcommand)]
         command: CaptureCommand,
     },
+    Hook {
+        event: String,
+    },
     Session {
         #[command(flatten)]
         scope: Scope,

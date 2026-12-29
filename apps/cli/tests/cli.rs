@@ -908,9 +908,9 @@ fn installs_an_agent_block() {
         .unwrap();
     assert!(init.status.success());
     let settings = std::fs::read_to_string(root.join(".claude/settings.json")).unwrap();
-    assert!(settings.contains("capture hook session-start"));
-    assert!(settings.contains("capture hook stop"));
-    assert!(settings.contains("capture hook pre-compact"));
+    assert!(settings.contains(" hook session-start"));
+    assert!(settings.contains(" hook stop"));
+    assert!(settings.contains(" hook pre-compact"));
     for file in ["CLAUDE.md", "AGENTS.md"] {
         let text = std::fs::read_to_string(root.join(file)).unwrap();
         assert!(text.contains("folio:start"));
@@ -926,7 +926,8 @@ fn installs_an_agent_block() {
     let text = std::fs::read_to_string(root.join("AGENTS.md")).unwrap();
     assert_eq!(text.matches("folio:start").count(), 1);
     let settings = std::fs::read_to_string(root.join(".claude/settings.json")).unwrap();
-    assert_eq!(settings.matches("capture hook stop").count(), 1);
+    assert_eq!(settings.matches(" hook stop").count(), 1);
+    assert!(!settings.contains("capture hook"));
 }
 
 #[test]
@@ -2925,4 +2926,105 @@ fn shows_the_audit_fields() {
         assert!(text.contains(label), "{label} missing in {text}");
     }
     assert!(text.contains(&format!("by {actor}")));
+}
+
+fn hook_workspace() -> tempfile::TempDir {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    run(root, &["project", "create", "Acme Web"]);
+    run(
+        root,
+        &["ticket", "create", "Callback work", "--project", "acme-web"],
+    );
+    directory
+}
+
+fn session_start(root: &std::path::Path, command: &[&str], switch: Option<&str>) -> String {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let payload = serde_json::json!({"cwd": root, "hook_event_name": "SessionStart"}).to_string();
+    let mut hook = Command::new(env!("CARGO_BIN_EXE_folio"));
+    hook.arg("--root")
+        .arg(root)
+        .args(command)
+        .env("FOLIO_TICKET", "callback-work")
+        .env_remove("FOLIO_PROJECT")
+        .env_remove("FOLIO_HOOKS")
+        .env_remove("FOLIO_CAPTURE")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    if let Some(name) = switch {
+        hook.env(name, "0");
+    }
+    let mut child = hook.spawn().unwrap();
+    let _ = child.stdin.take().unwrap().write_all(payload.as_bytes());
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    String::from_utf8(output.stdout).unwrap()
+}
+
+#[test]
+fn hook_and_capture_hook_print_the_same_context() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let hook = session_start(root, &["hook", "session-start"], None);
+    assert!(hook.contains("callback-work"), "{hook}");
+    assert_eq!(
+        hook,
+        session_start(root, &["capture", "hook", "session-start"], None)
+    );
+}
+
+#[test]
+fn environment_switches_silence_hooks() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    for command in [
+        &["hook", "session-start"][..],
+        &["capture", "hook", "session-start"][..],
+    ] {
+        for switch in ["FOLIO_HOOKS", "FOLIO_CAPTURE"] {
+            assert_eq!(session_start(root, command, Some(switch)), "");
+        }
+    }
+}
+
+#[test]
+fn hooks_install_replaces_old_entries_and_keeps_other_tools() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    std::fs::create_dir_all(root.join(".claude")).unwrap();
+    let entry = |command: &str| serde_json::json!({"hooks": [{"type": "command", "command": command}]});
+    let settings = serde_json::json!({"hooks": {"Stop": [
+        entry("\"/old/folio\" capture hook stop"),
+        entry("folio hook stop"),
+        entry("\"/opt/other\" hook stop"),
+    ]}});
+    std::fs::write(root.join(".claude/settings.json"), settings.to_string()).unwrap();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .arg("--hooks")
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    let text = std::fs::read_to_string(root.join(".claude/settings.json")).unwrap();
+    let settings: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let commands: Vec<&str> = settings["hooks"]["Stop"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["hooks"][0]["command"].as_str().unwrap())
+        .collect();
+    assert_eq!(commands.len(), 2, "{commands:?}");
+    assert_eq!(commands[0], "\"/opt/other\" hook stop");
+    assert!(commands[1].ends_with("folio\" hook stop"), "{commands:?}");
 }

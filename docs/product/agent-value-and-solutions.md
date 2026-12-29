@@ -125,10 +125,10 @@ Each proposal states what to build, the mechanics, effort (**S** ≈ 1 day,
 `handoff write` at the end. Agents forget, especially at the end of a long
 session.
 
-**Status (2026-12-28).** Partly done under another name: `folio capture hook
-session-start|stop|pre-compact` exists, and session-start prints the compact
-ticket context. Not done: the `folio hook` names, `folio session start|end` and
-its `.folio/` marker, `FOLIO_HOOKS=0`, the pre-compact checkpoint log, and the
+**Status (2026-12-29).** `folio hook session-start|stop|pre-compact` exists,
+`folio capture hook` is an alias for it, `FOLIO_HOOKS=0` disables it, and
+session-start prints the compact ticket context. Not done: `folio session
+start|end` and its `.folio/` marker, the pre-compact checkpoint log, and the
 hint line when no ticket resolves.
 
 **Proposal.** Treat session boundaries as the integration point, not the CLI

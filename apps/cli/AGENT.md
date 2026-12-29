@@ -247,8 +247,8 @@ Read `folio tags` before you add a new tag.
 ```
 folio capture import --project PROJECT
 folio capture watch --project PROJECT
-folio capture hook session-start
-folio capture hook stop
+folio hook session-start
+folio hook stop
 folio capture prune --before-days 90 --dry-run
 folio capture status
 folio stats
