@@ -70,6 +70,7 @@ pub struct PlanUpdate {
 pub struct ProjectUpdate {
     pub name: Option<String>,
     pub description: Option<String>,
+    pub require_verify: Option<bool>,
     pub archived: Option<bool>,
 }
 

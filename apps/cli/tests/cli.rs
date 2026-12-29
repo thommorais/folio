@@ -3760,3 +3760,111 @@ fn compact_resume_over_budget_keeps_the_next_step_and_the_traps() {
     assert!(!resume.contains("## Evidence"), "{resume}");
     assert_eq!(resume.matches("- child-").count(), 3, "{resume}");
 }
+
+fn require_verify(root: &std::path::Path) {
+    run(root, &["project", "update", "acme-web", "--require-verify"]);
+}
+
+fn mark_done(root: &std::path::Path, extra: &[&str]) -> (i32, String) {
+    let done = [
+        "ticket",
+        "update",
+        "callback-work",
+        "-p",
+        "acme-web",
+        "--status",
+        "done",
+    ];
+    attempt(root, &[&done[..], extra].concat())
+}
+
+fn ticket_state(root: &std::path::Path) -> serde_json::Value {
+    let shown = run(
+        root,
+        &[
+            "ticket",
+            "show",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--json",
+        ],
+    );
+    serde_json::from_str(&shown).unwrap()
+}
+
+#[test]
+fn done_needs_no_verify_run_unless_the_project_opts_in() {
+    let directory = hook_workspace();
+    assert_eq!(mark_done(directory.path(), &[]).0, 0);
+}
+
+#[test]
+fn an_opted_in_project_refuses_done_without_a_passing_run() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    require_verify(root);
+    let shown = run(root, &["project", "show", "acme-web"]);
+    assert!(
+        shown.contains("done requires a passing verify run"),
+        "{shown}"
+    );
+
+    let (code, _) = mark_done(root, &["--note", "not yet"]);
+    assert_ne!(code, 0);
+    let ticket = ticket_state(root);
+    assert_eq!(ticket["status"], "open");
+    assert_eq!(ticket["note"], "");
+
+    let resolve = [
+        "ticket",
+        "resolve",
+        "callback-work",
+        "shipped",
+        "-p",
+        "acme-web",
+    ];
+    assert_ne!(attempt(root, &resolve).0, 0);
+
+    verify_log(root, "run1", "1");
+    assert_ne!(mark_done(root, &[]).0, 0);
+
+    verify_log(root, "run2", "0");
+    assert_eq!(mark_done(root, &[]).0, 0);
+}
+
+#[test]
+fn a_run_before_the_last_written_handoff_does_not_open_the_gate() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let code = checkout();
+    require_verify(root);
+    verify_log(root, "run1", "0");
+    long_handoff(root, 1);
+    assert_ne!(mark_done(root, &[]).0, 0);
+
+    verify_log(root, "run2", "0");
+    let (status, _, stderr) = stop_in(root, code.path(), "one", &["--auto"]);
+    assert_eq!(status, 0, "{stderr}");
+    assert_eq!(mark_done(root, &[]).0, 0);
+}
+
+#[test]
+fn force_closes_past_the_gate_and_records_why() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    require_verify(root);
+    assert_eq!(mark_done(root, &["--force", "docs only"]).0, 0);
+    let history = run(
+        root,
+        &[
+            "ticket",
+            "history",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--json",
+        ],
+    );
+    assert!(history.contains("docs only"), "{history}");
+}

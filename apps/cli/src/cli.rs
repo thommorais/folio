@@ -345,6 +345,10 @@ pub enum ProjectCommand {
         name: Option<String>,
         #[arg(long, help = "empty clears it")]
         description: Option<String>,
+        #[arg(long, help = "refuse done without a passing verify run")]
+        require_verify: bool,
+        #[arg(long, conflicts_with = "require_verify")]
+        no_require_verify: bool,
         #[arg(long)]
         archive: bool,
         #[arg(long)]
@@ -480,6 +484,13 @@ pub enum TicketCommand {
             help = "replaces the blockers; empty clears them"
         )]
         depends_on: Option<Vec<String>>,
+        #[arg(
+            long,
+            value_name = "REASON",
+            requires = "status",
+            help = "set done past the verify gate and record why"
+        )]
+        force: Option<String>,
     },
     Resolve {
         ticket: String,
@@ -488,6 +499,13 @@ pub enum TicketCommand {
         detail: Option<String>,
         #[arg(long, help = "close as cancelled: ruled out of scope")]
         cancel: bool,
+        #[arg(
+            long,
+            value_name = "REASON",
+            conflicts_with = "cancel",
+            help = "close past the verify gate and record why"
+        )]
+        force: Option<String>,
     },
     Children {
         ticket: String,

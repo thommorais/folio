@@ -34,6 +34,8 @@ pub struct Frontmatter {
     pub client: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub domain: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub require_verify: bool,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub goal: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -335,6 +337,7 @@ impl Frontmatter {
             description: String::new(),
             client: String::new(),
             domain: String::new(),
+            require_verify: false,
             goal: String::new(),
             status: None,
             priority: None,
@@ -452,6 +455,7 @@ impl Frontmatter {
             description: project.description.clone(),
             client: project.client.clone(),
             domain: project.domain.clone(),
+            require_verify: project.require_verify,
             goal: String::new(),
             status: None,
             priority: None,
@@ -921,6 +925,7 @@ impl Frontmatter {
         )?;
         project.client = self.client;
         project.domain = self.domain;
+        project.require_verify = self.require_verify;
         project.updated_at = self.updated_at;
         project.audit = audit;
         Ok(project)

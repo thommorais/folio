@@ -1490,12 +1490,15 @@ fn project(root: Option<PathBuf>, command: ProjectCommand) -> anyhow::Result<()>
             project,
             name,
             description,
+            require_verify,
+            no_require_verify,
             archive,
             unarchive,
         } => {
             let update = ProjectUpdate {
                 name,
                 description,
+                require_verify: (require_verify || no_require_verify).then_some(require_verify),
                 archived: archived_flag(archive, unarchive)?,
             };
             refuse_empty(&update)?;
@@ -1656,7 +1659,12 @@ fn ticket(
             external_ref,
             wayfinder,
             depends_on,
+            force,
         } => {
+            let status = status.as_deref().map(Status::parse).transpose()?;
+            if status == Some(Status::Done) && force.is_none() {
+                folio.check_done_gate(&project, &ticket)?;
+            }
             let parent = if clear_parent {
                 Some(None)
             } else {
@@ -1697,13 +1705,14 @@ fn ticket(
                 depends_on: depends_on.map(references),
             };
             let updated = folio.update_ticket(&project, &ticket, update)?;
-            match status {
-                Some(value) => output::ticket(&folio.set_ticket_status(
-                    &project,
-                    &ticket,
-                    Status::parse(&value)?,
-                )?),
-                None => output::ticket(&updated),
+            match (status, force) {
+                (Some(Status::Done), Some(reason)) => {
+                    output::ticket(&folio.force_ticket_done(&project, &ticket, &reason)?)
+                }
+                (Some(status), _) => {
+                    output::ticket(&folio.set_ticket_status(&project, &ticket, status)?)
+                }
+                (None, _) => output::ticket(&updated),
             }
         }
         TicketCommand::Resolve {
@@ -1711,11 +1720,14 @@ fn ticket(
             answer,
             detail,
             cancel,
+            force,
         } => {
             let detail = read_optional(detail)?;
             let detail = detail.as_deref();
             let closed = if cancel {
                 folio.cancel_ticket(&project, &ticket, &answer, detail)?
+            } else if let Some(reason) = force {
+                folio.force_resolve_ticket(&project, &ticket, &answer, detail, &reason)?
             } else {
                 folio.resolve_ticket(&project, &ticket, &answer, detail)?
             };

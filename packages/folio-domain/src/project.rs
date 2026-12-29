@@ -11,6 +11,7 @@ pub struct Project {
     pub description: String,
     pub client: String,
     pub domain: String,
+    pub require_verify: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub audit: Audit,
@@ -33,6 +34,7 @@ impl Project {
             description,
             client: String::new(),
             domain: String::new(),
+            require_verify: false,
             created_at: now,
             updated_at: now,
             audit: Audit::default(),
@@ -43,6 +45,11 @@ impl Project {
         self.name = normalize_text(name.into(), "name", 120)?;
         self.updated_at = now;
         Ok(())
+    }
+
+    pub fn set_require_verify(&mut self, require_verify: bool, now: DateTime<Utc>) {
+        self.require_verify = require_verify;
+        self.updated_at = now;
     }
 
     pub fn set_description(

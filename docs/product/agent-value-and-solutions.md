@@ -500,8 +500,9 @@ make `--force` one flag away, and do not pretend Git gives strong coordination.
 
 **Status (2026-12-29).** Items 1 and 2 are done: a verify log keeps `run_id` and
 the pass and fail counts in its `meta`. Not done: the latest-run summary and
-ticket badge, and the completion gate (3). The `## Evidence` section in
-`resume --compact` (4) is done: latest run and open review findings.
+ticket badge. The completion gate (3) is done: `project update
+--require-verify` opts in, and only written handoffs count, not drafts. The
+`## Evidence` section in `resume --compact` (4) is done.
 
 **Proposal.** Make evidence a first-class part of the ticket.
 

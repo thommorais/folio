@@ -88,6 +88,9 @@ pub fn project(project: &Project) {
     if !project.description.is_empty() {
         println!("  {}", project.description);
     }
+    if project.require_verify {
+        println!("  done requires a passing verify run");
+    }
     if project.audit.archived {
         println!("  archived");
     }
