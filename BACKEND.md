@@ -349,7 +349,7 @@ importing a changed session, tied to the last `turn.end` and skipped when that
 turn already has one. Snapshots are preserved across re-imports. `session blob`
 prints a stored blob by hash.
 
-`hook` reads a Claude hook payload on stdin. `capture hook` is an alias for it. `session-start` prints
+`hook` reads a Claude hook payload on stdin. `capture hook` is an alias for it. `stop` also writes or updates a draft handoff keyed by the session id. `session-start` prints
 compact ticket context; `pre-compact` and `stop` import the transcript and take
 a snapshot, and `stop` marks the session ended. It is silent on failure and
 disabled with `FOLIO_HOOKS=0` or `FOLIO_CAPTURE=0`. `folio init --agent claude --hooks` merges

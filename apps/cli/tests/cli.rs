@@ -3350,3 +3350,127 @@ fn stop_needs_a_note_or_a_draft_flag() {
         2
     );
 }
+
+fn stop_hook(root: &std::path::Path, directory: &std::path::Path, session: &str) -> String {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let transcript = root.join(format!("{session}.jsonl"));
+    let line = serde_json::json!({
+        "type": "assistant",
+        "uuid": "a1",
+        "timestamp": "2026-11-30T16:00:01Z",
+        "cwd": directory,
+        "message": {"role": "assistant", "content": [{"type": "text", "text": "Retry is next"}]}
+    });
+    std::fs::write(&transcript, format!("{line}\n")).unwrap();
+    let payload = serde_json::json!({
+        "session_id": session,
+        "transcript_path": transcript,
+        "cwd": directory,
+        "hook_event_name": "Stop",
+    });
+    let mut child = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(root)
+        .arg("--root")
+        .arg(root)
+        .args(["hook", "stop"])
+        .env_remove("FOLIO_PROJECT")
+        .env_remove("FOLIO_TICKET")
+        .env_remove("FOLIO_HOOKS")
+        .env_remove("FOLIO_CAPTURE")
+        .env_remove("FOLIO_SESSION")
+        .env_remove("CLAUDE_CODE_SESSION_ID")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(payload.to_string().as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    String::from_utf8(output.stdout).unwrap()
+}
+
+#[test]
+fn stop_hook_keeps_one_draft_handoff_for_a_session() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    run(
+        root,
+        &[
+            "ticket",
+            "update",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--status",
+            "in_progress",
+        ],
+    );
+    let checkout = checkout();
+    assert_eq!(stop_hook(root, checkout.path(), "s1"), "");
+    std::fs::write(checkout.path().join("retry.rs"), "new\n").unwrap();
+    assert_eq!(stop_hook(root, checkout.path(), "s1"), "");
+
+    let written = handoffs(root);
+    assert_eq!(written.len(), 1, "{written:?}");
+    let meta = &written[0]["meta"];
+    assert_eq!(meta["draft"], "true");
+    assert_eq!(meta["source"], "hook");
+    assert_eq!(meta["session"], "s1");
+    assert_eq!(meta["outcome"], "succeeded");
+    let body = written[0]["body"].as_str().unwrap();
+    assert!(body.contains("retry.rs"), "{body}");
+    assert!(body.contains("Retry is next"), "{body}");
+}
+
+#[test]
+fn stop_hook_leaves_a_handoff_the_session_wrote() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    run(
+        root,
+        &[
+            "ticket",
+            "update",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--status",
+            "in_progress",
+        ],
+    );
+    let written = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(root)
+        .env_remove("FOLIO_SESSION")
+        .env_remove("CLAUDE_SESSION_ID")
+        .env("CLAUDE_CODE_SESSION_ID", "s1")
+        .arg("--root")
+        .arg(root)
+        .args(["handoff", "write", "Curated", "--ticket", "callback-work"])
+        .args(["--outcome", "succeeded"])
+        .args(["-p", "acme-web"])
+        .output()
+        .unwrap();
+    assert!(written.status.success());
+    let checkout = checkout();
+    assert_eq!(stop_hook(root, checkout.path(), "s1"), "");
+
+    let written = handoffs(root);
+    assert_eq!(written.len(), 1, "{written:?}");
+    assert_eq!(written[0]["body"], "Curated");
+}
+
+#[test]
+fn stop_hook_writes_nothing_without_a_ticket() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let checkout = tempfile::tempdir().unwrap();
+    assert_eq!(stop_hook(root, checkout.path(), "s1"), "");
+    assert!(handoffs(root).is_empty());
+}

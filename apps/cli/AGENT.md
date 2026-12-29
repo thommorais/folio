@@ -87,6 +87,10 @@ folio stop TICKET --outcome succeeded --yes     # write it as finished
 folio stop TICKET --outcome succeeded --auto    # write it marked as a draft
 ```
 
+`folio hook stop` runs `--auto` at the end of each turn, on the ticket that
+`session start` would pick. It does nothing when no ticket resolves or when the
+session already wrote its own handoff.
+
 `--auto` accepts uncommitted changes and records them. A second run in the same
 session updates that draft. `--from TRANSCRIPT` adds the last message of a Claude
 transcript.

@@ -350,6 +350,17 @@ fn project_of(
     Ok(project.slug.to_string())
 }
 
+struct Stop {
+    root: PathBuf,
+    project: String,
+    ticket: String,
+    note: Option<String>,
+    drafting: Drafting,
+    outcome: HandoffOutcome,
+    allow_dirty: bool,
+    hook_session: Option<String>,
+}
+
 fn stop(
     root: Option<PathBuf>,
     project: Option<String>,
@@ -361,7 +372,46 @@ fn stop(
 ) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
     let project = project_of(&root, project, Some((Target::Ticket, &ticket)))?;
-    let outcome = HandoffOutcome::parse(&outcome)?;
+    let request = Stop {
+        root,
+        project,
+        ticket,
+        note,
+        drafting,
+        outcome: HandoffOutcome::parse(&outcome)?,
+        allow_dirty,
+        hook_session: None,
+    };
+    match hand_off(request)? {
+        Handoff::Drafted(body) => print!("{body}"),
+        Handoff::Written(entry) if output::is_json() => output::entry(&entry),
+        Handoff::Written(entry) => println!(
+            "{}\nnext: folio resume {}",
+            entry.id,
+            entry.ticket_id.as_ref().map(Id::as_str).unwrap_or_default()
+        ),
+        Handoff::Kept => {}
+    }
+    Ok(())
+}
+
+enum Handoff {
+    Drafted(String),
+    Written(Box<folio_domain::Entry>),
+    Kept,
+}
+
+fn hand_off(request: Stop) -> anyhow::Result<Handoff> {
+    let Stop {
+        root,
+        project,
+        ticket,
+        note,
+        drafting,
+        outcome,
+        allow_dirty,
+        hook_session,
+    } = request;
     let mut meta = provenance_meta();
     let checkout = current_checkout(&root)?;
     if let Some(checkout) = &checkout {
@@ -390,6 +440,11 @@ fn stop(
     if drafting.auto {
         meta.insert("draft".to_string(), "true".to_string());
     }
+    let from_hook = hook_session.is_some();
+    if let Some(session) = hook_session {
+        meta.insert("source".to_string(), "hook".to_string());
+        meta.insert("session".to_string(), session);
+    }
     let written = note.as_deref().map(read_text).transpose()?;
 
     let _lock = runtime::lock(root.clone())?;
@@ -402,6 +457,13 @@ fn stop(
             && handoff.meta.get("session") == session.as_ref()
             && handoff.meta.contains_key("draft")
     });
+    let wrote_one = session.is_some()
+        && finished
+            .iter()
+            .any(|handoff| handoff.meta.get("session") == session.as_ref());
+    if from_hook && wrote_one {
+        return Ok(Handoff::Kept);
+    }
     let body = match written {
         Some(body) => body,
         None => {
@@ -418,12 +480,12 @@ fn stop(
         }
     };
     if drafting.draft {
-        print!("{body}");
-        return Ok(());
+        return Ok(Handoff::Drafted(body));
     }
     let branch = checkout.and_then(|checkout| checkout.branch);
     let pr = branch
         .as_ref()
+        .filter(|_| !from_hook)
         .and_then(|_| open_pull_request())
         .unwrap_or_default();
     let branch = branch.unwrap_or_default();
@@ -461,12 +523,7 @@ fn stop(
             meta,
         })?,
     };
-    if output::is_json() {
-        output::entry(&entry);
-    } else {
-        println!("{}\nnext: folio resume {}", entry.id, ticket.id);
-    }
-    Ok(())
+    Ok(Handoff::Written(Box::new(entry)))
 }
 
 fn current_checkout(workspace: &Path) -> anyhow::Result<Option<draft::Checkout>> {
@@ -656,7 +713,12 @@ fn provenance_meta() -> BTreeMap<String, String> {
         }
     });
     meta.insert("agent".to_string(), agent);
-    for key in ["CLAUDE_SESSION_ID", "CODEX_SESSION_ID", "FOLIO_SESSION"] {
+    for key in [
+        "CLAUDE_CODE_SESSION_ID",
+        "CLAUDE_SESSION_ID",
+        "CODEX_SESSION_ID",
+        "FOLIO_SESSION",
+    ] {
         if let Ok(value) = env::var(key)
             && !value.is_empty()
         {
@@ -3483,6 +3545,18 @@ fn hook_inner(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
     if event == "session-start" {
         return session_start_context(root, &payload);
     }
+    let imported = import_hook_transcript(root.clone(), event, &payload);
+    if event == "stop" {
+        draft_hook_handoff(root, &payload)?;
+    }
+    imported
+}
+
+fn import_hook_transcript(
+    root: Option<PathBuf>,
+    event: &str,
+    payload: &serde_json::Value,
+) -> anyhow::Result<()> {
     let transcript = payload
         .get("transcript_path")
         .and_then(serde_json::Value::as_str)
@@ -3551,6 +3625,62 @@ fn first_prose_line(body: &str) -> &str {
         .unwrap_or_default()
 }
 
+fn hook_project(
+    root: &Path,
+    store: &MarkdownStore,
+    directory: &Path,
+) -> anyhow::Result<Option<folio_domain::Project>> {
+    let projects = live_projects(store)?;
+    let Some(selection) = scope::select(root, directory)? else {
+        return Ok((projects.len() == 1).then(|| projects[0].clone()));
+    };
+    let reference = selection.project;
+    let slug = Slug::parse(&reference)?;
+    let project = ProjectStore::by_slug(store, &slug)?
+        .filter(|project| !project.audit.is_deleted())
+        .ok_or_else(|| Failure::not_found(format!("project {reference} not found")))?;
+    Ok(Some(project))
+}
+
+fn draft_hook_handoff(root: Option<PathBuf>, payload: &serde_json::Value) -> anyhow::Result<()> {
+    let text = |key: &str| payload.get(key).and_then(serde_json::Value::as_str);
+    let (Some(session), Some(cwd)) = (text("session_id"), text("cwd")) else {
+        return Ok(());
+    };
+    let root = fs::canonicalize(workspace_root(root.or_else(|| Some(cwd.into())))?)?;
+    let store = MarkdownStore::new(root.clone());
+    let directory = PathBuf::from(cwd);
+    let Some(project) = hook_project(&root, &store, &directory)? else {
+        return Ok(());
+    };
+    let checkout = checkout_of(&directory);
+    let Resolution::Found(ticket) =
+        resolve_session_ticket(&root, &store, &project, &checkout, None)?
+    else {
+        return Ok(());
+    };
+    let from = text("transcript_path")
+        .map(PathBuf::from)
+        .filter(|path| path.is_file());
+    env::set_current_dir(&directory)?;
+    hand_off(Stop {
+        root,
+        project: project.slug.to_string(),
+        ticket: ticket.id.to_string(),
+        note: None,
+        drafting: Drafting {
+            draft: false,
+            auto: true,
+            yes: false,
+            from,
+        },
+        outcome: HandoffOutcome::parse("succeeded")?,
+        allow_dirty: false,
+        hook_session: Some(session.to_string()),
+    })?;
+    Ok(())
+}
+
 fn session_start_context(root: Option<PathBuf>, payload: &serde_json::Value) -> anyhow::Result<()> {
     let cwd = payload
         .get("cwd")
@@ -3558,23 +3688,12 @@ fn session_start_context(root: Option<PathBuf>, payload: &serde_json::Value) -> 
         .map(PathBuf::from);
     let root = workspace_root(root.or(cwd.clone()))?;
     let store = MarkdownStore::new(root.clone());
-    let projects = live_projects(&store)?;
-    if projects.is_empty() {
-        return Ok(());
-    }
     let directory = match cwd.clone() {
         Some(cwd) => cwd,
         None => env::current_dir()?,
     };
-    let project = match scope::select(&root, &directory)?.map(|selection| selection.project) {
-        Some(reference) => {
-            let slug = Slug::parse(&reference)?;
-            ProjectStore::by_slug(&store, &slug)?
-                .filter(|project| !project.audit.is_deleted())
-                .ok_or_else(|| Failure::not_found(format!("project {reference} not found")))?
-        }
-        None if projects.len() == 1 => projects[0].clone(),
-        None => return Ok(()),
+    let Some(project) = hook_project(&root, &store, &directory)? else {
+        return Ok(());
     };
     let checkout = checkout_of(&directory);
     let Resolution::Found(ticket) =

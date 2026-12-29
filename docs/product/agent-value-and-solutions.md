@@ -203,8 +203,8 @@ of a session is the worst possible moment to ask for writing.
 
 **Status (2026-12-29).** `folio stop` builds a draft with `--draft`, `--auto`
 and `--yes`, and reads a transcript with `--from`. `--auto` marks the entry
-`draft = true` and updates it on a second run of the same session. Not done: the
-stop hook writing the draft, `--summarize` (the CLI has no model layer), the
+`draft = true` and updates it on a second run of the same session. The stop hook
+writes that draft. Not done: `failed` for a turn that errored, `--summarize` (the CLI has no model layer), the
 `## Evidence` section and failing checks under Traps (verify runs are not stored
 as data yet), the plan next step, and the "draft handoff" label in `resume`.
 
