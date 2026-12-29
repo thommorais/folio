@@ -27,6 +27,7 @@ const entry = (
 	tags: [],
 	createdAt: hoursBefore(hoursAgo),
 	updatedAt: hoursBefore(hoursAgo),
+	updatedBy: 'demo',
 	...extra,
 })
 

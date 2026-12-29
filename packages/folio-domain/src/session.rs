@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
 
+use crate::audit::Audit;
 use crate::{DomainError, DomainResult, Id};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -140,6 +141,7 @@ pub struct Session {
     pub meta: BTreeMap<String, String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    pub audit: Audit,
 }
 
 impl Session {
@@ -182,6 +184,7 @@ impl Session {
             meta,
             created_at: started_at,
             updated_at: started_at,
+            audit: Audit::default(),
         })
     }
 
@@ -265,3 +268,5 @@ impl SessionEvent {
         })
     }
 }
+
+crate::audited!(Session);

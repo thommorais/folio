@@ -9,7 +9,7 @@ impl Folio {
             Some(reference) => Some(self.ticket(&project, reference)?.id),
             None => None,
         };
-        let feedback = Feedback::create(
+        let mut feedback = Feedback::create(
             self.ids.next(),
             project.id,
             issue_id,
@@ -22,7 +22,7 @@ impl Folio {
             input.content,
             self.clock.now(),
         )?;
-        self.feedback.put(&feedback)?;
+        self.feedback.put(self.stamped(&mut feedback))?;
         Ok(feedback)
     }
 
@@ -33,10 +33,23 @@ impl Folio {
     ) -> DomainResult<Vec<Feedback>> {
         let project = self.project(project_ref)?;
         let mut feedback = self.feedback.list(&project.id)?;
+        feedback.retain(|item| filter.archived.keeps(&item.audit));
         if let Some(status) = filter.status {
             feedback.retain(|item| item.status == status);
         }
         feedback.sort_by_key(|item| std::cmp::Reverse(item.updated_at));
+        Ok(feedback)
+    }
+
+    pub fn set_feedback_archived(
+        &self,
+        project_ref: &str,
+        feedback_ref: &str,
+        archived: bool,
+    ) -> DomainResult<Feedback> {
+        let mut feedback = self.get_feedback(project_ref, feedback_ref)?;
+        crate::set_archived(&mut feedback, archived, &self.actor, self.clock.now())?;
+        self.feedback.put(self.stamped(&mut feedback))?;
         Ok(feedback)
     }
 
@@ -62,7 +75,7 @@ impl Folio {
             input.content,
             self.clock.now(),
         )?;
-        self.feedback.put(&feedback)?;
+        self.feedback.put(self.stamped(&mut feedback))?;
         Ok(feedback)
     }
 
@@ -79,7 +92,7 @@ impl Folio {
             input.content,
             self.clock.now(),
         )?;
-        self.feedback.put(&feedback)?;
+        self.feedback.put(self.stamped(&mut feedback))?;
         Ok(feedback)
     }
 
@@ -91,7 +104,7 @@ impl Folio {
     ) -> DomainResult<Feedback> {
         let mut feedback = self.get_feedback(project_ref, feedback_ref)?;
         feedback.resolve_correction(correction_id, self.clock.now())?;
-        self.feedback.put(&feedback)?;
+        self.feedback.put(self.stamped(&mut feedback))?;
         Ok(feedback)
     }
 
@@ -102,7 +115,7 @@ impl Folio {
     ) -> DomainResult<Feedback> {
         let mut feedback = self.get_feedback(project_ref, feedback_ref)?;
         feedback.resolve(self.clock.now())?;
-        self.feedback.put(&feedback)?;
+        self.feedback.put(self.stamped(&mut feedback))?;
         Ok(feedback)
     }
 
@@ -121,7 +134,7 @@ impl Folio {
         };
         let mut feedback = self.get_feedback(project_ref, feedback_ref)?;
         feedback.set_issue(ticket_id, self.clock.now());
-        self.feedback.put(&feedback)?;
+        self.feedback.put(self.stamped(&mut feedback))?;
         Ok(feedback)
     }
 
@@ -132,14 +145,14 @@ impl Folio {
     ) -> DomainResult<Feedback> {
         let mut feedback = self.get_feedback(project_ref, feedback_ref)?;
         feedback.dismiss(self.clock.now())?;
-        self.feedback.put(&feedback)?;
+        self.feedback.put(self.stamped(&mut feedback))?;
         Ok(feedback)
     }
 
     pub fn reopen_feedback(&self, project_ref: &str, feedback_ref: &str) -> DomainResult<Feedback> {
         let mut feedback = self.get_feedback(project_ref, feedback_ref)?;
         feedback.reopen(self.clock.now())?;
-        self.feedback.put(&feedback)?;
+        self.feedback.put(self.stamped(&mut feedback))?;
         Ok(feedback)
     }
 }

@@ -1,9 +1,11 @@
+mod backfill;
 mod claims;
 mod decisions;
 mod entries;
 mod feedback;
 mod interviews;
 mod knowledge;
+mod live;
 mod locate;
 mod plans;
 mod projects;
@@ -29,17 +31,17 @@ use crate::ports::{
 };
 
 pub use crate::input::{
-    DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, InterviewFilter, KnowledgeFilter, KnowledgeUpdate, NewAnswer,
-    NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection, NewFeedbackMessage, NewInterview,
-    NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate, ProjectUpdate, SearchQuery,
-    TicketUpdate,
+    DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, InterviewFilter, KnowledgeFilter,
+    KnowledgeUpdate, NewAnswer, NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection,
+    NewFeedbackMessage, NewInterview, NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate,
+    ProjectUpdate, SearchQuery, TicketUpdate,
 };
 pub use crate::interviews::{FinishedInterview, PendingInterview};
 pub use crate::locate::Target;
 pub use crate::ports::WorkspaceInfo;
-pub use crate::tags::TagCount;
-pub use crate::removal::Removal;
+pub use crate::removal::{PurgeFilter, Purged, Removal};
 pub use crate::resume::Resume;
+pub use crate::tags::TagCount;
 
 pub struct Folio {
     projects: Arc<dyn ProjectStore>,
@@ -56,6 +58,16 @@ pub struct Folio {
     workspace: Arc<dyn WorkspaceStore>,
     clock: Arc<dyn Clock>,
     ids: Arc<dyn IdSource>,
+    actor: String,
+    raw: Raw,
+}
+
+struct Raw {
+    projects: Arc<dyn ProjectStore>,
+    tickets: Arc<dyn TicketStore>,
+    plans: Arc<dyn PlanStore>,
+    entries: Arc<dyn EntryStore>,
+    knowledge: Arc<dyn KnowledgeStore>,
 }
 
 impl Folio {
@@ -76,22 +88,45 @@ impl Folio {
         clock: Arc<dyn Clock>,
         ids: Arc<dyn IdSource>,
     ) -> Self {
+        let raw = Raw {
+            projects: projects.clone(),
+            tickets: tickets.clone(),
+            plans: plans.clone(),
+            entries: entries.clone(),
+            knowledge: knowledge.clone(),
+        };
         Self {
-            projects,
-            tickets,
+            projects: Arc::new(live::Live(projects)),
+            tickets: Arc::new(live::Live(tickets)),
             ticket_events,
             claims,
-            plans,
-            entries,
+            plans: Arc::new(live::Live(plans)),
+            entries: Arc::new(live::Live(entries)),
             decisions,
             interviews,
             interview_events,
             feedback,
-            knowledge,
+            knowledge: Arc::new(live::Live(knowledge)),
             workspace,
             clock,
             ids,
+            actor: folio_domain::audit::LOCAL_ACTOR.to_string(),
+            raw,
         }
+    }
+
+    pub fn with_actor(mut self, actor: impl Into<String>) -> Self {
+        self.actor = folio_domain::audit::pick_actor([Some(actor.into())]);
+        self
+    }
+
+    pub fn actor(&self) -> &str {
+        &self.actor
+    }
+
+    pub(crate) fn stamped<'a, T: folio_domain::audit::Audited>(&self, record: &'a mut T) -> &'a T {
+        record.audit_mut().updated_by = self.actor.clone();
+        record
     }
 
     pub fn project_ref(&self, reference: &str) -> folio_domain::DomainResult<Project> {
@@ -120,5 +155,18 @@ impl Folio {
 
     pub fn id_is_valid(value: &str) -> bool {
         Id::parse(value).is_ok()
+    }
+}
+
+pub(crate) fn set_archived<T: folio_domain::audit::Audited>(
+    record: &mut T,
+    archived: bool,
+    by: &str,
+    now: chrono::DateTime<chrono::Utc>,
+) -> folio_domain::DomainResult<()> {
+    if archived {
+        record.archive(by, now)
+    } else {
+        record.unarchive(by, now)
     }
 }

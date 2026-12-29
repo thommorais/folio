@@ -126,6 +126,7 @@ const hitDto = (overrides: Partial<SearchHitDto> = {}): SearchHitDto => ({
 	slug: 'architecture',
 	title: 'Architecture',
 	snippet: 'The socket lives here',
+	archived: false,
 	...overrides,
 })
 
@@ -403,6 +404,10 @@ describe('createTauriEntries filtering', () => {
 		tags: [],
 		created_at: '2026-12-01T10:00:00Z',
 		updated_at: '2026-12-01T10:00:00Z',
+		updated_by: '',
+		archived: false,
+		archived_at: null,
+		archived_by: '',
 		...overrides,
 	})
 

@@ -71,6 +71,7 @@ pub struct SearchHit {
     pub slug: Option<String>,
     pub title: String,
     pub snippet: String,
+    pub archived: bool,
 }
 
 const SNIPPET_CHARS: usize = 160;

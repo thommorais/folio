@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
 
+use crate::audit::{Archived, Audit};
 use crate::project::{has_tags, normalize_optional, normalize_tags, normalize_text};
 use crate::{DomainError, DomainResult, Id, Slug};
 
@@ -106,6 +107,7 @@ pub struct Entry {
     pub meta: BTreeMap<String, String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    pub audit: Audit,
 }
 
 impl Entry {
@@ -149,6 +151,7 @@ impl Entry {
             meta,
             created_at: now,
             updated_at: now,
+            audit: Audit::default(),
         };
         entry.validate()?;
         Ok(entry)
@@ -294,10 +297,18 @@ pub struct EntryFilter {
     pub external_ref: Option<String>,
     pub since: Option<DateTime<Utc>>,
     pub until: Option<DateTime<Utc>>,
+    pub archived: Archived,
+    pub deleted: bool,
 }
 
 impl EntryFilter {
     pub fn matches(&self, entry: &Entry) -> bool {
+        if entry.audit.is_deleted() != self.deleted {
+            return false;
+        }
+        if !self.deleted && !self.archived.keeps(&entry.audit) {
+            return false;
+        }
         if let Some(kind) = self.kind
             && entry.kind != kind
         {
@@ -342,6 +353,8 @@ impl EntryFilter {
         true
     }
 }
+
+crate::audited!(Entry);
 
 #[cfg(test)]
 mod tests {

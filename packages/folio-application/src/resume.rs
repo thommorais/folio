@@ -27,7 +27,7 @@ impl Folio {
         let mut logs = Vec::new();
         let mut docs = Vec::new();
         for entry in entries {
-            if entry.ticket_id.as_ref() != Some(&ticket.id) {
+            if entry.ticket_id.as_ref() != Some(&ticket.id) || entry.audit.archived {
                 continue;
             }
             match entry.kind {
@@ -51,14 +51,15 @@ impl Folio {
             .plans
             .list(&project.id)?
             .into_iter()
-            .filter(|plan| plan.ticket_id.as_ref() == Some(&ticket.id))
+            .filter(|plan| !plan.audit.archived && plan.ticket_id.as_ref() == Some(&ticket.id))
             .collect();
         let decisions = self
             .decisions
             .list(&project.id)?
             .into_iter()
             .filter(|decision| {
-                decision.status.in_force()
+                !decision.audit.archived
+                    && decision.status.in_force()
                     && (decision.issue_id.is_none()
                         || decision.issue_id.as_ref() == Some(&ticket.id))
             })
@@ -68,7 +69,8 @@ impl Folio {
             .list(&project.id)?
             .into_iter()
             .filter(|interview| {
-                interview.status == InterviewStatus::Active
+                !interview.audit.archived
+                    && interview.status == InterviewStatus::Active
                     && (interview.issue_id.is_none()
                         || interview.issue_id.as_ref() == Some(&ticket.id))
             })
@@ -78,7 +80,8 @@ impl Folio {
             .list(&project.id)?
             .into_iter()
             .filter(|item| {
-                item.status == FeedbackStatus::Open
+                !item.audit.archived
+                    && item.status == FeedbackStatus::Open
                     && (item.issue_id.is_none() || item.issue_id.as_ref() == Some(&ticket.id))
             })
             .collect();
@@ -87,7 +90,9 @@ impl Folio {
             .list(&project.id)?
             .into_iter()
             .filter(|child| {
-                child.parent_id.as_ref() == Some(&ticket.id) && !child.status.is_terminal()
+                !child.audit.archived
+                    && child.parent_id.as_ref() == Some(&ticket.id)
+                    && !child.status.is_terminal()
             })
             .collect();
         Ok(Resume {

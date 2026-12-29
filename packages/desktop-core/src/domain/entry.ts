@@ -23,6 +23,10 @@ type Entry = {
 	readonly tags: readonly string[]
 	readonly createdAt: Date
 	readonly updatedAt: Date
+	readonly archived?: boolean
+	readonly updatedBy?: string
+	readonly archivedAt?: Date
+	readonly archivedBy?: string
 }
 
 type EntryDay = {

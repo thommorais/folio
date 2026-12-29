@@ -6,7 +6,9 @@ import { For, Show } from 'solid-js'
 import { CaretRight as ChevronRight } from '_/assets/phosphor'
 import { Markdown } from '_/components/markdown/markdown'
 import { Icon } from '_/components/icon'
+import { stamp } from '_/components/records/audit'
 import { outlineOf } from '_/features/docs/outline'
+import { useIntlayer } from 'solid-intlayer'
 
 type EntryReaderProps = {
 	readonly entry: Entry
@@ -23,6 +25,7 @@ type EntryReaderProps = {
 
 const EntryReader = (props: EntryReaderProps) => {
 	const outline = () => outlineOf(props.entry.body)
+	const records = useIntlayer('records')
 
 	return (
 		<div class='h-full overflow-y-auto'>
@@ -55,6 +58,19 @@ const EntryReader = (props: EntryReaderProps) => {
 						<time datetime={props.entry.updatedAt.toISOString()}>
 							{props.updated(formatAge(props.entry.updatedAt, props.now))}
 						</time>
+						<Show when={props.entry.updatedBy}>
+							{actor => <span>{records.byActor({ actor: actor() }).value}</span>}
+						</Show>
+						<Show when={props.entry.archived}>
+							<span
+								class='border-edge border px-1 py-0.5'
+								title={[props.entry.archivedAt ? stamp(props.entry.archivedAt) : '', props.entry.archivedBy ?? '']
+									.filter(Boolean)
+									.join(' · ')}
+							>
+								{records.archivedTag.value}
+							</span>
+						</Show>
 						<Show when={props.entry.tags.length > 0}>
 							<span class='flex items-center gap-1'>
 								{props.entry.tags.map(tag => (

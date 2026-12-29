@@ -12,6 +12,29 @@ use folio_domain::{
 use serde::Serialize;
 
 #[derive(Serialize)]
+pub struct AuditView {
+    pub updated_by: String,
+    pub archived: bool,
+    pub archived_at: Option<DateTime<Utc>>,
+    pub archived_by: String,
+    pub deleted_at: Option<DateTime<Utc>>,
+    pub deleted_by: String,
+}
+
+impl From<&folio_domain::audit::Audit> for AuditView {
+    fn from(audit: &folio_domain::audit::Audit) -> Self {
+        Self {
+            updated_by: audit.updated_by.clone(),
+            archived: audit.archived,
+            archived_at: audit.archived_at,
+            archived_by: audit.archived_by.clone(),
+            deleted_at: audit.deleted_at,
+            deleted_by: audit.deleted_by.clone(),
+        }
+    }
+}
+
+#[derive(Serialize)]
 pub struct ProjectView {
     pub id: String,
     pub slug: String,
@@ -19,9 +42,10 @@ pub struct ProjectView {
     pub description: String,
     pub client: String,
     pub domain: String,
-    pub archived: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    #[serde(flatten)]
+    pub audit: AuditView,
 }
 
 impl From<&Project> for ProjectView {
@@ -33,9 +57,9 @@ impl From<&Project> for ProjectView {
             description: project.description.clone(),
             client: project.client.clone(),
             domain: project.domain.clone(),
-            archived: project.archived,
             created_at: project.created_at,
             updated_at: project.updated_at,
+            audit: AuditView::from(&project.audit),
         }
     }
 }
@@ -64,9 +88,12 @@ pub struct TicketView {
     pub related_to: Vec<String>,
     pub created_by: String,
     pub resolution_entry: Option<String>,
-    pub archived: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    pub started_at: Option<DateTime<Utc>>,
+    pub closed_at: Option<DateTime<Utc>>,
+    #[serde(flatten)]
+    pub audit: AuditView,
 }
 
 impl From<&Ticket> for TicketView {
@@ -94,9 +121,11 @@ impl From<&Ticket> for TicketView {
             related_to: ticket.related_to.iter().map(ToString::to_string).collect(),
             created_by: ticket.created_by.clone(),
             resolution_entry: ticket.resolution_entry.as_ref().map(ToString::to_string),
-            archived: ticket.archived,
             created_at: ticket.created_at,
             updated_at: ticket.updated_at,
+            started_at: ticket.started_at,
+            closed_at: ticket.closed_at,
+            audit: AuditView::from(&ticket.audit),
         }
     }
 }
@@ -131,6 +160,8 @@ pub struct PlanView {
     pub created_by: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    #[serde(flatten)]
+    pub audit: AuditView,
 }
 
 impl From<&Plan> for PlanView {
@@ -147,6 +178,7 @@ impl From<&Plan> for PlanView {
             created_by: plan.created_by.clone(),
             created_at: plan.created_at,
             updated_at: plan.updated_at,
+            audit: AuditView::from(&plan.audit),
         }
     }
 }
@@ -170,6 +202,8 @@ pub struct EntryView {
     pub meta: BTreeMap<String, String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    #[serde(flatten)]
+    pub audit: AuditView,
 }
 
 impl From<&Entry> for EntryView {
@@ -192,6 +226,7 @@ impl From<&Entry> for EntryView {
             meta: entry.meta.clone(),
             created_at: entry.created_at,
             updated_at: entry.updated_at,
+            audit: AuditView::from(&entry.audit),
         }
     }
 }
@@ -213,6 +248,8 @@ pub struct KnowledgeView {
     pub meta: BTreeMap<String, String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    #[serde(flatten)]
+    pub audit: AuditView,
 }
 
 impl From<&Knowledge> for KnowledgeView {
@@ -233,6 +270,7 @@ impl From<&Knowledge> for KnowledgeView {
             meta: note.meta.clone(),
             created_at: note.created_at,
             updated_at: note.updated_at,
+            audit: AuditView::from(&note.audit),
         }
     }
 }
@@ -245,6 +283,7 @@ pub struct SearchHitView {
     pub slug: Option<String>,
     pub title: String,
     pub snippet: String,
+    pub archived: bool,
 }
 
 impl From<&SearchHit> for SearchHitView {
@@ -256,6 +295,7 @@ impl From<&SearchHit> for SearchHitView {
             slug: hit.slug.clone(),
             title: hit.title.clone(),
             snippet: hit.snippet.clone(),
+            archived: hit.archived,
         }
     }
 }
@@ -419,6 +459,8 @@ pub struct DecisionView {
     pub created_by: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    #[serde(flatten)]
+    pub audit: AuditView,
 }
 
 impl From<&Decision> for DecisionView {
@@ -455,6 +497,7 @@ impl From<&Decision> for DecisionView {
             created_by: decision.created_by.clone(),
             created_at: decision.created_at,
             updated_at: decision.updated_at,
+            audit: AuditView::from(&decision.audit),
         }
     }
 }
@@ -599,6 +642,8 @@ pub struct InterviewView {
     pub finished_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    #[serde(flatten)]
+    pub audit: AuditView,
 }
 
 impl From<&Interview> for InterviewView {
@@ -625,6 +670,7 @@ impl From<&Interview> for InterviewView {
             finished_at: interview.finished_at,
             created_at: interview.created_at,
             updated_at: interview.updated_at,
+            audit: AuditView::from(&interview.audit),
         }
     }
 }
@@ -703,6 +749,8 @@ pub struct FeedbackView {
     pub corrections: Vec<FeedbackCorrectionView>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    #[serde(flatten)]
+    pub audit: AuditView,
 }
 
 impl From<&Feedback> for FeedbackView {
@@ -731,6 +779,7 @@ impl From<&Feedback> for FeedbackView {
                 .collect(),
             created_at: feedback.created_at,
             updated_at: feedback.updated_at,
+            audit: AuditView::from(&feedback.audit),
         }
     }
 }
@@ -1022,6 +1071,29 @@ impl From<&Claim> for ClaimView {
             session: claim.session.clone(),
             until: claim.until,
             created_at: claim.created_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct PurgedView {
+    pub projects: usize,
+    pub tickets: usize,
+    pub plans: usize,
+    pub entries: usize,
+    pub knowledge: usize,
+    pub detached: usize,
+}
+
+impl From<&folio_application::Purged> for PurgedView {
+    fn from(purged: &folio_application::Purged) -> Self {
+        Self {
+            projects: purged.projects,
+            tickets: purged.tickets.len(),
+            plans: purged.plans,
+            entries: purged.entries,
+            knowledge: purged.knowledge,
+            detached: purged.detached,
         }
     }
 }

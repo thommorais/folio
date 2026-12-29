@@ -7,8 +7,8 @@ impl Folio {
         let base = Slug::from_title(name)?;
         let slug = self.unique_project_slug(base)?;
         let now = self.clock.now();
-        let project = Project::create(self.ids.next(), slug, name, description, now)?;
-        self.projects.put(&project)?;
+        let mut project = Project::create(self.ids.next(), slug, name, description, now)?;
+        self.projects.put(self.stamped(&mut project))?;
         Ok(project)
     }
 
@@ -32,16 +32,16 @@ impl Folio {
             project.set_description(description, now)?;
         }
         if let Some(archived) = update.archived {
-            project.set_archived(archived, now);
+            crate::set_archived(&mut project, archived, &self.actor, now)?;
         }
-        self.projects.put(&project)?;
+        self.projects.put(self.stamped(&mut project))?;
         Ok(project)
     }
 
     pub fn rename_project(&self, reference: &str, name: &str) -> DomainResult<Project> {
         let mut project = self.project(reference)?;
         project.rename(name, self.clock.now())?;
-        self.projects.put(&project)?;
+        self.projects.put(self.stamped(&mut project))?;
         Ok(project)
     }
 
@@ -52,14 +52,14 @@ impl Folio {
     ) -> DomainResult<Project> {
         let mut project = self.project(reference)?;
         project.set_description(description.to_string(), self.clock.now())?;
-        self.projects.put(&project)?;
+        self.projects.put(self.stamped(&mut project))?;
         Ok(project)
     }
 
     pub fn set_project_archived(&self, reference: &str, archived: bool) -> DomainResult<Project> {
         let mut project = self.project(reference)?;
-        project.set_archived(archived, self.clock.now());
-        self.projects.put(&project)?;
+        crate::set_archived(&mut project, archived, &self.actor, self.clock.now())?;
+        self.projects.put(self.stamped(&mut project))?;
         Ok(project)
     }
 }

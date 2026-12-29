@@ -35,7 +35,7 @@ impl From<&Project> for ProjectDto {
             description: project.description.clone(),
             client: project.client.clone(),
             domain: project.domain.clone(),
-            archived: project.archived,
+            archived: project.audit.archived,
         }
     }
 }
@@ -63,6 +63,11 @@ pub struct TicketDto {
     pub archived: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    pub started_at: Option<DateTime<Utc>>,
+    pub closed_at: Option<DateTime<Utc>>,
+    pub updated_by: String,
+    pub archived_at: Option<DateTime<Utc>>,
+    pub archived_by: String,
 }
 
 impl From<&Ticket> for TicketDto {
@@ -86,9 +91,14 @@ impl From<&Ticket> for TicketDto {
             assignee: ticket.assignee.clone(),
             due_date: ticket.due_date,
             wayfinder: ticket.wayfinder.map(|kind| kind.as_str().to_string()),
-            archived: ticket.archived,
+            archived: ticket.audit.archived,
             created_at: ticket.created_at,
             updated_at: ticket.updated_at,
+            started_at: ticket.started_at,
+            closed_at: ticket.closed_at,
+            updated_by: ticket.audit.updated_by.clone(),
+            archived_at: ticket.audit.archived_at,
+            archived_by: ticket.audit.archived_by.clone(),
         }
     }
 }
@@ -111,6 +121,10 @@ pub struct EntryDto {
     pub tags: Vec<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    pub updated_by: String,
+    pub archived: bool,
+    pub archived_at: Option<DateTime<Utc>>,
+    pub archived_by: String,
 }
 
 impl From<&Entry> for EntryDto {
@@ -132,6 +146,10 @@ impl From<&Entry> for EntryDto {
             tags: entry.tags.clone(),
             created_at: entry.created_at,
             updated_at: entry.updated_at,
+            updated_by: entry.audit.updated_by.clone(),
+            archived: entry.audit.archived,
+            archived_at: entry.audit.archived_at,
+            archived_by: entry.audit.archived_by.clone(),
         }
     }
 }
@@ -370,6 +388,7 @@ pub struct SearchHitDto {
     pub slug: Option<String>,
     pub title: String,
     pub snippet: String,
+    pub archived: bool,
 }
 
 impl From<&SearchHit> for SearchHitDto {
@@ -381,6 +400,7 @@ impl From<&SearchHit> for SearchHitDto {
             slug: hit.slug.clone(),
             title: hit.title.clone(),
             snippet: hit.snippet.clone(),
+            archived: hit.archived,
         }
     }
 }

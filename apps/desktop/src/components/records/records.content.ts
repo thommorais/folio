@@ -1,4 +1,4 @@
-import { type Dictionary, t } from 'intlayer'
+import { type Dictionary, insert, t } from 'intlayer'
 
 const recordsContent = {
 	key: 'records',
@@ -36,6 +36,15 @@ const recordsContent = {
 			verify: t({ en: 'Check' }),
 		},
 		progress: t({ en: 'children done' }),
+		audit: {
+			created: t({ en: 'Created' }),
+			started: t({ en: 'Started' }),
+			closed: t({ en: 'Closed' }),
+			updated: t({ en: 'Updated' }),
+			archived: t({ en: 'Archived' }),
+		},
+		archivedTag: t({ en: 'archived' }),
+		byActor: t({ en: insert('by {{actor}}') }),
 	},
 } satisfies Dictionary
 

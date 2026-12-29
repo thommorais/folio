@@ -27,6 +27,7 @@ impl Folio {
                     hits.push(SearchHit {
                         kind: SearchKind::Ticket,
                         id: ticket.id.clone(),
+                        archived: ticket.audit.archived,
                         project_slug: Some(project.slug.to_string()),
                         slug: Some(ticket.slug.to_string()),
                         title: ticket.title.clone(),
@@ -45,6 +46,7 @@ impl Folio {
                     hits.push(SearchHit {
                         kind: SearchKind::Plan,
                         id: plan.id.clone(),
+                        archived: plan.audit.archived,
                         project_slug: Some(project.slug.to_string()),
                         slug: Some(plan.slug.to_string()),
                         title: plan.title.clone(),
@@ -65,6 +67,7 @@ impl Folio {
                     hits.push(SearchHit {
                         kind: SearchKind::Decision,
                         id: decision.id.clone(),
+                        archived: decision.audit.archived,
                         project_slug: Some(project.slug.to_string()),
                         slug: Some(decision.slug.to_string()),
                         title: decision.content.title.clone(),
@@ -81,6 +84,7 @@ impl Folio {
                     hits.push(SearchHit {
                         kind: SearchKind::Interview,
                         id: interview.id.clone(),
+                        archived: interview.audit.archived,
                         project_slug: Some(project.slug.to_string()),
                         slug: Some(interview.slug.to_string()),
                         title: interview.topic.clone(),
@@ -97,6 +101,7 @@ impl Folio {
                     hits.push(SearchHit {
                         kind: SearchKind::Feedback,
                         id: item.id.clone(),
+                        archived: item.audit.archived,
                         project_slug: Some(project.slug.to_string()),
                         slug: None,
                         title: if item.content.trim().is_empty() {
@@ -122,6 +127,7 @@ impl Folio {
                     hits.push(SearchHit {
                         kind,
                         id: entry.id.clone(),
+                        archived: entry.audit.archived,
                         project_slug: Some(project.slug.to_string()),
                         slug: entry.slug.as_ref().map(ToString::to_string),
                         snippet: search_snippet(
@@ -140,6 +146,7 @@ impl Folio {
                     hits.push(SearchHit {
                         kind: SearchKind::Knowledge,
                         id: note.id.clone(),
+                        archived: note.audit.archived,
                         project_slug: None,
                         slug: Some(note.slug.to_string()),
                         title: note.title.clone(),

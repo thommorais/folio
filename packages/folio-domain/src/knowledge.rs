@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
 
+use crate::audit::Audit;
 use crate::project::{normalize_optional, normalize_tags, normalize_text};
 use crate::{DomainError, DomainResult, Id, Slug};
 
@@ -22,6 +23,7 @@ pub struct Knowledge {
     pub meta: BTreeMap<String, String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    pub audit: Audit,
 }
 
 impl Knowledge {
@@ -60,6 +62,7 @@ impl Knowledge {
             meta,
             created_at: now,
             updated_at: now,
+            audit: Audit::default(),
         })
     }
 
@@ -136,3 +139,5 @@ impl Knowledge {
         Ok(())
     }
 }
+
+crate::audited!(Knowledge);

@@ -14,7 +14,7 @@ impl Folio {
         let slug = match input.slug.as_deref() {
             Some(value) => {
                 let slug = Slug::parse(value)?;
-                if self.tickets.by_slug(&project.id, &slug)?.is_some() {
+                if self.raw.tickets.by_slug(&project.id, &slug)?.is_some() {
                     return Err(DomainError::Conflict(format!("ticket {slug} exists")));
                 }
                 slug
@@ -53,7 +53,7 @@ impl Folio {
         if let Some(status) = input.status {
             ticket.set_status(status, now)?;
         }
-        self.tickets.put(&ticket)?;
+        self.tickets.put(self.stamped(&mut ticket))?;
         self.record_ticket_event(
             &ticket,
             TicketEventKind::Created,
@@ -70,7 +70,7 @@ impl Folio {
         filter: &TicketFilter,
     ) -> DomainResult<Vec<Ticket>> {
         let project = self.project(project_ref)?;
-        let mut tickets = self.tickets.list(&project.id)?;
+        let mut tickets = self.raw.tickets.list(&project.id)?;
         tickets.retain(|ticket| filter.matches(ticket));
         tickets.sort_by(|left, right| {
             status_rank(left.status)
@@ -106,7 +106,7 @@ impl Folio {
         let now = self.clock.now();
         if let Some(slug) = update.slug {
             let slug = Slug::parse(&slug)?;
-            if let Some(other) = self.tickets.by_slug(&project.id, &slug)?
+            if let Some(other) = self.raw.tickets.by_slug(&project.id, &slug)?
                 && other.id != ticket.id
             {
                 return Err(DomainError::Conflict(format!("ticket {slug} exists")));
@@ -155,7 +155,7 @@ impl Folio {
             ticket.set_plan(id, now);
         }
         if let Some(archived) = update.archived {
-            ticket.set_archived(archived, now);
+            crate::set_archived(&mut ticket, archived, &self.actor, now)?;
         }
         if let Some(assignee) = update.assignee {
             ticket.set_assignee(assignee, now)?;
@@ -179,7 +179,7 @@ impl Folio {
         if let Some(references) = update.related_to {
             ticket.set_related_to(self.ticket_ids(&project, &references)?, now);
         }
-        self.tickets.put(&ticket)?;
+        self.tickets.put(self.stamped(&mut ticket))?;
         if ticket.slug != before.slug {
             self.tickets.delete(&before)?;
         }
@@ -192,10 +192,10 @@ impl Folio {
                 BTreeMap::new(),
             )?;
         }
-        if ticket.archived != before.archived {
+        if ticket.audit.archived != before.audit.archived {
             self.record_ticket_event(
                 &ticket,
-                if ticket.archived {
+                if ticket.audit.archived {
                     TicketEventKind::Archived
                 } else {
                     TicketEventKind::Unarchived
@@ -266,7 +266,7 @@ impl Folio {
         let mut ticket = self.ticket(&project, reference)?;
         let before = ticket.status;
         ticket.set_status(status, self.clock.now())?;
-        self.tickets.put(&ticket)?;
+        self.tickets.put(self.stamped(&mut ticket))?;
         self.record_ticket_event(
             &ticket,
             TicketEventKind::Status,
@@ -321,7 +321,7 @@ impl Folio {
         if let Some(detail) = detail {
             let body = detail.trim();
             if !body.is_empty() {
-                let entry = Entry::create(
+                let mut entry = Entry::create(
                     self.ids.next(),
                     project.id.clone(),
                     Some(ticket.id.clone()),
@@ -334,11 +334,11 @@ impl Folio {
                     BTreeMap::new(),
                     now,
                 )?;
-                self.entries.put(&entry)?;
+                self.entries.put(self.stamped(&mut entry))?;
                 ticket.set_resolution_entry(entry.id, now);
             }
         }
-        self.tickets.put(&ticket)?;
+        self.tickets.put(self.stamped(&mut ticket))?;
         self.record_ticket_event(
             &ticket,
             TicketEventKind::Resolved,
@@ -376,14 +376,14 @@ impl Folio {
         let tickets = self.tickets.list(&project.id)?;
         let unfinished: HashSet<Id> = tickets
             .iter()
-            .filter(|ticket| !ticket.archived && !ticket.status.is_terminal())
+            .filter(|ticket| !ticket.audit.archived && !ticket.status.is_terminal())
             .map(|ticket| ticket.id.clone())
             .collect();
         let mut frontier: Vec<Ticket> = tickets
             .into_iter()
             .filter(|ticket| {
                 ticket.parent_id.as_ref() == Some(&parent.id)
-                    && !ticket.archived
+                    && !ticket.audit.archived
                     && matches!(ticket.status, Status::Open | Status::Pending)
                     && ticket.assignee.is_empty()
                     && !ticket.depends_on.iter().any(|id| unfinished.contains(id))
@@ -470,7 +470,7 @@ impl Folio {
             kind,
             from,
             to,
-            "local",
+            &self.actor,
             "cli",
             "",
             self.clock.now(),

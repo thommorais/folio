@@ -117,7 +117,7 @@ pub fn list_feedback(
     status: Option<&str>,
 ) -> DomainResult<Vec<Feedback>> {
     let status = status.map(FeedbackStatus::parse).transpose()?;
-    folio.list_feedback(project, &FeedbackFilter { status })
+    folio.list_feedback(project, &FeedbackFilter { status, ..Default::default() })
 }
 
 pub fn show_feedback(folio: &Folio, project: &str, feedback: &str) -> DomainResult<Feedback> {

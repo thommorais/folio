@@ -1,5 +1,6 @@
 use chrono::{DateTime, Utc};
 
+use crate::audit::Audit;
 use crate::{DomainError, DomainResult, Id, Slug};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -10,9 +11,9 @@ pub struct Project {
     pub description: String,
     pub client: String,
     pub domain: String,
-    pub archived: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    pub audit: Audit,
 }
 
 impl Project {
@@ -32,9 +33,9 @@ impl Project {
             description,
             client: String::new(),
             domain: String::new(),
-            archived: false,
             created_at: now,
             updated_at: now,
+            audit: Audit::default(),
         })
     }
 
@@ -52,11 +53,6 @@ impl Project {
         self.description = normalize_optional(description.into(), "description", 4000)?;
         self.updated_at = now;
         Ok(())
-    }
-
-    pub fn set_archived(&mut self, archived: bool, now: DateTime<Utc>) {
-        self.archived = archived;
-        self.updated_at = now;
     }
 }
 
@@ -120,3 +116,5 @@ pub(crate) fn normalize_tags(tags: Vec<String>) -> DomainResult<Vec<String>> {
     }
     Ok(out)
 }
+
+crate::audited!(Project);

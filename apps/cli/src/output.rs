@@ -1,3 +1,5 @@
+use crate::present::PurgedView;
+use folio_application::Purged;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -47,6 +49,36 @@ pub fn removal(removal: &Removal) {
     }
 }
 
+pub fn backfilled(tickets: usize, dry_run: bool) {
+    if is_json() {
+        emit(&serde_json::json!({ "tickets": tickets, "dry_run": dry_run }));
+        return;
+    }
+    if dry_run {
+        println!("{tickets} tickets would get times from their history");
+    } else {
+        println!("filled times on {tickets} tickets from their history");
+    }
+}
+
+pub fn purged(purged: &Purged) {
+    if is_json() {
+        emit(&PurgedView::from(purged));
+        return;
+    }
+    println!(
+        "purged {} projects, {} tickets, {} plans, {} entries, {} knowledge notes",
+        purged.projects,
+        purged.tickets.len(),
+        purged.plans,
+        purged.entries,
+        purged.knowledge
+    );
+    if purged.detached > 0 {
+        println!("  records detached: {}", purged.detached);
+    }
+}
+
 pub fn project(project: &Project) {
     if is_json() {
         emit(&ProjectView::from(project));
@@ -56,7 +88,7 @@ pub fn project(project: &Project) {
     if !project.description.is_empty() {
         println!("  {}", project.description);
     }
-    if project.archived {
+    if project.audit.archived {
         println!("  archived");
     }
     println!("  id: {}", project.id);
@@ -114,9 +146,38 @@ pub fn ticket(ticket: &Ticket) {
         println!("  depends on: {}", ids.join(", "));
     }
     println!("  id: {}", ticket.id);
+    for (label, at) in [("started", ticket.started_at), ("closed", ticket.closed_at)] {
+        if let Some(at) = at {
+            println!("  {label}: {}", at.format("%Y-%m-%d %H:%M"));
+        }
+    }
+    audit_lines(ticket.updated_at, &ticket.audit);
     if !ticket.body.is_empty() {
         println!();
         println!("{}", ticket.body);
+    }
+}
+
+fn audit_lines(updated_at: chrono::DateTime<chrono::Utc>, audit: &folio_domain::audit::Audit) {
+    let when = |at: Option<chrono::DateTime<chrono::Utc>>| {
+        at.map(|at| at.format("%Y-%m-%d %H:%M").to_string())
+    };
+    let line = |label: &str, at: Option<String>, by: &str| {
+        let mut text = format!("  {label}:");
+        if let Some(at) = at {
+            text.push_str(&format!(" {at}"));
+        }
+        if !by.is_empty() {
+            text.push_str(&format!(" by {by}"));
+        }
+        println!("{text}");
+    };
+    line("updated", when(Some(updated_at)), &audit.updated_by);
+    if audit.archived {
+        line("archived", when(audit.archived_at), &audit.archived_by);
+    }
+    if audit.is_deleted() {
+        line("deleted", when(audit.deleted_at), &audit.deleted_by);
     }
 }
 
@@ -239,6 +300,7 @@ pub fn entry(entry: &Entry) {
             println!("  {label}: {value}");
         }
     }
+    audit_lines(entry.updated_at, &entry.audit);
     if !entry.body.is_empty() {
         println!();
         println!("{}", entry.body);
@@ -337,12 +399,14 @@ pub fn search_hits(hits: &[SearchHit]) {
             .map(|project| format!("{project}/"))
             .unwrap_or_default();
         let slug = hit.slug.as_deref().unwrap_or("");
+        let archived = if hit.archived { "  (archived)" } else { "" };
         println!(
-            "{:<10} {}{}  {}",
+            "{:<10} {}{}  {}{}",
             hit.kind.as_str(),
             where_,
             slug,
-            hit.title
+            hit.title,
+            archived
         );
         if !hit.snippet.is_empty() {
             println!("  {}", hit.snippet);

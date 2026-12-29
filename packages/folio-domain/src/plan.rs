@@ -1,5 +1,6 @@
 use chrono::{DateTime, Utc};
 
+use crate::audit::{Archived, Audit};
 use crate::project::{normalize_optional, normalize_tags, normalize_text};
 use crate::{DomainError, DomainResult, Id, Slug};
 
@@ -50,11 +51,15 @@ impl PlanStatus {
 pub struct PlanFilter {
     pub statuses: Vec<PlanStatus>,
     pub ticket_id: Option<Id>,
+    pub archived: Archived,
+    pub deleted: bool,
 }
 
 impl PlanFilter {
     pub fn matches(&self, plan: &Plan) -> bool {
-        (self.statuses.is_empty() || self.statuses.contains(&plan.status))
+        plan.audit.is_deleted() == self.deleted
+            && (self.deleted || self.archived.keeps(&plan.audit))
+            && (self.statuses.is_empty() || self.statuses.contains(&plan.status))
             && self
                 .ticket_id
                 .as_ref()
@@ -75,6 +80,7 @@ pub struct Plan {
     pub created_by: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    pub audit: Audit,
 }
 
 impl Plan {
@@ -105,6 +111,7 @@ impl Plan {
             created_by: String::new(),
             created_at: now,
             updated_at: now,
+            audit: Audit::default(),
         })
     }
 
@@ -136,3 +143,5 @@ impl Plan {
         Ok(())
     }
 }
+
+crate::audited!(Plan);

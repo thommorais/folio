@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use std::process::{Command, Output};
 
 use folio_application::ports::{SyncPort, SyncReport, SyncStatus};
+use folio_domain::audit::pick_actor;
 use folio_domain::{DomainError, DomainResult};
 
 #[derive(Clone, Debug)]
@@ -16,15 +17,15 @@ impl GitSync {
     }
 
     pub fn user(&self) -> String {
-        self.output(&["config", "user.email"], "read the Git email")
-            .ok()
-            .filter(|email| !email.is_empty())
-            .or_else(|| {
-                ["USER", "USERNAME", "LOGNAME"]
-                    .iter()
-                    .find_map(|name| std::env::var(name).ok())
-            })
-            .unwrap_or_else(|| "local".to_string())
+        let env = |name: &str| std::env::var(name).ok();
+        pick_actor([
+            env("FOLIO_USER"),
+            self.output(&["config", "user.email"], "read the Git email")
+                .ok(),
+            env("USER"),
+            env("USERNAME"),
+            env("LOGNAME"),
+        ])
     }
 
     fn run(&self, args: &[&str]) -> DomainResult<Output> {

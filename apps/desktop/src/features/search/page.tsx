@@ -16,6 +16,7 @@ const FILTERS: readonly SearchKind[] = ['ticket', 'plan', 'doc', 'journal', 'dec
 const SearchPage = () => {
 	const page = useIntlayer('search-page')
 	const labels = useIntlayer('search')
+	const records = useIntlayer('records')
 	const { search, hits, pending, failed } = useSearch()
 	const location = useLocation()
 	const navigate = useNavigate()
@@ -132,6 +133,11 @@ const SearchPage = () => {
 																<span class='text-faint font-mono text-[11px]'>
 																	{hit.projectSlug ?? labels.kinds[hit.kind].value}
 																</span>
+																<Show when={hit.archived}>
+																	<span class='text-faint border-edge border px-1 font-mono text-[10px]'>
+																		{records.archivedTag.value}
+																	</span>
+																</Show>
 															</div>
 															<Show when={hit.snippet}>
 																<p class='text-muted pt-0.5 text-xs text-pretty'>{hit.snippet}</p>

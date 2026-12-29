@@ -42,6 +42,11 @@ const ticketDto = (overrides: Partial<TicketDto> = {}): TicketDto => ({
 	archived: false,
 	created_at: '2026-12-01T10:00:00Z',
 	updated_at: '2026-12-02T10:00:00Z',
+	started_at: null,
+	closed_at: null,
+	updated_by: '',
+	archived_at: null,
+	archived_by: '',
 	...overrides,
 })
 
@@ -62,6 +67,10 @@ const entryDto = (id: string, createdAt: string, ticket: string | null): EntryDt
 	tags: [],
 	created_at: createdAt,
 	updated_at: createdAt,
+	updated_by: '',
+	archived: false,
+	archived_at: null,
+	archived_by: '',
 })
 
 const fakeInvoke = (responses: Record<string, unknown>): Invoke =>

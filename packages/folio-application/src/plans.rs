@@ -12,7 +12,7 @@ impl Folio {
             None => None,
         };
         let now = self.clock.now();
-        let plan = Plan::create(
+        let mut plan = Plan::create(
             self.ids.next(),
             project.id,
             ticket_id,
@@ -23,7 +23,7 @@ impl Folio {
             input.tags,
             now,
         )?;
-        self.plans.put(&plan)?;
+        self.plans.put(self.stamped(&mut plan))?;
         Ok(plan)
     }
 
@@ -55,13 +55,13 @@ impl Folio {
         if let Some(status) = update.status {
             plan.set_status(status, now);
         }
-        self.plans.put(&plan)?;
+        self.plans.put(self.stamped(&mut plan))?;
         Ok(plan)
     }
 
     pub fn list_plans(&self, project_ref: &str, filter: &PlanFilter) -> DomainResult<Vec<Plan>> {
         let project = self.project(project_ref)?;
-        let mut plans = self.plans.list(&project.id)?;
+        let mut plans = self.raw.plans.list(&project.id)?;
         plans.retain(|plan| filter.matches(plan));
         plans.sort_by(|left, right| {
             left.status
@@ -70,6 +70,19 @@ impl Folio {
                 .then(left.title.to_lowercase().cmp(&right.title.to_lowercase()))
         });
         Ok(plans)
+    }
+
+    pub fn set_plan_archived(
+        &self,
+        project_ref: &str,
+        reference: &str,
+        archived: bool,
+    ) -> DomainResult<Plan> {
+        let project = self.project(project_ref)?;
+        let mut plan = self.plan(&project, reference)?;
+        crate::set_archived(&mut plan, archived, &self.actor, self.clock.now())?;
+        self.plans.put(self.stamped(&mut plan))?;
+        Ok(plan)
     }
 
     pub fn get_plan(&self, project_ref: &str, reference: &str) -> DomainResult<Plan> {
