@@ -62,6 +62,8 @@ This prints the ticket, the latest handoff (with the last written one beside it
 when the latest is a draft), accepted decisions, open children,
 plans, docs, and recent logs. Read the handoff outcome first. It is `succeeded` when the previous
 session finished its step and `failed` when it could not.
+`--compact` ends with `## Evidence`: the latest verify run and the open review
+findings.
 
 ## Write as you work
 

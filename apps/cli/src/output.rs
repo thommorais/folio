@@ -414,6 +414,8 @@ pub fn search_hits(hits: &[SearchHit]) {
     }
 }
 
+const FINDINGS: usize = 5;
+
 fn outcome_name(handoff: &folio_domain::Entry) -> &'static str {
     handoff
         .outcome()
@@ -1134,6 +1136,37 @@ pub fn capture_status(status: &CaptureStatusView) {
     );
 }
 
+fn compact_evidence(resume: &folio_application::Resume) {
+    println!("## Evidence");
+    match &resume.verify_run {
+        Some(run) => println!(
+            "- verify: {} passed, {} failed · {} · run {}",
+            run.passed,
+            run.failed,
+            run.at.format("%Y-%m-%d %H:%M"),
+            run.id
+        ),
+        None => println!("- no verify run recorded"),
+    }
+    let findings: Vec<_> = resume.open_findings().collect();
+    for finding in findings.iter().take(FINDINGS) {
+        println!(
+            "- finding: {} ({}, {})",
+            truncate_chars(&finding.title, 120),
+            finding.priority.as_str(),
+            finding.slug
+        );
+    }
+    if findings.len() > FINDINGS {
+        println!("- {} more open findings", findings.len() - FINDINGS);
+    }
+    match (findings.is_empty(), resume.reviewed) {
+        (true, true) => println!("- review: no open findings"),
+        (true, false) => println!("- no review findings recorded"),
+        (false, _) => {}
+    }
+}
+
 pub fn resume_compact(resume: &folio_application::Resume) {
     let ticket = &resume.ticket;
     println!("ticket: {} · \"{}\"", ticket.slug, ticket.title);
@@ -1174,10 +1207,10 @@ pub fn resume_compact(resume: &folio_application::Resume) {
         println!();
         compact_handoff("written handoff", handoff);
     }
-    if !resume.open_children.is_empty() {
+    if resume.open_work().next().is_some() {
         println!();
         println!("## Open children");
-        for child in resume.open_children.iter().take(5) {
+        for child in resume.open_work().take(5) {
             println!(
                 "- {} — {}, {}",
                 child.slug,
@@ -1207,6 +1240,8 @@ pub fn resume_compact(resume: &folio_application::Resume) {
             println!("- {} — {}", item.page, truncate_chars(&item.content, 120));
         }
     }
+    println!();
+    compact_evidence(resume);
     if !resume.docs.is_empty() {
         println!();
         println!("## Pointers");

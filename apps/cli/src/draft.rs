@@ -3,7 +3,7 @@ use std::path::Path;
 
 use anyhow::Context;
 use folio_adapter_claude::{ClaudeSessionRef, ClaudeSource, ParseOptions};
-use folio_domain::{Entry, SessionActor, SessionEventKind, Ticket};
+use folio_domain::{Entry, SessionActor, SessionEventKind, Ticket, VerifyRun};
 
 use crate::commands::git_output;
 
@@ -25,6 +25,7 @@ pub struct Evidence<'a> {
     pub checkout: Option<&'a Checkout>,
     pub previous: Option<&'a Entry>,
     pub open_children: &'a [Ticket],
+    pub verify_run: Option<&'a VerifyRun>,
     pub last_message: Option<&'a str>,
 }
 
@@ -117,6 +118,17 @@ fn next(evidence: &Evidence) -> Vec<String> {
 }
 
 fn traps(evidence: &Evidence) -> Vec<String> {
+    let failing = evidence
+        .verify_run
+        .filter(|run| run.failed > 0)
+        .map(|run| format!("failing checks: {} in verify run {}", run.failed, run.id));
+    failing
+        .into_iter()
+        .chain(checkout_traps(evidence))
+        .collect()
+}
+
+fn checkout_traps(evidence: &Evidence) -> Vec<String> {
     let Some(checkout) = evidence.checkout else {
         return Vec::new();
     };

@@ -3550,3 +3550,125 @@ fn worklog_keeps_the_evidence_of_a_verify_run() {
     let alone = [&write[..], &["--run-id", "run2"][..]].concat();
     assert_eq!(attempt(root, &alone).0, 2);
 }
+
+fn compact_resume(root: &std::path::Path) -> String {
+    run(
+        root,
+        &["resume", "callback-work", "-p", "acme-web", "--compact"],
+    )
+}
+
+fn verify_log(root: &std::path::Path, run_id: &str, failed: &str) {
+    run(
+        root,
+        &[
+            "worklog",
+            "write",
+            "run log",
+            "--ticket",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--run-id",
+            run_id,
+            "--passed",
+            "3",
+            "--failed",
+            failed,
+        ],
+    );
+}
+
+fn import_findings(root: &std::path::Path, findings: serde_json::Value) {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .arg("--root")
+        .arg(root)
+        .args([
+            "review",
+            "import",
+            "-p",
+            "acme-web",
+            "--ticket",
+            "callback-work",
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(findings.to_string().as_bytes())
+        .unwrap();
+    assert!(child.wait_with_output().unwrap().status.success());
+}
+
+#[test]
+fn compact_resume_says_when_there_is_no_evidence() {
+    let directory = hook_workspace();
+    let resume = compact_resume(directory.path());
+    assert!(
+        resume.contains("## Evidence\n- no verify run recorded\n- no review findings recorded\n"),
+        "{resume}"
+    );
+}
+
+#[test]
+fn compact_resume_lists_the_latest_run_and_the_open_findings() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    verify_log(root, "run1", "2");
+    verify_log(root, "run2", "0");
+    import_findings(
+        root,
+        serde_json::json!([{"id": "f1", "severity": "high", "claim": "State is not checked"}]),
+    );
+
+    let resume = compact_resume(root);
+    let evidence = resume.split("## Evidence\n").nth(1).unwrap();
+    assert!(
+        evidence.contains("- verify: 3 passed, 0 failed"),
+        "{resume}"
+    );
+    assert!(evidence.contains("run run2"), "{resume}");
+    assert!(!resume.contains("run run1"), "{resume}");
+    assert!(
+        evidence.contains("- finding: State is not checked (high, state-is-not-checked)"),
+        "{resume}"
+    );
+    assert!(!resume.contains("## Open children"), "{resume}");
+
+    run(
+        root,
+        &[
+            "ticket",
+            "update",
+            "state-is-not-checked",
+            "-p",
+            "acme-web",
+            "--status",
+            "done",
+        ],
+    );
+    let resume = compact_resume(root);
+    assert!(resume.contains("- review: no open findings"), "{resume}");
+}
+
+#[test]
+fn stop_draft_names_failing_checks_under_traps() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let code = checkout();
+    verify_log(root, "run1", "2");
+    let (status, draft, stderr) = stop_in(root, code.path(), "one", &["--draft"]);
+    assert_eq!(status, 0, "{stderr}");
+    let traps = draft.split("## Traps\n").nth(1).unwrap();
+    assert!(
+        traps.contains("- failing checks: 2 in verify run run1"),
+        "{draft}"
+    );
+}

@@ -473,6 +473,7 @@ fn hand_off(request: Stop) -> anyhow::Result<Handoff> {
                 checkout: checkout.as_ref(),
                 previous,
                 open_children: &resume.open_children,
+                verify_run: resume.verify_run.as_ref(),
                 last_message: transcript
                     .as_ref()
                     .and_then(|transcript| transcript.last_message.as_deref()),
