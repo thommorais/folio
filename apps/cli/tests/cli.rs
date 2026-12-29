@@ -3474,3 +3474,41 @@ fn stop_hook_writes_nothing_without_a_ticket() {
     assert_eq!(stop_hook(root, checkout.path(), "s1"), "");
     assert!(handoffs(root).is_empty());
 }
+
+#[test]
+fn resume_labels_a_draft_and_keeps_the_written_handoff_beside_it() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let checkout = checkout();
+    let curated = "## State\n- the retry path fails\n## Traps\n- empty state cookie\n";
+    assert_eq!(stop_in(root, checkout.path(), "s1", &[curated]).0, 0);
+    let resume = |extra: &[&str]| {
+        let args = [&["resume", "callback-work", "-p", "acme-web"][..], extra].concat();
+        run(root, &args)
+    };
+    let before = resume(&["--compact"]);
+    assert!(!before.contains("draft"), "{before}");
+    assert_eq!(before.matches("## State").count(), 1, "{before}");
+
+    assert_eq!(stop_in(root, checkout.path(), "s2", &["--auto"]).0, 0);
+    for text in [resume(&["--compact"]), resume(&[])] {
+        assert!(text.contains("draft handoff"), "{text}");
+        assert!(text.contains("written handoff"), "{text}");
+        assert!(text.contains("empty state cookie"), "{text}");
+    }
+    let value: serde_json::Value = serde_json::from_str(&resume(&["--json"])).unwrap();
+    assert_eq!(value["handoff"]["meta"]["draft"], "true");
+    assert!(
+        value["written_handoff"]["body"]
+            .as_str()
+            .unwrap()
+            .contains("empty state cookie")
+    );
+    let context = session_start(root, &["hook", "session-start"], None);
+    assert!(context.contains("draft handoff"), "{context}");
+
+    assert_eq!(stop_in(root, checkout.path(), "s2", &["--yes"]).0, 0);
+    let after = resume(&["--compact"]);
+    assert!(!after.contains("draft handoff"), "{after}");
+    assert!(!after.contains("written handoff"), "{after}");
+}

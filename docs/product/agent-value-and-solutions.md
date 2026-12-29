@@ -206,7 +206,8 @@ and `--yes`, and reads a transcript with `--from`. `--auto` marks the entry
 `draft = true` and updates it on a second run of the same session. The stop hook
 writes that draft. Not done: `failed` for a turn that errored, `--summarize` (the CLI has no model layer), the
 `## Evidence` section and failing checks under Traps (verify runs are not stored
-as data yet), the plan next step, and the "draft handoff" label in `resume`.
+as data yet), and the plan next
+step. `resume` labels a draft and shows the last written handoff beside it.
 
 **Proposal.** Make the handoff **draft-first**: build a draft from local evidence
 already in the workspace, then let the agent or human edit it.

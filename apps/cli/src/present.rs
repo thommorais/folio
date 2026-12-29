@@ -307,6 +307,8 @@ pub struct ResumeView {
     pub interviews: Vec<InterviewView>,
     pub feedback: Vec<FeedbackView>,
     pub handoff: Option<EntryView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub written_handoff: Option<EntryView>,
     pub logs: Vec<EntryView>,
     pub open_children: Vec<TicketView>,
     pub plans: Vec<PlanView>,
@@ -321,6 +323,7 @@ impl From<&Resume> for ResumeView {
             interviews: resume.interviews.iter().map(InterviewView::from).collect(),
             feedback: resume.feedback.iter().map(FeedbackView::from).collect(),
             handoff: resume.handoff.as_ref().map(EntryView::from),
+            written_handoff: resume.written_handoff.as_ref().map(EntryView::from),
             logs: resume.logs.iter().map(EntryView::from).collect(),
             open_children: resume.open_children.iter().map(TicketView::from).collect(),
             plans: resume.plans.iter().map(PlanView::from).collect(),

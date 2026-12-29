@@ -3717,7 +3717,12 @@ fn session_start_context(root: Option<PathBuf>, payload: &serde_json::Value) -> 
                 .outcome()
                 .map(folio_domain::HandoffOutcome::as_str)
                 .unwrap_or("unknown");
-            text.push_str(&format!("handoff: {outcome}\n"));
+            let label = if handoff.is_draft() {
+                "draft handoff"
+            } else {
+                "handoff"
+            };
+            text.push_str(&format!("{label}: {outcome}\n"));
             text.push_str(&format!(
                 "state: {}\n",
                 truncate(first_prose_line(&handoff.body), 300)
