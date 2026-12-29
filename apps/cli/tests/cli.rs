@@ -3672,3 +3672,91 @@ fn stop_draft_names_failing_checks_under_traps() {
         "{draft}"
     );
 }
+
+fn long_handoff(root: &std::path::Path, state_lines: usize) {
+    let mut body = String::from("## State\n");
+    for line in 1..=state_lines {
+        body.push_str(&format!(
+            "- state line {line:03} with enough words to take up room in the budget\n"
+        ));
+    }
+    body.push_str("\n## Next\n- persist state per attempt\n\n## Traps\n- empty state cookie\n");
+    run(
+        root,
+        &[
+            "handoff",
+            "write",
+            &body,
+            "-p",
+            "acme-web",
+            "--ticket",
+            "callback-work",
+            "--outcome",
+            "succeeded",
+        ],
+    );
+}
+
+fn provider_doc(root: &std::path::Path) {
+    run(
+        root,
+        &[
+            "doc",
+            "create",
+            "Provider quirks",
+            "-p",
+            "acme-web",
+            "--ticket",
+            "callback-work",
+            "--body",
+            "Retries twice",
+        ],
+    );
+}
+
+#[test]
+fn compact_resume_within_budget_keeps_the_whole_handoff() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    long_handoff(root, 40);
+    provider_doc(root);
+
+    let resume = compact_resume(root);
+    assert!(resume.contains("state line 040"), "{resume}");
+    assert!(resume.contains("- empty state cookie"), "{resume}");
+    assert!(resume.contains("## Pointers"), "{resume}");
+    assert!(!resume.contains("state trimmed"), "{resume}");
+}
+
+#[test]
+fn compact_resume_over_budget_keeps_the_next_step_and_the_traps() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    for number in 1..=5 {
+        run(
+            root,
+            &[
+                "ticket",
+                "create",
+                &format!("Child {number}"),
+                "-p",
+                "acme-web",
+                "--parent",
+                "callback-work",
+            ],
+        );
+    }
+    long_handoff(root, 200);
+    provider_doc(root);
+
+    let resume = compact_resume(root);
+    assert!(resume.chars().count() <= 4_800, "{resume}");
+    assert!(resume.contains("state line 001"), "{resume}");
+    assert!(!resume.contains("state line 200"), "{resume}");
+    assert!(resume.contains("state trimmed"), "{resume}");
+    assert!(resume.contains("- persist state per attempt"), "{resume}");
+    assert!(resume.contains("- empty state cookie"), "{resume}");
+    assert!(!resume.contains("## Pointers"), "{resume}");
+    assert!(!resume.contains("## Evidence"), "{resume}");
+    assert_eq!(resume.matches("- child-").count(), 3, "{resume}");
+}

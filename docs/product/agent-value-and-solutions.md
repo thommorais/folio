@@ -629,8 +629,8 @@ stale dataset teaches the wrong lesson.
 `folio resume <ticket> --compact` should be deterministic, capped at ~1,200
 tokens, and ordered so truncation removes the least important lines first.
 
-**Status (2026-12-28).** `--compact` exists with fixed per-section limits. The
-token budget and the truncation order are not done.
+**Status (2026-12-29).** `--compact` exists with fixed per-section limits. The
+token budget (4,800 characters) and the truncation order are done.
 
 ```
 ticket: oauth-callback-rejects-state · "OAuth callback rejects state on retry"
