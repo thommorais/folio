@@ -36,11 +36,12 @@ use folio_domain::{
 use folio_search::{SearchFilter, SearchIndex};
 
 use crate::cli::{
-    CaptureCommand, Cli, Command, DecisionCommand, EntryCommand, FeedbackCommand, HandoffCommand,
-    InterviewCommand, KnowledgeCommand, LogCommand, MigrateCommand, Page, PlanCommand,
-    ProjectCommand, ReviewCommand, SessionCommand, SkillsCommand, SyncCommand, TicketCommand,
-    WorklogCommand,
+    CaptureCommand, Cli, Command, DecisionCommand, Drafting, EntryCommand, FeedbackCommand,
+    HandoffCommand, InterviewCommand, KnowledgeCommand, LogCommand, MigrateCommand, Page,
+    PlanCommand, ProjectCommand, ReviewCommand, SessionCommand, SkillsCommand, SyncCommand,
+    TicketCommand, WorklogCommand,
 };
+use crate::draft;
 use crate::export;
 use crate::failure::Failure;
 use crate::marker;
@@ -106,9 +107,18 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
             scope,
             ticket,
             note,
+            drafting,
             outcome,
             allow_dirty,
-        } => stop(cli.root, scope.project, ticket, note, outcome, allow_dirty),
+        } => stop(
+            cli.root,
+            scope.project,
+            ticket,
+            note,
+            drafting,
+            outcome,
+            allow_dirty,
+        ),
         Command::Resume {
             scope,
             ticket,
@@ -344,7 +354,8 @@ fn stop(
     root: Option<PathBuf>,
     project: Option<String>,
     ticket: String,
-    note: String,
+    note: Option<String>,
+    drafting: Drafting,
     outcome: String,
     allow_dirty: bool,
 ) -> anyhow::Result<()> {
@@ -352,53 +363,124 @@ fn stop(
     let project = project_of(&root, project, Some((Target::Ticket, &ticket)))?;
     let outcome = HandoffOutcome::parse(&outcome)?;
     let mut meta = provenance_meta();
-    let branch = checkout_branch(&root);
-    if in_other_checkout(&root) {
-        if let Ok(commit) = git_output(".", &["rev-parse", "HEAD"]) {
-            meta.insert("commit".to_string(), commit);
-        }
-        let changes = changed_paths()?;
-        if !changes.is_empty() {
-            let changes = changes.join(", ");
-            if !allow_dirty {
+    let checkout = current_checkout(&root)?;
+    if let Some(checkout) = &checkout {
+        meta.insert("commit".to_string(), checkout.head.clone());
+        if !checkout.uncommitted.is_empty() {
+            let changes = checkout.uncommitted.join(", ");
+            if !(allow_dirty || drafting.auto || drafting.draft) {
                 bail!(Failure::rejected(format!(
                     "uncommitted changes: {changes}; commit, then run this again, or pass --allow-dirty"
                 )));
             }
             meta.insert("uncommitted".to_string(), changes);
+            if drafting.auto {
+                meta.insert("dirty".to_string(), "true".to_string());
+            }
         }
     }
-    let origin = EntryOrigin {
-        pr: branch
-            .as_ref()
-            .and_then(|_| open_pull_request())
-            .unwrap_or_default(),
-        branch: branch.unwrap_or_default(),
-        external_ref: String::new(),
-    };
-    let body = read_text(&note)?;
+    let transcript = drafting
+        .from
+        .as_deref()
+        .map(draft::transcript)
+        .transpose()?;
+    if let Some(transcript) = &transcript {
+        meta.insert("session".to_string(), transcript.session.clone());
+    }
+    if drafting.auto {
+        meta.insert("draft".to_string(), "true".to_string());
+    }
+    let written = note.as_deref().map(read_text).transpose()?;
+
     let _lock = runtime::lock(root.clone())?;
-    let folio = runtime::build(root);
+    let folio = runtime::build(root.clone());
     let ticket = folio.get_ticket(&project, &ticket)?;
-    let entry = folio.write_entry(NewEntry {
-        origin,
-        project,
-        kind: EntryKind::Handoff,
-        ticket: Some(ticket.id.to_string()),
-        plan: None,
-        title: None,
-        slug: None,
-        body,
-        tags: Vec::new(),
-        outcome: Some(outcome),
-        meta,
-    })?;
+    let handoffs = folio.entries_for_ticket(&project, ticket.id.as_str(), EntryKind::Handoff)?;
+    let session = meta.get("session").cloned();
+    let (drafts, finished): (Vec<_>, Vec<_>) = handoffs.into_iter().partition(|handoff| {
+        session.is_some()
+            && handoff.meta.get("session") == session.as_ref()
+            && handoff.meta.contains_key("draft")
+    });
+    let body = match written {
+        Some(body) => body,
+        None => {
+            let previous = finished.iter().max_by_key(|handoff| handoff.created_at);
+            let resume = folio.resume(&project, ticket.id.as_str())?;
+            draft::render(&draft::Evidence {
+                checkout: checkout.as_ref(),
+                previous,
+                open_children: &resume.open_children,
+                last_message: transcript
+                    .as_ref()
+                    .and_then(|transcript| transcript.last_message.as_deref()),
+            })
+        }
+    };
+    if drafting.draft {
+        print!("{body}");
+        return Ok(());
+    }
+    let branch = checkout.and_then(|checkout| checkout.branch);
+    let pr = branch
+        .as_ref()
+        .and_then(|_| open_pull_request())
+        .unwrap_or_default();
+    let branch = branch.unwrap_or_default();
+    meta.insert("outcome".to_string(), outcome.as_str().to_string());
+    let entry = match drafts.first() {
+        Some(existing) if drafting.auto || drafting.yes => {
+            let id = existing.id.as_str();
+            folio.replace_entry(&project, id, body, meta)?;
+            folio.update_entry(
+                &project,
+                EntryKind::Handoff,
+                id,
+                EntryUpdate {
+                    branch: Some(branch),
+                    pr: Some(pr),
+                    ..EntryUpdate::default()
+                },
+            )?
+        }
+        _ => folio.write_entry(NewEntry {
+            origin: EntryOrigin {
+                branch,
+                pr,
+                external_ref: String::new(),
+            },
+            project,
+            kind: EntryKind::Handoff,
+            ticket: Some(ticket.id.to_string()),
+            plan: None,
+            title: None,
+            slug: None,
+            body,
+            tags: Vec::new(),
+            outcome: Some(outcome),
+            meta,
+        })?,
+    };
     if output::is_json() {
         output::entry(&entry);
     } else {
         println!("{}\nnext: folio resume {}", entry.id, ticket.id);
     }
     Ok(())
+}
+
+fn current_checkout(workspace: &Path) -> anyhow::Result<Option<draft::Checkout>> {
+    if !in_other_checkout(workspace) {
+        return Ok(None);
+    }
+    let Ok(head) = git_output(".", &["rev-parse", "HEAD"]) else {
+        return Ok(None);
+    };
+    Ok(Some(draft::Checkout {
+        branch: checkout_branch(workspace),
+        head,
+        uncommitted: changed_paths()?,
+    }))
 }
 
 fn changed_paths() -> anyhow::Result<Vec<String>> {
@@ -3098,7 +3180,7 @@ fn truncate(text: &str, max: usize) -> String {
     text.chars().take(max).collect()
 }
 
-fn git_output(cwd: &str, args: &[&str]) -> anyhow::Result<String> {
+pub(crate) fn git_output(cwd: &str, args: &[&str]) -> anyhow::Result<String> {
     let output = std::process::Command::new("git")
         .arg("-C")
         .arg(cwd)
@@ -3170,8 +3252,7 @@ fn resolve_session_ticket(
     let tickets = live_tickets(store, project)?;
     if let Some(id) = marker::get(root, checkout)?
         && let Some(ticket) = tickets.iter().find(|ticket| {
-            ticket.id.as_str() == id
-                && !matches!(ticket.status, Status::Done | Status::Cancelled)
+            ticket.id.as_str() == id && !matches!(ticket.status, Status::Done | Status::Cancelled)
         })
     {
         return Ok(Resolution::Found(Box::new(ticket.clone())));
@@ -3464,6 +3545,12 @@ fn hook_inner(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+fn first_prose_line(body: &str) -> &str {
+    body.lines()
+        .find(|line| !line.trim().is_empty() && !line.starts_with('#'))
+        .unwrap_or_default()
+}
+
 fn session_start_context(root: Option<PathBuf>, payload: &serde_json::Value) -> anyhow::Result<()> {
     let cwd = payload
         .get("cwd")
@@ -3514,7 +3601,7 @@ fn session_start_context(root: Option<PathBuf>, payload: &serde_json::Value) -> 
             text.push_str(&format!("handoff: {outcome}\n"));
             text.push_str(&format!(
                 "state: {}\n",
-                truncate(handoff.body.lines().next().unwrap_or_default(), 300)
+                truncate(first_prose_line(&handoff.body), 300)
             ));
         }
         None => text.push_str("handoff: none\n"),

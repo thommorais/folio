@@ -201,11 +201,12 @@ host-private; never make them the only path.
 **The issue.** Asking for a three-part prose briefing and an outcome at the end
 of a session is the worst possible moment to ask for writing.
 
-**Status (2026-12-28).** `folio stop` requires `--outcome` and the note text.
-`session summarize --handoff` writes a draft (`meta.draft = true`) keyed by
-session id, but only when run by hand. Not done: the stop hook writing the
-draft, `--draft`, `--auto`, `--from`, `--summarize`, `--yes`, the evidence-built
-draft and the "draft handoff" label in `resume`.
+**Status (2026-12-29).** `folio stop` builds a draft with `--draft`, `--auto`
+and `--yes`, and reads a transcript with `--from`. `--auto` marks the entry
+`draft = true` and updates it on a second run of the same session. Not done: the
+stop hook writing the draft, `--summarize` (the CLI has no model layer), the
+`## Evidence` section and failing checks under Traps (verify runs are not stored
+as data yet), the plan next step, and the "draft handoff" label in `resume`.
 
 **Proposal.** Make the handoff **draft-first**: build a draft from local evidence
 already in the workspace, then let the agent or human edit it.

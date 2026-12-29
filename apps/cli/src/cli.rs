@@ -168,14 +168,20 @@ pub enum Command {
     },
     #[command(
         about = "End a session on a ticket with a handoff",
-        long_about = "End a session on a ticket with a handoff.\n\nRecords the note with the branch, commit and pull request of the current folder. Refuses while that folder has uncommitted changes: commit first, or pass --allow-dirty to record the paths.\n\nUse it only for a ticket that stays open with work left."
+        long_about = "End a session on a ticket with a handoff.\n\nRecords the note with the branch, commit and pull request of the current folder. Refuses while that folder has uncommitted changes: commit first, or pass --allow-dirty to record the paths.\n\nWithout a note, pass --draft, --auto or --yes to build one from the checkout, the last handoff and the open children.\n\nUse it only for a ticket that stays open with work left."
     )]
     Stop {
         #[command(flatten)]
         scope: Scope,
         ticket: String,
-        #[arg(help = "the note: state, next step, traps; or - for stdin")]
-        note: String,
+        #[arg(
+            help = "the note: state, next step, traps; or - for stdin",
+            required_unless_present_any = ["draft", "auto", "yes"],
+            conflicts_with_all = ["draft", "auto", "yes"]
+        )]
+        note: Option<String>,
+        #[command(flatten)]
+        drafting: Drafting,
         #[arg(
             long,
             help = "succeeded or failed; failed means the session could not finish its step"
@@ -1082,6 +1088,31 @@ pub enum FeedbackCommand {
     Unarchive {
         feedback: String,
     },
+}
+
+#[derive(Args)]
+pub struct Drafting {
+    #[arg(
+        long,
+        group = "mode",
+        help = "print a handoff built from local evidence"
+    )]
+    pub draft: bool,
+    #[arg(
+        long,
+        group = "mode",
+        help = "write that draft, marked as a draft, even with uncommitted changes"
+    )]
+    pub auto: bool,
+    #[arg(long, group = "mode", help = "write that draft as a finished handoff")]
+    pub yes: bool,
+    #[arg(
+        long,
+        requires = "mode",
+        conflicts_with = "note",
+        help = "add the last message of this Claude transcript to the draft"
+    )]
+    pub from: Option<PathBuf>,
 }
 
 #[derive(Subcommand)]

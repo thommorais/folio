@@ -3002,7 +3002,8 @@ fn hooks_install_replaces_old_entries_and_keeps_other_tools() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
     std::fs::create_dir_all(root.join(".claude")).unwrap();
-    let entry = |command: &str| serde_json::json!({"hooks": [{"type": "command", "command": command}]});
+    let entry =
+        |command: &str| serde_json::json!({"hooks": [{"type": "command", "command": command}]});
     let settings = serde_json::json!({"hooks": {"Stop": [
         entry("\"/old/folio\" capture hook stop"),
         entry("folio hook stop"),
@@ -3030,7 +3031,12 @@ fn hooks_install_replaces_old_entries_and_keeps_other_tools() {
 }
 
 fn session(root: &std::path::Path, args: &[&str]) -> (i32, String, String) {
-    attempt_in(root, root, Some("acme-web"), &[&["session"][..], args].concat())
+    attempt_in(
+        root,
+        root,
+        Some("acme-web"),
+        &[&["session"][..], args].concat(),
+    )
 }
 
 fn start_working(root: &std::path::Path, title: &str) {
@@ -3038,7 +3044,15 @@ fn start_working(root: &std::path::Path, title: &str) {
     let slug = title.to_lowercase().replace(' ', "-");
     run(
         root,
-        &["ticket", "update", &slug, "-p", "acme-web", "--status", "in_progress"],
+        &[
+            "ticket",
+            "update",
+            &slug,
+            "-p",
+            "acme-web",
+            "--status",
+            "in_progress",
+        ],
     );
 }
 
@@ -3048,7 +3062,10 @@ fn session_start_prints_the_compact_resume_and_remembers_the_ticket() {
     let root = directory.path();
     let (code, started, stderr) = session(root, &["start", "--ticket", "callback-work"]);
     assert_eq!(code, 0, "{stderr}");
-    let resume = run(root, &["resume", "callback-work", "-p", "acme-web", "--compact"]);
+    let resume = run(
+        root,
+        &["resume", "callback-work", "-p", "acme-web", "--compact"],
+    );
     assert_eq!(started, resume);
 
     start_working(root, "Other work");
@@ -3085,7 +3102,14 @@ fn session_start_passes_over_a_finished_marker() {
     assert_eq!(session(root, &["start", "--ticket", "callback-work"]).0, 0);
     run(
         root,
-        &["ticket", "resolve", "callback-work", "Done", "-p", "acme-web"],
+        &[
+            "ticket",
+            "resolve",
+            "callback-work",
+            "Done",
+            "-p",
+            "acme-web",
+        ],
     );
     start_working(root, "Next work");
     let (code, started, stderr) = session(root, &["start"]);
@@ -3123,4 +3147,206 @@ fn hook_session_start_uses_the_session_marker() {
         .unwrap();
     let context = String::from_utf8(child.wait_with_output().unwrap().stdout).unwrap();
     assert!(context.contains("callback-work"), "{context}");
+}
+
+fn git(checkout: &std::path::Path, args: &[&str]) {
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(checkout)
+        .args([
+            "-c",
+            "user.name=Folio Test",
+            "-c",
+            "user.email=folio@example.com",
+        ])
+        .args(["-c", "commit.gpgsign=false"])
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "git {args:?}");
+}
+
+fn checkout() -> tempfile::TempDir {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path();
+    git(path, &["init", "-q", "-b", "feat/callback"]);
+    std::fs::write(path.join("callback.rs"), "one\n").unwrap();
+    git(path, &["add", "."]);
+    git(path, &["commit", "-qm", "add callback"]);
+    directory
+}
+
+fn stop_in(
+    root: &std::path::Path,
+    directory: &std::path::Path,
+    session: &str,
+    args: &[&str],
+) -> (i32, String, String) {
+    let output = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(directory)
+        .env_remove("FOLIO_PROJECT")
+        .env_remove("CLAUDE_SESSION_ID")
+        .env_remove("CODEX_SESSION_ID")
+        .env("FOLIO_SESSION", session)
+        .arg("--root")
+        .arg(root)
+        .args([
+            "stop",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--outcome",
+            "succeeded",
+        ])
+        .args(args)
+        .output()
+        .unwrap();
+    (
+        output.status.code().unwrap(),
+        String::from_utf8_lossy(&output.stdout).to_string(),
+        String::from_utf8_lossy(&output.stderr).to_string(),
+    )
+}
+
+fn handoffs(root: &std::path::Path) -> Vec<serde_json::Value> {
+    let list = run(
+        root,
+        &[
+            "handoff",
+            "list",
+            "--ticket",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--json",
+        ],
+    );
+    serde_json::from_str(&list).unwrap()
+}
+
+#[test]
+fn stop_draft_prints_the_evidence_and_writes_nothing() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    run(
+        root,
+        &[
+            "ticket",
+            "create",
+            "Store state",
+            "-p",
+            "acme-web",
+            "--parent",
+            "callback-work",
+        ],
+    );
+    let checkout = checkout();
+    std::fs::write(checkout.path().join("callback.rs"), "one\ntwo\n").unwrap();
+    let (code, draft, stderr) = stop_in(root, checkout.path(), "s1", &["--draft"]);
+    assert_eq!(code, 0, "{stderr}");
+    for expected in [
+        "## State",
+        "feat/callback",
+        "callback.rs",
+        "## Next",
+        "store-state",
+        "## Traps",
+        "uncommitted",
+    ] {
+        assert!(draft.contains(expected), "{expected}: {draft}");
+    }
+    assert!(handoffs(root).is_empty());
+}
+
+#[test]
+fn stop_auto_keeps_one_draft_for_a_session() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let checkout = checkout();
+    let (code, _, stderr) = stop_in(root, checkout.path(), "s1", &["--auto"]);
+    assert_eq!(code, 0, "{stderr}");
+    std::fs::write(checkout.path().join("retry.rs"), "new\n").unwrap();
+    git(checkout.path(), &["switch", "-qc", "feat/retry"]);
+    let (code, _, stderr) = stop_in(root, checkout.path(), "s1", &["--auto"]);
+    assert_eq!(code, 0, "{stderr}");
+
+    let written = handoffs(root);
+    assert_eq!(written.len(), 1, "{written:?}");
+    assert_eq!(written[0]["meta"]["draft"], "true");
+    assert_eq!(written[0]["meta"]["dirty"], "true");
+    assert_eq!(written[0]["meta"]["outcome"], "succeeded");
+    assert_eq!(written[0]["branch"], "feat/retry");
+    assert!(written[0]["body"].as_str().unwrap().contains("retry.rs"));
+}
+
+#[test]
+fn stop_yes_writes_the_draft_as_final() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let checkout = checkout();
+    assert_eq!(stop_in(root, checkout.path(), "s1", &["--auto"]).0, 0);
+    let (code, _, stderr) = stop_in(root, checkout.path(), "s1", &["--yes"]);
+    assert_eq!(code, 0, "{stderr}");
+    let written = handoffs(root);
+    assert_eq!(written.len(), 1, "{written:?}");
+    assert!(written[0]["meta"]["draft"].is_null());
+
+    std::fs::write(checkout.path().join("dirty.rs"), "new\n").unwrap();
+    assert_eq!(stop_in(root, checkout.path(), "s2", &["--yes"]).0, 4);
+}
+
+#[test]
+fn stop_draft_reports_what_changed_since_the_last_handoff() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let checkout = checkout();
+    let (code, _, stderr) = stop_in(
+        root,
+        checkout.path(),
+        "s1",
+        &["## State\n- started\n## Next\n- add a retry test\n"],
+    );
+    assert_eq!(code, 0, "{stderr}");
+    std::fs::write(checkout.path().join("retry.rs"), "new\n").unwrap();
+    git(checkout.path(), &["add", "."]);
+    git(checkout.path(), &["commit", "-qm", "retry the callback"]);
+    git(checkout.path(), &["switch", "-qc", "feat/other"]);
+    let (_, draft, _) = stop_in(root, checkout.path(), "s2", &["--draft"]);
+    assert!(draft.contains("retry the callback"), "{draft}");
+    assert!(!draft.contains("add callback"), "{draft}");
+    assert!(draft.contains("add a retry test"), "{draft}");
+    assert!(draft.contains("was on feat/callback"), "{draft}");
+}
+
+#[test]
+fn stop_draft_quotes_the_last_message_of_a_transcript() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let checkout = checkout();
+    let outside = tempfile::tempdir().unwrap();
+    let transcript = outside.path().join("turn.jsonl");
+    let line = serde_json::json!({
+        "type": "assistant",
+        "uuid": "a1",
+        "timestamp": "2026-11-30T16:00:01Z",
+        "cwd": checkout.path(),
+        "message": {"role": "assistant", "content": [{"type": "text", "text": "The retry path still fails"}]}
+    });
+    std::fs::write(&transcript, format!("{line}\n")).unwrap();
+    let from = transcript.to_str().unwrap();
+    let (code, draft, stderr) = stop_in(root, checkout.path(), "s1", &["--draft", "--from", from]);
+    assert_eq!(code, 0, "{stderr}");
+    assert!(draft.contains("The retry path still fails"), "{draft}");
+}
+
+#[test]
+fn stop_needs_a_note_or_a_draft_flag() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let checkout = checkout();
+    assert_eq!(stop_in(root, checkout.path(), "s1", &[]).0, 2);
+    assert_eq!(
+        stop_in(root, checkout.path(), "s1", &["note", "--auto"]).0,
+        2
+    );
 }

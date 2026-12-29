@@ -78,6 +78,19 @@ folder. Pass `--branch` or `--pr` to set them, or an empty value to leave them o
 commit and pull request of the current folder. It refuses uncommitted changes
 unless you pass `--allow-dirty`.
 
+Without a note, `folio stop` builds one from the checkout, the last handoff and
+the open children:
+
+```
+folio stop TICKET --outcome succeeded --draft   # print it, write nothing
+folio stop TICKET --outcome succeeded --yes     # write it as finished
+folio stop TICKET --outcome succeeded --auto    # write it marked as a draft
+```
+
+`--auto` accepts uncommitted changes and records them. A second run in the same
+session updates that draft. `--from TRANSCRIPT` adds the last message of a Claude
+transcript.
+
 Use `-` to read a body from stdin. A handoff belongs to one ticket and requires
 `--outcome succeeded|failed`. `failed` means the session could not finish, not
 that the result was bad.

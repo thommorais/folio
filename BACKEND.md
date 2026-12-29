@@ -213,6 +213,7 @@ folio capture watch [PATH] [--interval SECONDS] [--once] [--with-thinking]
 folio hook EVENT
 folio session start [--ticket TICKET]
 folio session end
+folio stop TICKET --outcome succeeded|failed (NOTE | --draft | --auto | --yes) [--from TRANSCRIPT]
 folio capture prune [--before-days 90] [--dry-run]
 folio capture status
 
