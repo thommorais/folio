@@ -3868,3 +3868,133 @@ fn force_closes_past_the_gate_and_records_why() {
     );
     assert!(history.contains("docs only"), "{history}");
 }
+
+fn pre_compact_hook(root: &std::path::Path, directory: &std::path::Path) -> String {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let transcript = root.join("s1.jsonl");
+    let line = serde_json::json!({
+        "type": "assistant",
+        "uuid": "a1",
+        "timestamp": "2026-11-30T16:00:01Z",
+        "cwd": directory,
+        "message": {"role": "assistant", "content": [{"type": "text", "text": "Retry is next"}]}
+    });
+    std::fs::write(&transcript, format!("{line}\n")).unwrap();
+    let payload = serde_json::json!({
+        "session_id": "s1",
+        "transcript_path": transcript,
+        "cwd": directory,
+        "hook_event_name": "PreCompact",
+    });
+    let mut child = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(root)
+        .arg("--root")
+        .arg(root)
+        .args(["hook", "pre-compact"])
+        .env_remove("FOLIO_PROJECT")
+        .env_remove("FOLIO_TICKET")
+        .env_remove("FOLIO_HOOKS")
+        .env_remove("FOLIO_CAPTURE")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(payload.to_string().as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    String::from_utf8(output.stdout).unwrap()
+}
+
+fn checkpoints(root: &std::path::Path) -> Vec<serde_json::Value> {
+    let list = run(
+        root,
+        &[
+            "log",
+            "list",
+            "--ticket",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--json",
+        ],
+    );
+    let logs: Vec<serde_json::Value> = serde_json::from_str(&list).unwrap();
+    logs.into_iter()
+        .filter(|log| log["meta"]["source"] == "hook")
+        .collect()
+}
+
+#[test]
+fn pre_compact_hook_writes_a_checkpoint_log() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    start_working(root, "Other work");
+    let code = checkout();
+    git(code.path(), &["checkout", "-qb", "feat/callback-work"]);
+    std::fs::write(code.path().join("retry.rs"), "new\n").unwrap();
+    verify_log(root, "run1", "0");
+    let interview = ["-p", "acme-web"];
+    run(
+        root,
+        &[&["interview", "create", "Retry rules"][..], &interview].concat(),
+    );
+    run(
+        root,
+        &[
+            &[
+                "interview",
+                "add-question",
+                "retry-rules",
+                "How many retries?",
+            ][..],
+            &interview,
+        ]
+        .concat(),
+    );
+
+    assert_eq!(pre_compact_hook(root, code.path()), "");
+
+    let written = checkpoints(root);
+    assert_eq!(written.len(), 1, "{written:?}");
+    assert_eq!(written[0]["meta"]["session"], "s1");
+    assert_eq!(written[0]["branch"], "feat/callback-work");
+    let body = written[0]["body"].as_str().unwrap();
+    assert!(
+        body.starts_with("Checkpoint before compaction: feat/callback-work @ "),
+        "{body}"
+    );
+    assert!(
+        body.contains("- verify: 3 passed, 0 failed · run run1"),
+        "{body}"
+    );
+    assert!(
+        body.contains("- retry-rules q1: How many retries?"),
+        "{body}"
+    );
+    assert!(body.contains("- uncommitted: retry.rs"), "{body}");
+    assert!(handoffs(root).is_empty());
+}
+
+#[test]
+fn pre_compact_hook_does_not_repeat_an_unchanged_checkpoint() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    start_working(root, "Other work");
+    let code = checkout();
+    git(code.path(), &["checkout", "-qb", "feat/callback-work"]);
+
+    pre_compact_hook(root, code.path());
+    pre_compact_hook(root, code.path());
+    assert_eq!(checkpoints(root).len(), 1);
+
+    std::fs::write(code.path().join("retry.rs"), "new\n").unwrap();
+    pre_compact_hook(root, code.path());
+    assert_eq!(checkpoints(root).len(), 2);
+}

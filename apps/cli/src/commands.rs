@@ -30,8 +30,8 @@ use folio_application::{
 use folio_domain::{
     DecisionContent, DecisionOption, DecisionStatus, DomainError, EntryFilter, EntryKind,
     FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id, InterviewOption,
-    InterviewStatus, InterviewTerm, PlanFilter, PlanStatus, Priority, SearchKind, Session,
-    SessionStatus, Size, Slug, Status, TicketFilter, Wayfinder,
+    InterviewStatus, InterviewTerm, PlanFilter, PlanStatus, Priority, QuestionStatus, SearchKind,
+    Session, SessionStatus, Size, Slug, Status, TicketFilter, Wayfinder,
 };
 use folio_search::{SearchFilter, SearchIndex};
 
@@ -3578,8 +3578,10 @@ fn hook_inner(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
         return session_start_context(root, &payload);
     }
     let imported = import_hook_transcript(root.clone(), event, &payload);
-    if event == "stop" {
-        draft_hook_handoff(root, &payload)?;
+    match event {
+        "stop" => draft_hook_handoff(root, &payload)?,
+        "pre-compact" => write_hook_checkpoint(root, &payload)?,
+        _ => {}
     }
     imported
 }
@@ -3674,31 +3676,55 @@ fn hook_project(
     Ok(Some(project))
 }
 
-fn draft_hook_handoff(root: Option<PathBuf>, payload: &serde_json::Value) -> anyhow::Result<()> {
+struct HookTarget {
+    root: PathBuf,
+    project: folio_domain::Project,
+    ticket: folio_domain::Ticket,
+    session: String,
+}
+
+fn hook_target(
+    root: Option<PathBuf>,
+    payload: &serde_json::Value,
+) -> anyhow::Result<Option<HookTarget>> {
     let text = |key: &str| payload.get(key).and_then(serde_json::Value::as_str);
     let (Some(session), Some(cwd)) = (text("session_id"), text("cwd")) else {
-        return Ok(());
+        return Ok(None);
     };
     let root = fs::canonicalize(workspace_root(root.or_else(|| Some(cwd.into())))?)?;
     let store = MarkdownStore::new(root.clone());
     let directory = PathBuf::from(cwd);
     let Some(project) = hook_project(&root, &store, &directory)? else {
-        return Ok(());
+        return Ok(None);
     };
     let checkout = checkout_of(&directory);
     let Resolution::Found(ticket) =
         resolve_session_ticket(&root, &store, &project, &checkout, None)?
     else {
+        return Ok(None);
+    };
+    env::set_current_dir(&directory)?;
+    Ok(Some(HookTarget {
+        root,
+        project,
+        ticket: *ticket,
+        session: session.to_string(),
+    }))
+}
+
+fn draft_hook_handoff(root: Option<PathBuf>, payload: &serde_json::Value) -> anyhow::Result<()> {
+    let Some(target) = hook_target(root, payload)? else {
         return Ok(());
     };
-    let from = text("transcript_path")
+    let from = payload
+        .get("transcript_path")
+        .and_then(serde_json::Value::as_str)
         .map(PathBuf::from)
         .filter(|path| path.is_file());
-    env::set_current_dir(&directory)?;
     hand_off(Stop {
-        root,
-        project: project.slug.to_string(),
-        ticket: ticket.id.to_string(),
+        root: target.root,
+        project: target.project.slug.to_string(),
+        ticket: target.ticket.id.to_string(),
         note: None,
         drafting: Drafting {
             draft: false,
@@ -3708,7 +3734,78 @@ fn draft_hook_handoff(root: Option<PathBuf>, payload: &serde_json::Value) -> any
         },
         outcome: HandoffOutcome::parse("succeeded")?,
         allow_dirty: false,
-        hook_session: Some(session.to_string()),
+        hook_session: Some(target.session),
+    })?;
+    Ok(())
+}
+
+fn write_hook_checkpoint(root: Option<PathBuf>, payload: &serde_json::Value) -> anyhow::Result<()> {
+    let Some(target) = hook_target(root, payload)? else {
+        return Ok(());
+    };
+    let checkout = current_checkout(&target.root)?;
+    let _lock = runtime::lock(target.root.clone())?;
+    let folio = runtime::build(target.root);
+    let project = target.project.slug.to_string();
+    let resume = folio.resume(&project, target.ticket.id.as_str())?;
+    let questions = resume
+        .interviews
+        .iter()
+        .flat_map(|interview| {
+            interview
+                .questions
+                .iter()
+                .filter(|question| question.status == QuestionStatus::Open)
+                .map(|question| format!("{} {}: {}", interview.slug, question.id, question.title))
+        })
+        .collect();
+    let previous = resume.written_handoff.as_ref().or(resume
+        .handoff
+        .as_ref()
+        .filter(|handoff| !handoff.is_draft()));
+    let body = draft::checkpoint(
+        &draft::Evidence {
+            checkout: checkout.as_ref(),
+            previous,
+            open_children: &resume.open_children,
+            verify_run: resume.verify_run.as_ref(),
+            last_message: None,
+        },
+        questions,
+    );
+    let last = resume.logs.iter().find(|log| {
+        log.meta
+            .get("source")
+            .is_some_and(|source| source == "hook")
+            && log.meta.get("session") == Some(&target.session)
+    });
+    if last.is_some_and(|log| log.body.trim_end() == body.trim_end()) {
+        return Ok(());
+    }
+    let mut meta = provenance_meta();
+    meta.insert("source".to_string(), "hook".to_string());
+    meta.insert("session".to_string(), target.session);
+    if let Some(checkout) = &checkout {
+        meta.insert("commit".to_string(), checkout.head.clone());
+    }
+    folio.write_entry(NewEntry {
+        origin: EntryOrigin {
+            branch: checkout
+                .and_then(|checkout| checkout.branch)
+                .unwrap_or_default(),
+            pr: String::new(),
+            external_ref: String::new(),
+        },
+        project,
+        kind: EntryKind::Log,
+        ticket: Some(resume.ticket.id.to_string()),
+        plan: None,
+        title: None,
+        slug: None,
+        body,
+        tags: Vec::new(),
+        outcome: None,
+        meta,
     })?;
     Ok(())
 }

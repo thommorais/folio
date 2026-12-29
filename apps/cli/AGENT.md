@@ -97,6 +97,10 @@ folio stop TICKET --outcome succeeded --auto    # write it marked as a draft
 `session start` would pick. It does nothing when no ticket resolves or when the
 session already wrote its own handoff.
 
+`folio hook pre-compact` writes a checkpoint work log before the host compacts
+the context: the latest verify run, open interview questions and the files
+touched.
+
 `--auto` accepts uncommitted changes and records them. A second run in the same
 session updates that draft. `--from TRANSCRIPT` adds the last message of a Claude
 transcript.
