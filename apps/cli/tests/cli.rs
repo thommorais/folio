@@ -3512,3 +3512,41 @@ fn resume_labels_a_draft_and_keeps_the_written_handoff_beside_it() {
     assert!(!after.contains("draft handoff"), "{after}");
     assert!(!after.contains("written handoff"), "{after}");
 }
+
+#[test]
+fn worklog_keeps_the_evidence_of_a_verify_run() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let write = [
+        "worklog",
+        "write",
+        "report",
+        "--ticket",
+        "callback-work",
+        "-p",
+        "acme-web",
+    ];
+    let evidence = ["--run-id", "run1", "--passed", "3", "--failed", "1"];
+    run(root, &[&write[..], &evidence[..]].concat());
+    let logs = run(
+        root,
+        &[
+            "log",
+            "list",
+            "--ticket",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--json",
+        ],
+    );
+    let value: serde_json::Value = serde_json::from_str(&logs).unwrap();
+    let meta = &value[0]["meta"];
+    assert_eq!(meta["source"], "folio-verify");
+    assert_eq!(meta["run_id"], "run1");
+    assert_eq!(meta["passed"], "3");
+    assert_eq!(meta["failed"], "1");
+
+    let alone = [&write[..], &["--run-id", "run2"][..]].concat();
+    assert_eq!(attempt(root, &alone).0, 2);
+}

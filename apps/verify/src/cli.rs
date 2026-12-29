@@ -12,7 +12,7 @@ use verify_events::{Check, Judgment, Status};
 
 use crate::check::{self, Observer};
 use crate::detect;
-use crate::folio::{self, Ran, Target};
+use crate::folio::{self, Evidence, Ran, Target};
 use crate::guard;
 use crate::live::Session;
 use crate::llm::{Backend, ExcerptRequest, JudgeRequest, ProposeRequest};
@@ -926,7 +926,10 @@ fn verify(args: VerifyArgs, env: &mut Env, stdout: &mut dyn Write) -> Result<boo
     report.desktop = Some(desktop);
     if target.is_set() {
         let body = folio::body(&report);
-        let note = folio::log(&target, &body, &|argv, stdin| (env.folio)(argv, stdin));
+        let evidence = Evidence::of(&report, session.run_id());
+        let note = folio::log(&target, &evidence, &body, &|argv, stdin| {
+            (env.folio)(argv, stdin)
+        });
         report.notes.push(note);
     }
 

@@ -499,10 +499,10 @@ make `--force` one flag away, and do not pretend Git gives strong coordination.
 
 **The issue.** The best evidence in the product is not wired into the work.
 
-**Status (2026-12-28).** Items 1 (body only) and 2 are done. Not done:
-structured verify `meta` (`run_id`, pass and fail counts), the latest-run
-summary and ticket badge, the completion gate (3), and the `## Evidence`
-section in `resume --compact` (4).
+**Status (2026-12-29).** Items 1 and 2 are done: a verify log keeps `run_id` and
+the pass and fail counts in its `meta`. Not done: the latest-run summary and
+ticket badge, the completion gate (3), and the `## Evidence` section in
+`resume --compact` (4).
 
 **Proposal.** Make evidence a first-class part of the ticket.
 

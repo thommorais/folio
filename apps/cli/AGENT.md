@@ -297,6 +297,8 @@ Write content is stored as a blob; large files above 2 MB are truncated.
 `folio-verify --ticket TICKET --folio-project PROJECT` calls `folio worklog
 write`; the verify report becomes a log entry. `folio worklog write` is available
 directly for other tools and prints the new entry id.
+`folio-verify` also passes `--run-id`, `--passed` and `--failed`, which the log
+keeps in its metadata with `source = folio-verify`.
 
 ## Review findings
 

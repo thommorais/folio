@@ -36,10 +36,10 @@ use folio_domain::{
 use folio_search::{SearchFilter, SearchIndex};
 
 use crate::cli::{
-    CaptureCommand, Cli, Command, DecisionCommand, Drafting, EntryCommand, FeedbackCommand,
-    HandoffCommand, InterviewCommand, KnowledgeCommand, LogCommand, MigrateCommand, Page,
-    PlanCommand, ProjectCommand, ReviewCommand, SessionCommand, SkillsCommand, SyncCommand,
-    TicketCommand, WorklogCommand,
+    CaptureCommand, Cli, Command, DecisionCommand, Drafting, EntryCommand, Evidence,
+    FeedbackCommand, HandoffCommand, InterviewCommand, KnowledgeCommand, LogCommand,
+    MigrateCommand, Page, PlanCommand, ProjectCommand, ReviewCommand, SessionCommand,
+    SkillsCommand, SyncCommand, TicketCommand, WorklogCommand,
 };
 use crate::draft;
 use crate::export;
@@ -556,13 +556,19 @@ fn worklog(
     project: Option<String>,
     command: WorklogCommand,
 ) -> anyhow::Result<()> {
-    let (body, ticket, plan) = match command {
+    let (body, ticket, plan, evidence) = match command {
         WorklogCommand::Write {
             body,
             body_flag,
             ticket,
             plan,
-        } => (body.or(body_flag).unwrap_or_default(), ticket, plan),
+            evidence,
+        } => (
+            body.or(body_flag).unwrap_or_default(),
+            ticket,
+            plan,
+            evidence,
+        ),
         WorklogCommand::List {
             ticket,
             plan,
@@ -628,7 +634,7 @@ fn worklog(
         body: read_text(&body)?,
         tags: Vec::new(),
         outcome: None,
-        meta: provenance_meta(),
+        meta: evidence_meta(evidence),
     })?;
     if output::is_json() {
         output::entry(&entry);
@@ -636,6 +642,19 @@ fn worklog(
         println!("{}", entry.id);
     }
     Ok(())
+}
+
+fn evidence_meta(evidence: Evidence) -> BTreeMap<String, String> {
+    let mut meta = provenance_meta();
+    if let (Some(run_id), Some(passed), Some(failed)) =
+        (evidence.run_id, evidence.passed, evidence.failed)
+    {
+        meta.insert("source".to_string(), "folio-verify".to_string());
+        meta.insert("run_id".to_string(), run_id);
+        meta.insert("passed".to_string(), passed.to_string());
+        meta.insert("failed".to_string(), failed.to_string());
+    }
+    meta
 }
 
 #[allow(clippy::too_many_arguments)]

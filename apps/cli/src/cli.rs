@@ -1091,6 +1091,20 @@ pub enum FeedbackCommand {
 }
 
 #[derive(Args)]
+pub struct Evidence {
+    #[arg(
+        long,
+        requires_all = ["passed", "failed"],
+        help = "id of the folio-verify run that this log reports"
+    )]
+    pub run_id: Option<String>,
+    #[arg(long, requires = "run_id", help = "checks that passed in that run")]
+    pub passed: Option<u32>,
+    #[arg(long, requires = "run_id", help = "checks that failed in that run")]
+    pub failed: Option<u32>,
+}
+
+#[derive(Args)]
 pub struct Drafting {
     #[arg(
         long,
@@ -1209,6 +1223,8 @@ pub enum WorklogCommand {
         ticket: Option<String>,
         #[arg(long)]
         plan: Option<String>,
+        #[command(flatten)]
+        evidence: Evidence,
     },
     #[command(about = "List the logs of a ticket or plan, like `log list`")]
     List {
