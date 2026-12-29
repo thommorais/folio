@@ -211,6 +211,8 @@ folio review import --ticket TICKET [--review ID] [--all]
 folio capture import [PATH] [--dry-run] [--with-thinking] [--force]
 folio capture watch [PATH] [--interval SECONDS] [--once] [--with-thinking]
 folio hook EVENT
+folio session start [--ticket TICKET]
+folio session end
 folio capture prune [--before-days 90] [--dry-run]
 folio capture status
 

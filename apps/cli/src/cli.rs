@@ -1122,6 +1122,13 @@ pub enum CaptureCommand {
 
 #[derive(Subcommand)]
 pub enum SessionCommand {
+    #[command(about = "Bind this checkout to a ticket and print its compact resume")]
+    Start {
+        #[arg(long)]
+        ticket: Option<String>,
+    },
+    #[command(about = "Forget the ticket bound to this checkout")]
+    End,
     List {
         #[arg(long, help = "list the sessions of every project")]
         all: bool,

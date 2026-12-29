@@ -253,6 +253,8 @@ folio capture prune --before-days 90 --dry-run
 folio capture status
 folio stats
 folio doctor
+folio session start --ticket TICKET
+folio session end
 folio session list
 folio session show SESSION
 folio session attach SESSION TICKET
@@ -260,6 +262,11 @@ folio session summarize SESSION
 folio session snapshot SESSION
 folio session blob SESSION BLOB
 ```
+
+`session start` picks the ticket from `--ticket`, `FOLIO_TICKET`, the ticket this
+checkout already started, the branch name, or the only `in_progress` ticket. It
+remembers the choice for the checkout and prints the compact resume. It does not
+guess between several tickets. `session end` forgets the choice.
 
 Capture reads Claude Code transcripts locally. It does not send them anywhere;
 `sync auto` commits the session files to Git. Raw transcripts stay in `.folio/`.

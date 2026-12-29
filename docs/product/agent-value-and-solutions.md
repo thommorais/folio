@@ -127,9 +127,9 @@ session.
 
 **Status (2026-12-29).** `folio hook session-start|stop|pre-compact` exists,
 `folio capture hook` is an alias for it, `FOLIO_HOOKS=0` disables it, and
-session-start prints the compact ticket context. Not done: `folio session
-start|end` and its `.folio/` marker, the pre-compact checkpoint log, and the
-hint line when no ticket resolves.
+session-start prints the compact ticket context. `folio session start|end` keeps
+a marker per checkout in `.folio/sessions.json`, and the hook reads it. Not done:
+the pre-compact checkpoint log and the hint line when no ticket resolves.
 
 **Proposal.** Treat session boundaries as the integration point, not the CLI
 invocation. Add a `folio hook` family and ship it in the Claude Code plugin. The

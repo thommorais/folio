@@ -2,6 +2,7 @@ mod cli;
 mod commands;
 mod export;
 mod failure;
+mod marker;
 mod output;
 mod patch;
 mod present;

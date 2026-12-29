@@ -43,6 +43,7 @@ use crate::cli::{
 };
 use crate::export;
 use crate::failure::Failure;
+use crate::marker;
 use crate::output;
 use crate::patch;
 use crate::runtime;
@@ -2676,7 +2677,7 @@ fn import_reference(
     };
     let ticket = match session.ticket_id.clone() {
         Some(ticket) => Some(ticket),
-        None => resolve_session_ticket(store, project, &parsed.git_branch)?,
+        None => imported_ticket(store, project, &parsed.git_branch)?,
     };
     session.title = parsed.title.clone();
     session.cwd = parsed.cwd.clone();
@@ -2768,8 +2769,44 @@ fn sessions(
     let project = scope::optional(&root, project)?;
     let _lock = runtime::lock(root.clone())?;
     let store = MarkdownStore::new(root.clone());
-    let folio = runtime::build(root);
+    let folio = runtime::build(root.clone());
     match command {
+        SessionCommand::Start { ticket } => {
+            let project = resolve_project(&store, &scope::needed(project)?)?;
+            let checkout = checkout_of(&env::current_dir()?);
+            let ticket = match resolve_session_ticket(&root, &store, &project, &checkout, ticket)? {
+                Resolution::Found(ticket) => ticket,
+                Resolution::Several(tickets) => bail!(Failure::rejected(format!(
+                    "several tickets are in progress: {}; pass --ticket",
+                    tickets
+                        .iter()
+                        .map(|ticket| ticket.slug.to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ))),
+                Resolution::Nothing => bail!(Failure::not_found(
+                    "no ticket for this checkout; pass --ticket"
+                )),
+            };
+            marker::set(&root, &checkout, ticket.id.as_str())?;
+            let resume = folio.resume(project.slug.as_str(), ticket.slug.as_str())?;
+            if output::is_json() {
+                output::resume(&resume);
+            } else {
+                output::resume_compact(&resume);
+            }
+        }
+        SessionCommand::End => {
+            let checkout = checkout_of(&env::current_dir()?);
+            match marker::take(&root, &checkout)? {
+                Some(id) => {
+                    let name = TicketStore::get(&store, &Id::parse(&id)?)
+                        .map_or(id, |ticket| ticket.slug.to_string());
+                    println!("ended session on {name}");
+                }
+                None => println!("no active session"),
+            }
+        }
         SessionCommand::List { all, live } => {
             let projects = match project.filter(|_| !all) {
                 Some(reference) => {
@@ -3105,7 +3142,49 @@ fn find_session(
         .ok_or_else(|| Failure::not_found(format!("session {reference} not found")).into())
 }
 
+enum Resolution {
+    Found(Box<folio_domain::Ticket>),
+    Several(Vec<folio_domain::Ticket>),
+    Nothing,
+}
+
+fn checkout_of(directory: &Path) -> PathBuf {
+    directory
+        .to_str()
+        .and_then(|directory| git_output(directory, &["rev-parse", "--show-toplevel"]).ok())
+        .map_or_else(|| directory.to_path_buf(), PathBuf::from)
+}
+
 fn resolve_session_ticket(
+    root: &Path,
+    store: &MarkdownStore,
+    project: &folio_domain::Project,
+    checkout: &Path,
+    explicit: Option<String>,
+) -> anyhow::Result<Resolution> {
+    let explicit = explicit.or_else(|| env::var("FOLIO_TICKET").ok());
+    if let Some(reference) = explicit {
+        let ticket = resolve_ticket(store, project, &reference)?;
+        return Ok(Resolution::Found(Box::new(ticket)));
+    }
+    let tickets = live_tickets(store, project)?;
+    if let Some(id) = marker::get(root, checkout)?
+        && let Some(ticket) = tickets.iter().find(|ticket| {
+            ticket.id.as_str() == id
+                && !matches!(ticket.status, Status::Done | Status::Cancelled)
+        })
+    {
+        return Ok(Resolution::Found(Box::new(ticket.clone())));
+    }
+    let branch = git_output(
+        checkout.to_str().unwrap_or_default(),
+        &["rev-parse", "--abbrev-ref", "HEAD"],
+    )
+    .unwrap_or_default();
+    Ok(guess_ticket(tickets, &branch))
+}
+
+fn imported_ticket(
     store: &MarkdownStore,
     project: &folio_domain::Project,
     branch: &str,
@@ -3113,25 +3192,40 @@ fn resolve_session_ticket(
     if let Ok(reference) = env::var("FOLIO_TICKET") {
         return Ok(Some(resolve_ticket(store, project, &reference)?.id));
     }
+    Ok(match guess_ticket(live_tickets(store, project)?, branch) {
+        Resolution::Found(ticket) => Some(ticket.id),
+        Resolution::Several(_) | Resolution::Nothing => None,
+    })
+}
+
+fn live_tickets(
+    store: &MarkdownStore,
+    project: &folio_domain::Project,
+) -> anyhow::Result<Vec<folio_domain::Ticket>> {
+    let mut tickets = TicketStore::list(store, &project.id)?;
+    tickets.retain(|ticket| !ticket.audit.is_deleted());
+    Ok(tickets)
+}
+
+fn guess_ticket(tickets: Vec<folio_domain::Ticket>, branch: &str) -> Resolution {
     let candidate = branch
         .strip_prefix("feat/")
         .or_else(|| branch.split('/').next())
         .unwrap_or(branch);
-    if let Ok(slug) = Slug::parse(candidate)
-        && let Some(ticket) = TicketStore::by_slug(store, &project.id, &slug)?
-            .filter(|ticket| !ticket.audit.is_deleted())
+    if let Some(ticket) = tickets
+        .iter()
+        .find(|ticket| ticket.slug.to_string() == candidate)
     {
-        return Ok(Some(ticket.id));
+        return Resolution::Found(Box::new(ticket.clone()));
     }
-    let tickets = TicketStore::list(store, &project.id)?;
-    let in_progress: Vec<_> = tickets
+    let mut in_progress: Vec<_> = tickets
         .into_iter()
-        .filter(|ticket| ticket.status == Status::InProgress && !ticket.audit.is_deleted())
+        .filter(|ticket| ticket.status == Status::InProgress)
         .collect();
-    if in_progress.len() == 1 {
-        Ok(Some(in_progress[0].id.clone()))
-    } else {
-        Ok(None)
+    match in_progress.len() {
+        0 => Resolution::Nothing,
+        1 => Resolution::Found(Box::new(in_progress.remove(0))),
+        _ => Resolution::Several(in_progress),
     }
 }
 
@@ -3395,25 +3489,10 @@ fn session_start_context(root: Option<PathBuf>, payload: &serde_json::Value) -> 
         None if projects.len() == 1 => projects[0].clone(),
         None => return Ok(()),
     };
-    let ticket = if let Ok(reference) = env::var("FOLIO_TICKET") {
-        Some(resolve_ticket(&store, &project, &reference)?)
-    } else {
-        let branch = cwd
-            .as_deref()
-            .and_then(|cwd| {
-                git_output(
-                    cwd.to_str().unwrap_or_default(),
-                    &["rev-parse", "--abbrev-ref", "HEAD"],
-                )
-                .ok()
-            })
-            .unwrap_or_default();
-        match resolve_session_ticket(&store, &project, &branch)? {
-            Some(id) => Some(TicketStore::get(&store, &id)?),
-            None => None,
-        }
-    };
-    let Some(ticket) = ticket else {
+    let checkout = checkout_of(&directory);
+    let Resolution::Found(ticket) =
+        resolve_session_ticket(&root, &store, &project, &checkout, None)?
+    else {
         return Ok(());
     };
     let folio = runtime::build(root);

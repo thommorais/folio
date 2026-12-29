@@ -3028,3 +3028,99 @@ fn hooks_install_replaces_old_entries_and_keeps_other_tools() {
     assert_eq!(commands[0], "\"/opt/other\" hook stop");
     assert!(commands[1].ends_with("folio\" hook stop"), "{commands:?}");
 }
+
+fn session(root: &std::path::Path, args: &[&str]) -> (i32, String, String) {
+    attempt_in(root, root, Some("acme-web"), &[&["session"][..], args].concat())
+}
+
+fn start_working(root: &std::path::Path, title: &str) {
+    run(root, &["ticket", "create", title, "-p", "acme-web"]);
+    let slug = title.to_lowercase().replace(' ', "-");
+    run(
+        root,
+        &["ticket", "update", &slug, "-p", "acme-web", "--status", "in_progress"],
+    );
+}
+
+#[test]
+fn session_start_prints_the_compact_resume_and_remembers_the_ticket() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let (code, started, stderr) = session(root, &["start", "--ticket", "callback-work"]);
+    assert_eq!(code, 0, "{stderr}");
+    let resume = run(root, &["resume", "callback-work", "-p", "acme-web", "--compact"]);
+    assert_eq!(started, resume);
+
+    start_working(root, "Other work");
+    let (code, again, stderr) = session(root, &["start"]);
+    assert_eq!(code, 0, "{stderr}");
+    assert!(again.contains("callback-work"), "{again}");
+
+    let (code, ended, stderr) = session(root, &["end"]);
+    assert_eq!(code, 0, "{stderr}");
+    assert!(ended.contains("callback-work"), "{ended}");
+    let (_, after, _) = session(root, &["start"]);
+    assert!(after.contains("other-work"), "{after}");
+}
+
+#[test]
+fn session_start_does_not_guess_between_tickets() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let (code, _, stderr) = session(root, &["start"]);
+    assert_eq!(code, 3, "{stderr}");
+
+    start_working(root, "First work");
+    start_working(root, "Second work");
+    let (code, _, stderr) = session(root, &["start"]);
+    assert_eq!(code, 4);
+    assert!(stderr.contains("first-work"), "{stderr}");
+    assert!(stderr.contains("second-work"), "{stderr}");
+}
+
+#[test]
+fn session_start_passes_over_a_finished_marker() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    assert_eq!(session(root, &["start", "--ticket", "callback-work"]).0, 0);
+    run(
+        root,
+        &["ticket", "resolve", "callback-work", "Done", "-p", "acme-web"],
+    );
+    start_working(root, "Next work");
+    let (code, started, stderr) = session(root, &["start"]);
+    assert_eq!(code, 0, "{stderr}");
+    assert!(started.contains("next-work"), "{started}");
+}
+
+#[test]
+fn hook_session_start_uses_the_session_marker() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let directory = hook_workspace();
+    let root = directory.path();
+    assert_eq!(session(root, &["start", "--ticket", "callback-work"]).0, 0);
+    start_working(root, "Other work");
+    let payload = serde_json::json!({"cwd": root}).to_string();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .arg("--root")
+        .arg(root)
+        .args(["hook", "session-start"])
+        .env_remove("FOLIO_TICKET")
+        .env_remove("FOLIO_PROJECT")
+        .env_remove("FOLIO_HOOKS")
+        .env_remove("FOLIO_CAPTURE")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(payload.as_bytes())
+        .unwrap();
+    let context = String::from_utf8(child.wait_with_output().unwrap().stdout).unwrap();
+    assert!(context.contains("callback-work"), "{context}");
+}
