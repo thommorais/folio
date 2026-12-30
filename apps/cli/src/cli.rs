@@ -311,6 +311,8 @@ pub enum Command {
         tags: Vec<String>,
         #[arg(long)]
         outcome: Option<String>,
+        #[arg(long, requires = "ticket", conflicts_with_all = ["plan", "kind", "title", "tags", "outcome"])]
+        resolve: bool,
     },
     Capture {
         #[command(subcommand)]

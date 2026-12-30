@@ -330,9 +330,9 @@ reconsidered later; it is not part of this version.
 `handoff` and `resolution` commands. It will choose wrong, and the dataset gets
 noisy.
 
-**Status.** `folio note` is implemented with inference and provenance. It
-infers `doc`, `log` and `journal` only; rules 2 and 3 (`resolution`, `handoff`)
-are not done (2026-12-28).
+**Status.** `folio note` is implemented with inference and provenance. Rule 2
+is `--resolve`, which closes the ticket. Rule 3 is `--outcome`, which writes a
+handoff; there is no `--session-end`.
 
 **Proposal.** One write verb for agents, inference for the kind, typed records
 underneath.

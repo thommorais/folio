@@ -998,6 +998,64 @@ fn stamps_the_model_of_the_session_on_a_write() {
 }
 
 #[test]
+fn a_note_infers_a_handoff_and_a_resolution() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+    let note = |args: &[&str]| {
+        let mut all = vec!["note", "Done here.", "--project", "acme-web", "--json"];
+        all.extend_from_slice(args);
+        attempt(root, &all)
+    };
+    let ticket = || {
+        let shown = run(
+            root,
+            &[
+                "ticket",
+                "show",
+                "callback",
+                "--project",
+                "acme-web",
+                "--json",
+            ],
+        );
+        serde_json::from_str::<serde_json::Value>(&shown).unwrap()
+    };
+
+    let handoff = run(
+        root,
+        &[
+            "note",
+            "Next: tests.",
+            "--project",
+            "acme-web",
+            "--ticket",
+            "callback",
+            "--outcome",
+            "succeeded",
+            "--json",
+        ],
+    );
+    let handoff: serde_json::Value = serde_json::from_str(&handoff).unwrap();
+    assert_eq!(handoff["kind"], "handoff");
+
+    assert_eq!(note(&["--resolve"]).0, 2);
+    assert_eq!(
+        note(&["--resolve", "--ticket", "callback", "--title", "Page"]).0,
+        2
+    );
+    assert_eq!(
+        note(&["--resolve", "--ticket", "callback", "--outcome", "failed"]).0,
+        2
+    );
+    assert_ne!(ticket()["status"], "done");
+
+    assert_eq!(note(&["--resolve", "--ticket", "callback"]).0, 0);
+    assert_eq!(ticket()["status"], "done");
+    assert_eq!(ticket()["resolution"], "Done here.");
+}
+
+#[test]
 fn installs_an_agent_block() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
