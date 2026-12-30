@@ -5,6 +5,7 @@ mod draft;
 mod export;
 mod failure;
 mod marker;
+mod metrics;
 mod output;
 mod patch;
 mod present;

@@ -79,7 +79,7 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
             here,
         } => select_project(cli.root, project, clear, here),
         Command::Status => status(cli.root),
-        Command::Stats => stats(cli.root),
+        Command::Stats { since } => stats(cli.root, since),
         Command::Backfill { dry_run } => backfill(cli.root, dry_run),
         Command::Purge {
             project,
@@ -3645,7 +3645,10 @@ fn sanitize_component(value: &str) -> String {
     }
 }
 
-fn stats(root: Option<PathBuf>) -> anyhow::Result<()> {
+fn stats(root: Option<PathBuf>, since: Option<u32>) -> anyhow::Result<()> {
+    let now = Utc::now();
+    let window = since.map(|days| now - chrono::Duration::days(days.into()));
+    let mut loops = crate::metrics::Loop::default();
     let root = workspace_root(root)?;
     let store = MarkdownStore::new(root);
     let projects = live_projects(&store)?;
@@ -3665,20 +3668,26 @@ fn stats(root: Option<PathBuf>) -> anyhow::Result<()> {
             .iter()
             .filter(|note| !note.audit.is_deleted())
             .count(),
+        since_days: since,
+        loop_sessions: 0,
+        sessions_with_written_handoff: 0,
+        sessions_with_draft_handoff: 0,
+        stale_tickets: Vec::new(),
+        median_minutes_to_first_log: None,
     };
     for project in &projects {
-        view.tickets += TicketStore::list(&store, &project.id)?
-            .iter()
-            .filter(|ticket| !ticket.audit.is_deleted())
-            .count();
-        for session in SessionStore::list(&store, &project.id)? {
+        let mut tickets = TicketStore::list(&store, &project.id)?;
+        tickets.retain(|ticket| !ticket.audit.is_deleted());
+        view.tickets += tickets.len();
+        let sessions = SessionStore::list(&store, &project.id)?;
+        for session in &sessions {
             view.sessions += 1;
             view.events += session.event_count as usize;
         }
-        for entry in EntryStore::list(&store, &project.id)? {
-            if entry.audit.is_deleted() {
-                continue;
-            }
+        let mut entries = EntryStore::list(&store, &project.id)?;
+        entries.retain(|entry| !entry.audit.is_deleted());
+        loops.add(&tickets, &entries, &sessions, window, now);
+        for entry in &entries {
             match entry.kind {
                 EntryKind::Log => view.logs += 1,
                 EntryKind::Handoff => view.handoffs += 1,
@@ -3691,6 +3700,11 @@ fn stats(root: Option<PathBuf>) -> anyhow::Result<()> {
         view.interviews += InterviewStore::list(&store, &project.id)?.len();
         view.feedback += FeedbackStore::list(&store, &project.id)?.len();
     }
+    view.loop_sessions = loops.sessions;
+    view.sessions_with_written_handoff = loops.written;
+    view.sessions_with_draft_handoff = loops.drafted;
+    view.median_minutes_to_first_log = loops.median_minutes_to_first_log();
+    view.stale_tickets = loops.stale;
     output::stats(&view);
     Ok(())
 }

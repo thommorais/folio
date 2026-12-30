@@ -1029,6 +1029,12 @@ pub struct StatsView {
     pub interviews: usize,
     pub feedback: usize,
     pub knowledge: usize,
+    pub since_days: Option<u32>,
+    pub loop_sessions: usize,
+    pub sessions_with_written_handoff: usize,
+    pub sessions_with_draft_handoff: usize,
+    pub stale_tickets: Vec<String>,
+    pub median_minutes_to_first_log: Option<i64>,
 }
 
 #[derive(Serialize)]

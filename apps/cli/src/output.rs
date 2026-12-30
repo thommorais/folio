@@ -1145,6 +1145,23 @@ pub fn stats(view: &crate::present::StatsView) {
         "decisions: {}  interviews: {}  feedback: {}  knowledge: {}",
         view.decisions, view.interviews, view.feedback, view.knowledge
     );
+    let window = match view.since_days {
+        Some(days) => format!("last {days} days"),
+        None => "all time".to_string(),
+    };
+    println!(
+        "sessions ({window}): {}  with a written handoff: {}  with a draft only: {}",
+        view.loop_sessions, view.sessions_with_written_handoff, view.sessions_with_draft_handoff
+    );
+    match view.median_minutes_to_first_log {
+        Some(minutes) => println!("median time to first log ({window}): {minutes} minutes"),
+        None => println!("median time to first log ({window}): no data"),
+    }
+    if view.stale_tickets.is_empty() {
+        println!("stale tickets: none");
+    } else {
+        println!("stale tickets: {}", view.stale_tickets.join(", "));
+    }
 }
 
 pub fn doctor(view: &DoctorView) {

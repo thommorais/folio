@@ -4255,3 +4255,130 @@ fn doctor_reports_what_is_wired_in_the_current_folder() {
     assert!(text.contains("project: acme-web"), "{text}");
     assert!(text.contains("last written handoff: 0 days ago"), "{text}");
 }
+
+fn stats_json(root: &std::path::Path, since: &[&str]) -> serde_json::Value {
+    let out = run(root, &[&["stats", "--json"][..], since].concat());
+    serde_json::from_str(&out).unwrap()
+}
+
+fn import_session(root: &std::path::Path, session: &str) {
+    let transcript = root.join(format!("{session}.jsonl"));
+    let line = serde_json::json!({
+        "type": "assistant",
+        "uuid": session,
+        "timestamp": chrono::Utc::now().to_rfc3339(),
+        "cwd": root,
+        "message": {"role": "assistant", "content": [{"type": "text", "text": "Working"}]}
+    });
+    std::fs::write(&transcript, format!("{line}\n")).unwrap();
+    run(
+        root,
+        &[
+            "capture",
+            "import",
+            transcript.to_str().unwrap(),
+            "-p",
+            "acme-web",
+        ],
+    );
+}
+
+fn handoff_from(root: &std::path::Path, session: &str) {
+    let output = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(root)
+        .env_remove("CLAUDE_CODE_SESSION_ID")
+        .env_remove("CLAUDE_SESSION_ID")
+        .env_remove("CODEX_SESSION_ID")
+        .env("FOLIO_SESSION", session)
+        .arg("--root")
+        .arg(root)
+        .args(["handoff", "write", "Stopped", "-p", "acme-web"])
+        .args(["--ticket", "callback-work", "--outcome", "succeeded"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+}
+
+#[test]
+fn stats_counts_the_sessions_that_ended_with_a_handoff() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let code = checkout();
+    start_working(root, "Other work");
+    git(code.path(), &["checkout", "-qb", "feat/callback-work"]);
+
+    stop_hook(root, code.path(), "drafted");
+    import_session(root, "written");
+    handoff_from(root, "written");
+    import_session(root, "silent");
+
+    let all = stats_json(root, &[]);
+    assert_eq!(all["since_days"], serde_json::Value::Null);
+    assert_eq!(all["loop_sessions"], 3, "{all}");
+    assert_eq!(all["sessions_with_written_handoff"], 1, "{all}");
+    assert_eq!(all["sessions_with_draft_handoff"], 1, "{all}");
+
+    let week = stats_json(root, &["--since", "7d"]);
+    assert_eq!(week["since_days"], 7);
+    assert_eq!(week["loop_sessions"], 2, "{week}");
+    assert_eq!(week["sessions_with_draft_handoff"], 0, "{week}");
+}
+
+#[test]
+fn stats_reports_stale_work_and_time_to_the_first_log() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    start_working(root, "Other work");
+    start_working(root, "Old work");
+    run(
+        root,
+        &[
+            "log",
+            "write",
+            "Started",
+            "--ticket",
+            "other-work",
+            "-p",
+            "acme-web",
+        ],
+    );
+
+    let fresh = stats_json(root, &[]);
+    assert_eq!(fresh["stale_tickets"], serde_json::json!([]));
+    assert_eq!(fresh["median_minutes_to_first_log"], 0);
+
+    backdate_start(root, "old-work");
+    let stats = stats_json(root, &[]);
+    assert_eq!(stats["stale_tickets"], serde_json::json!(["old-work"]));
+    let text = run(root, &["stats"]);
+    assert!(text.contains("stale tickets: old-work"), "{text}");
+
+    assert_ne!(attempt(root, &["stats", "--since", "soon"]).0, 0);
+}
+
+fn backdate_start(root: &std::path::Path, slug: &str) {
+    let mut folders = vec![root.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        for item in std::fs::read_dir(folder).unwrap() {
+            let path = item.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            if !text.contains(&format!("slug: {slug}\n")) {
+                continue;
+            }
+            let lines: Vec<String> = text
+                .lines()
+                .map(|line| match line.starts_with("started_at:") {
+                    true => "started_at: 2020-01-01T00:00:00Z".to_string(),
+                    false => line.to_string(),
+                })
+                .collect();
+            std::fs::write(&path, format!("{}\n", lines.join("\n"))).unwrap();
+        }
+    }
+}

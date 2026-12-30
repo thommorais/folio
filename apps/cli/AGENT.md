@@ -289,7 +289,7 @@ folio hook session-start
 folio hook stop
 folio capture prune --before-days 90 --dry-run
 folio capture status
-folio stats
+folio stats --since 30d
 folio doctor
 folio session start --ticket TICKET
 folio session end
