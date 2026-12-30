@@ -4439,3 +4439,27 @@ fn stats_counts_recorded_resumes_and_claim_conflicts() {
         "{stats}"
     );
 }
+
+#[test]
+fn init_finds_a_project_by_name_when_its_slug_differs() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let code = tempfile::tempdir().unwrap();
+    run(root, &["project", "create", "UI Packages"]);
+    run(root, &["project", "rename", "ui-packages", "Kid-A"]);
+
+    let report = init_project(root, code.path(), "Kid-A");
+    assert!(report.contains("project ui-packages: found"), "{report}");
+
+    run(root, &["project", "create", "Kid-A"]);
+    run(root, &["project", "archive", "kid-a"]);
+    let report = init_project(root, code.path(), "kid-a ui");
+    assert!(report.contains("project kid-a-ui: created"), "{report}");
+    let report = init_project(root, code.path(), "KID-A");
+    assert!(report.contains("project ui-packages: found"), "{report}");
+
+    run(root, &["project", "unarchive", "kid-a"]);
+    let (status, _, stderr) = attempt_in(root, code.path(), None, &["init", "--project", "Kid-A"]);
+    assert_ne!(status, 0);
+    assert!(stderr.contains("kid-a, ui-packages"), "{stderr}");
+}
