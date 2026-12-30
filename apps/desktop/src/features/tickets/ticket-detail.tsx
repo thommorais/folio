@@ -1,10 +1,12 @@
 import type { Decision } from '@thom/desktop-core/domain/decision'
+import { latestVerifyRun, type VerifyRun } from '@thom/desktop-core/domain/entry'
 import type { TicketEvent } from '@thom/desktop-core/domain/event'
 import type { Plan } from '@thom/desktop-core/domain/plan'
 import { isTerminal, type Progress, type Ticket, ticketDescendants } from '@thom/desktop-core/domain/ticket'
 import type { TicketsError } from '@thom/desktop-core/ports/tickets'
 import { createMemo, createSignal, For, Match, onSettled, Show, Switch } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
+import { cn } from 'tailwind-variants'
 import { decisionPath, docPath, planPath, projectPath, ticketFullPath } from '_/app/route-paths'
 import {
 	CaretDown as ChevronDown,
@@ -64,6 +66,23 @@ type TicketDetailPaneProps = {
 	readonly onChange: (change: TicketChange) => void
 }
 
+const VerifyBadge = (props: { readonly run: VerifyRun }) => {
+	const content = useIntlayer('tickets')
+	const failed = () => props.run.failed > 0
+	const label = () => {
+		const count = failed() ? props.run.failed : props.run.passed
+		if (count === 1) return failed() ? content.verifyFailedOne.value : content.verifyPassedOne.value
+		const many = failed() ? content.verifyFailed : content.verifyPassed
+		return many({ count: String(count) }).value
+	}
+
+	return (
+		<TagChip class={cn('shrink-0', failed() ? 'text-red' : 'text-mint')} title={props.run.at.toLocaleString()}>
+			{label()}
+		</TagChip>
+	)
+}
+
 const AncestryStrip = (
 	props: Pick<
 		TicketDetailPaneProps,
@@ -81,6 +100,7 @@ const AncestryStrip = (
 		| 'ticketSlug'
 	> & {
 		readonly archived: boolean
+		readonly verify: VerifyRun | undefined
 		readonly onEditTitle: () => void
 		readonly onArchive: (archived: boolean) => void
 	},
@@ -110,6 +130,7 @@ const AncestryStrip = (
 			<span class='text-muted shrink-0 font-mono text-[11px]'>
 				{content.depth({ depth: String(props.ancestors.length + 1) }).value}
 			</span>
+			<Show when={props.verify}>{run => <VerifyBadge run={run()} />}</Show>
 			<span data-tauri-drag-region class='h-full flex-1' />
 			<IconButton
 				icon={ChevronUp}
@@ -577,6 +598,7 @@ const TicketDetailPane = (props: TicketDetailPaneProps) => {
 								saving={props.saving}
 								ticketSlug={detail().ticket.slug}
 								archived={detail().ticket.archived}
+								verify={latestVerifyRun(detail().entries)}
 								onEditTitle={() => setEditingTitle(true)}
 								onArchive={archived => props.onChange({ kind: 'edit', edit: { archived } })}
 							/>

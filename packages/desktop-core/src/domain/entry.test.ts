@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type Entry, entryHeadline, groupEntriesByDay } from './entry'
+import { type Entry, entryHeadline, groupEntriesByDay, latestVerifyRun } from './entry'
 
 const entry = (id: string, overrides: Partial<Entry> = {}): Entry => ({
 	id,
@@ -43,5 +43,29 @@ describe('groupEntriesByDay', () => {
 			['2026-12-04', ['before']],
 		])
 		expect(groups[1]?.date).toEqual(new Date('2026-12-04T22:00:00'))
+	})
+})
+
+describe('latestVerifyRun', () => {
+	const run = (runId: string, at: string) => ({ verify: { runId, passed: 3, failed: 0 }, createdAt: new Date(at) })
+
+	it('takes the newest run whatever the order of the entries', () => {
+		const entries = [
+			entry('a', run('run1', '2026-12-05T10:00:00')),
+			entry('b', run('run2', '2026-12-06T10:00:00')),
+			entry('c', { createdAt: new Date('2026-12-07T10:00:00') }),
+		]
+
+		expect(latestVerifyRun(entries)).toEqual({
+			runId: 'run2',
+			passed: 3,
+			failed: 0,
+			at: new Date('2026-12-06T10:00:00'),
+		})
+	})
+
+	it('leaves out archived logs and is empty without a run', () => {
+		expect(latestVerifyRun([entry('a', { ...run('run1', '2026-12-05T10:00:00'), archived: true })])).toBeUndefined()
+		expect(latestVerifyRun([entry('b')])).toBeUndefined()
 	})
 })

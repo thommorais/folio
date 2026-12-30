@@ -104,6 +104,13 @@ impl From<&Ticket> for TicketDto {
 }
 
 #[derive(Serialize)]
+pub struct EntryVerifyDto {
+    pub run_id: String,
+    pub passed: u32,
+    pub failed: u32,
+}
+
+#[derive(Serialize)]
 pub struct EntryDto {
     pub id: String,
     pub project_id: String,
@@ -117,6 +124,7 @@ pub struct EntryDto {
     pub pr: String,
     pub external_ref: String,
     pub outcome: Option<String>,
+    pub verify: Option<EntryVerifyDto>,
     pub created_by: String,
     pub tags: Vec<String>,
     pub created_at: DateTime<Utc>,
@@ -142,6 +150,11 @@ impl From<&Entry> for EntryDto {
             pr: entry.pr.clone(),
             external_ref: entry.external_ref.clone(),
             outcome: entry.meta.get("outcome").cloned(),
+            verify: entry.verify_run().map(|run| EntryVerifyDto {
+                run_id: run.id,
+                passed: run.passed,
+                failed: run.failed,
+            }),
             created_by: entry.created_by.clone(),
             tags: entry.tags.clone(),
             created_at: entry.created_at,
@@ -694,5 +707,52 @@ impl From<&crate::verify::VerifyRun> for VerifyRunDto {
             not_configured: run.not_configured.clone(),
             skipped: run.skipped.clone(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use chrono::Utc;
+    use folio_domain::{Entry, EntryKind, Id};
+
+    use super::EntryDto;
+
+    fn log(meta: &[(&str, &str)]) -> Entry {
+        let id = Id::parse("01MB1CN26ZKGAPY389PY2NC6C5").unwrap();
+        let meta: BTreeMap<String, String> = meta
+            .iter()
+            .map(|(key, value)| (key.to_string(), value.to_string()))
+            .collect();
+        Entry::create(
+            id.clone(),
+            id.clone(),
+            Some(id),
+            None,
+            EntryKind::Log,
+            None,
+            "",
+            "run log",
+            Vec::new(),
+            meta,
+            Utc::now(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_verify_log_carries_its_counts() {
+        let entry = log(&[
+            ("source", "folio-verify"),
+            ("run_id", "run1"),
+            ("passed", "3"),
+            ("failed", "1"),
+        ]);
+        let verify = EntryDto::from(&entry).verify.unwrap();
+
+        assert_eq!(verify.run_id, "run1");
+        assert_eq!((verify.passed, verify.failed), (3, 1));
+        assert!(EntryDto::from(&log(&[])).verify.is_none());
     }
 }
