@@ -308,7 +308,8 @@ never synced.
 `session start` picks the ticket from `--ticket`, `FOLIO_TICKET`, the ticket this
 checkout already started, the branch name, or the only `in_progress` ticket. It
 remembers the choice for the checkout and prints the compact resume. It does not
-guess between several tickets. `session end` forgets the choice.
+guess between several tickets. When none resolves, the session-start hook prints
+one line that says how to bind one. `session end` forgets the choice.
 
 Capture reads Claude Code transcripts locally. It does not send them anywhere;
 `sync auto` commits the session files to Git. Raw transcripts stay in `.folio/`.

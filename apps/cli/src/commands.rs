@@ -4099,6 +4099,44 @@ fn write_hook_checkpoint(root: Option<PathBuf>, payload: &serde_json::Value) -> 
     Ok(())
 }
 
+fn print_session_context(text: &str) {
+    println!(
+        "{}",
+        serde_json::json!({
+            "hookSpecificOutput": {
+                "hookEventName": "SessionStart",
+                "additionalContext": text,
+            }
+        })
+    );
+}
+
+fn unbound_hint(
+    root: &Path,
+    directory: &Path,
+    tickets: &[folio_domain::Ticket],
+) -> anyhow::Result<String> {
+    let root = fs::canonicalize(root)?;
+    let workspace = if fs::canonicalize(directory)?.starts_with(&root) {
+        String::new()
+    } else {
+        format!(" --root \"{}\"", root.display())
+    };
+    let mut hint =
+        format!("folio: no ticket bound, run `folio{workspace} session start --ticket <slug>`");
+    if !tickets.is_empty() {
+        let slugs: Vec<String> = tickets
+            .iter()
+            .take(HINTED)
+            .map(|ticket| ticket.slug.to_string())
+            .collect();
+        hint.push_str(&format!("; in progress: {}", slugs.join(", ")));
+    }
+    Ok(hint)
+}
+
+const HINTED: usize = 5;
+
 fn session_start_context(root: Option<PathBuf>, payload: &serde_json::Value) -> anyhow::Result<()> {
     let cwd = payload
         .get("cwd")
@@ -4114,10 +4152,16 @@ fn session_start_context(root: Option<PathBuf>, payload: &serde_json::Value) -> 
         return Ok(());
     };
     let checkout = checkout_of(&directory);
-    let Resolution::Found(ticket) =
-        resolve_session_ticket(&root, &store, &project, &checkout, None)?
-    else {
-        return Ok(());
+    let ticket = match resolve_session_ticket(&root, &store, &project, &checkout, None)? {
+        Resolution::Found(ticket) => ticket,
+        Resolution::Several(tickets) => {
+            print_session_context(&unbound_hint(&root, &directory, &tickets)?);
+            return Ok(());
+        }
+        Resolution::Nothing => {
+            print_session_context(&unbound_hint(&root, &directory, &[])?);
+            return Ok(());
+        }
     };
     let folio = runtime::build(root.clone());
     let resume = folio.resume(project.slug.as_str(), ticket.slug.as_str())?;
@@ -4159,15 +4203,7 @@ fn session_start_context(root: Option<PathBuf>, payload: &serde_json::Value) -> 
         "read more: folio resume --project {} {} --compact",
         project.slug, ticket.slug
     ));
-    println!(
-        "{}",
-        serde_json::json!({
-            "hookSpecificOutput": {
-                "hookEventName": "SessionStart",
-                "additionalContext": text,
-            }
-        })
-    );
+    print_session_context(&text);
     Ok(())
 }
 
