@@ -24,7 +24,7 @@ const DocRow = (props: { readonly project: string; readonly doc: Entry; readonly
 
 	return (
 		<li class='border-line border-b py-3'>
-			<a href={docPath(props.project, props.doc.slug)} class='text-fg block text-[13px] font-medium hover:underline'>
+			<a href={docPath(props.project, props.doc.slug)} class='text-fg block text-sm font-medium hover:underline'>
 				{title()}
 			</a>
 			<Show when={excerptOf(title(), props.doc.body)}>
@@ -91,7 +91,7 @@ const DocDetail = (props: {
 									actions={
 										<button
 											type='button'
-											class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center rounded-[5px] border px-2 text-[13px]'
+											class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7 items-center rounded-[5px] border px-2 text-sm'
 											onClick={() => editor.start(entry())}
 										>
 											{content.edit.value}
@@ -155,13 +155,13 @@ const DocsIndex = (props: {
 								type='search'
 								aria-label={content.search.value}
 								placeholder={content.search.value}
-								class='text-fg placeholder:text-faint focus-bare w-full bg-transparent text-[13px]'
+								class='text-fg placeholder:text-faint focus-bare w-full bg-transparent text-sm'
 								onInput={event => setQuery(event.currentTarget.value)}
 							/>
 						</label>
 						<button
 							type='button'
-							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center rounded-[5px] border px-2 text-[13px]'
+							class='border-edge bg-raised text-fg hover:bg-dim inline-flex h-7.5 items-center rounded-[5px] border px-2 text-sm'
 							onClick={() => setCreating(true)}
 						>
 							{content.newDoc.value}
@@ -189,10 +189,10 @@ const DocsIndex = (props: {
 				<Show when={!props.loading} fallback={<RowSkeleton rows={5} />}>
 					<section aria-labelledby='docs-project'>
 						<div class='flex items-baseline gap-2 pb-1'>
-							<h2 id='docs-project' class='text-strong text-[15px] font-semibold'>
+							<h2 id='docs-project' class='text-strong text-2xl font-semibold'>
 								{content.projectDocs.value}
 							</h2>
-							<span class='text-muted font-mono text-[11px]'>
+							<span class='text-muted font-mono text-xs'>
 								{projectDocs().length === 1
 									? content.oneDoc.value
 									: content.count({ count: String(projectDocs().length) }).value}
@@ -202,7 +202,7 @@ const DocsIndex = (props: {
 							<For
 								each={projectDocs()}
 								fallback={
-									<li class='text-muted py-3 text-[13px]'>
+									<li class='text-muted py-3 text-sm'>
 										{query().trim() === ''
 											? `${content.empty.value} ${content.emptyHint.value}`
 											: content.noMatch.value}
@@ -219,7 +219,7 @@ const DocsIndex = (props: {
 						</h2>
 						<Show
 							when={ticketDocs().length > 0}
-							fallback={<p class='text-muted py-2 text-[13px]'>{content.noTicketDocs.value}</p>}
+							fallback={<p class='text-muted py-2 text-sm'>{content.noTicketDocs.value}</p>}
 						>
 							<For each={ticketDocs()}>
 								{([ticketId, docs]) => (
