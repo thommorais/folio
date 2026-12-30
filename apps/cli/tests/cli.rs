@@ -897,6 +897,107 @@ fn writes_a_note_with_provenance() {
 }
 
 #[test]
+fn stamps_the_model_of_the_session_on_a_write() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    run(root, &["project", "create", "Acme Web"]);
+    let transcript = root.join("s1.jsonl");
+    let line = serde_json::json!({
+        "type": "assistant",
+        "uuid": "a1",
+        "sessionId": "s1",
+        "timestamp": "2026-11-30T16:00:01Z",
+        "cwd": root,
+        "message": {
+            "role": "assistant",
+            "model": "claude-test-1",
+            "content": [{"type": "text", "text": "Done"}]
+        }
+    });
+    std::fs::write(&transcript, format!("{line}\n")).unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .arg("--root")
+        .arg(root)
+        .args(["capture", "hook", "stop"])
+        .stdin(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let payload = serde_json::json!({"transcript_path": transcript, "cwd": root});
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(payload.to_string().as_bytes())
+        .unwrap();
+    assert!(child.wait().unwrap().success());
+
+    let meta = |session: &str, model: Option<&str>| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_folio"));
+        command
+            .current_dir(root)
+            .arg("--root")
+            .arg(root)
+            .args(["note", "Today.", "--project", "acme-web", "--json"])
+            .env("CLAUDECODE", "1")
+            .env("CLAUDE_CODE_SESSION_ID", session)
+            .env_remove("FOLIO_AGENT")
+            .env_remove("FOLIO_MODEL");
+        if let Some(model) = model {
+            command.env("FOLIO_MODEL", model);
+        }
+        let output = command.output().unwrap();
+        assert!(output.status.success());
+        serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap()["meta"].clone()
+    };
+    assert_eq!(meta("s1", None)["model"], "claude-test-1");
+    assert_eq!(meta("s1", Some("chosen"))["model"], "chosen");
+    assert!(meta("unknown", None).get("model").is_none());
+
+    let sessions = run(
+        root,
+        &["session", "list", "--project", "acme-web", "--json"],
+    );
+    let sessions: serde_json::Value = serde_json::from_str(&sessions).unwrap();
+    run(
+        root,
+        &["ticket", "create", "Callback work", "--project", "acme-web"],
+    );
+    run(
+        root,
+        &[
+            "session",
+            "attach",
+            sessions[0]["id"].as_str().unwrap(),
+            "callback-work",
+            "--project",
+            "acme-web",
+        ],
+    );
+    let summary = run(
+        root,
+        &[
+            "session",
+            "summarize",
+            sessions[0]["id"].as_str().unwrap(),
+            "--project",
+            "acme-web",
+            "--json",
+        ],
+    );
+    let summary: serde_json::Value = serde_json::from_str(&summary).unwrap();
+    assert_eq!(summary["meta"]["model"], "claude-test-1");
+}
+
+#[test]
 fn installs_an_agent_block() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();

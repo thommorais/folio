@@ -458,6 +458,7 @@ fn hand_off(request: Stop) -> anyhow::Result<Handoff> {
         meta.insert("source".to_string(), "hook".to_string());
         meta.insert("session".to_string(), session);
     }
+    stamp_model(&root, &mut meta);
     let written = note.as_deref().map(read_text).transpose()?;
 
     let _lock = runtime::lock(root.clone())?;
@@ -617,7 +618,7 @@ fn worklog(
         bail!(Failure::rejected("give --ticket or --plan"));
     }
     let selected = scope::optional(&root, project.clone())?;
-    let folio = runtime::build(root);
+    let folio = runtime::build(root.clone());
     let project = match (project, ticket_or_plan(ticket.as_deref(), plan.as_deref())) {
         (None, Some((target, reference))) => {
             let nearest = folio.locate(selected.as_deref(), target, reference)?;
@@ -648,7 +649,7 @@ fn worklog(
         body: read_text(&body)?,
         tags: Vec::new(),
         outcome: None,
-        meta: evidence_meta(evidence),
+        meta: evidence_meta(&root, evidence),
     })?;
     if output::is_json() {
         output::entry(&entry);
@@ -658,8 +659,8 @@ fn worklog(
     Ok(())
 }
 
-fn evidence_meta(evidence: Evidence) -> BTreeMap<String, String> {
-    let mut meta = provenance_meta();
+fn evidence_meta(root: &Path, evidence: Evidence) -> BTreeMap<String, String> {
+    let mut meta = stamped_meta(root);
     if let (Some(run_id), Some(passed), Some(failed)) =
         (evidence.run_id, evidence.passed, evidence.failed)
     {
@@ -686,7 +687,7 @@ fn note(
     let root = workspace_root(root)?;
     let project = scope::require(&root, project)?;
     let _lock = runtime::lock(root.clone())?;
-    let folio = runtime::build(root);
+    let folio = runtime::build(root.clone());
     let kind = match kind.as_deref() {
         Some("auto") | None if title.is_some() => EntryKind::Doc,
         Some("auto") | None if ticket.is_some() || plan.is_some() => EntryKind::Log,
@@ -727,10 +728,40 @@ fn note(
         body,
         tags,
         outcome,
-        meta: provenance_meta(),
+        meta: stamped_meta(&root),
     })?;
     output::entry(&entry);
     Ok(())
+}
+
+fn stamped_meta(root: &Path) -> BTreeMap<String, String> {
+    let mut meta = provenance_meta();
+    stamp_model(root, &mut meta);
+    meta
+}
+
+fn stamp_model(root: &Path, meta: &mut BTreeMap<String, String>) {
+    let model = env::var("FOLIO_MODEL")
+        .ok()
+        .filter(|model| !model.is_empty())
+        .or_else(|| captured_model(root, meta.get("session")?));
+    if let Some(model) = model {
+        meta.insert("model".to_string(), model);
+    }
+}
+
+fn captured_model(root: &Path, session: &str) -> Option<String> {
+    let store = MarkdownStore::new(root.to_path_buf());
+    live_projects(&store)
+        .ok()?
+        .iter()
+        .find_map(|project| {
+            SessionStore::by_source(&store, &project.id, "claude-code", session)
+                .ok()
+                .flatten()
+        })
+        .map(|session| session.model)
+        .filter(|model| !model.is_empty())
 }
 
 fn provenance_meta() -> BTreeMap<String, String> {
@@ -1925,7 +1956,7 @@ fn plan(
     };
     let project = project_of(&root, project, reference)?;
     let _lock = runtime::lock(root.clone())?;
-    let folio = runtime::build(root);
+    let folio = runtime::build(root.clone());
     match command {
         PlanCommand::Create {
             title,
@@ -2052,7 +2083,7 @@ fn entries(
                 body: read_text(&body)?,
                 tags,
                 outcome: None,
-                meta: provenance_meta(),
+                meta: stamped_meta(&root),
             };
             output::entry(&folio.write_entry(input)?);
         }
@@ -2170,7 +2201,7 @@ fn logs(root: Option<PathBuf>, project: Option<String>, command: LogCommand) -> 
     };
     let project = project_of(&root, project, reference)?;
     let _lock = runtime::lock(root.clone())?;
-    let folio = runtime::build(root);
+    let folio = runtime::build(root.clone());
     match command {
         LogCommand::Write {
             body,
@@ -2192,7 +2223,7 @@ fn logs(root: Option<PathBuf>, project: Option<String>, command: LogCommand) -> 
                 body: read_text(&body)?,
                 tags,
                 outcome: None,
-                meta: provenance_meta(),
+                meta: stamped_meta(&root),
             };
             output::entry(&folio.write_entry(input)?);
         }
@@ -2259,7 +2290,7 @@ fn handoffs(
     };
     let project = project_of(&root, project, reference)?;
     let _lock = runtime::lock(root.clone())?;
-    let folio = runtime::build(root);
+    let folio = runtime::build(root.clone());
     match command {
         HandoffCommand::Write {
             ticket,
@@ -2278,7 +2309,7 @@ fn handoffs(
                 body: read_text(&body)?,
                 tags,
                 outcome: Some(HandoffOutcome::parse(&outcome)?),
-                meta: provenance_meta(),
+                meta: stamped_meta(&root),
             };
             output::entry(&folio.write_entry(input)?);
         }
@@ -3192,6 +3223,9 @@ fn sessions(
             meta.insert("agent".to_string(), session.agent.clone());
             meta.insert("session".to_string(), session.source_session_id.clone());
             meta.insert("draft".to_string(), "true".to_string());
+            if !session.model.is_empty() {
+                meta.insert("model".to_string(), session.model.clone());
+            }
             let existing = folio
                 .entries_for_ticket(project.slug.as_str(), ticket.slug.as_str(), kind)?
                 .into_iter()
@@ -3983,7 +4017,7 @@ fn write_hook_checkpoint(root: Option<PathBuf>, payload: &serde_json::Value) -> 
     };
     let checkout = current_checkout(&target.root)?;
     let _lock = runtime::lock(target.root.clone())?;
-    let folio = runtime::build(target.root);
+    let folio = runtime::build(target.root.clone());
     let project = target.project.slug.to_string();
     let resume = folio.resume(&project, target.ticket.id.as_str())?;
     let questions = resume
@@ -4023,6 +4057,7 @@ fn write_hook_checkpoint(root: Option<PathBuf>, payload: &serde_json::Value) -> 
     let mut meta = provenance_meta();
     meta.insert("source".to_string(), "hook".to_string());
     meta.insert("session".to_string(), target.session);
+    stamp_model(&target.root, &mut meta);
     if let Some(checkout) = &checkout {
         meta.insert("commit".to_string(), checkout.head.clone());
     }

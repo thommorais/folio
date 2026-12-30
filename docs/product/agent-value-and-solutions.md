@@ -410,8 +410,9 @@ Use it immediately for:
 - review findings published as tickets;
 - a future filter: "by Claude Code", "by me".
 
-**Status.** Phase A provenance is stamped by `note` and the entry commands,
-without `model` (not done, 2026-12-28).
+**Status.** Phase A provenance is stamped by `note` and the entry commands.
+`model` is `FOLIO_MODEL`, or the model of the captured session. It is absent
+until the session is first captured.
 Phase B is implemented as an append-only `tickets/<ticket-id>/events.ndjson`
 with `folio ticket history`.
 
