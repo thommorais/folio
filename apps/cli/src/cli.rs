@@ -57,6 +57,11 @@ pub enum Command {
         agent: Option<String>,
         #[arg(long)]
         hooks: bool,
+        #[arg(
+            long,
+            help = "find or create this project and bind the current folder to it"
+        )]
+        project: Option<String>,
     },
     #[command(
         about = "Show or select the default project",

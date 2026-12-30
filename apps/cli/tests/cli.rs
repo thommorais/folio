@@ -3998,3 +3998,82 @@ fn pre_compact_hook_does_not_repeat_an_unchanged_checkpoint() {
     pre_compact_hook(root, code.path());
     assert_eq!(checkpoints(root).len(), 2);
 }
+
+fn init_project(root: &std::path::Path, code: &std::path::Path, project: &str) -> String {
+    let (status, stdout, stderr) = attempt_in(
+        root,
+        code,
+        None,
+        &["init", "--project", project, "--agent", "claude", "--hooks"],
+    );
+    assert_eq!(status, 0, "{stderr}");
+    stdout
+}
+
+#[test]
+fn init_with_a_project_wires_the_code_folder_and_not_the_workspace() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let directory = hook_workspace();
+    let root = directory.path();
+    let code = tempfile::tempdir().unwrap();
+
+    let report = init_project(root, code.path(), "acme-web");
+    assert!(report.contains("project acme-web: found"), "{report}");
+    assert!(report.contains("next: "), "{report}");
+    assert!(!root.join(".claude").exists());
+    assert!(!root.join("CLAUDE.md").exists());
+    let block = std::fs::read_to_string(code.path().join("CLAUDE.md")).unwrap();
+    assert!(block.contains("<!-- folio:start -->"), "{block}");
+
+    let settings_path = code.path().join(".claude/settings.local.json");
+    let settings = std::fs::read_to_string(&settings_path).unwrap();
+    let value: serde_json::Value = serde_json::from_str(&settings).unwrap();
+    let command = value["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+        .as_str()
+        .unwrap();
+    let payload = serde_json::json!({"cwd": code.path(), "hook_event_name": "SessionStart"});
+    let mut hook = Command::new("sh")
+        .args(["-c", command])
+        .current_dir(code.path())
+        .env("FOLIO_TICKET", "callback-work")
+        .env_remove("FOLIO_PROJECT")
+        .env_remove("FOLIO_ROOT")
+        .env_remove("FOLIO_HOOKS")
+        .env_remove("FOLIO_CAPTURE")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let _ = hook
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(payload.to_string().as_bytes());
+    let context = String::from_utf8(hook.wait_with_output().unwrap().stdout).unwrap();
+    assert!(context.contains("callback-work"), "{command}: {context}");
+
+    let again = init_project(root, code.path(), "acme-web");
+    assert!(again.contains("CLAUDE.md: unchanged"), "{again}");
+    assert!(again.contains("settings.local.json: unchanged"), "{again}");
+    assert_eq!(std::fs::read_to_string(&settings_path).unwrap(), settings);
+}
+
+#[test]
+fn init_with_an_unknown_project_creates_it_once() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let code = tempfile::tempdir().unwrap();
+
+    let report = init_project(root, code.path(), "Billing API");
+    assert!(report.contains("project billing-api: created"), "{report}");
+    let again = init_project(root, code.path(), "Billing API");
+    assert!(again.contains("project billing-api: found"), "{again}");
+
+    let (status, _, stderr) =
+        attempt_in(root, code.path(), None, &["ticket", "create", "Invoices"]);
+    assert_eq!(status, 0, "{stderr}");
+    let listed = run(root, &["ticket", "list", "-p", "billing-api"]);
+    assert!(listed.contains("invoices"), "{listed}");
+}

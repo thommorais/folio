@@ -60,7 +60,8 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
             path,
             agent,
             hooks,
-        } => init(cli.root, name, path, agent, hooks),
+            project,
+        } => init(cli.root, name, path, agent, hooks, project),
         Command::Use {
             project,
             clear,
@@ -1263,6 +1264,7 @@ fn init(
     path: Option<PathBuf>,
     agent: Option<String>,
     hooks: bool,
+    project: Option<String>,
 ) -> anyhow::Result<()> {
     let root = path
         .or(root)
@@ -1272,24 +1274,84 @@ fn init(
     std::fs::create_dir_all(&root).context("cannot create workspace directory")?;
     let store = MarkdownStore::new(root.clone());
     let info = store.init(name.as_deref().unwrap_or("folio"))?;
+    let root = fs::canonicalize(&root)?;
+    let mut report = Vec::new();
+    let mut checkout = None;
+    let mut bound = None;
+    if let Some(reference) = project {
+        let directory = fs::canonicalize(env::current_dir()?)?;
+        let _lock = runtime::lock(root.clone())?;
+        let (slug, created) = find_or_create_project(&root, &reference)?;
+        let outcome = if created { "created" } else { "found" };
+        report.push(format!("project {slug}: {outcome}"));
+        scope::bind(&root, &directory, &slug)?;
+        report.push(format!("folder {}: bound to {slug}", directory.display()));
+        if !directory.starts_with(&root) {
+            checkout = Some(directory);
+        }
+        bound = Some(slug);
+    }
+    let target = checkout.as_deref().unwrap_or(&root);
     if let Some(agent) = agent.as_deref() {
-        install_agent_block(&root, agent)?;
+        report.extend(install_agent_block(target, agent)?);
     }
     if hooks {
-        install_claude_hooks(&root)?;
+        report.push(install_claude_hooks(&root, checkout.as_deref())?);
     }
     if output::is_json() {
         output::workspace_info(&info);
-    } else {
-        println!("workspace {} at {}", info.name, root.display());
+        return Ok(());
+    }
+    println!("workspace {} at {}", info.name, root.display());
+    for line in report {
+        println!("{line}");
+    }
+    if let Some(slug) = bound {
+        println!(
+            "next: folio --root \"{}\" ticket list -p {slug}",
+            root.display()
+        );
     }
     Ok(())
 }
 
-fn install_claude_hooks(root: &Path) -> anyhow::Result<()> {
-    let directory = root.join(".claude");
+fn find_or_create_project(root: &Path, reference: &str) -> anyhow::Result<(String, bool)> {
+    let folio = runtime::build(root.to_path_buf());
+    let slug = Slug::from_title(reference)?;
+    match folio
+        .project_ref(reference)
+        .or_else(|_| folio.project_ref(slug.as_str()))
+    {
+        Ok(project) => Ok((project.slug.to_string(), false)),
+        Err(DomainError::NotFound(_)) => {
+            let project = folio.create_project(reference, "")?;
+            Ok((project.slug.to_string(), true))
+        }
+        Err(error) => Err(error.into()),
+    }
+}
+
+fn write_if_changed(path: &Path, text: &str) -> anyhow::Result<String> {
+    let outcome = if fs::read_to_string(path).is_ok_and(|existing| existing == text) {
+        "unchanged"
+    } else {
+        fs::write(path, text).with_context(|| format!("cannot write {}", path.display()))?;
+        "written"
+    };
+    Ok(format!("{}: {outcome}", path.display()))
+}
+
+fn install_claude_hooks(root: &Path, checkout: Option<&Path>) -> anyhow::Result<String> {
+    let directory = checkout.unwrap_or(root).join(".claude");
     fs::create_dir_all(&directory)?;
-    let path = directory.join("settings.json");
+    let path = directory.join(match checkout {
+        Some(_) => "settings.local.json",
+        None => "settings.json",
+    });
+    let workspace = match checkout {
+        Some(_) => format!(" --root \"{}\"", root.display()),
+        None => String::new(),
+    };
     let mut settings: serde_json::Value = if path.exists() {
         serde_json::from_str(&fs::read_to_string(&path)?)?
     } else {
@@ -1309,7 +1371,7 @@ fn install_claude_hooks(root: &Path) -> anyhow::Result<()> {
         ("Stop", "stop"),
         ("PreCompact", "pre-compact"),
     ] {
-        let command = format!("\"{}\" hook {action}", executable.display());
+        let command = format!("\"{}\"{workspace} hook {action}", executable.display());
         let entries = hooks
             .entry(event)
             .or_insert_with(|| serde_json::json!([]))
@@ -1333,8 +1395,7 @@ fn install_claude_hooks(root: &Path) -> anyhow::Result<()> {
             "hooks": [{"type": "command", "command": command}]
         }));
     }
-    fs::write(&path, serde_json::to_string_pretty(&settings)?)?;
-    Ok(())
+    write_if_changed(&path, &serde_json::to_string_pretty(&settings)?)
 }
 
 fn is_folio_hook(command: &str, executable: &Path, action: &str) -> bool {
@@ -1345,9 +1406,11 @@ fn is_folio_hook(command: &str, executable: &Path, action: &str) -> bool {
     command.contains("capture hook")
         || command == format!("folio hook {action}")
         || command.ends_with(&format!("{name}\" hook {action}"))
+        || (command.contains(&format!("{name}\" --root "))
+            && command.ends_with(&format!(" hook {action}")))
 }
 
-fn install_agent_block(root: &Path, agent: &str) -> anyhow::Result<()> {
+fn install_agent_block(root: &Path, agent: &str) -> anyhow::Result<Vec<String>> {
     let block = "<!-- folio:start -->\n## folio\nBefore your first action, read `folio skills`.\nBefore you finish, write a handoff with `folio handoff write`.\n<!-- folio:end -->";
     let files: Vec<&str> = match agent {
         "claude" => vec!["CLAUDE.md"],
@@ -1357,6 +1420,7 @@ fn install_agent_block(root: &Path, agent: &str) -> anyhow::Result<()> {
             "unknown agent {other}; use claude, codex or both"
         ))),
     };
+    let mut report = Vec::new();
     for file in files {
         let path = root.join(file);
         let existing = fs::read_to_string(&path).unwrap_or_default();
@@ -1374,9 +1438,9 @@ fn install_agent_block(root: &Path, agent: &str) -> anyhow::Result<()> {
             next.push_str(&format!("\n{block}\n"));
             next
         };
-        fs::write(&path, next)?;
+        report.push(write_if_changed(&path, &next)?);
     }
-    Ok(())
+    Ok(report)
 }
 
 fn select_project(
