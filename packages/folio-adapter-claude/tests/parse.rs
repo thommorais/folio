@@ -138,3 +138,29 @@ fn includes_thinking_when_requested() {
             .any(|event| event.kind == SessionEventKind::Thinking)
     );
 }
+
+#[test]
+fn a_synthetic_message_keeps_the_last_real_model() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().join("projects");
+    fs::create_dir_all(root.join("encoded")).unwrap();
+    let message = |uuid: &str, model: &str| {
+        json!({
+            "type": "assistant",
+            "uuid": uuid,
+            "timestamp": "2026-11-30T16:00:00Z",
+            "cwd": "/tmp/acme",
+            "message": {"role": "assistant", "model": model, "content": [{"type": "text", "text": "Hi"}]}
+        })
+    };
+    let text = format!(
+        "{}\n{}\n",
+        message("a1", "claude-sonnet"),
+        message("a2", "<synthetic>")
+    );
+    fs::write(root.join("encoded/abc.jsonl"), text).unwrap();
+    let source = ClaudeSource::new(&root);
+    let refs = source.discover().unwrap();
+    let parsed = source.parse(&refs[0], ParseOptions::default()).unwrap();
+    assert_eq!(parsed.model, "claude-sonnet");
+}
