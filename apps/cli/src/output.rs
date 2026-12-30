@@ -1124,8 +1124,10 @@ pub fn capture_status(status: &CaptureStatusView) {
     );
 }
 
-pub fn resume_compact(resume: &folio_application::Resume) {
-    print!("{}", crate::compact::render(resume));
+pub fn resume_compact(resume: &folio_application::Resume) -> String {
+    let text = crate::compact::render(resume);
+    print!("{text}");
+    text
 }
 
 pub fn stats(view: &crate::present::StatsView) {
@@ -1145,6 +1147,33 @@ pub fn stats(view: &crate::present::StatsView) {
         "decisions: {}  interviews: {}  feedback: {}  knowledge: {}",
         view.decisions, view.interviews, view.feedback, view.knowledge
     );
+    let window = match view.since_days {
+        Some(days) => format!("last {days} days"),
+        None => "all time".to_string(),
+    };
+    println!(
+        "sessions ({window}): {}  with a written handoff: {}  with a draft only: {}",
+        view.loop_sessions, view.sessions_with_written_handoff, view.sessions_with_draft_handoff
+    );
+    match view.median_minutes_to_first_log {
+        Some(minutes) => println!("median time to first log ({window}): {minutes} minutes"),
+        None => println!("median time to first log ({window}): no data"),
+    }
+    if view.stale_tickets.is_empty() {
+        println!("stale tickets: none");
+    } else {
+        println!("stale tickets: {}", view.stale_tickets.join(", "));
+    }
+    let (Some(resumes), Some(per_day), Some(conflicts)) =
+        (view.resumes, view.resumes_per_day, view.claim_conflicts)
+    else {
+        println!("usage: not recorded (set FOLIO_USAGE=1)");
+        return;
+    };
+    println!("resumes ({window}): {resumes}  per day: {per_day:.1}  claim conflicts: {conflicts}");
+    if let Some(tokens) = view.median_resume_tokens {
+        println!("median compact resume ({window}): about {tokens} tokens");
+    }
 }
 
 pub fn doctor(view: &DoctorView) {

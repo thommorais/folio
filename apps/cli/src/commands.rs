@@ -49,6 +49,7 @@ use crate::output;
 use crate::patch;
 use crate::runtime;
 use crate::scope;
+use crate::usage;
 
 const SEARCH_LIMIT: u32 = 100;
 const PULL_REQUEST_TIMEOUT: Duration = Duration::from_secs(2);
@@ -79,7 +80,7 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
             here,
         } => select_project(cli.root, project, clear, here),
         Command::Status => status(cli.root),
-        Command::Stats => stats(cli.root),
+        Command::Stats { since } => stats(cli.root, since),
         Command::Backfill { dry_run } => backfill(cli.root, dry_run),
         Command::Purge {
             project,
@@ -210,14 +211,17 @@ fn claim(
     let root = workspace_root(root)?;
     let project = project_of(&root, project, Some((Target::Ticket, &ticket)))?;
     let _lock = runtime::lock(root.clone())?;
-    let folio = runtime::build(root);
+    let folio = runtime::build(root.clone());
     let actor = folio.actor().to_string();
     let session = session
         .or_else(|| env::var("FOLIO_SESSION").ok())
         .or_else(|| env::var("CLAUDE_SESSION_ID").ok())
         .unwrap_or_else(|| "-".to_string());
-    let claim = folio.claim_ticket(&project, &ticket, &actor, &session, ttl_minutes, force)?;
-    output::claim(&claim);
+    let claim = folio.claim_ticket(&project, &ticket, &actor, &session, ttl_minutes, force);
+    if matches!(claim, Err(DomainError::Conflict(_))) {
+        usage::claim_conflict(&root, &ticket);
+    }
+    output::claim(&claim?);
     Ok(())
 }
 
@@ -2415,13 +2419,15 @@ fn resume(
 ) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
     let project = project_of(&root, project, Some((Target::Ticket, &ticket)))?;
-    let folio = runtime::build(root);
+    let folio = runtime::build(root.clone());
     let resume = folio.resume(&project, &ticket)?;
-    if compact && !output::is_json() {
-        output::resume_compact(&resume);
+    let text = if compact && !output::is_json() {
+        Some(output::resume_compact(&resume))
     } else {
         output::resume(&resume);
-    }
+        None
+    };
+    usage::resumed(&root, resume.ticket.id.as_str(), text.as_deref());
     Ok(())
 }
 
@@ -3135,11 +3141,13 @@ fn sessions(
             };
             marker::set(&root, &checkout, ticket.id.as_str())?;
             let resume = folio.resume(project.slug.as_str(), ticket.slug.as_str())?;
-            if output::is_json() {
+            let text = if output::is_json() {
                 output::resume(&resume);
+                None
             } else {
-                output::resume_compact(&resume);
-            }
+                Some(output::resume_compact(&resume))
+            };
+            usage::resumed(&root, resume.ticket.id.as_str(), text.as_deref());
         }
         SessionCommand::End => {
             let checkout = checkout_of(&env::current_dir()?);
@@ -3645,9 +3653,12 @@ fn sanitize_component(value: &str) -> String {
     }
 }
 
-fn stats(root: Option<PathBuf>) -> anyhow::Result<()> {
+fn stats(root: Option<PathBuf>, since: Option<u32>) -> anyhow::Result<()> {
+    let now = Utc::now();
+    let window = since.map(|days| now - chrono::Duration::days(days.into()));
+    let mut loops = crate::metrics::Loop::default();
     let root = workspace_root(root)?;
-    let store = MarkdownStore::new(root);
+    let store = MarkdownStore::new(root.clone());
     let projects = live_projects(&store)?;
     let mut view = crate::present::StatsView {
         projects: projects.len(),
@@ -3665,20 +3676,30 @@ fn stats(root: Option<PathBuf>) -> anyhow::Result<()> {
             .iter()
             .filter(|note| !note.audit.is_deleted())
             .count(),
+        since_days: since,
+        loop_sessions: 0,
+        sessions_with_written_handoff: 0,
+        sessions_with_draft_handoff: 0,
+        stale_tickets: Vec::new(),
+        median_minutes_to_first_log: None,
+        resumes: None,
+        resumes_per_day: None,
+        median_resume_tokens: None,
+        claim_conflicts: None,
     };
     for project in &projects {
-        view.tickets += TicketStore::list(&store, &project.id)?
-            .iter()
-            .filter(|ticket| !ticket.audit.is_deleted())
-            .count();
-        for session in SessionStore::list(&store, &project.id)? {
+        let mut tickets = TicketStore::list(&store, &project.id)?;
+        tickets.retain(|ticket| !ticket.audit.is_deleted());
+        view.tickets += tickets.len();
+        let sessions = SessionStore::list(&store, &project.id)?;
+        for session in &sessions {
             view.sessions += 1;
             view.events += session.event_count as usize;
         }
-        for entry in EntryStore::list(&store, &project.id)? {
-            if entry.audit.is_deleted() {
-                continue;
-            }
+        let mut entries = EntryStore::list(&store, &project.id)?;
+        entries.retain(|entry| !entry.audit.is_deleted());
+        loops.add(&tickets, &entries, &sessions, window, now);
+        for entry in &entries {
             match entry.kind {
                 EntryKind::Log => view.logs += 1,
                 EntryKind::Handoff => view.handoffs += 1,
@@ -3690,6 +3711,18 @@ fn stats(root: Option<PathBuf>) -> anyhow::Result<()> {
         view.decisions += DecisionStore::list(&store, &project.id)?.len();
         view.interviews += InterviewStore::list(&store, &project.id)?.len();
         view.feedback += FeedbackStore::list(&store, &project.id)?.len();
+    }
+    view.loop_sessions = loops.sessions;
+    view.sessions_with_written_handoff = loops.written;
+    view.sessions_with_draft_handoff = loops.drafted;
+    view.median_minutes_to_first_log = loops.median_minutes_to_first_log();
+    view.stale_tickets = loops.stale;
+    if let Some(events) = usage::read(&root)? {
+        let recorded = crate::metrics::usage(&events, since, now);
+        view.resumes = Some(recorded.resumes);
+        view.resumes_per_day = Some(recorded.resumes_per_day);
+        view.median_resume_tokens = recorded.median_resume_tokens;
+        view.claim_conflicts = Some(recorded.claim_conflicts);
     }
     output::stats(&view);
     Ok(())
@@ -4071,8 +4104,9 @@ fn session_start_context(root: Option<PathBuf>, payload: &serde_json::Value) -> 
     else {
         return Ok(());
     };
-    let folio = runtime::build(root);
+    let folio = runtime::build(root.clone());
     let resume = folio.resume(project.slug.as_str(), ticket.slug.as_str())?;
+    usage::resumed(&root, resume.ticket.id.as_str(), None);
     let mut text = format!(
         "folio ticket: {} — {}\nproject: {}\nstatus: {} · {}\n",
         ticket.slug,

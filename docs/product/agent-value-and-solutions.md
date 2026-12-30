@@ -541,8 +541,11 @@ link and evidence, not a full sync.
 ### 4.8 Prove it: instrumentation and a benchmark
 
 **Status.** `folio stats` and `folio doctor` now expose local workspace, capture
-and sync counts. `stats` has no `--since` and none of the loop metrics below
-(2026-12-28). The benchmark is not run yet.
+and sync counts. `stats --since` reports sessions ending with a written or draft
+handoff, stale tickets and median time to first log. With `FOLIO_USAGE=1`,
+resumes, estimated compact resume tokens and claim conflicts are recorded in
+`.folio/usage.ndjson`, which is never synced.
+The benchmark is not run yet.
 
 **Proposal.** Instrument the loop locally, then run a small honest benchmark.
 

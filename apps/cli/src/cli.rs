@@ -91,7 +91,15 @@ pub enum Command {
         here: bool,
     },
     Status,
-    Stats,
+    Stats {
+        #[arg(
+            long,
+            value_name = "DAYS",
+            value_parser = days,
+            help = "limit the loop metrics to this window, such as 30d"
+        )]
+        since: Option<u32>,
+    },
     #[command(
         about = "Fill ticket start, close and archive times from ticket history",
         long_about = "Fill ticket start, close and archive times from ticket history.\n\nReads events.ndjson of each ticket. A time stays empty when no event records it. Values that are set are kept."
@@ -1290,4 +1298,11 @@ pub enum ReviewCommand {
         #[arg(long)]
         all: bool,
     },
+}
+
+fn days(value: &str) -> Result<u32, String> {
+    value
+        .strip_suffix('d')
+        .and_then(|number| number.parse().ok())
+        .ok_or_else(|| "give a number of days, such as 30d".to_string())
 }
