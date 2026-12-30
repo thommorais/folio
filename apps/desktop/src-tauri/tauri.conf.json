@@ -22,7 +22,9 @@
         "trafficLightPosition": {
           "x": 17,
           "y": 27
-        }
+        },
+        "visible": false,
+        "backgroundColor": "#262626"
       }
     ],
     "security": {

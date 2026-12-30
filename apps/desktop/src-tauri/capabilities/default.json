@@ -7,6 +7,8 @@
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",
+    "core:window:allow-show",
+    "core:window:allow-set-background-color",
     "deep-link:default",
     "dialog:allow-open"
   ]
