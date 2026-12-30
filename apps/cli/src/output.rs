@@ -1166,10 +1166,27 @@ pub fn doctor(view: &DoctorView) {
         println!("git: not a repository");
     }
     println!(
+        "folder: {}  project: {}",
+        view.folder,
+        view.project.as_deref().unwrap_or("none bound")
+    );
+    println!(
         "agent blocks: CLAUDE.md {}  AGENTS.md {}",
         if view.claude_block { "yes" } else { "no" },
         if view.codex_block { "yes" } else { "no" }
     );
+    if view.hooks.is_empty() {
+        println!("hooks: none");
+    } else {
+        println!("hooks: {}", view.hooks.join(", "));
+    }
+    match view.last_handoff {
+        Some(at) => println!(
+            "last written handoff: {} days ago",
+            (chrono::Utc::now() - at).num_days()
+        ),
+        None => println!("last written handoff: none"),
+    }
     println!(
         "capture: {} sessions  {} raw files  {} bytes",
         view.sessions, view.raw_files, view.raw_bytes

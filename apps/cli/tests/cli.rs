@@ -4209,3 +4209,49 @@ fn init_git_needs_a_repository_and_a_hooks_folder_inside_it() {
     assert!(report.contains("outside this repository"), "{report}");
     assert!(!shared.path().join("post-commit").exists());
 }
+
+fn doctor_in(root: &std::path::Path, directory: &std::path::Path) -> serde_json::Value {
+    let (status, stdout, stderr) = attempt_in(root, directory, None, &["doctor", "--json"]);
+    assert_eq!(status, 0, "{stderr}");
+    serde_json::from_str(&stdout).unwrap()
+}
+
+#[test]
+fn doctor_looks_for_the_folio_block_and_not_only_the_file() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    std::fs::write(root.join("CLAUDE.md"), "# Notes\n").unwrap();
+    assert_eq!(doctor_in(root, root)["claude_block"], false);
+    run(root, &["init", "--agent", "claude"]);
+    assert_eq!(doctor_in(root, root)["claude_block"], true);
+}
+
+#[test]
+fn doctor_reports_what_is_wired_in_the_current_folder() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let code = checkout();
+
+    let bare = doctor_in(root, code.path());
+    assert_eq!(bare["project"], serde_json::Value::Null);
+    assert_eq!(bare["hooks"], serde_json::json!([]));
+    assert_eq!(bare["claude_block"], false);
+    assert_eq!(bare["last_handoff"], serde_json::Value::Null);
+
+    let (status, report) = init_git(root, code.path(), &["--agent", "claude", "--hooks"]);
+    assert_eq!(status, 0, "{report}");
+    long_handoff(root, 1);
+
+    let wired = doctor_in(root, code.path());
+    assert_eq!(wired["project"], "acme-web");
+    assert_eq!(
+        wired["hooks"],
+        serde_json::json!(["session-start", "stop", "pre-compact", "post-commit"])
+    );
+    assert_eq!(wired["claude_block"], true);
+    assert!(wired["last_handoff"].is_string(), "{wired}");
+
+    let (_, text, _) = attempt_in(root, code.path(), None, &["doctor"]);
+    assert!(text.contains("project: acme-web"), "{text}");
+    assert!(text.contains("last written handoff: 0 days ago"), "{text}");
+}

@@ -1379,8 +1379,7 @@ fn install_git_hook(root: &Path, directory: &Path, force: bool) -> anyhow::Resul
         )));
     }
     let path = hooks.join("post-commit");
-    let ours =
-        fs::read_to_string(&path).map_or(!path.exists(), |text| text.contains(" hook post-commit"));
+    let ours = fs::read_to_string(&path).map_or(!path.exists(), |text| text.contains(GIT_HOOK));
     if !ours && !force {
         return Ok(format!(
             "{}: left alone, not written by folio; pass --force to replace it",
@@ -1443,6 +1442,14 @@ fn write_if_changed(path: &Path, text: &str) -> anyhow::Result<String> {
     Ok(format!("{}: {outcome}", path.display()))
 }
 
+const CLAUDE_HOOKS: [(&str, &str); 3] = [
+    ("SessionStart", "session-start"),
+    ("Stop", "stop"),
+    ("PreCompact", "pre-compact"),
+];
+const GIT_HOOK: &str = " hook post-commit";
+const BLOCK_START: &str = "<!-- folio:start -->";
+
 fn install_claude_hooks(root: &Path, checkout: Option<&Path>) -> anyhow::Result<String> {
     let directory = checkout.unwrap_or(root).join(".claude");
     fs::create_dir_all(&directory)?;
@@ -1468,11 +1475,7 @@ fn install_claude_hooks(root: &Path, checkout: Option<&Path>) -> anyhow::Result<
         .as_object_mut()
         .ok_or_else(|| anyhow::anyhow!(".claude/settings.json hooks is not an object"))?;
     let executable = std::env::current_exe()?;
-    for (event, action) in [
-        ("SessionStart", "session-start"),
-        ("Stop", "stop"),
-        ("PreCompact", "pre-compact"),
-    ] {
+    for (event, action) in CLAUDE_HOOKS {
         let command = format!("\"{}\"{workspace} hook {action}", executable.display());
         let entries = hooks
             .entry(event)
@@ -1527,7 +1530,7 @@ fn install_agent_block(root: &Path, agent: &str) -> anyhow::Result<Vec<String>> 
         let path = root.join(file);
         let existing = fs::read_to_string(&path).unwrap_or_default();
         let next = if let (Some(start), Some(end)) = (
-            existing.find("<!-- folio:start -->"),
+            existing.find(BLOCK_START),
             existing.find("<!-- folio:end -->"),
         ) {
             let end = end + "<!-- folio:end -->".len();
@@ -3703,6 +3706,14 @@ fn doctor(root: Option<PathBuf>) -> anyhow::Result<()> {
     }
     let (raw_files, raw_bytes) = raw_archive_stats(&root)?;
     let sync = GitSync::new(root.clone()).status()?;
+    let current = fs::canonicalize(env::current_dir()?)?;
+    let folder = if current.starts_with(fs::canonicalize(&root)?) {
+        root.clone()
+    } else {
+        current
+    };
+    let project = scope::select(&root, &folder)?.map(|selection| selection.project);
+    let last_handoff = last_written_handoff(&store, &projects, project.as_deref())?;
     output::doctor(&crate::present::DoctorView {
         workspace: info.name,
         root: root.display().to_string(),
@@ -3712,13 +3723,74 @@ fn doctor(root: Option<PathBuf>) -> anyhow::Result<()> {
         git_dirty: sync.dirty,
         git_ahead: sync.ahead,
         git_behind: sync.behind,
-        claude_block: root.join("CLAUDE.md").exists(),
-        codex_block: root.join("AGENTS.md").exists(),
+        claude_block: has_agent_block(&folder.join("CLAUDE.md")),
+        codex_block: has_agent_block(&folder.join("AGENTS.md")),
+        hooks: installed_hooks(&folder)?,
+        last_handoff,
+        folder: folder.display().to_string(),
+        project,
         sessions,
         raw_files,
         raw_bytes,
     });
     Ok(())
+}
+
+fn has_agent_block(path: &Path) -> bool {
+    fs::read_to_string(path).is_ok_and(|text| text.contains(BLOCK_START))
+}
+
+fn installed_hooks(folder: &Path) -> anyhow::Result<Vec<String>> {
+    let executable = env::current_exe()?;
+    let settings: Vec<serde_json::Value> = ["settings.json", "settings.local.json"]
+        .iter()
+        .filter_map(|file| fs::read_to_string(folder.join(".claude").join(file)).ok())
+        .filter_map(|text| serde_json::from_str(&text).ok())
+        .collect();
+    let mut installed: Vec<String> = CLAUDE_HOOKS
+        .iter()
+        .filter(|(event, action)| {
+            settings
+                .iter()
+                .filter_map(|value| value["hooks"][event].as_array())
+                .flatten()
+                .filter_map(|entry| entry["hooks"].as_array())
+                .flatten()
+                .filter_map(|item| item["command"].as_str())
+                .any(|command| is_folio_hook(command, &executable, action))
+        })
+        .map(|(_, action)| action.to_string())
+        .collect();
+    let directory = folder.display().to_string();
+    if let Ok(hooks) = git_output(&directory, &["rev-parse", "--git-path", "hooks"])
+        && fs::read_to_string(folder.join(hooks).join("post-commit"))
+            .is_ok_and(|text| text.contains(GIT_HOOK))
+    {
+        installed.push("post-commit".to_string());
+    }
+    Ok(installed)
+}
+
+fn last_written_handoff(
+    store: &MarkdownStore,
+    projects: &[folio_domain::Project],
+    selected: Option<&str>,
+) -> anyhow::Result<Option<DateTime<Utc>>> {
+    let mut latest = None;
+    for project in projects {
+        if selected.is_some_and(|slug| project.slug.as_str() != slug) {
+            continue;
+        }
+        let written = EntryStore::list(store, &project.id)?
+            .into_iter()
+            .filter(|entry| {
+                entry.kind == EntryKind::Handoff && !entry.is_draft() && !entry.audit.archived
+            })
+            .map(|entry| entry.created_at)
+            .max();
+        latest = latest.max(written);
+    }
+    Ok(latest)
 }
 
 fn run_hook(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
