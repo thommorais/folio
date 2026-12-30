@@ -13,7 +13,18 @@ folio init --agent claude     # writes a CLAUDE.md block
 folio init --agent codex      # writes an AGENTS.md block
 folio init --agent both
 folio init --agent claude --hooks
+folio init --project PROJECT --agent claude --hooks   # run in the code repository
 ```
+
+With `--project`, `init` finds or creates the project and binds the current
+folder. When that folder is outside the workspace, the agent block and the hooks
+go there. The hooks go in `.claude/settings.local.json`, which holds local paths:
+do not commit it.
+
+`--git` adds a `post-commit` hook that records each commit on the captured
+session of the agent that made it. It records nothing for your own commits, or
+before the session is first captured. `--force` replaces a `post-commit` hook
+folio did not write.
 
 ## Find the workspace
 
@@ -96,6 +107,10 @@ folio stop TICKET --outcome succeeded --auto    # write it marked as a draft
 `folio hook stop` runs `--auto` at the end of each turn, on the ticket that
 `session start` would pick. It does nothing when no ticket resolves or when the
 session already wrote its own handoff.
+
+`folio hook pre-compact` writes a checkpoint work log before the host compacts
+the context: the latest verify run, open interview questions and the files
+touched.
 
 `--auto` accepts uncommitted changes and records them. A second run in the same
 session updates that draft. `--from TRANSCRIPT` adds the last message of a Claude

@@ -70,6 +70,42 @@ pub fn render(evidence: &Evidence) -> String {
     )
 }
 
+pub fn checkpoint(evidence: &Evidence, questions: Vec<String>) -> String {
+    let title = match evidence.checkout {
+        Some(checkout) => format!(
+            "Checkpoint before compaction: {} @ {}",
+            checkout.branch.as_deref().unwrap_or("detached HEAD"),
+            short(&checkout.head)
+        ),
+        None => "Checkpoint before compaction".to_string(),
+    };
+    let verified = evidence.verify_run.map(|run| {
+        format!(
+            "verify: {} passed, {} failed · run {}",
+            run.passed, run.failed, run.id
+        )
+    });
+    let mut files: Vec<String> = state(evidence)
+        .into_iter()
+        .filter(|line| !line.starts_with("branch: "))
+        .collect();
+    if let Some(checkout) = evidence.checkout {
+        files.extend(
+            checkout
+                .uncommitted
+                .iter()
+                .take(LISTED)
+                .map(|path| format!("uncommitted: {path}")),
+        );
+    }
+    format!(
+        "{title}\n\n## Last verified change\n{}\n## Open questions\n{}\n## Files touched\n{}",
+        bullets(verified.into_iter().collect(), "no verify run recorded"),
+        bullets(questions, "none recorded"),
+        bullets(files, "none found"),
+    )
+}
+
 fn state(evidence: &Evidence) -> Vec<String> {
     let mut lines = Vec::new();
     if let Some(checkout) = evidence.checkout {

@@ -3868,3 +3868,344 @@ fn force_closes_past_the_gate_and_records_why() {
     );
     assert!(history.contains("docs only"), "{history}");
 }
+
+fn pre_compact_hook(root: &std::path::Path, directory: &std::path::Path) -> String {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let transcript = root.join("s1.jsonl");
+    let line = serde_json::json!({
+        "type": "assistant",
+        "uuid": "a1",
+        "timestamp": "2026-11-30T16:00:01Z",
+        "cwd": directory,
+        "message": {"role": "assistant", "content": [{"type": "text", "text": "Retry is next"}]}
+    });
+    std::fs::write(&transcript, format!("{line}\n")).unwrap();
+    let payload = serde_json::json!({
+        "session_id": "s1",
+        "transcript_path": transcript,
+        "cwd": directory,
+        "hook_event_name": "PreCompact",
+    });
+    let mut child = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(root)
+        .arg("--root")
+        .arg(root)
+        .args(["hook", "pre-compact"])
+        .env_remove("FOLIO_PROJECT")
+        .env_remove("FOLIO_TICKET")
+        .env_remove("FOLIO_HOOKS")
+        .env_remove("FOLIO_CAPTURE")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(payload.to_string().as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    String::from_utf8(output.stdout).unwrap()
+}
+
+fn checkpoints(root: &std::path::Path) -> Vec<serde_json::Value> {
+    let list = run(
+        root,
+        &[
+            "log",
+            "list",
+            "--ticket",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--json",
+        ],
+    );
+    let logs: Vec<serde_json::Value> = serde_json::from_str(&list).unwrap();
+    logs.into_iter()
+        .filter(|log| log["meta"]["source"] == "hook")
+        .collect()
+}
+
+#[test]
+fn pre_compact_hook_writes_a_checkpoint_log() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    start_working(root, "Other work");
+    let code = checkout();
+    git(code.path(), &["checkout", "-qb", "feat/callback-work"]);
+    std::fs::write(code.path().join("retry.rs"), "new\n").unwrap();
+    verify_log(root, "run1", "0");
+    let interview = ["-p", "acme-web"];
+    run(
+        root,
+        &[&["interview", "create", "Retry rules"][..], &interview].concat(),
+    );
+    run(
+        root,
+        &[
+            &[
+                "interview",
+                "add-question",
+                "retry-rules",
+                "How many retries?",
+            ][..],
+            &interview,
+        ]
+        .concat(),
+    );
+
+    assert_eq!(pre_compact_hook(root, code.path()), "");
+
+    let written = checkpoints(root);
+    assert_eq!(written.len(), 1, "{written:?}");
+    assert_eq!(written[0]["meta"]["session"], "s1");
+    assert_eq!(written[0]["branch"], "feat/callback-work");
+    let body = written[0]["body"].as_str().unwrap();
+    assert!(
+        body.starts_with("Checkpoint before compaction: feat/callback-work @ "),
+        "{body}"
+    );
+    assert!(
+        body.contains("- verify: 3 passed, 0 failed · run run1"),
+        "{body}"
+    );
+    assert!(
+        body.contains("- retry-rules q1: How many retries?"),
+        "{body}"
+    );
+    assert!(body.contains("- uncommitted: retry.rs"), "{body}");
+    assert!(handoffs(root).is_empty());
+}
+
+#[test]
+fn pre_compact_hook_does_not_repeat_an_unchanged_checkpoint() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    start_working(root, "Other work");
+    let code = checkout();
+    git(code.path(), &["checkout", "-qb", "feat/callback-work"]);
+
+    pre_compact_hook(root, code.path());
+    pre_compact_hook(root, code.path());
+    assert_eq!(checkpoints(root).len(), 1);
+
+    std::fs::write(code.path().join("retry.rs"), "new\n").unwrap();
+    pre_compact_hook(root, code.path());
+    assert_eq!(checkpoints(root).len(), 2);
+}
+
+fn init_project(root: &std::path::Path, code: &std::path::Path, project: &str) -> String {
+    let (status, stdout, stderr) = attempt_in(
+        root,
+        code,
+        None,
+        &["init", "--project", project, "--agent", "claude", "--hooks"],
+    );
+    assert_eq!(status, 0, "{stderr}");
+    stdout
+}
+
+#[test]
+fn init_with_a_project_wires_the_code_folder_and_not_the_workspace() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let directory = hook_workspace();
+    let root = directory.path();
+    let code = tempfile::tempdir().unwrap();
+
+    let report = init_project(root, code.path(), "acme-web");
+    assert!(report.contains("project acme-web: found"), "{report}");
+    assert!(report.contains("next: "), "{report}");
+    assert!(!root.join(".claude").exists());
+    assert!(!root.join("CLAUDE.md").exists());
+    let block = std::fs::read_to_string(code.path().join("CLAUDE.md")).unwrap();
+    assert!(block.contains("<!-- folio:start -->"), "{block}");
+
+    let settings_path = code.path().join(".claude/settings.local.json");
+    let settings = std::fs::read_to_string(&settings_path).unwrap();
+    let value: serde_json::Value = serde_json::from_str(&settings).unwrap();
+    let command = value["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+        .as_str()
+        .unwrap();
+    let payload = serde_json::json!({"cwd": code.path(), "hook_event_name": "SessionStart"});
+    let mut hook = Command::new("sh")
+        .args(["-c", command])
+        .current_dir(code.path())
+        .env("FOLIO_TICKET", "callback-work")
+        .env_remove("FOLIO_PROJECT")
+        .env_remove("FOLIO_ROOT")
+        .env_remove("FOLIO_HOOKS")
+        .env_remove("FOLIO_CAPTURE")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let _ = hook
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(payload.to_string().as_bytes());
+    let context = String::from_utf8(hook.wait_with_output().unwrap().stdout).unwrap();
+    assert!(context.contains("callback-work"), "{command}: {context}");
+
+    let again = init_project(root, code.path(), "acme-web");
+    assert!(again.contains("CLAUDE.md: unchanged"), "{again}");
+    assert!(again.contains("settings.local.json: unchanged"), "{again}");
+    assert_eq!(std::fs::read_to_string(&settings_path).unwrap(), settings);
+}
+
+#[test]
+fn init_with_an_unknown_project_creates_it_once() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let code = tempfile::tempdir().unwrap();
+
+    let report = init_project(root, code.path(), "Billing API");
+    assert!(report.contains("project billing-api: created"), "{report}");
+    let again = init_project(root, code.path(), "Billing API");
+    assert!(again.contains("project billing-api: found"), "{again}");
+
+    let (status, _, stderr) =
+        attempt_in(root, code.path(), None, &["ticket", "create", "Invoices"]);
+    assert_eq!(status, 0, "{stderr}");
+    let listed = run(root, &["ticket", "list", "-p", "billing-api"]);
+    assert!(listed.contains("invoices"), "{listed}");
+}
+
+fn init_git(root: &std::path::Path, code: &std::path::Path, extra: &[&str]) -> (i32, String) {
+    let init = ["init", "--project", "acme-web", "--git"];
+    let (status, stdout, stderr) = attempt_in(root, code, None, &[&init[..], extra].concat());
+    (status, format!("{stdout}{stderr}"))
+}
+
+fn commit_as(code: &std::path::Path, session: Option<&str>, file: &str) {
+    std::fs::write(code.join(file), "new\n").unwrap();
+    git(code, &["add", "."]);
+    let mut commit = Command::new("git");
+    commit
+        .arg("-C")
+        .arg(code)
+        .args(["-c", "user.name=Folio Test"])
+        .args(["-c", "user.email=folio@example.com"])
+        .args(["-c", "commit.gpgsign=false"])
+        .args(["commit", "-qm", file])
+        .env_remove("FOLIO_PROJECT")
+        .env_remove("FOLIO_HOOKS")
+        .env_remove("FOLIO_CAPTURE")
+        .env_remove("CLAUDE_CODE_SESSION_ID");
+    if let Some(session) = session {
+        commit.env("CLAUDE_CODE_SESSION_ID", session);
+    }
+    assert!(commit.output().unwrap().status.success());
+}
+
+fn snapshots(root: &std::path::Path) -> Vec<String> {
+    let shown = run(root, &["session", "show", "s1", "-p", "acme-web", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&shown).unwrap();
+    value["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|event| event["kind"] == "snapshot")
+        .map(|event| event["payload"].to_string())
+        .collect()
+}
+
+#[test]
+fn the_git_hook_records_a_commit_on_the_session_that_made_it() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let code = checkout();
+    let folder = std::fs::canonicalize(code.path()).unwrap();
+    let (status, report) = init_git(root, code.path(), &[]);
+    assert_eq!(status, 0, "{report}");
+
+    let transcript = root.join("s1.jsonl");
+    let line = serde_json::json!({
+        "type": "assistant",
+        "uuid": "a1",
+        "timestamp": "2026-11-30T16:00:01Z",
+        "cwd": folder,
+        "message": {"role": "assistant", "content": [{"type": "text", "text": "Committing"}]}
+    });
+    std::fs::write(&transcript, format!("{line}\n")).unwrap();
+    run(
+        root,
+        &[
+            "capture",
+            "import",
+            transcript.to_str().unwrap(),
+            "-p",
+            "acme-web",
+        ],
+    );
+    let before = snapshots(root).len();
+
+    commit_as(code.path(), None, "human.rs");
+    assert_eq!(snapshots(root).len(), before);
+
+    commit_as(code.path(), Some("s1"), "agent.rs");
+    let after = snapshots(root);
+    assert_eq!(after.len(), before + 1, "{after:?}");
+    let head = Command::new("git")
+        .arg("-C")
+        .arg(code.path())
+        .args(["rev-parse", "HEAD"])
+        .output()
+        .unwrap();
+    let head = String::from_utf8(head.stdout).unwrap();
+    assert!(after.last().unwrap().contains(head.trim()), "{after:?}");
+}
+
+#[test]
+fn init_git_keeps_a_hook_it_did_not_write_unless_forced() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let code = checkout();
+    let hook = code.path().join(".git/hooks/post-commit");
+    std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+    std::fs::write(&hook, "#!/bin/sh\necho mine\n").unwrap();
+
+    let (status, report) = init_git(root, code.path(), &[]);
+    assert_eq!(status, 0, "{report}");
+    assert!(report.contains("left alone"), "{report}");
+    assert_eq!(
+        std::fs::read_to_string(&hook).unwrap(),
+        "#!/bin/sh\necho mine\n"
+    );
+
+    let (status, report) = init_git(root, code.path(), &["--force"]);
+    assert_eq!(status, 0, "{report}");
+    let written = std::fs::read_to_string(&hook).unwrap();
+    assert!(written.contains("hook post-commit"), "{written}");
+
+    let (_, again) = init_git(root, code.path(), &[]);
+    assert!(again.contains("post-commit: unchanged"), "{again}");
+}
+
+#[test]
+fn init_git_needs_a_repository_and_a_hooks_folder_inside_it() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let plain = tempfile::tempdir().unwrap();
+    let (status, report) = init_git(root, plain.path(), &[]);
+    assert_ne!(status, 0);
+    assert!(report.contains("not a git repository"), "{report}");
+
+    let code = checkout();
+    let shared = tempfile::tempdir().unwrap();
+    git(
+        code.path(),
+        &["config", "core.hooksPath", shared.path().to_str().unwrap()],
+    );
+    let (status, report) = init_git(root, code.path(), &["--force"]);
+    assert_ne!(status, 0);
+    assert!(report.contains("outside this repository"), "{report}");
+    assert!(!shared.path().join("post-commit").exists());
+}

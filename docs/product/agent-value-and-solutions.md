@@ -129,7 +129,8 @@ session.
 `folio capture hook` is an alias for it, `FOLIO_HOOKS=0` disables it, and
 session-start prints the compact ticket context. `folio session start|end` keeps
 a marker per checkout in `.folio/sessions.json`, and the hook reads it. Not done:
-the pre-compact checkpoint log and the hint line when no ticket resolves.
+the hint line when no ticket resolves. The pre-compact hook writes a checkpoint
+log, and skips one that repeats the last.
 
 **Proposal.** Treat session boundaries as the integration point, not the CLI
 invocation. Add a `folio hook` family and ship it in the Claude Code plugin. The
@@ -273,10 +274,11 @@ on the host's Stop hook. `init --hooks` installs SessionStart, Stop and
 PreCompact hooks; SessionStart prints compact ticket context. Write content is
 stored as blobs, snapshots are turn-linked and idempotent, and live sessions
 reconcile to ended after 60 seconds. MCP is explicitly **out of scope for this version**; the CLI
-and the agent instruction block are the only interfaces. Not done (2026-12-28):
-`init --project`, `--git`, `--force`, Git hooks for commits, and a `doctor`
-that checks the block content, installed hooks and plugin version (today it
-checks only that `CLAUDE.md` and `AGENTS.md` exist).
+and the agent instruction block are the only interfaces. `init --project` wires a code repository, `--git` adds
+a `post-commit` hook that records agent commits, and `--force` replaces a hook
+folio did not write. Not done (2026-12-30): a `doctor` that checks the block
+content, installed hooks and plugin version (today it checks only that
+`CLAUDE.md` and `AGENTS.md` exist).
 
 **Proposal.** One idempotent command that wires the agent environment.
 

@@ -30,8 +30,8 @@ use folio_application::{
 use folio_domain::{
     DecisionContent, DecisionOption, DecisionStatus, DomainError, EntryFilter, EntryKind,
     FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id, InterviewOption,
-    InterviewStatus, InterviewTerm, PlanFilter, PlanStatus, Priority, SearchKind, Session,
-    SessionStatus, Size, Slug, Status, TicketFilter, Wayfinder,
+    InterviewStatus, InterviewTerm, PlanFilter, PlanStatus, Priority, QuestionStatus, SearchKind,
+    Session, SessionStatus, Size, Slug, Status, TicketFilter, Wayfinder,
 };
 use folio_search::{SearchFilter, SearchIndex};
 
@@ -60,7 +60,19 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
             path,
             agent,
             hooks,
-        } => init(cli.root, name, path, agent, hooks),
+            project,
+            git,
+            force,
+        } => init(Init {
+            root: cli.root,
+            name,
+            path,
+            agent,
+            hooks,
+            project,
+            git,
+            force,
+        }),
         Command::Use {
             project,
             clear,
@@ -1257,13 +1269,28 @@ fn skills() -> anyhow::Result<()> {
     Ok(())
 }
 
-fn init(
+struct Init {
     root: Option<PathBuf>,
     name: Option<String>,
     path: Option<PathBuf>,
     agent: Option<String>,
     hooks: bool,
-) -> anyhow::Result<()> {
+    project: Option<String>,
+    git: bool,
+    force: bool,
+}
+
+fn init(request: Init) -> anyhow::Result<()> {
+    let Init {
+        root,
+        name,
+        path,
+        agent,
+        hooks,
+        project,
+        git,
+        force,
+    } = request;
     let root = path
         .or(root)
         .map(Ok)
@@ -1272,24 +1299,161 @@ fn init(
     std::fs::create_dir_all(&root).context("cannot create workspace directory")?;
     let store = MarkdownStore::new(root.clone());
     let info = store.init(name.as_deref().unwrap_or("folio"))?;
+    let root = fs::canonicalize(&root)?;
+    let mut report = Vec::new();
+    let mut checkout = None;
+    let mut bound = None;
+    if let Some(reference) = project {
+        let directory = fs::canonicalize(env::current_dir()?)?;
+        let _lock = runtime::lock(root.clone())?;
+        let (slug, created) = find_or_create_project(&root, &reference)?;
+        let outcome = if created { "created" } else { "found" };
+        report.push(format!("project {slug}: {outcome}"));
+        scope::bind(&root, &directory, &slug)?;
+        report.push(format!("folder {}: bound to {slug}", directory.display()));
+        if !directory.starts_with(&root) {
+            checkout = Some(directory);
+        }
+        bound = Some(slug);
+    }
+    let target = checkout.as_deref().unwrap_or(&root);
     if let Some(agent) = agent.as_deref() {
-        install_agent_block(&root, agent)?;
+        report.extend(install_agent_block(target, agent)?);
     }
     if hooks {
-        install_claude_hooks(&root)?;
+        report.push(install_claude_hooks(&root, checkout.as_deref())?);
+    }
+    if git {
+        report.push(install_git_hook(&root, &env::current_dir()?, force)?);
     }
     if output::is_json() {
         output::workspace_info(&info);
-    } else {
-        println!("workspace {} at {}", info.name, root.display());
+        return Ok(());
+    }
+    println!("workspace {} at {}", info.name, root.display());
+    for line in report {
+        println!("{line}");
+    }
+    if let Some(slug) = bound {
+        println!(
+            "next: folio --root \"{}\" ticket list -p {slug}",
+            root.display()
+        );
     }
     Ok(())
 }
 
-fn install_claude_hooks(root: &Path) -> anyhow::Result<()> {
-    let directory = root.join(".claude");
+fn find_or_create_project(root: &Path, reference: &str) -> anyhow::Result<(String, bool)> {
+    let folio = runtime::build(root.to_path_buf());
+    let slug = Slug::from_title(reference)?;
+    match folio
+        .project_ref(reference)
+        .or_else(|_| folio.project_ref(slug.as_str()))
+    {
+        Ok(project) => Ok((project.slug.to_string(), false)),
+        Err(DomainError::NotFound(_)) => {
+            let project = folio.create_project(reference, "")?;
+            Ok((project.slug.to_string(), true))
+        }
+        Err(error) => Err(error.into()),
+    }
+}
+
+fn install_git_hook(root: &Path, directory: &Path, force: bool) -> anyhow::Result<String> {
+    let directory = fs::canonicalize(directory)?;
+    let folder = directory.display().to_string();
+    let found = |args: &[&str]| -> anyhow::Result<PathBuf> {
+        let answer = git_output(&folder, &[&["rev-parse"][..], args].concat())
+            .map_err(|_| Failure::rejected(format!("{folder} is not a git repository")))?;
+        Ok(directory.join(answer))
+    };
+    let toplevel = fs::canonicalize(found(&["--show-toplevel"])?)?;
+    let common = fs::canonicalize(found(&["--git-common-dir"])?)?;
+    let hooks = found(&["--git-path", "hooks"])?;
+    fs::create_dir_all(&hooks)?;
+    let hooks = fs::canonicalize(hooks)?;
+    if !hooks.starts_with(&toplevel) && !hooks.starts_with(&common) {
+        bail!(Failure::rejected(format!(
+            "git hooks are in {}, outside this repository; unset core.hooksPath to use --git",
+            hooks.display()
+        )));
+    }
+    let path = hooks.join("post-commit");
+    let ours =
+        fs::read_to_string(&path).map_or(!path.exists(), |text| text.contains(" hook post-commit"));
+    if !ours && !force {
+        return Ok(format!(
+            "{}: left alone, not written by folio; pass --force to replace it",
+            path.display()
+        ));
+    }
+    let script = format!(
+        "#!/bin/sh\n\"{}\" --root \"{}\" hook post-commit </dev/null || true\n",
+        env::current_exe()?.display(),
+        root.display()
+    );
+    let report = write_if_changed(&path, &script)?;
+    make_executable(&path)?;
+    Ok(report)
+}
+
+#[cfg(unix)]
+fn make_executable(path: &Path) -> anyhow::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755))?;
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn make_executable(_path: &Path) -> anyhow::Result<()> {
+    Ok(())
+}
+
+fn record_commit(root: Option<PathBuf>) -> anyhow::Result<()> {
+    let Ok(session_id) = env::var("CLAUDE_CODE_SESSION_ID") else {
+        return Ok(());
+    };
+    let directory = fs::canonicalize(env::current_dir()?)?;
+    let root = fs::canonicalize(workspace_root(root)?)?;
+    let store = MarkdownStore::new(root.clone());
+    let Some(project) = hook_project(&root, &store, &directory)? else {
+        return Ok(());
+    };
+    let _lock = runtime::lock(root)?;
+    let session = SessionStore::list(&store, &project.id)?
+        .into_iter()
+        .find(|session| session.source_session_id == session_id);
+    let Some(mut session) = session else {
+        return Ok(());
+    };
+    if fs::canonicalize(&session.cwd).is_ok_and(|cwd| cwd.starts_with(&directory)) {
+        git_snapshot(&store, &mut session)?;
+    }
+    Ok(())
+}
+
+fn write_if_changed(path: &Path, text: &str) -> anyhow::Result<String> {
+    let outcome = if fs::read_to_string(path).is_ok_and(|existing| existing == text) {
+        "unchanged"
+    } else {
+        fs::write(path, text).with_context(|| format!("cannot write {}", path.display()))?;
+        "written"
+    };
+    Ok(format!("{}: {outcome}", path.display()))
+}
+
+fn install_claude_hooks(root: &Path, checkout: Option<&Path>) -> anyhow::Result<String> {
+    let directory = checkout.unwrap_or(root).join(".claude");
     fs::create_dir_all(&directory)?;
-    let path = directory.join("settings.json");
+    let path = directory.join(match checkout {
+        Some(_) => "settings.local.json",
+        None => "settings.json",
+    });
+    let workspace = match checkout {
+        Some(_) => format!(" --root \"{}\"", root.display()),
+        None => String::new(),
+    };
     let mut settings: serde_json::Value = if path.exists() {
         serde_json::from_str(&fs::read_to_string(&path)?)?
     } else {
@@ -1309,7 +1473,7 @@ fn install_claude_hooks(root: &Path) -> anyhow::Result<()> {
         ("Stop", "stop"),
         ("PreCompact", "pre-compact"),
     ] {
-        let command = format!("\"{}\" hook {action}", executable.display());
+        let command = format!("\"{}\"{workspace} hook {action}", executable.display());
         let entries = hooks
             .entry(event)
             .or_insert_with(|| serde_json::json!([]))
@@ -1333,8 +1497,7 @@ fn install_claude_hooks(root: &Path) -> anyhow::Result<()> {
             "hooks": [{"type": "command", "command": command}]
         }));
     }
-    fs::write(&path, serde_json::to_string_pretty(&settings)?)?;
-    Ok(())
+    write_if_changed(&path, &serde_json::to_string_pretty(&settings)?)
 }
 
 fn is_folio_hook(command: &str, executable: &Path, action: &str) -> bool {
@@ -1345,9 +1508,11 @@ fn is_folio_hook(command: &str, executable: &Path, action: &str) -> bool {
     command.contains("capture hook")
         || command == format!("folio hook {action}")
         || command.ends_with(&format!("{name}\" hook {action}"))
+        || (command.contains(&format!("{name}\" --root "))
+            && command.ends_with(&format!(" hook {action}")))
 }
 
-fn install_agent_block(root: &Path, agent: &str) -> anyhow::Result<()> {
+fn install_agent_block(root: &Path, agent: &str) -> anyhow::Result<Vec<String>> {
     let block = "<!-- folio:start -->\n## folio\nBefore your first action, read `folio skills`.\nBefore you finish, write a handoff with `folio handoff write`.\n<!-- folio:end -->";
     let files: Vec<&str> = match agent {
         "claude" => vec!["CLAUDE.md"],
@@ -1357,6 +1522,7 @@ fn install_agent_block(root: &Path, agent: &str) -> anyhow::Result<()> {
             "unknown agent {other}; use claude, codex or both"
         ))),
     };
+    let mut report = Vec::new();
     for file in files {
         let path = root.join(file);
         let existing = fs::read_to_string(&path).unwrap_or_default();
@@ -1374,9 +1540,9 @@ fn install_agent_block(root: &Path, agent: &str) -> anyhow::Result<()> {
             next.push_str(&format!("\n{block}\n"));
             next
         };
-        fs::write(&path, next)?;
+        report.push(write_if_changed(&path, &next)?);
     }
-    Ok(())
+    Ok(report)
 }
 
 fn select_project(
@@ -3571,6 +3737,9 @@ fn run_hook(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
 }
 
 fn hook_inner(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
+    if event == "post-commit" {
+        return record_commit(root);
+    }
     let mut input = String::new();
     std::io::stdin().read_to_string(&mut input)?;
     let payload: serde_json::Value = serde_json::from_str(&input)?;
@@ -3578,8 +3747,10 @@ fn hook_inner(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
         return session_start_context(root, &payload);
     }
     let imported = import_hook_transcript(root.clone(), event, &payload);
-    if event == "stop" {
-        draft_hook_handoff(root, &payload)?;
+    match event {
+        "stop" => draft_hook_handoff(root, &payload)?,
+        "pre-compact" => write_hook_checkpoint(root, &payload)?,
+        _ => {}
     }
     imported
 }
@@ -3674,31 +3845,55 @@ fn hook_project(
     Ok(Some(project))
 }
 
-fn draft_hook_handoff(root: Option<PathBuf>, payload: &serde_json::Value) -> anyhow::Result<()> {
+struct HookTarget {
+    root: PathBuf,
+    project: folio_domain::Project,
+    ticket: folio_domain::Ticket,
+    session: String,
+}
+
+fn hook_target(
+    root: Option<PathBuf>,
+    payload: &serde_json::Value,
+) -> anyhow::Result<Option<HookTarget>> {
     let text = |key: &str| payload.get(key).and_then(serde_json::Value::as_str);
     let (Some(session), Some(cwd)) = (text("session_id"), text("cwd")) else {
-        return Ok(());
+        return Ok(None);
     };
     let root = fs::canonicalize(workspace_root(root.or_else(|| Some(cwd.into())))?)?;
     let store = MarkdownStore::new(root.clone());
     let directory = PathBuf::from(cwd);
     let Some(project) = hook_project(&root, &store, &directory)? else {
-        return Ok(());
+        return Ok(None);
     };
     let checkout = checkout_of(&directory);
     let Resolution::Found(ticket) =
         resolve_session_ticket(&root, &store, &project, &checkout, None)?
     else {
+        return Ok(None);
+    };
+    env::set_current_dir(&directory)?;
+    Ok(Some(HookTarget {
+        root,
+        project,
+        ticket: *ticket,
+        session: session.to_string(),
+    }))
+}
+
+fn draft_hook_handoff(root: Option<PathBuf>, payload: &serde_json::Value) -> anyhow::Result<()> {
+    let Some(target) = hook_target(root, payload)? else {
         return Ok(());
     };
-    let from = text("transcript_path")
+    let from = payload
+        .get("transcript_path")
+        .and_then(serde_json::Value::as_str)
         .map(PathBuf::from)
         .filter(|path| path.is_file());
-    env::set_current_dir(&directory)?;
     hand_off(Stop {
-        root,
-        project: project.slug.to_string(),
-        ticket: ticket.id.to_string(),
+        root: target.root,
+        project: target.project.slug.to_string(),
+        ticket: target.ticket.id.to_string(),
         note: None,
         drafting: Drafting {
             draft: false,
@@ -3708,7 +3903,78 @@ fn draft_hook_handoff(root: Option<PathBuf>, payload: &serde_json::Value) -> any
         },
         outcome: HandoffOutcome::parse("succeeded")?,
         allow_dirty: false,
-        hook_session: Some(session.to_string()),
+        hook_session: Some(target.session),
+    })?;
+    Ok(())
+}
+
+fn write_hook_checkpoint(root: Option<PathBuf>, payload: &serde_json::Value) -> anyhow::Result<()> {
+    let Some(target) = hook_target(root, payload)? else {
+        return Ok(());
+    };
+    let checkout = current_checkout(&target.root)?;
+    let _lock = runtime::lock(target.root.clone())?;
+    let folio = runtime::build(target.root);
+    let project = target.project.slug.to_string();
+    let resume = folio.resume(&project, target.ticket.id.as_str())?;
+    let questions = resume
+        .interviews
+        .iter()
+        .flat_map(|interview| {
+            interview
+                .questions
+                .iter()
+                .filter(|question| question.status == QuestionStatus::Open)
+                .map(|question| format!("{} {}: {}", interview.slug, question.id, question.title))
+        })
+        .collect();
+    let previous = resume.written_handoff.as_ref().or(resume
+        .handoff
+        .as_ref()
+        .filter(|handoff| !handoff.is_draft()));
+    let body = draft::checkpoint(
+        &draft::Evidence {
+            checkout: checkout.as_ref(),
+            previous,
+            open_children: &resume.open_children,
+            verify_run: resume.verify_run.as_ref(),
+            last_message: None,
+        },
+        questions,
+    );
+    let last = resume.logs.iter().find(|log| {
+        log.meta
+            .get("source")
+            .is_some_and(|source| source == "hook")
+            && log.meta.get("session") == Some(&target.session)
+    });
+    if last.is_some_and(|log| log.body.trim_end() == body.trim_end()) {
+        return Ok(());
+    }
+    let mut meta = provenance_meta();
+    meta.insert("source".to_string(), "hook".to_string());
+    meta.insert("session".to_string(), target.session);
+    if let Some(checkout) = &checkout {
+        meta.insert("commit".to_string(), checkout.head.clone());
+    }
+    folio.write_entry(NewEntry {
+        origin: EntryOrigin {
+            branch: checkout
+                .and_then(|checkout| checkout.branch)
+                .unwrap_or_default(),
+            pr: String::new(),
+            external_ref: String::new(),
+        },
+        project,
+        kind: EntryKind::Log,
+        ticket: Some(resume.ticket.id.to_string()),
+        plan: None,
+        title: None,
+        slug: None,
+        body,
+        tags: Vec::new(),
+        outcome: None,
+        meta,
     })?;
     Ok(())
 }
