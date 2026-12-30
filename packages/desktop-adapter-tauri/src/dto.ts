@@ -70,6 +70,7 @@ type EntryDto = {
 	readonly pr: string
 	readonly external_ref: string
 	readonly outcome: string | null
+	readonly verify?: { readonly run_id: string; readonly passed: number; readonly failed: number } | null
 	readonly created_by: string
 	readonly tags: readonly string[]
 	readonly created_at: string
@@ -134,6 +135,7 @@ const toEntry = (dto: EntryDto): Entry => ({
 	pr: dto.pr,
 	...(dto.external_ref === '' ? {} : { externalRef: dto.external_ref }),
 	...(dto.outcome === null ? {} : { outcome: dto.outcome as HandoffOutcome }),
+	...(dto.verify ? { verify: { runId: dto.verify.run_id, passed: dto.verify.passed, failed: dto.verify.failed } } : {}),
 	createdBy: dto.created_by,
 	tags: dto.tags,
 	createdAt: new Date(dto.created_at),

@@ -4,6 +4,10 @@ const ticketsContent = {
 	key: 'tickets',
 	content: {
 		title: t({ en: 'Tickets' }),
+		verifyPassedOne: t({ en: '1 check passed' }),
+		verifyPassed: t({ en: insert('{{count}} checks passed') }),
+		verifyFailedOne: t({ en: '1 check failed' }),
+		verifyFailed: t({ en: insert('{{count}} checks failed') }),
 		views: t({ en: 'Ticket views' }),
 		list: t({ en: 'List' }),
 		board: t({ en: 'Board' }),
