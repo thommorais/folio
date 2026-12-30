@@ -20,6 +20,7 @@ import { Button } from '_/components/ui/button'
 import { DropPanel } from '_/components/ui/drop-panel'
 import { FilterChip } from '_/components/ui/filter-chip'
 import { Hint } from '_/components/ui/keycap'
+import { MiddleTruncate } from '_/components/ui/middle-truncate'
 import { createPanelWidth, ResizeHandle } from '_/components/ui/resizer'
 import { useFocusParam } from './focus-param'
 
@@ -70,19 +71,20 @@ const TreeRow = (props: {
 			aria-expanded={props.row.hasChildren ? (props.row.expanded ? 'true' : 'false') : undefined}
 			aria-selected={props.selected ? 'true' : 'false'}
 			class={cn(
-				'border-line flex h-[34px] items-center gap-2 border-b pr-3 pl-3 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-blue',
+				'border-line relative flex h-[34px] items-center gap-2 border-b pr-3 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-blue',
 				props.selected && 'bg-dim',
 			)}
+			style={{ 'padding-left': `${props.row.depth * 16 + 24}px` }}
 		>
-			<span class='shrink-0' style={{ width: `${props.row.depth * 16}px` }} />
 			<button
 				type='button'
 				tabindex={-1}
 				aria-label={`${props.row.expanded ? content.collapse.value : content.expand.value}: ${props.row.ticket.title}`}
 				class={cn(
-					'text-muted hover:text-fg relative flex size-3.5 shrink-0 before:absolute before:-inset-[5px]',
+					'text-muted hover:text-fg absolute flex size-3.5 before:absolute before:-inset-[5px]',
 					!props.row.hasChildren && 'invisible',
 				)}
+				style={{ left: `${props.row.depth * 16 + 5}px` }}
 				onClick={() => props.onToggle()}
 			>
 				<Icon svg={props.row.expanded ? ChevronDown : ChevronRight} class='size-3.5' />
@@ -97,7 +99,7 @@ const TreeRow = (props: {
 					terminal() ? 'text-muted' : 'text-fg',
 				)}
 			>
-				<span class='truncate'>{props.row.ticket.title}</span>
+				<MiddleTruncate text={props.row.ticket.title} />
 				<Show when={props.row.ticket.note}>
 					<span class='text-muted truncate text-xs'>{props.row.ticket.note}</span>
 				</Show>
@@ -106,7 +108,7 @@ const TreeRow = (props: {
 			<Show when={props.row.progress}>
 				{progress => (
 					<span class='shrink-0'>
-						<ProgressMeter progress={progress()} barClass='hidden @[22rem]:block' />
+						<ProgressMeter progress={progress()} barClass='hidden w-6 @[22rem]:block' />
 					</span>
 				)}
 			</Show>
