@@ -4382,3 +4382,60 @@ fn backdate_start(root: &std::path::Path, slug: &str) {
         }
     }
 }
+
+fn with_usage(root: &std::path::Path, switch: Option<&str>, args: &[&str]) -> (bool, String) {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_folio"));
+    command
+        .current_dir(root)
+        .env_remove("FOLIO_USAGE")
+        .env("FOLIO_PROJECT", "acme-web")
+        .arg("--root")
+        .arg(root)
+        .args(args);
+    if let Some(value) = switch {
+        command.env("FOLIO_USAGE", value);
+    }
+    let output = command.output().unwrap();
+    (
+        output.status.success(),
+        String::from_utf8_lossy(&output.stdout).to_string(),
+    )
+}
+
+#[test]
+fn usage_is_not_recorded_unless_switched_on() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    with_usage(root, None, &["resume", "callback-work", "--compact"]);
+    assert!(!root.join(".folio/usage.ndjson").exists());
+
+    let (_, json) = with_usage(root, None, &["stats", "--json"]);
+    let stats: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(stats["resumes"], serde_json::Value::Null);
+    assert_eq!(stats["claim_conflicts"], serde_json::Value::Null);
+    let (_, text) = with_usage(root, None, &["stats"]);
+    assert!(text.contains("usage: not recorded"), "{text}");
+}
+
+#[test]
+fn stats_counts_recorded_resumes_and_claim_conflicts() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let on = Some("1");
+    with_usage(root, on, &["resume", "callback-work", "--compact"]);
+    with_usage(root, on, &["resume", "callback-work", "--compact"]);
+    with_usage(root, on, &["resume", "callback-work"]);
+    let claim = ["claim", "callback-work", "--session"];
+    assert!(with_usage(root, on, &[&claim[..], &["a"]].concat()).0);
+    assert!(!with_usage(root, on, &[&claim[..], &["b"]].concat()).0);
+
+    let (_, json) = with_usage(root, on, &["stats", "--since", "1d", "--json"]);
+    let stats: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(stats["resumes"], 3, "{stats}");
+    assert_eq!(stats["resumes_per_day"], 3.0, "{stats}");
+    assert_eq!(stats["claim_conflicts"], 1, "{stats}");
+    assert!(
+        stats["median_resume_tokens"].as_i64().unwrap() > 0,
+        "{stats}"
+    );
+}

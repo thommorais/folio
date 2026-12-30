@@ -1035,6 +1035,10 @@ pub struct StatsView {
     pub sessions_with_draft_handoff: usize,
     pub stale_tickets: Vec<String>,
     pub median_minutes_to_first_log: Option<i64>,
+    pub resumes: Option<usize>,
+    pub resumes_per_day: Option<f64>,
+    pub median_resume_tokens: Option<i64>,
+    pub claim_conflicts: Option<usize>,
 }
 
 #[derive(Serialize)]

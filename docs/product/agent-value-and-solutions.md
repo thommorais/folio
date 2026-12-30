@@ -542,8 +542,9 @@ link and evidence, not a full sync.
 
 **Status.** `folio stats` and `folio doctor` now expose local workspace, capture
 and sync counts. `stats --since` reports sessions ending with a written or draft
-handoff, stale tickets and median time to first log. Not done (2026-12-30):
-resumes per day, resume token counts and claim conflicts, which nothing records.
+handoff, stale tickets and median time to first log. With `FOLIO_USAGE=1`,
+resumes, estimated compact resume tokens and claim conflicts are recorded in
+`.folio/usage.ndjson`, which is never synced.
 The benchmark is not run yet.
 
 **Proposal.** Instrument the loop locally, then run a small honest benchmark.

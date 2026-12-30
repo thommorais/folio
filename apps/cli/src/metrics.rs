@@ -1,6 +1,8 @@
 use chrono::{DateTime, Duration, Utc};
 use folio_domain::{Entry, EntryKind, Session, Status, Ticket};
 
+use crate::usage::Event;
+
 const STALE_DAYS: i64 = 14;
 
 #[derive(Default)]
@@ -61,13 +63,54 @@ impl Loop {
     }
 
     pub fn median_minutes_to_first_log(&self) -> Option<i64> {
-        let mut minutes = self.minutes_to_first_log.clone();
-        minutes.sort_unstable();
-        let middle = minutes.len() / 2;
-        match minutes.len() {
-            0 => None,
-            length if length % 2 == 1 => Some(minutes[middle]),
-            _ => Some((minutes[middle - 1] + minutes[middle]) / 2),
+        median(self.minutes_to_first_log.clone())
+    }
+}
+
+pub struct Usage {
+    pub resumes: usize,
+    pub resumes_per_day: f64,
+    pub median_resume_tokens: Option<i64>,
+    pub claim_conflicts: usize,
+}
+
+pub fn usage(events: &[Event], since: Option<u32>, now: DateTime<Utc>) -> Usage {
+    let window = since.map(|days| now - Duration::days(days.into()));
+    let mut resumes = 0usize;
+    let mut claim_conflicts = 0usize;
+    let mut tokens = Vec::new();
+    for event in events
+        .iter()
+        .filter(|event| window.is_none_or(|window| event.at() >= window))
+    {
+        match event {
+            Event::Resume { tokens: size, .. } => {
+                resumes += 1;
+                tokens.extend(size.map(|size| size as i64));
+            }
+            Event::ClaimConflict { .. } => claim_conflicts += 1,
         }
+    }
+    let recorded = events
+        .iter()
+        .map(Event::at)
+        .min()
+        .map(|first| (now - first).num_days() + 1);
+    let days = since.map(i64::from).or(recorded).unwrap_or(1).max(1);
+    Usage {
+        resumes,
+        resumes_per_day: resumes as f64 / days as f64,
+        median_resume_tokens: median(tokens),
+        claim_conflicts,
+    }
+}
+
+fn median(mut values: Vec<i64>) -> Option<i64> {
+    values.sort_unstable();
+    let middle = values.len() / 2;
+    match values.len() {
+        0 => None,
+        length if length % 2 == 1 => Some(values[middle]),
+        _ => Some((values[middle - 1] + values[middle]) / 2),
     }
 }

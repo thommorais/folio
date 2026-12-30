@@ -301,6 +301,10 @@ folio session snapshot SESSION
 folio session blob SESSION BLOB
 ```
 
+`folio stats` counts resumes and claim conflicts only when they are recorded.
+`FOLIO_USAGE=1` records them in `.folio/usage.ndjson`. It is off by default and
+never synced.
+
 `session start` picks the ticket from `--ticket`, `FOLIO_TICKET`, the ticket this
 checkout already started, the branch name, or the only `in_progress` ticket. It
 remembers the choice for the checkout and prints the compact resume. It does not

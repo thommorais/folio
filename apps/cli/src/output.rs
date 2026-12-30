@@ -1124,8 +1124,10 @@ pub fn capture_status(status: &CaptureStatusView) {
     );
 }
 
-pub fn resume_compact(resume: &folio_application::Resume) {
-    print!("{}", crate::compact::render(resume));
+pub fn resume_compact(resume: &folio_application::Resume) -> String {
+    let text = crate::compact::render(resume);
+    print!("{text}");
+    text
 }
 
 pub fn stats(view: &crate::present::StatsView) {
@@ -1161,6 +1163,16 @@ pub fn stats(view: &crate::present::StatsView) {
         println!("stale tickets: none");
     } else {
         println!("stale tickets: {}", view.stale_tickets.join(", "));
+    }
+    let (Some(resumes), Some(per_day), Some(conflicts)) =
+        (view.resumes, view.resumes_per_day, view.claim_conflicts)
+    else {
+        println!("usage: not recorded (set FOLIO_USAGE=1)");
+        return;
+    };
+    println!("resumes ({window}): {resumes}  per day: {per_day:.1}  claim conflicts: {conflicts}");
+    if let Some(tokens) = view.median_resume_tokens {
+        println!("median compact resume ({window}): about {tokens} tokens");
     }
 }
 
