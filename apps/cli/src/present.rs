@@ -7,7 +7,7 @@ use folio_domain::{
     Claim, Decision, DecisionOption, Entry, Feedback, FeedbackAnchor, FeedbackCorrection,
     FeedbackMessage, Interview, InterviewAction, InterviewAnswer, InterviewEvent, InterviewMessage,
     InterviewOption, InterviewQuestion, InterviewRecommendation, InterviewTerm, Knowledge, Plan,
-    Project, SearchHit, Session, SessionEvent, Ticket, TicketEvent,
+    Project, SearchHit, Session, SessionEvent, Ticket, TicketEvent, VerifyRun,
 };
 use serde::Serialize;
 
@@ -42,6 +42,7 @@ pub struct ProjectView {
     pub description: String,
     pub client: String,
     pub domain: String,
+    pub require_verify: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     #[serde(flatten)]
@@ -57,6 +58,7 @@ impl From<&Project> for ProjectView {
             description: project.description.clone(),
             client: project.client.clone(),
             domain: project.domain.clone(),
+            require_verify: project.require_verify,
             created_at: project.created_at,
             updated_at: project.updated_at,
             audit: AuditView::from(&project.audit),
@@ -301,6 +303,25 @@ impl From<&SearchHit> for SearchHitView {
 }
 
 #[derive(Serialize)]
+pub struct VerifyRunView {
+    pub run_id: String,
+    pub passed: u32,
+    pub failed: u32,
+    pub at: DateTime<Utc>,
+}
+
+impl From<&VerifyRun> for VerifyRunView {
+    fn from(run: &VerifyRun) -> Self {
+        Self {
+            run_id: run.id.clone(),
+            passed: run.passed,
+            failed: run.failed,
+            at: run.at,
+        }
+    }
+}
+
+#[derive(Serialize)]
 pub struct ResumeView {
     pub ticket: TicketView,
     pub decisions: Vec<DecisionView>,
@@ -309,6 +330,8 @@ pub struct ResumeView {
     pub handoff: Option<EntryView>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub written_handoff: Option<EntryView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub verify_run: Option<VerifyRunView>,
     pub logs: Vec<EntryView>,
     pub open_children: Vec<TicketView>,
     pub plans: Vec<PlanView>,
@@ -324,6 +347,7 @@ impl From<&Resume> for ResumeView {
             feedback: resume.feedback.iter().map(FeedbackView::from).collect(),
             handoff: resume.handoff.as_ref().map(EntryView::from),
             written_handoff: resume.written_handoff.as_ref().map(EntryView::from),
+            verify_run: resume.verify_run.as_ref().map(VerifyRunView::from),
             logs: resume.logs.iter().map(EntryView::from).collect(),
             open_children: resume.open_children.iter().map(TicketView::from).collect(),
             plans: resume.plans.iter().map(PlanView::from).collect(),

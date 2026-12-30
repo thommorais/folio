@@ -31,6 +31,9 @@ impl Folio {
         if let Some(description) = update.description {
             project.set_description(description, now)?;
         }
+        if let Some(require_verify) = update.require_verify {
+            project.set_require_verify(require_verify, now);
+        }
         if let Some(archived) = update.archived {
             crate::set_archived(&mut project, archived, &self.actor, now)?;
         }

@@ -92,6 +92,14 @@ impl HandoffOutcome {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VerifyRun {
+    pub id: String,
+    pub passed: u32,
+    pub failed: u32,
+    pub at: DateTime<Utc>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
     pub id: Id,
     pub project_id: Id,
@@ -283,6 +291,18 @@ impl Entry {
         self.external_ref = normalize_optional(value, "external_ref", 200)?;
         self.updated_at = now;
         Ok(())
+    }
+
+    pub fn verify_run(&self) -> Option<VerifyRun> {
+        if self.meta.get("source")? != "folio-verify" {
+            return None;
+        }
+        Some(VerifyRun {
+            id: self.meta.get("run_id")?.clone(),
+            passed: self.meta.get("passed")?.parse().ok()?,
+            failed: self.meta.get("failed")?.parse().ok()?,
+            at: self.created_at,
+        })
     }
 
     pub fn is_draft(&self) -> bool {

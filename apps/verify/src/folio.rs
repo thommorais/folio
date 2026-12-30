@@ -35,8 +35,44 @@ pub struct Ran {
     pub code: i32,
 }
 
+pub struct Evidence {
+    pub run_id: String,
+    pub passed: usize,
+    pub failed: usize,
+}
+
+impl Evidence {
+    pub fn of(report: &Report, run_id: &str) -> Self {
+        let count = |status| {
+            report
+                .measured
+                .checks
+                .iter()
+                .filter(|check| check.status == status)
+                .count()
+        };
+        Self {
+            run_id: run_id.to_string(),
+            passed: count(Status::Pass),
+            failed: count(Status::Fail),
+        }
+    }
+
+    fn args(&self) -> [String; 6] {
+        [
+            "--run-id".into(),
+            self.run_id.clone(),
+            "--passed".into(),
+            self.passed.to_string(),
+            "--failed".into(),
+            self.failed.to_string(),
+        ]
+    }
+}
+
 pub fn log(
     target: &Target,
+    evidence: &Evidence,
     body: &str,
     run: &dyn Fn(&[String], &str) -> io::Result<Ran>,
 ) -> String {
@@ -51,7 +87,12 @@ pub fn log(
     if !target.project.is_empty() {
         argv.extend(["--project".into(), target.project.clone()]);
     }
-    let ran = match run(&argv, body) {
+    let with_evidence = [&argv[..], &evidence.args()].concat();
+    let ran = run(&with_evidence, body).and_then(|ran| match ran.code {
+        2 if ran.stderr.contains("--run-id") => run(&argv, body),
+        _ => Ok(ran),
+    });
+    let ran = match ran {
         Ok(ran) => ran,
         Err(err) if err.kind() == io::ErrorKind::NotFound => {
             return "folio is not installed, so the run log was not written.".into();

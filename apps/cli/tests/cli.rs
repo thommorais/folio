@@ -3512,3 +3512,359 @@ fn resume_labels_a_draft_and_keeps_the_written_handoff_beside_it() {
     assert!(!after.contains("draft handoff"), "{after}");
     assert!(!after.contains("written handoff"), "{after}");
 }
+
+#[test]
+fn worklog_keeps_the_evidence_of_a_verify_run() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let write = [
+        "worklog",
+        "write",
+        "report",
+        "--ticket",
+        "callback-work",
+        "-p",
+        "acme-web",
+    ];
+    let evidence = ["--run-id", "run1", "--passed", "3", "--failed", "1"];
+    run(root, &[&write[..], &evidence[..]].concat());
+    let logs = run(
+        root,
+        &[
+            "log",
+            "list",
+            "--ticket",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--json",
+        ],
+    );
+    let value: serde_json::Value = serde_json::from_str(&logs).unwrap();
+    let meta = &value[0]["meta"];
+    assert_eq!(meta["source"], "folio-verify");
+    assert_eq!(meta["run_id"], "run1");
+    assert_eq!(meta["passed"], "3");
+    assert_eq!(meta["failed"], "1");
+
+    let alone = [&write[..], &["--run-id", "run2"][..]].concat();
+    assert_eq!(attempt(root, &alone).0, 2);
+}
+
+fn compact_resume(root: &std::path::Path) -> String {
+    run(
+        root,
+        &["resume", "callback-work", "-p", "acme-web", "--compact"],
+    )
+}
+
+fn verify_log(root: &std::path::Path, run_id: &str, failed: &str) {
+    run(
+        root,
+        &[
+            "worklog",
+            "write",
+            "run log",
+            "--ticket",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--run-id",
+            run_id,
+            "--passed",
+            "3",
+            "--failed",
+            failed,
+        ],
+    );
+}
+
+fn import_findings(root: &std::path::Path, findings: serde_json::Value) {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .arg("--root")
+        .arg(root)
+        .args([
+            "review",
+            "import",
+            "-p",
+            "acme-web",
+            "--ticket",
+            "callback-work",
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(findings.to_string().as_bytes())
+        .unwrap();
+    assert!(child.wait_with_output().unwrap().status.success());
+}
+
+#[test]
+fn compact_resume_says_when_there_is_no_evidence() {
+    let directory = hook_workspace();
+    let resume = compact_resume(directory.path());
+    assert!(
+        resume.contains("## Evidence\n- no verify run recorded\n- no review findings recorded\n"),
+        "{resume}"
+    );
+}
+
+#[test]
+fn compact_resume_lists_the_latest_run_and_the_open_findings() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    verify_log(root, "run1", "2");
+    verify_log(root, "run2", "0");
+    import_findings(
+        root,
+        serde_json::json!([{"id": "f1", "severity": "high", "claim": "State is not checked"}]),
+    );
+
+    let resume = compact_resume(root);
+    let evidence = resume.split("## Evidence\n").nth(1).unwrap();
+    assert!(
+        evidence.contains("- verify: 3 passed, 0 failed"),
+        "{resume}"
+    );
+    assert!(evidence.contains("run run2"), "{resume}");
+    assert!(!resume.contains("run run1"), "{resume}");
+    assert!(
+        evidence.contains("- finding: State is not checked (high, state-is-not-checked)"),
+        "{resume}"
+    );
+    assert!(!resume.contains("## Open children"), "{resume}");
+
+    run(
+        root,
+        &[
+            "ticket",
+            "update",
+            "state-is-not-checked",
+            "-p",
+            "acme-web",
+            "--status",
+            "done",
+        ],
+    );
+    let resume = compact_resume(root);
+    assert!(resume.contains("- review: no open findings"), "{resume}");
+}
+
+#[test]
+fn stop_draft_names_failing_checks_under_traps() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let code = checkout();
+    verify_log(root, "run1", "2");
+    let (status, draft, stderr) = stop_in(root, code.path(), "one", &["--draft"]);
+    assert_eq!(status, 0, "{stderr}");
+    let traps = draft.split("## Traps\n").nth(1).unwrap();
+    assert!(
+        traps.contains("- failing checks: 2 in verify run run1"),
+        "{draft}"
+    );
+}
+
+fn long_handoff(root: &std::path::Path, state_lines: usize) {
+    let mut body = String::from("## State\n");
+    for line in 1..=state_lines {
+        body.push_str(&format!(
+            "- state line {line:03} with enough words to take up room in the budget\n"
+        ));
+    }
+    body.push_str("\n## Next\n- persist state per attempt\n\n## Traps\n- empty state cookie\n");
+    run(
+        root,
+        &[
+            "handoff",
+            "write",
+            &body,
+            "-p",
+            "acme-web",
+            "--ticket",
+            "callback-work",
+            "--outcome",
+            "succeeded",
+        ],
+    );
+}
+
+fn provider_doc(root: &std::path::Path) {
+    run(
+        root,
+        &[
+            "doc",
+            "create",
+            "Provider quirks",
+            "-p",
+            "acme-web",
+            "--ticket",
+            "callback-work",
+            "--body",
+            "Retries twice",
+        ],
+    );
+}
+
+#[test]
+fn compact_resume_within_budget_keeps_the_whole_handoff() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    long_handoff(root, 40);
+    provider_doc(root);
+
+    let resume = compact_resume(root);
+    assert!(resume.contains("state line 040"), "{resume}");
+    assert!(resume.contains("- empty state cookie"), "{resume}");
+    assert!(resume.contains("## Pointers"), "{resume}");
+    assert!(!resume.contains("state trimmed"), "{resume}");
+}
+
+#[test]
+fn compact_resume_over_budget_keeps_the_next_step_and_the_traps() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    for number in 1..=5 {
+        run(
+            root,
+            &[
+                "ticket",
+                "create",
+                &format!("Child {number}"),
+                "-p",
+                "acme-web",
+                "--parent",
+                "callback-work",
+            ],
+        );
+    }
+    long_handoff(root, 200);
+    provider_doc(root);
+
+    let resume = compact_resume(root);
+    assert!(resume.chars().count() <= 4_800, "{resume}");
+    assert!(resume.contains("state line 001"), "{resume}");
+    assert!(!resume.contains("state line 200"), "{resume}");
+    assert!(resume.contains("state trimmed"), "{resume}");
+    assert!(resume.contains("- persist state per attempt"), "{resume}");
+    assert!(resume.contains("- empty state cookie"), "{resume}");
+    assert!(!resume.contains("## Pointers"), "{resume}");
+    assert!(!resume.contains("## Evidence"), "{resume}");
+    assert_eq!(resume.matches("- child-").count(), 3, "{resume}");
+}
+
+fn require_verify(root: &std::path::Path) {
+    run(root, &["project", "update", "acme-web", "--require-verify"]);
+}
+
+fn mark_done(root: &std::path::Path, extra: &[&str]) -> (i32, String) {
+    let done = [
+        "ticket",
+        "update",
+        "callback-work",
+        "-p",
+        "acme-web",
+        "--status",
+        "done",
+    ];
+    attempt(root, &[&done[..], extra].concat())
+}
+
+fn ticket_state(root: &std::path::Path) -> serde_json::Value {
+    let shown = run(
+        root,
+        &[
+            "ticket",
+            "show",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--json",
+        ],
+    );
+    serde_json::from_str(&shown).unwrap()
+}
+
+#[test]
+fn done_needs_no_verify_run_unless_the_project_opts_in() {
+    let directory = hook_workspace();
+    assert_eq!(mark_done(directory.path(), &[]).0, 0);
+}
+
+#[test]
+fn an_opted_in_project_refuses_done_without_a_passing_run() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    require_verify(root);
+    let shown = run(root, &["project", "show", "acme-web"]);
+    assert!(
+        shown.contains("done requires a passing verify run"),
+        "{shown}"
+    );
+
+    let (code, _) = mark_done(root, &["--note", "not yet"]);
+    assert_ne!(code, 0);
+    let ticket = ticket_state(root);
+    assert_eq!(ticket["status"], "open");
+    assert_eq!(ticket["note"], "");
+
+    let resolve = [
+        "ticket",
+        "resolve",
+        "callback-work",
+        "shipped",
+        "-p",
+        "acme-web",
+    ];
+    assert_ne!(attempt(root, &resolve).0, 0);
+
+    verify_log(root, "run1", "1");
+    assert_ne!(mark_done(root, &[]).0, 0);
+
+    verify_log(root, "run2", "0");
+    assert_eq!(mark_done(root, &[]).0, 0);
+}
+
+#[test]
+fn a_run_before_the_last_written_handoff_does_not_open_the_gate() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let code = checkout();
+    require_verify(root);
+    verify_log(root, "run1", "0");
+    long_handoff(root, 1);
+    assert_ne!(mark_done(root, &[]).0, 0);
+
+    verify_log(root, "run2", "0");
+    let (status, _, stderr) = stop_in(root, code.path(), "one", &["--auto"]);
+    assert_eq!(status, 0, "{stderr}");
+    assert_eq!(mark_done(root, &[]).0, 0);
+}
+
+#[test]
+fn force_closes_past_the_gate_and_records_why() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    require_verify(root);
+    assert_eq!(mark_done(root, &["--force", "docs only"]).0, 0);
+    let history = run(
+        root,
+        &[
+            "ticket",
+            "history",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--json",
+        ],
+    );
+    assert!(history.contains("docs only"), "{history}");
+}

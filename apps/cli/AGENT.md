@@ -62,6 +62,11 @@ This prints the ticket, the latest handoff (with the last written one beside it
 when the latest is a draft), accepted decisions, open children,
 plans, docs, and recent logs. Read the handoff outcome first. It is `succeeded` when the previous
 session finished its step and `failed` when it could not.
+A project updated with `--require-verify` refuses `done` until a passing verify
+run exists after the last written handoff. `--force "why"` closes it anyway and
+records the reason.
+`--compact` ends with `## Evidence`: the latest verify run and the open review
+findings.
 
 ## Write as you work
 
@@ -297,6 +302,8 @@ Write content is stored as a blob; large files above 2 MB are truncated.
 `folio-verify --ticket TICKET --folio-project PROJECT` calls `folio worklog
 write`; the verify report becomes a log entry. `folio worklog write` is available
 directly for other tools and prints the new entry id.
+`folio-verify` also passes `--run-id`, `--passed` and `--failed`, which the log
+keeps in its metadata with `source = folio-verify`.
 
 ## Review findings
 

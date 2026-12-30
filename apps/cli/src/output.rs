@@ -88,6 +88,9 @@ pub fn project(project: &Project) {
     if !project.description.is_empty() {
         println!("  {}", project.description);
     }
+    if project.require_verify {
+        println!("  done requires a passing verify run");
+    }
     if project.audit.archived {
         println!("  archived");
     }
@@ -428,19 +431,6 @@ fn full_handoff(label: &str, handoff: &folio_domain::Entry) {
         handoff.created_at.format("%Y-%m-%d %H:%M")
     );
     println!("{}", handoff.body);
-}
-
-fn compact_handoff(label: &str, handoff: &folio_domain::Entry) {
-    println!(
-        "{label}: {} · {}",
-        outcome_name(handoff),
-        handoff.created_at.format("%Y-%m-%d %H:%M")
-    );
-    println!();
-    if !handoff.body.starts_with('#') {
-        println!("## State");
-    }
-    println!("{}", truncate_chars(&handoff.body, 1_800));
 }
 
 pub fn resume(resume: &Resume) {
@@ -1135,111 +1125,7 @@ pub fn capture_status(status: &CaptureStatusView) {
 }
 
 pub fn resume_compact(resume: &folio_application::Resume) {
-    let ticket = &resume.ticket;
-    println!("ticket: {} · \"{}\"", ticket.slug, ticket.title);
-    println!("project: {}", ticket.project_id);
-    print!(
-        "status: {} · {}",
-        ticket.status.as_str(),
-        ticket.priority.as_str()
-    );
-    if let Some(size) = ticket.size {
-        print!(" · size {}", size.points());
-    }
-    if !ticket.tags.is_empty() {
-        print!(" · {}", ticket.tags.join(","));
-    }
-    println!();
-    if !ticket.note.is_empty() {
-        println!("note: {}", truncate_chars(&ticket.note, 300));
-    }
-    println!(
-        "progress: {} open children · {} plans · {} docs",
-        resume.open_children.len(),
-        resume.plans.len(),
-        resume.docs.len()
-    );
-    match &resume.handoff {
-        Some(handoff) => {
-            let label = if handoff.is_draft() {
-                "draft handoff"
-            } else {
-                "handoff"
-            };
-            compact_handoff(label, handoff);
-        }
-        None => println!("handoff: none"),
-    }
-    if let Some(handoff) = &resume.written_handoff {
-        println!();
-        compact_handoff("written handoff", handoff);
-    }
-    if !resume.open_children.is_empty() {
-        println!();
-        println!("## Open children");
-        for child in resume.open_children.iter().take(5) {
-            println!(
-                "- {} — {}, {}",
-                child.slug,
-                child.status.as_str(),
-                child.priority.as_str()
-            );
-        }
-    }
-    if !resume.decisions.is_empty() {
-        println!();
-        println!("## Decisions");
-        for decision in resume.decisions.iter().take(3) {
-            println!("- {} — {}", decision.reference(), decision.content.title);
-        }
-    }
-    if !resume.interviews.is_empty() {
-        println!();
-        println!("## Interviews");
-        for interview in resume.interviews.iter().take(3) {
-            println!("- {} — {} open", interview.slug, interview.open_questions());
-        }
-    }
-    if !resume.feedback.is_empty() {
-        println!();
-        println!("## Feedback");
-        for item in resume.feedback.iter().take(3) {
-            println!("- {} — {}", item.page, truncate_chars(&item.content, 120));
-        }
-    }
-    if !resume.docs.is_empty() {
-        println!();
-        println!("## Pointers");
-        for doc in resume.docs.iter().take(3) {
-            println!(
-                "- doc: {} ({})",
-                doc.title,
-                doc.slug
-                    .as_ref()
-                    .map(ToString::to_string)
-                    .unwrap_or_default()
-            );
-        }
-    }
-    if !resume.logs.is_empty() {
-        println!();
-        println!("## Recent logs");
-        for log in resume.logs.iter().take(3) {
-            println!(
-                "- {} — {}",
-                log.created_at.format("%Y-%m-%d %H:%M"),
-                truncate_chars(log.body.lines().next().unwrap_or_default(), 120)
-            );
-        }
-    }
-}
-
-fn truncate_chars(text: &str, max: usize) -> String {
-    let mut out: String = text.chars().take(max).collect();
-    if text.chars().count() > max {
-        out.push('…');
-    }
-    out
+    print!("{}", crate::compact::render(resume));
 }
 
 pub fn stats(view: &crate::present::StatsView) {

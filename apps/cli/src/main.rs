@@ -1,5 +1,6 @@
 mod cli;
 mod commands;
+mod compact;
 mod draft;
 mod export;
 mod failure;

@@ -1,6 +1,6 @@
 use folio_domain::{
     Decision, DomainResult, Entry, EntryKind, Feedback, FeedbackStatus, Interview, InterviewStatus,
-    Plan, Ticket,
+    Plan, Ticket, VerifyRun,
 };
 
 use crate::Folio;
@@ -17,6 +17,22 @@ pub struct Resume {
     pub decisions: Vec<Decision>,
     pub interviews: Vec<Interview>,
     pub feedback: Vec<Feedback>,
+    pub verify_run: Option<VerifyRun>,
+    pub reviewed: bool,
+}
+
+impl Resume {
+    pub fn open_findings(&self) -> impl Iterator<Item = &Ticket> {
+        self.open_children.iter().filter(|child| is_finding(child))
+    }
+
+    pub fn open_work(&self) -> impl Iterator<Item = &Ticket> {
+        self.open_children.iter().filter(|child| !is_finding(child))
+    }
+}
+
+fn is_finding(ticket: &Ticket) -> bool {
+    ticket.tags.iter().any(|tag| tag == "review")
 }
 
 impl Folio {
@@ -85,16 +101,18 @@ impl Folio {
                     && (item.issue_id.is_none() || item.issue_id.as_ref() == Some(&ticket.id))
             })
             .collect();
-        let open_children = self
+        let children: Vec<Ticket> = self
             .tickets
             .list(&project.id)?
             .into_iter()
-            .filter(|child| {
-                !child.audit.archived
-                    && child.parent_id.as_ref() == Some(&ticket.id)
-                    && !child.status.is_terminal()
-            })
+            .filter(|child| !child.audit.archived && child.parent_id.as_ref() == Some(&ticket.id))
             .collect();
+        let reviewed = children.iter().any(is_finding);
+        let open_children = children
+            .into_iter()
+            .filter(|child| !child.status.is_terminal())
+            .collect();
+        let verify_run = logs.iter().find_map(Entry::verify_run);
         Ok(Resume {
             ticket,
             handoff,
@@ -106,6 +124,8 @@ impl Folio {
             decisions,
             interviews,
             feedback,
+            verify_run,
+            reviewed,
         })
     }
 }

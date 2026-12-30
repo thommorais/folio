@@ -205,9 +205,8 @@ of a session is the worst possible moment to ask for writing.
 and `--yes`, and reads a transcript with `--from`. `--auto` marks the entry
 `draft = true` and updates it on a second run of the same session. The stop hook
 writes that draft. Not done: `failed` for a turn that errored, `--summarize` (the CLI has no model layer), the
-`## Evidence` section and failing checks under Traps (verify runs are not stored
-as data yet), and the plan next
-step. `resume` labels a draft and shows the last written handoff beside it.
+`## Evidence` section in the draft, and the plan next step. Traps counts the
+failing checks of the latest verify run. `resume` labels a draft and shows the last written handoff beside it.
 
 **Proposal.** Make the handoff **draft-first**: build a draft from local evidence
 already in the workspace, then let the agent or human edit it.
@@ -499,10 +498,11 @@ make `--force` one flag away, and do not pretend Git gives strong coordination.
 
 **The issue.** The best evidence in the product is not wired into the work.
 
-**Status (2026-12-28).** Items 1 (body only) and 2 are done. Not done:
-structured verify `meta` (`run_id`, pass and fail counts), the latest-run
-summary and ticket badge, the completion gate (3), and the `## Evidence`
-section in `resume --compact` (4).
+**Status (2026-12-29).** Items 1 and 2 are done: a verify log keeps `run_id` and
+the pass and fail counts in its `meta`. Not done: the latest-run summary and
+ticket badge. The completion gate (3) is done: `project update
+--require-verify` opts in, and only written handoffs count, not drafts. The
+`## Evidence` section in `resume --compact` (4) is done.
 
 **Proposal.** Make evidence a first-class part of the ticket.
 
@@ -630,8 +630,8 @@ stale dataset teaches the wrong lesson.
 `folio resume <ticket> --compact` should be deterministic, capped at ~1,200
 tokens, and ordered so truncation removes the least important lines first.
 
-**Status (2026-12-28).** `--compact` exists with fixed per-section limits. The
-token budget, the truncation order and the `## Evidence` section are not done.
+**Status (2026-12-29).** `--compact` exists with fixed per-section limits. The
+token budget (4,800 characters) and the truncation order are done.
 
 ```
 ticket: oauth-callback-rejects-state · "OAuth callback rejects state on retry"

@@ -345,6 +345,10 @@ pub enum ProjectCommand {
         name: Option<String>,
         #[arg(long, help = "empty clears it")]
         description: Option<String>,
+        #[arg(long, help = "refuse done without a passing verify run")]
+        require_verify: bool,
+        #[arg(long, conflicts_with = "require_verify")]
+        no_require_verify: bool,
         #[arg(long)]
         archive: bool,
         #[arg(long)]
@@ -480,6 +484,13 @@ pub enum TicketCommand {
             help = "replaces the blockers; empty clears them"
         )]
         depends_on: Option<Vec<String>>,
+        #[arg(
+            long,
+            value_name = "REASON",
+            requires = "status",
+            help = "set done past the verify gate and record why"
+        )]
+        force: Option<String>,
     },
     Resolve {
         ticket: String,
@@ -488,6 +499,13 @@ pub enum TicketCommand {
         detail: Option<String>,
         #[arg(long, help = "close as cancelled: ruled out of scope")]
         cancel: bool,
+        #[arg(
+            long,
+            value_name = "REASON",
+            conflicts_with = "cancel",
+            help = "close past the verify gate and record why"
+        )]
+        force: Option<String>,
     },
     Children {
         ticket: String,
@@ -1091,6 +1109,20 @@ pub enum FeedbackCommand {
 }
 
 #[derive(Args)]
+pub struct Evidence {
+    #[arg(
+        long,
+        requires_all = ["passed", "failed"],
+        help = "id of the folio-verify run that this log reports"
+    )]
+    pub run_id: Option<String>,
+    #[arg(long, requires = "run_id", help = "checks that passed in that run")]
+    pub passed: Option<u32>,
+    #[arg(long, requires = "run_id", help = "checks that failed in that run")]
+    pub failed: Option<u32>,
+}
+
+#[derive(Args)]
 pub struct Drafting {
     #[arg(
         long,
@@ -1209,6 +1241,8 @@ pub enum WorklogCommand {
         ticket: Option<String>,
         #[arg(long)]
         plan: Option<String>,
+        #[command(flatten)]
+        evidence: Evidence,
     },
     #[command(about = "List the logs of a ticket or plan, like `log list`")]
     List {

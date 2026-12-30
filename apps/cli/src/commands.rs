@@ -36,10 +36,10 @@ use folio_domain::{
 use folio_search::{SearchFilter, SearchIndex};
 
 use crate::cli::{
-    CaptureCommand, Cli, Command, DecisionCommand, Drafting, EntryCommand, FeedbackCommand,
-    HandoffCommand, InterviewCommand, KnowledgeCommand, LogCommand, MigrateCommand, Page,
-    PlanCommand, ProjectCommand, ReviewCommand, SessionCommand, SkillsCommand, SyncCommand,
-    TicketCommand, WorklogCommand,
+    CaptureCommand, Cli, Command, DecisionCommand, Drafting, EntryCommand, Evidence,
+    FeedbackCommand, HandoffCommand, InterviewCommand, KnowledgeCommand, LogCommand,
+    MigrateCommand, Page, PlanCommand, ProjectCommand, ReviewCommand, SessionCommand,
+    SkillsCommand, SyncCommand, TicketCommand, WorklogCommand,
 };
 use crate::draft;
 use crate::export;
@@ -473,6 +473,7 @@ fn hand_off(request: Stop) -> anyhow::Result<Handoff> {
                 checkout: checkout.as_ref(),
                 previous,
                 open_children: &resume.open_children,
+                verify_run: resume.verify_run.as_ref(),
                 last_message: transcript
                     .as_ref()
                     .and_then(|transcript| transcript.last_message.as_deref()),
@@ -556,13 +557,19 @@ fn worklog(
     project: Option<String>,
     command: WorklogCommand,
 ) -> anyhow::Result<()> {
-    let (body, ticket, plan) = match command {
+    let (body, ticket, plan, evidence) = match command {
         WorklogCommand::Write {
             body,
             body_flag,
             ticket,
             plan,
-        } => (body.or(body_flag).unwrap_or_default(), ticket, plan),
+            evidence,
+        } => (
+            body.or(body_flag).unwrap_or_default(),
+            ticket,
+            plan,
+            evidence,
+        ),
         WorklogCommand::List {
             ticket,
             plan,
@@ -628,7 +635,7 @@ fn worklog(
         body: read_text(&body)?,
         tags: Vec::new(),
         outcome: None,
-        meta: provenance_meta(),
+        meta: evidence_meta(evidence),
     })?;
     if output::is_json() {
         output::entry(&entry);
@@ -636,6 +643,19 @@ fn worklog(
         println!("{}", entry.id);
     }
     Ok(())
+}
+
+fn evidence_meta(evidence: Evidence) -> BTreeMap<String, String> {
+    let mut meta = provenance_meta();
+    if let (Some(run_id), Some(passed), Some(failed)) =
+        (evidence.run_id, evidence.passed, evidence.failed)
+    {
+        meta.insert("source".to_string(), "folio-verify".to_string());
+        meta.insert("run_id".to_string(), run_id);
+        meta.insert("passed".to_string(), passed.to_string());
+        meta.insert("failed".to_string(), failed.to_string());
+    }
+    meta
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1470,12 +1490,15 @@ fn project(root: Option<PathBuf>, command: ProjectCommand) -> anyhow::Result<()>
             project,
             name,
             description,
+            require_verify,
+            no_require_verify,
             archive,
             unarchive,
         } => {
             let update = ProjectUpdate {
                 name,
                 description,
+                require_verify: (require_verify || no_require_verify).then_some(require_verify),
                 archived: archived_flag(archive, unarchive)?,
             };
             refuse_empty(&update)?;
@@ -1636,7 +1659,12 @@ fn ticket(
             external_ref,
             wayfinder,
             depends_on,
+            force,
         } => {
+            let status = status.as_deref().map(Status::parse).transpose()?;
+            if status == Some(Status::Done) && force.is_none() {
+                folio.check_done_gate(&project, &ticket)?;
+            }
             let parent = if clear_parent {
                 Some(None)
             } else {
@@ -1677,13 +1705,14 @@ fn ticket(
                 depends_on: depends_on.map(references),
             };
             let updated = folio.update_ticket(&project, &ticket, update)?;
-            match status {
-                Some(value) => output::ticket(&folio.set_ticket_status(
-                    &project,
-                    &ticket,
-                    Status::parse(&value)?,
-                )?),
-                None => output::ticket(&updated),
+            match (status, force) {
+                (Some(Status::Done), Some(reason)) => {
+                    output::ticket(&folio.force_ticket_done(&project, &ticket, &reason)?)
+                }
+                (Some(status), _) => {
+                    output::ticket(&folio.set_ticket_status(&project, &ticket, status)?)
+                }
+                (None, _) => output::ticket(&updated),
             }
         }
         TicketCommand::Resolve {
@@ -1691,11 +1720,14 @@ fn ticket(
             answer,
             detail,
             cancel,
+            force,
         } => {
             let detail = read_optional(detail)?;
             let detail = detail.as_deref();
             let closed = if cancel {
                 folio.cancel_ticket(&project, &ticket, &answer, detail)?
+            } else if let Some(reason) = force {
+                folio.force_resolve_ticket(&project, &ticket, &answer, detail, &reason)?
             } else {
                 folio.resolve_ticket(&project, &ticket, &answer, detail)?
             };

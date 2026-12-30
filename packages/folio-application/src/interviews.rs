@@ -323,7 +323,7 @@ impl Folio {
             .map(|question| interview_decision(&interview, question, created_by))
             .collect::<DomainResult<Vec<_>>>()?;
 
-        let ticket = self.resolve_ticket(project_ref, ticket.as_str(), answer, Some(doc))?;
+        let ticket = self.answer_ticket(project_ref, ticket.as_str(), answer, Some(doc))?;
         let decisions = proposals
             .into_iter()
             .map(|proposal| self.create_decision(project_ref, proposal))
