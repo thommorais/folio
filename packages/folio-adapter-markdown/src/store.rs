@@ -749,6 +749,18 @@ impl SessionBlobStore for MarkdownStore {
             }
         })
     }
+
+    fn clear_blobs(&self, session: &Session) -> DomainResult<()> {
+        let project = self.project_dir_by_id(&session.project_id)?;
+        let path = project
+            .join("sessions")
+            .join(session_key(session))
+            .join("blobs");
+        match fs::remove_dir_all(&path) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(io_error(error)),
+            _ => Ok(()),
+        }
+    }
 }
 
 impl SessionEventStore for MarkdownStore {

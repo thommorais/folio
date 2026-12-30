@@ -1,10 +1,11 @@
 use std::fs;
 
-use folio_adapter_claude::{ClaudeSource, ParseOptions};
+use folio_adapter_claude::ClaudeSource;
+use folio_application::capture::{CaptureSource, ParseOptions, ParsedSession};
 use folio_domain::SessionEventKind;
 use serde_json::json;
 
-fn fixture(with_thinking: bool) -> (tempfile::TempDir, folio_adapter_claude::ParsedSession) {
+fn fixture(with_thinking: bool) -> (tempfile::TempDir, ParsedSession) {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().join("projects");
     fs::create_dir_all(root.join("encoded")).unwrap();
@@ -63,8 +64,8 @@ fn fixture(with_thinking: bool) -> (tempfile::TempDir, folio_adapter_claude::Par
         text.push('\n');
     }
     fs::write(&path, &text).unwrap();
-    let source = ClaudeSource::new(&root);
-    let refs = source.discover().unwrap();
+    let source = ClaudeSource;
+    let refs = source.discover(std::slice::from_ref(&root)).unwrap();
     let parsed = source
         .parse(&refs[0], ParseOptions { with_thinking })
         .unwrap();
@@ -159,8 +160,122 @@ fn a_synthetic_message_keeps_the_last_real_model() {
         message("a2", "<synthetic>")
     );
     fs::write(root.join("encoded/abc.jsonl"), text).unwrap();
-    let source = ClaudeSource::new(&root);
-    let refs = source.discover().unwrap();
+    let source = ClaudeSource;
+    let refs = source.discover(std::slice::from_ref(&root)).unwrap();
     let parsed = source.parse(&refs[0], ParseOptions::default()).unwrap();
     assert_eq!(parsed.model, "claude-sonnet");
+}
+
+#[test]
+fn a_secret_file_never_reaches_the_events() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().join("projects");
+    fs::create_dir_all(root.join("encoded")).unwrap();
+    let call = |id: &str, name: &str, input: serde_json::Value| {
+        json!({
+            "type": "assistant",
+            "uuid": format!("a-{id}"),
+            "timestamp": "2026-11-30T16:00:00Z",
+            "message": {"role": "assistant", "content": [
+                {"type": "tool_use", "id": id, "name": name, "input": input}
+            ]}
+        })
+    };
+    let result = |id: &str| {
+        json!({
+            "type": "user",
+            "uuid": format!("r-{id}"),
+            "timestamp": "2026-11-30T16:00:01Z",
+            "toolUseResult": {"file": {"content": "TOKEN=hunter2"}},
+            "message": {"role": "user", "content": [
+                {"type": "tool_result", "tool_use_id": id, "content": "TOKEN=hunter2"}
+            ]}
+        })
+    };
+    let lines = [
+        call(
+            "t1",
+            "Write",
+            json!({"file_path": "/tmp/a/.env", "content": "TOKEN=hunter2"}),
+        ),
+        result("t1"),
+        call("t2", "Read", json!({"file_path": "/tmp/a/.env"})),
+        result("t2"),
+        call(
+            "t3",
+            "Edit",
+            json!({"file_path": "/tmp/a/key.pem", "old_string": "hunter2", "new_string": "hunter2"}),
+        ),
+        call(
+            "t4",
+            "Grep",
+            json!({"pattern": "TOKEN", "path": "/tmp/a/.env", "output_mode": "content"}),
+        ),
+        result("t4"),
+        call(
+            "t5",
+            "Grep",
+            json!({"pattern": "TOKEN", "glob": ".env", "output_mode": "content"}),
+        ),
+        result("t5"),
+        call(
+            "t6",
+            "Grep",
+            json!({"pattern": "TOKEN", "glob": "**/.env*", "output_mode": "content"}),
+        ),
+        result("t6"),
+        call(
+            "t7",
+            "Bash",
+            json!({"command": "cat /tmp/a/.env | grep hunter2"}),
+        ),
+        result("t7"),
+    ];
+    let text = lines.map(|line| line.to_string()).join("\n");
+    fs::write(root.join("encoded/abc.jsonl"), text).unwrap();
+    let source = ClaudeSource;
+    let refs = source.discover(std::slice::from_ref(&root)).unwrap();
+
+    let parsed = source.parse(&refs[0], ParseOptions::default()).unwrap();
+
+    for event in &parsed.events {
+        assert!(!event.payload.contains("hunter2"), "{}", event.payload);
+    }
+    assert!(parsed.blobs.is_empty());
+}
+
+#[test]
+fn discovers_a_single_file_and_tails_after_a_sequence() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("abc.jsonl");
+    let line = json!({
+        "type": "user",
+        "uuid": "u1",
+        "timestamp": "2026-11-30T16:00:00Z",
+        "message": {"role": "user", "content": [{"type": "text", "text": "Hi"}]}
+    });
+    fs::write(&path, format!("{line}\n")).unwrap();
+    let source = ClaudeSource;
+
+    let refs = source.discover(&[path]).unwrap();
+    let parsed = source.parse(&refs[0], ParseOptions::default()).unwrap();
+    let tail = source.tail(&refs[0], 2, ParseOptions::default()).unwrap();
+
+    assert_eq!(source.name(), "claude-code");
+    assert_eq!(refs[0].source_session_id, "abc");
+    assert_eq!(tail, parsed.events[2..]);
+}
+
+#[cfg(unix)]
+#[test]
+fn discovers_a_symlinked_transcript() {
+    let directory = tempfile::tempdir().unwrap();
+    let target = directory.path().join("real.jsonl");
+    fs::write(&target, "{}\n").unwrap();
+    let link = directory.path().join("link.jsonl");
+    std::os::unix::fs::symlink(&target, &link).unwrap();
+
+    let refs = ClaudeSource.discover(&[link]).unwrap();
+
+    assert_eq!(refs[0].source_session_id, "link");
 }

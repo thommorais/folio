@@ -3,9 +3,9 @@ use std::collections::BTreeMap;
 use chrono::{DateTime, Utc};
 use folio_domain::audit::Audit;
 use folio_domain::{
-    AnswerKind, Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError,
-    DomainResult, Entry, EntryKind, Feedback, FeedbackAnchor, FeedbackCorrection, FeedbackKind,
-    FeedbackMessage, FeedbackStatus, Id, Interview, InterviewAction, InterviewAnswer,
+    AnswerKind, CapturePolicy, Decision, DecisionContent, DecisionOption, DecisionStatus,
+    DomainError, DomainResult, Entry, EntryKind, Feedback, FeedbackAnchor, FeedbackCorrection,
+    FeedbackKind, FeedbackMessage, FeedbackStatus, Id, Interview, InterviewAction, InterviewAnswer,
     InterviewEvent, InterviewMessage, InterviewOption, InterviewQuestion, InterviewRecommendation,
     InterviewStatus, InterviewTerm, Knowledge, Plan, PlanStatus, Priority, Project, QuestionStatus,
     Session, SessionStatus, Size, Slug, Status, Ticket, Wayfinder,
@@ -36,6 +36,8 @@ pub struct Frontmatter {
     pub domain: String,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub require_verify: bool,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub capture: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub goal: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -338,6 +340,7 @@ impl Frontmatter {
             client: String::new(),
             domain: String::new(),
             require_verify: false,
+            capture: String::new(),
             goal: String::new(),
             status: None,
             priority: None,
@@ -456,6 +459,10 @@ impl Frontmatter {
             client: project.client.clone(),
             domain: project.domain.clone(),
             require_verify: project.require_verify,
+            capture: match project.capture {
+                CapturePolicy::Full => String::new(),
+                policy => policy.as_str().to_string(),
+            },
             goal: String::new(),
             status: None,
             priority: None,
@@ -926,6 +933,9 @@ impl Frontmatter {
         project.client = self.client;
         project.domain = self.domain;
         project.require_verify = self.require_verify;
+        if !self.capture.is_empty() {
+            project.capture = CapturePolicy::parse(&self.capture)?;
+        }
         project.updated_at = self.updated_at;
         project.audit = audit;
         Ok(project)

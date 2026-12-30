@@ -31,6 +31,13 @@ pub fn lock(root: PathBuf) -> folio_domain::DomainResult<Box<dyn LockGuard>> {
     FileLock::new(root).acquire()
 }
 
+pub fn lock_within(
+    root: PathBuf,
+    wait: std::time::Duration,
+) -> folio_domain::DomainResult<Box<dyn LockGuard>> {
+    FileLock::new(root).waiting(wait).acquire()
+}
+
 pub fn build(root: PathBuf) -> Folio {
     let actor = folio_adapter_git::GitSync::new(&root).user();
     let store = Arc::new(MarkdownStore::new(root));

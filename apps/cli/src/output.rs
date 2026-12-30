@@ -6,8 +6,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use folio_application::ports::{SyncReport, SyncStatus, WorkspaceInfo};
 use folio_application::{FinishedInterview, PendingInterview, Removal, Resume, TagCount};
 use folio_domain::{
-    Claim, Decision, Entry, Feedback, Interview, InterviewEvent, Knowledge, Plan, Project,
-    SearchHit, Session, SessionEvent, Ticket, TicketEvent,
+    CapturePolicy, Claim, Decision, Entry, Feedback, Interview, InterviewEvent, Knowledge, Plan,
+    Project, SearchHit, Session, SessionEvent, Ticket, TicketEvent,
 };
 use serde::Serialize;
 
@@ -89,6 +89,9 @@ pub fn project(project: &Project) {
     }
     if project.require_verify {
         println!("  done requires a passing verify run");
+    }
+    if project.capture != CapturePolicy::Full {
+        println!("  capture: {}", project.capture.as_str());
     }
     if project.audit.archived {
         println!("  archived");

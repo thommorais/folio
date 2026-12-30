@@ -34,6 +34,9 @@ impl Folio {
         if let Some(require_verify) = update.require_verify {
             project.set_require_verify(require_verify, now);
         }
+        if let Some(capture) = update.capture {
+            project.set_capture(capture, now);
+        }
         if let Some(archived) = update.archived {
             crate::set_archived(&mut project, archived, &self.actor, now)?;
         }

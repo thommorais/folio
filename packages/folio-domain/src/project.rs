@@ -3,6 +3,36 @@ use chrono::{DateTime, Utc};
 use crate::audit::Audit;
 use crate::{DomainError, DomainResult, Id, Slug};
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CapturePolicy {
+    Off,
+    Metadata,
+    #[default]
+    Full,
+}
+
+impl CapturePolicy {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            CapturePolicy::Off => "off",
+            CapturePolicy::Metadata => "metadata",
+            CapturePolicy::Full => "full",
+        }
+    }
+
+    pub fn parse(value: &str) -> DomainResult<Self> {
+        match value.trim() {
+            "off" => Ok(CapturePolicy::Off),
+            "metadata" => Ok(CapturePolicy::Metadata),
+            "full" => Ok(CapturePolicy::Full),
+            other => Err(DomainError::Invalid {
+                field: "capture",
+                reason: format!("unknown capture policy {other}; use off, metadata or full"),
+            }),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Project {
     pub id: Id,
@@ -12,6 +42,7 @@ pub struct Project {
     pub client: String,
     pub domain: String,
     pub require_verify: bool,
+    pub capture: CapturePolicy,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub audit: Audit,
@@ -35,6 +66,7 @@ impl Project {
             client: String::new(),
             domain: String::new(),
             require_verify: false,
+            capture: CapturePolicy::default(),
             created_at: now,
             updated_at: now,
             audit: Audit::default(),
@@ -49,6 +81,11 @@ impl Project {
 
     pub fn set_require_verify(&mut self, require_verify: bool, now: DateTime<Utc>) {
         self.require_verify = require_verify;
+        self.updated_at = now;
+    }
+
+    pub fn set_capture(&mut self, capture: CapturePolicy, now: DateTime<Utc>) {
+        self.capture = capture;
         self.updated_at = now;
     }
 

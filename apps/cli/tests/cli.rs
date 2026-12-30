@@ -646,7 +646,7 @@ fn imports_a_claude_transcript() {
             "cwd": cwd,
             "gitBranch": "feat/callback-work",
             "version": "2.1.326",
-            "message": {"role": "assistant", "content": [
+            "message": {"role": "assistant", "stop_reason": "end_turn", "content": [
                 {"type": "text", "text": "Done"},
                 {"type": "tool_use", "id": "toolu_1", "name": "Write", "input": {"file_path": "/tmp/acme/callback.rs", "content": "fn callback() {}"}}
             ]}
@@ -1070,6 +1070,15 @@ fn installs_an_agent_block() {
     assert!(settings.contains(" hook session-start"));
     assert!(settings.contains(" hook stop"));
     assert!(settings.contains(" hook pre-compact"));
+    let settings: serde_json::Value = serde_json::from_str(&settings).unwrap();
+    let post_tool = &settings["hooks"]["PostToolUse"][0]["hooks"][0];
+    assert!(
+        post_tool["command"]
+            .as_str()
+            .unwrap()
+            .ends_with(" hook post-tool")
+    );
+    assert_eq!(post_tool["timeout"], 2);
     for file in ["CLAUDE.md", "AGENTS.md"] {
         let text = std::fs::read_to_string(root.join(file)).unwrap();
         assert!(text.contains("folio:start"));
@@ -4405,7 +4414,13 @@ fn doctor_reports_what_is_wired_in_the_current_folder() {
     assert_eq!(wired["project"], "acme-web");
     assert_eq!(
         wired["hooks"],
-        serde_json::json!(["session-start", "stop", "pre-compact", "post-commit"])
+        serde_json::json!([
+            "session-start",
+            "stop",
+            "pre-compact",
+            "post-tool",
+            "post-commit"
+        ])
     );
     assert_eq!(wired["claude_block"], true);
     assert!(wired["last_handoff"].is_string(), "{wired}");

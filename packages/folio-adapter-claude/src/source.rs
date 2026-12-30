@@ -3,102 +3,73 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Utc};
+use folio_application::capture::{
+    CaptureSource, ParseOptions, ParsedBlob, ParsedSession, SessionRef, first_line, hash_line,
+    is_secret_path, mentions_secret_path, new_blob, truncate, truncate_json,
+};
 use folio_domain::{
     DomainError, DomainResult, SessionActor, SessionEvent, SessionEventKind, SessionStatus,
 };
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 use walkdir::WalkDir;
 
-#[derive(Clone, Debug)]
-pub struct ClaudeSessionRef {
-    pub path: PathBuf,
-    pub source_session_id: String,
-}
-
 #[derive(Clone, Copy, Debug, Default)]
-pub struct ParseOptions {
-    pub with_thinking: bool,
-}
+pub struct ClaudeSource;
 
-#[derive(Clone, Debug)]
-pub struct ParsedBlob {
-    pub id: String,
-    pub bytes: Vec<u8>,
-    pub content_type: String,
-}
-
-#[derive(Clone, Debug)]
-pub struct ParsedSession {
-    pub source_session_id: String,
-    pub agent: &'static str,
-    pub title: String,
-    pub cwd: String,
-    pub git_branch: String,
-    pub git_base: String,
-    pub model: String,
-    pub started_at: DateTime<Utc>,
-    pub ended_at: Option<DateTime<Utc>>,
-    pub status: SessionStatus,
-    pub events: Vec<SessionEvent>,
-    pub blobs: Vec<ParsedBlob>,
-    pub meta: BTreeMap<String, String>,
-    pub raw: Vec<u8>,
-}
-
-#[derive(Clone, Debug)]
-pub struct ClaudeSource {
-    root: PathBuf,
-}
-
-impl ClaudeSource {
-    pub fn new(root: impl Into<PathBuf>) -> Self {
-        Self { root: root.into() }
+impl CaptureSource for ClaudeSource {
+    fn name(&self) -> &'static str {
+        AGENT
     }
 
-    pub fn default_root() -> DomainResult<PathBuf> {
+    fn default_roots(&self) -> DomainResult<Vec<PathBuf>> {
         let home = std::env::var("HOME")
             .map_err(|_| DomainError::Storage("HOME is not set".to_string()))?;
-        Ok(PathBuf::from(home).join(".claude").join("projects"))
+        Ok(vec![PathBuf::from(home).join(".claude").join("projects")])
     }
 
-    pub fn discover(&self) -> DomainResult<Vec<ClaudeSessionRef>> {
-        if !self.root.exists() {
-            return Ok(Vec::new());
-        }
+    fn discover(&self, roots: &[PathBuf]) -> DomainResult<Vec<SessionRef>> {
         let mut sessions = Vec::new();
-        for entry in WalkDir::new(&self.root)
-            .min_depth(1)
-            .max_depth(3)
-            .into_iter()
-            .filter_map(Result::ok)
-        {
-            if !entry.file_type().is_file() {
+        for root in roots.iter().filter(|root| root.exists()) {
+            if root.is_file() {
+                let stem = root
+                    .file_stem()
+                    .and_then(|value| value.to_str())
+                    .ok_or_else(|| DomainError::Storage("invalid transcript path".to_string()))?;
+                sessions.push(SessionRef {
+                    path: root.clone(),
+                    source_session_id: stem.to_string(),
+                });
                 continue;
             }
-            if entry.path().extension().and_then(|value| value.to_str()) != Some("jsonl") {
-                continue;
+            for entry in WalkDir::new(root)
+                .max_depth(3)
+                .into_iter()
+                .filter_map(Result::ok)
+            {
+                let transcript =
+                    entry.path().extension().and_then(|value| value.to_str()) == Some("jsonl");
+                if !entry.file_type().is_file() || !transcript {
+                    continue;
+                }
+                let Some(stem) = entry.path().file_stem().and_then(|value| value.to_str()) else {
+                    continue;
+                };
+                sessions.push(SessionRef {
+                    path: entry.path().to_path_buf(),
+                    source_session_id: stem.to_string(),
+                });
             }
-            let Some(stem) = entry.path().file_stem().and_then(|value| value.to_str()) else {
-                continue;
-            };
-            sessions.push(ClaudeSessionRef {
-                path: entry.path().to_path_buf(),
-                source_session_id: stem.to_string(),
-            });
         }
         sessions.sort_by(|left, right| left.path.cmp(&right.path));
         Ok(sessions)
     }
 
-    pub fn parse(
-        &self,
-        session: &ClaudeSessionRef,
-        options: ParseOptions,
-    ) -> DomainResult<ParsedSession> {
+    fn parse(&self, session: &SessionRef, options: ParseOptions) -> DomainResult<ParsedSession> {
         parse_file(&session.path, &session.source_session_id, options)
     }
 }
+
+const AGENT: &str = "claude-code";
 
 struct Builder {
     events: Vec<SessionEvent>,
@@ -112,7 +83,9 @@ struct Builder {
     title: String,
     tools: HashSet<String>,
     turn_open: bool,
+    finished: bool,
     start_emitted: bool,
+    secret_calls: HashSet<String>,
     current_at: Option<DateTime<Utc>>,
     blobs: Vec<ParsedBlob>,
 }
@@ -131,7 +104,9 @@ impl Builder {
             title: String::new(),
             tools: HashSet::new(),
             turn_open: false,
+            finished: false,
             start_emitted: false,
+            secret_calls: HashSet::new(),
             current_at: None,
             blobs: Vec::new(),
         }
@@ -168,18 +143,26 @@ impl Builder {
         Ok(())
     }
 
+    fn redacts(&self, block: &Value) -> bool {
+        block
+            .get("tool_use_id")
+            .and_then(Value::as_str)
+            .is_some_and(|id| self.secret_calls.contains(id))
+    }
+
     fn close_turn(
         &mut self,
         at: DateTime<Utc>,
         source_key: String,
         raw_hash: &str,
+        status: &str,
     ) -> DomainResult<()> {
         if self.turn_open {
             self.event(
                 SessionEventKind::TurnEnd,
                 SessionActor::Agent,
                 at,
-                serde_json::json!({"status": "ended"}),
+                serde_json::json!({"status": status}),
                 source_key,
                 0,
                 None,
@@ -309,6 +292,12 @@ fn parse_file(
         {
             builder.model = model.to_string();
         }
+        if !sidechain && matches!(line_type, "user" | "assistant") {
+            builder.finished = message
+                .and_then(|message| message.get("stop_reason"))
+                .and_then(Value::as_str)
+                == Some("end_turn");
+        }
         let content = message.and_then(|message| message.get("content")).cloned();
         let mut block_index = 0u32;
         if let Some(Value::Array(blocks)) = content.clone() {
@@ -320,7 +309,12 @@ fn parse_file(
                     "text" => {
                         let text = block.get("text").and_then(Value::as_str).unwrap_or("");
                         if line_type == "user" && !text.trim().is_empty() {
-                            builder.close_turn(at, format!("{uuid}#turn-end"), &raw_hash)?;
+                            builder.close_turn(
+                                at,
+                                format!("{uuid}#turn-end"),
+                                &raw_hash,
+                                "ended",
+                            )?;
                             builder.event(
                                 SessionEventKind::TurnStart,
                                 SessionActor::User,
@@ -381,13 +375,33 @@ fn parse_file(
                         let name = block.get("name").and_then(Value::as_str).unwrap_or("");
                         let input = block.get("input").cloned().unwrap_or(Value::Null);
                         builder.tools.insert(name.to_string());
+                        let secret = ["file_path", "notebook_path", "path", "glob"]
+                            .iter()
+                            .filter_map(|key| input.get(key).and_then(Value::as_str))
+                            .find(|path| is_secret_path(path));
+                        let command = input
+                            .get("command")
+                            .and_then(Value::as_str)
+                            .is_some_and(mentions_secret_path);
+                        if (secret.is_some() || command)
+                            && let Some(id) = block.get("id").and_then(Value::as_str)
+                        {
+                            builder.secret_calls.insert(id.to_string());
+                        }
+                        let stored = match secret {
+                            Some(path) => {
+                                serde_json::json!({"file_path": path, "redacted": true})
+                            }
+                            None if command => serde_json::json!({"redacted": true}),
+                            None => input.clone(),
+                        };
                         builder.event(
                             SessionEventKind::ToolCall,
                             SessionActor::Tool,
                             at,
                             serde_json::json!({
                                 "name": name,
-                                "input": truncate_json(&input),
+                                "input": truncate_json(&stored),
                                 "input_chars": input.to_string().chars().count(),
                             }),
                             block_key.clone(),
@@ -415,7 +429,7 @@ fn parse_file(
                             )?;
                         }
                     }
-                    "tool_result" if !has_tool_result => {
+                    "tool_result" if !has_tool_result && !builder.redacts(&block) => {
                         let output = block.get("content").cloned().unwrap_or(Value::Null);
                         builder.event(
                             SessionEventKind::ToolResult,
@@ -457,7 +471,7 @@ fn parse_file(
             && !text.trim().is_empty()
         {
             if line_type == "user" {
-                builder.close_turn(at, format!("{uuid}#turn-end"), &raw_hash)?;
+                builder.close_turn(at, format!("{uuid}#turn-end"), &raw_hash, "ended")?;
                 builder.event(
                     SessionEventKind::TurnStart,
                     SessionActor::User,
@@ -498,14 +512,23 @@ fn parse_file(
                 &raw_hash,
             )?;
         }
+        let redacted = content
+            .as_ref()
+            .and_then(Value::as_array)
+            .is_some_and(|blocks| blocks.iter().any(|block| builder.redacts(block)));
         if let Some(result) = value.get("toolUseResult") {
+            let result = if redacted {
+                serde_json::json!({"redacted": true})
+            } else {
+                result.clone()
+            };
             builder.event(
                 SessionEventKind::ToolResult,
                 SessionActor::Tool,
                 at,
                 serde_json::json!({
                     "ok": true,
-                    "output": truncate_json(result),
+                    "output": truncate_json(&result),
                     "output_chars": result.to_string().chars().count(),
                 }),
                 source_key.clone(),
@@ -539,7 +562,8 @@ fn parse_file(
     }
     let ended_at = builder.ended_at;
     let at = ended_at.unwrap_or_else(Utc::now);
-    builder.close_turn(at, "derived#turn-end".to_string(), "derived")?;
+    let status = if builder.finished { "ended" } else { "open" };
+    builder.close_turn(at, "derived#turn-end".to_string(), "derived", status)?;
     builder.ensure_start(at, "derived#start".to_string(), "derived")?;
     if builder.title.is_empty() {
         builder.title = source_session_id.to_string();
@@ -557,7 +581,7 @@ fn parse_file(
     let started_at = builder.started_at.unwrap_or_else(Utc::now);
     Ok(ParsedSession {
         source_session_id: source_session_id.to_string(),
-        agent: "claude-code",
+        agent: AGENT,
         title: builder.title,
         cwd: builder.cwd,
         git_branch: builder.branch,
@@ -599,7 +623,7 @@ fn file_change(name: &str, input: &Value) -> Option<(Value, Option<ParsedBlob>)>
                     None,
                 ))
             } else {
-                let blob = ParsedBlob::new(content.as_bytes(), "text/plain");
+                let blob = new_blob(content.as_bytes(), "text/plain");
                 Some((
                     serde_json::json!({
                         "path": path,
@@ -630,31 +654,6 @@ fn file_change(name: &str, input: &Value) -> Option<(Value, Option<ParsedBlob>)>
     }
 }
 
-impl ParsedBlob {
-    fn new(bytes: &[u8], content_type: &str) -> Self {
-        Self {
-            id: format!("sha256:{}", hex::encode(Sha256::digest(bytes))),
-            bytes: bytes.to_vec(),
-            content_type: content_type.to_string(),
-        }
-    }
-}
-
-fn is_secret_path(path: &str) -> bool {
-    let name = Path::new(path)
-        .file_name()
-        .and_then(|value| value.to_str())
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    name == ".env"
-        || name.starts_with(".env.")
-        || name.ends_with(".pem")
-        || name.ends_with(".key")
-        || name.starts_with("id_rsa")
-        || name == ".npmrc"
-        || name == ".netrc"
-}
-
 fn is_ignored_type(kind: &str) -> bool {
     matches!(
         kind,
@@ -677,33 +676,6 @@ fn parse_time(value: Option<&str>) -> Option<DateTime<Utc>> {
             .ok()
             .map(|date| date.with_timezone(&Utc))
     })
-}
-
-fn first_line(text: &str) -> String {
-    truncate(text.lines().next().unwrap_or_default().trim(), 200)
-}
-
-fn truncate(text: &str, max: usize) -> String {
-    text.chars().take(max).collect()
-}
-
-fn truncate_json(value: &Value) -> String {
-    let text = value.to_string();
-    if text.chars().count() > 16_000 {
-        serde_json::json!({
-            "truncated": true,
-            "chars": text.chars().count(),
-        })
-        .to_string()
-    } else {
-        text
-    }
-}
-
-fn hash_line(line: &str) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(line.as_bytes());
-    format!("sha256:{}", hex::encode(hasher.finalize()))
 }
 
 fn io_error(error: std::io::Error) -> DomainError {

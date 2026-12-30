@@ -1,4 +1,5 @@
 mod backfill;
+pub mod capture;
 mod claims;
 mod decisions;
 mod entries;
@@ -13,6 +14,7 @@ mod removal;
 mod resolve;
 mod resume;
 mod search;
+mod session_summary;
 mod tags;
 mod tickets;
 mod workspace;

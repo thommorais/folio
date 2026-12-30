@@ -43,6 +43,7 @@ pub struct ProjectView {
     pub client: String,
     pub domain: String,
     pub require_verify: bool,
+    pub capture: &'static str,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     #[serde(flatten)]
@@ -59,6 +60,7 @@ impl From<&Project> for ProjectView {
             client: project.client.clone(),
             domain: project.domain.clone(),
             require_verify: project.require_verify,
+            capture: project.capture.as_str(),
             created_at: project.created_at,
             updated_at: project.updated_at,
             audit: AuditView::from(&project.audit),

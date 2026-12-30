@@ -12,9 +12,11 @@ use anyhow::{Context, bail};
 use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
 use flate2::Compression;
 use flate2::write::GzEncoder;
-use folio_adapter_claude::{ClaudeSessionRef, ClaudeSource, ParseOptions};
+use folio_adapter_claude::ClaudeSource;
+use folio_adapter_codex::CodexSource;
 use folio_adapter_git::GitSync;
 use folio_adapter_markdown::MarkdownStore;
+use folio_application::capture::{CaptureSource, ParseOptions, SessionRef};
 use folio_application::ports::{
     DecisionStore, EntryStore, FeedbackStore, InterviewStore, KnowledgeStore, ProjectStore,
     SessionBlobStore, SessionEventStore, SessionStore, SyncPort, TicketStore, WorkspaceStore,
@@ -26,19 +28,20 @@ use folio_application::{
     ProjectUpdate, Target, TicketUpdate,
 };
 use folio_domain::{
-    DecisionContent, DecisionOption, DecisionStatus, DomainError, EntryFilter, EntryKind,
-    FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id, InterviewOption,
+    CapturePolicy, DecisionContent, DecisionOption, DecisionStatus, DomainError, EntryFilter,
+    EntryKind, FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id, InterviewOption,
     InterviewStatus, InterviewTerm, PlanFilter, PlanStatus, Priority, QuestionStatus, SearchKind,
     Session, SessionStatus, Size, Slug, Status, TicketFilter, Wayfinder,
 };
 use folio_search::{SearchFilter, SearchIndex};
 
 use crate::cli::{
-    CaptureCommand, Cli, Command, DecisionCommand, Drafting, EntryCommand, Evidence,
+    Agent, CaptureCommand, Cli, Command, DecisionCommand, Drafting, EntryCommand, Evidence,
     FeedbackCommand, HandoffCommand, InterviewCommand, KnowledgeCommand, LogCommand, Page,
     PlanCommand, ProjectCommand, ReviewCommand, SessionCommand, SkillsCommand, SyncCommand,
     TicketCommand, WorklogCommand,
 };
+use crate::consent;
 use crate::draft;
 use crate::export;
 use crate::failure::Failure;
@@ -1434,8 +1437,10 @@ fn record_commit(root: Option<PathBuf>) -> anyhow::Result<()> {
     let Some(mut session) = session else {
         return Ok(());
     };
-    if fs::canonicalize(&session.cwd).is_ok_and(|cwd| cwd.starts_with(&directory)) {
-        git_snapshot(&store, &mut session)?;
+    if project.capture == CapturePolicy::Full
+        && fs::canonicalize(&session.cwd).is_ok_and(|cwd| cwd.starts_with(&directory))
+    {
+        git_snapshot(&store, &mut session, None)?;
     }
     Ok(())
 }
@@ -1450,11 +1455,14 @@ fn write_if_changed(path: &Path, text: &str) -> anyhow::Result<String> {
     Ok(format!("{}: {outcome}", path.display()))
 }
 
-const CLAUDE_HOOKS: [(&str, &str); 3] = [
+const CLAUDE_HOOKS: [(&str, &str); 4] = [
     ("SessionStart", "session-start"),
     ("Stop", "stop"),
     ("PreCompact", "pre-compact"),
+    ("PostToolUse", POST_TOOL),
 ];
+const POST_TOOL: &str = "post-tool";
+const POST_TOOL_SECONDS: u64 = 2;
 const GIT_HOOK: &str = " hook post-commit";
 const BLOCK_START: &str = "<!-- folio:start -->";
 
@@ -1504,9 +1512,11 @@ fn install_claude_hooks(root: &Path, checkout: Option<&Path>) -> anyhow::Result<
                 })
                 .unwrap_or(true)
         });
-        entries.push(serde_json::json!({
-            "hooks": [{"type": "command", "command": command}]
-        }));
+        let mut hook = serde_json::json!({"type": "command", "command": command});
+        if action == POST_TOOL {
+            hook["timeout"] = POST_TOOL_SECONDS.into();
+        }
+        entries.push(serde_json::json!({"hooks": [hook]}));
     }
     write_if_changed(&path, &serde_json::to_string_pretty(&settings)?)
 }
@@ -1669,6 +1679,7 @@ fn project(root: Option<PathBuf>, command: ProjectCommand) -> anyhow::Result<()>
             description,
             require_verify,
             no_require_verify,
+            capture,
             archive,
             unarchive,
         } => {
@@ -1676,6 +1687,9 @@ fn project(root: Option<PathBuf>, command: ProjectCommand) -> anyhow::Result<()>
                 name,
                 description,
                 require_verify: (require_verify || no_require_verify).then_some(require_verify),
+                capture: capture
+                    .map(|value| CapturePolicy::parse(&value))
+                    .transpose()?,
                 archived: archived_flag(archive, unarchive)?,
             };
             refuse_empty(&update)?;
@@ -2797,18 +2811,21 @@ fn capture(root: Option<PathBuf>, command: CaptureCommand) -> anyhow::Result<()>
     match command {
         CaptureCommand::Import {
             path,
+            source,
             project,
+            since,
             dry_run,
             with_thinking,
-            force,
-        } => capture_import(root, path, project, dry_run, with_thinking, force),
+            force: _,
+        } => capture_import(root, source, path, project, since, dry_run, with_thinking),
         CaptureCommand::Watch {
             path,
+            source,
             project,
             interval,
             once,
             with_thinking,
-        } => capture_watch(root, path, project, interval, once, with_thinking),
+        } => capture_watch(root, source, path, project, interval, once, with_thinking),
         CaptureCommand::Hook { event } => run_hook(root, &event),
         CaptureCommand::Prune {
             before_days,
@@ -2820,20 +2837,35 @@ fn capture(root: Option<PathBuf>, command: CaptureCommand) -> anyhow::Result<()>
 
 fn capture_import(
     root: Option<PathBuf>,
+    agent: Agent,
     path: Option<PathBuf>,
     project_ref: Option<String>,
+    since: Option<u32>,
     dry_run: bool,
     with_thinking: bool,
-    _force: bool,
 ) -> anyhow::Result<()> {
-    let (root, store, project, source, references) = capture_context(root, path, project_ref)?;
+    let source = capture_source(agent);
+    let origin = capture_origin(source, path.clone())?;
+    let (root, store, project, references) = capture_context(root, source, path, project_ref)?;
     let _lock = runtime::lock(root.clone())?;
+    if let Some(reason) = capture_refused(&project) {
+        println!("{reason}");
+        return Ok(());
+    }
+    consent::announce(consent::Notice {
+        root: &root,
+        source: &origin,
+        policy: project.capture,
+        thinking: with_thinking,
+        dry_run,
+    })?;
     let options = ParseOptions { with_thinking };
+    let references = changed_within(references, since)?;
     let (imported, event_count) = import_references(
         &root,
         &store,
         &project,
-        &source,
+        source,
         options,
         &references,
         dry_run,
@@ -2854,17 +2886,36 @@ fn capture_import(
 
 fn capture_watch(
     root: Option<PathBuf>,
+    agent: Agent,
     path: Option<PathBuf>,
     project_ref: Option<String>,
     interval: u64,
     once: bool,
     with_thinking: bool,
 ) -> anyhow::Result<()> {
-    let (root, store, project, source, _) = capture_context(root, path.clone(), project_ref)?;
+    let source = capture_source(agent);
+    let origin = capture_origin(source, path.clone())?;
+    let (root, store, project, _) = capture_context(root, source, path.clone(), project_ref)?;
+    if let Some(reason) = capture_refused(&project) {
+        println!("{reason}");
+        return Ok(());
+    }
+    consent::announce(consent::Notice {
+        root: &root,
+        source: &origin,
+        policy: project.capture,
+        thinking: with_thinking,
+        dry_run: false,
+    })?;
     let options = ParseOptions { with_thinking };
     let mut seen: std::collections::HashMap<PathBuf, (u64, u64)> = std::collections::HashMap::new();
     loop {
-        let references = discover_sessions(path.clone())?;
+        let references = discover_sessions(source, path.clone())?;
+        let project = ProjectStore::get(&store, &project.id)?;
+        if project.capture == CapturePolicy::Off {
+            println!("capture is off for {}", project.slug);
+            break;
+        }
         let mut changed = Vec::new();
         for reference in &references {
             let metadata = fs::metadata(&reference.path)?;
@@ -2885,16 +2936,18 @@ fn capture_watch(
                 .iter()
                 .map(|(reference, _)| reference.clone())
                 .collect::<Vec<_>>();
-            match import_references(&root, &store, &project, &source, options, &refs, false) {
+            match import_references(&root, &store, &project, source, options, &refs, false) {
                 Ok((imported, events)) => {
                     for (reference, signature) in &changed {
-                        if let Ok(Some(mut session)) = SessionStore::by_source(
-                            &store,
-                            &project.id,
-                            "claude-code",
-                            &reference.source_session_id,
-                        ) {
-                            let _ = git_snapshot_turn(&store, &mut session);
+                        if project.capture == CapturePolicy::Full
+                            && let Ok(Some(mut session)) = SessionStore::by_source(
+                                &store,
+                                &project.id,
+                                source.name(),
+                                &reference.source_session_id,
+                            )
+                        {
+                            let _ = git_snapshot_turn(&store, &mut session, TurnEnds::Confirmed);
                         }
                         seen.insert(reference.path.clone(), *signature);
                     }
@@ -2903,7 +2956,7 @@ fn capture_watch(
                 Err(error) => eprintln!("capture watch: {error}"),
             }
         }
-        reconcile_live_sessions(&store, &project, &references)?;
+        reconcile_live_sessions(&store, &project, source.name(), &references)?;
         if once {
             break;
         }
@@ -2915,11 +2968,12 @@ fn capture_watch(
 fn reconcile_live_sessions(
     store: &MarkdownStore,
     project: &folio_domain::Project,
-    references: &[ClaudeSessionRef],
+    agent: &str,
+    references: &[SessionRef],
 ) -> anyhow::Result<()> {
     let sessions = SessionStore::list(store, &project.id)?;
     for mut session in sessions {
-        if session.status != SessionStatus::Live {
+        if session.status != SessionStatus::Live || session.agent != agent {
             continue;
         }
         let reference = references
@@ -2935,6 +2989,10 @@ fn reconcile_live_sessions(
             let ended = SessionEventStore::list(store, &session)?
                 .last()
                 .map(|event| event.at)
+                .or_else(|| {
+                    let modified = fs::metadata(&reference?.path).ok()?.modified().ok()?;
+                    Some(modified.into())
+                })
                 .unwrap_or_else(chrono::Utc::now);
             session.finish(SessionStatus::Ended, ended);
             SessionStore::put(store, &session)?;
@@ -2943,16 +3001,47 @@ fn reconcile_live_sessions(
     Ok(())
 }
 
+fn changed_within(
+    references: Vec<SessionRef>,
+    days: Option<u32>,
+) -> anyhow::Result<Vec<SessionRef>> {
+    let Some(days) = days else {
+        return Ok(references);
+    };
+    let window = std::time::Duration::from_secs(u64::from(days) * 86_400);
+    let cutoff = std::time::SystemTime::now()
+        .checked_sub(window)
+        .unwrap_or(std::time::UNIX_EPOCH);
+    let mut recent = Vec::new();
+    for reference in references {
+        if fs::metadata(&reference.path)?.modified()? >= cutoff {
+            recent.push(reference);
+        }
+    }
+    Ok(recent)
+}
+
+fn capture_switched_off() -> bool {
+    env::var("FOLIO_CAPTURE").ok().as_deref() == Some("0")
+}
+
+fn capture_refused(project: &folio_domain::Project) -> Option<String> {
+    if capture_switched_off() {
+        return Some("capture is off: FOLIO_CAPTURE=0".to_string());
+    }
+    (project.capture == CapturePolicy::Off).then(|| format!("capture is off for {}", project.slug))
+}
+
 fn capture_context(
     root: Option<PathBuf>,
+    source: &dyn CaptureSource,
     path: Option<PathBuf>,
     project_ref: Option<String>,
 ) -> anyhow::Result<(
     PathBuf,
     MarkdownStore,
     folio_domain::Project,
-    ClaudeSource,
-    Vec<ClaudeSessionRef>,
+    Vec<SessionRef>,
 )> {
     let root = workspace_root(root)?;
     let store = MarkdownStore::new(root.clone());
@@ -2972,21 +3061,23 @@ fn capture_context(
             "workspace has several projects; pass --project"
         )),
     };
-    let references = discover_sessions(path)?;
+    let references = discover_sessions(source, path)?;
     if references.is_empty() {
-        bail!(Failure::not_found("no Claude transcripts found"));
+        bail!(Failure::not_found(format!(
+            "no {} transcripts found",
+            source.name()
+        )));
     }
-    let source = ClaudeSource::new(root.clone());
-    Ok((root, store, project, source, references))
+    Ok((root, store, project, references))
 }
 
 fn import_references(
     root: &Path,
     store: &MarkdownStore,
     project: &folio_domain::Project,
-    source: &ClaudeSource,
+    source: &dyn CaptureSource,
     options: ParseOptions,
-    references: &[ClaudeSessionRef],
+    references: &[SessionRef],
     dry_run: bool,
 ) -> anyhow::Result<(usize, usize)> {
     let mut imported = 0usize;
@@ -3004,9 +3095,9 @@ fn import_reference(
     root: &Path,
     store: &MarkdownStore,
     project: &folio_domain::Project,
-    source: &ClaudeSource,
+    source: &dyn CaptureSource,
     options: ParseOptions,
-    reference: &ClaudeSessionRef,
+    reference: &SessionRef,
     dry_run: bool,
 ) -> anyhow::Result<(usize, bool)> {
     let parsed = source.parse(reference, options)?;
@@ -3056,6 +3147,10 @@ fn import_reference(
     if let Some(ticket) = ticket {
         session.ticket_id = Some(ticket);
     }
+    let metadata_only = project.capture == CapturePolicy::Metadata;
+    if metadata_only {
+        session.title = parsed.source_session_id.clone();
+    }
     let existing_events = SessionEventStore::list(store, &session).unwrap_or_default();
     let mut snapshots = existing_events
         .into_iter()
@@ -3064,22 +3159,29 @@ fn import_reference(
     for (index, snapshot) in snapshots.iter_mut().enumerate() {
         snapshot.seq = parsed.events.len() as u32 + index as u32 + 1;
     }
+    if metadata_only {
+        snapshots.clear();
+    }
     session.set_event_count(
         parsed.events.len() + snapshots.len(),
         parsed.ended_at.unwrap_or(parsed.started_at),
     );
-    if !dry_run {
+    if !dry_run && metadata_only {
+        SessionStore::put(store, &session)?;
+        SessionEventStore::replace(store, &session, &[])?;
+        SessionBlobStore::clear_blobs(store, &session)?;
+        remove_raw_archive(root, &parsed.source_session_id)?;
+    } else if !dry_run {
         SessionStore::put(store, &session)?;
         for blob in &parsed.blobs {
             SessionBlobStore::put_blob(store, &session, &blob.id, &blob.bytes)?;
         }
-        SessionEventStore::replace(store, &session, &parsed.events)?;
-        if !snapshots.is_empty() {
-            SessionEventStore::append(store, &session, &snapshots)?;
-        }
+        let mut events = parsed.events.clone();
+        events.extend(snapshots);
+        SessionEventStore::replace(store, &session, &events)?;
         write_raw_archive(root, &parsed.source_session_id, &parsed.raw)?;
     }
-    Ok((parsed.events.len() + snapshots.len(), existed))
+    Ok((session.event_count as usize, existed))
 }
 
 fn capture_status(root: Option<PathBuf>) -> anyhow::Result<()> {
@@ -3212,9 +3314,6 @@ fn sessions(
             let ticket_id = session.ticket_id.clone().ok_or_else(|| {
                 Failure::rejected("session has no ticket; run folio session attach")
             })?;
-            let ticket = TicketStore::get(&store, &ticket_id)?;
-            let events = SessionEventStore::list(&store, &session)?;
-            let body = session_summary(&session, &events, &folio, &project, &ticket)?;
             let kind = if handoff {
                 EntryKind::Handoff
             } else {
@@ -3227,36 +3326,10 @@ fn sessions(
             } else {
                 None
             };
-            let mut meta = BTreeMap::new();
-            meta.insert("source".to_string(), "capture".to_string());
-            meta.insert("agent".to_string(), session.agent.clone());
-            meta.insert("session".to_string(), session.source_session_id.clone());
-            meta.insert("draft".to_string(), "true".to_string());
-            if !session.model.is_empty() {
-                meta.insert("model".to_string(), session.model.clone());
-            }
-            let existing = folio
-                .entries_for_ticket(project.slug.as_str(), ticket.slug.as_str(), kind)?
-                .into_iter()
-                .find(|entry| entry.meta.get("session") == Some(&session.source_session_id));
-            let entry = match existing {
-                Some(entry) => {
-                    folio.replace_entry(project.slug.as_str(), entry.id.as_str(), body, meta)?
-                }
-                None => folio.write_entry(NewEntry {
-                    origin: Default::default(),
-                    project: project.slug.to_string(),
-                    kind,
-                    ticket: Some(ticket.slug.to_string()),
-                    plan: None,
-                    title: None,
-                    slug: None,
-                    body,
-                    tags: vec!["capture".to_string()],
-                    outcome,
-                    meta,
-                })?,
-            };
+            let ticket = TicketStore::get(&store, &ticket_id)?;
+            let events = SessionEventStore::list(&store, &session)?;
+            let entry = folio
+                .record_session_summary(&project, &ticket, &session, &events, kind, outcome)?;
             output::entry(&entry);
         }
         SessionCommand::Blob { session, blob } => {
@@ -3268,7 +3341,10 @@ fn sessions(
         SessionCommand::Snapshot { session } => {
             let project = resolve_project(&store, &scope::needed(project)?)?;
             let mut session = find_session(&store, &project, &session)?;
-            if git_snapshot(&store, &mut session)?.is_none() {
+            if project.capture != CapturePolicy::Full {
+                bail!(Failure::rejected("snapshots need the full capture policy"));
+            }
+            if git_snapshot(&store, &mut session, None)?.is_none() {
                 bail!("session working directory is not a usable git repository");
             }
             let events = SessionEventStore::list(&store, &session)?;
@@ -3281,6 +3357,7 @@ fn sessions(
 fn git_snapshot(
     store: &MarkdownStore,
     session: &mut Session,
+    turn: Option<u32>,
 ) -> anyhow::Result<Option<folio_domain::SessionEvent>> {
     if session.cwd.is_empty() {
         return Ok(None);
@@ -3297,11 +3374,13 @@ fn git_snapshot(
         .collect::<Vec<_>>();
     let events = SessionEventStore::list(store, session)?;
     let seq = events.last().map(|event| event.seq).unwrap_or(0) + 1;
-    let turn_seq = events
-        .iter()
-        .rev()
-        .find(|event| event.kind == folio_domain::SessionEventKind::TurnEnd)
-        .map(|event| event.seq);
+    let turn_seq = turn.or_else(|| {
+        events
+            .iter()
+            .rev()
+            .find(|event| event.kind == folio_domain::SessionEventKind::TurnEnd)
+            .map(|event| event.seq)
+    });
     let now = chrono::Utc::now();
     let payload = serde_json::json!({
         "base_commit": base,
@@ -3328,130 +3407,66 @@ fn git_snapshot(
     Ok(Some(event))
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum TurnEnds {
+    Confirmed,
+    All,
+}
+
 fn git_snapshot_turn(
     store: &MarkdownStore,
     session: &mut Session,
+    ends: TurnEnds,
 ) -> anyhow::Result<Option<folio_domain::SessionEvent>> {
     let events = SessionEventStore::list(store, session)?;
-    let Some(turn) = events
-        .iter()
-        .rev()
-        .find(|event| event.kind == folio_domain::SessionEventKind::TurnEnd)
-    else {
+    let Some(turn) = events.iter().rev().find(|event| {
+        event.kind == folio_domain::SessionEventKind::TurnEnd
+            && !(ends == TurnEnds::Confirmed
+                && payload_field(event, "status").as_deref() == Some("open"))
+    }) else {
         return Ok(None);
     };
-    if let Some(last) = events
+    let taken = events
         .iter()
-        .rev()
-        .find(|event| event.kind == folio_domain::SessionEventKind::Snapshot)
-        && serde_json::from_str::<serde_json::Value>(&last.payload)
-            .ok()
-            .and_then(|payload| payload.get("turn_seq").and_then(serde_json::Value::as_u64))
-            == Some(turn.seq as u64)
-    {
+        .filter(|event| event.kind == folio_domain::SessionEventKind::Snapshot)
+        .filter_map(|event| payload_field(event, "turn_seq")?.parse::<u32>().ok())
+        .max()
+        .unwrap_or(0);
+    let touched = events.iter().any(|event| {
+        event.seq >= taken
+            && event.seq < turn.seq
+            && event.kind == folio_domain::SessionEventKind::ToolCall
+            && payload_field(event, "name").is_some_and(|name| touches_files(&name))
+    });
+    if !touched {
         return Ok(None);
     }
-    git_snapshot(store, session)
+    git_snapshot(store, session, Some(turn.seq))
 }
 
-fn session_summary(
-    session: &Session,
-    events: &[folio_domain::SessionEvent],
-    folio: &folio_application::Folio,
-    project: &folio_domain::Project,
-    ticket: &folio_domain::Ticket,
-) -> anyhow::Result<String> {
-    let mut tools: BTreeMap<String, usize> = BTreeMap::new();
-    let mut files: Vec<String> = Vec::new();
-    let mut messages: Vec<String> = Vec::new();
-    let mut prompt = String::new();
-    for event in events {
-        let payload: serde_json::Value =
-            serde_json::from_str(&event.payload).unwrap_or(serde_json::Value::Null);
-        match event.kind {
-            folio_domain::SessionEventKind::ToolCall => {
-                if let Some(name) = payload.get("name").and_then(serde_json::Value::as_str) {
-                    *tools.entry(name.to_string()).or_insert(0) += 1;
-                }
-            }
-            folio_domain::SessionEventKind::FileChange => {
-                if let Some(path) = payload.get("path").and_then(serde_json::Value::as_str)
-                    && !files.iter().any(|value| value == path)
-                {
-                    files.push(path.to_string());
-                }
-            }
-            folio_domain::SessionEventKind::Message => {
-                if let Some(text) = payload.get("text").and_then(serde_json::Value::as_str)
-                    && !text.trim().is_empty()
-                {
-                    messages.push(text.to_string());
-                }
-            }
-            folio_domain::SessionEventKind::TurnStart => {
-                if prompt.is_empty()
-                    && let Some(text) = payload.get("prompt").and_then(serde_json::Value::as_str)
-                {
-                    prompt = text.to_string();
-                }
-            }
-            _ => {}
-        }
+fn payload_field(event: &folio_domain::SessionEvent, field: &str) -> Option<String> {
+    let payload: serde_json::Value = serde_json::from_str(&event.payload).ok()?;
+    match payload.get(field)? {
+        serde_json::Value::String(text) => Some(text.clone()),
+        serde_json::Value::Null => None,
+        other => Some(other.to_string()),
     }
-    let resume = folio.resume(project.slug.as_str(), ticket.slug.as_str())?;
-    let mut body = String::new();
-    body.push_str(
-        "## Session
-",
-    );
-    body.push_str(&format!(
-        "- {} · {} · {} events\n",
-        session.source_session_id, session.agent, session.event_count
-    ));
-    if !session.git_branch.is_empty() {
-        body.push_str(&format!("- branch: {}\n", session.git_branch));
-    }
-    if let Some(ended) = session.ended_at {
-        body.push_str(&format!(
-            "- {} → {}\n",
-            session.started_at.format("%Y-%m-%d %H:%M"),
-            ended.format("%H:%M")
-        ));
-    }
-    if !prompt.is_empty() {
-        body.push_str(&format!("- prompt: {}\n", truncate(&prompt, 500)));
-    }
-    body.push_str("\n## Work\n");
-    if !tools.is_empty() {
-        let tools = tools
-            .iter()
-            .map(|(name, count)| format!("{name} ×{count}"))
-            .collect::<Vec<_>>()
-            .join(", ");
-        body.push_str(&format!("- tools: {tools}\n"));
-    }
-    if !files.is_empty() {
-        body.push_str("- files:\n");
-        for file in files.iter().take(10) {
-            body.push_str(&format!("  - {file}\n"));
-        }
-    }
-    for message in messages.iter().rev().take(3).rev() {
-        body.push_str(&format!("- {}\n", truncate(message, 800)));
-    }
-    body.push_str("\n## Next\n");
-    if resume.open_children.is_empty() {
-        body.push_str("- no open children\n");
-    } else {
-        for child in resume.open_children.iter().take(5) {
-            body.push_str(&format!("- {} — {}\n", child.slug, child.status.as_str()));
-        }
-    }
-    body.push_str(&format!(
-        "\n_Session source: {} · draft, edit before relying on it._\n",
-        session.source_session_id
-    ));
-    Ok(body)
+}
+
+fn touches_files(tool: &str) -> bool {
+    matches!(
+        tool,
+        "Write"
+            | "Edit"
+            | "NotebookEdit"
+            | "Bash"
+            | "Agent"
+            | "Task"
+            | "exec"
+            | "exec_command"
+            | "apply_patch"
+            | "shell"
+    ) || tool.starts_with("mcp__")
 }
 
 fn truncate(text: &str, max: usize) -> String {
@@ -3612,29 +3627,46 @@ fn resolve_ticket(
     Ok(ticket)
 }
 
-fn discover_sessions(path: Option<PathBuf>) -> anyhow::Result<Vec<ClaudeSessionRef>> {
-    let path = match path {
-        Some(path) => path,
-        None => ClaudeSource::default_root()?,
-    };
-    if path.is_file() {
-        let source_session_id = path
-            .file_stem()
-            .and_then(|value| value.to_str())
-            .ok_or_else(|| anyhow::anyhow!("invalid transcript path"))?
-            .to_string();
-        return Ok(vec![ClaudeSessionRef {
-            path,
-            source_session_id,
-        }]);
+fn capture_source(agent: Agent) -> &'static dyn CaptureSource {
+    match agent {
+        Agent::Claude => &ClaudeSource,
+        Agent::Codex => &CodexSource,
     }
-    Ok(ClaudeSource::new(path).discover()?)
+}
+
+fn capture_origin(source: &dyn CaptureSource, path: Option<PathBuf>) -> anyhow::Result<PathBuf> {
+    match path {
+        Some(path) => Ok(path),
+        None => source
+            .default_roots()?
+            .into_iter()
+            .next()
+            .context("no capture root"),
+    }
+}
+
+fn discover_sessions(
+    source: &dyn CaptureSource,
+    path: Option<PathBuf>,
+) -> anyhow::Result<Vec<SessionRef>> {
+    Ok(source.discover(&[capture_origin(source, path)?])?)
+}
+
+fn raw_archive_path(root: &Path, source_id: &str) -> PathBuf {
+    root.join(".folio/capture/raw")
+        .join(format!("{}.jsonl.gz", sanitize_component(source_id)))
+}
+
+fn remove_raw_archive(root: &Path, source_id: &str) -> anyhow::Result<()> {
+    match fs::remove_file(raw_archive_path(root, source_id)) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.into()),
+        _ => Ok(()),
+    }
 }
 
 fn write_raw_archive(root: &Path, source_id: &str, raw: &[u8]) -> anyhow::Result<()> {
-    let directory = root.join(".folio/capture/raw");
-    fs::create_dir_all(&directory)?;
-    let path = directory.join(format!("{}.jsonl.gz", sanitize_component(source_id)));
+    fs::create_dir_all(root.join(".folio/capture/raw"))?;
+    let path = raw_archive_path(root, source_id);
     let file = fs::File::create(path)?;
     let mut encoder = GzEncoder::new(file, Compression::default());
     encoder.write_all(raw)?;
@@ -3858,6 +3890,10 @@ fn hook_inner(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
     if event == "session-start" {
         return session_start_context(root, &payload);
     }
+    let tool = payload.get("tool_name").and_then(serde_json::Value::as_str);
+    if event == POST_TOOL && !tool.is_some_and(touches_files) {
+        return Ok(());
+    }
     let imported = import_hook_transcript(root.clone(), event, &payload);
     match event {
         "stop" => draft_hook_handoff(root, &payload)?,
@@ -3902,33 +3938,48 @@ fn import_hook_transcript(
             "no default project; run `folio use PROJECT --here` in this folder"
         )),
     };
-    let (root, store, project, source, references) = capture_context(
+    if project.capture == CapturePolicy::Off {
+        return Ok(());
+    }
+    let source = &ClaudeSource;
+    let (root, store, project, references) = capture_context(
         Some(root),
+        source,
         Some(PathBuf::from(transcript)),
         Some(project.slug.to_string()),
     )?;
-    let _lock = runtime::lock(root.clone())?;
+    let _lock = if event == POST_TOOL {
+        runtime::lock_within(root.clone(), std::time::Duration::from_secs(1))?
+    } else {
+        runtime::lock(root.clone())?
+    };
     import_references(
         &root,
         &store,
         &project,
-        &source,
+        source,
         ParseOptions::default(),
         &references,
         false,
     )?;
-    if let Some(reference) = references.first()
+    if event != POST_TOOL
+        && let Some(reference) = references.first()
         && let Some(mut session) = SessionStore::by_source(
             &store,
             &project.id,
-            "claude-code",
+            source.name(),
             &reference.source_session_id,
         )?
     {
-        let _ = git_snapshot(&store, &mut session);
+        let full = project.capture == CapturePolicy::Full;
         if event == "stop" {
             session.finish(SessionStatus::Ended, chrono::Utc::now());
             SessionStore::put(&store, &session)?;
+            if full {
+                let _ = git_snapshot_turn(&store, &mut session, TurnEnds::All);
+            }
+        } else if full {
+            let _ = git_snapshot(&store, &mut session, None);
         }
     }
     Ok(())
@@ -3997,11 +4048,12 @@ fn draft_hook_handoff(root: Option<PathBuf>, payload: &serde_json::Value) -> any
     let Some(target) = hook_target(root, payload)? else {
         return Ok(());
     };
+    let quotable = target.project.capture == CapturePolicy::Full;
     let from = payload
         .get("transcript_path")
         .and_then(serde_json::Value::as_str)
         .map(PathBuf::from)
-        .filter(|path| path.is_file());
+        .filter(|path| quotable && path.is_file());
     hand_off(Stop {
         root: target.root,
         project: target.project.slug.to_string(),

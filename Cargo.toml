@@ -8,6 +8,7 @@ members = [
   "packages/folio-domain",
   "packages/folio-application",
   "packages/folio-adapter-claude",
+  "packages/folio-adapter-codex",
   "packages/folio-adapter-git",
   "packages/folio-adapter-markdown",
   "packages/folio-search",

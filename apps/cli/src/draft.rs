@@ -2,7 +2,8 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use anyhow::Context;
-use folio_adapter_claude::{ClaudeSessionRef, ClaudeSource, ParseOptions};
+use folio_adapter_claude::ClaudeSource;
+use folio_application::capture::{CaptureSource, ParseOptions, SessionRef};
 use folio_domain::{Entry, SessionActor, SessionEventKind, Ticket, VerifyRun};
 
 use crate::commands::git_output;
@@ -35,12 +36,11 @@ pub fn transcript(path: &Path) -> anyhow::Result<Transcript> {
         .and_then(|stem| stem.to_str())
         .context("the transcript has no file name")?
         .to_string();
-    let reference = ClaudeSessionRef {
+    let reference = SessionRef {
         path: path.to_path_buf(),
         source_session_id: session,
     };
-    let parsed =
-        ClaudeSource::new(path.to_path_buf()).parse(&reference, ParseOptions::default())?;
+    let parsed = ClaudeSource.parse(&reference, ParseOptions::default())?;
     let last_message = parsed
         .events
         .iter()
