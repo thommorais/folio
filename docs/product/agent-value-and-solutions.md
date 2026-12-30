@@ -276,9 +276,10 @@ stored as blobs, snapshots are turn-linked and idempotent, and live sessions
 reconcile to ended after 60 seconds. MCP is explicitly **out of scope for this version**; the CLI
 and the agent instruction block are the only interfaces. `init --project` wires a code repository, `--git` adds
 a `post-commit` hook that records agent commits, and `--force` replaces a hook
-folio did not write. Not done (2026-12-30): a `doctor` that checks the block
-content, installed hooks and plugin version (today it checks only that
-`CLAUDE.md` and `AGENTS.md` exist).
+folio did not write. `doctor` reports the project binding,
+the folio blocks, the installed hooks and the last written handoff of the current
+folder. Not done (2026-12-30): a plugin version (there is no folio plugin) and
+the last resume age (`resume` records nothing).
 
 **Proposal.** One idempotent command that wires the agent environment.
 
