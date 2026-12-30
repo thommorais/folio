@@ -780,6 +780,17 @@ fn workspace_dto(workspace: &WorkspaceState) -> folio_domain::DomainResult<Works
     })
 }
 
+const SHOW_FALLBACK: std::time::Duration = std::time::Duration::from_secs(3);
+
+fn show_window_eventually(handle: tauri::AppHandle) {
+    std::thread::spawn(move || {
+        std::thread::sleep(SHOW_FALLBACK);
+        if let Some(window) = handle.get_webview_window("main") {
+            let _ = window.show();
+        }
+    });
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
@@ -833,6 +844,7 @@ pub fn run() {
                 &[&app_menu, &edit_menu, &window_menu],
             )?)?;
             std::thread::spawn(verify::search_path);
+            show_window_eventually(handle.clone());
             listen_for_checks(handle);
             Ok(())
         })
