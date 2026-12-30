@@ -62,6 +62,18 @@ pub enum Command {
             help = "find or create this project and bind the current folder to it"
         )]
         project: Option<String>,
+        #[arg(
+            long,
+            requires = "project",
+            help = "record each commit on the agent session that made it"
+        )]
+        git: bool,
+        #[arg(
+            long,
+            requires = "git",
+            help = "replace a post-commit hook folio did not write"
+        )]
+        force: bool,
     },
     #[command(
         about = "Show or select the default project",

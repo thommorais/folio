@@ -274,10 +274,11 @@ on the host's Stop hook. `init --hooks` installs SessionStart, Stop and
 PreCompact hooks; SessionStart prints compact ticket context. Write content is
 stored as blobs, snapshots are turn-linked and idempotent, and live sessions
 reconcile to ended after 60 seconds. MCP is explicitly **out of scope for this version**; the CLI
-and the agent instruction block are the only interfaces. Not done (2026-12-28):
-`--git`, `--force`, Git hooks for commits, and a `doctor`
-that checks the block content, installed hooks and plugin version (today it
-checks only that `CLAUDE.md` and `AGENTS.md` exist).
+and the agent instruction block are the only interfaces. `init --project` wires a code repository, `--git` adds
+a `post-commit` hook that records agent commits, and `--force` replaces a hook
+folio did not write. Not done (2026-12-30): a `doctor` that checks the block
+content, installed hooks and plugin version (today it checks only that
+`CLAUDE.md` and `AGENTS.md` exist).
 
 **Proposal.** One idempotent command that wires the agent environment.
 

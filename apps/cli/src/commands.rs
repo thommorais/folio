@@ -61,7 +61,18 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
             agent,
             hooks,
             project,
-        } => init(cli.root, name, path, agent, hooks, project),
+            git,
+            force,
+        } => init(Init {
+            root: cli.root,
+            name,
+            path,
+            agent,
+            hooks,
+            project,
+            git,
+            force,
+        }),
         Command::Use {
             project,
             clear,
@@ -1258,14 +1269,28 @@ fn skills() -> anyhow::Result<()> {
     Ok(())
 }
 
-fn init(
+struct Init {
     root: Option<PathBuf>,
     name: Option<String>,
     path: Option<PathBuf>,
     agent: Option<String>,
     hooks: bool,
     project: Option<String>,
-) -> anyhow::Result<()> {
+    git: bool,
+    force: bool,
+}
+
+fn init(request: Init) -> anyhow::Result<()> {
+    let Init {
+        root,
+        name,
+        path,
+        agent,
+        hooks,
+        project,
+        git,
+        force,
+    } = request;
     let root = path
         .or(root)
         .map(Ok)
@@ -1298,6 +1323,9 @@ fn init(
     if hooks {
         report.push(install_claude_hooks(&root, checkout.as_deref())?);
     }
+    if git {
+        report.push(install_git_hook(&root, &env::current_dir()?, force)?);
+    }
     if output::is_json() {
         output::workspace_info(&info);
         return Ok(());
@@ -1329,6 +1357,80 @@ fn find_or_create_project(root: &Path, reference: &str) -> anyhow::Result<(Strin
         }
         Err(error) => Err(error.into()),
     }
+}
+
+fn install_git_hook(root: &Path, directory: &Path, force: bool) -> anyhow::Result<String> {
+    let directory = fs::canonicalize(directory)?;
+    let folder = directory.display().to_string();
+    let found = |args: &[&str]| -> anyhow::Result<PathBuf> {
+        let answer = git_output(&folder, &[&["rev-parse"][..], args].concat())
+            .map_err(|_| Failure::rejected(format!("{folder} is not a git repository")))?;
+        Ok(directory.join(answer))
+    };
+    let toplevel = fs::canonicalize(found(&["--show-toplevel"])?)?;
+    let common = fs::canonicalize(found(&["--git-common-dir"])?)?;
+    let hooks = found(&["--git-path", "hooks"])?;
+    fs::create_dir_all(&hooks)?;
+    let hooks = fs::canonicalize(hooks)?;
+    if !hooks.starts_with(&toplevel) && !hooks.starts_with(&common) {
+        bail!(Failure::rejected(format!(
+            "git hooks are in {}, outside this repository; unset core.hooksPath to use --git",
+            hooks.display()
+        )));
+    }
+    let path = hooks.join("post-commit");
+    let ours =
+        fs::read_to_string(&path).map_or(!path.exists(), |text| text.contains(" hook post-commit"));
+    if !ours && !force {
+        return Ok(format!(
+            "{}: left alone, not written by folio; pass --force to replace it",
+            path.display()
+        ));
+    }
+    let script = format!(
+        "#!/bin/sh\n\"{}\" --root \"{}\" hook post-commit </dev/null || true\n",
+        env::current_exe()?.display(),
+        root.display()
+    );
+    let report = write_if_changed(&path, &script)?;
+    make_executable(&path)?;
+    Ok(report)
+}
+
+#[cfg(unix)]
+fn make_executable(path: &Path) -> anyhow::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755))?;
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn make_executable(_path: &Path) -> anyhow::Result<()> {
+    Ok(())
+}
+
+fn record_commit(root: Option<PathBuf>) -> anyhow::Result<()> {
+    let Ok(session_id) = env::var("CLAUDE_CODE_SESSION_ID") else {
+        return Ok(());
+    };
+    let directory = fs::canonicalize(env::current_dir()?)?;
+    let root = fs::canonicalize(workspace_root(root)?)?;
+    let store = MarkdownStore::new(root.clone());
+    let Some(project) = hook_project(&root, &store, &directory)? else {
+        return Ok(());
+    };
+    let _lock = runtime::lock(root)?;
+    let session = SessionStore::list(&store, &project.id)?
+        .into_iter()
+        .find(|session| session.source_session_id == session_id);
+    let Some(mut session) = session else {
+        return Ok(());
+    };
+    if fs::canonicalize(&session.cwd).is_ok_and(|cwd| cwd.starts_with(&directory)) {
+        git_snapshot(&store, &mut session)?;
+    }
+    Ok(())
 }
 
 fn write_if_changed(path: &Path, text: &str) -> anyhow::Result<String> {
@@ -3635,6 +3737,9 @@ fn run_hook(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
 }
 
 fn hook_inner(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
+    if event == "post-commit" {
+        return record_commit(root);
+    }
     let mut input = String::new();
     std::io::stdin().read_to_string(&mut input)?;
     let payload: serde_json::Value = serde_json::from_str(&input)?;

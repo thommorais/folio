@@ -21,6 +21,11 @@ folder. When that folder is outside the workspace, the agent block and the hooks
 go there. The hooks go in `.claude/settings.local.json`, which holds local paths:
 do not commit it.
 
+`--git` adds a `post-commit` hook that records each commit on the captured
+session of the agent that made it. It records nothing for your own commits, or
+before the session is first captured. `--force` replaces a `post-commit` hook
+folio did not write.
+
 ## Find the workspace
 
 Use `--root PATH`, set `FOLIO_ROOT`, or run from inside a workspace. The CLI

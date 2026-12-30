@@ -4077,3 +4077,135 @@ fn init_with_an_unknown_project_creates_it_once() {
     let listed = run(root, &["ticket", "list", "-p", "billing-api"]);
     assert!(listed.contains("invoices"), "{listed}");
 }
+
+fn init_git(root: &std::path::Path, code: &std::path::Path, extra: &[&str]) -> (i32, String) {
+    let init = ["init", "--project", "acme-web", "--git"];
+    let (status, stdout, stderr) = attempt_in(root, code, None, &[&init[..], extra].concat());
+    (status, format!("{stdout}{stderr}"))
+}
+
+fn commit_as(code: &std::path::Path, session: Option<&str>, file: &str) {
+    std::fs::write(code.join(file), "new\n").unwrap();
+    git(code, &["add", "."]);
+    let mut commit = Command::new("git");
+    commit
+        .arg("-C")
+        .arg(code)
+        .args(["-c", "user.name=Folio Test"])
+        .args(["-c", "user.email=folio@example.com"])
+        .args(["-c", "commit.gpgsign=false"])
+        .args(["commit", "-qm", file])
+        .env_remove("FOLIO_PROJECT")
+        .env_remove("FOLIO_HOOKS")
+        .env_remove("FOLIO_CAPTURE")
+        .env_remove("CLAUDE_CODE_SESSION_ID");
+    if let Some(session) = session {
+        commit.env("CLAUDE_CODE_SESSION_ID", session);
+    }
+    assert!(commit.output().unwrap().status.success());
+}
+
+fn snapshots(root: &std::path::Path) -> Vec<String> {
+    let shown = run(root, &["session", "show", "s1", "-p", "acme-web", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&shown).unwrap();
+    value["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|event| event["kind"] == "snapshot")
+        .map(|event| event["payload"].to_string())
+        .collect()
+}
+
+#[test]
+fn the_git_hook_records_a_commit_on_the_session_that_made_it() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let code = checkout();
+    let folder = std::fs::canonicalize(code.path()).unwrap();
+    let (status, report) = init_git(root, code.path(), &[]);
+    assert_eq!(status, 0, "{report}");
+
+    let transcript = root.join("s1.jsonl");
+    let line = serde_json::json!({
+        "type": "assistant",
+        "uuid": "a1",
+        "timestamp": "2026-11-30T16:00:01Z",
+        "cwd": folder,
+        "message": {"role": "assistant", "content": [{"type": "text", "text": "Committing"}]}
+    });
+    std::fs::write(&transcript, format!("{line}\n")).unwrap();
+    run(
+        root,
+        &[
+            "capture",
+            "import",
+            transcript.to_str().unwrap(),
+            "-p",
+            "acme-web",
+        ],
+    );
+    let before = snapshots(root).len();
+
+    commit_as(code.path(), None, "human.rs");
+    assert_eq!(snapshots(root).len(), before);
+
+    commit_as(code.path(), Some("s1"), "agent.rs");
+    let after = snapshots(root);
+    assert_eq!(after.len(), before + 1, "{after:?}");
+    let head = Command::new("git")
+        .arg("-C")
+        .arg(code.path())
+        .args(["rev-parse", "HEAD"])
+        .output()
+        .unwrap();
+    let head = String::from_utf8(head.stdout).unwrap();
+    assert!(after.last().unwrap().contains(head.trim()), "{after:?}");
+}
+
+#[test]
+fn init_git_keeps_a_hook_it_did_not_write_unless_forced() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let code = checkout();
+    let hook = code.path().join(".git/hooks/post-commit");
+    std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+    std::fs::write(&hook, "#!/bin/sh\necho mine\n").unwrap();
+
+    let (status, report) = init_git(root, code.path(), &[]);
+    assert_eq!(status, 0, "{report}");
+    assert!(report.contains("left alone"), "{report}");
+    assert_eq!(
+        std::fs::read_to_string(&hook).unwrap(),
+        "#!/bin/sh\necho mine\n"
+    );
+
+    let (status, report) = init_git(root, code.path(), &["--force"]);
+    assert_eq!(status, 0, "{report}");
+    let written = std::fs::read_to_string(&hook).unwrap();
+    assert!(written.contains("hook post-commit"), "{written}");
+
+    let (_, again) = init_git(root, code.path(), &[]);
+    assert!(again.contains("post-commit: unchanged"), "{again}");
+}
+
+#[test]
+fn init_git_needs_a_repository_and_a_hooks_folder_inside_it() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let plain = tempfile::tempdir().unwrap();
+    let (status, report) = init_git(root, plain.path(), &[]);
+    assert_ne!(status, 0);
+    assert!(report.contains("not a git repository"), "{report}");
+
+    let code = checkout();
+    let shared = tempfile::tempdir().unwrap();
+    git(
+        code.path(),
+        &["config", "core.hooksPath", shared.path().to_str().unwrap()],
+    );
+    let (status, report) = init_git(root, code.path(), &["--force"]);
+    assert_ne!(status, 0);
+    assert!(report.contains("outside this repository"), "{report}");
+    assert!(!shared.path().join("post-commit").exists());
+}
