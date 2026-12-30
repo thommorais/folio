@@ -35,7 +35,10 @@ pub use knowledge::Knowledge;
 pub use plan::{Plan, PlanFilter, PlanStatus};
 pub use project::{CapturePolicy, Project, has_tags};
 pub use search::{SearchHit, SearchKind, search_snippet};
-pub use session::{Session, SessionActor, SessionEvent, SessionEventKind, SessionStatus};
+pub use session::{
+    CLAUDE_CODE, Session, SessionActor, SessionEvent, SessionEventKind, SessionStatus,
+    find_session, session_storage_key,
+};
 pub use slug::Slug;
 pub use ticket::{Priority, Size, Status, Ticket, TicketFilter, Wayfinder};
 pub use ticket_event::{TicketEvent, TicketEventKind};

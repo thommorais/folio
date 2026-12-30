@@ -4,8 +4,9 @@ use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Utc};
 use folio_application::capture::{
-    CaptureSource, ParseOptions, ParsedBlob, ParsedSession, SessionRef, first_line, hash_line,
-    is_secret_path, mentions_secret_path, new_blob, truncate, truncate_json,
+    CaptureSource, ParseOptions, ParsedBlob, ParsedSession, SessionRef,
+    command_mentions_secret_path, first_line, hash_line, is_secret_path, new_blob, truncate,
+    truncate_json,
 };
 use folio_domain::{
     DomainError, DomainResult, SessionActor, SessionEvent, SessionEventKind, SessionStatus,
@@ -382,7 +383,7 @@ fn parse_file(
                         let command = input
                             .get("command")
                             .and_then(Value::as_str)
-                            .is_some_and(mentions_secret_path);
+                            .is_some_and(command_mentions_secret_path);
                         if (secret.is_some() || command)
                             && let Some(id) = block.get("id").and_then(Value::as_str)
                         {

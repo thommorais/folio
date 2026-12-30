@@ -1,5 +1,6 @@
 mod backfill;
 pub mod capture;
+pub mod capture_service;
 mod claims;
 mod decisions;
 mod entries;

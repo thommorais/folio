@@ -1,7 +1,9 @@
 use chrono::{DateTime, Utc};
 use folio_application::Folio;
 use folio_application::ports::{SessionEventStore, SessionStore};
-use folio_domain::{DomainError, DomainResult, Entry, EntryKind, Project, Session, SessionEvent};
+use folio_domain::{
+    DomainError, DomainResult, Entry, EntryKind, Project, Session, SessionEvent, find_session,
+};
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -71,11 +73,7 @@ fn view(folio: &Folio, project: &Project, session: &Session) -> SessionDto {
 }
 
 fn find(store: &dyn SessionStore, project: &Project, reference: &str) -> DomainResult<Session> {
-    store
-        .list(&project.id)?
-        .into_iter()
-        .find(|session| session.source_session_id == reference || session.id.as_str() == reference)
-        .ok_or_else(|| DomainError::NotFound(format!("session {reference}")))
+    find_session(store.list(&project.id)?, reference)
 }
 
 pub fn list_sessions(

@@ -1,8 +1,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use anyhow::Context;
-use folio_domain::CapturePolicy;
+use anyhow::{Context, bail};
+use folio_application::capture_service::{ConsentNotice, ConsentPort};
+use folio_domain::{CapturePolicy, DomainError, DomainResult};
 use serde::{Deserialize, Serialize};
 
 const FILE: &str = ".folio/capture.toml";
@@ -13,29 +14,47 @@ struct Stored {
     consents: Vec<Consent>,
 }
 
-#[derive(PartialEq, Serialize, Deserialize)]
+#[derive(Serialize, Deserialize)]
 struct Consent {
     directory: String,
     policy: String,
     thinking: bool,
 }
 
-pub struct Notice<'a> {
-    pub root: &'a Path,
-    pub source: &'a Path,
-    pub policy: CapturePolicy,
-    pub thinking: bool,
-    pub dry_run: bool,
+impl Consent {
+    fn covers(&self, asked: &Consent) -> bool {
+        Path::new(&asked.directory).starts_with(&self.directory)
+            && self.policy == asked.policy
+            && self.thinking == asked.thinking
+    }
 }
 
-pub fn announce(notice: Notice) -> anyhow::Result<()> {
-    let Notice {
-        root,
+#[derive(Clone, Copy, PartialEq)]
+pub enum Channel {
+    Terminal,
+    HookMessage,
+    Unseen,
+}
+
+pub struct Notices<'a> {
+    pub root: &'a Path,
+    pub channel: Channel,
+}
+
+impl ConsentPort for Notices<'_> {
+    fn announce(&self, notice: &ConsentNotice) -> DomainResult<()> {
+        announce(self.root, self.channel, notice)
+            .map_err(|error| DomainError::Storage(format!("{error:#}")))
+    }
+}
+
+fn announce(root: &Path, channel: Channel, notice: &ConsentNotice) -> anyhow::Result<()> {
+    let ConsentNotice {
         source,
         policy,
         thinking,
         dry_run,
-    } = notice;
+    } = *notice;
     let consent = Consent {
         directory: directory_of(source)?,
         policy: policy.as_str().to_string(),
@@ -47,8 +66,14 @@ pub fn announce(notice: Notice) -> anyhow::Result<()> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Stored::default(),
         Err(error) => return Err(error).with_context(|| format!("read {}", file.display())),
     };
-    if stored.consents.contains(&consent) {
+    if stored.consents.iter().any(|given| given.covers(&consent)) {
         return Ok(());
+    }
+    if channel == Channel::Unseen {
+        bail!(
+            "the capture notice for {} was not shown yet",
+            consent.directory
+        );
     }
     let sessions = root.join("projects/<project>/sessions");
     let committed = match policy {
@@ -64,10 +89,15 @@ pub fn announce(notice: Notice) -> anyhow::Result<()> {
             sessions.display()
         ),
     };
-    eprintln!(
+    let text = format!(
         "folio capture reads: {}\n{committed}\nset FOLIO_CAPTURE=0 to turn capture off",
         consent.directory
     );
+    if channel == Channel::HookMessage {
+        println!("{}", serde_json::json!({"systemMessage": text}));
+    } else {
+        eprintln!("{text}");
+    }
     if dry_run {
         return Ok(());
     }

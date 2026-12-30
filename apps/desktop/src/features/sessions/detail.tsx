@@ -83,7 +83,7 @@ const SessionView = (props: {
 	const attach = async () => {
 		setPending(true)
 		setFailed(false)
-		const result = await sessions.attach(props.project, session().sourceId, ticket())
+		const result = await sessions.attach(props.project, session().id, ticket())
 		setPending(false)
 		if (!result.success) return setFailed(true)
 		props.onChanged()
@@ -91,7 +91,7 @@ const SessionView = (props: {
 	const summarize = async () => {
 		setPending(true)
 		setFailed(false)
-		const result = await sessions.summarize(props.project, session().sourceId)
+		const result = await sessions.summarize(props.project, session().id)
 		setPending(false)
 		if (!result.success) return setFailed(true)
 		setSummarized(true)

@@ -242,6 +242,9 @@ fn redacts_secret_paths_written_in_escaped_and_shell_forms() {
         "cat .env&&ls",
         "cat server.key",
         "openssl rsa -in /etc/ssl/private.key",
+        "head -n 1 server.key",
+        r#"{"cmd":"base64 server.key"}"#,
+        r#"{"command":["bash","-lc","F=server.key; cat $F"]}"#,
     ] {
         assert!(
             !leaks(&[call("c1", input), output("c1", "hunter2")]),

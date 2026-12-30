@@ -81,7 +81,7 @@ const SessionsPage = () => {
 							>
 								{session => (
 									<li class={`border-line border-b ${detail()?.session.id === session.id ? 'bg-dim' : ''}`}>
-										<a href={sessionPath(params.project, session.sourceId)} class='flex flex-col gap-1 px-3 py-2.5'>
+										<a href={sessionPath(params.project, session.id)} class='flex flex-col gap-1 px-3 py-2.5'>
 											<span class='flex items-center gap-2'>
 												<Show when={session.status === 'live'}>
 													<span

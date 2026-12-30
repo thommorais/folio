@@ -5,8 +5,9 @@ use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Utc};
 use folio_application::capture::{
-    CaptureSource, MAX_TEXT, ParseOptions, ParsedBlob, ParsedSession, SessionRef, first_line,
-    hash_line, is_secret_path, mentions_secret_path, new_blob, truncate, truncate_json,
+    CaptureSource, MAX_TEXT, ParseOptions, ParsedBlob, ParsedSession, SessionRef,
+    command_mentions_secret_path, first_line, hash_line, is_secret_path, mentions_secret_path,
+    new_blob, truncate, truncate_json,
 };
 use folio_domain::{
     DomainError, DomainResult, SessionActor, SessionEvent, SessionEventKind, SessionStatus,
@@ -264,9 +265,10 @@ impl Builder {
 
     fn call(&mut self, payload: &Value, input: &Value) -> DomainResult<()> {
         let name = text(&payload["name"]);
-        let waited = serde_json::from_str::<Value>(&text(input))
-            .is_ok_and(|arguments| self.secret_cells.contains(&text(&arguments["cell_id"])));
-        let secret = waited || mentions_secret_path(&text(input));
+        let arguments = serde_json::from_str::<Value>(&text(input)).unwrap_or(Value::Null);
+        let waited = self.secret_cells.contains(&text(&arguments["cell_id"]));
+        let secret =
+            waited || runs_on_secret_file(&arguments) || mentions_secret_path(&text(input));
         if secret {
             self.secret_calls.insert(text(&payload["call_id"]));
         }
@@ -379,6 +381,17 @@ fn typed_by_user(payload: &Value, body: &str) -> bool {
         Some(provenance) => provenance == "user",
         None => !body.starts_with('<') && !body.starts_with("# AGENTS.md"),
     }
+}
+
+fn runs_on_secret_file(arguments: &Value) -> bool {
+    ["cmd", "command"].iter().any(|key| match &arguments[key] {
+        Value::String(command) => command_mentions_secret_path(command),
+        Value::Array(words) => words
+            .iter()
+            .filter_map(Value::as_str)
+            .any(command_mentions_secret_path),
+        _ => false,
+    })
 }
 
 fn yielded_cells(output: &Value) -> Vec<String> {

@@ -31,7 +31,11 @@ impl Folio {
         let existing = self
             .entries_for_ticket(project.slug.as_str(), ticket.slug.as_str(), kind)?
             .into_iter()
-            .find(|entry| entry.meta.get("session") == Some(&session.source_session_id));
+            .find(|entry| {
+                let captured = entry.meta.get("source").is_some_and(|by| by == "capture");
+                entry.meta.get("session") == Some(&session.source_session_id)
+                    && (!captured || entry.meta.get("agent") == Some(&session.agent))
+            });
         match existing {
             Some(entry) => self.replace_entry(project.slug.as_str(), entry.id.as_str(), body, meta),
             None => self.write_entry(NewEntry {

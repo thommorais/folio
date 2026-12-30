@@ -188,6 +188,10 @@ impl Session {
         })
     }
 
+    pub fn storage_key(&self) -> String {
+        session_storage_key(&self.agent, &self.source_session_id)
+    }
+
     pub fn attach(&mut self, ticket: Id, now: DateTime<Utc>) {
         self.ticket_id = Some(ticket);
         self.updated_at = now;
@@ -207,6 +211,60 @@ impl Session {
     pub fn set_event_count(&mut self, count: usize, now: DateTime<Utc>) {
         self.event_count = count as u32;
         self.updated_at = now;
+    }
+}
+
+pub const CLAUDE_CODE: &str = "claude-code";
+
+pub fn session_storage_key(agent: &str, source_session_id: &str) -> String {
+    let source = file_name_of(source_session_id);
+    if agent == CLAUDE_CODE {
+        source
+    } else {
+        format!("{}.{source}", file_name_of(agent))
+    }
+}
+
+fn file_name_of(value: &str) -> String {
+    let name: String = value
+        .chars()
+        .map(|character| {
+            if character.is_ascii_alphanumeric() || character == '-' || character == '_' {
+                character
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if name.is_empty() {
+        "session".to_string()
+    } else {
+        name
+    }
+}
+
+pub fn find_session(sessions: Vec<Session>, reference: &str) -> DomainResult<Session> {
+    if let Some(session) = sessions
+        .iter()
+        .find(|session| session.id.as_str() == reference)
+    {
+        return Ok(session.clone());
+    }
+    let mut named: Vec<Session> = sessions
+        .into_iter()
+        .filter(|session| session.source_session_id == reference)
+        .collect();
+    match named.len() {
+        0 => Err(DomainError::NotFound(format!("session {reference}"))),
+        1 => Ok(named.remove(0)),
+        _ => Err(DomainError::Conflict(format!(
+            "several sessions are named {reference}; pass one of these ids: {}",
+            named
+                .iter()
+                .map(|session| format!("{} ({})", session.id, session.agent))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ))),
     }
 }
 
@@ -270,3 +328,15 @@ impl SessionEvent {
 }
 
 crate::audited!(Session);
+
+#[cfg(test)]
+mod tests {
+    use super::session_storage_key;
+
+    #[test]
+    fn claude_sessions_keep_their_path_and_no_id_can_imitate_another_agent() {
+        assert_eq!(session_storage_key("claude-code", "abc"), "abc");
+        assert_eq!(session_storage_key("codex", "abc"), "codex.abc");
+        assert_eq!(session_storage_key("claude-code", "codex.abc"), "codex_abc");
+    }
+}

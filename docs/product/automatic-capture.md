@@ -164,6 +164,9 @@ One Markdown file per source session:
 projects/<project>/sessions/<source-session-id>.md
 ```
 
+Claude Code sessions use the bare id. Other agents add their name, for example
+`codex.<source-session-id>`. Events, blobs and the raw archive use the same name.
+
 Frontmatter:
 
 | Field | Type | Notes |
@@ -347,8 +350,9 @@ Never capture gitignored files. Never read `.env` or common secret paths even
 when tracked; record the path and `redacted: true`.
 
 **Import-time limitation.** Backfill cannot reconstruct the old working tree.
-Do not fabricate a snapshot. Mark `meta.snapshot = "missing"` and rely on
-`Write`/`Edit` events.
+Do not fabricate a snapshot. `capture watch` and the `stop` hook record
+`{"turn_seq": N, "missing": true}` for a turn whose Git state is lost. Rely on
+`Write`/`Edit` events for it.
 
 Diff reconstruction:
 
