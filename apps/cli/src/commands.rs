@@ -179,6 +179,7 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
             title,
             tags,
             outcome,
+            resolve,
         } => note(
             cli.root,
             body,
@@ -189,6 +190,7 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
             title,
             tags,
             outcome,
+            resolve,
         ),
         Command::Capture { command } => capture(cli.root, command),
         Command::Hook { event } => run_hook(cli.root, &event),
@@ -683,13 +685,20 @@ fn note(
     title: Option<String>,
     tags: Vec<String>,
     outcome: Option<String>,
+    resolve: bool,
 ) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
     let project = scope::require(&root, project)?;
     let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root.clone());
+    if let Some(ticket) = ticket.as_deref().filter(|_| resolve) {
+        let closed = folio.resolve_ticket(&project, ticket, &read_text(&body)?, None)?;
+        output::ticket(&closed);
+        return Ok(());
+    }
     let kind = match kind.as_deref() {
         Some("auto") | None if title.is_some() => EntryKind::Doc,
+        Some("auto") | None if outcome.is_some() => EntryKind::Handoff,
         Some("auto") | None if ticket.is_some() || plan.is_some() => EntryKind::Log,
         Some("auto") | None => EntryKind::Journal,
         Some(value) => EntryKind::parse(value)?,

@@ -56,11 +56,15 @@ project has that slug. `--project` takes a slug, an id or `client/domain/slug`.
 ```
 folio note "Callback validates state." --ticket TICKET
 folio note "Provider quirks." --title "Provider quirks"
+folio note "State and next step." --ticket TICKET --outcome succeeded
+folio note "The answer." --ticket TICKET --resolve
 folio note "Today."
 ```
 
 `note` infers the record kind: a ticket/plan note is a log, a title makes a
-doc, and no target makes a journal. Pass `--kind` to override.
+doc, and no target makes a journal. `--outcome` makes a handoff. Pass `--kind`
+to override. `--resolve` closes the ticket with the note as its answer, with the
+same checks as `ticket resolve`.
 
 ## Read before you work
 
