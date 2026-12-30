@@ -305,6 +305,7 @@ fn parse_file(
             && let Some(model) = message
                 .and_then(|message| message.get("model"))
                 .and_then(Value::as_str)
+            && model != "<synthetic>"
         {
             builder.model = model.to_string();
         }
