@@ -4463,3 +4463,58 @@ fn init_finds_a_project_by_name_when_its_slug_differs() {
     assert_ne!(status, 0);
     assert!(stderr.contains("kid-a, ui-packages"), "{stderr}");
 }
+
+fn unbound_start(root: &std::path::Path, directory: &std::path::Path) -> String {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let payload = serde_json::json!({"cwd": directory, "hook_event_name": "SessionStart"});
+    let mut child = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(directory)
+        .arg("--root")
+        .arg(root)
+        .args(["hook", "session-start"])
+        .env_remove("FOLIO_PROJECT")
+        .env_remove("FOLIO_TICKET")
+        .env_remove("FOLIO_HOOKS")
+        .env_remove("FOLIO_CAPTURE")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(payload.to_string().as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    let out = String::from_utf8(output.stdout).unwrap();
+    let value: serde_json::Value = serde_json::from_str(&out).unwrap();
+    value["hookSpecificOutput"]["additionalContext"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+#[test]
+fn session_start_says_how_to_bind_a_ticket() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let code = checkout();
+
+    let hint = unbound_start(root, code.path());
+    assert!(hint.starts_with("folio: no ticket bound"), "{hint}");
+    assert!(hint.contains("session start --ticket"), "{hint}");
+    assert!(hint.contains("--root"), "{hint}");
+    assert_eq!(hint.lines().count(), 1, "{hint}");
+
+    start_working(root, "First work");
+    start_working(root, "Second work");
+    let hint = unbound_start(root, code.path());
+    assert!(hint.contains("in progress: "), "{hint}");
+    assert!(hint.contains("first-work"), "{hint}");
+    assert!(hint.contains("second-work"), "{hint}");
+    assert_eq!(hint.lines().count(), 1, "{hint}");
+}
