@@ -546,7 +546,8 @@ and sync counts. `stats --since` reports sessions ending with a written or draft
 handoff, stale tickets and median time to first log. With `FOLIO_USAGE=1`,
 resumes, estimated compact resume tokens and claim conflicts are recorded in
 `.folio/usage.ndjson`, which is never synced.
-The benchmark is not run yet.
+The benchmark ran on 2026-12-30 and missed the token target. See
+[the results](benchmark-2026-12-30.md). Handoffs and repeated questions are not measured.
 
 **Proposal.** Instrument the loop locally, then run a small honest benchmark.
 
