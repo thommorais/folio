@@ -1349,11 +1349,26 @@ fn init(request: Init) -> anyhow::Result<()> {
 
 fn find_or_create_project(root: &Path, reference: &str) -> anyhow::Result<(String, bool)> {
     let folio = runtime::build(root.to_path_buf());
+    if let Ok(project) = folio.project_ref(reference) {
+        return Ok((project.slug.to_string(), false));
+    }
+    let wanted = reference.trim().to_lowercase();
+    let mut named: Vec<String> = live_projects(&MarkdownStore::new(root.to_path_buf()))?
+        .into_iter()
+        .filter(|project| !project.audit.archived && project.name.to_lowercase() == wanted)
+        .map(|project| project.slug.to_string())
+        .collect();
+    named.sort();
+    match named.len() {
+        0 => {}
+        1 => return Ok((named.remove(0), false)),
+        _ => bail!(Failure::rejected(format!(
+            "several projects are named {reference}: {}; pass the slug",
+            named.join(", ")
+        ))),
+    }
     let slug = Slug::from_title(reference)?;
-    match folio
-        .project_ref(reference)
-        .or_else(|_| folio.project_ref(slug.as_str()))
-    {
+    match folio.project_ref(slug.as_str()) {
         Ok(project) => Ok((project.slug.to_string(), false)),
         Err(DomainError::NotFound(_)) => {
             let project = folio.create_project(reference, "")?;

@@ -16,8 +16,8 @@ folio init --agent claude --hooks
 folio init --project PROJECT --agent claude --hooks   # run in the code repository
 ```
 
-With `--project`, `init` finds or creates the project and binds the current
-folder. When that folder is outside the workspace, the agent block and the hooks
+With `--project`, `init` finds the project by slug, id or name, or creates it,
+and binds the current folder. A name that several projects share is refused. When that folder is outside the workspace, the agent block and the hooks
 go there. The hooks go in `.claude/settings.local.json`, which holds local paths:
 do not commit it.
 
