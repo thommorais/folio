@@ -84,7 +84,9 @@ const withTicket = (context: TicketsContext, ticket: Ticket): readonly Ticket[] 
 	const hidden = ticket.archived && !context.includeArchived
 	const tickets = context.tickets ?? []
 	if (!tickets.some(item => item.id === ticket.id)) return hidden ? tickets : [...tickets, ticket]
-	return tickets.flatMap(item => (item.id !== ticket.id ? [item] : hidden ? [] : [ticket]))
+	return tickets.flatMap(item =>
+		item.id !== ticket.id ? [item] : hidden ? [] : [{ ...(item.verify ? { verify: item.verify } : {}), ...ticket }],
+	)
 }
 
 const ticketsMachine = setup({

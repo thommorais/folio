@@ -3280,3 +3280,56 @@ fn backfills_ticket_times_from_history() {
     assert_eq!(filled.audit.updated_by, "legacy");
     assert_eq!(filled.updated_at, old.updated_at);
 }
+
+#[test]
+fn picks_the_latest_verify_run_of_each_ticket() {
+    let memory = Arc::new(Memory::new());
+    let folio = folio_on(memory.clone());
+    let project = project(&folio);
+    let verified = ticket(&folio, &project, "Verified");
+    let unverified = ticket(&folio, &project, "Unverified");
+    let log = |ticket: &Ticket, run: Option<&str>, hour: i64| {
+        let meta = run.map_or_else(BTreeMap::new, |run| {
+            [
+                ("source", "folio-verify"),
+                ("run_id", run),
+                ("passed", "3"),
+                ("failed", "0"),
+            ]
+            .map(|(key, value)| (key.to_string(), value.to_string()))
+            .into()
+        });
+        let entry = folio
+            .write_entry(NewEntry {
+                origin: Default::default(),
+                project: project.slug.to_string(),
+                kind: EntryKind::Log,
+                ticket: Some(ticket.slug.to_string()),
+                plan: None,
+                title: None,
+                slug: None,
+                body: "run".to_string(),
+                tags: Vec::new(),
+                outcome: None,
+                meta,
+            })
+            .unwrap();
+        let mut entries = memory.entries.lock().unwrap();
+        let stored = entries.iter_mut().find(|item| item.id == entry.id).unwrap();
+        stored.created_at = now() + chrono::Duration::hours(hour);
+        entry
+    };
+    log(&verified, Some("newest"), 2);
+    log(&verified, Some("older"), 1);
+    log(&verified, None, 3);
+    let archived = log(&verified, Some("archived"), 4);
+    folio
+        .set_entry_archived(project.slug.as_str(), archived.id.as_str(), true)
+        .unwrap();
+    log(&unverified, None, 1);
+
+    let runs = folio.latest_verify_runs(project.slug.as_str()).unwrap();
+
+    assert_eq!(runs.len(), 1);
+    assert_eq!(runs[&verified.id].id, "newest");
+}

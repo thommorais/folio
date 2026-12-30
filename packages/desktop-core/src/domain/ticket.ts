@@ -1,3 +1,4 @@
+import type { VerifyRun } from './entry'
 const TICKET_STATUSES = ['open', 'in_progress', 'blocked', 'pending', 'done', 'cancelled'] as const
 const PRIORITIES = ['low', 'medium', 'high'] as const
 const WAYFINDERS = ['map', 'research', 'prototype', 'grilling', 'task'] as const
@@ -32,6 +33,7 @@ type Ticket = {
 	readonly updatedAt: Date
 	readonly startedAt?: Date
 	readonly closedAt?: Date
+	readonly verify?: VerifyRun
 	readonly updatedBy?: string
 	readonly archivedAt?: Date
 	readonly archivedBy?: string

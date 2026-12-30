@@ -53,3 +53,20 @@ describe('verify badge', () => {
 		expect(await header()).not.toMatch(/checks? (passed|failed)/)
 	})
 })
+
+const marks = async () => {
+	await mountApp('/projects/folio/tickets/how-dense-does-the-graph-get')
+	await settle()
+	return [...document.querySelectorAll<HTMLElement>('[role="treeitem"] [role="img"][aria-label*="check"]')].map(
+		mark => [mark.getAttribute('aria-label'), text(mark)],
+	)
+}
+
+describe('verify mark on tree rows', () => {
+	it('counts the failures and shows only the mark for a pass', async () => {
+		expect(await marks()).toEqual([
+			['9 checks passed', ''],
+			['1 check failed', '1'],
+		])
+	})
+})

@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
 use folio_domain::{
-    Decision, Entry, Feedback, Knowledge, Plan, Project, SearchHit, Ticket, TicketEvent,
+    Decision, Entry, Feedback, Knowledge, Plan, Project, SearchHit, Ticket, TicketEvent, VerifyRun,
 };
 use serde::Serialize;
 
@@ -68,6 +68,26 @@ pub struct TicketDto {
     pub updated_by: String,
     pub archived_at: Option<DateTime<Utc>>,
     pub archived_by: String,
+    pub verify: Option<TicketVerifyDto>,
+}
+
+#[derive(Serialize)]
+pub struct TicketVerifyDto {
+    pub run_id: String,
+    pub passed: u32,
+    pub failed: u32,
+    pub at: DateTime<Utc>,
+}
+
+impl From<VerifyRun> for TicketVerifyDto {
+    fn from(run: VerifyRun) -> Self {
+        Self {
+            run_id: run.id,
+            passed: run.passed,
+            failed: run.failed,
+            at: run.at,
+        }
+    }
 }
 
 impl From<&Ticket> for TicketDto {
@@ -99,6 +119,7 @@ impl From<&Ticket> for TicketDto {
             updated_by: ticket.audit.updated_by.clone(),
             archived_at: ticket.audit.archived_at,
             archived_by: ticket.audit.archived_by.clone(),
+            verify: None,
         }
     }
 }
