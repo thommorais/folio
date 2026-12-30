@@ -210,7 +210,10 @@ folio review import --ticket TICKET [--review ID] [--all]
 
 folio capture import [PATH] [--dry-run] [--with-thinking] [--force]
 folio capture watch [PATH] [--interval SECONDS] [--once] [--with-thinking]
-folio capture hook EVENT
+folio hook EVENT
+folio session start [--ticket TICKET]
+folio session end
+folio stop TICKET --outcome succeeded|failed (NOTE | --draft | --auto | --yes) [--from TRANSCRIPT]
 folio capture prune [--before-days 90] [--dry-run]
 folio capture status
 
@@ -346,10 +349,10 @@ importing a changed session, tied to the last `turn.end` and skipped when that
 turn already has one. Snapshots are preserved across re-imports. `session blob`
 prints a stored blob by hash.
 
-`capture hook` reads a Claude hook payload on stdin. `session-start` prints
+`hook` reads a Claude hook payload on stdin. `capture hook` is an alias for it. `stop` also writes or updates a draft handoff keyed by the session id. `session-start` prints
 compact ticket context; `pre-compact` and `stop` import the transcript and take
 a snapshot, and `stop` marks the session ended. It is silent on failure and
-disabled with `FOLIO_CAPTURE=0`. `folio init --agent claude --hooks` merges
+disabled with `FOLIO_HOOKS=0` or `FOLIO_CAPTURE=0`. `folio init --agent claude --hooks` merges
 `SessionStart`, `Stop` and `PreCompact` hooks into `.claude/settings.json`;
 existing settings and unrelated hooks are preserved.
 

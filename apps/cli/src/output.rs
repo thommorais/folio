@@ -414,6 +414,35 @@ pub fn search_hits(hits: &[SearchHit]) {
     }
 }
 
+fn outcome_name(handoff: &folio_domain::Entry) -> &'static str {
+    handoff
+        .outcome()
+        .map(folio_domain::HandoffOutcome::as_str)
+        .unwrap_or("unknown")
+}
+
+fn full_handoff(label: &str, handoff: &folio_domain::Entry) {
+    println!(
+        "{label} ({}) {}",
+        outcome_name(handoff),
+        handoff.created_at.format("%Y-%m-%d %H:%M")
+    );
+    println!("{}", handoff.body);
+}
+
+fn compact_handoff(label: &str, handoff: &folio_domain::Entry) {
+    println!(
+        "{label}: {} · {}",
+        outcome_name(handoff),
+        handoff.created_at.format("%Y-%m-%d %H:%M")
+    );
+    println!();
+    if !handoff.body.starts_with('#') {
+        println!("## State");
+    }
+    println!("{}", truncate_chars(&handoff.body, 1_800));
+}
+
 pub fn resume(resume: &Resume) {
     if is_json() {
         emit(&ResumeView::from(resume));
@@ -423,17 +452,18 @@ pub fn resume(resume: &Resume) {
     println!();
     match &resume.handoff {
         Some(handoff) => {
-            let outcome = handoff
-                .outcome()
-                .map(folio_domain::HandoffOutcome::as_str)
-                .unwrap_or("unknown");
-            println!(
-                "handoff ({outcome}) {}",
-                handoff.created_at.format("%Y-%m-%d %H:%M")
-            );
-            println!("{}", handoff.body);
+            let label = if handoff.is_draft() {
+                "draft handoff"
+            } else {
+                "handoff"
+            };
+            full_handoff(label, handoff);
         }
         None => println!("handoff: none"),
+    }
+    if let Some(handoff) = &resume.written_handoff {
+        println!();
+        full_handoff("written handoff", handoff);
     }
     if !resume.decisions.is_empty() {
         println!();
@@ -1131,20 +1161,18 @@ pub fn resume_compact(resume: &folio_application::Resume) {
     );
     match &resume.handoff {
         Some(handoff) => {
-            let outcome = handoff
-                .outcome()
-                .map(folio_domain::HandoffOutcome::as_str)
-                .unwrap_or("unknown");
-            println!(
-                "handoff: {} · {}",
-                outcome,
-                handoff.created_at.format("%Y-%m-%d %H:%M")
-            );
-            println!();
-            println!("## State");
-            println!("{}", truncate_chars(&handoff.body, 1_800));
+            let label = if handoff.is_draft() {
+                "draft handoff"
+            } else {
+                "handoff"
+            };
+            compact_handoff(label, handoff);
         }
         None => println!("handoff: none"),
+    }
+    if let Some(handoff) = &resume.written_handoff {
+        println!();
+        compact_handoff("written handoff", handoff);
     }
     if !resume.open_children.is_empty() {
         println!();

@@ -908,9 +908,9 @@ fn installs_an_agent_block() {
         .unwrap();
     assert!(init.status.success());
     let settings = std::fs::read_to_string(root.join(".claude/settings.json")).unwrap();
-    assert!(settings.contains("capture hook session-start"));
-    assert!(settings.contains("capture hook stop"));
-    assert!(settings.contains("capture hook pre-compact"));
+    assert!(settings.contains(" hook session-start"));
+    assert!(settings.contains(" hook stop"));
+    assert!(settings.contains(" hook pre-compact"));
     for file in ["CLAUDE.md", "AGENTS.md"] {
         let text = std::fs::read_to_string(root.join(file)).unwrap();
         assert!(text.contains("folio:start"));
@@ -926,7 +926,8 @@ fn installs_an_agent_block() {
     let text = std::fs::read_to_string(root.join("AGENTS.md")).unwrap();
     assert_eq!(text.matches("folio:start").count(), 1);
     let settings = std::fs::read_to_string(root.join(".claude/settings.json")).unwrap();
-    assert_eq!(settings.matches("capture hook stop").count(), 1);
+    assert_eq!(settings.matches(" hook stop").count(), 1);
+    assert!(!settings.contains("capture hook"));
 }
 
 #[test]
@@ -2925,4 +2926,589 @@ fn shows_the_audit_fields() {
         assert!(text.contains(label), "{label} missing in {text}");
     }
     assert!(text.contains(&format!("by {actor}")));
+}
+
+fn hook_workspace() -> tempfile::TempDir {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    run(root, &["project", "create", "Acme Web"]);
+    run(
+        root,
+        &["ticket", "create", "Callback work", "--project", "acme-web"],
+    );
+    directory
+}
+
+fn session_start(root: &std::path::Path, command: &[&str], switch: Option<&str>) -> String {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let payload = serde_json::json!({"cwd": root, "hook_event_name": "SessionStart"}).to_string();
+    let mut hook = Command::new(env!("CARGO_BIN_EXE_folio"));
+    hook.arg("--root")
+        .arg(root)
+        .args(command)
+        .env("FOLIO_TICKET", "callback-work")
+        .env_remove("FOLIO_PROJECT")
+        .env_remove("FOLIO_HOOKS")
+        .env_remove("FOLIO_CAPTURE")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    if let Some(name) = switch {
+        hook.env(name, "0");
+    }
+    let mut child = hook.spawn().unwrap();
+    let _ = child.stdin.take().unwrap().write_all(payload.as_bytes());
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    String::from_utf8(output.stdout).unwrap()
+}
+
+#[test]
+fn hook_and_capture_hook_print_the_same_context() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let hook = session_start(root, &["hook", "session-start"], None);
+    assert!(hook.contains("callback-work"), "{hook}");
+    assert_eq!(
+        hook,
+        session_start(root, &["capture", "hook", "session-start"], None)
+    );
+}
+
+#[test]
+fn environment_switches_silence_hooks() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    for command in [
+        &["hook", "session-start"][..],
+        &["capture", "hook", "session-start"][..],
+    ] {
+        for switch in ["FOLIO_HOOKS", "FOLIO_CAPTURE"] {
+            assert_eq!(session_start(root, command, Some(switch)), "");
+        }
+    }
+}
+
+#[test]
+fn hooks_install_replaces_old_entries_and_keeps_other_tools() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    std::fs::create_dir_all(root.join(".claude")).unwrap();
+    let entry =
+        |command: &str| serde_json::json!({"hooks": [{"type": "command", "command": command}]});
+    let settings = serde_json::json!({"hooks": {"Stop": [
+        entry("\"/old/folio\" capture hook stop"),
+        entry("folio hook stop"),
+        entry("\"/opt/other\" hook stop"),
+    ]}});
+    std::fs::write(root.join(".claude/settings.json"), settings.to_string()).unwrap();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .arg("--hooks")
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    let text = std::fs::read_to_string(root.join(".claude/settings.json")).unwrap();
+    let settings: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let commands: Vec<&str> = settings["hooks"]["Stop"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["hooks"][0]["command"].as_str().unwrap())
+        .collect();
+    assert_eq!(commands.len(), 2, "{commands:?}");
+    assert_eq!(commands[0], "\"/opt/other\" hook stop");
+    assert!(commands[1].ends_with("folio\" hook stop"), "{commands:?}");
+}
+
+fn session(root: &std::path::Path, args: &[&str]) -> (i32, String, String) {
+    attempt_in(
+        root,
+        root,
+        Some("acme-web"),
+        &[&["session"][..], args].concat(),
+    )
+}
+
+fn start_working(root: &std::path::Path, title: &str) {
+    run(root, &["ticket", "create", title, "-p", "acme-web"]);
+    let slug = title.to_lowercase().replace(' ', "-");
+    run(
+        root,
+        &[
+            "ticket",
+            "update",
+            &slug,
+            "-p",
+            "acme-web",
+            "--status",
+            "in_progress",
+        ],
+    );
+}
+
+#[test]
+fn session_start_prints_the_compact_resume_and_remembers_the_ticket() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let (code, started, stderr) = session(root, &["start", "--ticket", "callback-work"]);
+    assert_eq!(code, 0, "{stderr}");
+    let resume = run(
+        root,
+        &["resume", "callback-work", "-p", "acme-web", "--compact"],
+    );
+    assert_eq!(started, resume);
+
+    start_working(root, "Other work");
+    let (code, again, stderr) = session(root, &["start"]);
+    assert_eq!(code, 0, "{stderr}");
+    assert!(again.contains("callback-work"), "{again}");
+
+    let (code, ended, stderr) = session(root, &["end"]);
+    assert_eq!(code, 0, "{stderr}");
+    assert!(ended.contains("callback-work"), "{ended}");
+    let (_, after, _) = session(root, &["start"]);
+    assert!(after.contains("other-work"), "{after}");
+}
+
+#[test]
+fn session_start_does_not_guess_between_tickets() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let (code, _, stderr) = session(root, &["start"]);
+    assert_eq!(code, 3, "{stderr}");
+
+    start_working(root, "First work");
+    start_working(root, "Second work");
+    let (code, _, stderr) = session(root, &["start"]);
+    assert_eq!(code, 4);
+    assert!(stderr.contains("first-work"), "{stderr}");
+    assert!(stderr.contains("second-work"), "{stderr}");
+}
+
+#[test]
+fn session_start_passes_over_a_finished_marker() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    assert_eq!(session(root, &["start", "--ticket", "callback-work"]).0, 0);
+    run(
+        root,
+        &[
+            "ticket",
+            "resolve",
+            "callback-work",
+            "Done",
+            "-p",
+            "acme-web",
+        ],
+    );
+    start_working(root, "Next work");
+    let (code, started, stderr) = session(root, &["start"]);
+    assert_eq!(code, 0, "{stderr}");
+    assert!(started.contains("next-work"), "{started}");
+}
+
+#[test]
+fn hook_session_start_uses_the_session_marker() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let directory = hook_workspace();
+    let root = directory.path();
+    assert_eq!(session(root, &["start", "--ticket", "callback-work"]).0, 0);
+    start_working(root, "Other work");
+    let payload = serde_json::json!({"cwd": root}).to_string();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .arg("--root")
+        .arg(root)
+        .args(["hook", "session-start"])
+        .env_remove("FOLIO_TICKET")
+        .env_remove("FOLIO_PROJECT")
+        .env_remove("FOLIO_HOOKS")
+        .env_remove("FOLIO_CAPTURE")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(payload.as_bytes())
+        .unwrap();
+    let context = String::from_utf8(child.wait_with_output().unwrap().stdout).unwrap();
+    assert!(context.contains("callback-work"), "{context}");
+}
+
+fn git(checkout: &std::path::Path, args: &[&str]) {
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(checkout)
+        .args([
+            "-c",
+            "user.name=Folio Test",
+            "-c",
+            "user.email=folio@example.com",
+        ])
+        .args(["-c", "commit.gpgsign=false"])
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "git {args:?}");
+}
+
+fn checkout() -> tempfile::TempDir {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path();
+    git(path, &["init", "-q", "-b", "feat/callback"]);
+    std::fs::write(path.join("callback.rs"), "one\n").unwrap();
+    git(path, &["add", "."]);
+    git(path, &["commit", "-qm", "add callback"]);
+    directory
+}
+
+fn stop_in(
+    root: &std::path::Path,
+    directory: &std::path::Path,
+    session: &str,
+    args: &[&str],
+) -> (i32, String, String) {
+    let output = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(directory)
+        .env_remove("FOLIO_PROJECT")
+        .env_remove("CLAUDE_SESSION_ID")
+        .env_remove("CODEX_SESSION_ID")
+        .env("FOLIO_SESSION", session)
+        .arg("--root")
+        .arg(root)
+        .args([
+            "stop",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--outcome",
+            "succeeded",
+        ])
+        .args(args)
+        .output()
+        .unwrap();
+    (
+        output.status.code().unwrap(),
+        String::from_utf8_lossy(&output.stdout).to_string(),
+        String::from_utf8_lossy(&output.stderr).to_string(),
+    )
+}
+
+fn handoffs(root: &std::path::Path) -> Vec<serde_json::Value> {
+    let list = run(
+        root,
+        &[
+            "handoff",
+            "list",
+            "--ticket",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--json",
+        ],
+    );
+    serde_json::from_str(&list).unwrap()
+}
+
+#[test]
+fn stop_draft_prints_the_evidence_and_writes_nothing() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    run(
+        root,
+        &[
+            "ticket",
+            "create",
+            "Store state",
+            "-p",
+            "acme-web",
+            "--parent",
+            "callback-work",
+        ],
+    );
+    let checkout = checkout();
+    std::fs::write(checkout.path().join("callback.rs"), "one\ntwo\n").unwrap();
+    let (code, draft, stderr) = stop_in(root, checkout.path(), "s1", &["--draft"]);
+    assert_eq!(code, 0, "{stderr}");
+    for expected in [
+        "## State",
+        "feat/callback",
+        "callback.rs",
+        "## Next",
+        "store-state",
+        "## Traps",
+        "uncommitted",
+    ] {
+        assert!(draft.contains(expected), "{expected}: {draft}");
+    }
+    assert!(handoffs(root).is_empty());
+}
+
+#[test]
+fn stop_auto_keeps_one_draft_for_a_session() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let checkout = checkout();
+    let (code, _, stderr) = stop_in(root, checkout.path(), "s1", &["--auto"]);
+    assert_eq!(code, 0, "{stderr}");
+    std::fs::write(checkout.path().join("retry.rs"), "new\n").unwrap();
+    git(checkout.path(), &["switch", "-qc", "feat/retry"]);
+    let (code, _, stderr) = stop_in(root, checkout.path(), "s1", &["--auto"]);
+    assert_eq!(code, 0, "{stderr}");
+
+    let written = handoffs(root);
+    assert_eq!(written.len(), 1, "{written:?}");
+    assert_eq!(written[0]["meta"]["draft"], "true");
+    assert_eq!(written[0]["meta"]["dirty"], "true");
+    assert_eq!(written[0]["meta"]["outcome"], "succeeded");
+    assert_eq!(written[0]["branch"], "feat/retry");
+    assert!(written[0]["body"].as_str().unwrap().contains("retry.rs"));
+}
+
+#[test]
+fn stop_yes_writes_the_draft_as_final() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let checkout = checkout();
+    assert_eq!(stop_in(root, checkout.path(), "s1", &["--auto"]).0, 0);
+    let (code, _, stderr) = stop_in(root, checkout.path(), "s1", &["--yes"]);
+    assert_eq!(code, 0, "{stderr}");
+    let written = handoffs(root);
+    assert_eq!(written.len(), 1, "{written:?}");
+    assert!(written[0]["meta"]["draft"].is_null());
+
+    std::fs::write(checkout.path().join("dirty.rs"), "new\n").unwrap();
+    assert_eq!(stop_in(root, checkout.path(), "s2", &["--yes"]).0, 4);
+}
+
+#[test]
+fn stop_draft_reports_what_changed_since_the_last_handoff() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let checkout = checkout();
+    let (code, _, stderr) = stop_in(
+        root,
+        checkout.path(),
+        "s1",
+        &["## State\n- started\n## Next\n- add a retry test\n"],
+    );
+    assert_eq!(code, 0, "{stderr}");
+    std::fs::write(checkout.path().join("retry.rs"), "new\n").unwrap();
+    git(checkout.path(), &["add", "."]);
+    git(checkout.path(), &["commit", "-qm", "retry the callback"]);
+    git(checkout.path(), &["switch", "-qc", "feat/other"]);
+    let (_, draft, _) = stop_in(root, checkout.path(), "s2", &["--draft"]);
+    assert!(draft.contains("retry the callback"), "{draft}");
+    assert!(!draft.contains("add callback"), "{draft}");
+    assert!(draft.contains("add a retry test"), "{draft}");
+    assert!(draft.contains("was on feat/callback"), "{draft}");
+}
+
+#[test]
+fn stop_draft_quotes_the_last_message_of_a_transcript() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let checkout = checkout();
+    let outside = tempfile::tempdir().unwrap();
+    let transcript = outside.path().join("turn.jsonl");
+    let line = serde_json::json!({
+        "type": "assistant",
+        "uuid": "a1",
+        "timestamp": "2026-11-30T16:00:01Z",
+        "cwd": checkout.path(),
+        "message": {"role": "assistant", "content": [{"type": "text", "text": "The retry path still fails"}]}
+    });
+    std::fs::write(&transcript, format!("{line}\n")).unwrap();
+    let from = transcript.to_str().unwrap();
+    let (code, draft, stderr) = stop_in(root, checkout.path(), "s1", &["--draft", "--from", from]);
+    assert_eq!(code, 0, "{stderr}");
+    assert!(draft.contains("The retry path still fails"), "{draft}");
+}
+
+#[test]
+fn stop_needs_a_note_or_a_draft_flag() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let checkout = checkout();
+    assert_eq!(stop_in(root, checkout.path(), "s1", &[]).0, 2);
+    assert_eq!(
+        stop_in(root, checkout.path(), "s1", &["note", "--auto"]).0,
+        2
+    );
+}
+
+fn stop_hook(root: &std::path::Path, directory: &std::path::Path, session: &str) -> String {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let transcript = root.join(format!("{session}.jsonl"));
+    let line = serde_json::json!({
+        "type": "assistant",
+        "uuid": "a1",
+        "timestamp": "2026-11-30T16:00:01Z",
+        "cwd": directory,
+        "message": {"role": "assistant", "content": [{"type": "text", "text": "Retry is next"}]}
+    });
+    std::fs::write(&transcript, format!("{line}\n")).unwrap();
+    let payload = serde_json::json!({
+        "session_id": session,
+        "transcript_path": transcript,
+        "cwd": directory,
+        "hook_event_name": "Stop",
+    });
+    let mut child = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(root)
+        .arg("--root")
+        .arg(root)
+        .args(["hook", "stop"])
+        .env_remove("FOLIO_PROJECT")
+        .env_remove("FOLIO_TICKET")
+        .env_remove("FOLIO_HOOKS")
+        .env_remove("FOLIO_CAPTURE")
+        .env_remove("FOLIO_SESSION")
+        .env_remove("CLAUDE_CODE_SESSION_ID")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(payload.to_string().as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    String::from_utf8(output.stdout).unwrap()
+}
+
+#[test]
+fn stop_hook_keeps_one_draft_handoff_for_a_session() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    run(
+        root,
+        &[
+            "ticket",
+            "update",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--status",
+            "in_progress",
+        ],
+    );
+    let checkout = checkout();
+    assert_eq!(stop_hook(root, checkout.path(), "s1"), "");
+    std::fs::write(checkout.path().join("retry.rs"), "new\n").unwrap();
+    assert_eq!(stop_hook(root, checkout.path(), "s1"), "");
+
+    let written = handoffs(root);
+    assert_eq!(written.len(), 1, "{written:?}");
+    let meta = &written[0]["meta"];
+    assert_eq!(meta["draft"], "true");
+    assert_eq!(meta["source"], "hook");
+    assert_eq!(meta["session"], "s1");
+    assert_eq!(meta["outcome"], "succeeded");
+    let body = written[0]["body"].as_str().unwrap();
+    assert!(body.contains("retry.rs"), "{body}");
+    assert!(body.contains("Retry is next"), "{body}");
+}
+
+#[test]
+fn stop_hook_leaves_a_handoff_the_session_wrote() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    run(
+        root,
+        &[
+            "ticket",
+            "update",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--status",
+            "in_progress",
+        ],
+    );
+    let written = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(root)
+        .env_remove("FOLIO_SESSION")
+        .env_remove("CLAUDE_SESSION_ID")
+        .env("CLAUDE_CODE_SESSION_ID", "s1")
+        .arg("--root")
+        .arg(root)
+        .args(["handoff", "write", "Curated", "--ticket", "callback-work"])
+        .args(["--outcome", "succeeded"])
+        .args(["-p", "acme-web"])
+        .output()
+        .unwrap();
+    assert!(written.status.success());
+    let checkout = checkout();
+    assert_eq!(stop_hook(root, checkout.path(), "s1"), "");
+
+    let written = handoffs(root);
+    assert_eq!(written.len(), 1, "{written:?}");
+    assert_eq!(written[0]["body"], "Curated");
+}
+
+#[test]
+fn stop_hook_writes_nothing_without_a_ticket() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let checkout = tempfile::tempdir().unwrap();
+    assert_eq!(stop_hook(root, checkout.path(), "s1"), "");
+    assert!(handoffs(root).is_empty());
+}
+
+#[test]
+fn resume_labels_a_draft_and_keeps_the_written_handoff_beside_it() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let checkout = checkout();
+    let curated = "## State\n- the retry path fails\n## Traps\n- empty state cookie\n";
+    assert_eq!(stop_in(root, checkout.path(), "s1", &[curated]).0, 0);
+    let resume = |extra: &[&str]| {
+        let args = [&["resume", "callback-work", "-p", "acme-web"][..], extra].concat();
+        run(root, &args)
+    };
+    let before = resume(&["--compact"]);
+    assert!(!before.contains("draft"), "{before}");
+    assert_eq!(before.matches("## State").count(), 1, "{before}");
+
+    assert_eq!(stop_in(root, checkout.path(), "s2", &["--auto"]).0, 0);
+    for text in [resume(&["--compact"]), resume(&[])] {
+        assert!(text.contains("draft handoff"), "{text}");
+        assert!(text.contains("written handoff"), "{text}");
+        assert!(text.contains("empty state cookie"), "{text}");
+    }
+    let value: serde_json::Value = serde_json::from_str(&resume(&["--json"])).unwrap();
+    assert_eq!(value["handoff"]["meta"]["draft"], "true");
+    assert!(
+        value["written_handoff"]["body"]
+            .as_str()
+            .unwrap()
+            .contains("empty state cookie")
+    );
+    let context = session_start(root, &["hook", "session-start"], None);
+    assert!(context.contains("draft handoff"), "{context}");
+
+    assert_eq!(stop_in(root, checkout.path(), "s2", &["--yes"]).0, 0);
+    let after = resume(&["--compact"]);
+    assert!(!after.contains("draft handoff"), "{after}");
+    assert!(!after.contains("written handoff"), "{after}");
 }

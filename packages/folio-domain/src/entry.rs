@@ -6,6 +6,8 @@ use crate::audit::{Archived, Audit};
 use crate::project::{has_tags, normalize_optional, normalize_tags, normalize_text};
 use crate::{DomainError, DomainResult, Id, Slug};
 
+const DRAFT: &str = "draft";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum EntryKind {
     Journal,
@@ -217,6 +219,7 @@ impl Entry {
             self.body.push_str("\n\n");
         }
         self.body.push_str(section);
+        self.meta.remove(DRAFT);
         self.updated_at = now;
         Ok(())
     }
@@ -234,6 +237,9 @@ impl Entry {
                 field: "body",
                 max: 1_000_000,
             });
+        }
+        if self.body != body {
+            self.meta.remove(DRAFT);
         }
         self.body = body;
         self.updated_at = now;
@@ -277,6 +283,10 @@ impl Entry {
         self.external_ref = normalize_optional(value, "external_ref", 200)?;
         self.updated_at = now;
         Ok(())
+    }
+
+    pub fn is_draft(&self) -> bool {
+        self.meta.get(DRAFT).is_some_and(|value| value == "true")
     }
 
     pub fn outcome(&self) -> Option<HandoffOutcome> {
@@ -418,5 +428,35 @@ mod tests {
             now(),
         );
         assert!(entry.is_err());
+    }
+
+    #[test]
+    fn an_edit_of_the_text_ends_a_draft() {
+        let draft = Entry::create(
+            Id::new("e1"),
+            Id::new("p1"),
+            Some(Id::new("t1")),
+            None,
+            EntryKind::Handoff,
+            None,
+            "",
+            "body",
+            Vec::new(),
+            BTreeMap::from([
+                ("outcome".to_string(), "succeeded".to_string()),
+                ("draft".to_string(), "true".to_string()),
+            ]),
+            now(),
+        )
+        .unwrap();
+        assert!(draft.is_draft());
+
+        let mut edited = draft.clone();
+        edited.set_body("new body", now()).unwrap();
+        assert!(!edited.is_draft());
+
+        let mut appended = draft;
+        appended.append("more", now()).unwrap();
+        assert!(!appended.is_draft());
     }
 }

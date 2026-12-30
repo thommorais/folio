@@ -9,6 +9,7 @@ use crate::Folio;
 pub struct Resume {
     pub ticket: Ticket,
     pub handoff: Option<Entry>,
+    pub written_handoff: Option<Entry>,
     pub logs: Vec<Entry>,
     pub open_children: Vec<Ticket>,
     pub plans: Vec<Plan>,
@@ -23,7 +24,7 @@ impl Folio {
         let project = self.project(project_ref)?;
         let ticket = self.ticket(&project, ticket_ref)?;
         let entries = self.entries.list(&project.id)?;
-        let mut handoff = None;
+        let mut handoffs = Vec::new();
         let mut logs = Vec::new();
         let mut docs = Vec::new();
         for entry in entries {
@@ -31,20 +32,19 @@ impl Folio {
                 continue;
             }
             match entry.kind {
-                EntryKind::Handoff => {
-                    if handoff
-                        .as_ref()
-                        .map(|current: &Entry| entry.created_at > current.created_at)
-                        .unwrap_or(true)
-                    {
-                        handoff = Some(entry);
-                    }
-                }
+                EntryKind::Handoff => handoffs.push(entry),
                 EntryKind::Log => logs.push(entry),
                 EntryKind::Doc => docs.push(entry),
                 EntryKind::Journal | EntryKind::Resolution => {}
             }
         }
+        handoffs.sort_by_key(|entry: &Entry| std::cmp::Reverse(entry.created_at));
+        let mut handoffs = handoffs.into_iter();
+        let handoff = handoffs.next();
+        let written_handoff = match &handoff {
+            Some(latest) if latest.is_draft() => handoffs.find(|entry| !entry.is_draft()),
+            _ => None,
+        };
         logs.sort_by_key(|entry| std::cmp::Reverse(entry.created_at));
         docs.sort_by_key(|entry| std::cmp::Reverse(entry.created_at));
         let plans = self
@@ -98,6 +98,7 @@ impl Folio {
         Ok(Resume {
             ticket,
             handoff,
+            written_handoff,
             logs,
             open_children,
             plans,

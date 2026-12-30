@@ -58,7 +58,8 @@ folio resume TICKET
 folio resume TICKET --compact
 ```
 
-This prints the ticket, the latest handoff, accepted decisions, open children,
+This prints the ticket, the latest handoff (with the last written one beside it
+when the latest is a draft), accepted decisions, open children,
 plans, docs, and recent logs. Read the handoff outcome first. It is `succeeded` when the previous
 session finished its step and `failed` when it could not.
 
@@ -77,6 +78,23 @@ folder. Pass `--branch` or `--pr` to set them, or an empty value to leave them o
 `folio stop TICKET --outcome succeeded -` writes a handoff with the branch,
 commit and pull request of the current folder. It refuses uncommitted changes
 unless you pass `--allow-dirty`.
+
+Without a note, `folio stop` builds one from the checkout, the last handoff and
+the open children:
+
+```
+folio stop TICKET --outcome succeeded --draft   # print it, write nothing
+folio stop TICKET --outcome succeeded --yes     # write it as finished
+folio stop TICKET --outcome succeeded --auto    # write it marked as a draft
+```
+
+`folio hook stop` runs `--auto` at the end of each turn, on the ticket that
+`session start` would pick. It does nothing when no ticket resolves or when the
+session already wrote its own handoff.
+
+`--auto` accepts uncommitted changes and records them. A second run in the same
+session updates that draft. `--from TRANSCRIPT` adds the last message of a Claude
+transcript.
 
 Use `-` to read a body from stdin. A handoff belongs to one ticket and requires
 `--outcome succeeded|failed`. `failed` means the session could not finish, not
@@ -247,12 +265,14 @@ Read `folio tags` before you add a new tag.
 ```
 folio capture import --project PROJECT
 folio capture watch --project PROJECT
-folio capture hook session-start
-folio capture hook stop
+folio hook session-start
+folio hook stop
 folio capture prune --before-days 90 --dry-run
 folio capture status
 folio stats
 folio doctor
+folio session start --ticket TICKET
+folio session end
 folio session list
 folio session show SESSION
 folio session attach SESSION TICKET
@@ -260,6 +280,11 @@ folio session summarize SESSION
 folio session snapshot SESSION
 folio session blob SESSION BLOB
 ```
+
+`session start` picks the ticket from `--ticket`, `FOLIO_TICKET`, the ticket this
+checkout already started, the branch name, or the only `in_progress` ticket. It
+remembers the choice for the checkout and prints the compact resume. It does not
+guess between several tickets. `session end` forgets the choice.
 
 Capture reads Claude Code transcripts locally. It does not send them anywhere;
 `sync auto` commits the session files to Git. Raw transcripts stay in `.folio/`.

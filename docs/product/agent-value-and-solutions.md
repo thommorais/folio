@@ -125,11 +125,11 @@ Each proposal states what to build, the mechanics, effort (**S** ≈ 1 day,
 `handoff write` at the end. Agents forget, especially at the end of a long
 session.
 
-**Status (2026-12-28).** Partly done under another name: `folio capture hook
-session-start|stop|pre-compact` exists, and session-start prints the compact
-ticket context. Not done: the `folio hook` names, `folio session start|end` and
-its `.folio/` marker, `FOLIO_HOOKS=0`, the pre-compact checkpoint log, and the
-hint line when no ticket resolves.
+**Status (2026-12-29).** `folio hook session-start|stop|pre-compact` exists,
+`folio capture hook` is an alias for it, `FOLIO_HOOKS=0` disables it, and
+session-start prints the compact ticket context. `folio session start|end` keeps
+a marker per checkout in `.folio/sessions.json`, and the hook reads it. Not done:
+the pre-compact checkpoint log and the hint line when no ticket resolves.
 
 **Proposal.** Treat session boundaries as the integration point, not the CLI
 invocation. Add a `folio hook` family and ship it in the Claude Code plugin. The
@@ -201,11 +201,13 @@ host-private; never make them the only path.
 **The issue.** Asking for a three-part prose briefing and an outcome at the end
 of a session is the worst possible moment to ask for writing.
 
-**Status (2026-12-28).** `folio stop` requires `--outcome` and the note text.
-`session summarize --handoff` writes a draft (`meta.draft = true`) keyed by
-session id, but only when run by hand. Not done: the stop hook writing the
-draft, `--draft`, `--auto`, `--from`, `--summarize`, `--yes`, the evidence-built
-draft and the "draft handoff" label in `resume`.
+**Status (2026-12-29).** `folio stop` builds a draft with `--draft`, `--auto`
+and `--yes`, and reads a transcript with `--from`. `--auto` marks the entry
+`draft = true` and updates it on a second run of the same session. The stop hook
+writes that draft. Not done: `failed` for a turn that errored, `--summarize` (the CLI has no model layer), the
+`## Evidence` section and failing checks under Traps (verify runs are not stored
+as data yet), and the plan next
+step. `resume` labels a draft and shows the last written handoff beside it.
 
 **Proposal.** Make the handoff **draft-first**: build a draft from local evidence
 already in the workspace, then let the agent or human edit it.
