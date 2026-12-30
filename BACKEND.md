@@ -323,19 +323,31 @@ importing a changed session, tied to the last `turn.end` and skipped when that
 turn already has one. Snapshots are preserved across re-imports. `session blob`
 prints a stored blob by hash.
 
-`hook` reads a Claude hook payload on stdin. `capture hook` is an alias for it. `stop` also writes or updates a draft handoff keyed by the session id. `session-start` prints
-compact ticket context; `pre-compact` and `stop` import the transcript and take
-a snapshot, and `stop` marks the session ended. It is silent on failure and
-disabled with `FOLIO_HOOKS=0` or `FOLIO_CAPTURE=0`. `folio init --agent claude --hooks` merges
-`SessionStart`, `Stop` and `PreCompact` hooks into `.claude/settings.json`;
-existing settings and unrelated hooks are preserved.
+`hook` reads a Claude hook payload on stdin. `capture hook` is an alias for it.
+`session-start` prints compact ticket context. `pre-compact` and `stop` import the
+transcript and take a snapshot, and `stop` marks the session ended and writes or
+updates a draft handoff keyed by the session id. `post-tool` imports the
+transcript after a file-touching tool, with a 2 s timeout and no snapshot. Hooks
+are silent on failure and disabled with `FOLIO_HOOKS=0` or `FOLIO_CAPTURE=0`.
+`folio init --agent claude --hooks` merges `SessionStart`, `Stop`, `PreCompact`
+and `PostToolUse` hooks into the Claude settings; existing settings and unrelated
+hooks are preserved.
+
+`capture import` and `capture watch` read Claude Code transcripts, or Codex
+sessions with `--source codex`. `import --since 30d` skips older transcripts.
+The first run on a directory prints what is read and what is committed, and
+records that in `.folio/capture.toml`. `project update P --capture off|metadata|full`
+sets what a project stores. `metadata` keeps the session record without events,
+blobs or the raw archive.
 
 `capture prune` removes local raw archives older than the cutoff; it does not
 delete sessions or Git-tracked events. `stats` summarizes the workspace and
 `doctor` checks workspace, Git, agent blocks and capture health.
 
-Blobs are not implemented yet; file content is capped inline. Sharing, a web
-reader and realtime are out of scope.
+Calls and results that name a secret path (`.env`, `*.pem`, `*.key`, `id_rsa*`,
+`.npmrc`, `.netrc`) are redacted. Token patterns in ordinary text are not.
+
+Sharing, a web reader and realtime are out of scope.
 
 ## Development
 
