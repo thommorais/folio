@@ -41,6 +41,7 @@ const navigationContent = {
 			decisions: t({ en: 'Decisions' }),
 			interviews: t({ en: 'Interviews' }),
 			feedback: t({ en: 'Feedback' }),
+			sessions: t({ en: 'Sessions' }),
 		},
 		unread: t({ en: 'unread' }),
 		failed: t({ en: 'failed' }),

@@ -16,6 +16,7 @@ import { MyWorkPage } from './features/my-work/page'
 import { RecentPage } from './features/recent/page'
 import { PlansPage } from './features/plans/page'
 import { SearchPage } from './features/search/page'
+import { SessionsPage } from './features/sessions/page'
 import { SettingsPage } from './features/settings/page'
 import { OverviewPage } from './features/project/page'
 import { TicketFullPage } from './features/tickets/full-page'
@@ -45,6 +46,7 @@ const routes = defineRoutes([
 			{ path: '/projects/:project/interviews/:interview?', component: InterviewPage },
 			{ path: '/projects/:project/decisions/:number?', component: DecisionsPage },
 			{ path: '/projects/:project/feedback', component: FeedbackPage },
+			{ path: '/projects/:project/sessions/:session?', component: SessionsPage },
 			{ path: '/projects/:project/settings', component: SettingsPage },
 			{ path: '/projects/:project', component: OverviewPage },
 			{ path: '*404', component: NotFoundPage },

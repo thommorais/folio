@@ -3,6 +3,7 @@ mod edits;
 mod feed;
 mod interviews;
 mod reads;
+mod sessions;
 mod shell_path;
 mod state;
 mod verify;
@@ -12,9 +13,11 @@ use dto::{
     SearchHitDto, SyncReportDto, SyncStatusDto, TicketDto, TicketEventDto, VerifyRunDto,
     WaitingReviewDto, WorkspaceDto,
 };
+use folio_adapter_markdown::MarkdownStore;
 use folio_application::ports::SyncPort;
 use folio_domain::{SearchKind, TicketFilter};
 use folio_search::{SearchFilter, SearchIndex};
+use sessions::{SessionDetailDto, SessionDto};
 use state::{AppState, WorkspaceState};
 use tauri::menu::{Menu, PredefinedMenuItem, Submenu};
 use tauri::{Emitter, Manager, State};
@@ -801,6 +804,69 @@ fn show_window_eventually(handle: tauri::AppHandle) {
     });
 }
 
+fn session_store(workspace: &WorkspaceState) -> MarkdownStore {
+    MarkdownStore::new(workspace.root.clone())
+}
+
+#[tauri::command]
+fn list_sessions(project: String, state: State<'_, AppState>) -> Result<Vec<SessionDto>, String> {
+    with_workspace(&state, |workspace| {
+        sessions::list_sessions(&workspace.folio, &session_store(workspace), &project)
+    })
+}
+
+#[tauri::command]
+fn show_session(
+    project: String,
+    reference: String,
+    state: State<'_, AppState>,
+) -> Result<SessionDetailDto, String> {
+    with_workspace(&state, |workspace| {
+        sessions::show_session(
+            &workspace.folio,
+            &session_store(workspace),
+            &project,
+            &reference,
+        )
+    })
+}
+
+#[tauri::command]
+fn attach_session(
+    project: String,
+    reference: String,
+    ticket: String,
+    state: State<'_, AppState>,
+) -> Result<SessionDto, String> {
+    state.write(|workspace| {
+        sessions::attach_session(
+            &workspace.folio,
+            &session_store(workspace),
+            &project,
+            &reference,
+            &ticket,
+        )
+    })
+}
+
+#[tauri::command]
+fn summarize_session(
+    project: String,
+    reference: String,
+    state: State<'_, AppState>,
+) -> Result<EntryDto, String> {
+    state
+        .write(|workspace| {
+            sessions::summarize_session(
+                &workspace.folio,
+                &session_store(workspace),
+                &project,
+                &reference,
+            )
+        })
+        .map(|entry| EntryDto::from(&entry))
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
@@ -911,6 +977,10 @@ pub fn run() {
             search,
             list_feedback,
             show_feedback,
+            list_sessions,
+            show_session,
+            attach_session,
+            summarize_session,
             resolve_feedback,
             link_feedback,
             reopen_feedback,
