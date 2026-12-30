@@ -188,6 +188,17 @@ describe('ticketsMachine', () => {
 		expect(load).toHaveBeenCalledTimes(1)
 	})
 
+	it('keeps the verify run when a saved ticket comes back without one', async () => {
+		const verify = { runId: 'run1', passed: 3, failed: 0, at: new Date(0) }
+		const { actor } = run(vi.fn<Load>(async () => ok([{ ...ticket('other'), verify }])))
+		await waitFor(actor, state => state.matches('ready'))
+
+		actor.send({ type: 'UPDATE', ticket: { ...ticket('other'), title: 'Renamed' } })
+
+		const saved = actor.getSnapshot().context.tickets?.find(item => item.id === 'other')
+		expect([saved?.title, saved?.verify]).toEqual(['Renamed', verify])
+	})
+
 	it('drops a ticket archived while archived tickets are hidden', async () => {
 		const { actor } = run()
 		await waitFor(actor, state => state.matches('ready'))

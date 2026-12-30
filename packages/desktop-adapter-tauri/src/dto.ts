@@ -55,6 +55,12 @@ type TicketDto = {
 	readonly updated_by: string
 	readonly archived_at: string | null
 	readonly archived_by: string
+	readonly verify?: {
+		readonly run_id: string
+		readonly passed: number
+		readonly failed: number
+		readonly at: string
+	} | null
 }
 
 type EntryDto = {
@@ -119,6 +125,16 @@ const toTicket = (dto: TicketDto): Ticket => ({
 	updatedAt: new Date(dto.updated_at),
 	...(dto.started_at === null ? {} : { startedAt: new Date(dto.started_at) }),
 	...(dto.closed_at === null ? {} : { closedAt: new Date(dto.closed_at) }),
+	...(dto.verify
+		? {
+				verify: {
+					runId: dto.verify.run_id,
+					passed: dto.verify.passed,
+					failed: dto.verify.failed,
+					at: new Date(dto.verify.at),
+				},
+			}
+		: {}),
 	...toAudit(dto),
 })
 

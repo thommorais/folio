@@ -6,7 +6,6 @@ import { isTerminal, type Progress, type Ticket, ticketDescendants } from '@thom
 import type { TicketsError } from '@thom/desktop-core/ports/tickets'
 import { createMemo, createSignal, For, Match, onSettled, Show, Switch } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
-import { cn } from 'tailwind-variants'
 import { decisionPath, docPath, planPath, projectPath, ticketFullPath } from '_/app/route-paths'
 import {
 	CaretDown as ChevronDown,
@@ -17,6 +16,7 @@ import {
 	ArrowsOutSimple as Maximize2,
 	Sidebar as PanelRight,
 } from '_/assets/phosphor'
+import { VerifyBadge } from '_/components/records/verify-badge'
 import { Icon } from '_/components/icon'
 import { modalOpen } from '_/components/ui/modal'
 import { Markdown } from '_/components/markdown/markdown'
@@ -64,23 +64,6 @@ type TicketDetailPaneProps = {
 	readonly events: readonly TicketEvent[]
 	readonly ticketSlug: string
 	readonly onChange: (change: TicketChange) => void
-}
-
-const VerifyBadge = (props: { readonly run: VerifyRun }) => {
-	const content = useIntlayer('tickets')
-	const failed = () => props.run.failed > 0
-	const label = () => {
-		const count = failed() ? props.run.failed : props.run.passed
-		if (count === 1) return failed() ? content.verifyFailedOne.value : content.verifyPassedOne.value
-		const many = failed() ? content.verifyFailed : content.verifyPassed
-		return many({ count: String(count) }).value
-	}
-
-	return (
-		<TagChip class={cn('shrink-0', failed() ? 'text-red' : 'text-mint')} title={props.run.at.toLocaleString()}>
-			{label()}
-		</TagChip>
-	)
 }
 
 const AncestryStrip = (

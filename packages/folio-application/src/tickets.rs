@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use chrono::{DateTime, Utc};
 use folio_domain::{
     DomainError, DomainResult, Entry, EntryKind, Id, Project, Slug, Status, Ticket, TicketEvent,
-    TicketEventKind, TicketFilter,
+    TicketEventKind, TicketFilter, VerifyRun,
 };
 
 use crate::{Folio, NewTicket, TicketUpdate};
@@ -79,6 +79,21 @@ impl Folio {
                 .then(left.title.to_lowercase().cmp(&right.title.to_lowercase()))
         });
         Ok(tickets)
+    }
+
+    pub fn latest_verify_runs(&self, project_ref: &str) -> DomainResult<HashMap<Id, VerifyRun>> {
+        let project = self.project(project_ref)?;
+        let mut latest: HashMap<Id, VerifyRun> = HashMap::new();
+        for entry in self.raw.entries.list(&project.id)? {
+            let (Some(run), Some(ticket)) = (entry.verify_run(), entry.ticket_id) else {
+                continue;
+            };
+            if entry.audit.archived || latest.get(&ticket).is_some_and(|seen| seen.at >= run.at) {
+                continue;
+            }
+            latest.insert(ticket, run);
+        }
+        Ok(latest)
     }
 
     pub fn get_ticket(&self, project_ref: &str, reference: &str) -> DomainResult<Ticket> {

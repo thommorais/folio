@@ -96,7 +96,17 @@ fn list_tickets(
             },
         )
         .map_err(|error| error.to_string())?;
-    Ok(tickets.iter().map(TicketDto::from).collect())
+    let mut runs = workspace
+        .folio
+        .latest_verify_runs(&project)
+        .map_err(|error| error.to_string())?;
+    Ok(tickets
+        .iter()
+        .map(|ticket| TicketDto {
+            verify: runs.remove(&ticket.id).map(Into::into),
+            ..TicketDto::from(ticket)
+        })
+        .collect())
 }
 
 #[tauri::command]

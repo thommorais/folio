@@ -13,6 +13,7 @@ import { Icon } from '_/components/icon'
 import { PriorityGlyph } from '_/components/records/priority'
 import { ProgressMeter } from '_/components/records/progress'
 import { StatusGlyph } from '_/components/records/status'
+import { VerifyMark } from '_/components/records/verify-badge'
 import { LoadError } from '_/components/states/load-error'
 import { RowSkeleton } from '_/components/states/row-skeleton'
 import { Button } from '_/components/ui/button'
@@ -101,6 +102,7 @@ const TreeRow = (props: {
 					<span class='text-muted truncate text-xs'>{props.row.ticket.note}</span>
 				</Show>
 			</a>
+			<Show when={props.row.ticket.verify}>{run => <VerifyMark run={run()} />}</Show>
 			<Show when={props.row.progress}>
 				{progress => (
 					<span class='shrink-0'>

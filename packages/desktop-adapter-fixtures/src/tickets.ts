@@ -23,6 +23,7 @@ type TicketSeed = {
 	readonly tags?: readonly string[]
 	readonly body?: string
 	readonly archived?: boolean
+	readonly checks?: { readonly passed: number; readonly failed: number }
 }
 
 const SEEDS: readonly TicketSeed[] = [
@@ -36,6 +37,7 @@ const SEEDS: readonly TicketSeed[] = [
 	},
 	{
 		slug: 'plan-the-graph-view',
+		checks: { passed: 9, failed: 0 },
 		title: 'Plan the graph view',
 		status: 'in_progress',
 		priority: 'high',
@@ -53,6 +55,7 @@ const SEEDS: readonly TicketSeed[] = [
 	},
 	{
 		slug: 'how-dense-does-the-graph-get',
+		checks: { passed: 2, failed: 1 },
 		title: 'How dense does the graph get',
 		status: 'in_progress',
 		priority: 'medium',
@@ -171,6 +174,7 @@ const toTicket = (seed: TicketSeed): Ticket => ({
 	...(seed.parent ? { parentId: seed.parent } : {}),
 	...(seed.wayfinder ? { wayfinder: seed.wayfinder } : {}),
 	...(seed.plan ? { planId: seed.plan } : {}),
+	...(seed.checks ? { verify: { runId: seed.slug, at: new Date(0), ...seed.checks } } : {}),
 	dependsOn: [],
 	relatedTo: [],
 	tags: seed.tags ?? [],
