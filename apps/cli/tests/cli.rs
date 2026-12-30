@@ -908,9 +908,9 @@ fn installs_an_agent_block() {
         .unwrap();
     assert!(init.status.success());
     let settings = std::fs::read_to_string(root.join(".claude/settings.json")).unwrap();
-    assert!(settings.contains("capture hook session-start"));
-    assert!(settings.contains("capture hook stop"));
-    assert!(settings.contains("capture hook pre-compact"));
+    assert!(settings.contains(" hook session-start"));
+    assert!(settings.contains(" hook stop"));
+    assert!(settings.contains(" hook pre-compact"));
     for file in ["CLAUDE.md", "AGENTS.md"] {
         let text = std::fs::read_to_string(root.join(file)).unwrap();
         assert!(text.contains("folio:start"));
@@ -926,7 +926,8 @@ fn installs_an_agent_block() {
     let text = std::fs::read_to_string(root.join("AGENTS.md")).unwrap();
     assert_eq!(text.matches("folio:start").count(), 1);
     let settings = std::fs::read_to_string(root.join(".claude/settings.json")).unwrap();
-    assert_eq!(settings.matches("capture hook stop").count(), 1);
+    assert_eq!(settings.matches(" hook stop").count(), 1);
+    assert!(!settings.contains("capture hook"));
 }
 
 #[test]
@@ -1676,8 +1677,11 @@ fn deletes_records_and_moves_their_files() {
 
     let removal = json(&["ticket", "delete", "--project", "acme-web", "oauth"]);
     assert_eq!(removal["id"], id.as_str());
-    assert_eq!(removal["detached"], 1);
-    assert_eq!(removal["deleted"], 1);
+    assert!(folder.join("tickets/oauth.md").exists());
+    let purged = json(&["purge", "--yes"]);
+    assert_eq!(purged["tickets"], 1);
+    assert_eq!(purged["detached"], 1);
+    assert_eq!(purged["entries"], 1);
     assert!(!folder.join("tickets/oauth.md").exists());
     assert!(!folder.join("tickets").join(&id).exists());
     let logs = json(&[&["log", "list"][..], &project].concat());
@@ -1733,11 +1737,13 @@ fn deletes_records_and_moves_their_files() {
     assert!(message.contains("--yes"));
     assert!(folder.exists());
     run(root, &["project", "delete", "acme-web", "--yes"]);
+    assert!(folder.exists());
+    run(root, &["purge", "--yes"]);
     assert!(!folder.exists());
 }
 
 #[test]
-fn deleting_a_ticket_detaches_its_sessions() {
+fn purging_a_deleted_ticket_detaches_its_sessions() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
     let id = workspace_with_ticket(root);
@@ -1759,6 +1765,8 @@ fn deleting_a_ticket_detaches_its_sessions() {
         root,
         &["ticket", "delete", "--project", "acme-web", "callback"],
     );
+    assert!(std::fs::read_to_string(&path).unwrap().contains(&id));
+    run(root, &["purge", "--yes"]);
 
     assert!(!std::fs::read_to_string(&path).unwrap().contains(&id));
 }
@@ -2526,4 +2534,1932 @@ fn selects_the_default_project() {
     let clear = ["use", "--clear", "--here"];
     assert_eq!(attempt_in(root, checkout.path(), None, &clear).0, 0);
     assert_eq!(attempt_in(root, &nested, None, &["ticket", "list"]).0, 2);
+}
+
+fn listed(root: &std::path::Path, list: &[&str], flag: Option<&str>) -> usize {
+    let mut args = list.to_vec();
+    args.push("--json");
+    if let Some(flag) = flag {
+        args.push(flag);
+    }
+    let value: serde_json::Value = serde_json::from_str(&run(root, &args)).unwrap();
+    value.as_array().unwrap().len()
+}
+
+fn id_of(output: &str) -> String {
+    let value: serde_json::Value = serde_json::from_str(output).unwrap();
+    value["id"].as_str().unwrap().to_string()
+}
+
+#[test]
+fn archives_and_unarchives_every_record_kind() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    run(root, &["init", "--path", root.to_str().unwrap()]);
+    run(root, &["project", "create", "Acme Web"]);
+    let p = ["--project", "acme-web"];
+    run(root, &[&["ticket", "create", "Callback"][..], &p].concat());
+    run(root, &[&["plan", "create", "Rollout"][..], &p].concat());
+    run(
+        root,
+        &[&["doc", "create", "Quirks", "--body", "x"][..], &p].concat(),
+    );
+    run(
+        root,
+        &[&["journal", "create", "Standup", "--body", "x"][..], &p].concat(),
+    );
+    let log = run(
+        root,
+        &[
+            &["log", "write", "Did it", "--ticket", "callback", "--json"][..],
+            &p,
+        ]
+        .concat(),
+    );
+    let handoff = run(
+        root,
+        &[
+            &["handoff", "write", "Next", "--ticket", "callback"][..],
+            &["--outcome", "succeeded", "--json"],
+            &p,
+        ]
+        .concat(),
+    );
+    run(root, &["knowledge", "create", "Locked"]);
+    run(
+        root,
+        &[
+            &["decision", "propose", "Use Markdown"][..],
+            &["--option", "md=Markdown", "--chosen", "md"],
+            &p,
+        ]
+        .concat(),
+    );
+    run(
+        root,
+        &[&["interview", "create", "Storage"][..], &p].concat(),
+    );
+    let feedback = run(
+        root,
+        &[
+            &["feedback", "create", "Shorten.", "--page", "/"][..],
+            &["--host", "localhost", "--xpath", "/html/body", "--json"],
+            &p,
+        ]
+        .concat(),
+    );
+    let log = id_of(&log);
+    let handoff = id_of(&handoff);
+    let feedback = id_of(&feedback);
+
+    let cases: Vec<(&str, String, Vec<&str>)> = vec![
+        (
+            "plan",
+            "rollout".into(),
+            [&["plan", "list"][..], &p].concat(),
+        ),
+        ("doc", "quirks".into(), [&["doc", "list"][..], &p].concat()),
+        (
+            "journal",
+            "standup".into(),
+            [&["journal", "list"][..], &p].concat(),
+        ),
+        (
+            "log",
+            log,
+            [&["log", "list", "--ticket", "callback"][..], &p].concat(),
+        ),
+        ("knowledge", "locked".into(), vec!["knowledge", "list"]),
+        (
+            "decision",
+            "1".into(),
+            [&["decision", "list"][..], &p].concat(),
+        ),
+        (
+            "interview",
+            "storage".into(),
+            [&["interview", "list"][..], &p].concat(),
+        ),
+        (
+            "feedback",
+            feedback,
+            [&["feedback", "list"][..], &p].concat(),
+        ),
+    ];
+    for (group, reference, list) in cases {
+        let scope: &[&str] = if group == "knowledge" { &[] } else { &p };
+        assert_eq!(listed(root, &list, None), 1, "{group} before");
+        run(
+            root,
+            &[&[group, "archive", reference.as_str()][..], scope].concat(),
+        );
+        assert_eq!(listed(root, &list, None), 0, "{group} hidden");
+        assert_eq!(listed(root, &list, Some("--all")), 1, "{group} --all");
+        assert_eq!(
+            listed(root, &list, Some("--archived")),
+            1,
+            "{group} --archived"
+        );
+        run(
+            root,
+            &[&[group, "unarchive", reference.as_str()][..], scope].concat(),
+        );
+        assert_eq!(listed(root, &list, None), 1, "{group} after");
+    }
+
+    let handoffs = [&["handoff", "list"][..], &p].concat();
+    run(
+        root,
+        &[&["handoff", "archive", handoff.as_str()][..], &p].concat(),
+    );
+    assert_eq!(listed(root, &handoffs, None), 0);
+    assert_eq!(listed(root, &handoffs, Some("--archived")), 1);
+
+    let tickets = [&["ticket", "list"][..], &p].concat();
+    run(root, &[&["ticket", "archive", "callback"][..], &p].concat());
+    assert_eq!(listed(root, &tickets, None), 0);
+    run(
+        root,
+        &[&["ticket", "unarchive", "callback"][..], &p].concat(),
+    );
+    assert_eq!(listed(root, &tickets, None), 1);
+
+    let project = run(root, &["project", "archive", "acme-web", "--json"]);
+    assert!(project.contains("\"archived\": true") || project.contains("\"archived\":true"));
+    run(root, &["project", "unarchive", "acme-web"]);
+}
+
+#[test]
+fn brief_leaves_out_archived_records() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    run(root, &["init", "--path", root.to_str().unwrap()]);
+    run(root, &["project", "create", "Acme Web"]);
+    let p = ["--project", "acme-web"];
+    run(root, &[&["ticket", "create", "Callback"][..], &p].concat());
+    run(
+        root,
+        &[
+            &["ticket", "create", "Child", "--parent", "callback"][..],
+            &p,
+        ]
+        .concat(),
+    );
+    run(
+        root,
+        &[
+            &["plan", "create", "Rollout", "--ticket", "callback"][..],
+            &p,
+        ]
+        .concat(),
+    );
+    let on = ["--ticket", "callback", "--body", "x"];
+    run(root, &[&["doc", "create", "Live"][..], &on, &p].concat());
+    run(root, &[&["doc", "create", "Old"][..], &on, &p].concat());
+    run(
+        root,
+        &[&["journal", "create", "Standup"][..], &on, &p].concat(),
+    );
+    run(root, &[&["ticket", "archive", "child"][..], &p].concat());
+    run(root, &[&["plan", "archive", "rollout"][..], &p].concat());
+    run(root, &[&["doc", "archive", "old"][..], &p].concat());
+    run(root, &[&["journal", "archive", "standup"][..], &p].concat());
+
+    let output = run(
+        root,
+        &[&["ticket", "brief", "callback", "--json"][..], &p].concat(),
+    );
+    let brief: serde_json::Value = serde_json::from_str(&output).unwrap();
+
+    assert_eq!(brief["children"].as_array().unwrap().len(), 0);
+    assert_eq!(brief["plans"].as_array().unwrap().len(), 0);
+    assert_eq!(brief["journal"].as_array().unwrap().len(), 0);
+    let docs = brief["docs"].as_array().unwrap();
+    assert_eq!(docs.len(), 1);
+    assert_eq!(docs[0]["title"], "Live");
+}
+
+#[test]
+fn deletes_restores_and_purges_records() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    run(root, &["init", "--path", root.to_str().unwrap()]);
+    run(root, &["project", "create", "Acme Web"]);
+    let p = ["--project", "acme-web"];
+    run(root, &[&["ticket", "create", "Callback"][..], &p].concat());
+    run(root, &[&["plan", "create", "Rollout"][..], &p].concat());
+    run(
+        root,
+        &[&["doc", "create", "Quirks", "--body", "x"][..], &p].concat(),
+    );
+    run(
+        root,
+        &[&["journal", "create", "Standup", "--body", "x"][..], &p].concat(),
+    );
+    let log = run(
+        root,
+        &[
+            &["log", "write", "Did it", "--ticket", "callback", "--json"][..],
+            &p,
+        ]
+        .concat(),
+    );
+    let log = id_of(&log);
+    run(root, &["knowledge", "create", "Locked"]);
+
+    let cases: Vec<(&str, String, Vec<&str>)> = vec![
+        (
+            "ticket",
+            "callback".into(),
+            [&["ticket", "list"][..], &p].concat(),
+        ),
+        (
+            "plan",
+            "rollout".into(),
+            [&["plan", "list"][..], &p].concat(),
+        ),
+        ("doc", "quirks".into(), [&["doc", "list"][..], &p].concat()),
+        (
+            "journal",
+            "standup".into(),
+            [&["journal", "list"][..], &p].concat(),
+        ),
+        ("log", log, [&["log", "list"][..], &p].concat()),
+        ("knowledge", "locked".into(), vec!["knowledge", "list"]),
+    ];
+    for (group, reference, list) in &cases {
+        let scope: &[&str] = if *group == "knowledge" { &[] } else { &p };
+        run(
+            root,
+            &[&[*group, "delete", reference.as_str()][..], scope].concat(),
+        );
+        assert_eq!(listed(root, list, None), 0, "{group} hidden");
+        assert_eq!(
+            listed(root, list, Some("--deleted")),
+            1,
+            "{group} --deleted"
+        );
+        run(
+            root,
+            &[&[*group, "restore", reference.as_str()][..], scope].concat(),
+        );
+        assert_eq!(listed(root, list, None), 1, "{group} restored");
+        assert_eq!(
+            listed(root, list, Some("--deleted")),
+            0,
+            "{group} trash empty"
+        );
+    }
+
+    for (group, reference, _) in &cases {
+        let scope: &[&str] = if *group == "knowledge" { &[] } else { &p };
+        run(
+            root,
+            &[&[*group, "delete", reference.as_str()][..], scope].concat(),
+        );
+    }
+    let refused = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(root)
+        .args(["--root", root.to_str().unwrap(), "purge"])
+        .output()
+        .unwrap();
+    assert!(!refused.status.success());
+    let kept = run(root, &["purge", "--older-than", "1d", "--yes", "--json"]);
+    let kept: serde_json::Value = serde_json::from_str(&kept).unwrap();
+    assert_eq!(kept["tickets"], 0);
+    let purged = run(root, &["purge", "--yes", "--json"]);
+    let purged: serde_json::Value = serde_json::from_str(&purged).unwrap();
+    assert_eq!(purged["tickets"], 1);
+    assert_eq!(purged["plans"], 1);
+    assert_eq!(purged["knowledge"], 1);
+    for (group, _, list) in &cases {
+        assert_eq!(listed(root, list, Some("--deleted")), 0, "{group} purged");
+    }
+
+    run(root, &["project", "delete", "acme-web", "--yes"]);
+    assert_eq!(listed(root, &["project", "list"], None), 0);
+    assert_eq!(listed(root, &["project", "list"], Some("--deleted")), 1);
+    run(root, &["project", "restore", "acme-web"]);
+    assert_eq!(listed(root, &["project", "list"], None), 1);
+}
+
+#[test]
+fn backfills_ticket_times_from_history() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+    let p = ["--project", "acme-web"];
+    for status in ["in_progress", "done"] {
+        run(
+            root,
+            &[
+                &["ticket", "update", "callback", "--status", status][..],
+                &p,
+            ]
+            .concat(),
+        );
+    }
+    let path = root.join("projects/acme-web/tickets/callback.md");
+    let stripped: String = std::fs::read_to_string(&path)
+        .unwrap()
+        .lines()
+        .filter(|line| !line.starts_with("started_at:") && !line.starts_with("closed_at:"))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    std::fs::write(&path, &stripped).unwrap();
+
+    let preview = run(root, &["backfill", "--dry-run", "--json"]);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), stripped);
+    let written = run(root, &["backfill", "--json"]);
+
+    let count = |output: &str| -> serde_json::Value {
+        serde_json::from_str::<serde_json::Value>(output).unwrap()["tickets"].clone()
+    };
+    assert_eq!(count(&preview), 1);
+    assert_eq!(count(&written), 1);
+    let filled = std::fs::read_to_string(&path).unwrap();
+    assert!(filled.contains("started_at:"));
+    assert!(filled.contains("closed_at:"));
+}
+
+#[test]
+fn shows_the_audit_fields() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+    let p = ["--project", "acme-web"];
+    for status in ["in_progress", "done"] {
+        run(
+            root,
+            &[
+                &["ticket", "update", "callback", "--status", status][..],
+                &p,
+            ]
+            .concat(),
+        );
+    }
+    run(root, &[&["ticket", "archive", "callback"][..], &p].concat());
+    run(
+        root,
+        &[&["doc", "create", "Quirks", "--body", "x"][..], &p].concat(),
+    );
+    run(root, &[&["doc", "delete", "quirks"][..], &p].concat());
+    let json = |args: &[&str]| -> serde_json::Value {
+        serde_json::from_str(&run(root, &[args, &p, &["--json"]].concat())).unwrap()
+    };
+
+    let ticket = json(&["ticket", "show", "callback"]);
+    for key in ["started_at", "closed_at", "archived_at"] {
+        assert!(ticket[key].is_string(), "{key}: {ticket}");
+    }
+    assert_eq!(ticket["archived"], true);
+    let actor = ticket["updated_by"].as_str().unwrap();
+    assert!(!actor.is_empty());
+    assert_eq!(ticket["archived_by"], actor);
+    assert!(ticket["deleted_at"].is_null());
+    let doc = &json(&["doc", "list", "--deleted"])[0];
+    assert!(doc["deleted_at"].is_string());
+    assert_eq!(doc["deleted_by"], actor);
+
+    let text = run(root, &[&["ticket", "show", "callback"][..], &p].concat());
+    for label in ["started: ", "closed: ", "archived: ", "updated: "] {
+        assert!(text.contains(label), "{label} missing in {text}");
+    }
+    assert!(text.contains(&format!("by {actor}")));
+}
+
+fn hook_workspace() -> tempfile::TempDir {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    run(root, &["project", "create", "Acme Web"]);
+    run(
+        root,
+        &["ticket", "create", "Callback work", "--project", "acme-web"],
+    );
+    directory
+}
+
+fn session_start(root: &std::path::Path, command: &[&str], switch: Option<&str>) -> String {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let payload = serde_json::json!({"cwd": root, "hook_event_name": "SessionStart"}).to_string();
+    let mut hook = Command::new(env!("CARGO_BIN_EXE_folio"));
+    hook.arg("--root")
+        .arg(root)
+        .args(command)
+        .env("FOLIO_TICKET", "callback-work")
+        .env_remove("FOLIO_PROJECT")
+        .env_remove("FOLIO_HOOKS")
+        .env_remove("FOLIO_CAPTURE")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    if let Some(name) = switch {
+        hook.env(name, "0");
+    }
+    let mut child = hook.spawn().unwrap();
+    let _ = child.stdin.take().unwrap().write_all(payload.as_bytes());
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    String::from_utf8(output.stdout).unwrap()
+}
+
+#[test]
+fn hook_and_capture_hook_print_the_same_context() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let hook = session_start(root, &["hook", "session-start"], None);
+    assert!(hook.contains("callback-work"), "{hook}");
+    assert_eq!(
+        hook,
+        session_start(root, &["capture", "hook", "session-start"], None)
+    );
+}
+
+#[test]
+fn environment_switches_silence_hooks() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    for command in [
+        &["hook", "session-start"][..],
+        &["capture", "hook", "session-start"][..],
+    ] {
+        for switch in ["FOLIO_HOOKS", "FOLIO_CAPTURE"] {
+            assert_eq!(session_start(root, command, Some(switch)), "");
+        }
+    }
+}
+
+#[test]
+fn hooks_install_replaces_old_entries_and_keeps_other_tools() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    std::fs::create_dir_all(root.join(".claude")).unwrap();
+    let entry =
+        |command: &str| serde_json::json!({"hooks": [{"type": "command", "command": command}]});
+    let settings = serde_json::json!({"hooks": {"Stop": [
+        entry("\"/old/folio\" capture hook stop"),
+        entry("folio hook stop"),
+        entry("\"/opt/other\" hook stop"),
+    ]}});
+    std::fs::write(root.join(".claude/settings.json"), settings.to_string()).unwrap();
+    let init = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["init", "--path"])
+        .arg(root)
+        .arg("--hooks")
+        .output()
+        .unwrap();
+    assert!(init.status.success());
+    let text = std::fs::read_to_string(root.join(".claude/settings.json")).unwrap();
+    let settings: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let commands: Vec<&str> = settings["hooks"]["Stop"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["hooks"][0]["command"].as_str().unwrap())
+        .collect();
+    assert_eq!(commands.len(), 2, "{commands:?}");
+    assert_eq!(commands[0], "\"/opt/other\" hook stop");
+    assert!(commands[1].ends_with("folio\" hook stop"), "{commands:?}");
+}
+
+fn session(root: &std::path::Path, args: &[&str]) -> (i32, String, String) {
+    attempt_in(
+        root,
+        root,
+        Some("acme-web"),
+        &[&["session"][..], args].concat(),
+    )
+}
+
+fn start_working(root: &std::path::Path, title: &str) {
+    run(root, &["ticket", "create", title, "-p", "acme-web"]);
+    let slug = title.to_lowercase().replace(' ', "-");
+    run(
+        root,
+        &[
+            "ticket",
+            "update",
+            &slug,
+            "-p",
+            "acme-web",
+            "--status",
+            "in_progress",
+        ],
+    );
+}
+
+#[test]
+fn session_start_prints_the_compact_resume_and_remembers_the_ticket() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let (code, started, stderr) = session(root, &["start", "--ticket", "callback-work"]);
+    assert_eq!(code, 0, "{stderr}");
+    let resume = run(
+        root,
+        &["resume", "callback-work", "-p", "acme-web", "--compact"],
+    );
+    assert_eq!(started, resume);
+
+    start_working(root, "Other work");
+    let (code, again, stderr) = session(root, &["start"]);
+    assert_eq!(code, 0, "{stderr}");
+    assert!(again.contains("callback-work"), "{again}");
+
+    let (code, ended, stderr) = session(root, &["end"]);
+    assert_eq!(code, 0, "{stderr}");
+    assert!(ended.contains("callback-work"), "{ended}");
+    let (_, after, _) = session(root, &["start"]);
+    assert!(after.contains("other-work"), "{after}");
+}
+
+#[test]
+fn session_start_does_not_guess_between_tickets() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let (code, _, stderr) = session(root, &["start"]);
+    assert_eq!(code, 3, "{stderr}");
+
+    start_working(root, "First work");
+    start_working(root, "Second work");
+    let (code, _, stderr) = session(root, &["start"]);
+    assert_eq!(code, 4);
+    assert!(stderr.contains("first-work"), "{stderr}");
+    assert!(stderr.contains("second-work"), "{stderr}");
+}
+
+#[test]
+fn session_start_passes_over_a_finished_marker() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    assert_eq!(session(root, &["start", "--ticket", "callback-work"]).0, 0);
+    run(
+        root,
+        &[
+            "ticket",
+            "resolve",
+            "callback-work",
+            "Done",
+            "-p",
+            "acme-web",
+        ],
+    );
+    start_working(root, "Next work");
+    let (code, started, stderr) = session(root, &["start"]);
+    assert_eq!(code, 0, "{stderr}");
+    assert!(started.contains("next-work"), "{started}");
+}
+
+#[test]
+fn hook_session_start_uses_the_session_marker() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let directory = hook_workspace();
+    let root = directory.path();
+    assert_eq!(session(root, &["start", "--ticket", "callback-work"]).0, 0);
+    start_working(root, "Other work");
+    let payload = serde_json::json!({"cwd": root}).to_string();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .arg("--root")
+        .arg(root)
+        .args(["hook", "session-start"])
+        .env_remove("FOLIO_TICKET")
+        .env_remove("FOLIO_PROJECT")
+        .env_remove("FOLIO_HOOKS")
+        .env_remove("FOLIO_CAPTURE")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(payload.as_bytes())
+        .unwrap();
+    let context = String::from_utf8(child.wait_with_output().unwrap().stdout).unwrap();
+    assert!(context.contains("callback-work"), "{context}");
+}
+
+fn git(checkout: &std::path::Path, args: &[&str]) {
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(checkout)
+        .args([
+            "-c",
+            "user.name=Folio Test",
+            "-c",
+            "user.email=folio@example.com",
+        ])
+        .args(["-c", "commit.gpgsign=false"])
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "git {args:?}");
+}
+
+fn checkout() -> tempfile::TempDir {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path();
+    git(path, &["init", "-q", "-b", "feat/callback"]);
+    std::fs::write(path.join("callback.rs"), "one\n").unwrap();
+    git(path, &["add", "."]);
+    git(path, &["commit", "-qm", "add callback"]);
+    directory
+}
+
+fn stop_in(
+    root: &std::path::Path,
+    directory: &std::path::Path,
+    session: &str,
+    args: &[&str],
+) -> (i32, String, String) {
+    let output = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(directory)
+        .env_remove("FOLIO_PROJECT")
+        .env_remove("CLAUDE_SESSION_ID")
+        .env_remove("CODEX_SESSION_ID")
+        .env("FOLIO_SESSION", session)
+        .arg("--root")
+        .arg(root)
+        .args([
+            "stop",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--outcome",
+            "succeeded",
+        ])
+        .args(args)
+        .output()
+        .unwrap();
+    (
+        output.status.code().unwrap(),
+        String::from_utf8_lossy(&output.stdout).to_string(),
+        String::from_utf8_lossy(&output.stderr).to_string(),
+    )
+}
+
+fn handoffs(root: &std::path::Path) -> Vec<serde_json::Value> {
+    let list = run(
+        root,
+        &[
+            "handoff",
+            "list",
+            "--ticket",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--json",
+        ],
+    );
+    serde_json::from_str(&list).unwrap()
+}
+
+#[test]
+fn stop_draft_prints_the_evidence_and_writes_nothing() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    run(
+        root,
+        &[
+            "ticket",
+            "create",
+            "Store state",
+            "-p",
+            "acme-web",
+            "--parent",
+            "callback-work",
+        ],
+    );
+    let checkout = checkout();
+    std::fs::write(checkout.path().join("callback.rs"), "one\ntwo\n").unwrap();
+    let (code, draft, stderr) = stop_in(root, checkout.path(), "s1", &["--draft"]);
+    assert_eq!(code, 0, "{stderr}");
+    for expected in [
+        "## State",
+        "feat/callback",
+        "callback.rs",
+        "## Next",
+        "store-state",
+        "## Traps",
+        "uncommitted",
+    ] {
+        assert!(draft.contains(expected), "{expected}: {draft}");
+    }
+    assert!(handoffs(root).is_empty());
+}
+
+#[test]
+fn stop_auto_keeps_one_draft_for_a_session() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let checkout = checkout();
+    let (code, _, stderr) = stop_in(root, checkout.path(), "s1", &["--auto"]);
+    assert_eq!(code, 0, "{stderr}");
+    std::fs::write(checkout.path().join("retry.rs"), "new\n").unwrap();
+    git(checkout.path(), &["switch", "-qc", "feat/retry"]);
+    let (code, _, stderr) = stop_in(root, checkout.path(), "s1", &["--auto"]);
+    assert_eq!(code, 0, "{stderr}");
+
+    let written = handoffs(root);
+    assert_eq!(written.len(), 1, "{written:?}");
+    assert_eq!(written[0]["meta"]["draft"], "true");
+    assert_eq!(written[0]["meta"]["dirty"], "true");
+    assert_eq!(written[0]["meta"]["outcome"], "succeeded");
+    assert_eq!(written[0]["branch"], "feat/retry");
+    assert!(written[0]["body"].as_str().unwrap().contains("retry.rs"));
+}
+
+#[test]
+fn stop_yes_writes_the_draft_as_final() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let checkout = checkout();
+    assert_eq!(stop_in(root, checkout.path(), "s1", &["--auto"]).0, 0);
+    let (code, _, stderr) = stop_in(root, checkout.path(), "s1", &["--yes"]);
+    assert_eq!(code, 0, "{stderr}");
+    let written = handoffs(root);
+    assert_eq!(written.len(), 1, "{written:?}");
+    assert!(written[0]["meta"]["draft"].is_null());
+
+    std::fs::write(checkout.path().join("dirty.rs"), "new\n").unwrap();
+    assert_eq!(stop_in(root, checkout.path(), "s2", &["--yes"]).0, 4);
+}
+
+#[test]
+fn stop_draft_reports_what_changed_since_the_last_handoff() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let checkout = checkout();
+    let (code, _, stderr) = stop_in(
+        root,
+        checkout.path(),
+        "s1",
+        &["## State\n- started\n## Next\n- add a retry test\n"],
+    );
+    assert_eq!(code, 0, "{stderr}");
+    std::fs::write(checkout.path().join("retry.rs"), "new\n").unwrap();
+    git(checkout.path(), &["add", "."]);
+    git(checkout.path(), &["commit", "-qm", "retry the callback"]);
+    git(checkout.path(), &["switch", "-qc", "feat/other"]);
+    let (_, draft, _) = stop_in(root, checkout.path(), "s2", &["--draft"]);
+    assert!(draft.contains("retry the callback"), "{draft}");
+    assert!(!draft.contains("add callback"), "{draft}");
+    assert!(draft.contains("add a retry test"), "{draft}");
+    assert!(draft.contains("was on feat/callback"), "{draft}");
+}
+
+#[test]
+fn stop_draft_quotes_the_last_message_of_a_transcript() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let checkout = checkout();
+    let outside = tempfile::tempdir().unwrap();
+    let transcript = outside.path().join("turn.jsonl");
+    let line = serde_json::json!({
+        "type": "assistant",
+        "uuid": "a1",
+        "timestamp": "2026-11-30T16:00:01Z",
+        "cwd": checkout.path(),
+        "message": {"role": "assistant", "content": [{"type": "text", "text": "The retry path still fails"}]}
+    });
+    std::fs::write(&transcript, format!("{line}\n")).unwrap();
+    let from = transcript.to_str().unwrap();
+    let (code, draft, stderr) = stop_in(root, checkout.path(), "s1", &["--draft", "--from", from]);
+    assert_eq!(code, 0, "{stderr}");
+    assert!(draft.contains("The retry path still fails"), "{draft}");
+}
+
+#[test]
+fn stop_needs_a_note_or_a_draft_flag() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let checkout = checkout();
+    assert_eq!(stop_in(root, checkout.path(), "s1", &[]).0, 2);
+    assert_eq!(
+        stop_in(root, checkout.path(), "s1", &["note", "--auto"]).0,
+        2
+    );
+}
+
+fn stop_hook(root: &std::path::Path, directory: &std::path::Path, session: &str) -> String {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let transcript = root.join(format!("{session}.jsonl"));
+    let line = serde_json::json!({
+        "type": "assistant",
+        "uuid": "a1",
+        "timestamp": "2026-11-30T16:00:01Z",
+        "cwd": directory,
+        "message": {"role": "assistant", "content": [{"type": "text", "text": "Retry is next"}]}
+    });
+    std::fs::write(&transcript, format!("{line}\n")).unwrap();
+    let payload = serde_json::json!({
+        "session_id": session,
+        "transcript_path": transcript,
+        "cwd": directory,
+        "hook_event_name": "Stop",
+    });
+    let mut child = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(root)
+        .arg("--root")
+        .arg(root)
+        .args(["hook", "stop"])
+        .env_remove("FOLIO_PROJECT")
+        .env_remove("FOLIO_TICKET")
+        .env_remove("FOLIO_HOOKS")
+        .env_remove("FOLIO_CAPTURE")
+        .env_remove("FOLIO_SESSION")
+        .env_remove("CLAUDE_CODE_SESSION_ID")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(payload.to_string().as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    String::from_utf8(output.stdout).unwrap()
+}
+
+#[test]
+fn stop_hook_keeps_one_draft_handoff_for_a_session() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    run(
+        root,
+        &[
+            "ticket",
+            "update",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--status",
+            "in_progress",
+        ],
+    );
+    let checkout = checkout();
+    assert_eq!(stop_hook(root, checkout.path(), "s1"), "");
+    std::fs::write(checkout.path().join("retry.rs"), "new\n").unwrap();
+    assert_eq!(stop_hook(root, checkout.path(), "s1"), "");
+
+    let written = handoffs(root);
+    assert_eq!(written.len(), 1, "{written:?}");
+    let meta = &written[0]["meta"];
+    assert_eq!(meta["draft"], "true");
+    assert_eq!(meta["source"], "hook");
+    assert_eq!(meta["session"], "s1");
+    assert_eq!(meta["outcome"], "succeeded");
+    let body = written[0]["body"].as_str().unwrap();
+    assert!(body.contains("retry.rs"), "{body}");
+    assert!(body.contains("Retry is next"), "{body}");
+}
+
+#[test]
+fn stop_hook_leaves_a_handoff_the_session_wrote() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    run(
+        root,
+        &[
+            "ticket",
+            "update",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--status",
+            "in_progress",
+        ],
+    );
+    let written = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(root)
+        .env_remove("FOLIO_SESSION")
+        .env_remove("CLAUDE_SESSION_ID")
+        .env("CLAUDE_CODE_SESSION_ID", "s1")
+        .arg("--root")
+        .arg(root)
+        .args(["handoff", "write", "Curated", "--ticket", "callback-work"])
+        .args(["--outcome", "succeeded"])
+        .args(["-p", "acme-web"])
+        .output()
+        .unwrap();
+    assert!(written.status.success());
+    let checkout = checkout();
+    assert_eq!(stop_hook(root, checkout.path(), "s1"), "");
+
+    let written = handoffs(root);
+    assert_eq!(written.len(), 1, "{written:?}");
+    assert_eq!(written[0]["body"], "Curated");
+}
+
+#[test]
+fn stop_hook_writes_nothing_without_a_ticket() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let checkout = tempfile::tempdir().unwrap();
+    assert_eq!(stop_hook(root, checkout.path(), "s1"), "");
+    assert!(handoffs(root).is_empty());
+}
+
+#[test]
+fn resume_labels_a_draft_and_keeps_the_written_handoff_beside_it() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let checkout = checkout();
+    let curated = "## State\n- the retry path fails\n## Traps\n- empty state cookie\n";
+    assert_eq!(stop_in(root, checkout.path(), "s1", &[curated]).0, 0);
+    let resume = |extra: &[&str]| {
+        let args = [&["resume", "callback-work", "-p", "acme-web"][..], extra].concat();
+        run(root, &args)
+    };
+    let before = resume(&["--compact"]);
+    assert!(!before.contains("draft"), "{before}");
+    assert_eq!(before.matches("## State").count(), 1, "{before}");
+
+    assert_eq!(stop_in(root, checkout.path(), "s2", &["--auto"]).0, 0);
+    for text in [resume(&["--compact"]), resume(&[])] {
+        assert!(text.contains("draft handoff"), "{text}");
+        assert!(text.contains("written handoff"), "{text}");
+        assert!(text.contains("empty state cookie"), "{text}");
+    }
+    let value: serde_json::Value = serde_json::from_str(&resume(&["--json"])).unwrap();
+    assert_eq!(value["handoff"]["meta"]["draft"], "true");
+    assert!(
+        value["written_handoff"]["body"]
+            .as_str()
+            .unwrap()
+            .contains("empty state cookie")
+    );
+    let context = session_start(root, &["hook", "session-start"], None);
+    assert!(context.contains("draft handoff"), "{context}");
+
+    assert_eq!(stop_in(root, checkout.path(), "s2", &["--yes"]).0, 0);
+    let after = resume(&["--compact"]);
+    assert!(!after.contains("draft handoff"), "{after}");
+    assert!(!after.contains("written handoff"), "{after}");
+}
+
+#[test]
+fn worklog_keeps_the_evidence_of_a_verify_run() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let write = [
+        "worklog",
+        "write",
+        "report",
+        "--ticket",
+        "callback-work",
+        "-p",
+        "acme-web",
+    ];
+    let evidence = ["--run-id", "run1", "--passed", "3", "--failed", "1"];
+    run(root, &[&write[..], &evidence[..]].concat());
+    let logs = run(
+        root,
+        &[
+            "log",
+            "list",
+            "--ticket",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--json",
+        ],
+    );
+    let value: serde_json::Value = serde_json::from_str(&logs).unwrap();
+    let meta = &value[0]["meta"];
+    assert_eq!(meta["source"], "folio-verify");
+    assert_eq!(meta["run_id"], "run1");
+    assert_eq!(meta["passed"], "3");
+    assert_eq!(meta["failed"], "1");
+
+    let alone = [&write[..], &["--run-id", "run2"][..]].concat();
+    assert_eq!(attempt(root, &alone).0, 2);
+}
+
+fn compact_resume(root: &std::path::Path) -> String {
+    run(
+        root,
+        &["resume", "callback-work", "-p", "acme-web", "--compact"],
+    )
+}
+
+fn verify_log(root: &std::path::Path, run_id: &str, failed: &str) {
+    run(
+        root,
+        &[
+            "worklog",
+            "write",
+            "run log",
+            "--ticket",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--run-id",
+            run_id,
+            "--passed",
+            "3",
+            "--failed",
+            failed,
+        ],
+    );
+}
+
+fn import_findings(root: &std::path::Path, findings: serde_json::Value) {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .arg("--root")
+        .arg(root)
+        .args([
+            "review",
+            "import",
+            "-p",
+            "acme-web",
+            "--ticket",
+            "callback-work",
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(findings.to_string().as_bytes())
+        .unwrap();
+    assert!(child.wait_with_output().unwrap().status.success());
+}
+
+#[test]
+fn compact_resume_says_when_there_is_no_evidence() {
+    let directory = hook_workspace();
+    let resume = compact_resume(directory.path());
+    assert!(
+        resume.contains("## Evidence\n- no verify run recorded\n- no review findings recorded\n"),
+        "{resume}"
+    );
+}
+
+#[test]
+fn compact_resume_lists_the_latest_run_and_the_open_findings() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    verify_log(root, "run1", "2");
+    verify_log(root, "run2", "0");
+    import_findings(
+        root,
+        serde_json::json!([{"id": "f1", "severity": "high", "claim": "State is not checked"}]),
+    );
+
+    let resume = compact_resume(root);
+    let evidence = resume.split("## Evidence\n").nth(1).unwrap();
+    assert!(
+        evidence.contains("- verify: 3 passed, 0 failed"),
+        "{resume}"
+    );
+    assert!(evidence.contains("run run2"), "{resume}");
+    assert!(!resume.contains("run run1"), "{resume}");
+    assert!(
+        evidence.contains("- finding: State is not checked (high, state-is-not-checked)"),
+        "{resume}"
+    );
+    assert!(!resume.contains("## Open children"), "{resume}");
+
+    run(
+        root,
+        &[
+            "ticket",
+            "update",
+            "state-is-not-checked",
+            "-p",
+            "acme-web",
+            "--status",
+            "done",
+        ],
+    );
+    let resume = compact_resume(root);
+    assert!(resume.contains("- review: no open findings"), "{resume}");
+}
+
+#[test]
+fn stop_draft_names_failing_checks_under_traps() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let code = checkout();
+    verify_log(root, "run1", "2");
+    let (status, draft, stderr) = stop_in(root, code.path(), "one", &["--draft"]);
+    assert_eq!(status, 0, "{stderr}");
+    let traps = draft.split("## Traps\n").nth(1).unwrap();
+    assert!(
+        traps.contains("- failing checks: 2 in verify run run1"),
+        "{draft}"
+    );
+}
+
+fn long_handoff(root: &std::path::Path, state_lines: usize) {
+    let mut body = String::from("## State\n");
+    for line in 1..=state_lines {
+        body.push_str(&format!(
+            "- state line {line:03} with enough words to take up room in the budget\n"
+        ));
+    }
+    body.push_str("\n## Next\n- persist state per attempt\n\n## Traps\n- empty state cookie\n");
+    run(
+        root,
+        &[
+            "handoff",
+            "write",
+            &body,
+            "-p",
+            "acme-web",
+            "--ticket",
+            "callback-work",
+            "--outcome",
+            "succeeded",
+        ],
+    );
+}
+
+fn provider_doc(root: &std::path::Path) {
+    run(
+        root,
+        &[
+            "doc",
+            "create",
+            "Provider quirks",
+            "-p",
+            "acme-web",
+            "--ticket",
+            "callback-work",
+            "--body",
+            "Retries twice",
+        ],
+    );
+}
+
+#[test]
+fn compact_resume_within_budget_keeps_the_whole_handoff() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    long_handoff(root, 40);
+    provider_doc(root);
+
+    let resume = compact_resume(root);
+    assert!(resume.contains("state line 040"), "{resume}");
+    assert!(resume.contains("- empty state cookie"), "{resume}");
+    assert!(resume.contains("## Pointers"), "{resume}");
+    assert!(!resume.contains("state trimmed"), "{resume}");
+}
+
+#[test]
+fn compact_resume_over_budget_keeps_the_next_step_and_the_traps() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    for number in 1..=5 {
+        run(
+            root,
+            &[
+                "ticket",
+                "create",
+                &format!("Child {number}"),
+                "-p",
+                "acme-web",
+                "--parent",
+                "callback-work",
+            ],
+        );
+    }
+    long_handoff(root, 200);
+    provider_doc(root);
+
+    let resume = compact_resume(root);
+    assert!(resume.chars().count() <= 4_800, "{resume}");
+    assert!(resume.contains("state line 001"), "{resume}");
+    assert!(!resume.contains("state line 200"), "{resume}");
+    assert!(resume.contains("state trimmed"), "{resume}");
+    assert!(resume.contains("- persist state per attempt"), "{resume}");
+    assert!(resume.contains("- empty state cookie"), "{resume}");
+    assert!(!resume.contains("## Pointers"), "{resume}");
+    assert!(!resume.contains("## Evidence"), "{resume}");
+    assert_eq!(resume.matches("- child-").count(), 3, "{resume}");
+}
+
+fn require_verify(root: &std::path::Path) {
+    run(root, &["project", "update", "acme-web", "--require-verify"]);
+}
+
+fn mark_done(root: &std::path::Path, extra: &[&str]) -> (i32, String) {
+    let done = [
+        "ticket",
+        "update",
+        "callback-work",
+        "-p",
+        "acme-web",
+        "--status",
+        "done",
+    ];
+    attempt(root, &[&done[..], extra].concat())
+}
+
+fn ticket_state(root: &std::path::Path) -> serde_json::Value {
+    let shown = run(
+        root,
+        &[
+            "ticket",
+            "show",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--json",
+        ],
+    );
+    serde_json::from_str(&shown).unwrap()
+}
+
+#[test]
+fn done_needs_no_verify_run_unless_the_project_opts_in() {
+    let directory = hook_workspace();
+    assert_eq!(mark_done(directory.path(), &[]).0, 0);
+}
+
+#[test]
+fn an_opted_in_project_refuses_done_without_a_passing_run() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    require_verify(root);
+    let shown = run(root, &["project", "show", "acme-web"]);
+    assert!(
+        shown.contains("done requires a passing verify run"),
+        "{shown}"
+    );
+
+    let (code, _) = mark_done(root, &["--note", "not yet"]);
+    assert_ne!(code, 0);
+    let ticket = ticket_state(root);
+    assert_eq!(ticket["status"], "open");
+    assert_eq!(ticket["note"], "");
+
+    let resolve = [
+        "ticket",
+        "resolve",
+        "callback-work",
+        "shipped",
+        "-p",
+        "acme-web",
+    ];
+    assert_ne!(attempt(root, &resolve).0, 0);
+
+    verify_log(root, "run1", "1");
+    assert_ne!(mark_done(root, &[]).0, 0);
+
+    verify_log(root, "run2", "0");
+    assert_eq!(mark_done(root, &[]).0, 0);
+}
+
+#[test]
+fn a_run_before_the_last_written_handoff_does_not_open_the_gate() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let code = checkout();
+    require_verify(root);
+    verify_log(root, "run1", "0");
+    long_handoff(root, 1);
+    assert_ne!(mark_done(root, &[]).0, 0);
+
+    verify_log(root, "run2", "0");
+    let (status, _, stderr) = stop_in(root, code.path(), "one", &["--auto"]);
+    assert_eq!(status, 0, "{stderr}");
+    assert_eq!(mark_done(root, &[]).0, 0);
+}
+
+#[test]
+fn force_closes_past_the_gate_and_records_why() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    require_verify(root);
+    assert_eq!(mark_done(root, &["--force", "docs only"]).0, 0);
+    let history = run(
+        root,
+        &[
+            "ticket",
+            "history",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--json",
+        ],
+    );
+    assert!(history.contains("docs only"), "{history}");
+}
+
+fn pre_compact_hook(root: &std::path::Path, directory: &std::path::Path) -> String {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let transcript = root.join("s1.jsonl");
+    let line = serde_json::json!({
+        "type": "assistant",
+        "uuid": "a1",
+        "timestamp": "2026-11-30T16:00:01Z",
+        "cwd": directory,
+        "message": {"role": "assistant", "content": [{"type": "text", "text": "Retry is next"}]}
+    });
+    std::fs::write(&transcript, format!("{line}\n")).unwrap();
+    let payload = serde_json::json!({
+        "session_id": "s1",
+        "transcript_path": transcript,
+        "cwd": directory,
+        "hook_event_name": "PreCompact",
+    });
+    let mut child = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(root)
+        .arg("--root")
+        .arg(root)
+        .args(["hook", "pre-compact"])
+        .env_remove("FOLIO_PROJECT")
+        .env_remove("FOLIO_TICKET")
+        .env_remove("FOLIO_HOOKS")
+        .env_remove("FOLIO_CAPTURE")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(payload.to_string().as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    String::from_utf8(output.stdout).unwrap()
+}
+
+fn checkpoints(root: &std::path::Path) -> Vec<serde_json::Value> {
+    let list = run(
+        root,
+        &[
+            "log",
+            "list",
+            "--ticket",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--json",
+        ],
+    );
+    let logs: Vec<serde_json::Value> = serde_json::from_str(&list).unwrap();
+    logs.into_iter()
+        .filter(|log| log["meta"]["source"] == "hook")
+        .collect()
+}
+
+#[test]
+fn pre_compact_hook_writes_a_checkpoint_log() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    start_working(root, "Other work");
+    let code = checkout();
+    git(code.path(), &["checkout", "-qb", "feat/callback-work"]);
+    std::fs::write(code.path().join("retry.rs"), "new\n").unwrap();
+    verify_log(root, "run1", "0");
+    let interview = ["-p", "acme-web"];
+    run(
+        root,
+        &[&["interview", "create", "Retry rules"][..], &interview].concat(),
+    );
+    run(
+        root,
+        &[
+            &[
+                "interview",
+                "add-question",
+                "retry-rules",
+                "How many retries?",
+            ][..],
+            &interview,
+        ]
+        .concat(),
+    );
+
+    assert_eq!(pre_compact_hook(root, code.path()), "");
+
+    let written = checkpoints(root);
+    assert_eq!(written.len(), 1, "{written:?}");
+    assert_eq!(written[0]["meta"]["session"], "s1");
+    assert_eq!(written[0]["branch"], "feat/callback-work");
+    let body = written[0]["body"].as_str().unwrap();
+    assert!(
+        body.starts_with("Checkpoint before compaction: feat/callback-work @ "),
+        "{body}"
+    );
+    assert!(
+        body.contains("- verify: 3 passed, 0 failed · run run1"),
+        "{body}"
+    );
+    assert!(
+        body.contains("- retry-rules q1: How many retries?"),
+        "{body}"
+    );
+    assert!(body.contains("- uncommitted: retry.rs"), "{body}");
+    assert!(handoffs(root).is_empty());
+}
+
+#[test]
+fn pre_compact_hook_does_not_repeat_an_unchanged_checkpoint() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    start_working(root, "Other work");
+    let code = checkout();
+    git(code.path(), &["checkout", "-qb", "feat/callback-work"]);
+
+    pre_compact_hook(root, code.path());
+    pre_compact_hook(root, code.path());
+    assert_eq!(checkpoints(root).len(), 1);
+
+    std::fs::write(code.path().join("retry.rs"), "new\n").unwrap();
+    pre_compact_hook(root, code.path());
+    assert_eq!(checkpoints(root).len(), 2);
+}
+
+fn init_project(root: &std::path::Path, code: &std::path::Path, project: &str) -> String {
+    let (status, stdout, stderr) = attempt_in(
+        root,
+        code,
+        None,
+        &["init", "--project", project, "--agent", "claude", "--hooks"],
+    );
+    assert_eq!(status, 0, "{stderr}");
+    stdout
+}
+
+#[test]
+fn init_with_a_project_wires_the_code_folder_and_not_the_workspace() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let directory = hook_workspace();
+    let root = directory.path();
+    let code = tempfile::tempdir().unwrap();
+
+    let report = init_project(root, code.path(), "acme-web");
+    assert!(report.contains("project acme-web: found"), "{report}");
+    assert!(report.contains("next: "), "{report}");
+    assert!(!root.join(".claude").exists());
+    assert!(!root.join("CLAUDE.md").exists());
+    let block = std::fs::read_to_string(code.path().join("CLAUDE.md")).unwrap();
+    assert!(block.contains("<!-- folio:start -->"), "{block}");
+
+    let settings_path = code.path().join(".claude/settings.local.json");
+    let settings = std::fs::read_to_string(&settings_path).unwrap();
+    let value: serde_json::Value = serde_json::from_str(&settings).unwrap();
+    let command = value["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+        .as_str()
+        .unwrap();
+    let payload = serde_json::json!({"cwd": code.path(), "hook_event_name": "SessionStart"});
+    let mut hook = Command::new("sh")
+        .args(["-c", command])
+        .current_dir(code.path())
+        .env("FOLIO_TICKET", "callback-work")
+        .env_remove("FOLIO_PROJECT")
+        .env_remove("FOLIO_ROOT")
+        .env_remove("FOLIO_HOOKS")
+        .env_remove("FOLIO_CAPTURE")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let _ = hook
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(payload.to_string().as_bytes());
+    let context = String::from_utf8(hook.wait_with_output().unwrap().stdout).unwrap();
+    assert!(context.contains("callback-work"), "{command}: {context}");
+
+    let again = init_project(root, code.path(), "acme-web");
+    assert!(again.contains("CLAUDE.md: unchanged"), "{again}");
+    assert!(again.contains("settings.local.json: unchanged"), "{again}");
+    assert_eq!(std::fs::read_to_string(&settings_path).unwrap(), settings);
+}
+
+#[test]
+fn init_with_an_unknown_project_creates_it_once() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let code = tempfile::tempdir().unwrap();
+
+    let report = init_project(root, code.path(), "Billing API");
+    assert!(report.contains("project billing-api: created"), "{report}");
+    let again = init_project(root, code.path(), "Billing API");
+    assert!(again.contains("project billing-api: found"), "{again}");
+
+    let (status, _, stderr) =
+        attempt_in(root, code.path(), None, &["ticket", "create", "Invoices"]);
+    assert_eq!(status, 0, "{stderr}");
+    let listed = run(root, &["ticket", "list", "-p", "billing-api"]);
+    assert!(listed.contains("invoices"), "{listed}");
+}
+
+fn init_git(root: &std::path::Path, code: &std::path::Path, extra: &[&str]) -> (i32, String) {
+    let init = ["init", "--project", "acme-web", "--git"];
+    let (status, stdout, stderr) = attempt_in(root, code, None, &[&init[..], extra].concat());
+    (status, format!("{stdout}{stderr}"))
+}
+
+fn commit_as(code: &std::path::Path, session: Option<&str>, file: &str) {
+    std::fs::write(code.join(file), "new\n").unwrap();
+    git(code, &["add", "."]);
+    let mut commit = Command::new("git");
+    commit
+        .arg("-C")
+        .arg(code)
+        .args(["-c", "user.name=Folio Test"])
+        .args(["-c", "user.email=folio@example.com"])
+        .args(["-c", "commit.gpgsign=false"])
+        .args(["commit", "-qm", file])
+        .env_remove("FOLIO_PROJECT")
+        .env_remove("FOLIO_HOOKS")
+        .env_remove("FOLIO_CAPTURE")
+        .env_remove("CLAUDE_CODE_SESSION_ID");
+    if let Some(session) = session {
+        commit.env("CLAUDE_CODE_SESSION_ID", session);
+    }
+    assert!(commit.output().unwrap().status.success());
+}
+
+fn snapshots(root: &std::path::Path) -> Vec<String> {
+    let shown = run(root, &["session", "show", "s1", "-p", "acme-web", "--json"]);
+    let value: serde_json::Value = serde_json::from_str(&shown).unwrap();
+    value["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|event| event["kind"] == "snapshot")
+        .map(|event| event["payload"].to_string())
+        .collect()
+}
+
+#[test]
+fn the_git_hook_records_a_commit_on_the_session_that_made_it() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let code = checkout();
+    let folder = std::fs::canonicalize(code.path()).unwrap();
+    let (status, report) = init_git(root, code.path(), &[]);
+    assert_eq!(status, 0, "{report}");
+
+    let transcript = root.join("s1.jsonl");
+    let line = serde_json::json!({
+        "type": "assistant",
+        "uuid": "a1",
+        "timestamp": "2026-11-30T16:00:01Z",
+        "cwd": folder,
+        "message": {"role": "assistant", "content": [{"type": "text", "text": "Committing"}]}
+    });
+    std::fs::write(&transcript, format!("{line}\n")).unwrap();
+    run(
+        root,
+        &[
+            "capture",
+            "import",
+            transcript.to_str().unwrap(),
+            "-p",
+            "acme-web",
+        ],
+    );
+    let before = snapshots(root).len();
+
+    commit_as(code.path(), None, "human.rs");
+    assert_eq!(snapshots(root).len(), before);
+
+    commit_as(code.path(), Some("s1"), "agent.rs");
+    let after = snapshots(root);
+    assert_eq!(after.len(), before + 1, "{after:?}");
+    let head = Command::new("git")
+        .arg("-C")
+        .arg(code.path())
+        .args(["rev-parse", "HEAD"])
+        .output()
+        .unwrap();
+    let head = String::from_utf8(head.stdout).unwrap();
+    assert!(after.last().unwrap().contains(head.trim()), "{after:?}");
+}
+
+#[test]
+fn init_git_keeps_a_hook_it_did_not_write_unless_forced() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let code = checkout();
+    let hook = code.path().join(".git/hooks/post-commit");
+    std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+    std::fs::write(&hook, "#!/bin/sh\necho mine\n").unwrap();
+
+    let (status, report) = init_git(root, code.path(), &[]);
+    assert_eq!(status, 0, "{report}");
+    assert!(report.contains("left alone"), "{report}");
+    assert_eq!(
+        std::fs::read_to_string(&hook).unwrap(),
+        "#!/bin/sh\necho mine\n"
+    );
+
+    let (status, report) = init_git(root, code.path(), &["--force"]);
+    assert_eq!(status, 0, "{report}");
+    let written = std::fs::read_to_string(&hook).unwrap();
+    assert!(written.contains("hook post-commit"), "{written}");
+
+    let (_, again) = init_git(root, code.path(), &[]);
+    assert!(again.contains("post-commit: unchanged"), "{again}");
+}
+
+#[test]
+fn init_git_needs_a_repository_and_a_hooks_folder_inside_it() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let plain = tempfile::tempdir().unwrap();
+    let (status, report) = init_git(root, plain.path(), &[]);
+    assert_ne!(status, 0);
+    assert!(report.contains("not a git repository"), "{report}");
+
+    let code = checkout();
+    let shared = tempfile::tempdir().unwrap();
+    git(
+        code.path(),
+        &["config", "core.hooksPath", shared.path().to_str().unwrap()],
+    );
+    let (status, report) = init_git(root, code.path(), &["--force"]);
+    assert_ne!(status, 0);
+    assert!(report.contains("outside this repository"), "{report}");
+    assert!(!shared.path().join("post-commit").exists());
+}
+
+fn doctor_in(root: &std::path::Path, directory: &std::path::Path) -> serde_json::Value {
+    let (status, stdout, stderr) = attempt_in(root, directory, None, &["doctor", "--json"]);
+    assert_eq!(status, 0, "{stderr}");
+    serde_json::from_str(&stdout).unwrap()
+}
+
+#[test]
+fn doctor_looks_for_the_folio_block_and_not_only_the_file() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    std::fs::write(root.join("CLAUDE.md"), "# Notes\n").unwrap();
+    assert_eq!(doctor_in(root, root)["claude_block"], false);
+    run(root, &["init", "--agent", "claude"]);
+    assert_eq!(doctor_in(root, root)["claude_block"], true);
+}
+
+#[test]
+fn doctor_reports_what_is_wired_in_the_current_folder() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let code = checkout();
+
+    let bare = doctor_in(root, code.path());
+    assert_eq!(bare["project"], serde_json::Value::Null);
+    assert_eq!(bare["hooks"], serde_json::json!([]));
+    assert_eq!(bare["claude_block"], false);
+    assert_eq!(bare["last_handoff"], serde_json::Value::Null);
+
+    let (status, report) = init_git(root, code.path(), &["--agent", "claude", "--hooks"]);
+    assert_eq!(status, 0, "{report}");
+    long_handoff(root, 1);
+
+    let wired = doctor_in(root, code.path());
+    assert_eq!(wired["project"], "acme-web");
+    assert_eq!(
+        wired["hooks"],
+        serde_json::json!(["session-start", "stop", "pre-compact", "post-commit"])
+    );
+    assert_eq!(wired["claude_block"], true);
+    assert!(wired["last_handoff"].is_string(), "{wired}");
+
+    let (_, text, _) = attempt_in(root, code.path(), None, &["doctor"]);
+    assert!(text.contains("project: acme-web"), "{text}");
+    assert!(text.contains("last written handoff: 0 days ago"), "{text}");
+}
+
+fn stats_json(root: &std::path::Path, since: &[&str]) -> serde_json::Value {
+    let out = run(root, &[&["stats", "--json"][..], since].concat());
+    serde_json::from_str(&out).unwrap()
+}
+
+fn import_session(root: &std::path::Path, session: &str) {
+    let transcript = root.join(format!("{session}.jsonl"));
+    let line = serde_json::json!({
+        "type": "assistant",
+        "uuid": session,
+        "timestamp": chrono::Utc::now().to_rfc3339(),
+        "cwd": root,
+        "message": {"role": "assistant", "content": [{"type": "text", "text": "Working"}]}
+    });
+    std::fs::write(&transcript, format!("{line}\n")).unwrap();
+    run(
+        root,
+        &[
+            "capture",
+            "import",
+            transcript.to_str().unwrap(),
+            "-p",
+            "acme-web",
+        ],
+    );
+}
+
+fn handoff_from(root: &std::path::Path, session: &str) {
+    let output = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .current_dir(root)
+        .env_remove("CLAUDE_CODE_SESSION_ID")
+        .env_remove("CLAUDE_SESSION_ID")
+        .env_remove("CODEX_SESSION_ID")
+        .env("FOLIO_SESSION", session)
+        .arg("--root")
+        .arg(root)
+        .args(["handoff", "write", "Stopped", "-p", "acme-web"])
+        .args(["--ticket", "callback-work", "--outcome", "succeeded"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+}
+
+#[test]
+fn stats_counts_the_sessions_that_ended_with_a_handoff() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let code = checkout();
+    start_working(root, "Other work");
+    git(code.path(), &["checkout", "-qb", "feat/callback-work"]);
+
+    stop_hook(root, code.path(), "drafted");
+    import_session(root, "written");
+    handoff_from(root, "written");
+    import_session(root, "silent");
+
+    let all = stats_json(root, &[]);
+    assert_eq!(all["since_days"], serde_json::Value::Null);
+    assert_eq!(all["loop_sessions"], 3, "{all}");
+    assert_eq!(all["sessions_with_written_handoff"], 1, "{all}");
+    assert_eq!(all["sessions_with_draft_handoff"], 1, "{all}");
+
+    let week = stats_json(root, &["--since", "7d"]);
+    assert_eq!(week["since_days"], 7);
+    assert_eq!(week["loop_sessions"], 2, "{week}");
+    assert_eq!(week["sessions_with_draft_handoff"], 0, "{week}");
+}
+
+#[test]
+fn stats_reports_stale_work_and_time_to_the_first_log() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    start_working(root, "Other work");
+    start_working(root, "Old work");
+    run(
+        root,
+        &[
+            "log",
+            "write",
+            "Started",
+            "--ticket",
+            "other-work",
+            "-p",
+            "acme-web",
+        ],
+    );
+
+    let fresh = stats_json(root, &[]);
+    assert_eq!(fresh["stale_tickets"], serde_json::json!([]));
+    assert_eq!(fresh["median_minutes_to_first_log"], 0);
+
+    backdate_start(root, "old-work");
+    let stats = stats_json(root, &[]);
+    assert_eq!(stats["stale_tickets"], serde_json::json!(["old-work"]));
+    let text = run(root, &["stats"]);
+    assert!(text.contains("stale tickets: old-work"), "{text}");
+
+    assert_ne!(attempt(root, &["stats", "--since", "soon"]).0, 0);
+}
+
+fn backdate_start(root: &std::path::Path, slug: &str) {
+    let mut folders = vec![root.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        for item in std::fs::read_dir(folder).unwrap() {
+            let path = item.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            if !text.contains(&format!("slug: {slug}\n")) {
+                continue;
+            }
+            let lines: Vec<String> = text
+                .lines()
+                .map(|line| match line.starts_with("started_at:") {
+                    true => "started_at: 2020-01-01T00:00:00Z".to_string(),
+                    false => line.to_string(),
+                })
+                .collect();
+            std::fs::write(&path, format!("{}\n", lines.join("\n"))).unwrap();
+        }
+    }
+}
+
+fn with_usage(root: &std::path::Path, switch: Option<&str>, args: &[&str]) -> (bool, String) {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_folio"));
+    command
+        .current_dir(root)
+        .env_remove("FOLIO_USAGE")
+        .env("FOLIO_PROJECT", "acme-web")
+        .arg("--root")
+        .arg(root)
+        .args(args);
+    if let Some(value) = switch {
+        command.env("FOLIO_USAGE", value);
+    }
+    let output = command.output().unwrap();
+    (
+        output.status.success(),
+        String::from_utf8_lossy(&output.stdout).to_string(),
+    )
+}
+
+#[test]
+fn usage_is_not_recorded_unless_switched_on() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    with_usage(root, None, &["resume", "callback-work", "--compact"]);
+    assert!(!root.join(".folio/usage.ndjson").exists());
+
+    let (_, json) = with_usage(root, None, &["stats", "--json"]);
+    let stats: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(stats["resumes"], serde_json::Value::Null);
+    assert_eq!(stats["claim_conflicts"], serde_json::Value::Null);
+    let (_, text) = with_usage(root, None, &["stats"]);
+    assert!(text.contains("usage: not recorded"), "{text}");
+}
+
+#[test]
+fn stats_counts_recorded_resumes_and_claim_conflicts() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let on = Some("1");
+    with_usage(root, on, &["resume", "callback-work", "--compact"]);
+    with_usage(root, on, &["resume", "callback-work", "--compact"]);
+    with_usage(root, on, &["resume", "callback-work"]);
+    let claim = ["claim", "callback-work", "--session"];
+    assert!(with_usage(root, on, &[&claim[..], &["a"]].concat()).0);
+    assert!(!with_usage(root, on, &[&claim[..], &["b"]].concat()).0);
+
+    let (_, json) = with_usage(root, on, &["stats", "--since", "1d", "--json"]);
+    let stats: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(stats["resumes"], 3, "{stats}");
+    assert_eq!(stats["resumes_per_day"], 3.0, "{stats}");
+    assert_eq!(stats["claim_conflicts"], 1, "{stats}");
+    assert!(
+        stats["median_resume_tokens"].as_i64().unwrap() > 0,
+        "{stats}"
+    );
+}
+
+#[test]
+fn init_finds_a_project_by_name_when_its_slug_differs() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let code = tempfile::tempdir().unwrap();
+    run(root, &["project", "create", "UI Packages"]);
+    run(root, &["project", "rename", "ui-packages", "Kid-A"]);
+
+    let report = init_project(root, code.path(), "Kid-A");
+    assert!(report.contains("project ui-packages: found"), "{report}");
+
+    run(root, &["project", "create", "Kid-A"]);
+    run(root, &["project", "archive", "kid-a"]);
+    let report = init_project(root, code.path(), "kid-a ui");
+    assert!(report.contains("project kid-a-ui: created"), "{report}");
+    let report = init_project(root, code.path(), "KID-A");
+    assert!(report.contains("project ui-packages: found"), "{report}");
+
+    run(root, &["project", "unarchive", "kid-a"]);
+    let (status, _, stderr) = attempt_in(root, code.path(), None, &["init", "--project", "Kid-A"]);
+    assert_ne!(status, 0);
+    assert!(stderr.contains("kid-a, ui-packages"), "{stderr}");
 }

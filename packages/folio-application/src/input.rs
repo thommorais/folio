@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
+use folio_domain::audit::Archived;
 use folio_domain::{
     DecisionContent, DecisionStatus, EntryKind, FeedbackAnchor, FeedbackKind, FeedbackStatus,
     HandoffOutcome, InterviewOption, InterviewStatus, InterviewTerm, PlanStatus, Priority,
@@ -69,6 +70,7 @@ pub struct PlanUpdate {
 pub struct ProjectUpdate {
     pub name: Option<String>,
     pub description: Option<String>,
+    pub require_verify: Option<bool>,
     pub archived: Option<bool>,
 }
 
@@ -157,12 +159,15 @@ pub struct NewDecision {
 pub struct DecisionFilter {
     pub status: Option<DecisionStatus>,
     pub query: Option<String>,
+    pub archived: Archived,
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct KnowledgeFilter {
     pub tags: Vec<String>,
     pub query: Option<String>,
+    pub archived: Archived,
+    pub deleted: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -185,6 +190,7 @@ pub struct NewQuestion {
 #[derive(Clone, Debug, Default)]
 pub struct InterviewFilter {
     pub status: Option<InterviewStatus>,
+    pub archived: Archived,
 }
 
 #[derive(Clone, Debug)]
@@ -220,4 +226,5 @@ pub struct NewFeedbackCorrection {
 #[derive(Clone, Debug, Default)]
 pub struct FeedbackFilter {
     pub status: Option<FeedbackStatus>,
+    pub archived: Archived,
 }

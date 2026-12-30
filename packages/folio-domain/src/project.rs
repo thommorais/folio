@@ -1,5 +1,6 @@
 use chrono::{DateTime, Utc};
 
+use crate::audit::Audit;
 use crate::{DomainError, DomainResult, Id, Slug};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -10,9 +11,10 @@ pub struct Project {
     pub description: String,
     pub client: String,
     pub domain: String,
-    pub archived: bool,
+    pub require_verify: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    pub audit: Audit,
 }
 
 impl Project {
@@ -32,9 +34,10 @@ impl Project {
             description,
             client: String::new(),
             domain: String::new(),
-            archived: false,
+            require_verify: false,
             created_at: now,
             updated_at: now,
+            audit: Audit::default(),
         })
     }
 
@@ -42,6 +45,11 @@ impl Project {
         self.name = normalize_text(name.into(), "name", 120)?;
         self.updated_at = now;
         Ok(())
+    }
+
+    pub fn set_require_verify(&mut self, require_verify: bool, now: DateTime<Utc>) {
+        self.require_verify = require_verify;
+        self.updated_at = now;
     }
 
     pub fn set_description(
@@ -52,11 +60,6 @@ impl Project {
         self.description = normalize_optional(description.into(), "description", 4000)?;
         self.updated_at = now;
         Ok(())
-    }
-
-    pub fn set_archived(&mut self, archived: bool, now: DateTime<Utc>) {
-        self.archived = archived;
-        self.updated_at = now;
     }
 }
 
@@ -120,3 +123,5 @@ pub(crate) fn normalize_tags(tags: Vec<String>) -> DomainResult<Vec<String>> {
     }
     Ok(out)
 }
+
+crate::audited!(Project);

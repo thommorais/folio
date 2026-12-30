@@ -1,12 +1,17 @@
 mod cli;
 mod commands;
+mod compact;
+mod draft;
 mod export;
 mod failure;
+mod marker;
+mod metrics;
 mod output;
 mod patch;
 mod present;
 mod runtime;
 mod scope;
+mod usage;
 
 use clap::Parser;
 

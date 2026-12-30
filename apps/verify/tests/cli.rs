@@ -1013,7 +1013,7 @@ fn a_ticket_gets_the_run_log() {
     let calls = calls.lock().unwrap();
     assert_eq!(calls.len(), 1);
     assert_eq!(
-        calls[0].0,
+        calls[0].0[..8],
         [
             "folio",
             "worklog",
@@ -1025,8 +1025,52 @@ fn a_ticket_gets_the_run_log() {
             "journ/folio/folio"
         ]
     );
+    let evidence = &calls[0].0[8..];
+    assert_eq!(evidence[0], "--run-id");
+    assert!(!evidence[1].is_empty());
+    assert_eq!(evidence[2..], ["--passed", "0", "--failed", "1"]);
     assert!(calls[0].1.contains("## folio-verify: 1 check failed"));
     assert!(calls[0].1.contains("- Goal: g"));
+    assert!(
+        has_note(&r, "Wrote the run log to ticket abc as work log wl1."),
+        "{r}"
+    );
+}
+
+#[test]
+fn an_older_folio_still_gets_the_run_log() {
+    let dir = fixture("test:\n\t@true\n");
+    let mut h = harness();
+    let calls = FolioCalls::default();
+    let record = Arc::clone(&calls);
+    h.env.folio = Box::new(move |argv: &[String], stdin: &str| {
+        record
+            .lock()
+            .unwrap()
+            .push((argv.to_vec(), stdin.to_string()));
+        let known = !argv.iter().any(|arg| arg == "--run-id");
+        Ok(Ran {
+            stdout: if known { "wl1\n".into() } else { String::new() },
+            stderr: if known {
+                String::new()
+            } else {
+                "error: unexpected argument '--run-id' found".into()
+            },
+            code: if known { 0 } else { 2 },
+        })
+    });
+
+    let (_, r, _) = h.full(&[
+        "--repo",
+        path(&dir),
+        "--scope",
+        "test",
+        "--no-desktop",
+        "--ticket",
+        "abc",
+    ]);
+
+    assert_eq!(calls.lock().unwrap().len(), 2);
     assert!(
         has_note(&r, "Wrote the run log to ticket abc as work log wl1."),
         "{r}"

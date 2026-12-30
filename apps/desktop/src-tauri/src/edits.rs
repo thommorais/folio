@@ -224,6 +224,99 @@ pub fn archive_project(folio: &Folio, project: &str, archived: bool) -> DomainRe
     folio.set_project_archived(project, archived)
 }
 
+#[derive(Debug, Default, Deserialize)]
+pub struct EntryDraft {
+    pub kind: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub body: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub ticket: Option<String>,
+    #[serde(default)]
+    pub plan: Option<String>,
+    #[serde(default)]
+    pub slug: Option<String>,
+}
+
+pub fn create_entry(folio: &Folio, project: &str, draft: EntryDraft) -> DomainResult<Entry> {
+    let title = draft.title.trim();
+    folio.write_entry(NewEntry {
+        origin: Default::default(),
+        project: project.to_string(),
+        kind: EntryKind::parse(&draft.kind)?,
+        ticket: draft.ticket,
+        plan: draft.plan,
+        title: (!title.is_empty()).then(|| title.to_string()),
+        slug: draft.slug,
+        body: draft.body,
+        tags: draft.tags,
+        outcome: None,
+        meta: std::collections::BTreeMap::new(),
+    })
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct DecisionOptionDraft {
+    pub key: String,
+    pub text: String,
+    #[serde(default)]
+    pub pros: Vec<String>,
+    #[serde(default)]
+    pub cons: Vec<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct DecisionDraft {
+    pub title: String,
+    #[serde(default)]
+    pub context: String,
+    #[serde(default)]
+    pub drivers: Vec<String>,
+    #[serde(default)]
+    pub options: Vec<DecisionOptionDraft>,
+    #[serde(default)]
+    pub chosen: String,
+    #[serde(default)]
+    pub outcome: String,
+    #[serde(default)]
+    pub why: String,
+    #[serde(default)]
+    pub positive: Vec<String>,
+    #[serde(default)]
+    pub negative: Vec<String>,
+    #[serde(default)]
+    pub links: Vec<String>,
+}
+
+pub fn revise_decision(
+    folio: &Folio,
+    project: &str,
+    number: u32,
+    draft: DecisionDraft,
+) -> DomainResult<Decision> {
+    let options = draft
+        .options
+        .into_iter()
+        .map(|option| DecisionOption::create(option.key, option.text, option.pros, option.cons))
+        .collect::<DomainResult<Vec<_>>>()?;
+    let content = DecisionContent::create(
+        draft.title,
+        draft.context,
+        draft.drivers,
+        options,
+        draft.chosen,
+        draft.outcome,
+        draft.why,
+        draft.positive,
+        draft.negative,
+        draft.links,
+    )?;
+    folio.revise_decision(project, number, content)
+}
+
 #[cfg(test)]
 mod tests {
     use folio_application::input::NewTicket;
@@ -358,7 +451,7 @@ mod tests {
         )
         .unwrap();
 
-        assert!(ticket.archived);
+        assert!(ticket.audit.archived);
     }
 
     #[test]
@@ -402,7 +495,7 @@ mod tests {
         assert_eq!(described.description, "The web client.");
 
         let archived = archive_project(&workspace.folio, "acme", true).unwrap();
-        assert!(archived.archived);
+        assert!(archived.audit.archived);
     }
 
     #[test]
@@ -625,97 +718,4 @@ mod tests {
         assert_eq!(ticket.assignee, "sam");
         assert!(ticket.due_date.is_some());
     }
-}
-
-#[derive(Debug, Default, Deserialize)]
-pub struct EntryDraft {
-    pub kind: String,
-    #[serde(default)]
-    pub title: String,
-    #[serde(default)]
-    pub body: String,
-    #[serde(default)]
-    pub tags: Vec<String>,
-    #[serde(default)]
-    pub ticket: Option<String>,
-    #[serde(default)]
-    pub plan: Option<String>,
-    #[serde(default)]
-    pub slug: Option<String>,
-}
-
-pub fn create_entry(folio: &Folio, project: &str, draft: EntryDraft) -> DomainResult<Entry> {
-    let title = draft.title.trim();
-    folio.write_entry(NewEntry {
-        origin: Default::default(),
-        project: project.to_string(),
-        kind: EntryKind::parse(&draft.kind)?,
-        ticket: draft.ticket,
-        plan: draft.plan,
-        title: (!title.is_empty()).then(|| title.to_string()),
-        slug: draft.slug,
-        body: draft.body,
-        tags: draft.tags,
-        outcome: None,
-        meta: std::collections::BTreeMap::new(),
-    })
-}
-
-#[derive(Debug, Default, Deserialize)]
-pub struct DecisionOptionDraft {
-    pub key: String,
-    pub text: String,
-    #[serde(default)]
-    pub pros: Vec<String>,
-    #[serde(default)]
-    pub cons: Vec<String>,
-}
-
-#[derive(Debug, Default, Deserialize)]
-pub struct DecisionDraft {
-    pub title: String,
-    #[serde(default)]
-    pub context: String,
-    #[serde(default)]
-    pub drivers: Vec<String>,
-    #[serde(default)]
-    pub options: Vec<DecisionOptionDraft>,
-    #[serde(default)]
-    pub chosen: String,
-    #[serde(default)]
-    pub outcome: String,
-    #[serde(default)]
-    pub why: String,
-    #[serde(default)]
-    pub positive: Vec<String>,
-    #[serde(default)]
-    pub negative: Vec<String>,
-    #[serde(default)]
-    pub links: Vec<String>,
-}
-
-pub fn revise_decision(
-    folio: &Folio,
-    project: &str,
-    number: u32,
-    draft: DecisionDraft,
-) -> DomainResult<Decision> {
-    let options = draft
-        .options
-        .into_iter()
-        .map(|option| DecisionOption::create(option.key, option.text, option.pros, option.cons))
-        .collect::<DomainResult<Vec<_>>>()?;
-    let content = DecisionContent::create(
-        draft.title,
-        draft.context,
-        draft.drivers,
-        options,
-        draft.chosen,
-        draft.outcome,
-        draft.why,
-        draft.positive,
-        draft.negative,
-        draft.links,
-    )?;
-    folio.revise_decision(project, number, content)
 }

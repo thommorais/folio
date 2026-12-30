@@ -1,5 +1,6 @@
 use chrono::{DateTime, Utc};
 
+use crate::audit::Audit;
 use crate::project::{normalize_optional, normalize_text};
 use crate::{DomainError, DomainResult, Id, Slug};
 
@@ -160,6 +161,7 @@ pub struct Decision {
     pub created_by: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    pub audit: Audit,
 }
 
 impl Decision {
@@ -201,6 +203,7 @@ impl Decision {
             created_by: created_by.into(),
             created_at: now,
             updated_at: now,
+            audit: Audit::default(),
         })
     }
 
@@ -299,3 +302,5 @@ fn normalize_list(values: Vec<String>, field: &'static str) -> DomainResult<Vec<
     }
     Ok(out)
 }
+
+crate::audited!(Decision);

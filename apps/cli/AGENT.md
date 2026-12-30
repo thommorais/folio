@@ -13,7 +13,18 @@ folio init --agent claude     # writes a CLAUDE.md block
 folio init --agent codex      # writes an AGENTS.md block
 folio init --agent both
 folio init --agent claude --hooks
+folio init --project PROJECT --agent claude --hooks   # run in the code repository
 ```
+
+With `--project`, `init` finds the project by slug, id or name, or creates it,
+and binds the current folder. A name that several projects share is refused. When that folder is outside the workspace, the agent block and the hooks
+go there. The hooks go in `.claude/settings.local.json`, which holds local paths:
+do not commit it.
+
+`--git` adds a `post-commit` hook that records each commit on the captured
+session of the agent that made it. It records nothing for your own commits, or
+before the session is first captured. `--force` replaces a `post-commit` hook
+folio did not write.
 
 ## Find the workspace
 
@@ -58,9 +69,15 @@ folio resume TICKET
 folio resume TICKET --compact
 ```
 
-This prints the ticket, the latest handoff, accepted decisions, open children,
+This prints the ticket, the latest handoff (with the last written one beside it
+when the latest is a draft), accepted decisions, open children,
 plans, docs, and recent logs. Read the handoff outcome first. It is `succeeded` when the previous
 session finished its step and `failed` when it could not.
+A project updated with `--require-verify` refuses `done` until a passing verify
+run exists after the last written handoff. `--force "why"` closes it anyway and
+records the reason.
+`--compact` ends with `## Evidence`: the latest verify run and the open review
+findings.
 
 ## Write as you work
 
@@ -77,6 +94,27 @@ folder. Pass `--branch` or `--pr` to set them, or an empty value to leave them o
 `folio stop TICKET --outcome succeeded -` writes a handoff with the branch,
 commit and pull request of the current folder. It refuses uncommitted changes
 unless you pass `--allow-dirty`.
+
+Without a note, `folio stop` builds one from the checkout, the last handoff and
+the open children:
+
+```
+folio stop TICKET --outcome succeeded --draft   # print it, write nothing
+folio stop TICKET --outcome succeeded --yes     # write it as finished
+folio stop TICKET --outcome succeeded --auto    # write it marked as a draft
+```
+
+`folio hook stop` runs `--auto` at the end of each turn, on the ticket that
+`session start` would pick. It does nothing when no ticket resolves or when the
+session already wrote its own handoff.
+
+`folio hook pre-compact` writes a checkpoint work log before the host compacts
+the context: the latest verify run, open interview questions and the files
+touched.
+
+`--auto` accepts uncommitted changes and records them. A second run in the same
+session updates that draft. `--from TRANSCRIPT` adds the last message of a Claude
+transcript.
 
 Use `-` to read a body from stdin. A handoff belongs to one ticket and requires
 `--outcome succeeded|failed`. `failed` means the session could not finish, not
@@ -247,12 +285,14 @@ Read `folio tags` before you add a new tag.
 ```
 folio capture import --project PROJECT
 folio capture watch --project PROJECT
-folio capture hook session-start
-folio capture hook stop
+folio hook session-start
+folio hook stop
 folio capture prune --before-days 90 --dry-run
 folio capture status
-folio stats
+folio stats --since 30d
 folio doctor
+folio session start --ticket TICKET
+folio session end
 folio session list
 folio session show SESSION
 folio session attach SESSION TICKET
@@ -260,6 +300,15 @@ folio session summarize SESSION
 folio session snapshot SESSION
 folio session blob SESSION BLOB
 ```
+
+`folio stats` counts resumes and claim conflicts only when they are recorded.
+`FOLIO_USAGE=1` records them in `.folio/usage.ndjson`. It is off by default and
+never synced.
+
+`session start` picks the ticket from `--ticket`, `FOLIO_TICKET`, the ticket this
+checkout already started, the branch name, or the only `in_progress` ticket. It
+remembers the choice for the checkout and prints the compact resume. It does not
+guess between several tickets. `session end` forgets the choice.
 
 Capture reads Claude Code transcripts locally. It does not send them anywhere;
 `sync auto` commits the session files to Git. Raw transcripts stay in `.folio/`.
@@ -272,6 +321,8 @@ Write content is stored as a blob; large files above 2 MB are truncated.
 `folio-verify --ticket TICKET --folio-project PROJECT` calls `folio worklog
 write`; the verify report becomes a log entry. `folio worklog write` is available
 directly for other tools and prints the new entry id.
+`folio-verify` also passes `--run-id`, `--passed` and `--failed`, which the log
+keeps in its metadata with `source = folio-verify`.
 
 ## Review findings
 

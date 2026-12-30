@@ -1,3 +1,4 @@
+pub mod audit;
 pub mod claim;
 pub mod decision;
 pub mod entry;
@@ -18,7 +19,7 @@ pub mod ticket_event;
 
 pub use claim::Claim;
 pub use decision::{Decision, DecisionContent, DecisionOption, DecisionStatus};
-pub use entry::{Entry, EntryFilter, EntryKind, HandoffOutcome};
+pub use entry::{Entry, EntryFilter, EntryKind, HandoffOutcome, VerifyRun};
 pub use error::{DomainError, DomainResult};
 pub use feedback::{
     Feedback, FeedbackAnchor, FeedbackCorrection, FeedbackKind, FeedbackMessage, FeedbackStatus,

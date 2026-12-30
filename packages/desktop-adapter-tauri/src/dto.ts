@@ -50,6 +50,11 @@ type TicketDto = {
 	readonly archived: boolean
 	readonly created_at: string
 	readonly updated_at: string
+	readonly started_at: string | null
+	readonly closed_at: string | null
+	readonly updated_by: string
+	readonly archived_at: string | null
+	readonly archived_by: string
 }
 
 type EntryDto = {
@@ -65,11 +70,28 @@ type EntryDto = {
 	readonly pr: string
 	readonly external_ref: string
 	readonly outcome: string | null
+	readonly verify?: { readonly run_id: string; readonly passed: number; readonly failed: number } | null
 	readonly created_by: string
 	readonly tags: readonly string[]
 	readonly created_at: string
 	readonly updated_at: string
+	readonly updated_by: string
+	readonly archived: boolean
+	readonly archived_at: string | null
+	readonly archived_by: string
 }
+
+type AuditDto = {
+	readonly updated_by: string
+	readonly archived_at: string | null
+	readonly archived_by: string
+}
+
+const toAudit = (dto: AuditDto) => ({
+	...(dto.updated_by === '' ? {} : { updatedBy: dto.updated_by }),
+	...(dto.archived_at === null ? {} : { archivedAt: new Date(dto.archived_at) }),
+	...(dto.archived_by === '' ? {} : { archivedBy: dto.archived_by }),
+})
 
 const toProject = (dto: ProjectDto): Project => ({ ...dto })
 
@@ -95,6 +117,9 @@ const toTicket = (dto: TicketDto): Ticket => ({
 	archived: dto.archived,
 	createdAt: new Date(dto.created_at),
 	updatedAt: new Date(dto.updated_at),
+	...(dto.started_at === null ? {} : { startedAt: new Date(dto.started_at) }),
+	...(dto.closed_at === null ? {} : { closedAt: new Date(dto.closed_at) }),
+	...toAudit(dto),
 })
 
 const toEntry = (dto: EntryDto): Entry => ({
@@ -110,10 +135,13 @@ const toEntry = (dto: EntryDto): Entry => ({
 	pr: dto.pr,
 	...(dto.external_ref === '' ? {} : { externalRef: dto.external_ref }),
 	...(dto.outcome === null ? {} : { outcome: dto.outcome as HandoffOutcome }),
+	...(dto.verify ? { verify: { runId: dto.verify.run_id, passed: dto.verify.passed, failed: dto.verify.failed } } : {}),
 	createdBy: dto.created_by,
 	tags: dto.tags,
 	createdAt: new Date(dto.created_at),
 	updatedAt: new Date(dto.updated_at),
+	...(dto.archived ? { archived: true } : {}),
+	...toAudit(dto),
 })
 
 type PlanDto = {
@@ -221,6 +249,7 @@ type SearchHitDto = {
 	readonly slug: string | null
 	readonly title: string
 	readonly snippet: string
+	readonly archived: boolean
 }
 
 type TicketEventDto = {
@@ -342,6 +371,7 @@ const toSearchHit = (dto: SearchHitDto): SearchHit => ({
 	...(dto.slug === null ? {} : { slug: dto.slug }),
 	title: dto.title,
 	snippet: dto.snippet,
+	...(dto.archived ? { archived: true } : {}),
 })
 
 const toTicketEvent = (dto: TicketEventDto): TicketEvent => ({

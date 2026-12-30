@@ -1,4 +1,10 @@
-import type { Priority, Ticket, TicketStatus, Wayfinder } from '@thom/desktop-core/domain/ticket'
+import {
+	isTerminal,
+	type Priority,
+	type Ticket,
+	type TicketStatus,
+	type Wayfinder,
+} from '@thom/desktop-core/domain/ticket'
 import { TicketsError, type TicketsPort } from '@thom/desktop-core/ports/tickets'
 import { err, ok } from '@thom/safe-return'
 import { hoursBefore } from './clock'
@@ -174,6 +180,10 @@ const toTicket = (seed: TicketSeed): Ticket => ({
 	archived: seed.archived ?? false,
 	createdAt: hoursBefore(seed.hoursAgo + 24),
 	updatedAt: hoursBefore(seed.hoursAgo),
+	...(seed.status === 'open' ? {} : { startedAt: hoursBefore(seed.hoursAgo + 20) }),
+	...(isTerminal(seed.status) ? { closedAt: hoursBefore(seed.hoursAgo) } : {}),
+	updatedBy: 'demo',
+	...(seed.archived ? { archivedAt: hoursBefore(seed.hoursAgo), archivedBy: 'demo' } : {}),
 })
 
 const DEMO_TICKETS: readonly Ticket[] = SEEDS.map(toTicket)
@@ -237,17 +247,23 @@ const createFixtureTickets = (seed: readonly Ticket[] = DEMO_TICKETS): TicketsPo
 				(!seen.has(id) &&
 					(tickets.find(item => item.id === id)?.dependsOn ?? []).some(next => reaches(next, new Set([...seen, id]))))
 			if (edit.dependsOn?.some(id => reaches(id))) return err(TicketsError.Invalid)
-			const { dueDate, ...rest } = found
+			const { dueDate, archivedAt, archivedBy, ...rest } = found
+			const archive =
+				edit.archived === false ? {} : { ...(archivedAt ? { archivedAt } : {}), ...(archivedBy ? { archivedBy } : {}) }
 			const due = edit.dueDate === undefined ? dueDate : edit.dueDate === '' ? undefined : new Date(edit.dueDate)
 			return ok(
 				save({
 					...rest,
 					...(due === undefined ? {} : { dueDate: due }),
+					...archive,
 					...(edit.assignee !== undefined ? { assignee: edit.assignee.trim() } : {}),
 					...(title !== undefined ? { title } : {}),
 					...(edit.priority ? { priority: edit.priority } : {}),
 					...(edit.note !== undefined ? { note: edit.note } : {}),
-					...(edit.archived !== undefined ? { archived: edit.archived } : {}),
+					...(edit.archived === true && !found.archived
+						? { archived: true, archivedAt: new Date(), archivedBy: 'demo' }
+						: {}),
+					...(edit.archived === false ? { archived: false } : {}),
 					...(edit.dependsOn ? { dependsOn: edit.dependsOn } : {}),
 					...(edit.relatedTo ? { relatedTo: edit.relatedTo } : {}),
 					updatedAt: new Date(),

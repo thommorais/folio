@@ -1,6 +1,7 @@
 use folio_domain::{DomainError, DomainResult, Entry, EntryFilter, EntryKind, Slug, Status};
 
 use crate::{EntryUpdate, Folio, NewEntry};
+use folio_domain::audit::Archived;
 
 impl Folio {
     pub fn write_entry(&self, input: NewEntry) -> DomainResult<Entry> {
@@ -49,7 +50,7 @@ impl Folio {
         entry.set_branch(input.origin.branch, now)?;
         entry.set_pr(input.origin.pr, now)?;
         entry.set_external_ref(input.origin.external_ref, now)?;
-        self.entries.put(&entry)?;
+        self.entries.put(self.stamped(&mut entry))?;
         Ok(entry)
     }
 
@@ -59,10 +60,23 @@ impl Folio {
         filter: &EntryFilter,
     ) -> DomainResult<Vec<Entry>> {
         let project = self.project(project_ref)?;
-        let mut entries = self.entries.list(&project.id)?;
+        let mut entries = self.raw.entries.list(&project.id)?;
         entries.retain(|entry| filter.matches(entry));
         entries.sort_by_key(|entry| std::cmp::Reverse(entry.created_at));
         Ok(entries)
+    }
+
+    pub fn set_entry_archived(
+        &self,
+        project_ref: &str,
+        reference: &str,
+        archived: bool,
+    ) -> DomainResult<Entry> {
+        let project = self.project(project_ref)?;
+        let mut entry = self.entry_by_ref(&project, reference)?;
+        crate::set_archived(&mut entry, archived, &self.actor, self.clock.now())?;
+        self.entries.put(self.stamped(&mut entry))?;
+        Ok(entry)
     }
 
     pub fn get_entry(&self, project_ref: &str, reference: &str) -> DomainResult<Entry> {
@@ -93,7 +107,7 @@ impl Folio {
         let now = self.clock.now();
         if let Some(slug) = update.slug {
             let slug = Slug::parse(&slug)?;
-            if let Some(other) = self.entries.by_slug(&project.id, kind, &slug)?
+            if let Some(other) = self.raw.entries.by_slug(&project.id, kind, &slug)?
                 && other.id != entry.id
             {
                 return Err(DomainError::Conflict(format!(
@@ -129,7 +143,7 @@ impl Folio {
             entry.set_external_ref(external_ref, now)?;
         }
         entry.validate()?;
-        self.entries.put(&entry)?;
+        self.entries.put(self.stamped(&mut entry))?;
         if entry.slug != before.slug {
             self.entries.delete(&before)?;
         }
@@ -146,7 +160,7 @@ impl Folio {
         let project = self.project(project_ref)?;
         let mut entry = self.entry_of_kind(&project, kind, reference)?;
         entry.append(section, self.clock.now())?;
-        self.entries.put(&entry)?;
+        self.entries.put(self.stamped(&mut entry))?;
         Ok(entry)
     }
 
@@ -162,7 +176,7 @@ impl Folio {
         entry.body = body;
         entry.meta = meta;
         entry.updated_at = self.clock.now();
-        self.entries.put(&entry)?;
+        self.entries.put(self.stamped(&mut entry))?;
         Ok(entry)
     }
 
@@ -170,9 +184,11 @@ impl Folio {
         &self,
         project_ref: &str,
         include_closed: bool,
+        archived: Archived,
     ) -> DomainResult<Vec<Entry>> {
         let filter = EntryFilter {
             kind: Some(EntryKind::Handoff),
+            archived,
             ..EntryFilter::default()
         };
         let mut handoffs = self.list_entries(project_ref, &filter)?;

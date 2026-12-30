@@ -125,11 +125,12 @@ Each proposal states what to build, the mechanics, effort (**S** ≈ 1 day,
 `handoff write` at the end. Agents forget, especially at the end of a long
 session.
 
-**Status (2026-12-28).** Partly done under another name: `folio capture hook
-session-start|stop|pre-compact` exists, and session-start prints the compact
-ticket context. Not done: the `folio hook` names, `folio session start|end` and
-its `.folio/` marker, `FOLIO_HOOKS=0`, the pre-compact checkpoint log, and the
-hint line when no ticket resolves.
+**Status (2026-12-29).** `folio hook session-start|stop|pre-compact` exists,
+`folio capture hook` is an alias for it, `FOLIO_HOOKS=0` disables it, and
+session-start prints the compact ticket context. `folio session start|end` keeps
+a marker per checkout in `.folio/sessions.json`, and the hook reads it. Not done:
+the hint line when no ticket resolves. The pre-compact hook writes a checkpoint
+log, and skips one that repeats the last.
 
 **Proposal.** Treat session boundaries as the integration point, not the CLI
 invocation. Add a `folio hook` family and ship it in the Claude Code plugin. The
@@ -201,11 +202,12 @@ host-private; never make them the only path.
 **The issue.** Asking for a three-part prose briefing and an outcome at the end
 of a session is the worst possible moment to ask for writing.
 
-**Status (2026-12-28).** `folio stop` requires `--outcome` and the note text.
-`session summarize --handoff` writes a draft (`meta.draft = true`) keyed by
-session id, but only when run by hand. Not done: the stop hook writing the
-draft, `--draft`, `--auto`, `--from`, `--summarize`, `--yes`, the evidence-built
-draft and the "draft handoff" label in `resume`.
+**Status (2026-12-29).** `folio stop` builds a draft with `--draft`, `--auto`
+and `--yes`, and reads a transcript with `--from`. `--auto` marks the entry
+`draft = true` and updates it on a second run of the same session. The stop hook
+writes that draft. Not done: `failed` for a turn that errored, `--summarize` (the CLI has no model layer), the
+`## Evidence` section in the draft, and the plan next step. Traps counts the
+failing checks of the latest verify run. `resume` labels a draft and shows the last written handoff beside it.
 
 **Proposal.** Make the handoff **draft-first**: build a draft from local evidence
 already in the workspace, then let the agent or human edit it.
@@ -272,10 +274,12 @@ on the host's Stop hook. `init --hooks` installs SessionStart, Stop and
 PreCompact hooks; SessionStart prints compact ticket context. Write content is
 stored as blobs, snapshots are turn-linked and idempotent, and live sessions
 reconcile to ended after 60 seconds. MCP is explicitly **out of scope for this version**; the CLI
-and the agent instruction block are the only interfaces. Not done (2026-12-28):
-`init --project`, `--git`, `--force`, Git hooks for commits, and a `doctor`
-that checks the block content, installed hooks and plugin version (today it
-checks only that `CLAUDE.md` and `AGENTS.md` exist).
+and the agent instruction block are the only interfaces. `init --project` wires a code repository, `--git` adds
+a `post-commit` hook that records agent commits, and `--force` replaces a hook
+folio did not write. `doctor` reports the project binding,
+the folio blocks, the installed hooks and the last written handoff of the current
+folder. Not done (2026-12-30): a plugin version (there is no folio plugin) and
+the last resume age (`resume` records nothing).
 
 **Proposal.** One idempotent command that wires the agent environment.
 
@@ -497,10 +501,11 @@ make `--force` one flag away, and do not pretend Git gives strong coordination.
 
 **The issue.** The best evidence in the product is not wired into the work.
 
-**Status (2026-12-28).** Items 1 (body only) and 2 are done. Not done:
-structured verify `meta` (`run_id`, pass and fail counts), the latest-run
-summary and ticket badge, the completion gate (3), and the `## Evidence`
-section in `resume --compact` (4).
+**Status (2026-12-29).** Items 1 and 2 are done: a verify log keeps `run_id` and
+the pass and fail counts in its `meta`. Not done: the latest-run summary and
+ticket badge. The completion gate (3) is done: `project update
+--require-verify` opts in, and only written handoffs count, not drafts. The
+`## Evidence` section in `resume --compact` (4) is done.
 
 **Proposal.** Make evidence a first-class part of the ticket.
 
@@ -536,8 +541,11 @@ link and evidence, not a full sync.
 ### 4.8 Prove it: instrumentation and a benchmark
 
 **Status.** `folio stats` and `folio doctor` now expose local workspace, capture
-and sync counts. `stats` has no `--since` and none of the loop metrics below
-(2026-12-28). The benchmark is not run yet.
+and sync counts. `stats --since` reports sessions ending with a written or draft
+handoff, stale tickets and median time to first log. With `FOLIO_USAGE=1`,
+resumes, estimated compact resume tokens and claim conflicts are recorded in
+`.folio/usage.ndjson`, which is never synced.
+The benchmark is not run yet.
 
 **Proposal.** Instrument the loop locally, then run a small honest benchmark.
 
@@ -628,8 +636,8 @@ stale dataset teaches the wrong lesson.
 `folio resume <ticket> --compact` should be deterministic, capped at ~1,200
 tokens, and ordered so truncation removes the least important lines first.
 
-**Status (2026-12-28).** `--compact` exists with fixed per-section limits. The
-token budget, the truncation order and the `## Evidence` section are not done.
+**Status (2026-12-29).** `--compact` exists with fixed per-section limits. The
+token budget (4,800 characters) and the truncation order are done.
 
 ```
 ticket: oauth-callback-rejects-state · "OAuth callback rejects state on retry"

@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::io;
 
-use folio_verify::folio::{Ran, Target, body, log};
+use folio_verify::folio::{Evidence, Ran, Target, body, log};
 use folio_verify::report::{Measured, Report};
 use verify_events::{Check, Judgment, Status};
 
@@ -23,6 +23,14 @@ fn ran(stdout: &str, stderr: &str, code: i32) -> io::Result<Ran> {
     })
 }
 
+fn evidence() -> Evidence {
+    Evidence {
+        run_id: "run1".into(),
+        passed: 2,
+        failed: 0,
+    }
+}
+
 fn ticket(id: &str) -> Target {
     Target {
         ticket: id.into(),
@@ -38,7 +46,12 @@ fn log_writes_a_worklog_on_the_ticket() {
         ..ticket("abc")
     };
 
-    let note = log(&target, "body", &fake(ran("wl123\n", "", 0), &call));
+    let note = log(
+        &target,
+        &evidence(),
+        "body",
+        &fake(ran("wl123\n", "", 0), &call),
+    );
 
     assert_eq!(
         call.borrow().0,
@@ -50,7 +63,13 @@ fn log_writes_a_worklog_on_the_ticket() {
             "--ticket",
             "abc",
             "--project",
-            "journ/folio/folio"
+            "journ/folio/folio",
+            "--run-id",
+            "run1",
+            "--passed",
+            "2",
+            "--failed",
+            "0"
         ]
     );
     assert_eq!(call.borrow().1, "body");
@@ -65,11 +84,19 @@ fn log_writes_on_the_plan_without_a_project() {
         ..Target::default()
     };
 
-    let note = log(&target, "body", &fake(ran("wl9\n", "", 0), &call));
+    let note = log(
+        &target,
+        &evidence(),
+        "body",
+        &fake(ran("wl9\n", "", 0), &call),
+    );
 
     assert_eq!(
         call.borrow().0,
-        ["folio", "worklog", "write", "-", "--plan", "p1"]
+        [
+            "folio", "worklog", "write", "-", "--plan", "p1", "--run-id", "run1", "--passed", "2",
+            "--failed", "0"
+        ]
     );
     assert_eq!(note, "Wrote the run log to plan p1 as work log wl9.");
 }
@@ -103,7 +130,10 @@ fn log_says_why_nothing_was_written() {
         ),
     ] {
         let call = Call::default();
-        assert_eq!(log(&ticket("abc"), "body", &fake(result, &call)), want);
+        assert_eq!(
+            log(&ticket("abc"), &evidence(), "body", &fake(result, &call)),
+            want
+        );
     }
 }
 

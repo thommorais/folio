@@ -39,6 +39,7 @@ const hrefOf = (hit: SearchHit): string | undefined => {
 
 const CommandPalette = (props: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void }) => {
 	const content = useIntlayer('search')
+	const records = useIntlayer('records')
 	const navigation = useIntlayer('navigation')
 	const shell = useShell()
 	const location = useLocation()
@@ -212,7 +213,14 @@ const CommandPalette = (props: { readonly open: boolean; readonly onOpenChange: 
 																		{content.kinds[hit.kind].value}
 																	</span>
 																	<span class='flex min-w-0 flex-1 flex-col'>
-																		<span class='text-fg truncate text-[13px]'>{hit.title}</span>
+																		<span class='flex min-w-0 items-baseline gap-2'>
+																			<span class='text-fg truncate text-[13px]'>{hit.title}</span>
+																			<Show when={hit.archived}>
+																				<span class='text-faint shrink-0 font-mono text-[10px]'>
+																					{records.archivedTag.value}
+																				</span>
+																			</Show>
+																		</span>
 																		<Show when={hit.snippet}>
 																			<span class='text-muted truncate text-xs'>{hit.snippet}</span>
 																		</Show>

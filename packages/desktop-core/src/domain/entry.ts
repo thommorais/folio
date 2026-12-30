@@ -6,6 +6,14 @@ type EntryKind = (typeof ENTRY_KINDS)[number]
 
 type HandoffOutcome = 'succeeded' | 'failed'
 
+type VerifyCounts = {
+	readonly runId: string
+	readonly passed: number
+	readonly failed: number
+}
+
+type VerifyRun = VerifyCounts & { readonly at: Date }
+
 type Entry = {
 	readonly id: string
 	readonly projectId: string
@@ -19,10 +27,15 @@ type Entry = {
 	readonly pr: string
 	readonly externalRef?: string
 	readonly outcome?: HandoffOutcome
+	readonly verify?: VerifyCounts
 	readonly createdBy: string
 	readonly tags: readonly string[]
 	readonly createdAt: Date
 	readonly updatedAt: Date
+	readonly archived?: boolean
+	readonly updatedBy?: string
+	readonly archivedAt?: Date
+	readonly archivedBy?: string
 }
 
 type EntryDay = {
@@ -38,6 +51,12 @@ const entryHeadline = (entry: Entry): string => {
 	return line.replace(/^\s*#+\s*/, '').trim()
 }
 
+const latestVerifyRun = (entries: readonly Entry[]): VerifyRun | undefined =>
+	entries.reduce<VerifyRun | undefined>((latest, entry) => {
+		if (!entry.verify || entry.archived || (latest && latest.at >= entry.createdAt)) return latest
+		return { ...entry.verify, at: entry.createdAt }
+	}, undefined)
+
 const groupEntriesByDay = (entries: readonly Entry[]): readonly EntryDay[] =>
 	entries.reduce<EntryDay[]>((days, entry) => {
 		const day = dayKey(entry.createdAt)
@@ -46,5 +65,5 @@ const groupEntriesByDay = (entries: readonly Entry[]): readonly EntryDay[] =>
 		return [...days, { day, date: entry.createdAt, entries: [entry] }]
 	}, [])
 
-export { ENTRY_KINDS, entryHeadline, groupEntriesByDay }
-export type { Entry, EntryDay, EntryKind, HandoffOutcome }
+export { ENTRY_KINDS, entryHeadline, groupEntriesByDay, latestVerifyRun }
+export type { Entry, EntryDay, EntryKind, HandoffOutcome, VerifyRun }

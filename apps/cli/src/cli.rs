@@ -24,6 +24,20 @@ pub struct Scope {
     pub project: Option<String>,
 }
 
+#[derive(Args, Clone, Copy, Debug, Default)]
+pub struct ArchiveFlags {
+    #[arg(long, help = "include archived records")]
+    pub all: bool,
+    #[arg(long, conflicts_with = "all", help = "only archived records")]
+    pub archived: bool,
+}
+
+impl ArchiveFlags {
+    pub fn filter(self) -> folio_domain::audit::Archived {
+        folio_domain::audit::Archived::from_flags(self.all, self.archived)
+    }
+}
+
 #[derive(Args)]
 pub struct Page {
     #[arg(long, value_parser = clap::value_parser!(u32).range(1..), help = "maximum rows")]
@@ -43,6 +57,23 @@ pub enum Command {
         agent: Option<String>,
         #[arg(long)]
         hooks: bool,
+        #[arg(
+            long,
+            help = "find or create this project and bind the current folder to it"
+        )]
+        project: Option<String>,
+        #[arg(
+            long,
+            requires = "project",
+            help = "record each commit on the agent session that made it"
+        )]
+        git: bool,
+        #[arg(
+            long,
+            requires = "git",
+            help = "replace a post-commit hook folio did not write"
+        )]
+        force: bool,
     },
     #[command(
         about = "Show or select the default project",
@@ -60,7 +91,38 @@ pub enum Command {
         here: bool,
     },
     Status,
-    Stats,
+    Stats {
+        #[arg(
+            long,
+            value_name = "DAYS",
+            value_parser = days,
+            help = "limit the loop metrics to this window, such as 30d"
+        )]
+        since: Option<u32>,
+    },
+    #[command(
+        about = "Fill ticket start, close and archive times from ticket history",
+        long_about = "Fill ticket start, close and archive times from ticket history.\n\nReads events.ndjson of each ticket. A time stays empty when no event records it. Values that are set are kept."
+    )]
+    Backfill {
+        #[arg(long, help = "count the tickets to fill and write nothing")]
+        dry_run: bool,
+    },
+    #[command(
+        about = "Remove deleted records for good",
+        long_about = "Remove deleted records for good.\n\nDeleting a record only marks it, so `restore` can bring it back. Purge removes every deleted record, unlinks what points to it, and removes the logs and handoffs that belong to a purged ticket or plan."
+    )]
+    Purge {
+        #[arg(short, long, help = "purge only this project; leaves knowledge alone")]
+        project: Option<String>,
+        #[arg(
+            long,
+            help = "purge only records deleted at least this long ago: 12h, 30d, 2w"
+        )]
+        older_than: Option<String>,
+        #[arg(long, help = "confirm that the records go for good")]
+        yes: bool,
+    },
     Doctor,
     #[command(alias = "projects")]
     Project {
@@ -131,14 +193,20 @@ pub enum Command {
     },
     #[command(
         about = "End a session on a ticket with a handoff",
-        long_about = "End a session on a ticket with a handoff.\n\nRecords the note with the branch, commit and pull request of the current folder. Refuses while that folder has uncommitted changes: commit first, or pass --allow-dirty to record the paths.\n\nUse it only for a ticket that stays open with work left."
+        long_about = "End a session on a ticket with a handoff.\n\nRecords the note with the branch, commit and pull request of the current folder. Refuses while that folder has uncommitted changes: commit first, or pass --allow-dirty to record the paths.\n\nWithout a note, pass --draft, --auto or --yes to build one from the checkout, the last handoff and the open children.\n\nUse it only for a ticket that stays open with work left."
     )]
     Stop {
         #[command(flatten)]
         scope: Scope,
         ticket: String,
-        #[arg(help = "the note: state, next step, traps; or - for stdin")]
-        note: String,
+        #[arg(
+            help = "the note: state, next step, traps; or - for stdin",
+            required_unless_present_any = ["draft", "auto", "yes"],
+            conflicts_with_all = ["draft", "auto", "yes"]
+        )]
+        note: Option<String>,
+        #[command(flatten)]
+        drafting: Drafting,
         #[arg(
             long,
             help = "succeeded or failed; failed means the session could not finish its step"
@@ -248,6 +316,9 @@ pub enum Command {
         #[command(subcommand)]
         command: CaptureCommand,
     },
+    Hook {
+        event: String,
+    },
     Session {
         #[command(flatten)]
         scope: Scope,
@@ -263,7 +334,10 @@ pub enum ProjectCommand {
         #[arg(long, default_value = "")]
         description: String,
     },
-    List,
+    List {
+        #[arg(long, help = "only deleted records, which purge removes for good")]
+        deleted: bool,
+    },
     #[command(alias = "get")]
     Show {
         project: String,
@@ -279,6 +353,10 @@ pub enum ProjectCommand {
         name: Option<String>,
         #[arg(long, help = "empty clears it")]
         description: Option<String>,
+        #[arg(long, help = "refuse done without a passing verify run")]
+        require_verify: bool,
+        #[arg(long, conflicts_with = "require_verify")]
+        no_require_verify: bool,
         #[arg(long)]
         archive: bool,
         #[arg(long)]
@@ -289,6 +367,18 @@ pub enum ProjectCommand {
         project: String,
         #[arg(long, help = "confirm that everything under the project goes too")]
         yes: bool,
+    },
+    #[command(about = "Archive: hide from lists until unarchived")]
+    Archive {
+        project: String,
+    },
+    #[command(about = "Bring an archived record back to the lists")]
+    Unarchive {
+        project: String,
+    },
+    #[command(about = "Bring back a deleted record")]
+    Restore {
+        project: String,
     },
 }
 
@@ -344,6 +434,8 @@ pub enum TicketCommand {
         priority: Option<String>,
         #[arg(long, conflicts_with = "all", help = "only archived tickets")]
         archived: bool,
+        #[arg(long, help = "only deleted records, which purge removes for good")]
+        deleted: bool,
         #[command(flatten)]
         page: Page,
     },
@@ -400,6 +492,13 @@ pub enum TicketCommand {
             help = "replaces the blockers; empty clears them"
         )]
         depends_on: Option<Vec<String>>,
+        #[arg(
+            long,
+            value_name = "REASON",
+            requires = "status",
+            help = "set done past the verify gate and record why"
+        )]
+        force: Option<String>,
     },
     Resolve {
         ticket: String,
@@ -408,6 +507,13 @@ pub enum TicketCommand {
         detail: Option<String>,
         #[arg(long, help = "close as cancelled: ruled out of scope")]
         cancel: bool,
+        #[arg(
+            long,
+            value_name = "REASON",
+            conflicts_with = "cancel",
+            help = "close past the verify gate and record why"
+        )]
+        force: Option<String>,
     },
     Children {
         ticket: String,
@@ -433,6 +539,18 @@ pub enum TicketCommand {
     Delete {
         ticket: String,
     },
+    #[command(about = "Archive: hide from lists until unarchived")]
+    Archive {
+        ticket: String,
+    },
+    #[command(about = "Bring an archived record back to the lists")]
+    Unarchive {
+        ticket: String,
+    },
+    #[command(about = "Bring back a deleted record")]
+    Restore {
+        ticket: String,
+    },
 }
 
 #[derive(Subcommand)]
@@ -454,6 +572,10 @@ pub enum PlanCommand {
         #[arg(long)]
         ticket: Option<String>,
         #[command(flatten)]
+        archive: ArchiveFlags,
+        #[arg(long, help = "only deleted records, which purge removes for good")]
+        deleted: bool,
+        #[command(flatten)]
         page: Page,
     },
     #[command(alias = "get")]
@@ -474,6 +596,12 @@ pub enum PlanCommand {
     },
     #[command(about = "Delete a plan: its logs go too, other records are detached")]
     Delete { plan: String },
+    #[command(about = "Archive: hide from lists until unarchived")]
+    Archive { plan: String },
+    #[command(about = "Bring an archived record back to the lists")]
+    Unarchive { plan: String },
+    #[command(about = "Bring back a deleted record")]
+    Restore { plan: String },
 }
 
 #[derive(Subcommand)]
@@ -516,6 +644,10 @@ pub enum EntryCommand {
         #[arg(long, help = "created on or before this date or RFC 3339 time")]
         until: Option<String>,
         #[command(flatten)]
+        archive: ArchiveFlags,
+        #[arg(long, help = "only deleted records, which purge removes for good")]
+        deleted: bool,
+        #[command(flatten)]
         page: Page,
     },
     #[command(alias = "get")]
@@ -549,6 +681,12 @@ pub enum EntryCommand {
     },
     #[command(about = "Delete an entry")]
     Delete { entry: String },
+    #[command(about = "Archive: hide from lists until unarchived")]
+    Archive { entry: String },
+    #[command(about = "Bring an archived record back to the lists")]
+    Unarchive { entry: String },
+    #[command(about = "Bring back a deleted record")]
+    Restore { entry: String },
 }
 
 #[derive(Subcommand)]
@@ -570,10 +708,20 @@ pub enum LogCommand {
         #[arg(short, long)]
         query: Option<String>,
         #[command(flatten)]
+        archive: ArchiveFlags,
+        #[arg(long, help = "only deleted records, which purge removes for good")]
+        deleted: bool,
+        #[command(flatten)]
         page: Page,
     },
     #[command(about = "Delete a log")]
     Delete { log: String },
+    #[command(about = "Archive: hide from lists until unarchived")]
+    Archive { log: String },
+    #[command(about = "Bring an archived record back to the lists")]
+    Unarchive { log: String },
+    #[command(about = "Bring back a deleted record")]
+    Restore { log: String },
 }
 
 #[derive(Subcommand)]
@@ -590,11 +738,20 @@ pub enum HandoffCommand {
     List {
         #[arg(long)]
         ticket: Option<String>,
-        #[arg(long, help = "include the handoffs of done and cancelled tickets")]
+        #[arg(
+            long,
+            help = "include the handoffs of done and cancelled tickets, and archived handoffs"
+        )]
         all: bool,
+        #[arg(long, conflicts_with = "all", help = "only archived handoffs")]
+        archived: bool,
         #[command(flatten)]
         page: Page,
     },
+    #[command(about = "Archive: hide from lists until unarchived")]
+    Archive { handoff: String },
+    #[command(about = "Bring an archived record back to the lists")]
+    Unarchive { handoff: String },
 }
 
 #[derive(Args)]
@@ -633,6 +790,10 @@ pub enum KnowledgeCommand {
         #[arg(short, long)]
         query: Option<String>,
         #[command(flatten)]
+        archive: ArchiveFlags,
+        #[arg(long, help = "only deleted records, which purge removes for good")]
+        deleted: bool,
+        #[command(flatten)]
         page: Page,
     },
     #[command(alias = "get")]
@@ -653,6 +814,12 @@ pub enum KnowledgeCommand {
     },
     #[command(about = "Delete a note")]
     Delete { note: String },
+    #[command(about = "Archive: hide from lists until unarchived")]
+    Archive { note: String },
+    #[command(about = "Bring an archived record back to the lists")]
+    Unarchive { note: String },
+    #[command(about = "Bring back a deleted record")]
+    Restore { note: String },
 }
 
 #[derive(Subcommand)]
@@ -739,6 +906,8 @@ pub enum DecisionCommand {
         #[arg(short, long, help = "match the title")]
         query: Option<String>,
         #[command(flatten)]
+        archive: ArchiveFlags,
+        #[command(flatten)]
         page: Page,
     },
     Show {
@@ -770,6 +939,14 @@ pub enum DecisionCommand {
         )]
         dir: Option<PathBuf>,
     },
+    #[command(about = "Archive: hide from lists until unarchived")]
+    Archive {
+        number: u32,
+    },
+    #[command(about = "Bring an archived record back to the lists")]
+    Unarchive {
+        number: u32,
+    },
 }
 
 #[allow(clippy::large_enum_variant)]
@@ -785,6 +962,8 @@ pub enum InterviewCommand {
     List {
         #[arg(long)]
         status: Option<String>,
+        #[command(flatten)]
+        archive: ArchiveFlags,
         #[command(flatten)]
         page: Page,
     },
@@ -860,6 +1039,14 @@ pub enum InterviewCommand {
         #[arg(long, default_value = "agent")]
         role: String,
     },
+    #[command(about = "Archive: hide from lists until unarchived")]
+    Archive {
+        interview: String,
+    },
+    #[command(about = "Bring an archived record back to the lists")]
+    Unarchive {
+        interview: String,
+    },
 }
 
 #[allow(clippy::large_enum_variant)]
@@ -890,6 +1077,8 @@ pub enum FeedbackCommand {
         #[arg(long)]
         status: Option<String>,
         #[command(flatten)]
+        archive: ArchiveFlags,
+        #[command(flatten)]
         page: Page,
     },
     Show {
@@ -917,6 +1106,53 @@ pub enum FeedbackCommand {
     Dismiss {
         feedback: String,
     },
+    #[command(about = "Archive: hide from lists until unarchived")]
+    Archive {
+        feedback: String,
+    },
+    #[command(about = "Bring an archived record back to the lists")]
+    Unarchive {
+        feedback: String,
+    },
+}
+
+#[derive(Args)]
+pub struct Evidence {
+    #[arg(
+        long,
+        requires_all = ["passed", "failed"],
+        help = "id of the folio-verify run that this log reports"
+    )]
+    pub run_id: Option<String>,
+    #[arg(long, requires = "run_id", help = "checks that passed in that run")]
+    pub passed: Option<u32>,
+    #[arg(long, requires = "run_id", help = "checks that failed in that run")]
+    pub failed: Option<u32>,
+}
+
+#[derive(Args)]
+pub struct Drafting {
+    #[arg(
+        long,
+        group = "mode",
+        help = "print a handoff built from local evidence"
+    )]
+    pub draft: bool,
+    #[arg(
+        long,
+        group = "mode",
+        help = "write that draft, marked as a draft, even with uncommitted changes"
+    )]
+    pub auto: bool,
+    #[arg(long, group = "mode", help = "write that draft as a finished handoff")]
+    pub yes: bool,
+    #[arg(
+        long,
+        requires = "mode",
+        conflicts_with = "note",
+        help = "add the last message of this Claude transcript to the draft"
+    )]
+    pub from: Option<PathBuf>,
 }
 
 #[derive(Subcommand)]
@@ -957,6 +1193,13 @@ pub enum CaptureCommand {
 
 #[derive(Subcommand)]
 pub enum SessionCommand {
+    #[command(about = "Bind this checkout to a ticket and print its compact resume")]
+    Start {
+        #[arg(long)]
+        ticket: Option<String>,
+    },
+    #[command(about = "Forget the ticket bound to this checkout")]
+    End,
     List {
         #[arg(long, help = "list the sessions of every project")]
         all: bool,
@@ -1006,6 +1249,8 @@ pub enum WorklogCommand {
         ticket: Option<String>,
         #[arg(long)]
         plan: Option<String>,
+        #[command(flatten)]
+        evidence: Evidence,
     },
     #[command(about = "List the logs of a ticket or plan, like `log list`")]
     List {
@@ -1015,6 +1260,10 @@ pub enum WorklogCommand {
         plan: Option<String>,
         #[arg(short, long)]
         query: Option<String>,
+        #[command(flatten)]
+        archive: ArchiveFlags,
+        #[arg(long, help = "only deleted records, which purge removes for good")]
+        deleted: bool,
         #[command(flatten)]
         page: Page,
     },
@@ -1032,4 +1281,11 @@ pub enum ReviewCommand {
         #[arg(long)]
         all: bool,
     },
+}
+
+fn days(value: &str) -> Result<u32, String> {
+    value
+        .strip_suffix('d')
+        .and_then(|number| number.parse().ok())
+        .ok_or_else(|| "give a number of days, such as 30d".to_string())
 }
