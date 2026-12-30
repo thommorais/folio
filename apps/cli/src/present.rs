@@ -426,20 +426,6 @@ impl From<&SyncReport> for SyncReportView {
 }
 
 #[derive(Serialize)]
-pub struct MigrationView {
-    pub projects: usize,
-    pub tickets: usize,
-    pub plans: usize,
-    pub entries: usize,
-    pub decisions: usize,
-    pub interviews: usize,
-    pub feedback: usize,
-    pub interview_events: usize,
-    pub knowledge: usize,
-    pub skipped: BTreeMap<String, usize>,
-}
-
-#[derive(Serialize)]
 pub struct DecisionOptionView {
     pub key: String,
     pub text: String,

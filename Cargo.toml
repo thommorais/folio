@@ -10,7 +10,6 @@ members = [
   "packages/folio-adapter-claude",
   "packages/folio-adapter-git",
   "packages/folio-adapter-markdown",
-  "packages/folio-adapter-pocketbase",
   "packages/folio-search",
   "packages/plugin-setup",
   "packages/verify-events",

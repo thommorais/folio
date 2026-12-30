@@ -15,11 +15,9 @@ use flate2::write::GzEncoder;
 use folio_adapter_claude::{ClaudeSessionRef, ClaudeSource, ParseOptions};
 use folio_adapter_git::GitSync;
 use folio_adapter_markdown::MarkdownStore;
-use folio_adapter_pocketbase::PocketBaseReader;
 use folio_application::ports::{
-    DecisionStore, EntryStore, FeedbackStore, InterviewStore, KnowledgeStore, PlanStore,
-    ProjectStore, SessionBlobStore, SessionEventStore, SessionStore, SyncPort, TicketStore,
-    WorkspaceStore,
+    DecisionStore, EntryStore, FeedbackStore, InterviewStore, KnowledgeStore, ProjectStore,
+    SessionBlobStore, SessionEventStore, SessionStore, SyncPort, TicketStore, WorkspaceStore,
 };
 use folio_application::{
     DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, InterviewFilter, KnowledgeFilter,
@@ -37,9 +35,9 @@ use folio_search::{SearchFilter, SearchIndex};
 
 use crate::cli::{
     CaptureCommand, Cli, Command, DecisionCommand, Drafting, EntryCommand, Evidence,
-    FeedbackCommand, HandoffCommand, InterviewCommand, KnowledgeCommand, LogCommand,
-    MigrateCommand, Page, PlanCommand, ProjectCommand, ReviewCommand, SessionCommand,
-    SkillsCommand, SyncCommand, TicketCommand, WorklogCommand,
+    FeedbackCommand, HandoffCommand, InterviewCommand, KnowledgeCommand, LogCommand, Page,
+    PlanCommand, ProjectCommand, ReviewCommand, SessionCommand, SkillsCommand, SyncCommand,
+    TicketCommand, WorklogCommand,
 };
 use crate::draft;
 use crate::export;
@@ -160,7 +158,6 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
             }
             skills()
         }
-        Command::Migrate { command } => migrate(cli.root, command),
         Command::Decision { scope, command } => decision(cli.root, scope.project, command),
         Command::Interview { scope, command } => interview(cli.root, scope.project, command),
         Command::Feedback { scope, command } => feedback(cli.root, scope.project, command),
@@ -1218,54 +1215,6 @@ fn parse_decision_option(value: &str) -> anyhow::Result<DecisionOption> {
         Vec::new(),
         Vec::new(),
     )?)
-}
-
-fn migrate(root: Option<PathBuf>, command: MigrateCommand) -> anyhow::Result<()> {
-    let MigrateCommand::PocketBase { db, dry_run, force } = command;
-    let root = workspace_root(root)?;
-    let store = MarkdownStore::new(root.clone());
-    WorkspaceStore::info(&store)?;
-    let snapshot = PocketBaseReader::new(db).snapshot()?;
-    let view = output::migration_view(&snapshot);
-    if dry_run {
-        output::migration(&view);
-        return Ok(());
-    }
-    let _lock = runtime::lock(root)?;
-    if !force && !ProjectStore::list(&store)?.is_empty() {
-        bail!(Failure::rejected(
-            "workspace already has projects; pass --force to merge"
-        ));
-    }
-    for project in &snapshot.projects {
-        ProjectStore::put(&store, project)?;
-    }
-    for plan in &snapshot.plans {
-        PlanStore::put(&store, plan)?;
-    }
-    for ticket in &snapshot.tickets {
-        TicketStore::put(&store, ticket)?;
-    }
-    for entry in &snapshot.entries {
-        EntryStore::put(&store, entry)?;
-    }
-    for decision in &snapshot.decisions {
-        folio_application::ports::DecisionStore::put(&store, decision)?;
-    }
-    for interview in &snapshot.interviews {
-        folio_application::ports::InterviewStore::put(&store, interview)?;
-    }
-    for item in &snapshot.feedback {
-        folio_application::ports::FeedbackStore::put(&store, item)?;
-    }
-    for event in &snapshot.interview_events {
-        folio_application::ports::InterviewEventStore::put(&store, event)?;
-    }
-    for note in &snapshot.knowledge {
-        KnowledgeStore::put(&store, note)?;
-    }
-    output::migration(&view);
-    Ok(())
 }
 
 fn skills() -> anyhow::Result<()> {

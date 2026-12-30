@@ -257,10 +257,6 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<SkillsCommand>,
     },
-    Migrate {
-        #[command(subcommand)]
-        command: MigrateCommand,
-    },
     Decision {
         #[command(flatten)]
         scope: Scope,
@@ -328,19 +324,6 @@ pub enum Command {
         scope: Scope,
         #[command(subcommand)]
         command: SessionCommand,
-    },
-}
-
-#[derive(Subcommand)]
-pub enum MigrateCommand {
-    #[command(name = "pocketbase")]
-    PocketBase {
-        #[arg(long)]
-        db: PathBuf,
-        #[arg(long)]
-        dry_run: bool,
-        #[arg(long)]
-        force: bool,
     },
 }
 

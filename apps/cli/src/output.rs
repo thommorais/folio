@@ -13,10 +13,9 @@ use serde::Serialize;
 
 use crate::present::{
     CaptureStatusView, ClaimView, DecisionView, DoctorView, EntryView, FeedbackView,
-    FinishedInterviewView, InterviewEventView, InterviewView, KnowledgeView, MigrationView,
-    PendingInterviewView, PlanView, ProjectSummaryView, ProjectView, RemovalView, ResumeView,
-    SearchHitView, SyncReportView, SyncStatusView, TagCountView, TicketView, WorkspaceStatusView,
-    WorkspaceView,
+    FinishedInterviewView, InterviewEventView, InterviewView, KnowledgeView, PendingInterviewView,
+    PlanView, ProjectSummaryView, ProjectView, RemovalView, ResumeView, SearchHitView,
+    SyncReportView, SyncStatusView, TagCountView, TicketView, WorkspaceStatusView, WorkspaceView,
 };
 use crate::scope::Selection;
 
@@ -621,46 +620,6 @@ pub fn workspace_status_view(
         root: root.display().to_string(),
         projects,
         knowledge,
-    }
-}
-
-pub fn migration(view: &MigrationView) {
-    if is_json() {
-        emit(view);
-        return;
-    }
-    println!(
-        "migrated {} projects, {} tickets, {} plans, {} entries, {} decisions, {} interviews, {} feedback, {} events, {} knowledge",
-        view.projects,
-        view.tickets,
-        view.plans,
-        view.entries,
-        view.decisions,
-        view.interviews,
-        view.feedback,
-        view.interview_events,
-        view.knowledge
-    );
-    if !view.skipped.is_empty() {
-        println!("skipped:");
-        for (reason, count) in &view.skipped {
-            println!("  {reason}: {count}");
-        }
-    }
-}
-
-pub fn migration_view(snapshot: &folio_adapter_pocketbase::MigrationSnapshot) -> MigrationView {
-    MigrationView {
-        projects: snapshot.projects.len(),
-        tickets: snapshot.tickets.len(),
-        plans: snapshot.plans.len(),
-        entries: snapshot.entries.len(),
-        decisions: snapshot.decisions.len(),
-        interviews: snapshot.interviews.len(),
-        feedback: snapshot.feedback.len(),
-        interview_events: snapshot.interview_events.len(),
-        knowledge: snapshot.knowledge.len(),
-        skipped: snapshot.skipped.clone(),
     }
 }
 
