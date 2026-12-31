@@ -134,7 +134,8 @@ tsc, vitest, jest, eslint and oxlint. For other tools the parser is fallback,
 and diagnostics gives lines that look like errors. diagnostics_note says what
 was shortened, left out or not recognized. It never changes the exit code.
 
-Each run is saved on this computer, up to the last 200. run_id names it.
+Each run is saved on this computer, up to the last 200 for each repository and
+the last 50 --test runs that passed. run_id names it.
 folio-verify runs lists the saved runs of the folder, and folio-verify show
 <run> gives one again with the failures found in it. Neither runs a check.
 current is true when the files of the repository, committed or not, and the
