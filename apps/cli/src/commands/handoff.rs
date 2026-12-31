@@ -1,17 +1,20 @@
-use std::path::PathBuf;
+use std::env;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use folio_adapter_git::GitHistory;
-use folio_application::{EntryOrigin, HandedOff, HandoffMode, HandoffRequest, NewEntry, Target};
+use folio_application::{
+    EntryOrigin, Folio, HandedOff, HandoffMode, HandoffRequest, NewEntry, Target,
+};
 use folio_domain::audit::Archived;
-use folio_domain::{EntryKind, EntrySource, HandoffOutcome, Id};
+use folio_domain::{EntryKind, EntrySource, HandoffOutcome, Id, Status, Ticket};
 
-use super::checkout::{checkout_branch, current_checkout};
+use super::checkout::{checkout_branch, checkout_of, current_checkout};
 use super::input::{paged, project_of, read_text};
 use super::provenance::{current_provenance, stamp_model, stamped_provenance};
 use crate::cli::{Drafting, HandoffCommand};
-use crate::{draft, output, runtime, scope, usage};
+use crate::{draft, marker, output, runtime, scope, usage};
 
 const PULL_REQUEST_TIMEOUT: Duration = Duration::from_secs(2);
 
@@ -196,7 +199,22 @@ pub(super) fn resume(
         None
     };
     usage::resumed(&root, resume.ticket.id.as_str(), text.as_deref());
+    if let Some(bound) = other_bound_ticket(&root, &folio, &resume.ticket) {
+        eprintln!(
+            "folio: this checkout is bound to {}; to work on this ticket, run `folio session start --ticket {}`",
+            bound.slug, resume.ticket.slug
+        );
+    }
     Ok(())
+}
+
+fn other_bound_ticket(root: &Path, folio: &Folio, resumed: &Ticket) -> Option<Ticket> {
+    let checkout = checkout_of(&env::current_dir().ok()?);
+    let binding = marker::get(root, &checkout).ok()??;
+    let project = folio.locate(None, Target::Ticket, &binding.ticket).ok()?;
+    let bound = folio.ticket_ref(&project, &binding.ticket).ok()?;
+    let is_open = !matches!(bound.status, Status::Done | Status::Cancelled);
+    (is_open && bound.id != resumed.id).then_some(bound)
 }
 
 pub(super) fn open_pull_request() -> Option<String> {

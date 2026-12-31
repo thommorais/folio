@@ -36,7 +36,7 @@ mod ticket;
 mod transfer;
 
 pub(crate) use checkout::checkout_of;
-pub(crate) use session::resolve_session_ticket;
+pub(crate) use session::{resolve_session_ticket, ticket_handed_off_by};
 
 pub fn run(cli: Cli) -> anyhow::Result<()> {
     match cli.command {

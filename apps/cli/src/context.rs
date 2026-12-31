@@ -5,7 +5,7 @@ use folio_application::{Choice, Folio, Pinned, Resume, Rule};
 use folio_domain::{HandoffOutcome, Project, Ticket};
 use serde_json::{Value, json};
 
-use crate::commands::{checkout_of, resolve_session_ticket};
+use crate::commands::{checkout_of, resolve_session_ticket, ticket_handed_off_by};
 use crate::failure::Failure;
 use crate::scope::{hook_project, resolve_project, workspace_root};
 use crate::{output, runtime, usage};
@@ -258,7 +258,16 @@ pub fn session_start(root: Option<PathBuf>, payload: &serde_json::Value) -> anyh
     let Some(project) = hook_project(&root, &folio, &directory)? else {
         return Ok(());
     };
-    let context = Context::build(&folio, &root, &project, &directory, None, &[])?;
+    let handed_off = match payload
+        .get("session_id")
+        .and_then(serde_json::Value::as_str)
+    {
+        Some(session) => {
+            ticket_handed_off_by(session, &root, &folio, &project, &checkout_of(&directory))?
+        }
+        None => None,
+    };
+    let context = Context::build(&folio, &root, &project, &directory, handed_off, &[])?;
     if let Focus::Ticket(resume) = &context.focus {
         usage::resumed(&root, resume.ticket.id.as_str(), None);
     }
