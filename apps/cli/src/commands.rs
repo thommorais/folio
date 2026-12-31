@@ -12,7 +12,6 @@ use anyhow::{Context, bail};
 use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
 use folio_adapter_git::{GitHistory, GitSync, git_output};
 use folio_application::capture::touches_files;
-use folio_application::evidence;
 use folio_application::ports::SyncPort;
 use folio_application::{
     Checkout, Choice, DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, Finding, Folio,
@@ -26,8 +25,7 @@ use folio_domain::{
     CLAUDE_CODE, CapturePolicy, DecisionContent, DecisionOption, DecisionStatus, DomainError,
     EntryFilter, EntryKind, EntrySource, FeedbackAnchor, FeedbackKind, FeedbackStatus,
     HandoffOutcome, Id, InterviewOption, InterviewStatus, InterviewTerm, PlanFilter, PlanStatus,
-    Priority, Provenance, QuestionStatus, SearchKind, SessionStatus, Size, Slug, Status,
-    TicketFilter, Wayfinder,
+    Priority, Provenance, SearchKind, SessionStatus, Size, Slug, Status, TicketFilter, Wayfinder,
 };
 use folio_search::{SearchFilter, SearchIndex};
 
@@ -3180,68 +3178,17 @@ fn write_hook_checkpoint(root: Option<PathBuf>, payload: &serde_json::Value) -> 
         return Ok(());
     };
     let checkout = current_checkout(&target.root)?;
-    let _lock = runtime::lock(target.root.clone())?;
-    let folio = runtime::build(target.root.clone());
-    let project = target.project.slug.to_string();
-    let resume = folio.resume(&project, target.ticket.id.as_str())?;
-    let questions = resume
-        .interviews
-        .iter()
-        .flat_map(|interview| {
-            interview
-                .questions
-                .iter()
-                .filter(|question| question.status == QuestionStatus::Open)
-                .map(|question| format!("{} {}: {}", interview.slug, question.id, question.title))
-        })
-        .collect();
-    let previous = resume.written_handoff.as_ref().or(resume
-        .handoff
-        .as_ref()
-        .filter(|handoff| !handoff.is_draft()));
-    let body = evidence::checkpoint(
-        &evidence::Evidence {
-            checkout: checkout.as_ref(),
-            previous,
-            open_children: &resume.open_children,
-            verify_run: resume.verify_run.as_ref(),
-            last_message: None,
-        },
-        questions,
-        &GitHistory::new("."),
-    );
-    let last = resume
-        .logs
-        .iter()
-        .find(|log| log.comes_from(EntrySource::Hook, &target.session));
-    if last.is_some_and(|log| log.body.trim_end() == body.trim_end()) {
-        return Ok(());
-    }
     let mut provenance = current_provenance();
-    provenance.set_source(EntrySource::Hook);
     provenance.set_session(target.session);
     stamp_model(&target.root, &mut provenance);
-    if let Some(checkout) = &checkout {
-        provenance.set_commit(&checkout.head);
-    }
-    folio.write_entry(NewEntry {
-        origin: EntryOrigin {
-            branch: checkout
-                .and_then(|checkout| checkout.branch)
-                .unwrap_or_default(),
-            pr: String::new(),
-            external_ref: String::new(),
-        },
-        project,
-        kind: EntryKind::Log,
-        ticket: Some(resume.ticket.id.to_string()),
-        plan: None,
-        title: None,
-        slug: None,
-        body,
-        tags: Vec::new(),
-        outcome: None,
-        meta: provenance.into(),
-    })?;
+    let _lock = runtime::lock(target.root.clone())?;
+    let folio = runtime::build(target.root);
+    folio.write_checkpoint(
+        target.project.slug.as_str(),
+        target.ticket.id.as_str(),
+        checkout,
+        provenance,
+        &GitHistory::new("."),
+    )?;
     Ok(())
 }

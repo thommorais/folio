@@ -4183,3 +4183,79 @@ fn a_preview_shows_the_evidence_and_writes_nothing() {
     );
     assert_eq!(all_handoffs(&folio).len(), 1);
 }
+
+fn checkpoint(folio: &Folio, session: &str, uncommitted: &[&str]) -> Option<Entry> {
+    let mut provenance = Provenance::new(EntrySource::Cli);
+    provenance.set_session(session);
+    let checkout = Checkout {
+        branch: Some("feat/nav".to_string()),
+        head: "0123456789".to_string(),
+        uncommitted: uncommitted.iter().map(|path| path.to_string()).collect(),
+    };
+    folio
+        .write_checkpoint("acme-web", "work", Some(checkout), provenance, &LINEAR)
+        .unwrap()
+}
+
+#[test]
+fn a_checkpoint_records_the_open_questions_and_the_files() {
+    let folio = working_folio();
+    folio
+        .create_interview(
+            "acme-web",
+            NewInterview {
+                topic: "Retry rules".to_string(),
+                issue: Some("work".to_string()),
+                terms: Vec::new(),
+                created_by: "tester".to_string(),
+            },
+        )
+        .unwrap();
+    for title in ["How many retries?", "How long?"] {
+        folio
+            .add_question(
+                "acme-web",
+                "retry-rules",
+                NewQuestion {
+                    title: title.to_string(),
+                    body: String::new(),
+                    options: Vec::new(),
+                    deps: Vec::new(),
+                    round: None,
+                },
+            )
+            .unwrap();
+    }
+    folio
+        .skip_question("acme-web", "retry-rules", "q2")
+        .unwrap();
+
+    let log = checkpoint(&folio, "s1", &["retry.rs"]).unwrap();
+
+    assert_eq!(log.kind, EntryKind::Log);
+    assert_eq!(log.branch, "feat/nav");
+    assert_eq!(log.commit(), Some("0123456789"));
+    assert!(log.comes_from(EntrySource::Hook, "s1"));
+    assert_eq!(
+        log.body,
+        "Checkpoint before compaction: feat/nav @ 0123456\n\
+         \n## Last verified change\n\
+         - no verify run recorded\n\
+         \n## Open questions\n\
+         - retry-rules q1: How many retries?\n\
+         \n## Files touched\n\
+         - changed: large.rs (9 lines)\n\
+         - changed: small.rs (1 lines)\n\
+         - uncommitted: retry.rs"
+    );
+}
+
+#[test]
+fn a_checkpoint_is_not_repeated_until_something_changes() {
+    let folio = working_folio();
+
+    assert!(checkpoint(&folio, "s1", &[]).is_some());
+    assert!(checkpoint(&folio, "s1", &[]).is_none());
+    assert!(checkpoint(&folio, "s2", &[]).is_some());
+    assert!(checkpoint(&folio, "s1", &["retry.rs"]).is_some());
+}
