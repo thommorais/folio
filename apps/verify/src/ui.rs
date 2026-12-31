@@ -13,7 +13,10 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use verify_events::{Check, Status};
 
-use crate::runner::{Cancel, collect, display, go_duration, kill_group};
+use crate::capture::{self, Capture, MAX_LOG, shorten};
+use crate::runner::{
+    Cancel, MAX_BYTES, MAX_LINES, collect, display, go_duration, kill_group, trim,
+};
 
 pub const PLAYWRIGHT_VERSION: &str = "1.64.1";
 
@@ -38,6 +41,7 @@ pub struct Page {
     pub errors: Vec<String>,
     pub console: Vec<String>,
     pub error: String,
+    pub omitted: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -72,7 +76,12 @@ pub fn run(o: &Options, cancel: &Cancel) -> Check {
     let finish = |mut check: Check, log: Vec<String>, status: Status| {
         check.status = status;
         check.duration_ms = i64::try_from(start.elapsed().as_millis()).unwrap_or(i64::MAX);
-        check.output = log.join("\n");
+        let complete = log.join("\n");
+        check.output = trim(&complete, MAX_LINES, MAX_BYTES);
+        check.output_cut = check.output != complete.trim_end_matches('\n');
+        if status == Status::Fail {
+            check.log = shorten(complete, MAX_LOG);
+        }
         check
     };
 
@@ -132,6 +141,9 @@ pub fn run(o: &Options, cancel: &Cancel) -> Check {
     }
     for error in &page.console {
         log.push(format!("console.error: {error}"));
+    }
+    if page.omitted > 0 {
+        log.push(format!("{} more browser errors are left out", page.omitted));
     }
     if o.screenshot.exists() {
         log.push(format!("screenshot: {}", o.screenshot.display()));
@@ -226,7 +238,7 @@ fn answers(url: &str) -> bool {
 
 struct Server {
     child: Child,
-    buffer: Arc<Mutex<Vec<u8>>>,
+    buffer: Arc<Mutex<Capture>>,
     done: mpsc::Receiver<()>,
     stopped: bool,
 }
@@ -234,7 +246,10 @@ struct Server {
 impl Server {
     fn stop(mut self) -> String {
         self.halt();
-        String::from_utf8_lossy(&self.buffer.lock().unwrap())
+        self.buffer
+            .lock()
+            .unwrap()
+            .text()
             .trim_end_matches('\n')
             .to_string()
     }
@@ -423,11 +438,11 @@ fn output(mut command: Command, cancel: &Cancel) -> io::Result<(Option<i32>, Str
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
-    let drain = |mut pipe: Box<dyn Read + Send>| {
+    let drain = |pipe: Box<dyn Read + Send>| {
         thread::spawn(move || {
-            let mut buf = Vec::new();
-            let _ = pipe.read_to_end(&mut buf);
-            String::from_utf8_lossy(&buf).into_owned()
+            let mut capture = Capture::default();
+            capture::read(pipe, |part| capture.push(part));
+            capture.text()
         })
     };
     let stdout = drain(Box::new(child.stdout.take().expect("stdout is piped")));

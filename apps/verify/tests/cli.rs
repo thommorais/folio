@@ -260,6 +260,37 @@ fn a_passing_repo_exits_zero() {
 }
 
 #[test]
+fn an_early_failure_is_in_the_compact_report() {
+    let dir = fixture(
+        "test:\n\t@echo 'a.ts(3,7): error TS2322: bad type'; seq 1 2000; exit 1\nlint:\n\t@echo 'b.ts(1,1): error TS1: short'; exit 1\n",
+    );
+    let mut h = harness();
+
+    let (code, stdout, _) = h.run(&["--repo", path(&dir), "--scope", "test,lint", "--no-desktop"]);
+
+    assert_eq!(code, 1);
+    let r: Value = serde_json::from_str(&stdout).unwrap();
+    let (test, lint) = (&r["failures"][0], &r["failures"][1]);
+    assert_eq!(test["output_cut"], true);
+    assert!(!test["output"].as_str().unwrap().contains("TS2322"));
+    assert_eq!(test["diagnostics"][0]["file"], "a.ts");
+    assert_eq!(test["diagnostics"][0]["message"], "bad type");
+    assert!(lint["output"].as_str().unwrap().contains("TS1: short"));
+    assert!(lint.get("diagnostics").is_none(), "{lint}");
+
+    let (_, stdout, _) = h.run(&[
+        "--repo",
+        path(&dir),
+        "--scope",
+        "test",
+        "--no-desktop",
+        "--format",
+        "text",
+    ]);
+    assert!(stdout.contains("a.ts:3:7 TS2322"), "{stdout}");
+}
+
+#[test]
 fn a_failing_check_exits_one() {
     let dir = fixture("test:\n\t@echo broken; exit 3\n");
     let mut h = harness();
@@ -987,7 +1018,7 @@ fn no_cache_folder_skips_the_ui_check() {
 
 #[test]
 fn a_ticket_gets_the_run_log() {
-    let dir = fixture("test:\n\t@exit 1\n");
+    let dir = fixture("test:\n\t@seq 1 500; exit 1\n");
     let mut h = harness();
     let calls = h.folio(Ran {
         stdout: "wl1\n".into(),
@@ -1012,7 +1043,10 @@ fn a_ticket_gets_the_run_log() {
 
     assert_eq!(code, 1);
     let calls = calls.lock().unwrap();
-    assert_eq!(calls.len(), 1);
+    assert_eq!(calls.len(), 2);
+    assert_eq!(calls[1].0[2..4], ["attach", "wl1"]);
+    assert!(calls[1].1.starts_with("1\n2\n") && calls[1].1.contains("\n500\n"));
+    assert!(!r.to_string().contains("1\\n2\\n3\\n"), "{r}");
     assert_eq!(
         calls[0].0[..8],
         [

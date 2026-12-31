@@ -130,6 +130,7 @@ impl Log {
                 snapshot: "snap_1".into(),
                 checks: checks(statuses),
                 required: required.iter().map(|name| name.to_string()).collect(),
+                ..VerifiedPayload::default()
             },
         )
     }

@@ -1,6 +1,7 @@
 use std::sync::Mutex;
 use std::time::Duration;
 
+use folio_verify::capture::MAX_LOG;
 use folio_verify::check::{Observer, initial, run};
 use folio_verify::plan::{Status as Planned, Step};
 use folio_verify::profile::Check as Kind;
@@ -266,4 +267,39 @@ fn initial_lists_pending_steps_with_their_command() {
     assert_eq!(got[0].source, "Makefile");
     assert_eq!(got[1].status, Status::Skipped);
     assert_eq!(got[1].reason, "--skip");
+}
+
+#[test]
+fn a_very_long_failure_has_a_limited_log_and_says_what_was_not_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let steps = [step(
+        Kind::Test,
+        Planned::Pending,
+        &[
+            "sh",
+            "-c",
+            "echo 'a.ts(1,2): error TS1: early'; head -c 40000000 /dev/zero | tr '\\0' x; exit 1",
+        ],
+    )];
+
+    let got = run(
+        dir.path(),
+        &steps,
+        Duration::from_secs(30),
+        &Cancel::default(),
+        None,
+        None,
+    );
+
+    assert_eq!(got[0].exit_code, Some(1));
+    assert_eq!(got[0].diagnostics[0].file, "a.ts");
+    assert!(
+        got[0]
+            .diagnostics_note
+            .contains("bytes in its middle were not read"),
+        "{}",
+        got[0].diagnostics_note
+    );
+    assert!(got[0].log.starts_with("a.ts"));
+    assert!(got[0].log.len() < MAX_LOG + 100, "{}", got[0].log.len());
 }

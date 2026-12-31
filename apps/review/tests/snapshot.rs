@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use folio_review::snapshot::{
-    self, DEFAULT_EXCLUDE, File, Rename, Snapshot, SnapshotError, capture, copy,
+    self, DEFAULT_EXCLUDE, File, Rename, Snapshot, SnapshotError, capture, copy, merge_base,
 };
 use tempfile::TempDir;
 
@@ -305,4 +305,40 @@ fn copy_refuses_a_folder_that_is_not_empty() {
 
     assert!(copy(dir.path(), &s, dest.path(), DEFAULT_EXCLUDE).is_err());
     assert_eq!(content(dest.path(), "keep.txt"), "x");
+}
+
+#[test]
+fn a_recorded_base_is_used_as_it_is() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    git(root, &["init", "-q", "-b", "main"]);
+    git(root, &["commit", "-q", "--allow-empty", "-m", "fork"]);
+    let fork = git(root, &["rev-parse", "HEAD"]);
+    git(root, &["branch", "topic"]);
+    git(root, &["commit", "-q", "--allow-empty", "-m", "main moves"]);
+    let tip = git(root, &["rev-parse", "HEAD"]);
+    git(root, &["switch", "-q", "topic"]);
+
+    assert_eq!(capture(root, &tip, DEFAULT_EXCLUDE).unwrap().base, tip);
+    assert_eq!(merge_base(root, "main").unwrap(), fork);
+}
+
+#[test]
+fn a_shallow_clone_says_how_to_get_the_base() {
+    let origin = tempfile::tempdir().unwrap();
+    git(origin.path(), &["init", "-q", "-b", "main"]);
+    for message in ["one", "two"] {
+        git(
+            origin.path(),
+            &["commit", "-q", "--allow-empty", "-m", message],
+        );
+    }
+    let first = git(origin.path(), &["rev-parse", "HEAD~1"]);
+    let clone = tempfile::tempdir().unwrap();
+    let url = format!("file://{}", origin.path().display());
+    git(clone.path(), &["clone", "-q", "--depth", "1", &url, "."]);
+
+    let err = merge_base(clone.path(), &first).unwrap_err().to_string();
+
+    assert!(err.contains("git fetch --unshallow"), "{err}");
 }

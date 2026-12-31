@@ -1,0 +1,34 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling s v0.1.0 (/repo)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.43s
+     Running unittests src/lib.rs (target/debug/build/s/71729b20333b1e28/out/s-71729b20333b1e28)
+
+running 2 tests
+test tests::eq ... FAILED
+test tests::result ... FAILED
+
+failures:
+
+---- tests::eq stdout ----
+noise
+
+thread 'tests::eq' (21567966) panicked at src/lib.rs:6:34:
+assertion `left == right` failed: sum
+
+of things
+  left: 1
+ right: 2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- tests::result stdout ----
+Error: "bad result"
+
+
+failures:
+    tests::eq
+    tests::result
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `--lib`
