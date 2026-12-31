@@ -10,6 +10,7 @@ use crate::secrets::is_secret_path;
 pub struct SessionRef {
     pub path: PathBuf,
     pub source_session_id: String,
+    pub modified_at: Option<DateTime<Utc>>,
 }
 
 pub trait IgnoredFiles {
@@ -46,7 +47,7 @@ pub struct ParsedSession {
     pub git_branch: String,
     pub git_base: String,
     pub model: String,
-    pub started_at: DateTime<Utc>,
+    pub started_at: Option<DateTime<Utc>>,
     pub ended_at: Option<DateTime<Utc>>,
     pub events: Vec<SessionEvent>,
     pub blobs: Vec<ParsedBlob>,
