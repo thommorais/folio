@@ -7,6 +7,7 @@ import { useLocation, useNavigate } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
 import { createEffect, createSignal, Match, onSettled, Show, Switch } from 'solid-js'
 import { useIntlayer } from 'solid-intlayer'
+import { cn } from 'tailwind-variants'
 import { fromPromise } from 'xstate'
 import { useActor } from '_/app/actor/use-actor'
 import { type Container, useContainer } from '_/app/container'
@@ -71,6 +72,7 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 		if (shown) window.localStorage.removeItem(SIDEBAR_KEY)
 		else window.localStorage.setItem(SIDEBAR_KEY, 'hidden')
 	}
+	const [overlayOpen, setOverlayOpen] = createSignal(false)
 	const [paletteOpen, setPaletteOpen] = createSignal(false)
 	const [sheetOpen, setSheetOpen] = createSignal(false)
 	const account = container.account?.current()
@@ -135,6 +137,12 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 		if (path && path !== data()?.workspace.root) send({ type: 'OPEN', path })
 	}
 	const location = useLocation()
+	createEffect(
+		() => location.pathname,
+		() => {
+			setOverlayOpen(false)
+		},
+	)
 
 	onSettled(() => installLinkHandler(path => navigate(path, { resolve: false })))
 
@@ -267,49 +275,73 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 									>
 										<NoticeProvider>
 											<SwitchError error={snapshot().context.openError} />
-											<div class='flex h-full'>
-												<Show
-													when={!collapsed()}
-													fallback={
-														<div data-tauri-drag-region class='absolute top-1.5 left-2 z-10 flex h-9 items-center'>
-															<div class={insideMacTauri() ? 'w-[72px]' : ''} />
-															<IconButton
-																icon={PanelLeft}
-																label={content.toggleSidebar.value}
-																class='size-6.5'
-																onClick={() => showSidebar(true)}
-															/>
-														</div>
-													}
-												>
-													<Sidebar
-														workspaceName={loaded().workspace.name}
-														projects={loaded().projects}
-														unread={inbox.unread().length}
-														failedChecks={checkCounts().failed}
-														waitingReviews={checkCounts().waiting}
-														accountName={account?.name}
-														accountInitials={
-															account ? initials(account.name) : initials(loaded().workspace.user ?? 'you')
-														}
-														theme={themeControl.theme()}
-														onCycleTheme={themeControl.cycle}
-														onToggle={() => showSidebar(false)}
-														onSwitchWorkspace={container.folders ? () => void chooseFolder() : undefined}
-														onSearch={() => setPaletteOpen(true)}
-														titlebarInset={insideMacTauri()}
-														onCreateProject={async name => {
-															const created = await container.projects.create(name)
-															if (!created.success) return created.error
-															send({ type: 'RETRY' })
-															navigate(projectPath(created.data.slug, 'tickets'))
-															return undefined
-														}}
-													/>
+											<div class='@container/shell relative flex h-full'>
+												<Show when={!collapsed() || overlayOpen()}>
+													<div
+														class={cn(
+															'flex h-full shrink-0',
+															collapsed() && '@min-[800px]/shell:hidden',
+															overlayOpen()
+																? '@max-[800px]/shell:absolute @max-[800px]/shell:inset-y-0 @max-[800px]/shell:left-0 @max-[800px]/shell:z-30 @max-[800px]/shell:shadow-[8px_0_24px_-12px_rgb(0_0_0/0.25)]'
+																: '@max-[800px]/shell:hidden',
+														)}
+													>
+														<Sidebar
+															workspaceName={loaded().workspace.name}
+															projects={loaded().projects}
+															unread={inbox.unread().length}
+															failedChecks={checkCounts().failed}
+															waitingReviews={checkCounts().waiting}
+															accountName={account?.name}
+															accountInitials={
+																account ? initials(account.name) : initials(loaded().workspace.user ?? 'you')
+															}
+															theme={themeControl.theme()}
+															onCycleTheme={themeControl.cycle}
+															onToggle={() => showSidebar(false)}
+															onCloseOverlay={() => setOverlayOpen(false)}
+															onSwitchWorkspace={container.folders ? () => void chooseFolder() : undefined}
+															onSearch={() => setPaletteOpen(true)}
+															titlebarInset={insideMacTauri()}
+															onCreateProject={async name => {
+																const created = await container.projects.create(name)
+																if (!created.success) return created.error
+																send({ type: 'RETRY' })
+																navigate(projectPath(created.data.slug, 'tickets'))
+																return undefined
+															}}
+														/>
+													</div>
 												</Show>
+												<div
+													data-tauri-drag-region
+													class={cn(
+														'absolute top-1.5 left-2 z-10 flex h-9 items-center',
+														!collapsed() && '@min-[800px]/shell:hidden',
+													)}
+												>
+													<div class={insideMacTauri() ? 'w-[72px]' : ''} />
+													<Show when={collapsed()}>
+														<IconButton
+															icon={PanelLeft}
+															label={content.toggleSidebar.value}
+															class='size-6.5 @max-[800px]/shell:hidden'
+															onClick={() => showSidebar(true)}
+														/>
+													</Show>
+													<IconButton
+														icon={PanelLeft}
+														label={content.toggleSidebar.value}
+														class='size-6.5 @min-[800px]/shell:hidden'
+														onClick={() => setOverlayOpen(true)}
+													/>
+												</div>
 												<main
-													class='min-w-0 flex-1 overflow-hidden'
-													style={{ '--shell-inset': collapsed() ? collapsedInset() : '0px' }}
+													class='min-w-0 flex-1 overflow-hidden [--shell-inset:var(--shell-inset-wide)] @max-[800px]/shell:[--shell-inset:var(--shell-inset-collapsed)]'
+													style={{
+														'--shell-inset-collapsed': collapsedInset(),
+														'--shell-inset-wide': collapsed() ? collapsedInset() : '0px',
+													}}
 												>
 													{props.children}
 												</main>
@@ -324,8 +356,8 @@ const AppShell = (props: { readonly children?: JSX.Element }) => {
 					)}
 				</Match>
 				<Match when={snapshot().matches('loading')}>
-					<div class='flex h-full'>
-						<div class='border-line bg-sidebar w-62 shrink-0 border-r pt-12'>
+					<div class='@container/shell flex h-full'>
+						<div class='border-line bg-sidebar w-62 shrink-0 border-r pt-12 @max-[800px]/shell:hidden'>
 							<RowSkeleton rows={6} />
 						</div>
 					</div>

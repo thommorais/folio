@@ -69,6 +69,7 @@ type SidebarProps = {
 	readonly theme: Theme
 	readonly onCycleTheme: () => void
 	readonly onToggle: () => void
+	readonly onCloseOverlay: () => void
 	readonly onSearch: () => void
 	readonly onSwitchWorkspace?: () => void
 	readonly titlebarInset: boolean
@@ -225,8 +226,14 @@ const Sidebar = (props: SidebarProps) => {
 				<IconButton
 					icon={PanelLeft}
 					label={content.toggleSidebar.value}
-					class='size-6.5'
+					class='size-6.5 @max-[800px]/shell:hidden'
 					onClick={() => props.onToggle()}
+				/>
+				<IconButton
+					icon={PanelLeft}
+					label={content.toggleSidebar.value}
+					class='size-6.5 @min-[800px]/shell:hidden'
+					onClick={() => props.onCloseOverlay()}
 				/>
 				<IconButton icon={ArrowLeft} label={content.back.value} class='size-6.5' onClick={() => history.back()} />
 				<IconButton
