@@ -9,6 +9,7 @@ serde_json = "1"
 chrono.workspace = true
 folio-application = { path = "../folio-application" }
 folio-domain = { path = "../folio-domain" }
+flate2 = "1"
 fs2 = "0.4"
 serde.workspace = true
 serde_yaml_ng.workspace = true

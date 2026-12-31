@@ -159,6 +159,8 @@ pub struct VerifiedPayload {
     pub snapshot: String,
     pub checks: BTreeMap<String, String>,
     pub required: Vec<String>,
+    #[serde(skip_serializing_if = "is_false")]
+    pub incomplete: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]

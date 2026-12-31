@@ -95,6 +95,9 @@ impl EntryStore for Live<dyn EntryStore> {
     fn delete(&self, entry: &Entry) -> DomainResult<()> {
         self.0.delete(entry)
     }
+    fn put_check_log(&self, entry: &Entry, check: &str, log: &str) -> DomainResult<()> {
+        self.0.put_check_log(entry, check, log)
+    }
 }
 
 impl KnowledgeStore for Live<dyn KnowledgeStore> {

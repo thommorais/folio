@@ -42,6 +42,13 @@ fn monorepo() -> TempDir {
     ])
 }
 
+fn select(ws: &Workspace, changed: &[&str]) -> Vec<String> {
+    ws.select(&files(changed))
+        .into_iter()
+        .map(|pick| pick.package)
+        .collect()
+}
+
 fn files(items: &[&str]) -> Vec<String> {
     items.iter().map(|item| item.to_string()).collect()
 }
@@ -115,7 +122,7 @@ fn select_takes_touched_members_and_their_dependents() {
     let root = monorepo();
     let ws = Workspace::load(root.path()).unwrap();
 
-    let got = ws.select(&files(&["packages/domain/src/x.ts", "README.md"]));
+    let got = select(&ws, &["packages/domain/src/x.ts", "README.md"]);
 
     assert_eq!(got, files(&["apps/web", "packages/domain", "packages/ui"]));
 }
@@ -126,7 +133,7 @@ fn select_follows_local_go_replaces() {
     let ws = Workspace::load(root.path()).unwrap();
 
     assert_eq!(
-        ws.select(&files(&["packages/core/store.go"])),
+        select(&ws, &["packages/core/store.go"]),
         files(&["apps/base", "packages/core"])
     );
 }
@@ -137,18 +144,69 @@ fn select_takes_the_nearest_manifest_outside_the_workspace() {
     let ws = Workspace::load(root.path()).unwrap();
 
     assert_eq!(
-        ws.select(&files(&["tools/script/run.sh", "apps/docs/README.md"])),
+        select(&ws, &["tools/script/run.sh", "apps/docs/README.md"]),
         files(&["tools/script"])
     );
 }
 
 #[test]
-fn select_ignores_files_at_the_root() {
+fn select_ignores_root_files_that_no_package_shares() {
     let root = monorepo();
     let ws = Workspace::load(root.path()).unwrap();
 
-    assert!(
-        ws.select(&files(&["package.json", ".verify.yaml"]))
-            .is_empty()
+    assert!(select(&ws, &["README.md", ".verify.yaml"]).is_empty());
+}
+
+#[test]
+fn shared_root_files_select_every_member() {
+    let root = monorepo();
+    let ws = Workspace::load(root.path()).unwrap();
+
+    for file in [
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "Cargo.lock",
+        "nx.json",
+        "tsconfig.base.json",
+        "eslint.config.mjs",
+        ".oxlintrc.json",
+    ] {
+        assert_eq!(select(&ws, &[file]), ws.dirs(), "{file}");
+    }
+    assert!(select(&ws, &["apps/docs/tsconfig.json"]).is_empty());
+}
+
+#[test]
+fn a_removed_member_selects_every_member() {
+    let root = monorepo();
+    let ws = Workspace::load(root.path()).unwrap();
+
+    assert_eq!(select(&ws, &["packages/gone/package.json"]), ws.dirs());
+}
+
+#[test]
+fn each_pick_gives_its_reason() {
+    let root = monorepo();
+    let ws = Workspace::load(root.path()).unwrap();
+    let reasons = |changed: &[&str]| -> Vec<(String, String)> {
+        ws.select(&files(changed))
+            .into_iter()
+            .map(|pick| (pick.package, pick.reason))
+            .collect()
+    };
+    let pair = |package: &str, reason: &str| (package.to_string(), reason.to_string());
+
+    assert_eq!(
+        reasons(&["packages/domain/src/x.ts"]),
+        [
+            pair("apps/web", "depends on packages/ui"),
+            pair("packages/domain", "changed files"),
+            pair("packages/ui", "depends on packages/domain"),
+        ]
+    );
+    assert_eq!(
+        reasons(&["pnpm-lock.yaml", "packages/domain/src/x.ts"])[0],
+        pair("apps/base", "pnpm-lock.yaml changed")
     );
 }

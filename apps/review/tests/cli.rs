@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::rc::Rc;
 
-use folio_review::cli::{Env, VerifyError, run};
+use folio_review::cli::{Env, VerifyError, run, verify_args};
 use folio_review::llm::{
     Backend, Citation, DiscoverRequest, Finding as LlmFinding, LlmError, Location, ValidateRequest,
     Verdict,
@@ -51,6 +51,7 @@ struct Fixture {
     files: TempDir,
     verify_out: String,
     verify_code: i32,
+    verify_base: Rc<RefCell<String>>,
     during: Option<During>,
     sent: Rc<RefCell<Vec<Event>>>,
     ids: Rc<Cell<usize>>,
@@ -130,6 +131,7 @@ fn setup(verify_out: &str, verify_code: i32) -> Fixture {
         files: tempfile::tempdir().unwrap(),
         verify_out: verify_out.into(),
         verify_code,
+        verify_base: Rc::default(),
         during: None,
         sent: Rc::default(),
         ids: Rc::default(),
@@ -191,7 +193,8 @@ impl Fixture {
             tty,
             inner: self.inner,
             stdin: Box::new(Cursor::new(input.as_bytes().to_vec())),
-            verify: Box::new(move |dir: &Path, _goal: &str| {
+            verify: Box::new(move |dir: &Path, base: &str, _goal: &str| {
+                *self.verify_base.borrow_mut() = base.into();
                 if let Some(during) = &self.during {
                     during(dir);
                 }
@@ -309,6 +312,111 @@ fn start_records_the_snapshot_and_requires_only_checks_that_ran() {
         "{:?}",
         s.notes
     );
+}
+
+#[test]
+fn start_gives_folio_verify_the_commit_of_the_base() {
+    let f = setup(REPORT, 1);
+    let base = git(f.root(), &["rev-parse", "main"]);
+    git(f.root(), &["switch", "-q", "-c", "topic"]);
+    git(f.root(), &["commit", "-q", "-am", "change"]);
+
+    f.start();
+
+    assert_eq!(*f.verify_base.borrow(), base);
+}
+
+fn moved_base() -> (Fixture, String) {
+    let f = setup(REPORT, 0);
+    let fork = git(f.root(), &["rev-parse", "main"]);
+    git(f.root(), &["switch", "-q", "-c", "topic"]);
+    git(f.root(), &["commit", "-q", "-am", "change"]);
+    git(f.root(), &["switch", "-q", "main"]);
+    write(f.root(), "newer.go", "package newer\n");
+    git(f.root(), &["add", "."]);
+    git(f.root(), &["commit", "-q", "-m", "main moves"]);
+    git(f.root(), &["switch", "-q", "topic"]);
+    (f, fork)
+}
+
+#[test]
+fn a_review_leaves_out_newer_commits_of_the_base_branch() {
+    let (f, fork) = moved_base();
+
+    let id = f.start();
+    let (code, _, err) = f.run(&["discover", &id, "--as", "b"]);
+
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(*f.verify_base.borrow(), fork);
+    let agent = f.agent.borrow();
+    let request = &agent.discover[0];
+    assert_eq!(request.base, fork);
+    assert!(request.diff.contains("func A()"), "{}", request.diff);
+    assert!(!request.diff.contains("newer.go"), "{}", request.diff);
+}
+
+#[test]
+fn a_review_is_not_stale_when_only_the_base_branch_moves() {
+    let (f, _) = moved_base();
+    let id = f.start();
+    git(f.root(), &["branch", "-q", "-f", "main", "main~1"]);
+
+    assert_ne!(f.status(&id).1.status, "stale");
+}
+
+#[test]
+fn a_base_without_a_common_commit_exits_two() {
+    let f = setup(REPORT, 0);
+    git(f.root(), &["commit", "-q", "-am", "change"]);
+    git(f.root(), &["switch", "-q", "--orphan", "alone"]);
+    git(f.root(), &["commit", "-q", "--allow-empty", "-m", "alone"]);
+    for (base, want) in [
+        ("main", "the base \"main\" and HEAD have no common commit"),
+        ("missing", "the base \"missing\" is not a commit"),
+    ] {
+        let (code, _, err) = f.run(&["start", "--base", base]);
+        assert_eq!(code, 2, "{base}");
+        assert!(err.contains(want), "{base}: {err}");
+        assert!(!err.contains("shallow"), "{base}: {err}");
+    }
+}
+
+#[test]
+fn folio_verify_gets_the_base_and_the_goal() {
+    let base = ["--format", "json", "--no-model", "--base", "abc"];
+    assert_eq!(verify_args("abc", ""), base);
+    assert_eq!(
+        verify_args("abc", "fix it"),
+        [&base[..], &["--goal", "fix it"]].concat()
+    );
+}
+
+#[test]
+fn status_says_when_the_verify_report_is_incomplete() {
+    for (report, noted) in [
+        (
+            r#"{"failed":false,"passed":["lint"],"complete":false}"#,
+            true,
+        ),
+        (
+            r#"{"failed":false,"passed":["lint"],"complete":true}"#,
+            false,
+        ),
+        (r#"{"failed":false,"passed":["lint"]}"#, false),
+    ] {
+        let f = setup(report, 0);
+        let id = f.start();
+
+        let (_, s) = f.status(&id);
+
+        assert_eq!(s.status, "in_review", "{report}");
+        assert_eq!(
+            contains(&s.notes, "folio-verify report is incomplete"),
+            noted,
+            "{report}: {:?}",
+            s.notes
+        );
+    }
 }
 
 #[test]

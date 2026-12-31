@@ -4810,3 +4810,76 @@ fn an_error_ends_with_the_flag_that_solves_it() {
     let history: serde_json::Value = serde_json::from_str(&history).unwrap();
     assert_eq!(history[0]["source"], "cli");
 }
+
+fn unzipped(path: &std::path::Path) -> String {
+    let mut text = String::new();
+    std::io::Read::read_to_string(
+        &mut flate2::read::GzDecoder::new(std::fs::File::open(path).unwrap()),
+        &mut text,
+    )
+    .unwrap();
+    text
+}
+
+#[test]
+fn a_check_log_is_a_compressed_file_beside_its_work_log_and_goes_with_it() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    workspace_with_ticket(root);
+    let write = || {
+        run(
+            root,
+            &[
+                "worklog", "write", "Run", "--ticket", "callback", "-p", "acme-web",
+            ],
+        )
+        .trim()
+        .to_string()
+    };
+    let (log, other) = (write(), write());
+    let attach = |log: &str, check: &str| {
+        pipe(
+            root,
+            &["worklog", "attach", log, "-", "--check", check, "--json"],
+            "needle\nDB_PASSWORD=correcthorse\n",
+        )
+    };
+
+    let (code, out, error) = attach(&log, "apps/cli:test");
+    assert_eq!(code, 0, "{error}");
+    assert_eq!(attach(&log, "lint").0, 0);
+    assert_eq!(attach(&other, "lint").0, 0);
+    assert_eq!(attach("nope", "lint").0, 3);
+
+    let kept: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(kept["cut"], false);
+    assert_eq!(kept["redacted"], 1);
+    let logs = root.join("projects/acme-web/entries/logs");
+    let test = logs.join(format!("{log}.apps%2Fcli%3Atest.log.gz"));
+    assert_eq!(unzipped(&test), "needle\nDB_PASSWORD=[redacted]\n");
+    assert!(
+        !std::fs::read(&test)
+            .unwrap()
+            .windows(6)
+            .any(|part| part == b"needle")
+    );
+    assert!(
+        !run(
+            root,
+            &["worklog", "list", "--ticket", "callback", "-p", "acme-web"]
+        )
+        .contains("needle")
+    );
+
+    run(root, &["worklog", "delete", &log, "-p", "acme-web"]);
+    assert!(test.exists());
+    run(root, &["purge", "--yes"]);
+
+    let left: Vec<String> = std::fs::read_dir(&logs)
+        .unwrap()
+        .map(|file| file.unwrap().file_name().into_string().unwrap())
+        .filter(|name| name.starts_with(&log))
+        .collect();
+    assert!(left.is_empty(), "{left:?}");
+    assert!(logs.join(format!("{other}.lint.log.gz")).exists());
+}

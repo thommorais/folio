@@ -21,11 +21,11 @@ use crate::plan::{self, Options, Step};
 use crate::plugin::FILES;
 use crate::profile::{self, Check as Kind, OVERRIDE_FILE};
 use crate::propose;
-use crate::report::{Desktop, Report};
+use crate::report::{Desktop, Mode, Report, Selection};
 use crate::runner::Cancel;
 use crate::setup;
 use crate::ui::{self, Browser};
-use crate::workspace::Workspace;
+use crate::workspace::{Pick, Workspace};
 
 pub type BackendFactory = Box<dyn Fn(&Path) -> Box<dyn Backend> + Send + Sync>;
 pub type BrowserFactory = Box<dyn Fn(&Path) -> Box<dyn Browser> + Send + Sync>;
@@ -60,6 +60,13 @@ workspace package that holds a changed file, and each package that depends
 on one of them through package.json or a local go.mod replace. Each package
 uses its own scripts, configs and .verify.yaml, and its checks carry its
 path in package.
+
+Without --base or --all, the changed files are the staged, unstaged and
+untracked files. --base <ref> also counts the commits since the merge base of
+<ref> and HEAD, so the selection is the same before and after you commit. The
+checks always run on the checked-out files. --all selects every package. A
+changed lockfile or shared config file at the root also selects every package.
+A deleted or renamed file counts for the package that held it.
 
 A .verify.yaml in the repo overrides what is discovered. A string command runs
 through sh -c; a list runs as given. paths: true lets --changed-only pass the
@@ -97,7 +104,7 @@ vitest or jest script or config, or a .verify.yaml test check with paths: true.
 
 When the repo declares fallow, by a config file or a package.json dependency,
 and a file that fallow reads changed, a run that includes the lint check also
-runs fallow audit against HEAD. Its new and worsened findings go in commentary.
+runs fallow audit against HEAD, or against the merge base with --base. Its new and worsened findings go in commentary.
 They never change the exit code.
 
 --ticket or --plan writes a summary of the run as a work log on that folio
@@ -107,6 +114,17 @@ becomes a note and never changes the exit code.
 
 The JSON report is compact: the passed, not configured and skipped checks by
 name, and every field only for a failed check. --full gives the full report.
+selection gives the packages, the reason for each one, and the packages that
+were left out. complete is true only when every requested check ran on the
+selection. A run with no failed check can still be incomplete.
+
+output keeps the last lines of a failed check. When output_cut is true,
+diagnostics gives the failures found in the complete output, wherever they
+were: the test or rule, the file and line, the message, and a stable id.
+Known formats are cargo test, rustc, clippy, go test, go vet, golangci-lint,
+tsc, vitest, jest, eslint and oxlint. For other tools the parser is fallback,
+and diagnostics gives lines that look like errors. diagnostics_note says what
+was shortened, left out or not recognized. It never changes the exit code.
 
 Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.";
 
@@ -188,6 +206,14 @@ struct VerifyArgs {
         help = "limit checks to changed files where the repo's tool takes file paths"
     )]
     changed_only: bool,
+    #[arg(
+        long,
+        value_name = "REF",
+        help = "select from the changes since the merge base of this ref and HEAD, with uncommitted files"
+    )]
+    base: Option<String>,
+    #[arg(long, help = "select every workspace package")]
+    all: bool,
     #[arg(
         long = "test",
         default_value = "",
@@ -431,18 +457,45 @@ fn within(pkg: &str, files: &[String]) -> Vec<String> {
         .collect()
 }
 
-fn units(dir: &Path, changed: &[String], options: &Options) -> Result<Vec<Unit>, String> {
+fn packages(
+    dir: &Path,
+    changed: &[String],
+    mode: Mode,
+) -> Result<(Vec<Pick>, Vec<String>), String> {
     let ws = Workspace::load(dir).map_err(|err| format!("workspace: {err}"))?;
-    let mut pkgs = vec![String::new()];
-    if !ws.dirs().is_empty() {
-        pkgs.extend(ws.select(changed));
+    let members = ws.dirs();
+    if members.is_empty() {
+        return Ok((Vec::new(), Vec::new()));
     }
-    pkgs.into_iter()
+    let picks = match mode {
+        Mode::All => ws.all("--all"),
+        _ => ws.select(changed),
+    };
+    let excluded = members
+        .into_iter()
+        .filter(|member| picks.iter().all(|pick| pick.package != *member))
+        .collect();
+    Ok((picks, excluded))
+}
+
+fn units(
+    dir: &Path,
+    changed: &[String],
+    picks: &[Pick],
+    options: &Options,
+) -> Result<Vec<Unit>, String> {
+    let present: Vec<String> = changed
+        .iter()
+        .filter(|file| dir.join(file).exists())
+        .cloned()
+        .collect();
+    std::iter::once(String::new())
+        .chain(picks.iter().map(|pick| pick.package.clone()))
         .map(|pkg| {
             let unit_dir = dir.join(&pkg);
             let profile = profile::load(&unit_dir).map_err(|err| named(&pkg, err))?;
             let options = Options {
-                changed: within(&pkg, changed),
+                changed: within(&pkg, &present),
                 ..options.clone()
             };
             let steps = plan::build(&profile, &options);
@@ -476,6 +529,8 @@ fn test_unit(dir: &Path, file: &str) -> Result<Unit, String> {
     let step = plan::test_file(&profile, &unit_dir, &inside).map_err(|err| named(&pkg, err))?;
     Ok(Unit::new(pkg, unit_dir, vec![step]))
 }
+
+const CLEAN_NOTE: &str = "No file differs from HEAD, so only the root checks ran. Use --base <ref> to cover committed changes, or --all for every package.";
 
 struct Packaged<'a> {
     session: &'a Session,
@@ -742,6 +797,18 @@ fn verify(args: VerifyArgs, env: &mut Env, stdout: &mut dyn Write) -> Result<boo
         if args.changed_only {
             return Err("--test and --changed-only: give one of them, not both".into());
         }
+        if args.base.is_some() {
+            return Err("--test and --base: give one of them, not both".into());
+        }
+        if args.all {
+            return Err("--test and --all: give one of them, not both".into());
+        }
+    }
+    if args.all && args.base.is_some() {
+        return Err("--base and --all: give one of them, not both".into());
+    }
+    if args.all && args.changed_only {
+        return Err("--all and --changed-only: give one of them, not both".into());
     }
     let scoped = plan::parse_checks(&args.scope).map_err(|err| err.to_string())?;
     let skipped = plan::parse_checks(&args.skip).map_err(|err| err.to_string())?;
@@ -757,13 +824,32 @@ fn verify(args: VerifyArgs, env: &mut Env, stdout: &mut dyn Write) -> Result<boo
         stacks: stacks(&dir),
         ..Report::default()
     };
-    let changed = match detect::changed_files(&dir) {
+    let mut selection = Selection {
+        head_commit: detect::head(&dir).unwrap_or_default(),
+        ..Selection::default()
+    };
+    if args.all {
+        selection.mode = Mode::All;
+    }
+    let found = match &args.base {
+        Some(base) => {
+            selection.mode = Mode::Base;
+            selection.base = base.clone();
+            selection.base_commit =
+                detect::merge_base(&dir, base).map_err(|err| format!("--base: {err}"))?;
+            Ok(detect::changed_since(&dir, &selection.base_commit)
+                .map_err(|err| format!("--base: {err}"))?)
+        }
+        None => detect::changed_files(&dir),
+    };
+    let changed = match found {
         Ok(changed) => changed,
         Err(err) if args.changed_only => {
             return Err(format!("--changed-only needs a git repository: {err}"));
         }
         Err(err) => {
             report.notes.push(err.to_string());
+            selection.unknown_changes = !args.all;
             Vec::new()
         }
     };
@@ -773,9 +859,20 @@ fn verify(args: VerifyArgs, env: &mut Env, stdout: &mut dyn Write) -> Result<boo
         && (scoped.is_empty() || scoped.contains(&Kind::Lint))
         && !skipped.contains(&Kind::Lint);
     let all = if args.test_file.is_empty() {
+        (selection.packages, selection.excluded) = packages(&dir, &changed, selection.mode)?;
+        if changed.is_empty()
+            && selection.mode == Mode::Worktree
+            && !selection.unknown_changes
+            && !selection.excluded.is_empty()
+        {
+            report.notes.push(CLEAN_NOTE.into());
+        }
+        let picks = selection.packages.clone();
+        report.selection = Some(selection);
         units(
             &dir,
             &changed,
+            &picks,
             &Options {
                 scope: scoped,
                 skip: skipped,
@@ -786,6 +883,13 @@ fn verify(args: VerifyArgs, env: &mut Env, stdout: &mut dyn Write) -> Result<boo
     } else {
         vec![test_unit(&dir, &args.test_file)?]
     };
+    let audit_base = report
+        .selection
+        .as_ref()
+        .map(|selection| selection.base_commit.as_str())
+        .filter(|commit| !commit.is_empty())
+        .unwrap_or("HEAD")
+        .to_string();
 
     let initial: Vec<Check> = all
         .iter()
@@ -849,8 +953,9 @@ fn verify(args: VerifyArgs, env: &mut Env, stdout: &mut dyn Write) -> Result<boo
             }));
     }
     let failed = report.failed();
+    report.complete = report.covers_the_request();
     if lints && fallow::applies(&dir, &changed) {
-        match fallow::audit(&dir) {
+        match fallow::audit(&dir, &audit_base) {
             Ok(commentary) => report.commentary = Some(commentary),
             Err(err) => report
                 .notes
@@ -944,10 +1049,15 @@ fn verify(args: VerifyArgs, env: &mut Env, stdout: &mut dyn Write) -> Result<boo
     if target.is_set() {
         let body = folio::body(&report);
         let evidence = Evidence::of(&report, session.run_id());
-        let note = folio::log(&target, &evidence, &body, &|argv, stdin| {
-            (env.folio)(argv, stdin)
-        });
-        report.notes.push(note);
+        let call = |argv: &[String], stdin: &str| (env.folio)(argv, stdin);
+        let logged = folio::log(&target, &evidence, &body, &call);
+        report.notes.push(logged.note);
+        report.notes.extend(folio::keep_outputs(
+            &target,
+            &logged.id,
+            &report.measured.checks,
+            &call,
+        ));
     }
 
     let out = if format == "text" {

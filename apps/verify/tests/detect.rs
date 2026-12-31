@@ -2,7 +2,9 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use folio_verify::detect::{Stack, changed_files, repo_key, repo_path, stacks};
+use folio_verify::detect::{
+    Stack, changed_files, changed_since, merge_base, repo_key, repo_path, stacks,
+};
 
 fn write(dir: &Path, name: &str, content: &str) {
     let path = dir.join(name);
@@ -138,4 +140,101 @@ fn the_repo_path_is_relative_to_the_git_root() {
 
     assert_eq!(repo_path(&root.path().join("apps/web")), "apps/web");
     assert_eq!(repo_path(root.path()), "");
+}
+
+fn branched() -> tempfile::TempDir {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    git(dir, &["init", "-q", "-b", "main"]);
+    write(dir, "a/old.txt", "one\ntwo\nthree\n");
+    write(dir, "gone.txt", "x");
+    git(dir, &["add", "."]);
+    git(dir, &["commit", "-qm", "init"]);
+    git(dir, &["branch", "topic"]);
+    write(dir, "main-only.txt", "x");
+    git(dir, &["add", "."]);
+    git(dir, &["commit", "-qm", "main moves"]);
+    git(dir, &["switch", "-q", "topic"]);
+    root
+}
+
+#[test]
+fn changes_since_a_base_join_commits_the_index_and_the_working_tree() {
+    let root = branched();
+    let dir = root.path();
+    fs::create_dir_all(dir.join("b")).unwrap();
+    git(dir, &["mv", "a/old.txt", "b/new.txt"]);
+    git(dir, &["rm", "-q", "gone.txt"]);
+    write(dir, "caf\u{e9}.txt", "x");
+    git(dir, &["add", "."]);
+    git(dir, &["commit", "-qm", "topic"]);
+    write(dir, "staged.txt", "x");
+    git(dir, &["add", "staged.txt"]);
+    write(dir, "b/new.txt", "edited");
+    write(dir, "untracked.txt", "x");
+
+    let base = merge_base(dir, "main").unwrap();
+    let mut changed = changed_since(dir, &base).unwrap();
+
+    changed.sort();
+    assert_eq!(
+        changed,
+        [
+            "a/old.txt",
+            "b/new.txt",
+            "caf\u{e9}.txt",
+            "gone.txt",
+            "staged.txt",
+            "untracked.txt"
+        ]
+    );
+}
+
+#[test]
+fn a_rename_in_the_working_tree_lists_both_paths() {
+    let root = branched();
+    let dir = root.path();
+    fs::create_dir_all(dir.join("b")).unwrap();
+    git(dir, &["mv", "a/old.txt", "b/new.txt"]);
+
+    let mut changed = changed_files(dir).unwrap();
+
+    changed.sort();
+    assert_eq!(changed, ["a/old.txt", "b/new.txt"]);
+}
+
+#[test]
+fn a_base_that_cannot_be_used_is_an_error() {
+    let root = branched();
+    let dir = root.path();
+    git(dir, &["switch", "-q", "--orphan", "alone"]);
+    git(dir, &["commit", "-q", "--allow-empty", "-m", "alone"]);
+    for (reference, want) in [
+        ("missing", "\"missing\" is not a commit in this repository"),
+        ("-x", "\"-x\" is not a commit in this repository"),
+        ("main..HEAD", "give one reference, not a range"),
+        ("main", "\"main\" and HEAD have no common commit"),
+    ] {
+        let err = merge_base(dir, reference).unwrap_err().to_string();
+        assert!(err.contains(want), "{reference}: {err}");
+        assert!(!err.contains("shallow"), "{reference}: {err}");
+    }
+}
+
+#[test]
+fn a_shallow_clone_says_how_to_get_the_base() {
+    let root = branched();
+    git(
+        root.path(),
+        &["commit", "-q", "--allow-empty", "-m", "second"],
+    );
+    let clone = tempfile::tempdir().unwrap();
+    let url = format!("file://{}", root.path().display());
+    git(clone.path(), &["clone", "-q", "--depth", "1", &url, "."]);
+
+    let err = merge_base(clone.path(), "origin/main")
+        .unwrap_err()
+        .to_string();
+
+    assert!(err.contains("git fetch --unshallow"), "{err}");
 }

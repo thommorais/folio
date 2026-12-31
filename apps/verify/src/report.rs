@@ -1,10 +1,13 @@
+use std::borrow::Cow;
 use std::fmt::Write;
 
 use serde::{Deserialize, Serialize};
-use verify_events::{Check, Judgment, Status};
+use verify_events::{Check, Diagnostic, Judgment, Status};
 
 use crate::check::FILE_SCOPE;
 use crate::fallow::Commentary;
+use crate::plan::SKIP_REASON;
+use crate::workspace::Pick;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Measured {
@@ -21,6 +24,70 @@ pub struct Desktop {
     pub reason: String,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Mode {
+    #[default]
+    Worktree,
+    Base,
+    All,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Selection {
+    pub mode: Mode,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub base: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub base_commit: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub head_commit: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub packages: Vec<Pick>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub excluded: Vec<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub unknown_changes: bool,
+}
+
+impl Selection {
+    pub fn lines(&self) -> Vec<String> {
+        let short = |commit: &str| commit.chars().take(7).collect::<String>();
+        let what = match self.mode {
+            Mode::All => "every package".to_string(),
+            Mode::Base => format!(
+                "changes since {} ({}), with uncommitted files",
+                self.base,
+                short(&self.base_commit)
+            ),
+            Mode::Worktree if self.unknown_changes => "changed files are not known".into(),
+            Mode::Worktree => "uncommitted changes".into(),
+        };
+        let mut first = format!("selection: {what}");
+        if !self.head_commit.is_empty() {
+            let _ = write!(first, ", at {}", short(&self.head_commit));
+        }
+        let total = self.packages.len() + self.excluded.len();
+        if total > 0 {
+            let _ = write!(first, ", {} of {total} packages", self.packages.len());
+        }
+        let mut lines = vec![first];
+        if !self.packages.is_empty() && self.mode != Mode::All {
+            let picks: Vec<String> = self
+                .packages
+                .iter()
+                .map(|pick| format!("{} ({})", pick.package, pick.reason))
+                .collect();
+            lines.push(format!("selected: {}", picks.join(", ")));
+        }
+        if !self.excluded.is_empty() {
+            lines.push(format!("not selected: {}", self.excluded.join(", ")));
+        }
+        lines
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Report {
@@ -30,6 +97,9 @@ pub struct Report {
     pub goal: String,
     pub stacks: Vec<String>,
     pub changed_files: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub selection: Option<Selection>,
+    pub complete: bool,
     pub measured: Measured,
     pub judgment: Vec<Judgment>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -55,11 +125,14 @@ struct Compact<'a> {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     passed: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    failures: Vec<&'a Check>,
+    failures: Vec<Cow<'a, Check>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     not_configured: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     skipped: Vec<Skip<'a>>,
+    complete: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    selection: Option<&'a Selection>,
     #[serde(skip_serializing_if = "<[Judgment]>::is_empty")]
     judgment: &'a [Judgment],
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -85,6 +158,8 @@ impl Report {
             failures: Vec::new(),
             not_configured: Vec::new(),
             skipped: Vec::new(),
+            complete: self.complete,
+            selection: self.selection.as_ref(),
             judgment: &self.judgment,
             commentary: self.commentary.as_ref(),
             notes: &self.notes,
@@ -97,7 +172,7 @@ impl Report {
             };
             match check.status {
                 Status::Pass => compact.passed.push(label),
-                Status::Fail => compact.failures.push(check),
+                Status::Fail => compact.failures.push(brief(check)),
                 Status::NotConfigured => compact.not_configured.push(label),
                 _ => compact.skipped.push(Skip {
                     check: label,
@@ -113,6 +188,35 @@ impl Report {
             .checks
             .iter()
             .any(|check| check.status == Status::Fail)
+    }
+
+    pub fn covers_the_request(&self) -> bool {
+        let known = self
+            .selection
+            .as_ref()
+            .is_none_or(|selection| !selection.unknown_changes);
+        known
+            && self.measured.checks.iter().all(|check| match check.status {
+                Status::Pass | Status::Fail => true,
+                _ => check.reason == SKIP_REASON,
+            })
+    }
+
+    pub fn coverage(&self) -> Vec<String> {
+        let mut lines = self
+            .selection
+            .as_ref()
+            .map(Selection::lines)
+            .unwrap_or_default();
+        lines.push(
+            if self.complete {
+                "coverage: complete, every requested check ran on the selection"
+            } else {
+                "coverage: incomplete, a requested check did not run on part of the selection"
+            }
+            .into(),
+        );
+        lines
     }
 
     pub fn text(&self) -> String {
@@ -164,11 +268,25 @@ impl Report {
                 }
             }
             b.push('\n');
+            if c.status == Status::Fail && c.output_cut {
+                for d in &c.diagnostics {
+                    for line in described(d).lines() {
+                        let _ = writeln!(b, "      {line}");
+                    }
+                }
+                if !c.diagnostics_note.is_empty() {
+                    let _ = writeln!(b, "      diagnostics: {}", c.diagnostics_note);
+                }
+            }
             if c.status == Status::Fail && !c.output.is_empty() {
                 for line in c.output.split('\n') {
                     let _ = writeln!(b, "      {line}");
                 }
             }
+        }
+        b.push('\n');
+        for line in self.coverage() {
+            let _ = writeln!(b, "{line}");
         }
         for j in &self.judgment {
             let mut label = j.kind.clone();
@@ -216,6 +334,40 @@ impl Report {
         }
         b
     }
+}
+
+fn brief(check: &Check) -> Cow<'_, Check> {
+    if check.output_cut || check.diagnostics.is_empty() && check.diagnostics_note.is_empty() {
+        return Cow::Borrowed(check);
+    }
+    Cow::Owned(Check {
+        diagnostics: Vec::new(),
+        diagnostics_note: String::new(),
+        ..check.clone()
+    })
+}
+
+fn described(d: &Diagnostic) -> String {
+    let mut place = d.file.clone();
+    for part in [d.line, d.column] {
+        if part > 0 {
+            let _ = write!(place, ":{part}");
+        }
+    }
+    let title = [place.as_str(), d.name.as_str()]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let times = if d.count > 1 {
+        format!(" ({} times)", d.count)
+    } else {
+        String::new()
+    };
+    if title.is_empty() {
+        return format!("{}{times}", d.message);
+    }
+    format!("{title}{times}: {}", d.message)
 }
 
 pub fn duration(ms: i64) -> String {

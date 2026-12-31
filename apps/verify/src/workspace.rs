@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
@@ -6,9 +6,44 @@ use std::sync::LazyLock;
 
 use glob::{MatchOptions, Pattern};
 use regex::Regex;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 const MANIFESTS: [&str; 4] = ["package.json", "go.mod", "Makefile", "justfile"];
+
+const SHARED: [&str; 32] = [
+    "package.json",
+    "pnpm-workspace.yaml",
+    "pnpm-lock.yaml",
+    "package-lock.json",
+    "npm-shrinkwrap.json",
+    "yarn.lock",
+    "bun.lock",
+    "bun.lockb",
+    ".npmrc",
+    ".yarnrc.yml",
+    ".pnpmfile.cjs",
+    ".nvmrc",
+    ".node-version",
+    ".tool-versions",
+    "nx.json",
+    "turbo.json",
+    "go.work",
+    "go.work.sum",
+    "Cargo.toml",
+    "Cargo.lock",
+    "rust-toolchain",
+    "rust-toolchain.toml",
+    "clippy.toml",
+    "tsconfig*.json",
+    "eslint.config.*",
+    ".eslintrc*",
+    ".oxlintrc.json*",
+    "biome.json*",
+    ".golangci.*",
+    "babel.config.*",
+    "jest.config.*",
+    "vitest.*",
+];
 
 static GO_REPLACE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"=>\s*(\.\.?/\S+)").unwrap());
 
@@ -23,6 +58,12 @@ struct Member {
     dir: String,
     name: String,
     deps: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pick {
+    pub package: String,
+    pub reason: String,
 }
 
 #[derive(Debug, Clone)]
@@ -90,24 +131,55 @@ impl Workspace {
         self.members.iter().map(|m| m.dir.clone()).collect()
     }
 
-    pub fn select(&self, changed: &[String]) -> Vec<String> {
-        let mut picked: BTreeSet<String> = changed
+    pub fn all(&self, reason: &str) -> Vec<Pick> {
+        self.members
+            .iter()
+            .map(|member| Pick {
+                package: member.dir.clone(),
+                reason: reason.to_string(),
+            })
+            .collect()
+    }
+
+    pub fn select(&self, changed: &[String]) -> Vec<Pick> {
+        let mut picked: BTreeMap<String, String> = changed
             .iter()
             .filter_map(|file| self.owner(&file.replace('\\', "/")))
+            .map(|dir| (dir, "changed files".to_string()))
             .collect();
+        if let Some(file) = changed.iter().find(|file| self.shared(file)) {
+            for pick in self.all(&format!("{file} changed")) {
+                picked.entry(pick.package).or_insert(pick.reason);
+            }
+        }
         let mut grew = true;
         while grew {
             grew = false;
             for member in &self.members {
-                if !picked.contains(&member.dir)
-                    && member.deps.iter().any(|dep| picked.contains(dep))
-                {
-                    picked.insert(member.dir.clone());
+                if picked.contains_key(&member.dir) {
+                    continue;
+                }
+                if let Some(dep) = member.deps.iter().find(|dep| picked.contains_key(*dep)) {
+                    picked.insert(member.dir.clone(), format!("depends on {dep}"));
                     grew = true;
                 }
             }
         }
-        picked.into_iter().collect()
+        picked
+            .into_iter()
+            .map(|(package, reason)| Pick { package, reason })
+            .collect()
+    }
+
+    fn shared(&self, file: &str) -> bool {
+        if !file.contains('/') {
+            return SHARED
+                .iter()
+                .any(|name| Pattern::new(name).is_ok_and(|pattern| pattern.matches(file)));
+        }
+        file.ends_with("/package.json")
+            && !self.root.join(file).exists()
+            && self.owner(file).is_none()
     }
 
     pub fn owner(&self, file: &str) -> Option<String> {

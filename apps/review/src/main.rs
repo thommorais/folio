@@ -5,17 +5,12 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-use folio_review::cli::{Env, VerifyError, run};
+use folio_review::cli::{Env, VerifyError, run, verify_args};
 
-fn verify(dir: &Path, goal: &str) -> Result<Vec<u8>, VerifyError> {
-    let mut command = Command::new("folio-verify");
-    command
-        .args(["--format", "json", "--no-model"])
-        .current_dir(dir);
-    if !goal.is_empty() {
-        command.args(["--goal", goal]);
-    }
-    let out = command
+fn verify(dir: &Path, base: &str, goal: &str) -> Result<Vec<u8>, VerifyError> {
+    let out = Command::new("folio-verify")
+        .args(verify_args(base, goal))
+        .current_dir(dir)
         .stdin(Stdio::null())
         .output()
         .map_err(|err| VerifyError::DidNotStart(err.to_string()))?;

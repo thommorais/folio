@@ -260,6 +260,37 @@ fn a_passing_repo_exits_zero() {
 }
 
 #[test]
+fn an_early_failure_is_in_the_compact_report() {
+    let dir = fixture(
+        "test:\n\t@echo 'a.ts(3,7): error TS2322: bad type'; seq 1 2000; exit 1\nlint:\n\t@echo 'b.ts(1,1): error TS1: short'; exit 1\n",
+    );
+    let mut h = harness();
+
+    let (code, stdout, _) = h.run(&["--repo", path(&dir), "--scope", "test,lint", "--no-desktop"]);
+
+    assert_eq!(code, 1);
+    let r: Value = serde_json::from_str(&stdout).unwrap();
+    let (test, lint) = (&r["failures"][0], &r["failures"][1]);
+    assert_eq!(test["output_cut"], true);
+    assert!(!test["output"].as_str().unwrap().contains("TS2322"));
+    assert_eq!(test["diagnostics"][0]["file"], "a.ts");
+    assert_eq!(test["diagnostics"][0]["message"], "bad type");
+    assert!(lint["output"].as_str().unwrap().contains("TS1: short"));
+    assert!(lint.get("diagnostics").is_none(), "{lint}");
+
+    let (_, stdout, _) = h.run(&[
+        "--repo",
+        path(&dir),
+        "--scope",
+        "test",
+        "--no-desktop",
+        "--format",
+        "text",
+    ]);
+    assert!(stdout.contains("a.ts:3:7 TS2322"), "{stdout}");
+}
+
+#[test]
 fn a_failing_check_exits_one() {
     let dir = fixture("test:\n\t@echo broken; exit 3\n");
     let mut h = harness();
@@ -987,7 +1018,7 @@ fn no_cache_folder_skips_the_ui_check() {
 
 #[test]
 fn a_ticket_gets_the_run_log() {
-    let dir = fixture("test:\n\t@exit 1\n");
+    let dir = fixture("test:\n\t@seq 1 500; exit 1\n");
     let mut h = harness();
     let calls = h.folio(Ran {
         stdout: "wl1\n".into(),
@@ -1012,7 +1043,10 @@ fn a_ticket_gets_the_run_log() {
 
     assert_eq!(code, 1);
     let calls = calls.lock().unwrap();
-    assert_eq!(calls.len(), 1);
+    assert_eq!(calls.len(), 2);
+    assert_eq!(calls[1].0[2..4], ["attach", "wl1"]);
+    assert!(calls[1].1.starts_with("1\n2\n") && calls[1].1.contains("\n500\n"));
+    assert!(!r.to_string().contains("1\\n2\\n3\\n"), "{r}");
     assert_eq!(
         calls[0].0[..8],
         [
@@ -1236,6 +1270,203 @@ fn a_workspace_root_with_no_package_changes_checks_only_the_root() {
 
     for c in r["measured"]["checks"].as_array().unwrap() {
         assert!(c.get("package").is_none(), "{c}");
+    }
+}
+
+const QUIET: [&str; 4] = ["--scope", "lint,test", "--no-desktop", "--no-model"];
+
+fn select(dir: &TempDir, args: &[&str]) -> (i32, Value, String) {
+    let mut argv = vec!["--repo", path(dir)];
+    argv.extend(QUIET);
+    argv.extend(args);
+    harness().full(&argv)
+}
+
+fn commit(dir: &TempDir) {
+    git(dir.path(), &["add", "-A"]);
+    git(dir.path(), &["commit", "-qm", "change"]);
+}
+
+#[test]
+fn a_base_gives_the_same_packages_before_and_after_the_commit() {
+    let dir = workspace_repo("@true", &["pkgs/a/src.txt"]);
+    git(dir.path(), &["branch", "start"]);
+    let want = [":lint", "pkgs/a:test", "pkgs/b:test"];
+
+    let (_, before, _) = select(&dir, &["--base", "start"]);
+    commit(&dir);
+    let (_, after, _) = select(&dir, &["--base", "start"]);
+    let (_, worktree, _) = select(&dir, &[]);
+
+    assert_eq!(ran(&before), want);
+    assert_eq!(ran(&after), want);
+    assert_eq!(
+        before["selection"]["packages"],
+        after["selection"]["packages"]
+    );
+    assert_eq!(ran(&worktree), [":lint"]);
+    assert!(
+        has_note(
+            &worktree,
+            "No file differs from HEAD, so only the root checks ran. Use --base <ref> to cover committed changes, or --all for every package."
+        ),
+        "{worktree}"
+    );
+}
+
+#[test]
+fn the_report_gives_the_selection() {
+    let dir = workspace_repo("@true", &["pkgs/a/src.txt"]);
+    git(dir.path(), &["branch", "start"]);
+    commit(&dir);
+
+    let (_, r, _) = select(&dir, &["--base", "start"]);
+
+    let selection = &r["selection"];
+    assert_eq!(selection["mode"], "base");
+    assert_eq!(selection["base"], "start");
+    for key in ["base_commit", "head_commit"] {
+        assert_eq!(selection[key].as_str().unwrap().len(), 40, "{key}");
+    }
+    assert_ne!(selection["base_commit"], selection["head_commit"]);
+    assert_eq!(
+        selection["packages"],
+        serde_json::json!([
+            {"package": "pkgs/a", "reason": "changed files"},
+            {"package": "pkgs/b", "reason": "depends on pkgs/a"}
+        ])
+    );
+    assert_eq!(selection["excluded"], serde_json::json!(["pkgs/c"]));
+}
+
+#[test]
+fn all_selects_every_package() {
+    let dir = workspace_repo("@true", &[]);
+
+    let (code, r, _) = select(&dir, &["--all"]);
+
+    assert_eq!(code, 0);
+    assert_eq!(
+        ran(&r),
+        [":lint", "pkgs/a:test", "pkgs/b:test", "pkgs/c:test"]
+    );
+    assert_eq!(r["selection"]["mode"], "all");
+    assert_eq!(r["selection"]["packages"][2]["reason"], "--all");
+    assert!(r["selection"].get("excluded").is_none());
+}
+
+#[test]
+fn no_failure_is_not_the_same_as_complete() {
+    let dir = workspace_repo("@true", &["pkgs/a/src.txt"]);
+    for (args, complete) in [
+        (vec!["--scope", "test"], false),
+        (vec!["--scope", "test,lint", "--skip", "lint"], false),
+    ] {
+        let mut argv = vec!["--repo", path(&dir), "--no-desktop"];
+        argv.extend(args);
+        let (code, r, _) = harness().full(&argv);
+        assert_eq!((code, &r["complete"]), (0, &Value::Bool(complete)), "{r}");
+    }
+    let solo = fixture("test:\n\t@true\n");
+    for (scope, skip, complete) in [
+        ("test", "", true),
+        ("test,lint", "", false),
+        ("test,lint", "lint", true),
+    ] {
+        let (code, stdout, _) = harness().run(&[
+            "--repo",
+            path(&solo),
+            "--no-desktop",
+            "--scope",
+            scope,
+            "--skip",
+            skip,
+        ]);
+        let r: Value = serde_json::from_str(&stdout).unwrap();
+        assert_eq!((code, &r["complete"]), (0, &Value::Bool(complete)), "{r}");
+    }
+}
+
+#[test]
+fn unusable_selections_exit_two() {
+    let dir = test_file_repo();
+    let file = dir.path().join("pkgs/a/src/x.test.ts");
+    let file = file.to_str().unwrap();
+    let plain = tempfile::tempdir().unwrap();
+    for (dir, args, want) in [
+        (
+            &dir,
+            vec!["--base", "missing"],
+            "--base: \"missing\" is not a commit",
+        ),
+        (&dir, vec!["--base", ""], "--base: \"\" is not a commit"),
+        (&dir, vec!["--base", "HEAD~1..HEAD"], "not a range"),
+        (&dir, vec!["--base", "HEAD", "--all"], "--base and --all"),
+        (
+            &dir,
+            vec!["--all", "--changed-only"],
+            "--all and --changed-only",
+        ),
+        (
+            &dir,
+            vec!["--test", file, "--base", "HEAD"],
+            "--test and --base",
+        ),
+        (&dir, vec!["--test", file, "--all"], "--test and --all"),
+        (&plain, vec!["--base", "HEAD"], "is not in a git repository"),
+    ] {
+        let mut argv = vec!["--repo", path(dir), "--no-desktop"];
+        argv.extend(&args);
+        let (code, _, stderr) = harness().full(&argv);
+        assert_eq!(code, 2, "{args:?}: {stderr}");
+        assert!(stderr.contains(want), "{args:?}: {stderr}");
+    }
+}
+
+#[test]
+fn changed_only_leaves_out_removed_files() {
+    let dir = repo(
+        &[
+            (
+                ".verify.yaml",
+                "checks:\n  lint:\n    run: [echo]\n    paths: true\n",
+            ),
+            ("a.ts", ""),
+            ("b.ts", ""),
+        ],
+        &["b.ts"],
+    );
+    fs::remove_file(dir.path().join("a.ts")).unwrap();
+
+    let (_, r, _) = select(&dir, &["--changed-only", "--base", "HEAD"]);
+
+    assert_eq!(r["measured"]["checks"][0]["output"], "b.ts");
+}
+
+#[test]
+fn the_text_report_and_the_run_log_give_the_selection() {
+    let dir = workspace_repo("@true", &["pkgs/a/src.txt"]);
+    let mut h = harness();
+    let calls = h.folio(Ran {
+        stdout: "log1\n".into(),
+        ..Ran::default()
+    });
+    let mut argv = vec!["--repo", path(&dir), "--format", "text", "--ticket", "t1"];
+    argv.extend(QUIET);
+    argv.extend(["--base", "HEAD"]);
+
+    let (_, stdout, _) = h.run(&argv);
+
+    let calls = calls.lock().unwrap();
+    for text in [&stdout, &calls[0].1] {
+        for want in [
+            "changes since HEAD (",
+            "2 of 3 packages",
+            "not selected: pkgs/c",
+            "incomplete",
+        ] {
+            assert!(text.contains(want), "missing {want:?}:\n{text}");
+        }
     }
 }
 
@@ -1534,6 +1765,20 @@ fn a_fallow_fail_is_commentary_and_does_not_fail_the_run() {
     );
     let args = fs::read_to_string(dir.path().join("node_modules/args")).unwrap();
     assert_eq!(args, "audit --base HEAD --format json --quiet ");
+}
+
+#[test]
+fn fallow_audits_against_the_base() {
+    let dir = fallow_repo(&["src/a.ts"], &says(FALLOW_FAIL, 1));
+    git(dir.path(), &["branch", "start"]);
+    commit(&dir);
+    let mut h = harness();
+
+    let (_, r, stderr) = h.full(&["--repo", path(&dir), "--no-desktop", "--base", "start"]);
+
+    let args = fs::read_to_string(dir.path().join("node_modules/args")).expect(&stderr);
+    let base = r["selection"]["base_commit"].as_str().unwrap();
+    assert_eq!(args, format!("audit --base {base} --format json --quiet "));
 }
 
 #[test]

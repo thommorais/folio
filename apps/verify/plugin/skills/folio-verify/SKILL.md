@@ -39,11 +39,13 @@ folio-verify --test <file> --format json
 
 | Flag | Use |
 | --- | --- |
-| `--ticket <id>` | Write the run log on this folio ticket. Use it when you work on a ticket. |
-| `--plan <id>` | Write the run log on this folio plan. |
+| `--ticket <id>` | Write the run log on this folio ticket. Use it when you work on a ticket. It also keeps the complete output of each failed check. |
+| `--plan <id>` | Write the run log on this folio plan, and keep outputs as `--ticket` does. |
 | `--scope types,lint` | Run only these checks: `types`, `lint`, `test`, `ui`, `security`. |
 | `--skip test` | Do not run these checks. |
 | `--changed-only` | Give only the changed files to the tools that take file paths. |
+| `--base <ref>` | Select packages from the commits since the merge base of `<ref>` and `HEAD`, plus uncommitted files. |
+| `--all` | Select every workspace package. |
 | `--timeout 20m` | Set the time limit for each check. The default is 10 minutes. |
 | `--full` | Give every field of every check. Use it only when the compact report is not sufficient. |
 | `--interpret` | Ask the model to explain failed checks. |
@@ -54,6 +56,10 @@ folio-verify --test <file> --format json
 
 Do not use `--test` with `--scope`, `--skip` or `--changed-only`.
 Do not combine `--no-model` with `--interpret`, `--judge-ui`, `--propose`, or `--write-proposals`.
+
+Without `--base` or `--all`, a run covers only uncommitted changes. After you commit, use `--base`.
+
+Do not use `--all` with `--base` or `--changed-only`. Do not use `--test` with `--base` or `--all`.
 
 ## Exit codes
 
@@ -68,7 +74,14 @@ Do not combine `--no-model` with `--interpret`, `--judge-ui`, `--propose`, or `-
 - `failed`: `true` when a check failed.
 - `passed` and `not_configured`: check names. In a workspace, a name is `package:check`.
 - `skipped`: each skipped check, with `reason`.
+- `complete`: `false` when a requested check did not run on part of the selection. `failed: false` with `complete: false` does not verify the full change. Tell the user what did not run.
+- `selection`: how the packages were selected.
+  - `mode`: `worktree`, `base` or `all`. `base_commit` and `head_commit` give the revisions.
+  - `packages`: each selected package, with `reason`. `excluded`: the packages that were not selected.
 - `failures`: each failed check, with `command`, `source`, `exit_code` and `output`.
+  - `output` holds the last lines. When `output_cut` is `true`, read `diagnostics` first: it comes from the complete output.
+  - `diagnostics`: each failure with `name` (test or rule), `file`, `line`, `message` and `count`. The `id` stays the same when only the line moves. `parser: fallback` means that the format is not known, so these lines are a guess.
+  - `diagnostics_note`: what was shortened, left out or not recognized. Tell the user when it says that diagnostics are left out.
 - `judgment`: text from a model. A judgment is not a fact.
   - `kind: failure` tells where the problem is. Read `output` to confirm.
   - `kind: ui` compares the screenshot with `--goal`. Open the screenshot at `evidence` to confirm.
@@ -76,11 +89,11 @@ Do not combine `--no-model` with `--interpret`, `--judge-ui`, `--propose`, or `-
 - `commentary`: what `fallow` found in the changed files. It does not fail the run.
   - `verdict`: `pass`, `warn` or `fail`. A CI job that runs `fallow` can fail on `fail`.
   - `findings`: the new and worsened findings. `omitted` counts the findings that are not in the list.
-- `notes`: problems that occurred during the run.
+- `notes`: problems that occurred during the run, and what was kept with the run log. The kept outputs are for the user. Do not open them: read `diagnostics` and `output`.
 
 ## After a failure
 
-1. Read `output` of each item in `failures`.
+1. Read `diagnostics` and `output` of each item in `failures`.
 2. Repair the cause in the code.
 3. Run `folio-verify` again with the same flags.
 4. If you cannot repair it, tell the user which check failed and give the important lines of `output`.
