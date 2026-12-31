@@ -1,9 +1,13 @@
+mod json;
+
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use regex::{Captures, Regex};
 use sha2::{Digest, Sha256};
 use verify_events::Diagnostic;
+
+use json::Json;
 
 pub const MAX_BYTES: usize = 8 << 10;
 pub const MAX_DIAGNOSTICS: usize = 200;
@@ -35,7 +39,8 @@ regexes! {
     GO_FAIL = r"^(\s*)--- FAIL: (\S+) \(";
     GO_LINE = r"^\s+(\S+\.go):(\d+): (.*)$";
     GO_FRAME = r"^\t(\S+\.go):(\d+)";
-    GO_RUNTIME = r"/src/(testing|runtime)/";
+    GO_RUNTIME = r"/src/(testing|runtime|time)/|_testmain\.go$";
+    GO_PACKAGE = r"^(FAIL|ok  )\t(\S+)\t";
     GO_END = r"^(FAIL|ok)\s|^exit status";
     TSC = r"^(\S.*?)\((\d+),(\d+)\): error (TS\d+): (.*)$";
     TSC_PRETTY = r"^(\S+):(\d+):(\d+) - error (TS\d+): (.*)$";
@@ -63,6 +68,7 @@ pub struct Extraction {
     pub diagnostics: Vec<Diagnostic>,
     pub details: Vec<Diagnostic>,
     pub note: String,
+    pub rest: Option<String>,
 }
 
 struct Log<'a> {
@@ -100,22 +106,32 @@ pub fn extract(output: &str) -> Extraction {
         lines,
         found: Vec::new(),
     };
+    let mut json = Json::read(&clean, &mut log);
     for parse in [
         cargo_test, vitest, jest, go_test, rustc, tsc, eslint, oxlint, located,
     ] {
         parse(&mut log);
     }
+    json.add_failures(&mut log);
     let mut notes = Vec::new();
+    if log.found.is_empty() && json.add_warnings(&mut log) {
+        notes.push("the output has no error, so these are warnings".to_string());
+    }
+    if json.incomplete {
+        notes.push("the output has JSON that is not complete, so it was not read".to_string());
+    }
     if log.found.is_empty() {
         let left_out = fallback(&mut log);
         if log.found.is_empty() {
+            notes.push(format!(
+                "no line looks like a failure in the {} lines of output",
+                log.lines.len()
+            ));
             return Extraction {
                 diagnostics: Vec::new(),
                 details: Vec::new(),
-                note: format!(
-                    "no line looks like a failure in the {} lines of output",
-                    log.lines.len()
-                ),
+                note: notes.join(". "),
+                rest: None,
             };
         }
         notes.push("no known format matched, so these are lines that look like errors".to_string());
@@ -123,6 +139,7 @@ pub fn extract(output: &str) -> Extraction {
             notes.push(format!("{left_out} more lines like these are left out"));
         }
     }
+    let rest = json.rest(&log.lines);
     log.found.sort_by_key(|d| d.output_line);
     let mut diagnostics = identify(group(log.found));
     let details = diagnostics
@@ -151,6 +168,7 @@ pub fn extract(output: &str) -> Extraction {
         diagnostics,
         details,
         note: notes.join(". "),
+        rest,
     }
 }
 
@@ -401,6 +419,57 @@ fn jest(log: &mut Log) {
     }
 }
 
+fn go_failure(body: &[&str]) -> Diagnostic {
+    let found = Diagnostic {
+        parser: "go-test".into(),
+        ..Diagnostic::default()
+    };
+    let place = body
+        .iter()
+        .enumerate()
+        .find_map(|(at, line)| Some((at, GO_LINE.captures(line)?)));
+    let Some((at, place)) = place else {
+        return Diagnostic {
+            message: block(body),
+            ..found
+        };
+    };
+    let indent = " ".repeat(body[at].len() - body[at].trim_start().len());
+    let first = format!("{indent}{}", &place[3]);
+    let mut lines = vec![first.as_str()];
+    lines.extend(&body[at + 1..]);
+    Diagnostic {
+        file: place[1].to_string(),
+        line: number(&place, 2),
+        message: block(&lines),
+        ..found
+    }
+}
+
+fn go_panic(body: &[&str]) -> Diagnostic {
+    let stop = body
+        .iter()
+        .position(|line| line.is_empty() || line.starts_with("goroutine "))
+        .unwrap_or(body.len());
+    let frame = body
+        .iter()
+        .filter_map(|line| GO_FRAME.captures(line))
+        .find(|frame| !GO_RUNTIME.is_match(&frame[1]));
+    let found = Diagnostic {
+        parser: "go-test".into(),
+        message: block(&body[..stop]),
+        ..Diagnostic::default()
+    };
+    match frame {
+        Some(frame) => Diagnostic {
+            file: frame[1].to_string(),
+            line: number(&frame, 2),
+            ..found
+        },
+        None => found,
+    }
+}
+
 fn go_test(log: &mut Log) {
     let mut failed: Vec<(usize, usize, Diagnostic)> = Vec::new();
     for i in 0..log.lines.len() {
@@ -411,28 +480,16 @@ fn go_test(log: &mut Log) {
         let end = log.until(i + 1, |line| {
             line.len() - line.trim_start().len() <= indent || GO_FAIL.is_match(line)
         });
-        let mut found = Diagnostic {
-            parser: "go-test".into(),
-            name: captures[2].to_string(),
-            ..Diagnostic::default()
-        };
-        let body = &log.lines[i + 1..end];
-        let place = body
+        let package = log.lines[end..]
             .iter()
-            .enumerate()
-            .find_map(|(at, line)| Some((at, GO_LINE.captures(line)?)));
-        if let Some((at, place)) = place {
-            found.file = place[1].to_string();
-            found.line = number(&place, 2);
-            let text = body[at];
-            let indent = " ".repeat(text.len() - text.trim_start().len());
-            let first = format!("{indent}{}", &place[3]);
-            let mut lines = vec![first.as_str()];
-            lines.extend(&body[at + 1..]);
-            found.message = block(&lines);
-        } else {
-            found.message = block(body);
-        }
+            .find_map(|line| GO_PACKAGE.captures(line))
+            .filter(|package| &package[1] == "FAIL")
+            .map(|package| format!("{}.", &package[2]))
+            .unwrap_or_default();
+        let found = Diagnostic {
+            name: format!("{package}{}", &captures[2]),
+            ..go_failure(&log.lines[i + 1..end])
+        };
         failed.push((i, end, found));
     }
     for i in 0..log.lines.len() {
@@ -450,13 +507,7 @@ fn go_test(log: &mut Log) {
         {
             continue;
         }
-        let frame = log.lines[i..end]
-            .iter()
-            .filter_map(|line| GO_FRAME.captures(line))
-            .find(|frame| !GO_RUNTIME.is_match(&frame[1]));
-        let message = block(
-            &log.lines[i..log.until(i, |line| line.is_empty() || line.starts_with("goroutine "))],
-        );
+        let panic = go_panic(&log.lines[i..end]);
         let at = own.unwrap_or_else(|| {
             failed.push((
                 i,
@@ -470,11 +521,10 @@ fn go_test(log: &mut Log) {
         });
         let (_, stop, found) = &mut failed[at];
         *stop = end;
-        found.message = message;
-        if let Some(frame) = frame {
-            found.file = frame[1].to_string();
-            found.line = number(&frame, 2);
-        }
+        *found = Diagnostic {
+            name: std::mem::take(&mut found.name),
+            ..panic
+        };
     }
     let names: Vec<String> = failed
         .iter()
@@ -594,29 +644,32 @@ fn oxlint(log: &mut Log) {
 
 fn located(log: &mut Log) {
     for i in 0..log.lines.len() {
-        let Some(captures) = log.free(i).and_then(|line| LOCATED.captures(line)) else {
-            continue;
-        };
-        let text = captures.get(4).unwrap().as_str();
-        let (name, message) = if let Some(error) = LOCATED_ERROR.captures(text) {
-            let rule = error.get(1).map_or("", |rule| rule.as_str());
-            (rule.to_string(), error[2].to_string())
-        } else if captures[1].ends_with(".go") {
-            GO_LINTER
-                .captures(text)
-                .map_or((String::new(), text.to_string()), |linter| {
-                    (linter[2].to_string(), linter[1].to_string())
-                })
-        } else {
-            continue;
-        };
-        let found = Diagnostic {
-            name,
-            message,
-            ..placed("located", &captures)
-        };
-        log.add(i, i + 1, found);
+        if let Some(found) = log.free(i).and_then(located_line) {
+            log.add(i, i + 1, found);
+        }
     }
+}
+
+fn located_line(line: &str) -> Option<Diagnostic> {
+    let captures = LOCATED.captures(line)?;
+    let text = captures.get(4)?.as_str();
+    let (name, message) = if let Some(error) = LOCATED_ERROR.captures(text) {
+        let rule = error.get(1).map_or("", |rule| rule.as_str());
+        (rule.to_string(), error[2].to_string())
+    } else if captures[1].ends_with(".go") {
+        GO_LINTER
+            .captures(text)
+            .map_or((String::new(), text.to_string()), |linter| {
+                (linter[2].to_string(), linter[1].to_string())
+            })
+    } else {
+        return None;
+    };
+    Some(Diagnostic {
+        name,
+        message,
+        ..placed("located", &captures)
+    })
 }
 
 fn fallback(log: &mut Log) -> usize {
@@ -625,7 +678,7 @@ fn fallback(log: &mut Log) -> usize {
     while i < log.lines.len() {
         let line = log.lines[i];
         let mut end = i + 1;
-        if LOOKS_FAILED.is_match(line) && !LOOKS_FINE.is_match(line) {
+        if log.free(i).is_some() && LOOKS_FAILED.is_match(line) && !LOOKS_FINE.is_match(line) {
             while end < log.lines.len()
                 && end <= i + CONTEXT
                 && log.lines[end].starts_with([' ', '\t'])

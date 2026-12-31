@@ -88,6 +88,7 @@ Do not use `--all` with `--base` or `--changed-only`. Do not use `--test` with `
 - `failures`: each failed check, with `command`, `source`, `exit_code` and `output`.
   - `output` holds the last lines. When `output_cut` is `true`, read `diagnostics` first: it comes from the complete output.
   - `diagnostics`: each failure with `name` (test or rule), `file`, `line`, `message` and `count`. The `id` stays the same when only the line moves. `parser: fallback` means that the format is not known, so these lines are a guess.
+    When a command prints JSON, `folio-verify` reads the failures from it, and `output` leaves that JSON out. A Go test has its package in `name`.
   - `diagnostics_note`: what was shortened, left out or not recognized. Tell the user when it says that diagnostics are left out.
 - `judgment`: text from a model. A judgment is not a fact.
   - `kind: failure` tells where the problem is. Read `output` to confirm.
