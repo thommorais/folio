@@ -63,7 +63,9 @@ impl CaptureSource for ClaudeSource {
     fn parse(&self, session: &SessionRef, options: ParseOptions) -> DomainResult<ParsedSession> {
         let raw = fs::read(&session.path).map_err(io_error)?;
         let mut reader = Reader::new(&session.source_session_id);
-        for (index, line) in String::from_utf8_lossy(&raw).lines().enumerate() {
+        let text = String::from_utf8_lossy(&raw);
+        reader.current_at = first_time(&text);
+        for (index, line) in text.lines().enumerate() {
             if let Ok(value) = serde_json::from_str::<Value>(line) {
                 reader.read(index, line, &value, options)?;
             }
@@ -370,6 +372,13 @@ fn is_ignored_type(kind: &str) -> bool {
             | "last-prompt"
             | "tools-used"
     )
+}
+
+fn first_time(text: &str) -> Option<DateTime<Utc>> {
+    text.lines().find_map(|line| {
+        let value: Value = serde_json::from_str(line).ok()?;
+        parse_time(value["timestamp"].as_str())
+    })
 }
 
 fn parse_time(value: Option<&str>) -> Option<DateTime<Utc>> {
