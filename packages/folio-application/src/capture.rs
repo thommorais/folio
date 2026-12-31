@@ -79,28 +79,95 @@ pub fn is_secret_path(path: &str) -> bool {
         || name == ".netrc"
 }
 
-const READERS: [&str; 5] = ["cat", "head", "tail", "less", "-in"];
+const SEPARATORS: &str = "\"'`(){}[]<>=:,;|&\\";
+const CODE_KEYWORDS: [&str; 14] = [
+    "return", "typeof", "in", "of", "const", "let", "await", "new", "case", "delete", "void",
+    "yield", "else", "throw",
+];
 
-pub fn mentions_secret_path(text: &str) -> bool {
-    let unescaped = text
-        .replace("\\n", " ")
+#[derive(Clone, Copy, PartialEq)]
+enum Text {
+    Command,
+    Code,
+}
+
+pub fn command_mentions_secret_path(command: &str) -> bool {
+    names_secret_file(command, Text::Command)
+}
+
+pub fn mentions_secret_path(code: &str) -> bool {
+    names_secret_file(code, Text::Code)
+}
+
+fn names_secret_file(text: &str, kind: Text) -> bool {
+    let text = text
+        .replace("\\\\\\n", " ")
+        .replace("\\\n", " ")
+        .replace("\\n", "\n")
         .replace("\\t", " ")
         .replace("\\r", " ");
-    let mut previous = "";
-    for word in unescaped.split(|character: char| {
-        character.is_whitespace() || "\"'`(){}[]<>=:,;|&\\".contains(character)
-    }) {
-        if word.is_empty() {
-            continue;
-        }
-        let key_property =
-            word.ends_with(".key") && !word.contains('/') && !READERS.contains(&previous);
-        if !key_property && is_secret_path(word) {
-            return true;
-        }
-        previous = word;
+    let mut start = 0;
+    text.split(|character: char| character.is_whitespace() || SEPARATORS.contains(character))
+        .any(|word| {
+            let before = &text[..start];
+            let after = text[start + word.len()..].chars().next();
+            start += word.len() + after.map_or(0, char::len_utf8);
+            if word.is_empty() || !is_secret_path(word) {
+                return false;
+            }
+            if !word.to_ascii_lowercase().ends_with(".key") || word.contains('/') {
+                return true;
+            }
+            if word.eq_ignore_ascii_case(".key") {
+                return before.ends_with('}');
+            }
+            kind == Text::Command || !reads_property(before)
+        })
+}
+
+fn reads_property(before: &str) -> bool {
+    let line = before.rsplit('\n').next().unwrap_or_default();
+    let trimmed = line.trim_end();
+    let Some(last) = trimmed.chars().next_back() else {
+        return true;
+    };
+    let attached = trimmed.len() == line.len();
+    let patch_header = trimmed.ends_with(" File:") || trimmed.ends_with("Move to:");
+    let redirect = last == '<' || (last == '>' && !trimmed.ends_with("=>"));
+    let assignment = attached
+        && last == '='
+        && trimmed[..trimmed.len() - 1]
+            .chars()
+            .next_back()
+            .is_some_and(|character| character.is_ascii_alphanumeric());
+    if patch_header || redirect || assignment || "\"'`".contains(last) {
+        return false;
     }
-    false
+    if attached || SEPARATORS.contains(last) {
+        return true;
+    }
+    let word = trimmed
+        .rsplit(|character: char| character.is_whitespace() || SEPARATORS.contains(character))
+        .next()
+        .unwrap_or_default();
+    let operator = word != "--" && !word.chars().any(char::is_alphanumeric);
+    operator || CODE_KEYWORDS.contains(&word)
+}
+
+pub fn touches_files(tool: &str) -> bool {
+    matches!(
+        tool,
+        "Write"
+            | "Edit"
+            | "NotebookEdit"
+            | "Bash"
+            | "Agent"
+            | "Task"
+            | "exec"
+            | "exec_command"
+            | "apply_patch"
+            | "shell"
+    ) || tool.starts_with("mcp__")
 }
 
 pub fn truncate(text: &str, max: usize) -> String {

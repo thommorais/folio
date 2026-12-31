@@ -286,7 +286,7 @@ fn prompt(uuid: &str, cwd: &Path, text: &str) -> serde_json::Value {
     serde_json::json!({
         "type": "user",
         "uuid": uuid,
-        "timestamp": "2026-11-30T16:00:00Z",
+        "timestamp": chrono::Utc::now(),
         "cwd": cwd,
         "message": {"role": "user", "content": [{"type": "text", "text": text}]}
     })
@@ -302,7 +302,7 @@ fn reply(uuid: &str, cwd: &Path, tool: Option<&str>, stop: &str) -> serde_json::
     serde_json::json!({
         "type": "assistant",
         "uuid": uuid,
-        "timestamp": "2026-11-30T16:00:01Z",
+        "timestamp": chrono::Utc::now(),
         "cwd": cwd,
         "message": {"role": "assistant", "stop_reason": stop, "content": [content]}
     })
@@ -601,6 +601,269 @@ fn the_post_tool_hook_captures_after_tools_that_touch_files() {
     let events = session["events"].as_array().unwrap();
     assert!(!events.is_empty());
     assert!(events.iter().all(|event| event["kind"] != "snapshot"));
+}
+
+fn repository(directory: &Path) -> PathBuf {
+    let repo = directory.join("repo");
+    std::fs::create_dir_all(&repo).unwrap();
+    assert!(
+        Command::new("git")
+            .args(["init", "--quiet"])
+            .current_dir(&repo)
+            .status()
+            .unwrap()
+            .success()
+    );
+    repo
+}
+
+fn write_lines(file: &Path, lines: &[serde_json::Value]) {
+    let text: String = lines.iter().map(|line| format!("{line}\n")).collect();
+    std::fs::write(file, text).unwrap();
+}
+
+fn snapshot_payloads(root: &Path) -> Vec<(u64, bool)> {
+    show(root)["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|event| event["kind"] == "snapshot")
+        .map(|event| {
+            let payload = match &event["payload"] {
+                serde_json::Value::String(text) => serde_json::from_str(text).unwrap(),
+                other => other.clone(),
+            };
+            (
+                payload["turn_seq"].as_u64().unwrap(),
+                payload["missing"] == true,
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_turn_whose_git_state_is_lost_is_recorded_as_missing() {
+    let directory = workspace();
+    let root = directory.path().join("workspace");
+    let repo = repository(directory.path());
+    let file = directory.path().join("abc.jsonl");
+    let lines = [
+        prompt("u1", &repo, "Build it"),
+        reply("a1", &repo, Some("Bash"), "tool_use"),
+        reply("a2", &repo, None, "end_turn"),
+        prompt("u2", &repo, "Build again"),
+        reply("a3", &repo, Some("Bash"), "tool_use"),
+        reply("a4", &repo, None, "end_turn"),
+    ];
+
+    snapshots_after_watch(&root, &file, &lines);
+
+    let found = snapshot_payloads(&root);
+    assert_eq!(
+        found
+            .iter()
+            .map(|(_, missing)| *missing)
+            .collect::<Vec<_>>(),
+        [true, false]
+    );
+    assert!(found[0].0 < found[1].0);
+    assert_eq!(snapshots_after_watch(&root, &file, &lines), 2);
+}
+
+#[test]
+fn an_old_transcript_gets_no_snapshot_of_the_current_git_state() {
+    let directory = workspace();
+    let root = directory.path().join("workspace");
+    let repo = repository(directory.path());
+    let file = directory.path().join("abc.jsonl");
+    let mut lines = vec![
+        prompt("u1", &repo, "Build it"),
+        reply("a1", &repo, Some("Bash"), "tool_use"),
+        reply("a2", &repo, None, "end_turn"),
+    ];
+    for line in &mut lines {
+        line["timestamp"] = "2026-11-30T16:00:00Z".into();
+    }
+
+    snapshots_after_watch(&root, &file, &lines);
+
+    let found = snapshot_payloads(&root);
+    assert_eq!(found.len(), 1);
+    assert!(found[0].1);
+}
+
+fn codex_transcript(folder: &Path, id: &str) -> PathBuf {
+    std::fs::create_dir_all(folder).unwrap();
+    let path = folder.join("rollout-x.jsonl");
+    write_lines(
+        &path,
+        &[
+            serde_json::json!({"timestamp": "2026-12-28T19:00:00Z", "type": "session_meta",
+                "payload": {"id": id, "cwd": "/tmp/acme"}}),
+            serde_json::json!({"timestamp": "2026-12-28T19:00:01Z", "type": "response_item",
+                "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Codex plan"}]}}),
+        ],
+    );
+    path
+}
+
+#[test]
+fn two_agents_with_the_same_session_id_keep_their_own_records() {
+    let directory = workspace();
+    let root = directory.path().join("workspace");
+    let codex = codex_transcript(&directory.path().join("codex"), "abc");
+    let claude = transcript(&directory.path().join("claude"), "abc");
+    let codex = codex.to_str().unwrap();
+    folio(&root, &["capture", "import", "--source", "codex", codex]);
+    folio(&root, &["capture", "import", claude.to_str().unwrap()]);
+    folio(&root, &["capture", "import", "--source", "codex", codex]);
+
+    let list = json(&root, &["session", "list", "--project", "acme-web"]);
+    let sessions = list.as_array().unwrap();
+    assert_eq!(sessions.len(), 2);
+    for session in sessions {
+        let id = session["id"].as_str().unwrap();
+        let shown = json(&root, &["session", "show", "--project", "acme-web", id]);
+        let expected = if session["agent"] == "codex" {
+            "Codex plan"
+        } else {
+            "Secret plan"
+        };
+        assert!(shown["events"].to_string().contains(expected), "{shown}");
+    }
+    assert!(root.join("projects/acme-web/sessions/abc.md").exists());
+    assert!(root.join(".folio/capture/raw/abc.jsonl.gz").exists());
+    assert!(root.join(".folio/capture/raw/codex.abc.jsonl.gz").exists());
+
+    let ambiguous = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .arg("--root")
+        .arg(&root)
+        .args(["session", "show", "--project", "acme-web", "abc"])
+        .output()
+        .unwrap();
+    assert!(!ambiguous.status.success());
+    assert!(stderr(&ambiguous).contains("several sessions are named abc"));
+}
+
+#[test]
+fn a_running_watcher_prints_the_notice_before_it_captures_more() {
+    let directory = workspace();
+    let root = directory.path().join("workspace");
+    let repo = repository(directory.path());
+    let file = directory.path().join("abc.jsonl");
+    let mut lines = vec![prompt("u1", &repo, "First")];
+    write_lines(&file, &lines);
+    set_policy(&root, "metadata");
+    let log = directory.path().join("watch.log");
+    let mut watcher = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .arg("--root")
+        .arg(&root)
+        .args(["capture", "watch", "--interval", "1"])
+        .arg(&file)
+        .env_remove("FOLIO_CAPTURE")
+        .env_remove("FOLIO_PROJECT")
+        .env_remove("FOLIO_TICKET")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::fs::File::create(&log).unwrap())
+        .spawn()
+        .unwrap();
+    let logged = |text: &str| {
+        (0..100).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            std::fs::read_to_string(&log).unwrap().contains(text)
+        })
+    };
+    let metadata = logged("session ids, working directory");
+    set_policy(&root, "full");
+    lines.push(prompt("u2", &repo, "Second"));
+    write_lines(&file, &lines);
+    let full = logged("session titles, prompts");
+    watcher.kill().unwrap();
+    watcher.wait().unwrap();
+
+    assert!(metadata);
+    assert!(full);
+}
+
+fn hook(root: &Path, event: &str, transcript: &Path) -> String {
+    use std::io::Write;
+
+    let payload = serde_json::json!({
+        "transcript_path": transcript,
+        "cwd": root,
+        "session_id": "abc",
+        "tool_name": "Bash",
+    });
+    let mut child = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .arg("--root")
+        .arg(root)
+        .args(["hook", event])
+        .env_remove("FOLIO_CAPTURE")
+        .env_remove("FOLIO_HOOKS")
+        .env_remove("FOLIO_PROJECT")
+        .env_remove("FOLIO_TICKET")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(payload.to_string().as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    String::from_utf8(output.stdout).unwrap()
+}
+
+#[test]
+fn a_hook_shows_the_capture_notice_once() {
+    for event in ["stop", "post-tool"] {
+        let directory = workspace();
+        let root = directory.path().join("workspace");
+        let file = transcript(&directory.path().join("claude"), "abc");
+
+        let first: serde_json::Value = serde_json::from_str(&hook(&root, event, &file)).unwrap();
+        assert!(
+            first["systemMessage"]
+                .as_str()
+                .unwrap()
+                .contains("folio capture reads:")
+        );
+        assert!(!show(&root)["events"].as_array().unwrap().is_empty());
+        assert_eq!(hook(&root, event, &file), "");
+    }
+}
+
+#[test]
+fn pre_compact_captures_nothing_until_the_notice_was_shown() {
+    let directory = workspace();
+    let root = directory.path().join("workspace");
+    let file = transcript(&directory.path().join("claude"), "abc");
+
+    assert_eq!(hook(&root, "pre-compact", &file), "");
+    assert!(!root.join("projects/acme-web/sessions").exists());
+    assert!(!root.join(".folio/capture.toml").exists());
+
+    hook(&root, "stop", &file);
+    let before = show(&root)["events"].as_array().unwrap().len();
+    let mut text = std::fs::read_to_string(&file).unwrap();
+    text.push_str(&format!("{}\n", prompt("u2", &root, "More")));
+    std::fs::write(&file, text).unwrap();
+    hook(&root, "pre-compact", &file);
+    assert!(show(&root)["events"].as_array().unwrap().len() > before);
+}
+
+#[test]
+fn consent_for_a_directory_covers_the_directories_below_it() {
+    let directory = workspace();
+    let root = directory.path().join("workspace");
+    let parent = directory.path().join("claude");
+    let file = transcript(&parent.join("project"), "abc");
+    folio(&root, &["capture", "import", parent.to_str().unwrap()]);
+
+    assert_eq!(hook(&root, "stop", &file), "");
 }
 
 fn level(root: &Path, id: &str) -> String {

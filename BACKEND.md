@@ -303,6 +303,9 @@ default, or a given file/directory. It writes:
   events;
 - `.folio/capture/raw/<source-session-id>.jsonl.gz` — local-only raw archive.
 
+Sessions of other agents have the agent name in front: `codex.<source-session-id>`.
+When two agents share a session id, `session` commands need the folio id.
+
 The parser keeps messages, tool calls, tool results, file changes, system
 messages and optional thinking. Internal Claude line types, `isMeta` lines and
 duplicate `tool_result` blocks are skipped. Tool output is bounded; secret paths
@@ -319,8 +322,9 @@ session commands support `--json`.
 `session summarize` writes a deterministic log or handoff from the session and
 updates the same entry on a second run. `session snapshot` records the current
 Git HEAD/status as a snapshot event. `capture watch` takes a Git snapshot after
-importing a changed session, tied to the last `turn.end` and skipped when that
-turn already has one. Snapshots are preserved across re-imports. `session blob`
+importing a changed session, one for each finished turn that touched files. A turn
+whose Git state is lost, because a later turn changed files or the turn is old,
+gets `{"turn_seq", "missing": true}` instead. Snapshots are preserved across re-imports. `session blob`
 prints a stored blob by hash.
 
 `hook` reads a Claude hook payload on stdin. `capture hook` is an alias for it.
@@ -336,7 +340,10 @@ hooks are preserved.
 `capture import` and `capture watch` read Claude Code transcripts, or Codex
 sessions with `--source codex`. `import --since 30d` skips older transcripts.
 The first run on a directory prints what is read and what is committed, and
-records that in `.folio/capture.toml`. `project update P --capture off|metadata|full`
+records that in `.folio/capture.toml`. Consent covers the directories below it.
+`watch` prints the notice again when the policy changes. Hooks return the notice as
+`systemMessage`. Claude Code discards that field for `PreCompact`, so `pre-compact`
+imports nothing until another command or hook has shown the notice. `project update P --capture off|metadata|full`
 sets what a project stores. `metadata` keeps the session record without events,
 blobs or the raw archive.
 

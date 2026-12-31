@@ -3581,7 +3581,7 @@ fn stop_hook_keeps_one_draft_handoff_for_a_session() {
         ],
     );
     let checkout = checkout();
-    assert_eq!(stop_hook(root, checkout.path(), "s1"), "");
+    assert!(stop_hook(root, checkout.path(), "s1").contains("folio capture reads:"));
     std::fs::write(checkout.path().join("retry.rs"), "new\n").unwrap();
     assert_eq!(stop_hook(root, checkout.path(), "s1"), "");
 
@@ -3627,7 +3627,7 @@ fn stop_hook_leaves_a_handoff_the_session_wrote() {
         .unwrap();
     assert!(written.status.success());
     let checkout = checkout();
-    assert_eq!(stop_hook(root, checkout.path(), "s1"), "");
+    assert!(stop_hook(root, checkout.path(), "s1").contains("folio capture reads:"));
 
     let written = handoffs(root);
     assert_eq!(written.len(), 1, "{written:?}");
@@ -3635,11 +3635,11 @@ fn stop_hook_leaves_a_handoff_the_session_wrote() {
 }
 
 #[test]
-fn stop_hook_writes_nothing_without_a_ticket() {
+fn stop_hook_writes_no_handoff_without_a_ticket() {
     let directory = hook_workspace();
     let root = directory.path();
     let checkout = tempfile::tempdir().unwrap();
-    assert_eq!(stop_hook(root, checkout.path(), "s1"), "");
+    assert!(stop_hook(root, checkout.path(), "s1").contains("folio capture reads:"));
     assert!(handoffs(root).is_empty());
 }
 
