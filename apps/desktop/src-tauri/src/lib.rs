@@ -19,7 +19,7 @@ use folio_domain::{SearchKind, TicketFilter};
 use folio_search::{SearchFilter, SearchIndex};
 use sessions::{SessionDetailDto, SessionDto};
 use state::{AppState, WorkspaceState};
-use tauri::menu::{Menu, PredefinedMenuItem, Submenu};
+use tauri::menu::{Menu, PredefinedMenuItem, Submenu, WINDOW_SUBMENU_ID};
 use tauri::{Emitter, Manager, State};
 
 fn with_workspace<T>(
@@ -882,12 +882,16 @@ pub fn run() {
                     &PredefinedMenuItem::select_all(handle, None)?,
                 ],
             )?;
-            let window_menu = Submenu::with_items(
+            let window_menu = Submenu::with_id_and_items(
                 handle,
+                WINDOW_SUBMENU_ID,
                 "Window",
                 true,
                 &[
                     &PredefinedMenuItem::minimize(handle, None)?,
+                    &PredefinedMenuItem::maximize(handle, None)?,
+                    &PredefinedMenuItem::fullscreen(handle, None)?,
+                    &PredefinedMenuItem::separator(handle)?,
                     &PredefinedMenuItem::close_window(handle, None)?,
                 ],
             )?;
