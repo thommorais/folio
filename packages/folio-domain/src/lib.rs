@@ -14,12 +14,14 @@ pub mod interview_patch;
 pub mod knowledge;
 pub mod plan;
 pub mod project;
+pub mod provenance;
 pub mod relation;
 pub mod search;
 pub mod session;
 pub mod slug;
 pub mod ticket;
 pub mod ticket_event;
+pub mod verification;
 
 pub use claim::Claim;
 pub use decision::{Decision, DecisionContent, DecisionOption, DecisionStatus};
@@ -38,6 +40,7 @@ pub use interview_patch::{InterviewPatch, QuestionPatch};
 pub use knowledge::Knowledge;
 pub use plan::{Plan, PlanFilter, PlanStatus};
 pub use project::{CapturePolicy, Project, has_tags};
+pub use provenance::{EntrySource, Provenance};
 pub use search::{SearchHit, SearchKind, search_snippet};
 pub use session::{
     CLAUDE_CODE, Session, SessionActor, SessionEvent, SessionEventKind, SessionStatus,
@@ -46,3 +49,6 @@ pub use session::{
 pub use slug::Slug;
 pub use ticket::{Priority, Size, Status, Ticket, TicketFilter, Wayfinder};
 pub use ticket_event::{TicketEvent, TicketEventKind};
+pub use verification::{
+    CheckResult, CheckResults, Verification, parse_check_results, verification,
+};

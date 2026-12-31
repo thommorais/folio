@@ -4,8 +4,8 @@ use chrono::{DateTime, Utc};
 use folio_domain::audit::Archived;
 use folio_domain::{
     DecisionContent, DecisionStatus, EntryKind, FeedbackAnchor, FeedbackKind, FeedbackStatus,
-    HandoffOutcome, InterviewOption, InterviewStatus, InterviewTerm, PlanStatus, Priority,
-    SearchKind, Size, Status, Wayfinder,
+    HandoffOutcome, InterviewOption, InterviewStatus, InterviewTerm, PlanStatus, Priority, Size,
+    Status, Wayfinder,
 };
 
 #[derive(Clone, Debug, Default)]
@@ -46,6 +46,8 @@ pub struct TicketUpdate {
     pub wayfinder: Option<Option<Wayfinder>>,
     pub depends_on: Option<Vec<String>>,
     pub related_to: Option<Vec<String>>,
+    pub status: Option<Status>,
+    pub force: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -138,13 +140,6 @@ pub struct KnowledgeUpdate {
     pub verification: Option<String>,
     pub source: Option<String>,
     pub meta: BTreeMap<String, String>,
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct SearchQuery {
-    pub text: String,
-    pub project: Option<String>,
-    pub kind: Option<SearchKind>,
 }
 
 #[derive(Clone, Debug)]

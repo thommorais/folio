@@ -1,13 +1,14 @@
 use std::collections::BTreeMap;
 use std::collections::HashSet;
 use std::fs;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use folio_application::ports::{
     ClaimStore, DecisionStore, EntryStore, FeedbackStore, InterviewEventStore, InterviewStore,
-    KnowledgeStore, PlanStore, ProjectStore, SessionBlobStore, SessionEventStore, SessionStore,
-    TicketEventStore, TicketStore, WorkspaceInfo, WorkspaceStore,
+    KnowledgeStore, PlanStore, ProjectStore, Revision, SessionBlobStore, SessionEventStore,
+    SessionStore, TicketEventStore, TicketStore, WorkspaceInfo, WorkspaceStore,
 };
 use folio_domain::{
     CLAUDE_CODE, Claim, Decision, DomainError, DomainResult, Entry, EntryKind, Feedback, Id,
@@ -231,6 +232,31 @@ impl WorkspaceStore for MarkdownStore {
             name: file.workspace.name,
             schema: file.workspace.schema,
         })
+    }
+
+    fn revision(&self) -> DomainResult<Revision> {
+        let mut hasher = DefaultHasher::new();
+        for root in [
+            self.projects_root(),
+            self.knowledge_root(),
+            self.workspace_path(),
+        ] {
+            let files = WalkDir::new(root)
+                .sort_by_file_name()
+                .into_iter()
+                .filter_entry(|entry| !entry.file_name().to_string_lossy().starts_with('.'))
+                .filter_map(Result::ok)
+                .filter(|entry| entry.file_type().is_file());
+            for file in files {
+                let Ok(metadata) = file.metadata() else {
+                    continue;
+                };
+                file.path().hash(&mut hasher);
+                metadata.len().hash(&mut hasher);
+                metadata.modified().ok().hash(&mut hasher);
+            }
+        }
+        Ok(Revision(hasher.finish()))
     }
 }
 
@@ -902,8 +928,13 @@ impl SessionEventStore for MarkdownStore {
         }
         let text = fs::read_to_string(&path).map_err(io_error)?;
         let mut events = Vec::new();
-        for line in text.lines().filter(|line| !line.trim().is_empty()) {
-            let row: SessionEventFile = serde_json::from_str(line).map_err(json_error)?;
+        for (index, line) in text.lines().enumerate() {
+            if line.trim().is_empty() {
+                continue;
+            }
+            let row: SessionEventFile = serde_json::from_str(line).map_err(|error| {
+                DomainError::Storage(format!("{} line {}: {error}", path.display(), index + 1))
+            })?;
             events.push(row.into_event()?);
         }
         Ok(events)

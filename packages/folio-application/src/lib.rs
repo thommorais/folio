@@ -1,13 +1,16 @@
 mod backfill;
 pub mod capture;
 pub mod capture_service;
+mod checkpoints;
 mod claims;
 mod crystals;
 mod decisions;
 mod distilling;
 mod entries;
+mod evidence;
 mod feedback;
 mod flagging;
+mod handoffs;
 mod interviews;
 mod knowledge;
 mod live;
@@ -19,8 +22,8 @@ mod relations;
 mod removal;
 mod resolve;
 mod resume;
+mod reviewing;
 mod rules;
-mod search;
 mod sessions;
 mod tags;
 mod tickets;
@@ -38,17 +41,19 @@ use folio_domain::{Entry, Id, Knowledge, Plan, Project, Ticket};
 
 use crate::ports::{
     ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore,
-    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, RelationStore, SessionEventStore,
-    SessionStore, TicketEventStore, TicketStore, WorkspaceStore,
+    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, RelationStore, SessionBlobStore,
+    SessionEventStore, SessionStore, Store, TicketEventStore, TicketStore, WorkspaceStore,
 };
 
 pub use crate::crystals::Crystal;
 pub use crate::distilling::{ATTRIBUTIONS, Candidate, CandidateKind, Proposal};
+pub use crate::evidence::Checkout;
+pub use crate::handoffs::{HandedOff, HandoffMode, HandoffRequest};
 pub use crate::input::{
     DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, InterviewFilter, KnowledgeFilter,
     KnowledgeUpdate, NewAnswer, NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection,
     NewFeedbackMessage, NewInterview, NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate,
-    ProjectUpdate, SearchQuery, TicketUpdate,
+    ProjectUpdate, TicketUpdate,
 };
 pub use crate::interviews::{FinishedInterview, PendingInterview};
 pub use crate::locate::Target;
@@ -57,9 +62,12 @@ pub use crate::ports::WorkspaceInfo;
 pub use crate::relations::Linked;
 pub use crate::removal::{PurgeFilter, Purged, Removal};
 pub use crate::resume::Resume;
+pub use crate::reviewing::{Finding, ReviewImport};
 pub use crate::rules::Rule;
 pub use crate::sessions::Choice;
 pub use crate::tags::TagCount;
+
+const UNKNOWN_SOURCE: &str = "unknown";
 
 pub struct Folio {
     projects: Arc<dyn ProjectStore>,
@@ -76,10 +84,12 @@ pub struct Folio {
     relations: Arc<dyn RelationStore>,
     sessions: Arc<dyn SessionStore>,
     session_events: Arc<dyn SessionEventStore>,
+    blobs: Arc<dyn SessionBlobStore>,
     workspace: Arc<dyn WorkspaceStore>,
     clock: Arc<dyn Clock>,
     ids: Arc<dyn IdSource>,
     actor: String,
+    source: String,
     raw: Raw,
 }
 
@@ -92,58 +102,50 @@ struct Raw {
 }
 
 impl Folio {
-    #[allow(clippy::too_many_arguments)]
     pub fn new(
-        projects: Arc<dyn ProjectStore>,
-        tickets: Arc<dyn TicketStore>,
-        ticket_events: Arc<dyn TicketEventStore>,
-        claims: Arc<dyn ClaimStore>,
-        plans: Arc<dyn PlanStore>,
-        entries: Arc<dyn EntryStore>,
-        decisions: Arc<dyn DecisionStore>,
-        interviews: Arc<dyn InterviewStore>,
-        interview_events: Arc<dyn InterviewEventStore>,
-        feedback: Arc<dyn FeedbackStore>,
-        knowledge: Arc<dyn KnowledgeStore>,
-        relations: Arc<dyn RelationStore>,
-        sessions: Arc<dyn SessionStore>,
-        session_events: Arc<dyn SessionEventStore>,
-        workspace: Arc<dyn WorkspaceStore>,
+        store: Arc<impl Store + 'static>,
         clock: Arc<dyn Clock>,
         ids: Arc<dyn IdSource>,
     ) -> Self {
         let raw = Raw {
-            projects: projects.clone(),
-            tickets: tickets.clone(),
-            plans: plans.clone(),
-            entries: entries.clone(),
-            knowledge: knowledge.clone(),
+            projects: store.clone(),
+            tickets: store.clone(),
+            plans: store.clone(),
+            entries: store.clone(),
+            knowledge: store.clone(),
         };
         Self {
-            projects: Arc::new(live::Live(projects)),
-            tickets: Arc::new(live::Live(tickets)),
-            ticket_events,
-            claims,
-            plans: Arc::new(live::Live(plans)),
-            entries: Arc::new(live::Live(entries)),
-            decisions,
-            interviews,
-            interview_events,
-            feedback,
-            knowledge: Arc::new(live::Live(knowledge)),
-            relations,
-            sessions,
-            session_events,
-            workspace,
+            projects: Arc::new(live::Live(raw.projects.clone())),
+            tickets: Arc::new(live::Live(raw.tickets.clone())),
+            ticket_events: store.clone(),
+            claims: store.clone(),
+            plans: Arc::new(live::Live(raw.plans.clone())),
+            entries: Arc::new(live::Live(raw.entries.clone())),
+            decisions: store.clone(),
+            interviews: store.clone(),
+            interview_events: store.clone(),
+            feedback: store.clone(),
+            knowledge: Arc::new(live::Live(raw.knowledge.clone())),
+            relations: store.clone(),
+            sessions: store.clone(),
+            session_events: store.clone(),
+            blobs: store.clone(),
+            workspace: store,
             clock,
             ids,
             actor: folio_domain::audit::LOCAL_ACTOR.to_string(),
+            source: UNKNOWN_SOURCE.to_string(),
             raw,
         }
     }
 
     pub fn with_actor(mut self, actor: impl Into<String>) -> Self {
         self.actor = folio_domain::audit::pick_actor([Some(actor.into())]);
+        self
+    }
+
+    pub fn with_source(mut self, source: impl Into<String>) -> Self {
+        self.source = source.into();
         self
     }
 

@@ -28,6 +28,7 @@ fn evidence() -> Evidence {
         run_id: "run1".into(),
         passed: 2,
         failed: 0,
+        checks: "types=pass,lint=pass".into(),
     }
 }
 
@@ -69,7 +70,9 @@ fn log_writes_a_worklog_on_the_ticket() {
             "--passed",
             "2",
             "--failed",
-            "0"
+            "0",
+            "--checks",
+            "types=pass,lint=pass"
         ]
     );
     assert_eq!(call.borrow().1, "body");
@@ -94,8 +97,20 @@ fn log_writes_on_the_plan_without_a_project() {
     assert_eq!(
         call.borrow().0,
         [
-            "folio", "worklog", "write", "-", "--plan", "p1", "--run-id", "run1", "--passed", "2",
-            "--failed", "0"
+            "folio",
+            "worklog",
+            "write",
+            "-",
+            "--plan",
+            "p1",
+            "--run-id",
+            "run1",
+            "--passed",
+            "2",
+            "--failed",
+            "0",
+            "--checks",
+            "types=pass,lint=pass"
         ]
     );
     assert_eq!(note, "Wrote the run log to plan p1 as work log wl9.");
@@ -289,4 +304,45 @@ fn the_body_names_the_package_of_each_check() {
     ] {
         assert!(text.contains(want), "missing {want:?}:\n{text}");
     }
+}
+
+#[test]
+fn evidence_names_the_checks_a_run_covered() {
+    let check = |name: &str, package: &str, status| Check {
+        name: name.into(),
+        package: package.into(),
+        status,
+        ..Check::default()
+    };
+    let covered = |checks: Vec<Check>| {
+        let report = Report {
+            measured: Measured { checks },
+            ..Report::default()
+        };
+        Evidence::of(&report, "run1").checks
+    };
+
+    assert_eq!(
+        covered(vec![
+            check("types", "", Status::Pass),
+            check("test", "", Status::Pass),
+            check("ui", "", Status::NotConfigured),
+            check("types", "apps/web", Status::NotConfigured),
+            check("test", "apps/web", Status::Fail),
+        ]),
+        "types=pass,test=fail,ui=not_configured"
+    );
+    assert_eq!(
+        covered(vec![Check {
+            reason: "--skip".into(),
+            ..check("lint", "", Status::Skipped)
+        }]),
+        ""
+    );
+    let file = |status| Check {
+        scope: "file".into(),
+        ..check("test", "", status)
+    };
+    assert_eq!(covered(vec![file(Status::Pass)]), "");
+    assert_eq!(covered(vec![file(Status::Fail)]), "test=fail");
 }

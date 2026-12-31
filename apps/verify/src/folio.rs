@@ -3,8 +3,11 @@ use std::io::{self, Write};
 use std::process::{Command, Stdio};
 use std::thread;
 
-use verify_events::Status;
+use verify_events::{Check, Status};
 
+use crate::check::FILE_SCOPE;
+use crate::plan::SKIP_REASON;
+use crate::profile::Check as Kind;
 use crate::report::{Report, duration};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -39,6 +42,7 @@ pub struct Evidence {
     pub run_id: String,
     pub passed: usize,
     pub failed: usize,
+    pub checks: String,
 }
 
 impl Evidence {
@@ -55,6 +59,7 @@ impl Evidence {
             run_id: run_id.to_string(),
             passed: count(Status::Pass),
             failed: count(Status::Fail),
+            checks: covered(&report.measured.checks),
         }
     }
 
@@ -68,6 +73,33 @@ impl Evidence {
             self.failed.to_string(),
         ]
     }
+}
+
+fn covered(checks: &[Check]) -> String {
+    Kind::ALL
+        .iter()
+        .filter_map(|kind| {
+            let same: Vec<&Check> = checks
+                .iter()
+                .filter(|check| check.name == kind.as_str())
+                .collect();
+            let has = |status| same.iter().any(|check| check.status == status);
+            let partial = same
+                .iter()
+                .any(|check| check.scope == FILE_SCOPE || check.reason == SKIP_REASON);
+            let status = if has(Status::Fail) {
+                Status::Fail
+            } else if partial {
+                return None;
+            } else {
+                [Status::Pass, Status::Skipped, Status::NotConfigured]
+                    .into_iter()
+                    .find(|status| has(*status))?
+            };
+            Some(format!("{kind}={status}"))
+        })
+        .collect::<Vec<_>>()
+        .join(",")
 }
 
 pub fn log(
@@ -87,11 +119,23 @@ pub fn log(
     if !target.project.is_empty() {
         argv.extend(["--project".into(), target.project.clone()]);
     }
-    let with_evidence = [&argv[..], &evidence.args()].concat();
-    let ran = run(&with_evidence, body).and_then(|ran| match ran.code {
-        2 if ran.stderr.contains("--run-id") => run(&argv, body),
-        _ => Ok(ran),
-    });
+    let counted = [&argv[..], &evidence.args()].concat();
+    let checked = [&counted[..], &["--checks".into(), evidence.checks.clone()]].concat();
+    let refused = |ran: &Ran, flag: &str| {
+        ran.code == 2
+            && ran
+                .stderr
+                .contains(&format!("unexpected argument '{flag}'"))
+    };
+    let ran = run(&checked, body)
+        .and_then(|ran| match refused(&ran, "--checks") {
+            true => run(&counted, body),
+            false => Ok(ran),
+        })
+        .and_then(|ran| match refused(&ran, "--run-id") {
+            true => run(&argv, body),
+            false => Ok(ran),
+        });
     let ran = match ran {
         Ok(ran) => ran,
         Err(err) if err.kind() == io::ErrorKind::NotFound => {

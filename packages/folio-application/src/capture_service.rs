@@ -10,13 +10,12 @@ use serde_json::Value;
 
 use crate::Folio;
 use crate::capture::{CaptureSource, IgnoredFiles, ParseOptions, ParsedSession, SessionRef};
-use crate::ports::SessionBlobStore;
 use crate::snapshots::{
     TurnEnds, WorkTreeState, carry_snapshots, missing, pending_turns, snapshot_event, taken,
 };
 
 const FRESH_SECONDS: i64 = 60;
-const LIVE_SECONDS: u64 = 60;
+const LIVE_SECONDS: i64 = 60;
 const THINKING: &str = "thinking";
 
 pub struct ConsentNotice<'a> {
@@ -72,16 +71,18 @@ pub struct ImportRequest<'a> {
     pub trigger: Trigger<'a>,
 }
 
-#[derive(Clone, Copy)]
 pub enum Import {
     Off,
     AwaitingConsent,
-    Done { sessions: usize, events: usize },
+    Done {
+        sessions: usize,
+        events: usize,
+        unreadable: Vec<String>,
+    },
 }
 
 pub struct CaptureService<'a> {
     pub folio: &'a Folio,
-    pub blobs: &'a dyn SessionBlobStore,
     pub raw: &'a dyn RawArchive,
     pub consent: &'a dyn ConsentPort,
     pub work_tree: &'a dyn WorkTree,
@@ -111,10 +112,27 @@ impl CaptureService<'_> {
         if project.capture == CapturePolicy::Off {
             return Ok(Import::Off);
         }
+        let now = self.folio.clock.now();
         let mut announced = [false; 2];
+        let mut sessions = 0;
         let mut events = 0;
+        let mut unreadable = Vec::new();
         for reference in request.references {
-            let known = self.known(&project, request.source.name(), reference)?;
+            let session = self.folio.sessions.by_source(
+                &project.id,
+                request.source.name(),
+                &reference.source_session_id,
+            )?;
+            let known = match self.known(session) {
+                Ok(known) => known,
+                Err(error) => {
+                    unreadable.push(format!(
+                        "session {} was not imported because its stored events cannot be read: {error}",
+                        reference.source_session_id
+                    ));
+                    continue;
+                }
+            };
             let thinking = request.with_thinking
                 || (project.capture == CapturePolicy::Full && known.has_thinking());
             if !announced[usize::from(thinking)] {
@@ -139,24 +157,22 @@ impl CaptureService<'_> {
             if thinking {
                 parsed.meta.insert(THINKING.to_string(), "true".to_string());
             }
-            events += self.record(&project, reference, known, parsed, request)?;
+            events += self.record(&project, reference, known, parsed, request, now)?;
+            sessions += 1;
         }
         if let Trigger::Watch { watched, .. } = request.trigger {
-            self.close_quiet_sessions(&project, request.source.name(), watched)?;
+            self.close_quiet_sessions(&project, request.source.name(), watched, now)?;
         }
         Ok(Import::Done {
-            sessions: request.references.len(),
+            sessions,
             events,
+            unreadable,
         })
     }
 
-    fn known(&self, project: &Project, agent: &str, reference: &SessionRef) -> DomainResult<Known> {
-        let session =
-            self.folio
-                .sessions
-                .by_source(&project.id, agent, &reference.source_session_id)?;
+    fn known(&self, session: Option<Session>) -> DomainResult<Known> {
         let events = match &session {
-            Some(session) => self.folio.session_events.list(session).unwrap_or_default(),
+            Some(session) => self.folio.session_events.list(session)?,
             None => Vec::new(),
         };
         Ok(Known { session, events })
@@ -169,6 +185,7 @@ impl CaptureService<'_> {
         known: Known,
         mut parsed: ParsedSession,
         request: &ImportRequest,
+        now: DateTime<Utc>,
     ) -> DomainResult<usize> {
         if project.capture == CapturePolicy::Full {
             carry_snapshots(&known.events, &mut parsed.events);
@@ -184,9 +201,11 @@ impl CaptureService<'_> {
                 session.event_count as usize,
             )
         });
-        let live = is_live(reference);
+        let live = is_live(reference, now);
+        let started_at = parsed.started_at.unwrap_or(now);
         let watched_live = !matches!(request.trigger, Trigger::Import { .. });
-        let mut session = self.session_of(project, known.session, &parsed, request.ticket)?;
+        let mut session =
+            self.session_of(project, known.session, &parsed, request.ticket, started_at)?;
         if live {
             session.ended_at = None;
             session.status = SessionStatus::Live;
@@ -198,7 +217,7 @@ impl CaptureService<'_> {
         } else {
             CaptureLevel::Imported
         });
-        session.set_event_count(count, parsed.ended_at.unwrap_or(parsed.started_at));
+        session.set_event_count(count, parsed.ended_at.unwrap_or(started_at));
         if matches!(request.trigger, Trigger::Import { dry_run: true }) {
             return Ok(count);
         }
@@ -213,6 +232,7 @@ impl CaptureService<'_> {
         known: Option<Session>,
         parsed: &ParsedSession,
         ticket: Option<&str>,
+        started_at: DateTime<Utc>,
     ) -> DomainResult<Session> {
         let mut session = Session::create(
             self.folio.ids.next(),
@@ -224,7 +244,7 @@ impl CaptureService<'_> {
             parsed.git_branch.clone(),
             parsed.git_base.clone(),
             parsed.model.clone(),
-            parsed.started_at,
+            started_at,
             SessionStatus::Ended,
             parsed.meta.clone(),
         )?;
@@ -248,11 +268,11 @@ impl CaptureService<'_> {
     fn store(&self, session: &Session, parsed: &ParsedSession) -> DomainResult<()> {
         self.folio.sessions.put(session)?;
         for blob in &parsed.blobs {
-            self.blobs.put_blob(session, &blob.id, &blob.bytes)?;
+            self.folio.blobs.put_blob(session, &blob.id, &blob.bytes)?;
         }
         self.folio.session_events.replace(session, &parsed.events)?;
         let kept: Vec<&str> = parsed.blobs.iter().map(|blob| blob.id.as_str()).collect();
-        self.blobs.retain_blobs(session, &kept)?;
+        self.folio.blobs.retain_blobs(session, &kept)?;
         if parsed.raw.is_empty() {
             self.raw.remove(parsed.agent, &parsed.source_session_id)
         } else {
@@ -298,6 +318,7 @@ impl CaptureService<'_> {
         project: &Project,
         agent: &str,
         watched: &[SessionRef],
+        now: DateTime<Utc>,
     ) -> DomainResult<()> {
         for mut session in self.folio.sessions.list(&project.id)? {
             if session.status != SessionStatus::Live || session.agent != agent {
@@ -309,17 +330,17 @@ impl CaptureService<'_> {
             else {
                 continue;
             };
-            if is_live(reference) {
+            if is_live(reference, now) {
                 continue;
             }
             let ended = self
                 .folio
                 .session_events
-                .list(&session)?
-                .last()
-                .map(|event| event.at)
-                .or_else(|| Some(modified(reference)?.into()))
-                .unwrap_or_else(|| self.folio.clock.now());
+                .list(&session)
+                .ok()
+                .and_then(|events| events.last().map(|event| event.at))
+                .or(reference.modified_at)
+                .unwrap_or(now);
             session.finish(SessionStatus::Ended, ended);
             self.folio.sessions.put(&session)?;
         }
@@ -393,12 +414,8 @@ impl CaptureService<'_> {
     }
 }
 
-fn modified(reference: &SessionRef) -> Option<std::time::SystemTime> {
-    std::fs::metadata(&reference.path).ok()?.modified().ok()
-}
-
-fn is_live(reference: &SessionRef) -> bool {
-    modified(reference)
-        .and_then(|modified| modified.elapsed().ok())
-        .is_some_and(|elapsed| elapsed.as_secs() < LIVE_SECONDS)
+fn is_live(reference: &SessionRef, now: DateTime<Utc>) -> bool {
+    reference
+        .modified_at
+        .is_some_and(|at| at <= now && now - at < Duration::seconds(LIVE_SECONDS))
 }

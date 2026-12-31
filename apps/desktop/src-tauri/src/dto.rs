@@ -170,7 +170,7 @@ impl From<&Entry> for EntryDto {
             branch: entry.branch.clone(),
             pr: entry.pr.clone(),
             external_ref: entry.external_ref.clone(),
-            outcome: entry.meta.get("outcome").cloned(),
+            outcome: entry.outcome().map(|outcome| outcome.as_str().to_string()),
             verify: entry.verify_run().map(|run| EntryVerifyDto {
                 run_id: run.id,
                 passed: run.passed,

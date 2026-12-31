@@ -1,4 +1,6 @@
-use folio_domain::{DomainError, DomainResult, Entry, EntryFilter, EntryKind, Slug, Status};
+use folio_domain::{
+    DomainError, DomainResult, Entry, EntryFilter, EntryKind, Provenance, Slug, Status,
+};
 
 use crate::{EntryUpdate, Folio, NewEntry};
 use folio_domain::audit::Archived;
@@ -29,9 +31,9 @@ impl Folio {
         } else {
             None
         };
-        let mut meta = input.meta;
+        let mut provenance = Provenance::from(input.meta);
         if let Some(outcome) = input.outcome {
-            meta.insert("outcome".to_string(), outcome.as_str().to_string());
+            provenance.set_outcome(outcome);
         }
         let now = self.clock.now();
         let mut entry = Entry::create(
@@ -44,7 +46,7 @@ impl Folio {
             input.title.unwrap_or_default(),
             input.body,
             input.tags,
-            meta,
+            provenance.into(),
             now,
         )?;
         entry.set_branch(input.origin.branch, now)?;
@@ -177,9 +179,7 @@ impl Folio {
     ) -> DomainResult<Entry> {
         let project = self.project(project_ref)?;
         let mut entry = self.entry_by_ref(&project, reference)?;
-        entry.body = body;
-        entry.meta = meta;
-        entry.updated_at = self.clock.now();
+        entry.replace(body, meta, self.clock.now())?;
         self.entries.put(self.stamped(&mut entry))?;
         Ok(entry)
     }

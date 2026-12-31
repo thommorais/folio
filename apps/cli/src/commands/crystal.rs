@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use super::read_text;
+use super::input::read_text;
 use crate::cli::CrystalCommand;
 use crate::scope::workspace_root;
 use crate::{output, runtime, scope};

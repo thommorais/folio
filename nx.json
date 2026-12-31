@@ -3,6 +3,9 @@
   "namedInputs": {
     "sharedGlobals": [
       "{workspaceRoot}/**/.env",
+      "{workspaceRoot}/Cargo.toml",
+      "{workspaceRoot}/Cargo.lock",
+      "{workspaceRoot}/rust-toolchain.toml",
       {
         "env": "API_URL"
       },

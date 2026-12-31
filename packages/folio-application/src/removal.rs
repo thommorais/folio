@@ -285,6 +285,13 @@ impl Folio {
                 purged.entries += 1;
             }
         }
+        for mut session in self.sessions.list(&project.id)? {
+            if session.ticket_id.as_ref() == Some(&ticket.id) {
+                session.detach(now);
+                self.sessions.put(&session)?;
+                purged.detached += 1;
+            }
+        }
         self.claims.remove(&ticket.id)?;
         self.tickets.delete(ticket)?;
         self.ticket_events.remove(&project.id, &ticket.id)?;
