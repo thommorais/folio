@@ -91,9 +91,19 @@ Do not use `--all` with `--base` or `--changed-only`. Do not use `--test` with `
   - `findings`: the new and worsened findings. `omitted` counts the findings that are not in the list.
 - `notes`: problems that occurred during the run, and what was kept with the run log. The kept outputs are for the user. Do not open them: read `diagnostics` and `output`.
 
+## Read a saved run again
+
+Each run is saved on this computer, up to the last 200. These commands do not run a check:
+
+- `folio-verify show <run_id>`: the report again, with every diagnostic. Without an id it shows the latest run of this folder.
+- `folio-verify show <run_id> --diagnostic <id>`: one failure with a longer message.
+- `folio-verify runs`: the saved runs of this folder.
+
+A saved run describes the files at that time. After you change a file, run `folio-verify` again.
+
 ## After a failure
 
-1. Read `diagnostics` and `output` of each item in `failures`.
+1. Read `diagnostics` and `output` of each item in `failures`. When a message is cut, use `folio-verify show <run_id> --diagnostic <id>`.
 2. Repair the cause in the code.
 3. Run `folio-verify` again with the same flags.
 4. If you cannot repair it, tell the user which check failed and give the important lines of `output`.

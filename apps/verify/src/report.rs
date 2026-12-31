@@ -91,6 +91,8 @@ impl Selection {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Report {
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub run_id: String,
     pub repo: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub path: String,
@@ -147,12 +149,23 @@ impl Report {
     }
 
     pub fn compact(&self) -> String {
+        serde_json::to_string(&self.compacted(brief)).expect("a report always serializes")
+    }
+
+    pub fn compact_with_diagnostics(&self) -> serde_json::Value {
+        serde_json::to_value(self.compacted(Cow::Borrowed)).expect("a report always serializes")
+    }
+
+    fn compacted<'a>(&'a self, shown: impl Fn(&'a Check) -> Cow<'a, Check>) -> Compact<'a> {
         let mut compact = Compact {
-            run_id: self
-                .desktop
-                .as_ref()
-                .filter(|desktop| desktop.connected)
-                .map(|desktop| desktop.run_id.as_str()),
+            run_id: Some(self.run_id.as_str())
+                .filter(|id| !id.is_empty())
+                .or_else(|| {
+                    self.desktop
+                        .as_ref()
+                        .filter(|desktop| desktop.connected)
+                        .map(|desktop| desktop.run_id.as_str())
+                }),
             failed: self.failed(),
             passed: Vec::new(),
             failures: Vec::new(),
@@ -172,7 +185,7 @@ impl Report {
             };
             match check.status {
                 Status::Pass => compact.passed.push(label),
-                Status::Fail => compact.failures.push(brief(check)),
+                Status::Fail => compact.failures.push(shown(check)),
                 Status::NotConfigured => compact.not_configured.push(label),
                 _ => compact.skipped.push(Skip {
                     check: label,
@@ -180,7 +193,7 @@ impl Report {
                 }),
             }
         }
-        serde_json::to_string(&compact).expect("a report always serializes")
+        compact
     }
 
     pub fn failed(&self) -> bool {
@@ -347,7 +360,7 @@ fn brief(check: &Check) -> Cow<'_, Check> {
     })
 }
 
-fn described(d: &Diagnostic) -> String {
+pub(crate) fn described(d: &Diagnostic) -> String {
     let mut place = d.file.clone();
     for part in [d.line, d.column] {
         if part > 0 {

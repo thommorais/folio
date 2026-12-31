@@ -183,6 +183,7 @@ fn measure(
             shorten(outcome.complete, MAX_LOG)
         },
         diagnostics: extraction.diagnostics,
+        details: extraction.details,
         diagnostics_note: extraction.note,
         scope: scope.into(),
         reason: step.reason.clone(),

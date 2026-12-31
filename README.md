@@ -89,6 +89,10 @@ repository does not declare is reported as `not_configured`. In a repository tha
 `fallow`, the report also has its findings on the changed files as `commentary`.
 They do not fail the run.
 
+Each run is saved on this computer, up to the last 200. `folio-verify runs` lists the
+runs of a folder. `folio-verify show <run id>` gives one again, and `--diagnostic <id>`
+gives one failure of it. Neither runs a check.
+
 With `--ticket` or `--plan`, it writes the run to a folio work log and keeps the complete
 output of each failed check beside it, as
 `projects/<project>/entries/logs/<log id>.<check>.log.gz`. Read one with `gzcat`.

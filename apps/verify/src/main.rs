@@ -44,6 +44,7 @@ fn main() {
             })
         }),
         cache_dir: dirs::cache_dir(),
+        runs_dir: dirs::data_local_dir().map(|dir| dir.join("folio-verify").join("runs")),
         folio: Box::new(folio::exec),
         socket: verify_events::socket_path().map_err(|err| err.to_string()),
         plugin_dir: dirs::config_dir().map(|dir| dir.join("folio-verify").join("plugin")),

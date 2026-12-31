@@ -133,6 +133,8 @@ pub struct Check {
     pub output: String,
     #[serde(skip)]
     pub log: String,
+    #[serde(skip)]
+    pub details: Vec<Diagnostic>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub output_cut: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]

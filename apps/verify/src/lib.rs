@@ -14,6 +14,7 @@ pub mod profile;
 pub mod propose;
 pub mod report;
 pub mod runner;
+pub mod runs;
 pub mod ui;
 pub mod workspace;
 

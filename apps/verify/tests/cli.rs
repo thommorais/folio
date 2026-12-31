@@ -103,6 +103,7 @@ fn harness() -> Harness {
             ))))
         }),
         cache_dir: Some(cache_path.clone()),
+        runs_dir: Some(cache_path.join("runs")),
         folio: Box::new(|_: &[String], _: &str| -> io::Result<Ran> {
             panic!("a test reached the real folio CLI")
         }),
@@ -318,7 +319,8 @@ fn json_is_compact_unless_full() {
 
     assert_eq!(code, 0, "{stderr}");
     assert!(
-        stdout.starts_with(r#"{"failed":false,"passed":["test"],"not_configured":["lint"]"#),
+        stdout.starts_with(r#"{"run_id":""#)
+            && stdout.contains(r#"","failed":false,"passed":["test"],"not_configured":["lint"]"#),
         "{stdout}"
     );
     assert!(stdout.ends_with("}\n"));
@@ -1850,4 +1852,123 @@ fn fallow_commentary_reaches_the_text_report_and_the_run_log() {
         "{}",
         calls[0].1
     );
+}
+
+fn json(text: &str) -> Value {
+    serde_json::from_str(text).unwrap_or_else(|err| panic!("{err}: {text}"))
+}
+
+const LONG_FAILURE: &str = "test:\n\t@echo '---- a::b stdout ----'; seq 1 40; echo '---- c stdout ----'; echo other; exit 1\n";
+
+#[test]
+fn a_saved_run_and_one_failure_of_it_are_shown_again_without_a_check() {
+    let dir = fixture(LONG_FAILURE);
+    let mut h = harness();
+    let repo = ["--repo", path(&dir)];
+    let (code, first, _) = h.run(
+        &[
+            &repo[..],
+            &["--no-desktop", "--scope", "test", "--goal", "g"],
+        ]
+        .concat(),
+    );
+    assert_eq!(code, 1);
+    let id = json(&first)["run_id"].as_str().unwrap().to_string();
+    fs::write(dir.path().join("Makefile"), "test:\n\t@touch ran\n").unwrap();
+
+    let (code, shown, stderr) = h.run(&[&["show"], &repo[..]].concat());
+
+    assert_eq!(code, 0, "{stderr}");
+    let shown = json(&shown);
+    assert_eq!(shown["run_id"], id.as_str());
+    assert_eq!(shown["outcome"], "failed");
+    assert_eq!(shown["goal"], "g");
+    let diagnostic = &shown["failures"][0]["diagnostics"][0];
+    assert_eq!(diagnostic["name"], "a::b");
+    assert!(
+        diagnostic["message"]
+            .as_str()
+            .unwrap()
+            .contains("lines cut")
+    );
+
+    let failure = diagnostic["id"].as_str().unwrap();
+    let (_, one, _) = h.run(&["show", &id[..6], "--diagnostic", failure]);
+    let one = json(&one);
+    assert_eq!(one["failures"].as_array().unwrap().len(), 1);
+    assert_eq!(one["failures"][0]["check"], "test");
+    assert!(
+        one["failures"][0]["diagnostic"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("\n40")
+    );
+
+    let (_, text, _) = h.run(&["show", &id, "--diagnostic", failure, "--format", "text"]);
+    assert!(text.contains("a::b") && !text.contains("other"), "{text}");
+    let (code, _, stderr) = h.run(&["show", &id, "--diagnostic", "nope"]);
+    assert_eq!(code, 2);
+    assert!(stderr.contains("has no diagnostic"), "{stderr}");
+    assert!(!dir.path().join("ran").exists());
+}
+
+#[test]
+fn the_runs_of_a_folder_are_listed_with_their_outcome() {
+    let dir = fixture("test:\n\t@true\n");
+    let other = fixture("test:\n\t@true\n");
+    let mut h = harness();
+    for (repo, scope) in [(&dir, "test"), (&other, "test"), (&dir, "test,lint")] {
+        h.run(&["--repo", path(repo), "--no-desktop", "--scope", scope]);
+    }
+
+    let (_, listed, _) = h.run(&["runs", "--repo", path(&dir)]);
+    let (_, text, _) = h.run(&[
+        "runs",
+        "--repo",
+        path(&dir),
+        "--limit",
+        "1",
+        "--format",
+        "text",
+    ]);
+
+    let listed = json(&listed);
+    assert_eq!(listed["total"], 2);
+    assert_eq!(listed["runs"][0]["outcome"], "incomplete");
+    assert_eq!(listed["runs"][1]["outcome"], "passed");
+    assert!(
+        text.contains("incomplete") && text.contains("1 more runs"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_run_that_cannot_be_saved_says_so_and_keeps_its_exit_code() {
+    for (recipe, want) in [("true", 0), ("false", 1)] {
+        let dir = fixture(&format!("test:\n\t@{recipe}\n"));
+        let mut h = harness();
+        let file = h.cache.join("file");
+        fs::write(&file, "").unwrap();
+        h.env.runs_dir = Some(file.join("runs"));
+
+        let (code, r, _) = h.full(&["--repo", path(&dir), "--scope", "test", "--no-desktop"]);
+
+        assert_eq!(code, want);
+        assert!(
+            r["notes"].to_string().contains("This run was not saved: "),
+            "{r}"
+        );
+    }
+}
+
+#[test]
+fn an_interrupted_run_is_saved_as_interrupted() {
+    let dir = fixture("test:\n\t@sleep 5\n");
+    let mut h = harness();
+    h.env.cancel.cancel();
+
+    h.run(&["--repo", path(&dir), "--scope", "test", "--no-desktop"]);
+    let (_, shown, _) = h.run(&["show", "--repo", path(&dir)]);
+
+    assert_eq!(json(&shown)["outcome"], "interrupted");
 }
