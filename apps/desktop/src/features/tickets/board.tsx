@@ -97,10 +97,10 @@ const BoardView = (props: BoardViewProps) => {
 					: [],
 			)
 		} catch {
-			return new Set()
+			return new Set<TicketStatus>()
 		}
 	}
-	const [hidden, setHidden] = createSignal<ReadonlySet<TicketStatus>>(new Set())
+	const [hidden, setHidden] = createSignal<ReadonlySet<TicketStatus>>(new Set<TicketStatus>())
 	createEffect(
 		() => props.project,
 		project => {
