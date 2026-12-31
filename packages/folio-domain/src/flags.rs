@@ -179,6 +179,19 @@ fn orphan(sources: &FlagSources, now: DateTime<Utc>, limits: FlagLimits) -> Vec<
         .collect()
 }
 
+pub fn drift(ticket: &Ticket, handoff: &Entry, branch: &str) -> Option<Flag> {
+    let written_on = &handoff.branch;
+    (!written_on.is_empty() && written_on != branch).then(|| Flag {
+        kind: FlagKind::Drift,
+        record: "ticket",
+        id: ticket.id.to_string(),
+        slug: ticket.slug.to_string(),
+        title: ticket.title.clone(),
+        reason: format!("handoff was written on {written_on}, this checkout is on {branch}"),
+        at: handoff.created_at,
+    })
+}
+
 pub fn flags(sources: &FlagSources, now: DateTime<Utc>, limits: FlagLimits) -> Vec<Flag> {
     let mut found = stale(sources, now, limits);
     found.extend(unverified(sources, now, limits));

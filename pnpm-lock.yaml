@@ -269,6 +269,9 @@ importers:
       '@thom/folio-application':
         specifier: workspace:*
         version: link:../../packages/folio-application
+      '@thom/folio-bootstrap':
+        specifier: workspace:*
+        version: link:../../packages/folio-bootstrap
       '@thom/folio-domain':
         specifier: workspace:*
         version: link:../../packages/folio-domain
@@ -390,6 +393,9 @@ importers:
       '@thom/folio-application':
         specifier: workspace:*
         version: link:../../../packages/folio-application
+      '@thom/folio-bootstrap':
+        specifier: workspace:*
+        version: link:../../../packages/folio-bootstrap
       '@thom/folio-domain':
         specifier: workspace:*
         version: link:../../../packages/folio-domain
@@ -522,6 +528,21 @@ importers:
         specifier: workspace:*
         version: link:../folio-domain
 
+  packages/folio-bootstrap:
+    dependencies:
+      '@thom/folio-adapter-git':
+        specifier: workspace:*
+        version: link:../folio-adapter-git
+      '@thom/folio-adapter-markdown':
+        specifier: workspace:*
+        version: link:../folio-adapter-markdown
+      '@thom/folio-application':
+        specifier: workspace:*
+        version: link:../folio-application
+      '@thom/folio-domain':
+        specifier: workspace:*
+        version: link:../folio-domain
+
   packages/folio-domain: {}
 
   packages/folio-search:
@@ -533,9 +554,9 @@ importers:
         specifier: workspace:*
         version: link:../folio-domain
     devDependencies:
-      '@thom/folio-adapter-markdown':
+      '@thom/folio-bootstrap':
         specifier: workspace:*
-        version: link:../folio-adapter-markdown
+        version: link:../folio-bootstrap
 
   packages/idle-queue:
     devDependencies:

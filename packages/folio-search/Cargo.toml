@@ -9,7 +9,5 @@ folio-application = { path = "../folio-application" }
 folio-domain = { path = "../folio-domain" }
 
 [dev-dependencies]
-chrono.workspace = true
-folio-adapter-markdown = { path = "../folio-adapter-markdown" }
+folio-bootstrap = { path = "../folio-bootstrap" }
 tempfile.workspace = true
-ulid.workspace = true
