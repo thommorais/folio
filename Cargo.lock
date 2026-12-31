@@ -561,6 +561,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 
 [[package]]
+name = "claude-runner"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "colorchoice"
 version = "1.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1207,6 +1217,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "folio-bootstrap"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "folio-adapter-git",
+ "folio-adapter-markdown",
+ "folio-application",
+ "folio-domain",
+ "tempfile",
+ "ulid",
+]
+
+[[package]]
 name = "folio-cli"
 version = "0.1.0"
 dependencies = [
@@ -1219,6 +1242,7 @@ dependencies = [
  "folio-adapter-git",
  "folio-adapter-markdown",
  "folio-application",
+ "folio-bootstrap",
  "folio-domain",
  "folio-search",
  "serde",
@@ -1236,6 +1260,7 @@ dependencies = [
  "folio-adapter-git",
  "folio-adapter-markdown",
  "folio-application",
+ "folio-bootstrap",
  "folio-domain",
  "folio-search",
  "serde",
@@ -1266,6 +1291,7 @@ dependencies = [
  "anyhow",
  "chrono",
  "clap",
+ "claude-runner",
  "dirs 6.0.0",
  "glob",
  "plugin-setup",
@@ -1283,12 +1309,10 @@ dependencies = [
 name = "folio-search"
 version = "0.1.0"
 dependencies = [
- "chrono",
- "folio-adapter-markdown",
  "folio-application",
+ "folio-bootstrap",
  "folio-domain",
  "tempfile",
- "ulid",
 ]
 
 [[package]]
@@ -1297,6 +1321,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "clap",
+ "claude-runner",
  "dirs 6.0.0",
  "glob",
  "libc",

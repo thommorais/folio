@@ -1,5 +1,6 @@
 use chrono::{DateTime, Duration, Utc};
 
+use crate::verification::{Verification, verification};
 use crate::{Decision, Entry, EntryKind, Session, Status, Ticket};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -134,16 +135,16 @@ fn unverified(sources: &FlagSources, now: DateTime<Utc>, limits: FlagLimits) -> 
         .filter(|ticket| ticket.status == Status::Done && !ticket.audit.archived)
         .filter_map(|ticket| {
             let closed = ticket.closed_at.filter(|closed| *closed >= since)?;
-            let last = sources
+            let runs = sources
                 .entries
                 .iter()
                 .filter(|entry| entry.ticket_id.as_ref() == Some(&ticket.id))
-                .filter_map(Entry::verify_run)
-                .max_by_key(|run| run.at);
-            let reason = match last {
-                Some(run) if run.failed == 0 => return None,
-                Some(_) => "closed although the last verify run failed",
-                None => "closed with no verify run",
+                .filter_map(Entry::verify_run);
+            let reason = match verification(runs) {
+                Verification::Passed => return None,
+                Verification::Failed { .. } => "closed although the last run of a check failed",
+                Verification::Incomplete { .. } => "closed before every check ran",
+                Verification::Missing => "closed with no passing verify run",
             };
             Some(Flag {
                 kind: FlagKind::Unverified,
@@ -176,6 +177,19 @@ fn orphan(sources: &FlagSources, now: DateTime<Utc>, limits: FlagLimits) -> Vec<
             at: session.started_at,
         })
         .collect()
+}
+
+pub fn drift(ticket: &Ticket, handoff: &Entry, branch: &str) -> Option<Flag> {
+    let written_on = &handoff.branch;
+    (!written_on.is_empty() && written_on != branch).then(|| Flag {
+        kind: FlagKind::Drift,
+        record: "ticket",
+        id: ticket.id.to_string(),
+        slug: ticket.slug.to_string(),
+        title: ticket.title.clone(),
+        reason: format!("handoff was written on {written_on}, this checkout is on {branch}"),
+        at: handoff.created_at,
+    })
 }
 
 pub fn flags(sources: &FlagSources, now: DateTime<Utc>, limits: FlagLimits) -> Vec<Flag> {
@@ -297,5 +311,28 @@ mod tests {
             [(FlagKind::Unverified, "unchecked".to_string())]
         );
         assert_eq!(Status::Done, tickets[0].status);
+    }
+
+    #[test]
+    fn a_passing_check_does_not_clear_a_failed_one_of_a_closed_ticket() {
+        let tickets = [ticket("work", 2)];
+        let run = |id: &'static str, days: i64, checks: &'static str, failed: &'static str| {
+            let meta = [
+                ("source", "folio-verify"),
+                ("run_id", id),
+                ("passed", "1"),
+                ("failed", failed),
+                ("checks", checks),
+            ];
+            entry(id, EntryKind::Log, "work", days, &meta)
+        };
+        let failed = run("a", 5, "types=pass,test=fail", "1");
+        let lint = run("b", 4, "lint=pass,ui=not_configured,security=skipped", "0");
+        let test = run("c", 3, "test=pass", "0");
+        let flagged = [(FlagKind::Unverified, "work".to_string())];
+
+        assert_eq!(found(&tickets, &[failed.clone(), lint.clone()]), flagged);
+        assert_eq!(found(&tickets, &[lint.clone(), test.clone()]), flagged);
+        assert_eq!(found(&tickets, &[failed, lint, test]), []);
     }
 }

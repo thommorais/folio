@@ -11,5 +11,10 @@
 		"format": "cargo fmt -p folio-review",
 		"clean": "cargo clean -p folio-review",
 		"install:review": "./scripts/install.sh"
+	},
+	"dependencies": {
+		"@thom/claude-runner": "workspace:*",
+		"@thom/plugin-setup": "workspace:*",
+		"@thom/verify-events": "workspace:*"
 	}
 }
