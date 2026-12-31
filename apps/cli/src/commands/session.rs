@@ -1,5 +1,4 @@
 use std::env;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use anyhow::bail;
@@ -119,7 +118,7 @@ pub(super) fn run(
             let project = resolve_project(&folio, &scope::needed(project)?)?;
             let session = folio.session(&project, &session)?;
             let bytes = folio.session_blob(&session, &blob)?;
-            std::io::stdout().write_all(&bytes)?;
+            crate::stream::print_bytes(&bytes);
         }
         SessionCommand::Snapshot { session } => {
             let project = resolve_project(&folio, &scope::needed(project)?)?;
