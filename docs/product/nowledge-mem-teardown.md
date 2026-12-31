@@ -14,8 +14,8 @@ the Rust CLI over Markdown. folio has no server, no MCP and makes no model call:
 the agent writes distill and crystal candidates, and folio validates and applies
 them. Each item is a child ticket of `product-gaps-nowledge-borrow-list`.
 
-Built on 2026-12-30, with these omissions: OKF export, the contradiction flag,
-domain-level rules and the "handoff summary" capture level.
+Built on 2026-12-30, without domain-level rules. OKF export and the contradiction
+flag were dropped on 2026-12-31, until someone needs them.
 
 ---
 

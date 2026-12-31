@@ -1,6 +1,6 @@
 use chrono::{DateTime, Utc};
-use folio_application::Folio;
-use folio_domain::{DomainResult, Entry, EntryKind, Project, Session, SessionEvent};
+use folio_application::{CapturedSession, Folio};
+use folio_domain::{DomainResult, Entry, EntryKind, Project, SessionEvent};
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -48,7 +48,8 @@ pub struct SessionDetailDto {
     pub events: Vec<SessionEventDto>,
 }
 
-fn view(folio: &Folio, project: &Project, session: &Session) -> SessionDto {
+fn view(folio: &Folio, project: &Project, captured: &CapturedSession) -> SessionDto {
+    let session = &captured.session;
     let ticket = session.ticket_id.as_ref().and_then(|id| {
         folio
             .ticket_ref(project, id.as_str())
@@ -67,14 +68,14 @@ fn view(folio: &Folio, project: &Project, session: &Session) -> SessionDto {
         ended_at: session.ended_at,
         status: session.status.as_str(),
         event_count: session.event_count,
-        capture: session.capture_level().as_str(),
+        capture: captured.capture.as_str(),
     }
 }
 
 pub fn list_sessions(folio: &Folio, project: &str) -> DomainResult<Vec<SessionDto>> {
     let project = folio.project_ref(project)?;
     Ok(folio
-        .list_sessions(&project)?
+        .with_capture_levels(&project, folio.list_sessions(&project)?)?
         .iter()
         .map(|session| view(folio, &project, session))
         .collect())
@@ -89,7 +90,11 @@ pub fn show_session(
     let session = folio.session(&project, reference)?;
     let events = folio.events_of(&session)?;
     Ok(SessionDetailDto {
-        session: view(folio, &project, &session),
+        session: view(
+            folio,
+            &project,
+            &folio.with_capture_level(&project, session)?,
+        ),
         events: events.iter().map(SessionEventDto::from).collect(),
     })
 }
@@ -102,7 +107,11 @@ pub fn attach_session(
 ) -> DomainResult<SessionDto> {
     let project = folio.project_ref(project)?;
     let session = folio.attach_session(&project, reference, ticket)?;
-    Ok(view(folio, &project, &session))
+    Ok(view(
+        folio,
+        &project,
+        &folio.with_capture_level(&project, session)?,
+    ))
 }
 
 pub fn summarize_session(folio: &Folio, project: &str, reference: &str) -> DomainResult<Entry> {
@@ -116,11 +125,11 @@ mod tests {
 
     use chrono::{TimeZone, Utc};
     use folio_adapter_markdown::MarkdownStore;
-    use folio_application::input::NewTicket;
+    use folio_application::input::{NewEntry, NewTicket};
     use folio_application::ports::{SessionEventStore, SessionStore};
     use folio_domain::{
-        DomainError, EntryKind, Id, Session, SessionActor, SessionEvent, SessionEventKind,
-        SessionStatus,
+        DomainError, EntryKind, EntrySource, HandoffOutcome, Id, Provenance, Session, SessionActor,
+        SessionEvent, SessionEventKind, SessionStatus, session::CaptureLevel,
     };
 
     use super::{attach_session, list_sessions, show_session, summarize_session};
@@ -194,6 +203,38 @@ mod tests {
             .map(|row| row.source_session_id.as_str())
             .collect();
         assert_eq!(ids, ["newer", "older"]);
+    }
+
+    #[test]
+    fn a_session_without_a_transcript_shows_the_handoff_it_wrote() {
+        let workspace = workspace();
+        let mut session = put_session(&workspace, "abc", 8);
+        session.set_capture_level(CaptureLevel::None);
+        workspace.store.put(&session).unwrap();
+        let mut provenance = Provenance::new(EntrySource::Cli);
+        provenance.set_session("abc");
+        workspace
+            .folio
+            .write_entry(NewEntry {
+                origin: Default::default(),
+                project: "acme".to_string(),
+                kind: EntryKind::Handoff,
+                ticket: Some(ticket(&workspace)),
+                plan: None,
+                title: None,
+                slug: None,
+                body: "State.".to_string(),
+                tags: Vec::new(),
+                outcome: Some(HandoffOutcome::Succeeded),
+                meta: provenance.into(),
+            })
+            .unwrap();
+
+        let listed = list_sessions(&workspace.folio, "acme").unwrap();
+        let shown = show_session(&workspace.folio, "acme", "abc").unwrap();
+
+        assert_eq!(listed[0].capture, "handoff");
+        assert_eq!(shown.session.capture, "handoff");
     }
 
     #[test]

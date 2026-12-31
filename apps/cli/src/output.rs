@@ -4,10 +4,12 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use folio_application::ports::{SyncReport, SyncStatus, WorkspaceInfo};
-use folio_application::{FinishedInterview, PendingInterview, Removal, Resume, TagCount};
+use folio_application::{
+    CapturedSession, FinishedInterview, PendingInterview, Removal, Resume, TagCount,
+};
 use folio_domain::{
     CapturePolicy, Claim, Decision, Entry, Feedback, Interview, InterviewEvent, Knowledge, Plan,
-    Project, SearchHit, Session, SessionEvent, Ticket, TicketEvent,
+    Project, SearchHit, SessionEvent, Ticket, TicketEvent,
 };
 use serde::Serialize;
 
@@ -1001,11 +1003,12 @@ pub fn finished_interview(finished: &FinishedInterview) {
     }
 }
 
-pub fn session(session: &Session) {
+pub fn session(captured: &CapturedSession) {
     if is_json() {
-        emit(&crate::present::SessionView::from(session));
+        emit(&crate::present::SessionView::from(captured));
         return;
     }
+    let session = &captured.session;
     println!(
         "{}  {}  [{}]",
         session.source_session_id,
@@ -1017,7 +1020,7 @@ pub fn session(session: &Session) {
         session.agent,
         session.git_branch,
         session.event_count,
-        session.capture_level().as_str()
+        captured.capture.as_str()
     );
     if let Some(ticket) = &session.ticket_id {
         println!("  ticket: {ticket}");
@@ -1027,7 +1030,7 @@ pub fn session(session: &Session) {
     }
 }
 
-pub fn session_list(sessions: &[Session]) {
+pub fn session_list(sessions: &[CapturedSession]) {
     if is_json() {
         let views: Vec<crate::present::SessionView> = sessions
             .iter()
@@ -1040,7 +1043,7 @@ pub fn session_list(sessions: &[Session]) {
         println!("no sessions");
         return;
     }
-    for session in sessions {
+    for CapturedSession { session, .. } in sessions {
         println!(
             "{:<8} {:<20} {:<6} {}",
             session.status.as_str(),
@@ -1051,7 +1054,7 @@ pub fn session_list(sessions: &[Session]) {
     }
 }
 
-pub fn session_detail(record: &Session, events: &[SessionEvent]) {
+pub fn session_detail(record: &CapturedSession, events: &[SessionEvent]) {
     if is_json() {
         let view = crate::present::SessionDetailView {
             session: crate::present::SessionView::from(record),

@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 
+use folio_domain::audit::Archived;
+use folio_domain::session::CaptureLevel;
 use folio_domain::{
     DomainError, DomainResult, Entry, EntryKind, EntrySource, HandoffOutcome, Project, Provenance,
     Session, SessionEvent, SessionEventKind, Status, Ticket, find_session,
@@ -19,6 +21,20 @@ impl Choice {
         match self {
             Self::Found(ticket) => Some(*ticket),
             Self::Several(_) | Self::Nothing => None,
+        }
+    }
+}
+
+pub struct CapturedSession {
+    pub session: Session,
+    pub capture: CaptureLevel,
+}
+
+impl CapturedSession {
+    fn new(session: Session, handoffs: &[Entry]) -> Self {
+        Self {
+            capture: session.capture_level_beside(handoffs),
+            session,
         }
     }
 }
@@ -61,6 +77,37 @@ impl Folio {
 
     pub fn session(&self, project: &Project, reference: &str) -> DomainResult<Session> {
         find_session(self.sessions.list(&project.id)?, reference)
+    }
+
+    pub fn with_capture_levels(
+        &self,
+        project: &Project,
+        sessions: Vec<Session>,
+    ) -> DomainResult<Vec<CapturedSession>> {
+        let handoffs = self.handoffs_beside(project, &sessions)?;
+        Ok(sessions
+            .into_iter()
+            .map(|session| CapturedSession::new(session, &handoffs))
+            .collect())
+    }
+
+    pub fn with_capture_level(
+        &self,
+        project: &Project,
+        session: Session,
+    ) -> DomainResult<CapturedSession> {
+        let handoffs = self.handoffs_beside(project, std::slice::from_ref(&session))?;
+        Ok(CapturedSession::new(session, &handoffs))
+    }
+
+    fn handoffs_beside(&self, project: &Project, sessions: &[Session]) -> DomainResult<Vec<Entry>> {
+        if sessions
+            .iter()
+            .all(|session| session.capture_level() != CaptureLevel::None)
+        {
+            return Ok(Vec::new());
+        }
+        self.list_handoffs(project.slug.as_str(), true, Archived::Include)
     }
 
     pub fn captured_session(
