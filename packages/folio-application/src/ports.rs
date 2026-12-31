@@ -81,9 +81,7 @@ pub trait DecisionStore: Send + Sync {
     fn get(&self, id: &Id) -> DomainResult<Decision>;
     fn by_number(&self, project: &Id, number: u32) -> DomainResult<Option<Decision>>;
     fn list(&self, project: &Id) -> DomainResult<Vec<Decision>>;
-    fn versions(&self, _project: &Id, _number: u32) -> DomainResult<Vec<Decision>> {
-        Ok(Vec::new())
-    }
+    fn versions(&self, project: &Id, number: u32) -> DomainResult<Vec<Decision>>;
 }
 
 pub trait SessionStore: Send + Sync {
@@ -139,6 +137,46 @@ pub trait KnowledgeStore: Send + Sync {
     fn by_slug(&self, slug: &Slug) -> DomainResult<Option<Knowledge>>;
     fn list(&self) -> DomainResult<Vec<Knowledge>>;
     fn delete(&self, knowledge: &Knowledge) -> DomainResult<()>;
+}
+
+pub trait Store:
+    ClaimStore
+    + DecisionStore
+    + EntryStore
+    + FeedbackStore
+    + InterviewEventStore
+    + InterviewStore
+    + KnowledgeStore
+    + PlanStore
+    + ProjectStore
+    + RelationStore
+    + SessionBlobStore
+    + SessionEventStore
+    + SessionStore
+    + TicketEventStore
+    + TicketStore
+    + WorkspaceStore
+{
+}
+
+impl<T> Store for T where
+    T: ClaimStore
+        + DecisionStore
+        + EntryStore
+        + FeedbackStore
+        + InterviewEventStore
+        + InterviewStore
+        + KnowledgeStore
+        + PlanStore
+        + ProjectStore
+        + RelationStore
+        + SessionBlobStore
+        + SessionEventStore
+        + SessionStore
+        + TicketEventStore
+        + TicketStore
+        + WorkspaceStore
+{
 }
 
 pub trait LockGuard: Send {

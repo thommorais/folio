@@ -1217,6 +1217,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "folio-bootstrap"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "folio-adapter-git",
+ "folio-adapter-markdown",
+ "folio-application",
+ "folio-domain",
+ "tempfile",
+ "ulid",
+]
+
+[[package]]
 name = "folio-cli"
 version = "0.1.0"
 dependencies = [
@@ -1229,6 +1242,7 @@ dependencies = [
  "folio-adapter-git",
  "folio-adapter-markdown",
  "folio-application",
+ "folio-bootstrap",
  "folio-domain",
  "folio-search",
  "serde",
@@ -1246,6 +1260,7 @@ dependencies = [
  "folio-adapter-git",
  "folio-adapter-markdown",
  "folio-application",
+ "folio-bootstrap",
  "folio-domain",
  "folio-search",
  "serde",
@@ -1294,12 +1309,10 @@ dependencies = [
 name = "folio-search"
 version = "0.1.0"
 dependencies = [
- "chrono",
- "folio-adapter-markdown",
  "folio-application",
+ "folio-bootstrap",
  "folio-domain",
  "tempfile",
- "ulid",
 ]
 
 [[package]]

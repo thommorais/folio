@@ -14,6 +14,7 @@
 		"@thom/folio-adapter-git": "workspace:*",
 		"@thom/folio-adapter-markdown": "workspace:*",
 		"@thom/folio-application": "workspace:*",
+		"@thom/folio-bootstrap": "workspace:*",
 		"@thom/folio-domain": "workspace:*",
 		"@thom/folio-search": "workspace:*",
 		"@thom/verify-events": "workspace:*"

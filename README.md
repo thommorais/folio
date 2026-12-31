@@ -123,6 +123,7 @@ known limits.
 | `packages/folio-adapter-markdown`                                                                      | Workspace files and the workspace lock.                      |
 | `packages/folio-adapter-git`                                                                           | Git status, pull, commit and push.                           |
 | `packages/folio-adapter-claude`                                                                        | Reads Claude Code transcripts.                               |
+| `packages/folio-bootstrap`                                                                             | Builds the use cases for the CLI and the desktop app.        |
 | `packages/folio-search`                                                                                | Search index shared by the CLI and the desktop app.          |
 | `packages/verify-events`                                                                               | Events that the checks and reviews send to the desktop app.  |
 | `packages/claude-runner`                                                                               | Starts `claude` for the checks and reviews, with a timeout.  |

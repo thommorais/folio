@@ -43,6 +43,7 @@ struct Memory {
     plans: Mutex<Vec<Plan>>,
     entries: Mutex<Vec<Entry>>,
     decisions: Mutex<Vec<Decision>>,
+    decision_versions: Mutex<Vec<Decision>>,
     interviews: Mutex<Vec<Interview>>,
     interview_events: Mutex<Vec<InterviewEvent>>,
     feedback: Mutex<Vec<Feedback>>,
@@ -410,6 +411,12 @@ impl DecisionStore for Memory {
     fn put(&self, decision: &Decision) -> DomainResult<()> {
         let mut decisions = self.decisions.lock().unwrap();
         if let Some(existing) = decisions.iter_mut().find(|item| item.id == decision.id) {
+            if existing.version < decision.version {
+                self.decision_versions
+                    .lock()
+                    .unwrap()
+                    .push(existing.clone());
+            }
             *existing = decision.clone();
         } else {
             decisions.push(decision.clone());
@@ -444,6 +451,17 @@ impl DecisionStore for Memory {
             .unwrap()
             .iter()
             .filter(|decision| &decision.project_id == project)
+            .cloned()
+            .collect())
+    }
+
+    fn versions(&self, project: &Id, number: u32) -> DomainResult<Vec<Decision>> {
+        Ok(self
+            .decision_versions
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|decision| &decision.project_id == project && decision.number == number)
             .cloned()
             .collect())
     }
@@ -640,39 +658,8 @@ fn folio() -> Folio {
 }
 
 fn folio_on(memory: Arc<Memory>) -> Folio {
-    let projects: Arc<dyn ProjectStore> = memory.clone();
-    let tickets: Arc<dyn TicketStore> = memory.clone();
-    let ticket_events: Arc<dyn TicketEventStore> = memory.clone();
-    let claims: Arc<dyn ClaimStore> = memory.clone();
-    let plans: Arc<dyn PlanStore> = memory.clone();
-    let entries: Arc<dyn EntryStore> = memory.clone();
-    let decisions: Arc<dyn DecisionStore> = memory.clone();
-    let interviews: Arc<dyn InterviewStore> = memory.clone();
-    let interview_events: Arc<dyn InterviewEventStore> = memory.clone();
-    let feedback: Arc<dyn FeedbackStore> = memory.clone();
-    let knowledge: Arc<dyn KnowledgeStore> = memory.clone();
-    let relations: Arc<dyn RelationStore> = memory.clone();
-    let sessions: Arc<dyn SessionStore> = memory.clone();
-    let session_events: Arc<dyn SessionEventStore> = memory.clone();
-    let blobs: Arc<dyn SessionBlobStore> = memory.clone();
-    let workspace: Arc<dyn WorkspaceStore> = memory;
     Folio::new(
-        projects,
-        tickets,
-        ticket_events,
-        claims,
-        plans,
-        entries,
-        decisions,
-        interviews,
-        interview_events,
-        feedback,
-        knowledge,
-        relations,
-        sessions,
-        session_events,
-        blobs,
-        workspace,
+        memory,
         Arc::new(FixedClock(now())),
         Arc::new(Sequence(Mutex::new(0))),
     )
@@ -949,6 +936,10 @@ fn records_and_supersedes_decisions() {
         .unwrap();
     assert_eq!(revised.version, 2);
     assert_eq!(revised.content.context, "Revised context");
+    let earlier = folio.decision_versions(project.slug.as_str(), 1).unwrap();
+    assert_eq!(earlier.len(), 1);
+    assert_eq!(earlier[0].version, 1);
+    assert_eq!(earlier[0].content.context, "State must survive a database");
     let accepted = folio.accept_decision(project.slug.as_str(), 1).unwrap();
     assert_eq!(accepted.status, DecisionStatus::Accepted);
     let listed = folio

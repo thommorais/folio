@@ -7,7 +7,7 @@ the agent guide.
 
 ## Architecture
 
-The code is split into seven crates with dependencies pointing inward.
+The code is split into crates with dependencies pointing inward.
 
 | Crate | Responsibility | Depends on |
 | --- | --- | --- |
@@ -16,7 +16,8 @@ The code is split into seven crates with dependencies pointing inward.
 | `folio-adapter-markdown` | Markdown, filesystem and workspace lock implementation of the ports | `folio-domain`, `folio-application` |
 | `folio-adapter-git` | Git implementation of the sync port, the work tree state for snapshots and the gitignore check | `folio-domain`, `folio-application` |
 | `folio-adapter-claude` | Claude Code transcript discovery, parsing and tailing | `folio-domain` |
-| `folio-cli` | Composition root and terminal interface | all |
+| `folio-bootstrap` | Composition root of the CLI and the desktop app: Markdown store, git user, clock and ids | `folio-domain`, `folio-application`, `folio-adapter-markdown`, `folio-adapter-git` |
+| `folio-cli` | Terminal interface | all |
 
 The domain has no filesystem, serialization, CLI or adapter dependency. The
 application has no filesystem dependency and talks only to port traits. The
