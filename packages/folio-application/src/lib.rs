@@ -1,13 +1,16 @@
 mod backfill;
 pub mod capture;
 pub mod capture_service;
+mod checkpoints;
 mod claims;
 mod crystals;
 mod decisions;
 mod distilling;
 mod entries;
+mod evidence;
 mod feedback;
 mod flagging;
+mod handoffs;
 mod interviews;
 mod knowledge;
 mod live;
@@ -19,6 +22,7 @@ mod relations;
 mod removal;
 mod resolve;
 mod resume;
+mod reviewing;
 mod rules;
 mod sessions;
 mod tags;
@@ -43,6 +47,8 @@ use crate::ports::{
 
 pub use crate::crystals::Crystal;
 pub use crate::distilling::{ATTRIBUTIONS, Candidate, CandidateKind, Proposal};
+pub use crate::evidence::Checkout;
+pub use crate::handoffs::{HandedOff, HandoffMode, HandoffRequest};
 pub use crate::input::{
     DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, InterviewFilter, KnowledgeFilter,
     KnowledgeUpdate, NewAnswer, NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection,
@@ -56,6 +62,7 @@ pub use crate::ports::WorkspaceInfo;
 pub use crate::relations::Linked;
 pub use crate::removal::{PurgeFilter, Purged, Removal};
 pub use crate::resume::Resume;
+pub use crate::reviewing::{Finding, ReviewImport};
 pub use crate::rules::Rule;
 pub use crate::sessions::Choice;
 pub use crate::tags::TagCount;

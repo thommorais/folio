@@ -45,6 +45,9 @@ pub fn message(error: &anyhow::Error) -> String {
         Some(DomainError::Unverified { ticket, .. }) => {
             format!("run folio-verify --ticket {ticket}, or pass --force <reason>")
         }
+        Some(DomainError::UncommittedChanges { .. }) => {
+            "commit, then run this again, or pass --allow-dirty".to_string()
+        }
         Some(DomainError::SeveralProjects { .. }) => "pass --project".to_string(),
         Some(DomainError::SeveralRecords { .. }) => {
             "add --kind ticket, doc or knowledge".to_string()
@@ -71,6 +74,7 @@ pub fn exit_code(error: &anyhow::Error) -> i32 {
             | DomainError::Invalid { .. }
             | DomainError::Conflict(_)
             | DomainError::Unverified { .. }
+            | DomainError::UncommittedChanges { .. }
             | DomainError::SeveralProjects { .. }
             | DomainError::SeveralRecords { .. }
             | DomainError::DecisionNotSuperseded
