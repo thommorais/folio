@@ -1,11 +1,13 @@
 mod backfill;
 pub mod capture;
 pub mod capture_service;
+mod checkpoints;
 mod claims;
 mod crystals;
 mod decisions;
 mod distilling;
 mod entries;
+mod evidence;
 mod feedback;
 mod flagging;
 mod handoffs;
@@ -27,7 +29,6 @@ mod tags;
 mod tickets;
 mod workspace;
 
-pub mod evidence;
 pub mod input;
 pub mod ports;
 pub mod secrets;
