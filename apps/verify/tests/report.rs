@@ -65,7 +65,7 @@ fn json_keys_follow_the_go_order_with_two_space_indent() {
 
     assert_eq!(
         json,
-        "{\n  \"repo\": \"r\",\n  \"path\": \"apps/web\",\n  \"goal\": \"\",\n  \"stacks\": [],\n  \"changed_files\": [],\n  \"measured\": {\n    \"checks\": []\n  },\n  \"judgment\": []\n}"
+        "{\n  \"repo\": \"r\",\n  \"path\": \"apps/web\",\n  \"goal\": \"\",\n  \"stacks\": [],\n  \"changed_files\": [],\n  \"complete\": false,\n  \"measured\": {\n    \"checks\": []\n  },\n  \"judgment\": []\n}"
     );
 }
 
@@ -230,7 +230,10 @@ fn compact_leaves_out_empty_lists() {
         ..Report::default()
     };
 
-    assert_eq!(r.compact(), r#"{"failed":false,"passed":["lint"]}"#);
+    assert_eq!(
+        r.compact(),
+        r#"{"failed":false,"passed":["lint"],"complete":false}"#
+    );
 }
 
 #[test]
@@ -244,8 +247,14 @@ fn compact_names_the_run_only_when_the_desktop_received_it() {
         ..Report::default()
     };
 
-    assert_eq!(report(true).compact(), r#"{"run_id":"r1","failed":false}"#);
-    assert_eq!(report(false).compact(), r#"{"failed":false}"#);
+    assert_eq!(
+        report(true).compact(),
+        r#"{"run_id":"r1","failed":false,"complete":false}"#
+    );
+    assert_eq!(
+        report(false).compact(),
+        r#"{"failed":false,"complete":false}"#
+    );
 }
 
 #[test]

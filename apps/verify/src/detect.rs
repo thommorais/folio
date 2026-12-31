@@ -46,16 +46,81 @@ pub enum DetectError {
     NotGit(String),
     #[error("git {command}: {message}")]
     Git { command: String, message: String },
+    #[error(
+        "{0:?}: give one reference, not a range. The checks run on the checked-out files, so the range always ends there"
+    )]
+    Range(String),
+    #[error("{0:?} is not a commit in this repository{1}")]
+    NoCommit(String, &'static str),
+    #[error("{0:?} and HEAD have no common commit{1}")]
+    NoMergeBase(String, &'static str),
 }
 
+const SHALLOW: &str = ". This clone is shallow: run git fetch --unshallow and fetch the base";
+
 pub fn changed_files(dir: &Path) -> Result<Vec<String>, DetectError> {
-    if git(dir, &["rev-parse", "--is-inside-work-tree"]).is_err() {
-        return Err(DetectError::NotGit(dir.display().to_string()));
+    in_git(dir)?;
+    changed_since(dir, "HEAD").or_else(|_| {
+        let tracked = git(dir, &["ls-files", "-z", "--cached"])?;
+        with_untracked(dir, &tracked)
+    })
+}
+
+pub fn changed_since(dir: &Path, commit: &str) -> Result<Vec<String>, DetectError> {
+    let tracked = git(
+        dir,
+        &[
+            "diff",
+            "--name-only",
+            "--no-renames",
+            "--relative",
+            "-z",
+            commit,
+            "--",
+        ],
+    )?;
+    with_untracked(dir, &tracked)
+}
+
+fn with_untracked(dir: &Path, tracked: &str) -> Result<Vec<String>, DetectError> {
+    let untracked = git(dir, &["ls-files", "-z", "--others", "--exclude-standard"])?;
+    Ok(paths(tracked).chain(paths(&untracked)).collect())
+}
+
+pub fn head(dir: &Path) -> Option<String> {
+    commit(dir, "HEAD")
+}
+
+pub fn merge_base(dir: &Path, reference: &str) -> Result<String, DetectError> {
+    in_git(dir)?;
+    if reference.contains("..") {
+        return Err(DetectError::Range(reference.into()));
     }
-    let tracked = git(dir, &["diff", "--name-only", "--relative", "HEAD"])
-        .or_else(|_| git(dir, &["ls-files", "--cached"]))?;
-    let untracked = git(dir, &["ls-files", "--others", "--exclude-standard"])?;
-    Ok(lines(&tracked).chain(lines(&untracked)).collect())
+    let hint = || match git(dir, &["rev-parse", "--is-shallow-repository"]) {
+        Ok(answer) if answer.trim() == "true" => SHALLOW,
+        _ => "",
+    };
+    let base =
+        commit(dir, reference).ok_or_else(|| DetectError::NoCommit(reference.into(), hint()))?;
+    git(dir, &["merge-base", &base, "HEAD"])
+        .map(|found| found.trim().to_string())
+        .map_err(|_| DetectError::NoMergeBase(reference.into(), hint()))
+}
+
+fn commit(dir: &Path, reference: &str) -> Option<String> {
+    if reference.is_empty() || reference.starts_with('-') {
+        return None;
+    }
+    let peeled = format!("{reference}^{{commit}}");
+    git(dir, &["rev-parse", "--verify", "--quiet", &peeled])
+        .ok()
+        .map(|found| found.trim().to_string())
+}
+
+fn in_git(dir: &Path) -> Result<(), DetectError> {
+    git(dir, &["rev-parse", "--is-inside-work-tree"])
+        .map(|_| ())
+        .map_err(|_| DetectError::NotGit(dir.display().to_string()))
 }
 
 pub fn repo_key(dir: &Path) -> String {
@@ -109,9 +174,8 @@ fn git(dir: &Path, args: &[&str]) -> Result<String, DetectError> {
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-fn lines(text: &str) -> impl Iterator<Item = String> + '_ {
-    text.lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
+fn paths(text: &str) -> impl Iterator<Item = String> + '_ {
+    text.split('\0')
+        .filter(|path| !path.is_empty())
         .map(String::from)
 }

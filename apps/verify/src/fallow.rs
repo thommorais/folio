@@ -58,7 +58,7 @@ fn reads(file: &Path) -> bool {
             .is_some_and(|extension| EXTENSIONS.contains(&extension))
 }
 
-pub fn audit(dir: &Path) -> Result<Commentary, String> {
+pub fn audit(dir: &Path, base: &str) -> Result<Commentary, String> {
     let local = dir.join("node_modules/.bin").join(TOOL);
     let bin = if local.exists() {
         local.display().to_string()
@@ -66,7 +66,7 @@ pub fn audit(dir: &Path) -> Result<Commentary, String> {
         TOOL.to_string()
     };
     let mut argv = vec![bin];
-    argv.extend(["audit", "--base", "HEAD", "--format", "json", "--quiet"].map(String::from));
+    argv.extend(["audit", "--base", base, "--format", "json", "--quiet"].map(String::from));
     parse(&execute(&Call {
         argv,
         dir: dir.to_path_buf(),

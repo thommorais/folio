@@ -242,6 +242,9 @@ pub fn body(report: &Report) -> String {
             }
         }
     }
+    for line in report.coverage() {
+        let _ = writeln!(b, "- {line}");
+    }
     if !report.judgment.is_empty() {
         b.push_str("\n## Judgment\n\n");
         for j in &report.judgment {

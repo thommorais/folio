@@ -44,6 +44,8 @@ folio-verify --test <file> --format json
 | `--scope types,lint` | Run only these checks: `types`, `lint`, `test`, `ui`, `security`. |
 | `--skip test` | Do not run these checks. |
 | `--changed-only` | Give only the changed files to the tools that take file paths. |
+| `--base <ref>` | Select packages from the commits since the merge base of `<ref>` and `HEAD`, plus uncommitted files. |
+| `--all` | Select every workspace package. |
 | `--timeout 20m` | Set the time limit for each check. The default is 10 minutes. |
 | `--full` | Give every field of every check. Use it only when the compact report is not sufficient. |
 | `--interpret` | Ask the model to explain failed checks. |
@@ -54,6 +56,10 @@ folio-verify --test <file> --format json
 
 Do not use `--test` with `--scope`, `--skip` or `--changed-only`.
 Do not combine `--no-model` with `--interpret`, `--judge-ui`, `--propose`, or `--write-proposals`.
+
+Without `--base` or `--all`, a run covers only uncommitted changes. After you commit, use `--base`.
+
+Do not use `--all` with `--base` or `--changed-only`. Do not use `--test` with `--base` or `--all`.
 
 ## Exit codes
 
@@ -68,6 +74,10 @@ Do not combine `--no-model` with `--interpret`, `--judge-ui`, `--propose`, or `-
 - `failed`: `true` when a check failed.
 - `passed` and `not_configured`: check names. In a workspace, a name is `package:check`.
 - `skipped`: each skipped check, with `reason`.
+- `complete`: `false` when a requested check did not run on part of the selection. `failed: false` with `complete: false` does not verify the full change. Tell the user what did not run.
+- `selection`: how the packages were selected.
+  - `mode`: `worktree`, `base` or `all`. `base_commit` and `head_commit` give the revisions.
+  - `packages`: each selected package, with `reason`. `excluded`: the packages that were not selected.
 - `failures`: each failed check, with `command`, `source`, `exit_code` and `output`.
 - `judgment`: text from a model. A judgment is not a fact.
   - `kind: failure` tells where the problem is. Read `output` to confirm.
