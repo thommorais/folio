@@ -10,7 +10,7 @@ use folio_domain::{CLAUDE_CODE, CapturePolicy, HandoffOutcome};
 use super::checkout::{checkout_of, current_checkout};
 use super::handoff::{Stop, hand_off};
 use super::provenance::{current_provenance, stamp_model};
-use super::session::resolve_session_ticket;
+use super::session::{resolve_session_ticket, ticket_handed_off_by};
 use crate::capture::{POST_TOOL, hooks_off};
 use crate::{context, runtime, scope};
 
@@ -91,7 +91,9 @@ fn hook_target(
         return Ok(None);
     };
     let checkout = checkout_of(&directory);
-    let Choice::Found(ticket) = resolve_session_ticket(&root, &folio, &project, &checkout, None)?
+    let handed_off = ticket_handed_off_by(session, &root, &folio, &project, &checkout)?;
+    let Choice::Found(ticket) =
+        resolve_session_ticket(&root, &folio, &project, &checkout, handed_off)?
     else {
         return Ok(None);
     };

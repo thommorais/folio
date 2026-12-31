@@ -8,8 +8,10 @@ use folio_application::{Choice, Folio, Target};
 use folio_domain::{CapturePolicy, EntryKind, HandoffOutcome, SessionStatus, Status};
 
 use super::checkout::checkout_of;
+use super::provenance::current_provenance;
 use crate::cli::SessionCommand;
 use crate::failure::Failure;
+use crate::marker::Binding;
 use crate::scope::{self, resolve_project};
 use crate::{marker, output, runtime, usage};
 
@@ -40,7 +42,11 @@ pub(super) fn run(
                     "no ticket for this checkout; pass --ticket"
                 )),
             };
-            marker::set(&root, &checkout, ticket.id.as_str())?;
+            marker::set(
+                &root,
+                &checkout,
+                Binding::made_now(ticket.id.as_str(), current_provenance().session()),
+            )?;
             let resume = folio.resume(project.slug.as_str(), ticket.slug.as_str())?;
             let text = if output::is_json() {
                 output::resume(&resume);
@@ -53,7 +59,7 @@ pub(super) fn run(
         SessionCommand::End => {
             let checkout = checkout_of(&env::current_dir()?);
             match marker::take(&root, &checkout)? {
-                Some(id) => {
+                Some(Binding { ticket: id, .. }) => {
                     let name = folio
                         .locate(None, Target::Ticket, &id)
                         .and_then(|project| folio.ticket_ref(&project, &id))
@@ -131,6 +137,27 @@ pub(super) fn run(
     Ok(())
 }
 
+pub(crate) fn ticket_handed_off_by(
+    session: &str,
+    root: &Path,
+    folio: &Folio,
+    project: &folio_domain::Project,
+    checkout: &Path,
+) -> anyhow::Result<Option<String>> {
+    if env::var("FOLIO_TICKET").is_ok() {
+        return Ok(None);
+    }
+    let Some(handoff) = folio.last_handoff_of_session(project.slug.as_str(), session)? else {
+        return Ok(None);
+    };
+    let is_rebound = marker::get(root, checkout)?
+        .is_some_and(|binding| binding.replaces_choice_of(session, handoff.created_at));
+    Ok(handoff
+        .ticket_id
+        .filter(|_| !is_rebound)
+        .map(|ticket| ticket.to_string()))
+}
+
 pub(crate) fn resolve_session_ticket(
     root: &Path,
     folio: &Folio,
@@ -140,8 +167,8 @@ pub(crate) fn resolve_session_ticket(
 ) -> anyhow::Result<Choice> {
     let explicit = explicit.or_else(|| env::var("FOLIO_TICKET").ok());
     if explicit.is_none()
-        && let Some(id) = marker::get(root, checkout)?
-        && let Ok(ticket) = folio.ticket_ref(project, &id)
+        && let Some(binding) = marker::get(root, checkout)?
+        && let Ok(ticket) = folio.ticket_ref(project, &binding.ticket)
         && !matches!(ticket.status, Status::Done | Status::Cancelled)
     {
         return Ok(Choice::Found(Box::new(ticket)));

@@ -112,9 +112,10 @@ folio stop TICKET --outcome succeeded --yes     # write it as finished
 folio stop TICKET --outcome succeeded --auto    # write it marked as a draft
 ```
 
-`folio hook stop` runs `--auto` at the end of each turn, on the ticket that
-`session start` would pick. It does nothing when no ticket resolves or when the
-session already wrote its own handoff.
+`folio hook stop` runs `--auto` at the end of each turn. It uses the ticket on which
+this session last wrote a handoff, unless the session ran `session start` after that.
+Without such a handoff, it uses the ticket that `session start` would pick. It does
+nothing when no ticket resolves or when the session already wrote its own handoff.
 
 `folio hook pre-compact` writes a checkpoint work log before the host compacts
 the context: the latest verify run, open interview questions and the files
@@ -337,7 +338,9 @@ never synced.
 
 `session start` picks the ticket from `--ticket`, `FOLIO_TICKET`, the ticket this
 checkout already started, the branch name, or the only `in_progress` ticket. It
-remembers the choice for the checkout and prints the compact resume. It does not
+remembers the choice for the checkout and prints the compact resume. `folio resume`
+does not change that choice: it warns when the checkout is bound to another ticket. Run
+`session start --ticket TICKET` when you change ticket. `session start` does not
 guess between several tickets. When none resolves, the session-start hook prints
 one line that says how to bind one. `session end` forgets the choice.
 

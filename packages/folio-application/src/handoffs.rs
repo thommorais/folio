@@ -1,3 +1,4 @@
+use folio_domain::audit::Archived;
 use folio_domain::{
     DomainError, DomainResult, Entry, EntryKind, HandoffOutcome, Provenance, Ticket,
 };
@@ -123,6 +124,18 @@ impl Folio {
             })?,
         };
         Ok(HandedOff::Written(Box::new(entry)))
+    }
+
+    pub fn last_handoff_of_session(
+        &self,
+        project: &str,
+        session: &str,
+    ) -> DomainResult<Option<Entry>> {
+        Ok(self
+            .list_handoffs(project, true, Archived::Include)?
+            .into_iter()
+            .filter(|handoff| handoff.session() == Some(session) && !handoff.is_draft())
+            .max_by_key(|handoff| handoff.created_at))
     }
 
     fn earlier_handoffs(
