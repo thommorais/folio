@@ -158,7 +158,10 @@ enum HookCommands {
 
 #[derive(Args)]
 struct StartArgs {
-    #[arg(long, help = "commit the change starts from")]
+    #[arg(
+        long,
+        help = "branch or commit the change starts from: the review covers the changes since its merge base with HEAD"
+    )]
     base: String,
     #[arg(long, default_value = "", help = "one line: what the change does")]
     goal: String,
@@ -406,9 +409,10 @@ impl VerifyReport {
 
 fn start(repo: &Path, args: StartArgs, env: &mut Env, out: &mut dyn Write) -> anyhow::Result<()> {
     let location = locate(repo)?;
-    let before = snapshot::capture(repo, &args.base, DEFAULT_EXCLUDE)?;
-    let report = (env.verify)(repo, &before.base, &args.goal)?;
-    let after = snapshot::capture(repo, &args.base, DEFAULT_EXCLUDE)?;
+    let base = snapshot::merge_base(repo, &args.base)?;
+    let before = snapshot::capture(repo, &base, DEFAULT_EXCLUDE)?;
+    let report = (env.verify)(repo, &base, &args.goal)?;
+    let after = snapshot::capture(repo, &base, DEFAULT_EXCLUDE)?;
     if after.id() != before.id() {
         bail!(
             "the code changed while folio-verify ran ({} became {}). Start the review again",

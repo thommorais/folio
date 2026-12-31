@@ -61,7 +61,7 @@ impl RelationStore for MarkdownStore {
             .join(format!("{}.json", relation.id));
         let record = serde_json::to_string_pretty(&RelationFile::from(relation))
             .map_err(|error| DomainError::Storage(error.to_string()))?;
-        write_atomic(&path, &format!("{record}\n"))
+        write_atomic(&path, format!("{record}\n"))
     }
 
     fn list(&self, project: &Id) -> DomainResult<Vec<Relation>> {

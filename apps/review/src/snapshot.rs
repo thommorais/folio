@@ -62,8 +62,14 @@ impl Snapshot {
 pub enum SnapshotError {
     #[error("the code changed after the snapshot: snapshot {was} is now {now}")]
     Stale { was: String, now: String },
-    #[error("the base {base:?} is not a commit in {root}")]
-    UnknownBase { base: String, root: String },
+    #[error("the base {base:?} is not a commit in {root}{hint}")]
+    UnknownBase {
+        base: String,
+        root: String,
+        hint: &'static str,
+    },
+    #[error("the base {base:?} and HEAD have no common commit{hint}")]
+    NoMergeBase { base: String, hint: &'static str },
     #[error("the copy folder {0} is not empty")]
     NotEmpty(String),
     #[error("git {command}: {status}: {stderr}")]
@@ -78,25 +84,49 @@ pub enum SnapshotError {
     Walk(#[from] walkdir::Error),
 }
 
+const SHALLOW: &str = ". This clone is shallow: run git fetch --unshallow and fetch the base";
+
+fn shallow_hint(root: &Path) -> &'static str {
+    match run(root, &[], &["rev-parse", "--is-shallow-repository"]) {
+        Ok(answer) if text(&answer) == "true" => SHALLOW,
+        _ => "",
+    }
+}
+
+fn resolve(root: &Path, base: &str) -> Result<String, SnapshotError> {
+    run(
+        root,
+        &[],
+        &[
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            &format!("{base}^{{commit}}"),
+        ],
+    )
+    .map(|out| text(&out))
+    .map_err(|_| SnapshotError::UnknownBase {
+        base: base.to_string(),
+        root: root.display().to_string(),
+        hint: shallow_hint(root),
+    })
+}
+
+pub fn merge_base(dir: &Path, base: &str) -> Result<String, SnapshotError> {
+    let root = toplevel(dir)?;
+    let commit = resolve(&root, base)?;
+    run(&root, &[], &["merge-base", &commit, "HEAD"])
+        .map(|out| text(&out))
+        .map_err(|_| SnapshotError::NoMergeBase {
+            base: base.to_string(),
+            hint: shallow_hint(&root),
+        })
+}
+
 pub fn capture(dir: &Path, base: &str, exclude: &[&str]) -> Result<Snapshot, SnapshotError> {
     let root = toplevel(dir)?;
     let mut s = Snapshot {
-        base: text(
-            &run(
-                &root,
-                &[],
-                &[
-                    "rev-parse",
-                    "--verify",
-                    "--quiet",
-                    &format!("{base}^{{commit}}"),
-                ],
-            )
-            .map_err(|_| SnapshotError::UnknownBase {
-                base: base.to_string(),
-                root: root.display().to_string(),
-            })?,
-        ),
+        base: resolve(&root, base)?,
         head: text(&run(
             &root,
             &[],

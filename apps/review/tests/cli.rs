@@ -326,6 +326,61 @@ fn start_gives_folio_verify_the_commit_of_the_base() {
     assert_eq!(*f.verify_base.borrow(), base);
 }
 
+fn moved_base() -> (Fixture, String) {
+    let f = setup(REPORT, 0);
+    let fork = git(f.root(), &["rev-parse", "main"]);
+    git(f.root(), &["switch", "-q", "-c", "topic"]);
+    git(f.root(), &["commit", "-q", "-am", "change"]);
+    git(f.root(), &["switch", "-q", "main"]);
+    write(f.root(), "newer.go", "package newer\n");
+    git(f.root(), &["add", "."]);
+    git(f.root(), &["commit", "-q", "-m", "main moves"]);
+    git(f.root(), &["switch", "-q", "topic"]);
+    (f, fork)
+}
+
+#[test]
+fn a_review_leaves_out_newer_commits_of_the_base_branch() {
+    let (f, fork) = moved_base();
+
+    let id = f.start();
+    let (code, _, err) = f.run(&["discover", &id, "--as", "b"]);
+
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(*f.verify_base.borrow(), fork);
+    let agent = f.agent.borrow();
+    let request = &agent.discover[0];
+    assert_eq!(request.base, fork);
+    assert!(request.diff.contains("func A()"), "{}", request.diff);
+    assert!(!request.diff.contains("newer.go"), "{}", request.diff);
+}
+
+#[test]
+fn a_review_is_not_stale_when_only_the_base_branch_moves() {
+    let (f, _) = moved_base();
+    let id = f.start();
+    git(f.root(), &["branch", "-q", "-f", "main", "main~1"]);
+
+    assert_ne!(f.status(&id).1.status, "stale");
+}
+
+#[test]
+fn a_base_without_a_common_commit_exits_two() {
+    let f = setup(REPORT, 0);
+    git(f.root(), &["commit", "-q", "-am", "change"]);
+    git(f.root(), &["switch", "-q", "--orphan", "alone"]);
+    git(f.root(), &["commit", "-q", "--allow-empty", "-m", "alone"]);
+    for (base, want) in [
+        ("main", "the base \"main\" and HEAD have no common commit"),
+        ("missing", "the base \"missing\" is not a commit"),
+    ] {
+        let (code, _, err) = f.run(&["start", "--base", base]);
+        assert_eq!(code, 2, "{base}");
+        assert!(err.contains(want), "{base}: {err}");
+        assert!(!err.contains("shallow"), "{base}: {err}");
+    }
+}
+
 #[test]
 fn folio_verify_gets_the_base_and_the_goal() {
     let base = ["--format", "json", "--no-model", "--base", "abc"];

@@ -1,5 +1,6 @@
 use crate::present::PurgedView;
 use folio_application::Purged;
+use folio_application::check_logs::KeptLog;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -40,6 +41,17 @@ pub fn is_json() -> bool {
 fn emit<T: Serialize>(value: &T) {
     let text = serde_json::to_string_pretty(value).expect("serialize output");
     println!("{text}");
+}
+
+pub fn kept_log(check: &str, kept: KeptLog) {
+    if is_json() {
+        emit(&serde_json::json!({"check": check, "cut": kept.cut, "redacted": kept.redacted}));
+        return;
+    }
+    println!(
+        "kept the output of {check}; cut: {}, secrets replaced: {}",
+        kept.cut, kept.redacted
+    );
 }
 
 pub fn removal(removal: &Removal) {
