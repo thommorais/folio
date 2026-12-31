@@ -21,6 +21,7 @@ fn entry(check: Check, argv: &[&str], source: &str) -> Entry {
 
 fn repo_profile() -> Profile {
     Profile {
+        required: None,
         entries: vec![
             entry(Check::Types, &["pnpm", "run", "typecheck"], "package.json"),
             Entry {
@@ -134,6 +135,7 @@ fn parse_checks_reads_a_comma_list() {
 #[test]
 fn an_override_skip_and_a_declared_ui() {
     let profile = Profile {
+        required: None,
         entries: vec![Entry {
             skip: true,
             ..entry(Check::Test, &[], ".verify.yaml")
@@ -168,6 +170,7 @@ fn an_override_skip_and_a_declared_ui() {
 #[test]
 fn changed_files_are_appended_when_the_command_has_no_dot_path() {
     let profile = Profile {
+        required: None,
         entries: vec![Entry {
             paths: true,
             ..entry(Check::Lint, &["pnpm", "exec", "eslint"], ".verify.yaml")
@@ -193,6 +196,7 @@ fn changed_files_are_appended_when_the_command_has_no_dot_path() {
 #[test]
 fn one_test_file_runs_through_the_file_argv() {
     let profile = Profile {
+        required: None,
         entries: vec![Entry {
             file_argv: strings(&["pnpm", "run", "test"]),
             ..entry(Check::Test, &["pnpm", "run", "test"], "package.json")
@@ -251,6 +255,7 @@ fn one_test_file_needs_a_command_that_takes_it() {
     assert!(err.to_string().contains("go.mod"), "{err}");
 
     let skipped = Profile {
+        required: None,
         entries: vec![Entry {
             skip: true,
             ..entry(Check::Test, &[], ".verify.yaml")

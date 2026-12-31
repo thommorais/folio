@@ -20,6 +20,16 @@ describe('failedRuns', () => {
 	})
 })
 
+describe('failedRuns with other outcomes', () => {
+	it('counts an error and does not count an incomplete run', () => {
+		expect(failedRuns([run('a', 'error', 1), run('b', 'incomplete', 1)])).toBe(1)
+	})
+
+	it('keeps a failure after a cancelled run', () => {
+		expect(failedRuns([run('a', 'cancelled', 2), run('a', 'failed', 1)])).toBe(1)
+	})
+})
+
 describe('createFinishedRuns', () => {
 	it('returns a run once, when it ends', () => {
 		const finished = createFinishedRuns()

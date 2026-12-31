@@ -40,6 +40,7 @@ pub struct Command {
 pub struct Outcome {
     pub command: String,
     pub exit_code: i32,
+    pub not_started: bool,
     pub duration: Duration,
     pub output: String,
     pub complete: String,
@@ -52,6 +53,7 @@ pub fn run(c: &Command, cancel: &Cancel) -> Outcome {
     let mut outcome = Outcome {
         command: display(&c.argv),
         exit_code: 0,
+        not_started: false,
         duration: Duration::ZERO,
         output: String::new(),
         complete: String::new(),
@@ -66,16 +68,19 @@ pub fn run(c: &Command, cancel: &Cancel) -> Outcome {
     };
     let Some(program) = c.argv.first() else {
         outcome.exit_code = 126;
+        outcome.not_started = true;
         return finish(outcome, "no command to run".into());
     };
     let (child, reader) = match spawn(program, c) {
         Ok(spawned) => spawned,
         Err(err) if err.kind() == io::ErrorKind::NotFound && c.dir.is_dir() => {
             outcome.exit_code = 127;
+            outcome.not_started = true;
             return finish(outcome, format!("command not found: {program}"));
         }
         Err(err) => {
             outcome.exit_code = 126;
+            outcome.not_started = true;
             return finish(outcome, err.to_string());
         }
     };

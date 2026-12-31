@@ -20,6 +20,9 @@ const TONE: Record<CheckRun['status'], string> = {
 	running: 'text-amber',
 	passed: 'text-muted',
 	failed: 'text-red',
+	incomplete: 'text-amber',
+	cancelled: 'text-faint',
+	error: 'text-red',
 	lost: 'text-faint',
 }
 

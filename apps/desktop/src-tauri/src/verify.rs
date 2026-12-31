@@ -11,6 +11,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use folio_domain::{DomainError, DomainResult};
+use verify_events::Outcome;
 
 use crate::shell_path;
 
@@ -60,6 +61,8 @@ struct VerifyCheckJson {
 struct VerifyReportJson {
     #[serde(default)]
     run_id: Option<String>,
+    #[serde(default)]
+    outcome: Option<Outcome>,
     #[serde(default)]
     failed: bool,
     #[serde(default)]
@@ -228,11 +231,12 @@ pub fn parse_report(body: &str, root: &Path, id: &str) -> DomainResult<VerifyRun
         id: report.run_id.clone().unwrap_or_else(|| id.to_string()),
         goal,
         repo,
-        status: if report.failed {
-            "failed".to_string()
-        } else {
-            "passed".to_string()
-        },
+        status: match report.outcome {
+            Some(outcome) => outcome.as_str(),
+            None if report.failed => "failed",
+            None => "passed",
+        }
+        .to_string(),
         started_at: Utc::now(),
         finished_at: Some(Utc::now()),
         checks,
@@ -396,6 +400,18 @@ mod tests {
         assert_eq!(run.checks[0].name, "test");
         assert_eq!(run.checks[0].status, "pass");
         assert_eq!(run.repo, "folio");
+    }
+
+    #[test]
+    fn reads_the_outcome_of_a_report() {
+        let run = parse_report(
+            r#"{"outcome":"incomplete","failed":false,"passed":["test"],"complete":false}"#,
+            Path::new("/tmp/folio"),
+            "vr_1",
+        )
+        .unwrap();
+
+        assert_eq!(run.status, "incomplete");
     }
 
     #[test]
