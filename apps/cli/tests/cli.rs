@@ -4741,16 +4741,15 @@ fn session_start_says_how_to_bind_a_ticket() {
     let hint = unbound_start(root, code.path());
     assert!(hint.starts_with("folio: no ticket bound"), "{hint}");
     assert!(hint.contains("session start --ticket"), "{hint}");
-    assert!(hint.contains("--root"), "{hint}");
-    assert_eq!(hint.lines().count(), 1, "{hint}");
+    assert_eq!(hint.matches("--root").count(), 2, "{hint}");
 
     start_working(root, "First work");
     start_working(root, "Second work");
     let hint = unbound_start(root, code.path());
-    assert!(hint.contains("in progress: "), "{hint}");
-    assert!(hint.contains("first-work"), "{hint}");
-    assert!(hint.contains("second-work"), "{hint}");
-    assert_eq!(hint.lines().count(), 1, "{hint}");
+    assert!(
+        hint.contains("\nin progress:\n- first-work\n- second-work\n"),
+        "{hint}"
+    );
 }
 
 #[test]

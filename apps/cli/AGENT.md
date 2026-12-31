@@ -351,8 +351,11 @@ checkout already started, the branch name, or the only `in_progress` ticket. It
 remembers the choice for the checkout and prints the compact resume. `folio resume`
 does not change that choice: it warns when the checkout is bound to another ticket. Run
 `session start --ticket TICKET` when you change ticket. `session start` does not
-guess between several tickets. When none resolves, the session-start hook prints
-one line that says how to bind one. `session end` forgets the choice.
+guess between several tickets. When none resolves, the session-start hook says how to
+bind one and prints a short project overview: the goal, the counts, what is in
+progress, what is blocked, and the next 3 tickets. Rules and pins come first when the
+space is short. `folio resume` prints the full overview. `session end` forgets the
+choice.
 
 Capture reads Claude Code transcripts locally. It does not send them anywhere;
 `sync auto` commits the session files to Git. Raw transcripts stay in `.folio/`.

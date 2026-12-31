@@ -332,7 +332,8 @@ no longer in the transcript. `session blob`
 prints a stored blob by hash.
 
 `hook` reads a Claude hook payload on stdin. `capture hook` is an alias for it.
-`session-start` prints compact ticket context. `pre-compact` and `stop` import the
+`session-start` prints compact ticket context, or a short project overview when no
+ticket is bound. `pre-compact` and `stop` import the
 transcript and take a snapshot, and `stop` marks the session ended and writes or
 updates a draft handoff keyed by the session id. `post-tool` imports the
 transcript after a file-touching tool, with a 2 s timeout and no snapshot. Hooks
