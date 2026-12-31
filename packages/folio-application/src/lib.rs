@@ -1,13 +1,16 @@
 mod backfill;
 pub mod capture;
 pub mod capture_service;
+mod checkpoints;
 mod claims;
 mod crystals;
 mod decisions;
 mod distilling;
 mod entries;
+mod evidence;
 mod feedback;
 mod flagging;
+mod handoffs;
 mod interviews;
 mod knowledge;
 mod live;
@@ -44,6 +47,8 @@ use crate::ports::{
 
 pub use crate::crystals::Crystal;
 pub use crate::distilling::{ATTRIBUTIONS, Candidate, CandidateKind, Proposal};
+pub use crate::evidence::Checkout;
+pub use crate::handoffs::{HandedOff, HandoffMode, HandoffRequest};
 pub use crate::input::{
     DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, InterviewFilter, KnowledgeFilter,
     KnowledgeUpdate, NewAnswer, NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection,
