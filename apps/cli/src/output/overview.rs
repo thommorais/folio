@@ -76,7 +76,7 @@ fn section<T>(title: &str, items: &[T], describe: impl Fn(&T) -> (&Ticket, Strin
     }
 }
 
-fn reason(held: &Held) -> String {
+pub fn reason(held: &Held) -> String {
     if !held.blockers.is_empty() {
         let slugs: Vec<&str> = held
             .blockers

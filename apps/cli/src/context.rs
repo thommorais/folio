@@ -1,16 +1,16 @@
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 
-use folio_application::{Choice, Folio, Pinned, Resume, Rule, first_prose_line};
-use folio_domain::{HandoffOutcome, Project, Ticket};
+use folio_application::{Choice, Folio, Overview, Pinned, Resume, Rule, first_prose_line};
+use folio_domain::{HandoffOutcome, Project};
 use serde_json::{Value, json};
 
+use crate::brief;
 use crate::commands::{checkout_of, resolve_session_ticket, ticket_handed_off_by};
 use crate::failure::Failure;
 use crate::scope::{hook_project, resolve_project, workspace_root};
 use crate::{output, runtime, usage};
 
-const HINTED: usize = 5;
 pub const BUDGET: usize = 4_800;
 const RULE_CHARS: usize = 400;
 const STATE_CHARS: usize = 300;
@@ -20,7 +20,10 @@ const UNREAD_NOTE: &str = "(rules or pins could not be read: run folio doctor)";
 
 pub enum Focus {
     Ticket(Box<Resume>),
-    Unbound(String),
+    Unbound {
+        folio: String,
+        overview: Option<Box<Overview>>,
+    },
 }
 
 pub struct Context {
@@ -36,7 +39,7 @@ pub struct Rendered {
     pub truncated: bool,
 }
 
-fn cut(text: &str, max: usize) -> (String, bool) {
+pub(crate) fn cut(text: &str, max: usize) -> (String, bool) {
     let mut kept: String = text.chars().take(max).collect();
     let cut = text.chars().count() > max;
     if cut {
@@ -45,7 +48,7 @@ fn cut(text: &str, max: usize) -> (String, bool) {
     (kept, cut)
 }
 
-fn one_line(text: &str) -> String {
+pub(crate) fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
@@ -66,11 +69,13 @@ impl Context {
                     let resume = folio.resume(slug, ticket.slug.as_str())?;
                     (Some(ticket), Focus::Ticket(Box::new(resume)))
                 }
-                Choice::Several(tickets) => (
+                Choice::Several(_) | Choice::Nothing => (
                     None,
-                    Focus::Unbound(unbound_hint(root, directory, &tickets)?),
+                    Focus::Unbound {
+                        folio: command_for(root, directory)?,
+                        overview: folio.overview(slug).ok().map(Box::new),
+                    },
                 ),
-                Choice::Nothing => (None, Focus::Unbound(unbound_hint(root, directory, &[])?)),
             };
         let rules = folio.standing_rules(slug, ticket.as_deref(), flags);
         let pinned = folio.pinned(slug);
@@ -85,7 +90,11 @@ impl Context {
 
     fn head(&self) -> String {
         let resume = match &self.focus {
-            Focus::Unbound(hint) => return hint.clone(),
+            Focus::Unbound { folio, .. } => {
+                return format!(
+                    "folio: no ticket bound, run `{folio} session start --ticket <slug>`"
+                );
+            }
             Focus::Ticket(resume) => resume,
         };
         let ticket = &resume.ticket;
@@ -128,7 +137,19 @@ impl Context {
                 "read more: folio resume --project {} {} --compact",
                 self.project, resume.ticket.slug
             )),
-            Focus::Unbound(_) => None,
+            Focus::Unbound { folio, overview } => overview
+                .as_ref()
+                .map(|_| format!("read more: {folio} resume --project {}", self.project)),
+        }
+    }
+
+    fn overview(&self, room: usize) -> String {
+        match &self.focus {
+            Focus::Unbound {
+                overview: Some(overview),
+                ..
+            } => brief::render(overview, room),
+            _ => String::new(),
         }
     }
 
@@ -177,7 +198,8 @@ impl Context {
             body.push('\n');
             body.push_str(CUT_NOTE);
         }
-        let mut text = head + &body;
+        let room = BUDGET.saturating_sub(reserved + body.chars().count());
+        let mut text = head + &self.overview(room) + &body;
         if let Some(tail) = tail {
             text.push('\n');
             text.push_str(&tail);
@@ -189,7 +211,7 @@ impl Context {
         let rendered = self.render();
         let ticket = match &self.focus {
             Focus::Ticket(resume) => Some(resume.ticket.slug.to_string()),
-            Focus::Unbound(_) => None,
+            Focus::Unbound { .. } => None,
         };
         json!({
             "version": 1,
@@ -281,22 +303,11 @@ fn print_session_context(text: &str) {
     );
 }
 
-fn unbound_hint(root: &Path, directory: &Path, tickets: &[Ticket]) -> anyhow::Result<String> {
+fn command_for(root: &Path, directory: &Path) -> anyhow::Result<String> {
     let root = fs::canonicalize(root)?;
-    let workspace = if fs::canonicalize(directory)?.starts_with(&root) {
-        String::new()
+    Ok(if fs::canonicalize(directory)?.starts_with(&root) {
+        "folio".to_string()
     } else {
-        format!(" --root \"{}\"", root.display())
-    };
-    let mut hint =
-        format!("folio: no ticket bound, run `folio{workspace} session start --ticket <slug>`");
-    if !tickets.is_empty() {
-        let slugs: Vec<String> = tickets
-            .iter()
-            .take(HINTED)
-            .map(|ticket| ticket.slug.to_string())
-            .collect();
-        hint.push_str(&format!("; in progress: {}", slugs.join(", ")));
-    }
-    Ok(hint)
+        format!("folio --root \"{}\"", root.display())
+    })
 }

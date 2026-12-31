@@ -25,7 +25,7 @@ mod memory;
 mod overview;
 
 pub use memory::{crystals, exported, flags, imported, links, pins, proposals};
-pub use overview::overview;
+pub use overview::{overview, reason};
 
 static JSON: AtomicBool = AtomicBool::new(false);
 
