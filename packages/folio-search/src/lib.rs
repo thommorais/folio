@@ -7,6 +7,8 @@ use folio_application::Folio;
 use folio_application::ports::Revision;
 use folio_domain::{DomainResult, SearchHit, SearchKind, has_tags, search_snippet};
 
+mod text;
+
 const KIND_ORDER: [SearchKind; 11] = [
     SearchKind::Ticket,
     SearchKind::Decision,
@@ -130,14 +132,7 @@ impl SearchIndex {
                 },
             )? {
                 let content = &decision.content;
-                let mut text = format!(
-                    "{} {} {} {} {}",
-                    content.title, content.context, content.chosen, content.outcome, content.why
-                );
-                for option in &content.options {
-                    text.push(' ');
-                    text.push_str(&option.text);
-                }
+                let body = text::decision(&decision);
                 documents.push(Document {
                     archived: decision.audit.archived,
                     updated_at: decision.updated_at.timestamp(),
@@ -149,12 +144,9 @@ impl SearchIndex {
                     slug: Some(decision.slug.to_string()),
                     title: content.title.clone(),
                     tags: Vec::new(),
-                    text,
+                    text: format!("{} {body}", content.title),
                     title_tokens: tokenize(&content.title),
-                    body_tokens: tokenize(&format!(
-                        "{} {} {} {}",
-                        content.context, content.chosen, content.outcome, content.why
-                    )),
+                    body_tokens: tokenize(&body),
                 });
             }
             for interview in folio.list_interviews(
@@ -164,13 +156,7 @@ impl SearchIndex {
                     ..Default::default()
                 },
             )? {
-                let mut text = interview.topic.clone();
-                for question in &interview.questions {
-                    text.push(' ');
-                    text.push_str(&question.title);
-                    text.push(' ');
-                    text.push_str(&question.body);
-                }
+                let body = text::interview(&interview);
                 documents.push(Document {
                     archived: interview.audit.archived,
                     updated_at: interview.updated_at.timestamp(),
@@ -182,15 +168,9 @@ impl SearchIndex {
                     slug: Some(interview.slug.to_string()),
                     title: interview.topic.clone(),
                     tags: Vec::new(),
-                    text,
+                    text: format!("{} {body}", interview.topic),
                     title_tokens: tokenize(&interview.topic),
-                    body_tokens: interview
-                        .questions
-                        .iter()
-                        .flat_map(|question| {
-                            tokenize(&format!("{} {}", question.title, question.body))
-                        })
-                        .collect(),
+                    body_tokens: tokenize(&body),
                 });
             }
             for item in folio.list_feedback(
@@ -200,6 +180,7 @@ impl SearchIndex {
                     ..Default::default()
                 },
             )? {
+                let body = text::feedback(&item);
                 let title = if item.content.trim().is_empty() {
                     item.page.clone()
                 } else {
@@ -221,12 +202,9 @@ impl SearchIndex {
                     slug: None,
                     title: title.clone(),
                     tags: Vec::new(),
-                    text: format!("{} {} {}", item.page, item.author, item.content),
                     title_tokens: tokenize(&title),
-                    body_tokens: tokenize(&format!(
-                        "{} {} {}",
-                        item.page, item.author, item.content
-                    )),
+                    body_tokens: tokenize(&body),
+                    text: body,
                 });
             }
             for entry in folio.list_entries(
@@ -562,67 +540,7 @@ mod tests {
     }
 
     fn folio_at(root: &std::path::Path) -> folio_application::Folio {
-        use std::sync::Arc;
-
-        use folio_adapter_markdown::MarkdownStore;
-        use folio_application::Folio;
-        use folio_application::ports::{
-            ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource,
-            InterviewEventStore, InterviewStore, KnowledgeStore, PlanStore, ProjectStore,
-            RelationStore, SessionBlobStore, SessionEventStore, SessionStore, TicketEventStore,
-            TicketStore, WorkspaceStore,
-        };
-
-        struct ClockAt;
-        impl Clock for ClockAt {
-            fn now(&self) -> chrono::DateTime<chrono::Utc> {
-                chrono::Utc::now()
-            }
-        }
-        struct Ids;
-        impl IdSource for Ids {
-            fn next(&self) -> folio_domain::Id {
-                folio_domain::Id::new(ulid::Ulid::new().to_string())
-            }
-        }
-
-        let store = Arc::new(MarkdownStore::new(root));
-        let projects: Arc<dyn ProjectStore> = store.clone();
-        let tickets: Arc<dyn TicketStore> = store.clone();
-        let ticket_events: Arc<dyn TicketEventStore> = store.clone();
-        let claims: Arc<dyn ClaimStore> = store.clone();
-        let plans: Arc<dyn PlanStore> = store.clone();
-        let entries: Arc<dyn EntryStore> = store.clone();
-        let decisions: Arc<dyn DecisionStore> = store.clone();
-        let interviews: Arc<dyn InterviewStore> = store.clone();
-        let interview_events: Arc<dyn InterviewEventStore> = store.clone();
-        let feedback: Arc<dyn FeedbackStore> = store.clone();
-        let knowledge: Arc<dyn KnowledgeStore> = store.clone();
-        let relations: Arc<dyn RelationStore> = store.clone();
-        let sessions: Arc<dyn SessionStore> = store.clone();
-        let session_events: Arc<dyn SessionEventStore> = store.clone();
-        let blobs: Arc<dyn SessionBlobStore> = store.clone();
-        let workspace: Arc<dyn WorkspaceStore> = store;
-        Folio::new(
-            projects,
-            tickets,
-            ticket_events,
-            claims,
-            plans,
-            entries,
-            decisions,
-            interviews,
-            interview_events,
-            feedback,
-            knowledge,
-            relations,
-            sessions,
-            session_events,
-            blobs,
-            workspace,
-            Arc::new(ClockAt),
-            Arc::new(Ids),
-        )
+        folio_bootstrap::open(root.to_path_buf(), "test")
     }
 
     #[test]
@@ -952,6 +870,190 @@ mod tests {
         ] {
             assert!(kinds.contains(&kind), "{kinds:?}");
         }
+    }
+
+    fn assert_each_word_finds(folio: &folio_application::Folio, kind: SearchKind, words: &[&str]) {
+        let index = SearchIndex::build(folio).unwrap();
+        let missed: Vec<&&str> = words
+            .iter()
+            .filter(|word| {
+                let hits = index.query(word, &SearchFilter::default(), 10);
+                !(hits.len() == 1
+                    && hits[0].kind == kind
+                    && hits[0].snippet.to_lowercase().contains(**word))
+            })
+            .collect();
+        assert!(missed.is_empty(), "{missed:?}");
+    }
+
+    #[test]
+    fn finds_every_text_of_a_decision() {
+        use folio_application::input::NewDecision;
+        use folio_domain::{DecisionContent, DecisionOption};
+
+        let folder = tempfile::tempdir().unwrap();
+        let folio = folio_at(folder.path());
+        folio.init_workspace("test").unwrap();
+        folio.create_project("acme", "").unwrap();
+        let list = |text: &str| vec![text.to_string()];
+        let option =
+            DecisionOption::create("walnut", "Maple", list("Birch"), list("Cedar")).unwrap();
+        let content = DecisionContent::create(
+            "Storage",
+            "Aspen",
+            list("Hazel"),
+            vec![option],
+            "walnut",
+            "Willow",
+            "Rowan",
+            list("Linden"),
+            list("Juniper"),
+            list("Cypress"),
+        )
+        .unwrap();
+        folio
+            .create_decision(
+                "acme",
+                NewDecision {
+                    content,
+                    issue: None,
+                    interview_id: None,
+                    question_id: String::new(),
+                    supersedes: None,
+                    created_by: "tester".to_string(),
+                    slug: None,
+                },
+            )
+            .unwrap();
+
+        assert_each_word_finds(
+            &folio,
+            SearchKind::Decision,
+            &[
+                "aspen", "hazel", "walnut", "maple", "birch", "cedar", "willow", "rowan", "linden",
+                "juniper", "cypress",
+            ],
+        );
+    }
+
+    #[test]
+    fn finds_every_text_of_an_interview() {
+        use folio_application::input::{NewAnswer, NewInterview, NewQuestion};
+        use folio_domain::{InterviewOption, InterviewTerm};
+
+        let folder = tempfile::tempdir().unwrap();
+        let folio = folio_at(folder.path());
+        folio.init_workspace("test").unwrap();
+        folio.create_project("acme", "").unwrap();
+        let interview = folio
+            .create_interview(
+                "acme",
+                NewInterview {
+                    topic: "Files".to_string(),
+                    issue: None,
+                    terms: vec![
+                        InterviewTerm::create("Aspen", "Hazel", vec!["Walnut".to_string()])
+                            .unwrap(),
+                    ],
+                    created_by: "tester".to_string(),
+                },
+            )
+            .unwrap();
+        let slug = interview.slug.as_str();
+        folio
+            .add_question(
+                "acme",
+                slug,
+                NewQuestion {
+                    title: "Maple".to_string(),
+                    body: "Birch".to_string(),
+                    options: vec![InterviewOption::create("cedar", "Willow").unwrap()],
+                    deps: Vec::new(),
+                    round: None,
+                },
+            )
+            .unwrap();
+        folio
+            .recommend_question("acme", slug, "q1", "cedar".to_string(), "Rowan".to_string())
+            .unwrap();
+        folio
+            .add_interview_message("acme", slug, "q1", "user".to_string(), "Linden".to_string())
+            .unwrap();
+        folio
+            .answer_question(
+                "acme",
+                slug,
+                "q1",
+                NewAnswer {
+                    option: None,
+                    text: Some("Juniper".to_string()),
+                },
+            )
+            .unwrap();
+
+        assert_each_word_finds(
+            &folio,
+            SearchKind::Interview,
+            &[
+                "aspen", "hazel", "walnut", "maple", "birch", "cedar", "willow", "rowan", "linden",
+                "juniper",
+            ],
+        );
+    }
+
+    #[test]
+    fn finds_every_text_of_feedback() {
+        use folio_application::input::{NewFeedback, NewFeedbackCorrection, NewFeedbackMessage};
+        use folio_domain::{FeedbackAnchor, FeedbackKind};
+
+        let folder = tempfile::tempdir().unwrap();
+        let folio = folio_at(folder.path());
+        folio.init_workspace("test").unwrap();
+        folio.create_project("acme", "").unwrap();
+        let feedback = folio
+            .create_feedback(
+                "acme",
+                NewFeedback {
+                    issue: None,
+                    kind: FeedbackKind::Doc,
+                    page: "/aspen".to_string(),
+                    host: "localhost".to_string(),
+                    widget_id: String::new(),
+                    anchor: FeedbackAnchor::default(),
+                    content: "Shorten this.\nHazel".to_string(),
+                    author: "Walnut".to_string(),
+                },
+            )
+            .unwrap();
+        let id = feedback.id.as_str();
+        folio
+            .add_feedback_message(
+                "acme",
+                id,
+                NewFeedbackMessage {
+                    author: "Maple".to_string(),
+                    content: "Birch".to_string(),
+                },
+            )
+            .unwrap();
+        folio
+            .add_feedback_correction(
+                "acme",
+                id,
+                NewFeedbackCorrection {
+                    author: "Cedar".to_string(),
+                    content: "Willow".to_string(),
+                },
+            )
+            .unwrap();
+
+        assert_each_word_finds(
+            &folio,
+            SearchKind::Feedback,
+            &[
+                "aspen", "hazel", "walnut", "maple", "birch", "cedar", "willow",
+            ],
+        );
     }
 
     #[test]

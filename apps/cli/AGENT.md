@@ -77,8 +77,11 @@ This prints the ticket, the latest handoff (with the last written one beside it
 when the latest is a draft), accepted decisions, open children,
 plans, docs, and recent logs. Read the handoff outcome first. It is `succeeded` when the previous
 session finished its step and `failed` when it could not.
-A project updated with `--require-verify` refuses `done` until a passing verify
-run exists after the last written handoff. `--force "why"` closes it anyway and
+A project updated with `--require-verify` refuses `done` until verify runs after
+the last written handoff cover every check and the latest result of each check
+is not a failure. One full run is enough. Scoped runs count when together they
+cover `types`, `lint`, `test`, `ui` and `security`. A check that is not
+configured counts as covered when a run asked for it. `--force "why"` closes it anyway and
 records the reason. `interview finish` closes its ticket without a verify run,
 and the ticket history names the interview.
 `--compact` ends with `## Evidence`: the latest verify run and the open review
@@ -349,8 +352,10 @@ Write content is stored as a blob; large files above 2 MB are truncated.
 `folio-verify --ticket TICKET --folio-project PROJECT` calls `folio worklog
 write`; the verify report becomes a log entry. `folio worklog write` is available
 directly for other tools and prints the new entry id.
-`folio-verify` also passes `--run-id`, `--passed` and `--failed`, which the log
-keeps in its metadata with `source = folio-verify`.
+`folio-verify` also passes `--run-id`, `--passed`, `--failed` and `--checks`,
+which the log keeps in its metadata with `source = folio-verify`. `--checks`
+gives the result of each check the run covered, such as `types=pass,test=fail`.
+A run without it counts as a run of every check.
 
 ## Review findings
 
