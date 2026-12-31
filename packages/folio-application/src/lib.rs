@@ -15,13 +15,16 @@ mod removal;
 mod resolve;
 mod resume;
 mod search;
-mod session_summary;
+mod sessions;
 mod tags;
 mod tickets;
 mod workspace;
 
 pub mod input;
 pub mod ports;
+pub mod secrets;
+pub mod snapshots;
+pub mod transcript;
 
 use std::sync::Arc;
 
@@ -29,8 +32,8 @@ use folio_domain::{Entry, Id, Knowledge, Plan, Project, Ticket};
 
 use crate::ports::{
     ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore,
-    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, TicketEventStore, TicketStore,
-    WorkspaceStore,
+    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, SessionEventStore, SessionStore,
+    TicketEventStore, TicketStore, WorkspaceStore,
 };
 
 pub use crate::input::{
@@ -44,6 +47,7 @@ pub use crate::locate::Target;
 pub use crate::ports::WorkspaceInfo;
 pub use crate::removal::{PurgeFilter, Purged, Removal};
 pub use crate::resume::Resume;
+pub use crate::sessions::Choice;
 pub use crate::tags::TagCount;
 
 pub struct Folio {
@@ -58,6 +62,8 @@ pub struct Folio {
     interview_events: Arc<dyn InterviewEventStore>,
     feedback: Arc<dyn FeedbackStore>,
     knowledge: Arc<dyn KnowledgeStore>,
+    sessions: Arc<dyn SessionStore>,
+    session_events: Arc<dyn SessionEventStore>,
     workspace: Arc<dyn WorkspaceStore>,
     clock: Arc<dyn Clock>,
     ids: Arc<dyn IdSource>,
@@ -87,6 +93,8 @@ impl Folio {
         interview_events: Arc<dyn InterviewEventStore>,
         feedback: Arc<dyn FeedbackStore>,
         knowledge: Arc<dyn KnowledgeStore>,
+        sessions: Arc<dyn SessionStore>,
+        session_events: Arc<dyn SessionEventStore>,
         workspace: Arc<dyn WorkspaceStore>,
         clock: Arc<dyn Clock>,
         ids: Arc<dyn IdSource>,
@@ -110,6 +118,8 @@ impl Folio {
             interview_events,
             feedback,
             knowledge: Arc::new(live::Live(knowledge)),
+            sessions,
+            session_events,
             workspace,
             clock,
             ids,

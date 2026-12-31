@@ -4,7 +4,10 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use anyhow::Context;
+use anyhow::{Context, bail};
+use folio_adapter_markdown::MarkdownStore;
+use folio_application::ports::ProjectStore;
+use folio_domain::{Project, Slug};
 
 use crate::failure::Failure;
 use crate::runtime;
@@ -93,6 +96,45 @@ pub fn unbind(root: &Path, directory: &Path) -> anyhow::Result<(PathBuf, bool)> 
         save(root, &bindings)?;
     }
     Ok((directory, removed))
+}
+
+pub fn workspace_root(root: Option<PathBuf>) -> anyhow::Result<PathBuf> {
+    if let Some(root) = root {
+        return Ok(root);
+    }
+    let mut directory = env::current_dir().context("cannot read current directory")?;
+    loop {
+        if directory.join("folio.toml").exists() {
+            return Ok(directory);
+        }
+        if !directory.pop() {
+            break;
+        }
+    }
+    bail!("no folio.toml found; run `folio init` or pass --root")
+}
+
+pub fn live_projects(store: &MarkdownStore) -> anyhow::Result<Vec<Project>> {
+    let mut projects = ProjectStore::list(store)?;
+    projects.retain(|project| !project.audit.is_deleted());
+    Ok(projects)
+}
+
+pub fn hook_project(
+    root: &Path,
+    store: &MarkdownStore,
+    directory: &Path,
+) -> anyhow::Result<Option<Project>> {
+    let projects = live_projects(store)?;
+    let Some(selection) = select(root, directory)? else {
+        return Ok((projects.len() == 1).then(|| projects[0].clone()));
+    };
+    let reference = short_name(root, selection.project)?;
+    let slug = Slug::parse(&reference)?;
+    let project = ProjectStore::by_slug(store, &slug)?
+        .filter(|project| !project.audit.is_deleted())
+        .ok_or_else(|| Failure::not_found(format!("project {reference} not found")))?;
+    Ok(Some(project))
 }
 
 fn canonical(directory: &Path) -> anyhow::Result<PathBuf> {

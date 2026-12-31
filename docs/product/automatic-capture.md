@@ -424,7 +424,7 @@ read.
 
 Defaults:
 
-- Thinking: off; `--with-thinking` opts in.
+- Thinking: off; `--with-thinking` opts in, and the session stays opted in.
 - Tool outputs: truncated to 8 KB in the event; a full output becomes a blob only
   under 64 KB.
 - Files: never gitignored files, judged by the rules in the repository at import

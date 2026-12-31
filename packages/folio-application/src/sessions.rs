@@ -1,25 +1,101 @@
 use std::collections::BTreeMap;
 
 use folio_domain::{
-    DomainResult, Entry, EntryKind, HandoffOutcome, Project, Session, SessionEvent,
-    SessionEventKind, Ticket,
+    DomainError, DomainResult, Entry, EntryKind, HandoffOutcome, Project, Session, SessionEvent,
+    SessionEventKind, Status, Ticket, find_session,
 };
 
-use crate::capture::truncate;
+use crate::transcript::truncate;
 use crate::{Folio, NewEntry, Resume};
 
+pub enum Choice {
+    Found(Box<Ticket>),
+    Several(Vec<Ticket>),
+    Nothing,
+}
+
+impl Choice {
+    pub fn found(self) -> Option<Ticket> {
+        match self {
+            Self::Found(ticket) => Some(*ticket),
+            Self::Several(_) | Self::Nothing => None,
+        }
+    }
+}
+
 impl Folio {
-    pub fn record_session_summary(
+    pub fn choose_ticket(
         &self,
         project: &Project,
-        ticket: &Ticket,
-        session: &Session,
-        events: &[SessionEvent],
+        named: Option<&str>,
+        branch: &str,
+    ) -> DomainResult<Choice> {
+        if let Some(reference) = named {
+            let ticket = self.ticket(project, reference)?;
+            return Ok(Choice::Found(Box::new(ticket)));
+        }
+        let tickets = self.tickets.list(&project.id)?;
+        let slug = branch
+            .strip_prefix("feat/")
+            .or_else(|| branch.split('/').next())
+            .unwrap_or(branch);
+        if let Some(ticket) = tickets.iter().find(|ticket| ticket.slug.as_str() == slug) {
+            return Ok(Choice::Found(Box::new(ticket.clone())));
+        }
+        let mut in_progress: Vec<Ticket> = tickets
+            .into_iter()
+            .filter(|ticket| ticket.status == Status::InProgress)
+            .collect();
+        Ok(match in_progress.len() {
+            0 => Choice::Nothing,
+            1 => Choice::Found(Box::new(in_progress.remove(0))),
+            _ => Choice::Several(in_progress),
+        })
+    }
+
+    pub fn list_sessions(&self, project: &Project) -> DomainResult<Vec<Session>> {
+        let mut sessions = self.sessions.list(&project.id)?;
+        sessions.sort_by_key(|session| std::cmp::Reverse(session.started_at));
+        Ok(sessions)
+    }
+
+    pub fn session(&self, project: &Project, reference: &str) -> DomainResult<Session> {
+        find_session(self.sessions.list(&project.id)?, reference)
+    }
+
+    pub fn events_of(&self, session: &Session) -> DomainResult<Vec<SessionEvent>> {
+        self.session_events.list(session)
+    }
+
+    pub fn attach_session(
+        &self,
+        project: &Project,
+        reference: &str,
+        ticket: &str,
+    ) -> DomainResult<Session> {
+        let mut session = self.session(project, reference)?;
+        let ticket = self.ticket(project, ticket)?;
+        session.attach(ticket.id, self.clock.now());
+        self.sessions.put(&session)?;
+        Ok(session)
+    }
+
+    pub fn summarize_session(
+        &self,
+        project: &Project,
+        reference: &str,
         kind: EntryKind,
         outcome: Option<HandoffOutcome>,
     ) -> DomainResult<Entry> {
+        let session = self.session(project, reference)?;
+        let ticket = session.ticket_id.as_ref().ok_or(DomainError::Invalid {
+            field: "session ticket",
+            reason: "attach the session to a ticket first".to_string(),
+        })?;
+        let ticket = self.ticket(project, ticket.as_str())?;
+        let events = self.events_of(&session)?;
         let resume = self.resume(project.slug.as_str(), ticket.slug.as_str())?;
-        let body = summary_of(session, events, &resume);
+        let body = summary_of(&session, &events, &resume);
         let mut meta = BTreeMap::new();
         meta.insert("source".to_string(), "capture".to_string());
         meta.insert("agent".to_string(), session.agent.clone());

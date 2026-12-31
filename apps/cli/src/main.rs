@@ -6,7 +6,6 @@ mod consent;
 mod draft;
 mod export;
 mod failure;
-mod gitignore;
 mod marker;
 mod metrics;
 mod output;

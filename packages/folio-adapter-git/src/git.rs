@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use folio_application::ports::{SyncPort, SyncReport, SyncStatus};
@@ -9,6 +9,19 @@ use folio_domain::{DomainError, DomainResult};
 #[derive(Clone, Debug)]
 pub struct GitSync {
     root: PathBuf,
+}
+
+fn run_git(directory: &Path, args: &[&str]) -> DomainResult<Output> {
+    Command::new("git")
+        .arg("-C")
+        .arg(directory)
+        .args(args)
+        .output()
+        .map_err(|error| DomainError::Sync(format!("cannot run git: {error}")))
+}
+
+pub fn git_output(directory: impl AsRef<Path>, args: &[&str]) -> DomainResult<String> {
+    GitSync::new(directory.as_ref()).output(args, "git failed")
 }
 
 impl GitSync {
@@ -29,12 +42,7 @@ impl GitSync {
     }
 
     fn run(&self, args: &[&str]) -> DomainResult<Output> {
-        Command::new("git")
-            .arg("-C")
-            .arg(&self.root)
-            .args(args)
-            .output()
-            .map_err(|error| DomainError::Sync(format!("cannot run git: {error}")))
+        run_git(&self.root, args)
     }
 
     fn output(&self, args: &[&str], action: &str) -> DomainResult<String> {

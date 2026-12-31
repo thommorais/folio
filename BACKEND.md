@@ -14,7 +14,7 @@ The code is split into seven crates with dependencies pointing inward.
 | `folio-domain` | Entities, value objects, validation and domain errors | `chrono`, `slug`, `thiserror` |
 | `folio-application` | Ports and use cases | `folio-domain` |
 | `folio-adapter-markdown` | Markdown, filesystem and workspace lock implementation of the ports | `folio-domain`, `folio-application` |
-| `folio-adapter-git` | Git status, pull, commit and push implementation of the sync port | `folio-domain`, `folio-application` |
+| `folio-adapter-git` | Git implementation of the sync port, the work tree state for snapshots and the gitignore check | `folio-domain`, `folio-application` |
 | `folio-adapter-claude` | Claude Code transcript discovery, parsing and tailing | `folio-domain` |
 | `folio-cli` | Composition root and terminal interface | all |
 
@@ -309,7 +309,8 @@ When two agents share a session id, `session` commands need the folio id.
 The parser keeps messages, tool calls, tool results, file changes, system
 messages and optional thinking. Internal Claude line types, `isMeta` lines and
 duplicate `tool_result` blocks are skipped. Tool output is bounded; secret paths
-and gitignored files are redacted. `capture watch` polls and re-imports changed transcripts.
+and gitignored files are redacted. A session captured once with `--with-thinking` keeps its
+thinking on every later import, hooks included. `capture watch` polls and re-imports changed transcripts.
 
 A session resolves its project explicitly (`--project`) or from the only
 project in the workspace. Its ticket is resolved from `FOLIO_TICKET`, a branch
@@ -324,7 +325,9 @@ updates the same entry on a second run. `session snapshot` records the current
 Git HEAD/status as a snapshot event. `capture watch` takes a Git snapshot after
 importing a changed session, one for each finished turn that touched files. A turn
 whose Git state is lost, because a later turn changed files, the turn is old or its folder has no repository,
-gets `{"turn_seq", "missing": true}` instead. Snapshots are preserved across re-imports. `session blob`
+gets `{"turn_seq", "missing": true}` instead. Snapshots are preserved across re-imports, and
+`turn_seq` follows its turn when the events get new numbers. It is `null` when the turn is
+no longer in the transcript. `session blob`
 prints a stored blob by hash.
 
 `hook` reads a Claude hook payload on stdin. `capture hook` is an alias for it.

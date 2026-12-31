@@ -1,23 +1,18 @@
-use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Utc};
-use folio_application::capture::{
-    CaptureSource, MAX_TEXT, ParseOptions, ParsedBlob, ParsedSession, SessionRef,
-    command_mentions_secret_path, first_line, hash_line, mentions_secret_path, new_blob, truncate,
-    truncate_json,
-};
-use folio_domain::{
-    DomainError, DomainResult, SessionActor, SessionEvent, SessionEventKind, SessionStatus,
-};
+use folio_application::capture::{CaptureSource, ParseOptions, ParsedSession, SessionRef};
+use folio_application::secrets::{Secrets, command_mentions_secret_path, mentions_secret_path};
+use folio_application::transcript::{Origin, Source, Transcript, hash_line, patch};
+use folio_domain::{DomainError, DomainResult, SessionActor};
 use serde_json::{Value, json};
 use walkdir::WalkDir;
 
 const AGENT: &str = "codex";
-const MAX_BLOB: usize = 2 * 1024 * 1024;
-const MAX_PATCH: usize = 16_000;
+const CELL: &str = "cell ";
+const PROCESS: &str = "process ";
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct CodexSource;
@@ -58,14 +53,14 @@ impl CaptureSource for CodexSource {
 
     fn parse(&self, session: &SessionRef, options: ParseOptions) -> DomainResult<ParsedSession> {
         let raw = fs::read(&session.path).map_err(io_error)?;
-        let mut builder = Builder::default();
+        let mut reader = Reader::new(&session.source_session_id);
         for (index, line) in String::from_utf8_lossy(&raw).lines().enumerate() {
             let Ok(value) = serde_json::from_str::<Value>(line) else {
                 continue;
             };
-            builder.read(index, line, &value, options)?;
+            reader.read(index, line, &value, options)?;
         }
-        builder.finish(session, raw)
+        reader.finish(raw)
     }
 }
 
@@ -84,63 +79,48 @@ fn session_of(path: &Path) -> DomainResult<Option<SessionRef>> {
     }))
 }
 
-#[derive(Default)]
-struct Builder {
-    events: Vec<SessionEvent>,
-    blobs: Vec<ParsedBlob>,
-    started_at: Option<DateTime<Utc>>,
-    ended_at: Option<DateTime<Utc>>,
-    cwd: String,
-    branch: String,
-    base: String,
-    model: String,
-    version: String,
-    title: String,
-    tools: HashSet<String>,
-    secret_calls: HashSet<String>,
-    secret_cells: HashSet<String>,
-    secret_processes: HashSet<String>,
+struct Reader {
+    source: Source,
+    transcript: Transcript,
+    secrets: Secrets,
     in_task: bool,
     sidechain: bool,
-    turn_open: bool,
     key: String,
     hash: String,
 }
 
-impl Builder {
-    fn event(
-        &mut self,
-        kind: SessionEventKind,
-        actor: SessionActor,
-        payload: Value,
-    ) -> DomainResult<()> {
-        let seq = self.events.len() as u32 + 1;
-        self.events.push(SessionEvent::create(
-            seq,
-            kind,
-            actor,
-            self.ended_at.unwrap_or_else(Utc::now),
-            payload.to_string(),
-            format!("{}#{seq}", self.key),
-            0,
-            None,
-            self.sidechain,
-            AGENT,
-            self.hash.clone(),
-        )?);
-        Ok(())
+impl Reader {
+    fn new(session_id: &str) -> Self {
+        Self {
+            source: Source {
+                agent: AGENT,
+                session_id: session_id.to_string(),
+                version_key: "codex_version",
+                ..Source::default()
+            },
+            transcript: Transcript::default(),
+            secrets: Secrets::default(),
+            in_task: false,
+            sidechain: false,
+            key: String::new(),
+            hash: String::new(),
+        }
+    }
+
+    fn origin(&self) -> Origin {
+        Origin {
+            at: self.source.ended_at.unwrap_or_else(Utc::now),
+            key: format!("{}#{}", self.key, self.transcript.next_seq()),
+            block_index: 0,
+            parent_uuid: None,
+            sidechain: self.sidechain,
+            source_type: AGENT.to_string(),
+            raw_hash: self.hash.clone(),
+        }
     }
 
     fn close_turn(&mut self, status: &str) -> DomainResult<()> {
-        if self.turn_open {
-            self.turn_open = false;
-            self.event(
-                SessionEventKind::TurnEnd,
-                SessionActor::Agent,
-                json!({"status": status}),
-            )?;
-        }
-        Ok(())
+        self.transcript.close_turn(self.origin(), status)
     }
 
     fn read(
@@ -155,8 +135,8 @@ impl Builder {
             .and_then(|at| DateTime::parse_from_rfc3339(at).ok())
         {
             let at = at.with_timezone(&Utc);
-            self.started_at.get_or_insert(at);
-            self.ended_at = Some(at);
+            self.source.started_at.get_or_insert(at);
+            self.source.ended_at = Some(at);
         }
         self.key = format!("line-{index}");
         self.hash = hash_line(line);
@@ -165,7 +145,7 @@ impl Builder {
             "session_meta" => self.meta(payload),
             "turn_context" => {
                 if let Some(model) = payload["model"].as_str() {
-                    self.model = model.to_string();
+                    self.source.model = model.to_string();
                 }
                 Ok(())
             }
@@ -176,25 +156,15 @@ impl Builder {
     }
 
     fn meta(&mut self, payload: &Value) -> DomainResult<()> {
-        if !self.events.is_empty() {
+        if !self.transcript.is_empty() {
             return Ok(());
         }
-        self.cwd = text(&payload["cwd"]);
-        self.branch = text(&payload["git"]["branch"]);
-        self.base = text(&payload["git"]["commit_hash"]);
-        self.version = text(&payload["cli_version"]);
+        self.source.cwd = text(&payload["cwd"]);
+        self.source.git_branch = text(&payload["git"]["branch"]);
+        self.source.git_base = text(&payload["git"]["commit_hash"]);
+        self.source.version = text(&payload["cli_version"]);
         self.sidechain = payload["thread_source"] == "subagent";
-        self.event(
-            SessionEventKind::SessionStart,
-            SessionActor::System,
-            json!({
-                "agent": AGENT,
-                "cwd": self.cwd,
-                "branch": self.branch,
-                "head": self.base,
-                "version": self.version,
-            }),
-        )
+        self.transcript.start(self.origin(), &self.source)
     }
 
     fn item(&mut self, payload: &Value, options: ParseOptions) -> DomainResult<()> {
@@ -205,31 +175,20 @@ impl Builder {
                 if summary.is_empty() {
                     return Ok(());
                 }
-                self.event(
-                    SessionEventKind::Thinking,
-                    SessionActor::Agent,
-                    json!({"text": truncate(&summary, MAX_TEXT)}),
-                )
+                self.transcript.thinking(self.origin(), &summary)
             }
             "custom_tool_call" => self.call(payload, &payload["input"], options),
             "function_call" => self.call(payload, &payload["arguments"], options),
             "custom_tool_call_output" | "function_call_output" => {
                 let output = &payload["output"];
-                let stored = if self.secret_calls.contains(&text(&payload["call_id"])) {
-                    self.secret_cells.extend(yielded_cells(output));
-                    self.secret_processes.extend(process_ids(output));
+                let stored = if self.secrets.holds(&text(&payload["call_id"])) {
+                    self.secrets.follow(yielded_cells(output));
+                    self.secrets.follow(process_ids(output));
                     json!({"redacted": true})
                 } else {
                     output.clone()
                 };
-                self.event(
-                    SessionEventKind::ToolResult,
-                    SessionActor::Tool,
-                    json!({
-                        "output": truncate_json(&stored),
-                        "output_chars": output.to_string().chars().count(),
-                    }),
-                )
+                self.transcript.result(self.origin(), None, &stored, output)
             }
             _ => Ok(()),
         }
@@ -238,70 +197,41 @@ impl Builder {
     fn message(&mut self, payload: &Value) -> DomainResult<()> {
         let body = joined(&payload["content"]);
         let body = body.trim();
-        let (role, actor) = match payload["role"].as_str() {
-            Some("assistant") => ("assistant", SessionActor::Agent),
-            Some("user") if typed_by_user(payload, body) => ("user", SessionActor::User),
+        let actor = match payload["role"].as_str() {
+            Some("assistant") => SessionActor::Agent,
+            Some("user") if typed_by_user(payload, body) => SessionActor::User,
             _ => return Ok(()),
         };
         if body.is_empty() {
             return Ok(());
         }
-        if role == "user" && !(self.in_task && self.turn_open) {
+        if actor == SessionActor::User && !(self.in_task && self.transcript.in_turn()) {
             self.close_turn("ended")?;
-            self.event(
-                SessionEventKind::TurnStart,
-                SessionActor::User,
-                json!({"prompt": truncate(body, MAX_TEXT), "prompt_chars": body.chars().count()}),
-            )?;
-            self.turn_open = true;
-            if self.title.is_empty() {
-                self.title = first_line(body);
-            }
+            self.transcript.open_turn(self.origin(), body)?;
         }
-        self.event(
-            SessionEventKind::Message,
-            actor,
-            json!({"role": role, "text": truncate(body, MAX_TEXT)}),
-        )
+        self.transcript.message(self.origin(), actor, body)
     }
 
     fn call(&mut self, payload: &Value, input: &Value, options: ParseOptions) -> DomainResult<()> {
-        let name = text(&payload["name"]);
-        let arguments = serde_json::from_str::<Value>(&text(input)).unwrap_or(Value::Null);
-        let waited = self.secret_cells.contains(&text(&arguments["cell_id"]));
-        let secret = waited
-            || self.continues_secret_process(&arguments, &text(input))
-            || runs_on_secret_file(&arguments)
-            || mentions_secret_path(&text(input))
-            || patched_paths(&text(input))
+        let written = text(input);
+        let arguments = serde_json::from_str::<Value>(&written).unwrap_or(Value::Null);
+        let names_secret = runs_on_secret_file(&arguments)
+            || mentions_secret_path(&written)
+            || patched_paths(&written)
                 .iter()
-                .any(|path| options.is_private(&self.cwd, path));
-        if secret {
-            self.secret_calls.insert(text(&payload["call_id"]));
-        }
+                .any(|path| options.is_private(&self.source.cwd, path));
+        let secret = self
+            .secrets
+            .call(payload["call_id"].as_str(), names_secret, |handle| {
+                continues(handle, &arguments, &written)
+            });
         let stored = if secret {
             json!({"redacted": true})
         } else {
             input.clone()
         };
-        self.tools.insert(name.clone());
-        self.event(
-            SessionEventKind::ToolCall,
-            SessionActor::Tool,
-            json!({
-                "name": name,
-                "input": truncate_json(&stored),
-                "input_chars": input.to_string().chars().count(),
-            }),
-        )
-    }
-
-    fn continues_secret_process(&self, arguments: &Value, input: &str) -> bool {
-        let continues = !arguments["session_id"].is_null() || input.contains("write_stdin");
-        continues
-            && input
-                .split(|character: char| !character.is_ascii_alphanumeric())
-                .any(|word| self.secret_processes.contains(word))
+        self.transcript
+            .call(self.origin(), &text(&payload["name"]), &stored, input)
     }
 
     fn notice(&mut self, payload: &Value, options: ParseOptions) -> DomainResult<()> {
@@ -320,7 +250,7 @@ impl Builder {
                 };
                 for (path, change) in changes {
                     let stored = self.file_change(path, change, options);
-                    self.event(SessionEventKind::FileChange, SessionActor::Tool, stored)?;
+                    self.transcript.file(self.origin(), stored)?;
                 }
                 Ok(())
             }
@@ -335,59 +265,37 @@ impl Builder {
             _ => "edit",
         };
         let moved = change["move_path"].as_str();
-        if options.is_private(&self.cwd, path)
-            || moved.is_some_and(|path| options.is_private(&self.cwd, path))
+        if options.is_private(&self.source.cwd, path)
+            || moved.is_some_and(|path| options.is_private(&self.source.cwd, path))
         {
             return json!({"path": path, "to": moved, "op": op, "redacted": true});
         }
         if let Some(diff) = change["unified_diff"].as_str() {
-            return json!({"path": path, "to": moved, "op": op, "patch": truncate(diff, MAX_PATCH)});
+            return json!({"path": path, "to": moved, "op": op, "patch": patch(diff)});
         }
-        let Some(content) = change["content"].as_str().filter(|_| op == "write") else {
-            return json!({"path": path, "op": op});
-        };
-        if content.len() > MAX_BLOB {
-            return json!({"path": path, "op": op, "truncated": true, "size": content.len()});
+        match change["content"].as_str() {
+            Some(content) if op == "write" => self.transcript.written(path, content),
+            _ => json!({"path": path, "op": op}),
         }
-        let blob = new_blob(content.as_bytes(), "text/plain");
-        let stored = json!({"path": path, "op": op, "after_blob": blob.id, "size": content.len()});
-        self.blobs.push(blob);
-        stored
     }
 
-    fn finish(mut self, session: &SessionRef, raw: Vec<u8>) -> DomainResult<ParsedSession> {
+    fn finish(mut self, raw: Vec<u8>) -> DomainResult<ParsedSession> {
         self.close_turn("open")?;
-        let mut meta = BTreeMap::new();
-        meta.insert("imported".to_string(), "true".to_string());
-        if !self.version.is_empty() {
-            meta.insert("codex_version".to_string(), self.version);
-        }
-        if !self.tools.is_empty() {
-            let mut tools = self.tools.into_iter().collect::<Vec<_>>();
-            tools.sort();
-            meta.insert("tools".to_string(), tools.join(","));
-        }
-        Ok(ParsedSession {
-            source_session_id: session.source_session_id.clone(),
-            agent: AGENT,
-            title: if self.title.is_empty() {
-                session.source_session_id.clone()
-            } else {
-                self.title
-            },
-            cwd: self.cwd,
-            git_branch: self.branch,
-            git_base: self.base,
-            model: self.model,
-            started_at: self.started_at.unwrap_or_else(Utc::now),
-            ended_at: self.ended_at,
-            status: SessionStatus::Ended,
-            events: self.events,
-            blobs: self.blobs,
-            meta,
-            raw,
-        })
+        Ok(self.transcript.finish(self.source, raw))
     }
+}
+
+fn continues(handle: &str, arguments: &Value, written: &str) -> bool {
+    if let Some(cell) = handle.strip_prefix(CELL) {
+        return arguments["cell_id"] == cell;
+    }
+    let resumes = !arguments["session_id"].is_null() || written.contains("write_stdin");
+    resumes
+        && handle.strip_prefix(PROCESS).is_some_and(|process| {
+            written
+                .split(|character: char| !character.is_ascii_alphanumeric())
+                .any(|word| word == process)
+        })
 }
 
 fn typed_by_user(payload: &Value, body: &str) -> bool {
@@ -417,9 +325,11 @@ fn yielded_cells(output: &Value) -> Vec<String> {
         .split("Script running with cell ID ")
         .skip(1)
         .map(|rest| {
-            rest.chars()
+            let id: String = rest
+                .chars()
                 .take_while(|character| character.is_ascii_alphanumeric() || *character == ':')
-                .collect()
+                .collect();
+            format!("{CELL}{id}")
         })
         .collect()
 }
@@ -433,7 +343,7 @@ fn process_ids(output: &Value) -> Vec<String> {
             let rest =
                 rest.trim_start_matches(|character: char| "_ iIdD\"'\\:".contains(character));
             let id: String = rest.chars().take_while(char::is_ascii_digit).collect();
-            (!id.is_empty()).then_some(id)
+            (!id.is_empty()).then(|| format!("{PROCESS}{id}"))
         })
         .collect()
 }

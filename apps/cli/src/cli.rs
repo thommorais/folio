@@ -1167,6 +1167,15 @@ pub enum Agent {
 
 #[derive(Subcommand)]
 pub enum CaptureCommand {
+    #[command(flatten)]
+    Action(CaptureAction),
+    Hook {
+        event: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum CaptureAction {
     Import {
         path: Option<PathBuf>,
         #[arg(
@@ -1202,9 +1211,6 @@ pub enum CaptureCommand {
         once: bool,
         #[arg(long)]
         with_thinking: bool,
-    },
-    Hook {
-        event: String,
     },
     Prune {
         #[arg(long, default_value_t = 90)]

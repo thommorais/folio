@@ -10,36 +10,29 @@ use flate2::Compression;
 use flate2::write::GzEncoder;
 use folio_adapter_claude::ClaudeSource;
 use folio_adapter_codex::CodexSource;
+use folio_adapter_git::{GitIgnore, GitWorkTree};
 use folio_adapter_markdown::MarkdownStore;
+use folio_application::Folio;
 use folio_application::capture::{CaptureSource, SessionRef};
 use folio_application::capture_service::{
-    CaptureService, Import, ImportRequest, RawArchive, TicketResolver, TurnEnds, WorkTree,
-    WorkTreeState,
+    CaptureService, Import, ImportRequest, RawArchive, Trigger,
 };
 use folio_application::ports::{ProjectStore, SessionStore};
-use folio_domain::{
-    CapturePolicy, DomainError, DomainResult, Id, Project, Session, SessionStatus, Slug,
-    session_storage_key,
-};
+use folio_domain::{DomainError, DomainResult, Project, Session, Slug, session_storage_key};
 
-use crate::cli::{Agent, CaptureCommand};
-use crate::commands::{
-    POST_TOOL, Resolution, git_output, guess_ticket, live_projects, live_tickets, resolve_ticket,
-    workspace_root,
-};
+use crate::cli::{Agent, CaptureAction};
 use crate::consent::{Channel, Notices};
 use crate::failure::Failure;
-use crate::gitignore::GitIgnore;
 use crate::output;
-use crate::runtime::{self, SystemClock, UlidSource};
-use crate::scope;
+use crate::runtime;
+use crate::scope::{self, live_projects, workspace_root};
 
+pub const POST_TOOL: &str = "post-tool";
 const RAW: &str = ".folio/capture/raw";
-const FRESH_SECONDS: i64 = 60;
 
-pub fn run(root: Option<PathBuf>, command: CaptureCommand) -> anyhow::Result<()> {
+pub fn run(root: Option<PathBuf>, command: CaptureAction) -> anyhow::Result<()> {
     match command {
-        CaptureCommand::Import {
+        CaptureAction::Import {
             path,
             source,
             project,
@@ -51,7 +44,7 @@ pub fn run(root: Option<PathBuf>, command: CaptureCommand) -> anyhow::Result<()>
             let target = Target::find(root, capture_source(source), path, project)?;
             import(target, since, dry_run, with_thinking)
         }
-        CaptureCommand::Watch {
+        CaptureAction::Watch {
             path,
             source,
             project,
@@ -62,22 +55,22 @@ pub fn run(root: Option<PathBuf>, command: CaptureCommand) -> anyhow::Result<()>
             let target = Target::find(root, capture_source(source), path, project)?;
             watch(target, interval, once, with_thinking)
         }
-        CaptureCommand::Hook { event } => crate::commands::run_hook(root, &event),
-        CaptureCommand::Prune {
+        CaptureAction::Prune {
             before_days,
             dry_run,
         } => prune(root, before_days, dry_run),
-        CaptureCommand::Status => status(root),
+        CaptureAction::Status => status(root),
     }
 }
 
 struct Target {
     root: PathBuf,
-    store: MarkdownStore,
+    folio: Folio,
     project: Project,
     source: &'static dyn CaptureSource,
     origin: PathBuf,
     references: Vec<SessionRef>,
+    ticket: Option<String>,
 }
 
 impl Target {
@@ -113,6 +106,15 @@ impl Target {
                 "workspace has several projects; pass --project"
             )),
         };
+        Self::open(root, project, source, origin)
+    }
+
+    fn open(
+        root: PathBuf,
+        project: Project,
+        source: &'static dyn CaptureSource,
+        origin: PathBuf,
+    ) -> anyhow::Result<Self> {
         let references = source.discover(std::slice::from_ref(&origin))?;
         if references.is_empty() {
             bail!(Failure::not_found(format!(
@@ -121,55 +123,57 @@ impl Target {
             )));
         }
         Ok(Self {
+            folio: runtime::build(root.clone()),
             root,
-            store,
             project,
             source,
             origin,
             references,
+            ticket: env::var("FOLIO_TICKET").ok(),
         })
     }
 
-    fn request<'a>(
-        &'a self,
-        references: &'a [SessionRef],
+    fn import(
+        &self,
+        references: &[SessionRef],
         with_thinking: bool,
-        dry_run: bool,
-    ) -> ImportRequest<'a> {
-        ImportRequest {
-            project: &self.project.id,
-            source: self.source,
-            origin: &self.origin,
-            references,
-            with_thinking,
-            dry_run,
+        channel: Channel,
+        trigger: Trigger,
+    ) -> anyhow::Result<Import> {
+        let imported = with_service(&self.root, &self.folio, channel, |service| {
+            service.import(&ImportRequest {
+                project: &self.project.id,
+                source: self.source,
+                origin: &self.origin,
+                references,
+                ticket: self.ticket.as_deref(),
+                with_thinking,
+                trigger,
+            })
+        })?;
+        if matches!(imported, Import::AwaitingConsent) {
+            bail!(
+                "the capture notice for {} was not shown yet",
+                self.origin.display()
+            );
         }
-    }
-
-    fn captured(&self, reference: &SessionRef) -> DomainResult<Option<Session>> {
-        self.store.by_source(
-            &self.project.id,
-            self.source.name(),
-            &reference.source_session_id,
-        )
+        Ok(imported)
     }
 }
 
 fn with_service<T>(
     root: &Path,
-    store: &MarkdownStore,
+    folio: &Folio,
     channel: Channel,
-    act: impl FnOnce(&CaptureService<MarkdownStore>) -> T,
+    act: impl FnOnce(&CaptureService) -> T,
 ) -> T {
     act(&CaptureService {
-        store,
-        consent: &Notices { root, channel },
+        folio,
+        blobs: &MarkdownStore::new(root.to_path_buf()),
         raw: &GzipArchive { root },
+        consent: &Notices { root, channel },
         work_tree: &GitWorkTree,
         ignored: &GitIgnore::default(),
-        tickets: &Tickets { store },
-        clock: &SystemClock,
-        ids: &UlidSource,
     })
 }
 
@@ -184,16 +188,14 @@ fn import(
     }
     let _lock = runtime::lock(target.root.clone())?;
     let references = changed_within(target.references.clone(), since)?;
-    let imported = with_service(&target.root, &target.store, Channel::Terminal, |service| {
-        service.import(&target.request(&references, with_thinking, dry_run))
-    })?;
+    let trigger = Trigger::Import { dry_run };
+    let imported = target.import(&references, with_thinking, Channel::Terminal, trigger)?;
     let slug = &target.project.slug;
-    match imported {
-        Import::Off => println!("capture is off for {slug}"),
-        Import::Done { sessions, events } => {
-            let verb = if dry_run { "would import" } else { "imported" };
-            println!("{verb} {sessions} sessions, {events} events into {slug}");
-        }
+    if let Import::Done { sessions, events } = imported {
+        let verb = if dry_run { "would import" } else { "imported" };
+        println!("{verb} {sessions} sessions, {events} events into {slug}");
+    } else {
+        println!("capture is off for {slug}");
     }
     Ok(())
 }
@@ -217,10 +219,6 @@ fn watch(mut target: Target, interval: u64, once: bool, with_thinking: bool) -> 
             }
         }
         match import_changed(&target, &watched, &changed, interval, with_thinking) {
-            Ok(Import::Off) => {
-                println!("capture is off for {}", target.project.slug);
-                return Ok(());
-            }
             Ok(Import::Done { sessions, events }) => {
                 if !changed.is_empty() {
                     println!("watched: imported {sessions} sessions, {events} events");
@@ -230,6 +228,10 @@ fn watch(mut target: Target, interval: u64, once: bool, with_thinking: bool) -> 
                         .into_iter()
                         .map(|(reference, signature)| (reference.path, signature)),
                 );
+            }
+            Ok(_) => {
+                println!("capture is off for {}", target.project.slug);
+                return Ok(());
             }
             Err(error) => eprintln!("capture watch: {error}"),
         }
@@ -259,33 +261,12 @@ fn import_changed(
         .iter()
         .map(|(reference, _)| reference.clone())
         .collect();
-    let fresh_for = i64::try_from(interval)
+    let interval = i64::try_from(interval)
         .ok()
-        .and_then(|interval| chrono::Duration::try_seconds(interval.saturating_add(FRESH_SECONDS)))
+        .and_then(chrono::Duration::try_seconds)
         .unwrap_or(chrono::Duration::MAX);
-    with_service(&target.root, &target.store, Channel::Terminal, |service| {
-        let imported = if references.is_empty() {
-            match ProjectStore::get(&target.store, &target.project.id)?.capture {
-                CapturePolicy::Off => Import::Off,
-                _ => Import::Done {
-                    sessions: 0,
-                    events: 0,
-                },
-            }
-        } else {
-            service.import(&target.request(&references, with_thinking, false))?
-        };
-        if matches!(imported, Import::Off) {
-            return Ok(imported);
-        }
-        for reference in &references {
-            if let Some(mut session) = target.captured(reference)? {
-                service.snapshot_turns(&mut session, TurnEnds::Confirmed, fresh_for)?;
-            }
-        }
-        service.close_quiet_sessions(&target.project.id, target.source.name(), watched)?;
-        Ok(imported)
-    })
+    let trigger = Trigger::Watch { interval, watched };
+    target.import(&references, with_thinking, Channel::Terminal, trigger)
 }
 
 fn signature_of(path: &Path) -> anyhow::Result<(u64, u64)> {
@@ -338,18 +319,13 @@ pub fn import_from_hook(
         Some(cwd) => cwd,
         None => env::current_dir()?,
     };
-    let selected = scope::select(&root, &directory)?.map(|selection| selection.project);
-    if selected.is_none() && live_projects(&MarkdownStore::new(root.clone()))?.len() > 1 {
+    let Some(project) = scope::hook_project(&root, &MarkdownStore::new(root.clone()), &directory)?
+    else {
         bail!(Failure::rejected(
             "no default project; run `folio use PROJECT --here` in this folder"
         ));
-    }
-    let target = Target::find(
-        Some(root),
-        &ClaudeSource,
-        Some(PathBuf::from(transcript)),
-        selected,
-    )?;
+    };
+    let target = Target::open(root, project, &ClaudeSource, PathBuf::from(transcript))?;
     let _lock = if event == POST_TOOL {
         runtime::lock_within(target.root.clone(), Duration::from_secs(1))?
     } else {
@@ -360,34 +336,17 @@ pub fn import_from_hook(
     } else {
         Channel::HookMessage
     };
-    with_service(&target.root, &target.store, channel, |service| {
-        let request = target.request(&target.references, false, false);
-        if matches!(service.import(&request)?, Import::Off) || event == POST_TOOL {
-            return Ok(());
-        }
-        let Some(mut session) = target
-            .references
-            .first()
-            .map(|reference| target.captured(reference))
-            .transpose()?
-            .flatten()
-        else {
-            return Ok(());
-        };
-        if event == "stop" {
-            session.finish(SessionStatus::Ended, chrono::Utc::now());
-            SessionStore::put(&target.store, &session)?;
-            let fresh_for = chrono::Duration::seconds(FRESH_SECONDS);
-            service.snapshot_turns(&mut session, TurnEnds::All, fresh_for)?;
-        } else {
-            service.snapshot(&mut session)?;
-        }
-        Ok(())
-    })
+    let trigger = match event {
+        POST_TOOL => Trigger::ToolUsed,
+        "stop" => Trigger::TurnFinished,
+        _ => Trigger::Checkpoint,
+    };
+    target.import(&target.references, false, channel, trigger)?;
+    Ok(())
 }
 
-pub fn snapshot(root: &Path, store: &MarkdownStore, session: &mut Session) -> DomainResult<bool> {
-    with_service(root, store, Channel::Terminal, |service| {
+pub fn snapshot(root: &Path, folio: &Folio, session: &mut Session) -> DomainResult<bool> {
+    with_service(root, folio, Channel::Terminal, |service| {
         service.snapshot(session)
     })
 }
@@ -396,48 +355,6 @@ fn capture_source(agent: Agent) -> &'static dyn CaptureSource {
     match agent {
         Agent::Claude => &ClaudeSource,
         Agent::Codex => &CodexSource,
-    }
-}
-
-struct GitWorkTree;
-
-impl WorkTree for GitWorkTree {
-    fn state(&self, directory: &str) -> Option<WorkTreeState> {
-        if directory.is_empty() {
-            return None;
-        }
-        let status = git_output(directory, &["status", "--porcelain=v1"]).ok()?;
-        Some(WorkTreeState {
-            head: git_output(directory, &["rev-parse", "HEAD"]).unwrap_or_default(),
-            files: status
-                .lines()
-                .map(str::trim)
-                .filter(|line| !line.is_empty())
-                .map(ToString::to_string)
-                .collect(),
-        })
-    }
-}
-
-struct Tickets<'a> {
-    store: &'a MarkdownStore,
-}
-
-impl TicketResolver for Tickets<'_> {
-    fn ticket_for(&self, project: &Project, branch: &str) -> DomainResult<Option<Id>> {
-        let failed = |error: anyhow::Error| match error.downcast::<DomainError>() {
-            Ok(error) => error,
-            Err(error) => DomainError::NotFound(format!("{error:#}")),
-        };
-        if let Ok(reference) = env::var("FOLIO_TICKET") {
-            let ticket = resolve_ticket(self.store, project, &reference).map_err(failed)?;
-            return Ok(Some(ticket.id));
-        }
-        let tickets = live_tickets(self.store, project).map_err(failed)?;
-        Ok(match guess_ticket(tickets, branch) {
-            Resolution::Found(ticket) => Some(ticket.id),
-            Resolution::Several(_) | Resolution::Nothing => None,
-        })
     }
 }
 

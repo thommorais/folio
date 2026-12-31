@@ -1,9 +1,6 @@
 use chrono::{DateTime, Utc};
 use folio_application::Folio;
-use folio_application::ports::{SessionEventStore, SessionStore};
-use folio_domain::{
-    DomainError, DomainResult, Entry, EntryKind, Project, Session, SessionEvent, find_session,
-};
+use folio_domain::{DomainResult, Entry, EntryKind, Project, Session, SessionEvent};
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -72,33 +69,23 @@ fn view(folio: &Folio, project: &Project, session: &Session) -> SessionDto {
     }
 }
 
-fn find(store: &dyn SessionStore, project: &Project, reference: &str) -> DomainResult<Session> {
-    find_session(store.list(&project.id)?, reference)
-}
-
-pub fn list_sessions(
-    folio: &Folio,
-    store: &dyn SessionStore,
-    project: &str,
-) -> DomainResult<Vec<SessionDto>> {
+pub fn list_sessions(folio: &Folio, project: &str) -> DomainResult<Vec<SessionDto>> {
     let project = folio.project_ref(project)?;
-    let mut sessions = store.list(&project.id)?;
-    sessions.sort_by_key(|session| std::cmp::Reverse(session.started_at));
-    Ok(sessions
+    Ok(folio
+        .list_sessions(&project)?
         .iter()
         .map(|session| view(folio, &project, session))
         .collect())
 }
 
-pub fn show_session<S: SessionStore + SessionEventStore>(
+pub fn show_session(
     folio: &Folio,
-    store: &S,
     project: &str,
     reference: &str,
 ) -> DomainResult<SessionDetailDto> {
     let project = folio.project_ref(project)?;
-    let session = find(store, &project, reference)?;
-    let events = SessionEventStore::list(store, &session)?;
+    let session = folio.session(&project, reference)?;
+    let events = folio.events_of(&session)?;
     Ok(SessionDetailDto {
         session: view(folio, &project, &session),
         events: events.iter().map(SessionEventDto::from).collect(),
@@ -107,34 +94,18 @@ pub fn show_session<S: SessionStore + SessionEventStore>(
 
 pub fn attach_session(
     folio: &Folio,
-    store: &dyn SessionStore,
     project: &str,
     reference: &str,
     ticket: &str,
 ) -> DomainResult<SessionDto> {
     let project = folio.project_ref(project)?;
-    let mut session = find(store, &project, reference)?;
-    let ticket = folio.ticket_ref(&project, ticket)?;
-    session.attach(ticket.id, Utc::now());
-    store.put(&session)?;
+    let session = folio.attach_session(&project, reference, ticket)?;
     Ok(view(folio, &project, &session))
 }
 
-pub fn summarize_session<S: SessionStore + SessionEventStore>(
-    folio: &Folio,
-    store: &S,
-    project: &str,
-    reference: &str,
-) -> DomainResult<Entry> {
+pub fn summarize_session(folio: &Folio, project: &str, reference: &str) -> DomainResult<Entry> {
     let project = folio.project_ref(project)?;
-    let session = find(store, &project, reference)?;
-    let ticket = session.ticket_id.as_ref().ok_or(DomainError::Invalid {
-        field: "session ticket",
-        reason: "attach the session to a ticket first".to_string(),
-    })?;
-    let ticket = folio.ticket_ref(&project, ticket.as_str())?;
-    let events = SessionEventStore::list(store, &session)?;
-    folio.record_session_summary(&project, &ticket, &session, &events, EntryKind::Log, None)
+    folio.summarize_session(&project, reference, EntryKind::Log, None)
 }
 
 #[cfg(test)]
@@ -214,7 +185,7 @@ mod tests {
         put_session(&workspace, "older", 8);
         put_session(&workspace, "newer", 9);
 
-        let sessions = list_sessions(&workspace.folio, &workspace.store, "acme").unwrap();
+        let sessions = list_sessions(&workspace.folio, "acme").unwrap();
 
         let ids: Vec<&str> = sessions
             .iter()
@@ -243,7 +214,7 @@ mod tests {
         .unwrap();
         workspace.store.replace(&session, &[event]).unwrap();
 
-        let detail = show_session(&workspace.folio, &workspace.store, "acme", "abc").unwrap();
+        let detail = show_session(&workspace.folio, "acme", "abc").unwrap();
 
         assert_eq!(detail.events[0].kind, "message");
         assert_eq!(detail.events[0].payload["text"], "hi");
@@ -255,10 +226,9 @@ mod tests {
         put_session(&workspace, "abc", 8);
         let slug = ticket(&workspace);
 
-        let attached =
-            attach_session(&workspace.folio, &workspace.store, "acme", "abc", &slug).unwrap();
-        let first = summarize_session(&workspace.folio, &workspace.store, "acme", "abc").unwrap();
-        let second = summarize_session(&workspace.folio, &workspace.store, "acme", "abc").unwrap();
+        let attached = attach_session(&workspace.folio, "acme", "abc", &slug).unwrap();
+        let first = summarize_session(&workspace.folio, "acme", "abc").unwrap();
+        let second = summarize_session(&workspace.folio, "acme", "abc").unwrap();
 
         assert_eq!(attached.ticket.as_deref(), Some(slug.as_str()));
         assert_eq!(first.kind, EntryKind::Log);
@@ -270,7 +240,7 @@ mod tests {
         let workspace = workspace();
         put_session(&workspace, "abc", 8);
 
-        let refused = summarize_session(&workspace.folio, &workspace.store, "acme", "abc");
+        let refused = summarize_session(&workspace.folio, "acme", "abc");
 
         assert!(matches!(refused, Err(DomainError::Invalid { .. })));
     }

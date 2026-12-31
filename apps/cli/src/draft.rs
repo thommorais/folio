@@ -3,10 +3,9 @@ use std::path::Path;
 
 use anyhow::Context;
 use folio_adapter_claude::ClaudeSource;
+use folio_adapter_git::git_output;
 use folio_application::capture::{CaptureSource, ParseOptions, SessionRef};
 use folio_domain::{Entry, SessionActor, SessionEventKind, Ticket, VerifyRun};
-
-use crate::commands::git_output;
 
 const LISTED: usize = 10;
 const MESSAGE_LIMIT: usize = 500;
