@@ -316,11 +316,12 @@ pub enum Command {
         )]
         allow_dirty: bool,
     },
+    #[command(about = "Show where a ticket stands, or the whole project without a ticket")]
     Resume {
         #[command(flatten)]
         scope: Scope,
-        ticket: String,
-        #[arg(long)]
+        ticket: Option<String>,
+        #[arg(long, help = "a shorter text for a ticket", requires = "ticket")]
         compact: bool,
     },
     Search {

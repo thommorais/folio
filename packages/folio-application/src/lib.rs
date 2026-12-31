@@ -15,6 +15,7 @@ mod interviews;
 mod knowledge;
 mod live;
 mod locate;
+mod overview;
 mod pins;
 mod plans;
 mod projects;
@@ -57,6 +58,7 @@ pub use crate::input::{
 };
 pub use crate::interviews::{FinishedInterview, PendingInterview};
 pub use crate::locate::Target;
+pub use crate::overview::{Feature, Held, Overview, Progress, Underway, first_prose_line};
 pub use crate::pins::Pinned;
 pub use crate::ports::WorkspaceInfo;
 pub use crate::relations::Linked;

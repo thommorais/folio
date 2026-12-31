@@ -22,6 +22,7 @@ struct Body {
 struct View {
     header: String,
     handoffs: Vec<Handoff>,
+    children_title: String,
     children: Vec<String>,
     evidence: Vec<String>,
     pointers: Vec<(&'static str, Vec<String>)>,
@@ -52,6 +53,10 @@ impl View {
         Self {
             header: header(resume),
             handoffs,
+            children_title: format!(
+                "Open children ({} of {} done)",
+                resume.children.done, resume.children.total
+            ),
             children: resume
                 .open_work()
                 .take(CHILDREN)
@@ -85,7 +90,7 @@ impl View {
             blocks.push(block.join("\n"));
         }
         let sections = [
-            ("Open children", &self.children),
+            (self.children_title.as_str(), &self.children),
             ("Evidence", &self.evidence),
         ]
         .into_iter()
@@ -259,6 +264,12 @@ fn pointers(resume: &Resume) -> Vec<(&'static str, Vec<String>)> {
         .take(LISTED)
         .map(|item| format!("- {} — {}", item.page, truncate_chars(&item.content, 120)))
         .collect();
+    let next = resume
+        .next_children
+        .iter()
+        .filter(|child| !child.tags.iter().any(|tag| tag == "review"))
+        .map(|child| format!("- {} — {}", child.slug, child.priority.as_str()))
+        .collect();
     let docs = resume
         .docs
         .iter()
@@ -285,6 +296,7 @@ fn pointers(resume: &Resume) -> Vec<(&'static str, Vec<String>)> {
         })
         .collect();
     [
+        ("Next children", next),
         ("Decisions", decisions),
         ("Interviews", interviews),
         ("Feedback", feedback),
@@ -296,7 +308,7 @@ fn pointers(resume: &Resume) -> Vec<(&'static str, Vec<String>)> {
     .collect()
 }
 
-fn truncate_chars(text: &str, max: usize) -> String {
+pub(crate) fn truncate_chars(text: &str, max: usize) -> String {
     let mut out: String = text.chars().take(max).collect();
     if text.chars().count() > max {
         out.push('…');

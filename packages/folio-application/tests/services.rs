@@ -1549,6 +1549,66 @@ fn startable_tickets_cover_a_project_or_one_parent() {
 }
 
 #[test]
+fn the_overview_leaves_out_archived_tickets_and_prefers_a_written_handoff() {
+    let folio = folio();
+    project(&folio);
+    for title in ["Kept", "Hidden"] {
+        folio
+            .create_ticket(
+                "acme-web",
+                NewTicket {
+                    title: title.to_string(),
+                    ..NewTicket::default()
+                },
+            )
+            .unwrap();
+        folio
+            .set_ticket_status("acme-web", &title.to_lowercase(), Status::InProgress)
+            .unwrap();
+    }
+    folio
+        .update_ticket(
+            "acme-web",
+            "hidden",
+            TicketUpdate {
+                archived: Some(true),
+                ..TicketUpdate::default()
+            },
+        )
+        .unwrap();
+    let hand_off = |body: &str, draft: bool| {
+        let mut provenance = Provenance::default();
+        if draft {
+            provenance.mark_draft();
+        }
+        folio
+            .write_entry(NewEntry {
+                origin: Default::default(),
+                project: "acme-web".to_string(),
+                kind: EntryKind::Handoff,
+                ticket: Some("kept".to_string()),
+                plan: None,
+                title: None,
+                slug: None,
+                body: body.to_string(),
+                tags: Vec::new(),
+                outcome: Some(HandoffOutcome::Succeeded),
+                meta: provenance.into(),
+            })
+            .unwrap();
+    };
+    hand_off("## State\n\nWritten by the agent.", false);
+    hand_off("Built by the hook.", true);
+
+    let overview = folio.overview("acme-web").unwrap();
+
+    assert_eq!((overview.progress.done, overview.progress.total), (0, 1));
+    assert_eq!(overview.in_progress.len(), 1);
+    assert_eq!(overview.in_progress[0].state, "Written by the agent.");
+    assert!(overview.next.is_empty() && overview.blocked.is_empty());
+}
+
+#[test]
 fn lists_the_tickets_of_an_assignee() {
     let folio = folio();
     let project = project(&folio);

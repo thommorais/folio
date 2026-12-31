@@ -185,10 +185,15 @@ pub(super) fn handoffs(
 pub(super) fn resume(
     root: Option<PathBuf>,
     project: Option<String>,
-    ticket: String,
+    ticket: Option<String>,
     compact: bool,
 ) -> anyhow::Result<()> {
     let root = scope::workspace_root(root)?;
+    let Some(ticket) = ticket else {
+        let project = project_of(&root, project, None)?;
+        output::overview(&runtime::build(root).overview(&project)?);
+        return Ok(());
+    };
     let project = project_of(&root, project, Some((Target::Ticket, &ticket)))?;
     let folio = runtime::build(root.clone());
     let resume = folio.resume(&project, &ticket)?;
