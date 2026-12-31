@@ -81,9 +81,7 @@ pub trait DecisionStore: Send + Sync {
     fn get(&self, id: &Id) -> DomainResult<Decision>;
     fn by_number(&self, project: &Id, number: u32) -> DomainResult<Option<Decision>>;
     fn list(&self, project: &Id) -> DomainResult<Vec<Decision>>;
-    fn versions(&self, _project: &Id, _number: u32) -> DomainResult<Vec<Decision>> {
-        Ok(Vec::new())
-    }
+    fn versions(&self, project: &Id, number: u32) -> DomainResult<Vec<Decision>>;
 }
 
 pub trait SessionStore: Send + Sync {
@@ -141,6 +139,46 @@ pub trait KnowledgeStore: Send + Sync {
     fn delete(&self, knowledge: &Knowledge) -> DomainResult<()>;
 }
 
+pub trait Store:
+    ClaimStore
+    + DecisionStore
+    + EntryStore
+    + FeedbackStore
+    + InterviewEventStore
+    + InterviewStore
+    + KnowledgeStore
+    + PlanStore
+    + ProjectStore
+    + RelationStore
+    + SessionBlobStore
+    + SessionEventStore
+    + SessionStore
+    + TicketEventStore
+    + TicketStore
+    + WorkspaceStore
+{
+}
+
+impl<T> Store for T where
+    T: ClaimStore
+        + DecisionStore
+        + EntryStore
+        + FeedbackStore
+        + InterviewEventStore
+        + InterviewStore
+        + KnowledgeStore
+        + PlanStore
+        + ProjectStore
+        + RelationStore
+        + SessionBlobStore
+        + SessionEventStore
+        + SessionStore
+        + TicketEventStore
+        + TicketStore
+        + WorkspaceStore
+{
+}
+
 pub trait LockGuard: Send {
     fn release(&self);
 }
@@ -163,6 +201,19 @@ pub struct SyncStatus {
 pub struct SyncReport {
     pub message: String,
     pub conflicts: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileChange {
+    pub path: String,
+    pub lines: u64,
+}
+
+pub trait CommitHistory {
+    fn has_commit(&self, commit: &str) -> bool;
+    fn head_contains(&self, commit: &str) -> bool;
+    fn commits_since(&self, base: &str) -> Vec<String>;
+    fn changes_since(&self, base: &str) -> Vec<FileChange>;
 }
 
 pub trait SyncPort: Send + Sync {
