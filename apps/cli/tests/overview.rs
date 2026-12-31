@@ -145,6 +145,7 @@ open features:
 next:
   high    urgent  Urgent
   medium  payment  Payment
+    1 ticket waits on it
 "
     );
 }
@@ -169,6 +170,8 @@ fn resume_without_a_ticket_gives_the_same_facts_as_json() {
     assert_eq!(view["features"][0]["done"], 1);
     assert_eq!(view["features"][0]["total"], 3);
     assert_eq!(slugs(&view["next"]), ["urgent", "payment"]);
+    assert_eq!(view["next"][0]["waiting"], 0);
+    assert_eq!(view["next"][1]["waiting"], 1);
 }
 
 #[test]
@@ -237,11 +240,34 @@ fn a_parent_shows_its_counts_and_the_next_children() {
         compact.contains("## Open children (1 of 3 done)\n"),
         "{compact}"
     );
-    assert!(compact.contains("## Next children\n- payment"), "{compact}");
+    assert!(
+        compact.contains("## Next children\n- payment — medium, 1 ticket waits on it\n"),
+        "{compact}"
+    );
 
     let view = json(root, &["resume", "checkout"]);
     assert_eq!(view["children"], serde_json::json!({"done": 1, "total": 3}));
     assert_eq!(slugs(&view["next_children"]), ["payment"]);
+}
+
+#[test]
+fn next_says_how_many_tickets_wait_when_priority_comes_from_them() {
+    let directory = empty();
+    let root = directory.path();
+    create(root, "Base", &["--priority", "low"]);
+    for title in ["First", "Second"] {
+        create(root, title, &["--priority", "high", "--depends-on", "base"]);
+    }
+    create(root, "Plain", &[]);
+
+    let text = run(root, &["resume"]);
+
+    assert!(
+        text.ends_with(
+            "next:\n  low     base  Base\n    2 tickets wait on it\n  medium  plain  Plain\n"
+        ),
+        "{text}"
+    );
 }
 
 #[test]

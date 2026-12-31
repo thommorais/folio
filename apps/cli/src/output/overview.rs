@@ -1,8 +1,8 @@
 use folio_application::{Held, Overview, Progress};
-use folio_domain::Ticket;
+use folio_domain::{Startable, Ticket};
 
 use super::{emit, is_json};
-use crate::compact::truncate_chars;
+use crate::compact::{truncate_chars, waiting};
 use crate::present::OverviewView;
 
 const LISTED: usize = 10;
@@ -44,14 +44,18 @@ pub fn overview(overview: &Overview) {
     }
 }
 
-pub fn startable(tickets: &[Ticket]) {
-    for ticket in tickets {
+pub fn startable(ready: &[Startable]) {
+    for item in ready {
+        let ticket = &item.ticket;
         println!(
             "  {:<6}  {}  {}",
             ticket.priority.as_str(),
             ticket.slug,
             ticket.title
         );
+        if let Some(waiting) = waiting(item.waiting) {
+            println!("    {waiting}");
+        }
     }
 }
 

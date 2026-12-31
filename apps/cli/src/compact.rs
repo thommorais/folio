@@ -245,6 +245,14 @@ fn evidence(resume: &Resume) -> Vec<String> {
     lines
 }
 
+pub(crate) fn waiting(count: usize) -> Option<String> {
+    match count {
+        0 => None,
+        1 => Some("1 ticket waits on it".to_string()),
+        count => Some(format!("{count} tickets wait on it")),
+    }
+}
+
 fn pointers(resume: &Resume) -> Vec<(&'static str, Vec<String>)> {
     let decisions = resume
         .decisions
@@ -267,8 +275,17 @@ fn pointers(resume: &Resume) -> Vec<(&'static str, Vec<String>)> {
     let next = resume
         .next_children
         .iter()
-        .filter(|child| !child.tags.iter().any(|tag| tag == "review"))
-        .map(|child| format!("- {} — {}", child.slug, child.priority.as_str()))
+        .filter(|child| !child.ticket.tags.iter().any(|tag| tag == "review"))
+        .map(|child| {
+            let waiting = waiting(child.waiting)
+                .map(|text| format!(", {text}"))
+                .unwrap_or_default();
+            format!(
+                "- {} — {}{waiting}",
+                child.ticket.slug,
+                child.ticket.priority.as_str()
+            )
+        })
         .collect();
     let docs = resume
         .docs

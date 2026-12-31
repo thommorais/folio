@@ -1,7 +1,9 @@
 use std::cmp::Reverse;
 use std::collections::HashMap;
 
-use folio_domain::{DomainResult, Entry, EntryKind, Id, Project, Status, Ticket, startable};
+use folio_domain::{
+    DomainResult, Entry, EntryKind, Id, Project, Startable, Status, Ticket, startable,
+};
 
 use crate::Folio;
 
@@ -50,7 +52,7 @@ pub struct Overview {
     pub blocked: Vec<Held>,
     pub features: Vec<Feature>,
     pub can_start: usize,
-    pub next: Vec<Ticket>,
+    pub next: Vec<Startable>,
 }
 
 pub fn first_prose_line(body: &str) -> &str {

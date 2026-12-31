@@ -42,7 +42,7 @@ pub use knowledge::Knowledge;
 pub use plan::{Plan, PlanFilter, PlanStatus};
 pub use project::{CapturePolicy, Project, has_tags};
 pub use provenance::{EntrySource, Provenance};
-pub use ranking::startable;
+pub use ranking::{Startable, startable};
 pub use search::{SearchHit, SearchKind, search_snippet};
 pub use session::{
     CLAUDE_CODE, Session, SessionActor, SessionEvent, SessionEventKind, SessionStatus,

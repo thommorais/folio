@@ -1,6 +1,6 @@
 use folio_domain::{
     Decision, DomainResult, Entry, EntryKind, Feedback, FeedbackStatus, Interview, InterviewStatus,
-    Plan, Ticket, VerifyRun, startable,
+    Plan, Startable, Ticket, VerifyRun, startable,
 };
 
 use crate::overview::NEXT;
@@ -14,7 +14,7 @@ pub struct Resume {
     pub logs: Vec<Entry>,
     pub open_children: Vec<Ticket>,
     pub children: Progress,
-    pub next_children: Vec<Ticket>,
+    pub next_children: Vec<Startable>,
     pub plans: Vec<Plan>,
     pub docs: Vec<Entry>,
     pub decisions: Vec<Decision>,

@@ -16,7 +16,7 @@ use serde::Serialize;
 pub mod memory;
 mod overview;
 
-pub use overview::{OverviewView, ProgressView, TicketLineView};
+pub use overview::{OverviewView, ProgressView, StartableView};
 
 #[derive(Serialize)]
 pub struct AuditView {
@@ -346,7 +346,7 @@ pub struct ResumeView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub children: Option<ProgressView>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub next_children: Vec<TicketLineView>,
+    pub next_children: Vec<StartableView>,
     pub plans: Vec<PlanView>,
     pub docs: Vec<EntryView>,
 }
@@ -367,7 +367,7 @@ impl From<&Resume> for ResumeView {
             next_children: resume
                 .next_children
                 .iter()
-                .map(TicketLineView::from)
+                .map(StartableView::from)
                 .collect(),
             plans: resume.plans.iter().map(PlanView::from).collect(),
             docs: resume.docs.iter().map(EntryView::from).collect(),

@@ -1539,7 +1539,7 @@ fn startable_tickets_cover_a_project_or_one_parent() {
             .startable_tickets("acme-web", parent)
             .unwrap()
             .iter()
-            .map(|ticket| ticket.slug.to_string())
+            .map(|ready| ready.ticket.slug.to_string())
             .collect::<Vec<_>>()
     };
 

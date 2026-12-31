@@ -1,5 +1,5 @@
 use folio_application::{Feature, Held, Overview, Progress, Underway};
-use folio_domain::{Size, Ticket};
+use folio_domain::{Size, Startable, Ticket};
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -36,6 +36,22 @@ impl From<&Ticket> for TicketLineView {
             status: ticket.status.as_str(),
             priority: ticket.priority.as_str(),
             size: ticket.size.map(Size::points),
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct StartableView {
+    #[serde(flatten)]
+    pub ticket: TicketLineView,
+    pub waiting: usize,
+}
+
+impl From<&Startable> for StartableView {
+    fn from(startable: &Startable) -> Self {
+        Self {
+            ticket: TicketLineView::from(&startable.ticket),
+            waiting: startable.waiting,
         }
     }
 }
@@ -106,7 +122,7 @@ pub struct OverviewView {
     pub in_progress: Vec<UnderwayView>,
     pub blocked: Vec<HeldView>,
     pub features: Vec<FeatureView>,
-    pub next: Vec<TicketLineView>,
+    pub next: Vec<StartableView>,
 }
 
 impl From<&Overview> for OverviewView {
@@ -128,7 +144,7 @@ impl From<&Overview> for OverviewView {
                 .collect(),
             blocked: overview.blocked.iter().map(HeldView::from).collect(),
             features: overview.features.iter().map(FeatureView::from).collect(),
-            next: overview.next.iter().map(TicketLineView::from).collect(),
+            next: overview.next.iter().map(StartableView::from).collect(),
         }
     }
 }
