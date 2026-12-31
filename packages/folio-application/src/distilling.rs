@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
-use folio_domain::{DecisionContent, DomainError, DomainResult, EntryKind, Slug};
+use folio_domain::{
+    DecisionContent, DomainError, DomainResult, EntryKind, EntrySource, Provenance, Slug,
+};
 
 use crate::Folio;
 use crate::input::{EntryOrigin, NewDecision, NewEntry, NewKnowledge};
@@ -55,10 +57,6 @@ impl Folio {
         let decisions = self.decisions.list(&project.id)?;
         let entries = self.raw.entries.list(&project.id)?;
         let knowledge = self.raw.knowledge.list()?;
-        let from_here = |meta: &BTreeMap<String, String>| {
-            meta.get("source").is_some_and(|source| source == "distill")
-                && meta.get("session").is_some_and(|value| value == session)
-        };
         let mut proposals: Vec<Proposal> = Vec::new();
         for candidate in candidates {
             let title = candidate.title.trim();
@@ -70,11 +68,13 @@ impl Folio {
                     decision.content.title == title && decision.content.links.contains(&link)
                 }),
                 CandidateKind::Doc => entries.iter().any(|entry| {
-                    entry.kind == EntryKind::Doc && entry.title == title && from_here(&entry.meta)
+                    entry.kind == EntryKind::Doc
+                        && entry.title == title
+                        && entry.comes_from(EntrySource::Distill, session)
                 }),
-                CandidateKind::Knowledge => knowledge
-                    .iter()
-                    .any(|note| note.title == title && from_here(&note.meta)),
+                CandidateKind::Knowledge => knowledge.iter().any(|note| {
+                    note.title == title && note.comes_from(EntrySource::Distill, session)
+                }),
             };
             proposals.push(Proposal { candidate, exists });
         }
@@ -87,10 +87,11 @@ impl Folio {
     }
 
     fn accept(&self, project: &str, session: &str, candidate: &Candidate) -> DomainResult<()> {
-        let mut meta = candidate.meta.clone();
-        meta.insert("source".to_string(), "distill".to_string());
-        meta.insert("session".to_string(), session.to_string());
-        meta.insert("attribution".to_string(), candidate.attribution.clone());
+        let mut provenance = Provenance::from(candidate.meta.clone());
+        provenance.set_source(EntrySource::Distill);
+        provenance.set_session(session);
+        provenance.set_attribution(&candidate.attribution);
+        let meta = provenance.into();
         match candidate.kind {
             CandidateKind::Decision => {
                 let context = format!(
