@@ -10,27 +10,29 @@ use folio_application::capture_service::{
     WorkTree,
 };
 use folio_application::ports::{
-    ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore,
-    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, RelationStore, Revision,
-    SessionBlobStore, SessionEventStore, SessionStore, TicketEventStore, TicketStore,
-    WorkspaceInfo, WorkspaceStore,
+    ClaimStore, Clock, CommitHistory, DecisionStore, EntryStore, FeedbackStore, FileChange,
+    IdSource, InterviewEventStore, InterviewStore, KnowledgeStore, PlanStore, ProjectStore,
+    RelationStore, Revision, SessionBlobStore, SessionEventStore, SessionStore, TicketEventStore,
+    TicketStore, WorkspaceInfo, WorkspaceStore,
 };
 use folio_application::snapshots::WorkTreeState;
 use folio_application::{
-    DecisionFilter, EntryUpdate, FeedbackFilter, Folio, InterviewFilter, KnowledgeFilter,
-    KnowledgeUpdate, NewAnswer, NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection,
-    NewFeedbackMessage, NewInterview, NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate,
-    ProjectUpdate, PurgeFilter, Target, TicketUpdate,
+    Checkout, DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, Finding, Folio, HandedOff,
+    HandoffMode, HandoffRequest, InterviewFilter, KnowledgeFilter, KnowledgeUpdate, NewAnswer,
+    NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection, NewFeedbackMessage, NewInterview,
+    NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate, ProjectUpdate, PurgeFilter,
+    ReviewImport, Target, TicketUpdate,
 };
 use folio_domain::audit::Archived;
+use folio_domain::flags::FlagKind;
 use folio_domain::relation::Relation;
 use folio_domain::{
     Claim, Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError, DomainResult,
-    Entry, EntryKind, Feedback, FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id,
-    Interview, InterviewEvent, InterviewOption, InterviewPatch, InterviewRecommendation,
-    InterviewStatus, InterviewTerm, Knowledge, Plan, PlanStatus, Priority, Project, QuestionPatch,
-    QuestionStatus, Session, SessionEvent, SessionStatus, Size, Slug, Status, Ticket, TicketEvent,
-    TicketFilter, Wayfinder,
+    Entry, EntryKind, EntrySource, Feedback, FeedbackAnchor, FeedbackKind, FeedbackStatus,
+    HandoffOutcome, Id, Interview, InterviewEvent, InterviewOption, InterviewPatch,
+    InterviewRecommendation, InterviewStatus, InterviewTerm, Knowledge, Plan, PlanStatus, Priority,
+    Project, Provenance, QuestionPatch, QuestionStatus, Session, SessionEvent, SessionStatus, Size,
+    Slug, Status, Ticket, TicketEvent, TicketFilter, Wayfinder,
 };
 use folio_domain::{EntryFilter, PlanFilter};
 
@@ -3781,4 +3783,479 @@ fn passing_runs_open_the_gate_only_when_they_cover_every_check() {
 fn a_failed_run_that_names_no_check_needs_every_check_again() {
     assert!(closes_after(&[("2", "1", ""), ("1", "0", "test=pass")]).is_err());
     assert!(closes_after(&[("2", "1", ""), ("3", "0", COVERED)]).is_ok());
+}
+
+fn handoff_on(folio: &Folio, ticket: &str, branch: &str) {
+    folio
+        .write_entry(NewEntry {
+            origin: EntryOrigin {
+                branch: branch.to_string(),
+                ..Default::default()
+            },
+            ..linked(EntryKind::Handoff, None, Some(ticket), None)
+        })
+        .unwrap();
+}
+
+#[test]
+fn drift_flags_tickets_in_progress_with_a_handoff_from_another_branch() {
+    let folio = folio();
+    project(&folio);
+    for (title, status, branch) in [
+        ("Elsewhere", Status::InProgress, Some("feat/nav")),
+        ("Here", Status::InProgress, Some("main")),
+        ("No branch", Status::InProgress, Some("")),
+        ("No handoff", Status::InProgress, None),
+        ("Not started", Status::Open, Some("feat/nav")),
+    ] {
+        let ticket = folio
+            .create_ticket(
+                "acme-web",
+                NewTicket {
+                    status: Some(status),
+                    ..titled(title)
+                },
+            )
+            .unwrap();
+        if let Some(branch) = branch {
+            handoff_on(&folio, ticket.slug.as_str(), branch);
+        }
+    }
+
+    let flags = folio.drift_flags("acme-web", "main").unwrap();
+
+    assert_eq!(flags.len(), 1);
+    assert_eq!(flags[0].kind, FlagKind::Drift);
+    assert_eq!(flags[0].slug, "elsewhere");
+    assert_eq!(
+        flags[0].reason,
+        "handoff was written on feat/nav, this checkout is on main"
+    );
+}
+
+fn claimed(claim: &str, state: &str) -> Finding {
+    Finding {
+        claim: claim.to_string(),
+        state: Some(state.to_string()),
+        ..Default::default()
+    }
+}
+
+fn import(folio: &Folio, findings: Vec<Finding>, include_closed: bool) -> Vec<String> {
+    folio
+        .import_review(
+            "acme-web",
+            "work",
+            ReviewImport {
+                review: None,
+                findings,
+                include_closed,
+            },
+        )
+        .unwrap()
+        .into_iter()
+        .map(|ticket| ticket.title)
+        .collect()
+}
+
+#[test]
+fn a_review_finding_becomes_a_child_ticket() {
+    let folio = folio();
+    let project = project(&folio);
+    let parent = ticket(&folio, &project, "Work");
+
+    let created = folio
+        .import_review(
+            "acme-web",
+            "work",
+            ReviewImport {
+                review: Some("rv1".to_string()),
+                findings: vec![Finding {
+                    id: "f1".to_string(),
+                    state: None,
+                    severity: Some("high".to_string()),
+                    claim: "State is not checked".to_string(),
+                    category: "bug".to_string(),
+                    location: "src/callback.rs:10".to_string(),
+                    author: String::new(),
+                    stances: vec![("agent_b".to_string(), "confirmed".to_string())],
+                }],
+                include_closed: false,
+            },
+        )
+        .unwrap();
+
+    assert_eq!(created.len(), 1);
+    let child = &created[0];
+    assert_eq!(child.title, "State is not checked");
+    assert_eq!(child.parent_id, Some(parent.id));
+    assert_eq!(child.priority, Priority::High);
+    assert_eq!(child.tags, ["review", "review:rv1", "finding:f1"]);
+    assert_eq!(child.note, "Imported from folio-review");
+    assert_eq!(
+        child.body,
+        "## Review finding\n- review: rv1\n- finding: f1\n- state: open\n- severity: high\n\
+         - category: bug\n- location: src/callback.rs:10\n- stances:\n  - agent_b: confirmed"
+    );
+}
+
+#[test]
+fn a_review_import_leaves_out_closed_and_empty_findings() {
+    let findings = || {
+        vec![
+            claimed("Open", "open"),
+            claimed("Fixed", "fixed"),
+            claimed("Dismissed", "dismissed"),
+            claimed("Obsolete", "obsolete"),
+            claimed("  ", "open"),
+        ]
+    };
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Work");
+
+    assert_eq!(import(&folio, findings(), false), ["Open"]);
+    assert_eq!(
+        import(&folio, findings(), true),
+        ["Fixed", "Dismissed", "Obsolete"]
+    );
+}
+
+#[test]
+fn a_review_import_does_not_repeat_a_finding() {
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Work");
+    let cut_at_a_space = format!("{} and more", "x".repeat(199));
+    let findings = || {
+        vec![
+            claimed("Plain", "open"),
+            claimed(" Padded ", "open"),
+            claimed(&cut_at_a_space, "open"),
+        ]
+    };
+
+    assert_eq!(import(&folio, findings(), false).len(), 3);
+    assert_eq!(import(&folio, findings(), false), Vec::<String>::new());
+}
+
+struct History {
+    commits: Vec<&'static str>,
+    contained: bool,
+}
+
+impl CommitHistory for History {
+    fn has_commit(&self, _commit: &str) -> bool {
+        self.contained
+    }
+
+    fn head_contains(&self, _commit: &str) -> bool {
+        self.contained
+    }
+
+    fn commits_since(&self, base: &str) -> Vec<String> {
+        self.commits
+            .iter()
+            .map(|commit| format!("{commit} since {base}"))
+            .collect()
+    }
+
+    fn changes_since(&self, _base: &str) -> Vec<FileChange> {
+        [("small.rs", 1), ("large.rs", 9)]
+            .map(|(path, lines)| FileChange {
+                path: path.to_string(),
+                lines,
+            })
+            .to_vec()
+    }
+}
+
+const LINEAR: History = History {
+    commits: vec![],
+    contained: true,
+};
+
+fn from_session(session: &str, mode: HandoffMode, uncommitted: &[&str]) -> HandoffRequest {
+    let mut provenance = Provenance::new(EntrySource::Cli);
+    provenance.set_session(session);
+    HandoffRequest {
+        project: "acme-web".to_string(),
+        ticket: "work".to_string(),
+        mode,
+        outcome: HandoffOutcome::Succeeded,
+        allow_dirty: false,
+        checkout: Some(Checkout {
+            branch: Some("feat/nav".to_string()),
+            head: "0123456789".to_string(),
+            uncommitted: uncommitted.iter().map(|path| path.to_string()).collect(),
+        }),
+        last_message: None,
+        provenance,
+    }
+}
+
+fn note(text: &str) -> HandoffMode {
+    HandoffMode::Note(text.to_string())
+}
+
+fn written(result: DomainResult<HandedOff>) -> Entry {
+    match result.unwrap() {
+        HandedOff::Written(entry) => *entry,
+        other => panic!("{other:?}"),
+    }
+}
+
+fn working_folio() -> Folio {
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Work");
+    folio
+}
+
+fn all_handoffs(folio: &Folio) -> Vec<Entry> {
+    folio
+        .entries_for_ticket("acme-web", "work", EntryKind::Handoff)
+        .unwrap()
+}
+
+const DRAFT: HandoffMode = HandoffMode::Draft {
+    keep_written: false,
+};
+const HOOK_DRAFT: HandoffMode = HandoffMode::Draft { keep_written: true };
+
+#[test]
+fn a_handoff_records_the_checkout_and_the_pull_request() {
+    let folio = working_folio();
+
+    let entry = written(folio.hand_off(
+        from_session("s1", note("Half done"), &[]),
+        &LINEAR,
+        || Some("https://example.com/pr/1".to_string()),
+    ));
+
+    assert_eq!(entry.body, "Half done");
+    assert_eq!(entry.branch, "feat/nav");
+    assert_eq!(entry.pr, "https://example.com/pr/1");
+    assert_eq!(entry.commit(), Some("0123456789"));
+    assert_eq!(entry.outcome(), Some(HandoffOutcome::Succeeded));
+    assert!(!entry.is_draft());
+}
+
+#[test]
+fn a_finished_handoff_refuses_uncommitted_changes() {
+    let folio = working_folio();
+    let refused = Err(DomainError::UncommittedChanges {
+        paths: "a.rs, b.rs".to_string(),
+    });
+
+    for mode in [note("Half done"), HandoffMode::Finished] {
+        let request = from_session("s1", mode, &["a.rs", "b.rs"]);
+        let result = folio.hand_off(request, &LINEAR, || None);
+        assert_eq!(result.map(|_| ()), refused);
+    }
+    assert!(all_handoffs(&folio).is_empty());
+
+    let request = HandoffRequest {
+        allow_dirty: true,
+        ..from_session("s1", note("Half done"), &["a.rs", "b.rs"])
+    };
+    let entry = written(folio.hand_off(request, &LINEAR, || None));
+    assert_eq!(entry.meta["uncommitted"], "a.rs, b.rs");
+    assert!(!entry.meta.contains_key("dirty"));
+}
+
+#[test]
+fn a_session_keeps_one_draft_until_it_finishes() {
+    let folio = working_folio();
+    let hand_off = |session: &str, mode: HandoffMode, uncommitted: &[&str]| {
+        written(folio.hand_off(from_session(session, mode, uncommitted), &LINEAR, || None))
+    };
+
+    let first = hand_off("s1", DRAFT, &["a.rs"]);
+    let second = hand_off("s1", DRAFT, &[]);
+    let other = hand_off("s2", DRAFT, &[]);
+
+    assert!(first.is_draft());
+    assert_eq!(first.meta["dirty"], "true");
+    assert_eq!(second.id, first.id);
+    assert!(!second.meta.contains_key("dirty"));
+    assert_ne!(other.id, first.id);
+
+    let finished = hand_off("s1", HandoffMode::Finished, &[]);
+    assert_eq!(finished.id, first.id);
+    assert!(!finished.is_draft());
+    assert_eq!(all_handoffs(&folio).len(), 2);
+}
+
+#[test]
+fn a_note_does_not_replace_the_draft_of_its_session() {
+    let folio = working_folio();
+    let hand_off = |mode: HandoffMode| {
+        written(folio.hand_off(from_session("s1", mode, &[]), &LINEAR, || None))
+    };
+
+    let draft = hand_off(DRAFT);
+    let finished = hand_off(note("Done"));
+
+    assert_ne!(draft.id, finished.id);
+    assert_eq!(all_handoffs(&folio).len(), 2);
+}
+
+#[test]
+fn a_hook_leaves_the_handoff_that_its_session_wrote() {
+    let folio = working_folio();
+    let hand_off = |session: &str, mode: HandoffMode| {
+        folio
+            .hand_off(from_session(session, mode, &[]), &LINEAR, || None)
+            .unwrap()
+    };
+    hand_off("s1", note("Done"));
+
+    assert!(matches!(hand_off("s1", HOOK_DRAFT), HandedOff::Kept));
+    assert_eq!(all_handoffs(&folio).len(), 1);
+    assert!(matches!(hand_off("s2", HOOK_DRAFT), HandedOff::Written(_)));
+}
+
+#[test]
+fn a_preview_shows_the_evidence_and_writes_nothing() {
+    let folio = working_folio();
+    folio
+        .create_ticket(
+            "acme-web",
+            NewTicket {
+                parent: Some("work".to_string()),
+                ..titled("Store state")
+            },
+        )
+        .unwrap();
+    let before = HandoffRequest {
+        checkout: Some(Checkout {
+            branch: Some("main".to_string()),
+            head: "fedcba9876".to_string(),
+            uncommitted: Vec::new(),
+        }),
+        ..from_session("s1", note("## Next\n- add a retry test"), &[])
+    };
+    written(folio.hand_off(before, &LINEAR, || None));
+    let preview = |history: History| {
+        let request = HandoffRequest {
+            last_message: Some("The retry fails".to_string()),
+            ..from_session("s2", HandoffMode::Preview, &["a.rs"])
+        };
+        match folio
+            .hand_off(request, &history, || {
+                panic!("a preview asks for no pull request")
+            })
+            .unwrap()
+        {
+            HandedOff::Preview(body) => body,
+            other => panic!("{other:?}"),
+        }
+    };
+
+    let known = preview(History {
+        commits: vec!["abc retry"],
+        contained: true,
+    });
+    assert_eq!(
+        known,
+        "## State\n\
+         - branch: feat/nav @ 0123456\n\
+         - commit: abc retry since fedcba9876\n\
+         - changed: large.rs (9 lines)\n\
+         - changed: small.rs (1 lines)\n\
+         - last message: The retry fails\n\
+         \n## Next\n\
+         - store-state: Store state\n\
+         - add a retry test\n\
+         \n## Traps\n\
+         - uncommitted: a.rs\n\
+         - drift: the last handoff was on main, this checkout is on feat/nav\n"
+    );
+    let rewritten = preview(History {
+        commits: vec!["abc retry"],
+        contained: false,
+    });
+    assert!(!rewritten.contains("abc retry"), "{rewritten}");
+    assert!(
+        rewritten.contains("drift: HEAD does not contain fedcba9 from the last handoff"),
+        "{rewritten}"
+    );
+    assert_eq!(all_handoffs(&folio).len(), 1);
+}
+
+fn checkpoint(folio: &Folio, session: &str, uncommitted: &[&str]) -> Option<Entry> {
+    let mut provenance = Provenance::new(EntrySource::Cli);
+    provenance.set_session(session);
+    let checkout = Checkout {
+        branch: Some("feat/nav".to_string()),
+        head: "0123456789".to_string(),
+        uncommitted: uncommitted.iter().map(|path| path.to_string()).collect(),
+    };
+    folio
+        .write_checkpoint("acme-web", "work", Some(checkout), provenance, &LINEAR)
+        .unwrap()
+}
+
+#[test]
+fn a_checkpoint_records_the_open_questions_and_the_files() {
+    let folio = working_folio();
+    folio
+        .create_interview(
+            "acme-web",
+            NewInterview {
+                topic: "Retry rules".to_string(),
+                issue: Some("work".to_string()),
+                terms: Vec::new(),
+                created_by: "tester".to_string(),
+            },
+        )
+        .unwrap();
+    for title in ["How many retries?", "How long?"] {
+        folio
+            .add_question(
+                "acme-web",
+                "retry-rules",
+                NewQuestion {
+                    title: title.to_string(),
+                    body: String::new(),
+                    options: Vec::new(),
+                    deps: Vec::new(),
+                    round: None,
+                },
+            )
+            .unwrap();
+    }
+    folio
+        .skip_question("acme-web", "retry-rules", "q2")
+        .unwrap();
+
+    let log = checkpoint(&folio, "s1", &["retry.rs"]).unwrap();
+
+    assert_eq!(log.kind, EntryKind::Log);
+    assert_eq!(log.branch, "feat/nav");
+    assert_eq!(log.commit(), Some("0123456789"));
+    assert!(log.comes_from(EntrySource::Hook, "s1"));
+    assert_eq!(
+        log.body,
+        "Checkpoint before compaction: feat/nav @ 0123456\n\
+         \n## Last verified change\n\
+         - no verify run recorded\n\
+         \n## Open questions\n\
+         - retry-rules q1: How many retries?\n\
+         \n## Files touched\n\
+         - changed: large.rs (9 lines)\n\
+         - changed: small.rs (1 lines)\n\
+         - uncommitted: retry.rs"
+    );
+}
+
+#[test]
+fn a_checkpoint_is_not_repeated_until_something_changes() {
+    let folio = working_folio();
+
+    assert!(checkpoint(&folio, "s1", &[]).is_some());
+    assert!(checkpoint(&folio, "s1", &[]).is_none());
+    assert!(checkpoint(&folio, "s2", &[]).is_some());
+    assert!(checkpoint(&folio, "s1", &["retry.rs"]).is_some());
 }

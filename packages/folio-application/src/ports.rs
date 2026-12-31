@@ -203,6 +203,19 @@ pub struct SyncReport {
     pub conflicts: Vec<String>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileChange {
+    pub path: String,
+    pub lines: u64,
+}
+
+pub trait CommitHistory {
+    fn has_commit(&self, commit: &str) -> bool;
+    fn head_contains(&self, commit: &str) -> bool;
+    fn commits_since(&self, base: &str) -> Vec<String>;
+    fn changes_since(&self, base: &str) -> Vec<FileChange>;
+}
+
 pub trait SyncPort: Send + Sync {
     fn status(&self) -> DomainResult<SyncStatus>;
     fn init(&self) -> DomainResult<SyncReport>;
