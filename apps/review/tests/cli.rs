@@ -102,7 +102,7 @@ impl Backend for FakeBackend {
         agent.seen = tree(&req.dir);
         agent.copy = Some(req.dir.clone());
         if let Some(error) = agent.error.take() {
-            return Err(LlmError::Run(error));
+            return Err(LlmError::Runner(claude_runner::Error::Run(error)));
         }
         Ok((agent.findings.clone(), fake_run("sha256:p")))
     }
@@ -111,7 +111,7 @@ impl Backend for FakeBackend {
         let mut agent = self.0.borrow_mut();
         agent.validate.push(req.clone());
         if let Some(error) = agent.error.take() {
-            return Err(LlmError::Run(error));
+            return Err(LlmError::Runner(claude_runner::Error::Run(error)));
         }
         Ok((agent.verdicts.clone(), fake_run("sha256:v")))
     }
@@ -1019,6 +1019,36 @@ fn discover_and_validate_run_only_as_b() {
         let (code, _, err) = f.run(&[command, &id, "--as", "a"]);
         assert_eq!(code, 2, "{command}");
         assert!(err.contains("--as b"), "{command}: {err}");
+    }
+    let agent = f.agent.borrow();
+    assert!(agent.discover.is_empty() && agent.validate.is_empty());
+}
+
+#[test]
+fn discover_and_validate_pass_the_budget_to_b() {
+    let f = setup(REPORT, 1);
+    let id = f.start();
+    f.submit_a(&id);
+
+    let (code, out, err) = f.run(&["discover", &id, "--as", "b", "--budget", "2"]);
+    assert_eq!(code, 0, "{out}{err}");
+    let (code, out, err) = f.run(&["validate", &id, "--as", "b", "--budget", "5.50"]);
+    assert_eq!(code, 0, "{out}{err}");
+
+    let agent = f.agent.borrow();
+    assert_eq!(agent.discover[0].budget.unwrap().to_string(), "2.00");
+    assert_eq!(agent.validate[0].budget.unwrap().to_string(), "5.50");
+}
+
+#[test]
+fn a_budget_above_the_cap_is_refused_before_the_model_runs() {
+    let f = setup(REPORT, 1);
+    let id = f.start();
+
+    for command in ["discover", "validate"] {
+        let (code, _, err) = f.run(&[command, &id, "--as", "b", "--budget", "5.51"]);
+        assert_eq!(code, 2, "{command}");
+        assert!(err.contains("5.50"), "{command}: {err}");
     }
     let agent = f.agent.borrow();
     assert!(agent.discover.is_empty() && agent.validate.is_empty());

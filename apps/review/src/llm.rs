@@ -1,5 +1,7 @@
+use std::fmt;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
+use std::str::FromStr;
 use std::time::Duration;
 
 use claude_runner::{READ_ONLY_TOOLS, Request, execute};
@@ -9,14 +11,16 @@ use sha2::{Digest, Sha256};
 
 use crate::review::Run;
 
-pub use claude_runner::{Call, Error as LlmError};
+pub use claude_runner::Call;
 
 pub const DEFAULT_MODEL: &str = "claude-sonnet-5-5";
 pub const SCHEMA_VERSION: &str = "1";
 pub const MAX_DIFF: usize = 200_000;
 pub const MAX_REPORT: usize = 50_000;
-const DISCOVER_BUDGET: &str = "1.00";
-const VALIDATE_BUDGET: &str = "0.50";
+const DISCOVER_BUDGET: Budget = Budget { cents: 100 };
+const VALIDATE_BUDGET: Budget = Budget { cents: 50 };
+const MAX_BUDGET: Budget = Budget { cents: 550 };
+const BUDGET_SPENT: &str = "error_max_budget_usd";
 
 const DISCOVER_TIMEOUT: Duration = Duration::from_secs(900);
 const VALIDATE_TIMEOUT: Duration = Duration::from_secs(600);
@@ -49,6 +53,32 @@ const VALIDATE_SCHEMA: &str = concat!(
 );
 
 const STANCES: [&str; 3] = ["confirmed", "disputed", "needs_evidence"];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Budget {
+    cents: u32,
+}
+
+impl fmt::Display for Budget {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}.{:02}", self.cents / 100, self.cents % 100)
+    }
+}
+
+impl FromStr for Budget {
+    type Err = String;
+
+    fn from_str(text: &str) -> Result<Self, String> {
+        text.parse::<f64>()
+            .ok()
+            .map(|usd| usd * 100.0)
+            .filter(|cents| (1.0..=f64::from(MAX_BUDGET.cents)).contains(cents))
+            .map(|cents| Budget {
+                cents: cents.round() as u32,
+            })
+            .ok_or_else(|| format!("use an amount in US dollars from 0.01 to {MAX_BUDGET}"))
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -114,6 +144,7 @@ pub struct DiscoverRequest {
     pub verification: String,
     pub untracked: Vec<String>,
     pub excluded: Vec<String>,
+    pub budget: Option<Budget>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
@@ -124,6 +155,17 @@ pub struct ValidateRequest {
     pub diff: String,
     pub findings: Vec<Claim>,
     pub own: Vec<Claim>,
+    pub budget: Option<Budget>,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum LlmError {
+    #[error(transparent)]
+    Runner(#[from] claude_runner::Error),
+    #[error(
+        "claude reached the budget of ${0} ({BUDGET_SPENT}). Nothing was recorded. Set a higher limit with --budget, up to {MAX_BUDGET}"
+    )]
+    BudgetSpent(Budget),
 }
 
 pub trait Backend {
@@ -154,21 +196,33 @@ impl Claude {
         }
     }
 
-    fn ask<T: DeserializeOwned>(&mut self, request: Request) -> Result<(T, Run), LlmError> {
+    fn ask<T: DeserializeOwned>(
+        &mut self,
+        budget: Budget,
+        request: Request,
+    ) -> Result<(T, Run), LlmError> {
         let sum = Sha256::digest(format!("{}\0{}", request.system, request.schema));
         let run = Run {
             model: self.model.clone(),
             prompt: format!("sha256:{}", hex(&sum)),
             schema: SCHEMA_VERSION.into(),
         };
+        let limit = budget.to_string();
         let request = Request {
             bin: &self.bin,
             model: &self.model,
             tools: READ_ONLY_TOOLS,
+            budget: &limit,
             env: &["FOLIO_REVIEW_INNER", "FOLIO_VERIFY_INNER"],
             ..request
         };
-        let answer = claude_runner::ask(request, |call| (self.run)(call))?;
+        let answer =
+            claude_runner::ask(request, |call| (self.run)(call)).map_err(|err| match err {
+                claude_runner::Error::Claude(kind) if kind == BUDGET_SPENT => {
+                    LlmError::BudgetSpent(budget)
+                }
+                err => err.into(),
+            })?;
         Ok((answer, run))
     }
 }
@@ -192,15 +246,17 @@ impl Backend for Claude {
             #[serde(default)]
             findings: Vec<Finding>,
         }
-        let (out, run): (Out, Run) = self.ask(Request {
-            dir: req.dir.clone(),
-            system: DISCOVER_PROMPT,
-            schema: DISCOVER_SCHEMA,
-            budget: DISCOVER_BUDGET,
-            timeout: DISCOVER_TIMEOUT,
-            prompt,
-            ..Request::default()
-        })?;
+        let (out, run): (Out, Run) = self.ask(
+            req.budget.unwrap_or(DISCOVER_BUDGET),
+            Request {
+                dir: req.dir.clone(),
+                system: DISCOVER_PROMPT,
+                schema: DISCOVER_SCHEMA,
+                timeout: DISCOVER_TIMEOUT,
+                prompt,
+                ..Request::default()
+            },
+        )?;
         let kept = out
             .findings
             .into_iter()
@@ -237,15 +293,17 @@ impl Backend for Claude {
             #[serde(default)]
             verdicts: Vec<Verdict>,
         }
-        let (out, run): (Out, Run) = self.ask(Request {
-            dir: req.dir.clone(),
-            system: VALIDATE_PROMPT,
-            schema: VALIDATE_SCHEMA,
-            budget: VALIDATE_BUDGET,
-            timeout: VALIDATE_TIMEOUT,
-            prompt,
-            ..Request::default()
-        })?;
+        let (out, run): (Out, Run) = self.ask(
+            req.budget.unwrap_or(VALIDATE_BUDGET),
+            Request {
+                dir: req.dir.clone(),
+                system: VALIDATE_PROMPT,
+                schema: VALIDATE_SCHEMA,
+                timeout: VALIDATE_TIMEOUT,
+                prompt,
+                ..Request::default()
+            },
+        )?;
         let mut kept: Vec<Verdict> = Vec::new();
         for mut verdict in out.verdicts {
             let known = req.findings.iter().any(|c| c.id == verdict.finding);

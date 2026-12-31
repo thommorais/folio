@@ -38,6 +38,12 @@ You are Agent A, the agent that wrote the change. Agent B is a separate `claude 
    folio-review discover <review> --as b
    ```
 
+   A run of B has a spending limit: 1.00 US dollars for `discover` and 0.50 for `validate`. If a run stops at the limit, it records nothing. Run the step again with a higher limit, at most 5.50:
+
+   ```sh
+   folio-review validate <review> --as b --budget 1.50
+   ```
+
 4. Show your findings to B. B gives `confirmed`, `disputed` or `needs_evidence` on each. This step refuses to run before step 3.
 
    ```sh
