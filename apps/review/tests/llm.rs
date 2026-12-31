@@ -4,7 +4,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use folio_review::llm::{
-    Backend, Call, Claim, Claude, DEFAULT_MODEL, DiscoverRequest, MAX_DIFF, SCHEMA_VERSION,
+    Backend, Budget, Call, Claim, Claude, DEFAULT_MODEL, DiscoverRequest, MAX_DIFF, SCHEMA_VERSION,
     ValidateRequest,
 };
 use tempfile::TempDir;
@@ -245,4 +245,72 @@ fn validate_sends_both_sets_and_keeps_only_known_verdicts() {
     assert_eq!(call.dir, dir.path());
     assert_eq!(call.timeout, Duration::from_secs(600));
     assert!(call.argv.join(" ").contains("--tools Read,Glob,Grep"));
+}
+
+fn budget_arg(call: &Call) -> String {
+    let at = call
+        .argv
+        .iter()
+        .position(|arg| arg == "--max-budget-usd")
+        .unwrap();
+    call.argv[at + 1].clone()
+}
+
+#[test]
+fn each_stage_has_a_default_budget_that_a_request_can_replace() {
+    let dir = copy_dir();
+    for (budget, discover, validate) in [(None, "1.00", "0.50"), (Some("2.5"), "2.50", "2.50")] {
+        let budget = budget.map(|text| text.parse::<Budget>().unwrap());
+
+        let (mut claude, got) = fake(&findings_reply(&[]));
+        claude
+            .discover(&DiscoverRequest {
+                dir: dir.path().to_path_buf(),
+                budget,
+                ..DiscoverRequest::default()
+            })
+            .unwrap();
+        assert_eq!(budget_arg(got.borrow().as_ref().unwrap()), discover);
+
+        let (mut claude, got) = fake(r#"{"is_error":false,"structured_output":{"verdicts":[]}}"#);
+        claude
+            .validate(&ValidateRequest {
+                dir: dir.path().to_path_buf(),
+                budget,
+                ..ValidateRequest::default()
+            })
+            .unwrap();
+        assert_eq!(budget_arg(got.borrow().as_ref().unwrap()), validate);
+    }
+}
+
+#[test]
+fn a_budget_is_more_than_zero_and_at_most_the_cap() {
+    for (text, want) in [("0.01", "0.01"), ("3", "3.00"), ("5.50", "5.50")] {
+        assert_eq!(text.parse::<Budget>().unwrap().to_string(), want);
+    }
+    for text in [
+        "0", "0.001", "-1", "5.501", "5.51", "NaN", "inf", "much", "",
+    ] {
+        let err = text.parse::<Budget>().unwrap_err();
+        assert!(err.contains("5.50"), "{text}: {err}");
+    }
+}
+
+#[test]
+fn a_spent_budget_names_the_limit_and_the_flag() {
+    let dir = copy_dir();
+    let (mut claude, _) = fake(r#"{"is_error":true,"subtype":"error_max_budget_usd"}"#);
+
+    let err = claude
+        .validate(&ValidateRequest {
+            dir: dir.path().to_path_buf(),
+            ..ValidateRequest::default()
+        })
+        .unwrap_err()
+        .to_string();
+
+    for want in ["error_max_budget_usd", "$0.50", "--budget", "5.50"] {
+        assert!(err.contains(want), "{want} not in {err}");
+    }
 }

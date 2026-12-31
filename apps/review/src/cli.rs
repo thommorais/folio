@@ -128,6 +128,12 @@ struct AgentArgs {
     review: String,
     #[arg(long = "as", help = "the agent that runs: b")]
     actor: String,
+    #[arg(
+        long,
+        value_name = "USD",
+        help = "spending limit for this run, at most 5.50 [default: 1.00 for discover, 0.50 for validate]"
+    )]
+    budget: Option<llm::Budget>,
 }
 
 #[derive(Subcommand)]
@@ -1049,6 +1055,7 @@ fn discover(
         verification,
         untracked: workspace.untracked.clone(),
         excluded: current.start.excluded.clone(),
+        budget: args.budget,
     })?;
     for finding in &found {
         let sum = Sha256::digest(format!(
@@ -1156,6 +1163,7 @@ fn validate(
         diff: workspace.diff.clone(),
         findings: pending.clone(),
         own,
+        budget: args.budget,
     })?;
     drop(workspace);
 
