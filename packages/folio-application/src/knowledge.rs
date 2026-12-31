@@ -101,6 +101,10 @@ impl Folio {
         if let Some(source) = update.source {
             note.set_source(source, now)?;
         }
+        if !update.meta.is_empty() {
+            note.meta.extend(update.meta);
+            note.updated_at = now;
+        }
         self.knowledge.put(self.stamped(&mut note))?;
         if note.slug != before.slug {
             self.knowledge.delete(&before)?;
@@ -127,7 +131,7 @@ impl Folio {
         let mut candidate = base.clone();
         let mut suffix = 2;
         while self.raw.knowledge.by_slug(&candidate)?.is_some() {
-            candidate = Slug::parse(&format!("{}-{suffix}", base.as_str()))?;
+            candidate = crate::resolve::numbered_slug(&base, suffix)?;
             suffix += 1;
             if suffix > 1000 {
                 return Err(DomainError::Conflict(

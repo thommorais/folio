@@ -122,6 +122,12 @@ impl SessionActor {
     }
 }
 
+pub const CAPTURE: &str = "capture";
+pub const LIVE_CAPTURE: &str = "live capture";
+pub const CAPTURED_LIVE: &str = "live";
+pub const CAPTURED_LATER: &str = "imported";
+pub const CAPTURED_NOTHING: &str = "none";
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Session {
     pub id: Id,
@@ -196,6 +202,14 @@ impl Session {
     pub fn detach(&mut self, now: DateTime<Utc>) {
         self.ticket_id = None;
         self.updated_at = now;
+    }
+
+    pub fn capture_level(&self) -> &'static str {
+        match self.meta.get(CAPTURE).map(String::as_str) {
+            Some(CAPTURED_LIVE) => LIVE_CAPTURE,
+            Some(CAPTURED_NOTHING) => "no transcript",
+            _ => "imported",
+        }
     }
 
     pub fn finish(&mut self, status: SessionStatus, ended_at: DateTime<Utc>) {

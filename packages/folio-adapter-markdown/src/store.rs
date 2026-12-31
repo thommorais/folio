@@ -1,13 +1,16 @@
 use std::collections::BTreeMap;
+use std::collections::HashSet;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use folio_application::ports::{
+    RelationStore,
     ClaimStore, DecisionStore, EntryStore, FeedbackStore, InterviewEventStore, InterviewStore,
     KnowledgeStore, PlanStore, ProjectStore, SessionBlobStore, SessionEventStore, SessionStore,
     TicketEventStore, TicketStore, WorkspaceInfo, WorkspaceStore,
 };
+use folio_domain::relation::{Relation, RelationKind};
 use folio_domain::{
     Claim, Decision, DomainError, DomainResult, Entry, EntryKind, Feedback, Id, Interview,
     InterviewEvent, Knowledge, Plan, Project, Session, SessionActor, SessionEvent,
@@ -450,6 +453,81 @@ fn remove_record(path: &Path) -> DomainResult<()> {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(io_error(error)),
         _ => Ok(()),
     }
+}
+
+pub fn check_project_folder(folder: &Path, workspace: &Path) -> DomainResult<()> {
+    let manifest = folder.join("project.md");
+    let (project, _) = read_record(&manifest)?;
+    let refuse = |path: &Path, reason: &str| {
+        Err(DomainError::Invalid {
+            field: "import",
+            reason: format!("{}: {reason}", path.display()),
+        })
+    };
+    if project.kind != "project" || !is_plain(&project.id) {
+        return refuse(&manifest, "not a project record");
+    }
+    let mut used = record_ids(&workspace.join("projects"))?;
+    used.extend(record_ids(&workspace.join("knowledge"))?);
+    for entry in WalkDir::new(folder) {
+        let entry = entry.map_err(|error| DomainError::Storage(error.to_string()))?;
+        let path = entry.path();
+        if !entry.file_type().is_file() || path == manifest {
+            continue;
+        }
+        let extension = path.extension().and_then(|value| value.to_str());
+        if extension == Some("json") && path.parent() == Some(&folder.join("relations")) {
+            parse_relation(&fs::read_to_string(path).map_err(io_error)?)?;
+        }
+        if extension != Some("md") {
+            continue;
+        }
+        let text = fs::read_to_string(path).map_err(io_error)?;
+        if !text.starts_with("---") {
+            continue;
+        }
+        let (record, _) = parse_record(&text)?;
+        if record.kind == "project" {
+            return refuse(path, "a second project record");
+        }
+        if !is_plain(&record.id) {
+            return refuse(path, "its id is not a plain name");
+        }
+        let version = path
+            .parent()
+            .and_then(Path::parent)
+            .is_some_and(|folder| folder.ends_with("decisions"));
+        if !version && !used.insert(record.id.clone()) {
+            return refuse(path, "its id is already in use");
+        }
+        if record.project.as_ref().is_some_and(|id| id != &project.id) {
+            return refuse(path, "it belongs to another project");
+        }
+    }
+    Ok(())
+}
+
+fn record_ids(folder: &Path) -> DomainResult<HashSet<String>> {
+    let mut ids = HashSet::new();
+    for entry in WalkDir::new(folder).into_iter().filter_map(Result::ok) {
+        let path = entry.path();
+        if !entry.file_type().is_file()
+            || path.extension().and_then(|value| value.to_str()) != Some("md")
+        {
+            continue;
+        }
+        let text = fs::read_to_string(path).map_err(io_error)?;
+        if text.starts_with("---")
+            && let Ok((record, _)) = parse_record(&text)
+        {
+            ids.insert(record.id);
+        }
+    }
+    Ok(ids)
+}
+
+fn is_plain(id: &str) -> bool {
+    !id.is_empty() && sanitize_component(id) == id
 }
 
 fn read_record(path: &Path) -> DomainResult<(Frontmatter, String)> {
@@ -1006,6 +1084,67 @@ impl TicketEventFile {
             self.meta,
         ))
     }
+}
+
+impl RelationStore for MarkdownStore {
+    fn put(&self, project: &Id, relation: &Relation) -> DomainResult<()> {
+        let path = self
+            .project_dir_by_id(project)?
+            .join("relations")
+            .join(format!("{}.json", relation.id));
+        let record = serde_json::json!({
+            "id": relation.id.to_string(),
+            "from": relation.from.to_string(),
+            "to": relation.to.to_string(),
+            "kind": relation.kind.as_str(),
+            "reason": relation.reason,
+            "created_by": relation.created_by,
+            "created_at": relation.created_at,
+        });
+        write_atomic(&path, &format!("{record:#}\n"))
+    }
+
+    fn list(&self, project: &Id) -> DomainResult<Vec<Relation>> {
+        let folder = self.project_dir_by_id(project)?.join("relations");
+        if !folder.exists() {
+            return Ok(Vec::new());
+        }
+        let mut relations = Vec::new();
+        for entry in fs::read_dir(folder).map_err(io_error)? {
+            let path = entry.map_err(io_error)?.path();
+            if path.extension().and_then(|value| value.to_str()) != Some("json") {
+                continue;
+            }
+            let text = fs::read_to_string(&path).map_err(io_error)?;
+            relations.push(parse_relation(&text).map_err(|error| {
+                DomainError::Storage(format!("{}: {error}", path.display()))
+            })?);
+        }
+        Ok(relations)
+    }
+}
+
+fn parse_relation(text: &str) -> DomainResult<Relation> {
+    let broken = |reason: String| DomainError::Storage(format!("relation record: {reason}"));
+    let value: serde_json::Value =
+        serde_json::from_str(text).map_err(|error| broken(error.to_string()))?;
+    let field = |name: &str| {
+        value[name]
+            .as_str()
+            .map(str::to_string)
+            .ok_or_else(|| broken(format!("no {name}")))
+    };
+    Ok(Relation {
+        id: Id::new(field("id")?),
+        from: Id::new(field("from")?),
+        to: Id::new(field("to")?),
+        kind: RelationKind::parse(&field("kind")?)?,
+        reason: field("reason")?,
+        created_by: field("created_by")?,
+        created_at: field("created_at")?
+            .parse()
+            .map_err(|error: chrono::ParseError| broken(error.to_string()))?,
+    })
 }
 
 impl ClaimStore for MarkdownStore {

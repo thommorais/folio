@@ -177,6 +177,8 @@ impl Folio {
     }
 }
 
-fn numbered_slug(base: &Slug, suffix: usize) -> DomainResult<Slug> {
-    Slug::parse(&format!("{}-{suffix}", base.as_str()))
+pub(crate) fn numbered_slug(base: &Slug, suffix: usize) -> DomainResult<Slug> {
+    let number = format!("-{suffix}");
+    let kept: String = base.as_str().chars().take(80 - number.len()).collect();
+    Slug::parse(&format!("{}{number}", kept.trim_end_matches('-')))
 }

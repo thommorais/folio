@@ -162,6 +162,11 @@ impl Folio {
         let project = self.project(project_ref)?;
         let mut decision = self.decision(&project, number)?;
         let mut replacement = self.decision(&project, by_number)?;
+        if replacement.status == DecisionStatus::Superseded {
+            return Err(DomainError::Conflict(
+                "a superseded decision cannot replace another".to_string(),
+            ));
+        }
         let now = self.clock.now();
         decision.supersede(replacement.id.clone(), now)?;
         replacement.supersedes = Some(decision.id.clone());
@@ -203,7 +208,7 @@ impl Folio {
         let mut candidate = base.clone();
         let mut suffix = 2;
         while existing.iter().any(|decision| decision.slug == candidate) {
-            candidate = Slug::parse(&format!("{}-{suffix}", base.as_str()))?;
+            candidate = crate::resolve::numbered_slug(&base, suffix)?;
             suffix += 1;
             if suffix > 1000 {
                 return Err(DomainError::Conflict(

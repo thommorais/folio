@@ -928,6 +928,7 @@ pub struct SessionView {
     pub ended_at: Option<DateTime<Utc>>,
     pub status: String,
     pub event_count: u32,
+    pub capture: &'static str,
     pub meta: BTreeMap<String, String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -950,6 +951,7 @@ impl From<&Session> for SessionView {
             ended_at: session.ended_at,
             status: session.status.as_str().to_string(),
             event_count: session.event_count,
+            capture: session.capture_level(),
             meta: session.meta.clone(),
             created_at: session.created_at,
             updated_at: session.updated_at,
@@ -997,6 +999,8 @@ pub struct SessionDetailView {
 
 #[derive(Serialize)]
 pub struct CaptureStatusView {
+    pub failed: usize,
+    pub queued: usize,
     pub sessions: usize,
     pub events: usize,
     pub raw_files: usize,
@@ -1048,6 +1052,7 @@ pub struct DoctorView {
     pub sessions: usize,
     pub raw_files: usize,
     pub raw_bytes: u64,
+    pub thread_save: Vec<String>,
 }
 
 #[derive(Serialize)]

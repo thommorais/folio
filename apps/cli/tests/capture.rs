@@ -602,3 +602,216 @@ fn the_post_tool_hook_captures_after_tools_that_touch_files() {
     assert!(!events.is_empty());
     assert!(events.iter().all(|event| event["kind"] != "snapshot"));
 }
+
+fn level(root: &Path, id: &str) -> String {
+    let shown = folio(root, &["session", "show", "-p", "acme-web", id, "--json"]);
+    let value: serde_json::Value = serde_json::from_slice(&shown.stdout).unwrap();
+    let session = value.get("session").unwrap_or(&value);
+    session["capture"].as_str().unwrap().to_string()
+}
+
+#[test]
+fn a_session_states_how_much_of_it_was_captured() {
+    let directory = workspace();
+    let root = directory.path().join("workspace");
+    let source = directory.path().join("claude");
+    let path = transcript(&source, "abc");
+
+    folio(&root, &["capture", "import", source.to_str().unwrap()]);
+    assert_eq!(level(&root, "abc"), "imported");
+
+    folio(&root, &["capture", "watch", "--once", path.to_str().unwrap()]);
+    assert_eq!(level(&root, "abc"), "live capture");
+
+    folio(&root, &["capture", "import", source.to_str().unwrap()]);
+    assert_eq!(level(&root, "abc"), "live capture");
+
+    folio(&root, &["project", "update", "acme-web", "--capture", "metadata"]);
+    folio(&root, &["capture", "import", source.to_str().unwrap()]);
+    assert_eq!(level(&root, "abc"), "no transcript");
+}
+
+#[test]
+fn watching_an_old_transcript_counts_as_an_import() {
+    let directory = workspace();
+    let root = directory.path().join("workspace");
+    let source = directory.path().join("claude");
+    let path = transcript(&source, "old");
+    let yesterday = std::time::SystemTime::now() - std::time::Duration::from_secs(86_400);
+    std::fs::File::options()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_modified(yesterday)
+        .unwrap();
+
+    folio(&root, &["capture", "watch", "--once", path.to_str().unwrap()]);
+
+    assert_eq!(level(&root, "old"), "imported");
+}
+
+fn observe(root: &Path, event: &str, body: &serde_json::Value, envs: &[(&str, &str)]) -> Output {
+    use std::io::Write;
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .arg("--root")
+        .arg(root)
+        .args(["capture", "hook", "--event", event])
+        .env_remove("FOLIO_CAPTURE")
+        .env_remove("FOLIO_PROJECT")
+        .env_remove("FOLIO_TICKET")
+        .envs(envs.iter().copied())
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(body.to_string().as_bytes())
+        .unwrap();
+    child.wait_with_output().unwrap()
+}
+
+fn observation(source_app: &str, transcript: &Path, project: &Path) -> serde_json::Value {
+    serde_json::json!({
+        "version": 1,
+        "source_app": source_app,
+        "session_id": "abc",
+        "project": project,
+        "transcript_path": transcript,
+    })
+}
+
+fn ack(output: &Output) -> serde_json::Value {
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+
+#[test]
+fn a_normalized_observation_is_enqueued_and_captured() {
+    let directory = workspace();
+    let root = directory.path().join("workspace");
+    let path = transcript(&directory.path().join("claude"), "abc");
+
+    let output = observe(&root, "session_end", &observation("claude-code", &path, &root), &[]);
+
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(ack(&output)["status"], "enqueued");
+    assert_eq!(ack(&output)["queued"], 0);
+    assert_eq!(level(&root, "abc"), "live capture");
+}
+
+#[test]
+fn a_disabled_capture_is_skipped_and_stores_nothing() {
+    let directory = workspace();
+    let root = directory.path().join("workspace");
+    let path = transcript(&directory.path().join("claude"), "abc");
+    let body = observation("claude-code", &path, &root);
+
+    let output = observe(&root, "stop", &body, &[("FOLIO_CAPTURE", "0")]);
+
+    assert!(output.status.success());
+    assert_eq!(ack(&output)["status"], "skipped");
+    assert!(!root.join(".folio/spool").exists());
+}
+
+#[test]
+fn a_bad_observation_is_rejected_with_a_reason() {
+    let directory = workspace();
+    let root = directory.path().join("workspace");
+    let path = transcript(&directory.path().join("claude"), "abc");
+    let good = observation("claude-code", &path, &root);
+    let mut missing = good.clone();
+    missing.as_object_mut().unwrap().remove("transcript_path");
+    let mut unknown = good.clone();
+    unknown["source_app"] = "notepad".into();
+    let mut huge = good.clone();
+    huge["strategy"] = "x".repeat(17_000).into();
+
+    for (event, body) in [
+        ("stop", missing),
+        ("stop", unknown),
+        ("stop", huge),
+        ("lunch", good),
+    ] {
+        let output = observe(&root, event, &body, &[]);
+        assert_eq!(output.status.code(), Some(4), "{event}");
+        assert_eq!(ack(&output)["status"], "rejected");
+        assert!(ack(&output)["reason"].as_str().is_some());
+    }
+}
+
+#[test]
+fn an_observation_that_cannot_be_imported_stays_queued() {
+    let directory = workspace();
+    let root = directory.path().join("workspace");
+    let missing = directory.path().join("claude/later.jsonl");
+
+    let output = observe(&root, "stop", &observation("claude-code", &missing, &root), &[]);
+
+    assert_eq!(ack(&output)["queued"], 1);
+    let status = folio(&root, &["capture", "status"]);
+    assert!(String::from_utf8_lossy(&status.stdout).contains("queued: 1"));
+
+    transcript(&directory.path().join("claude"), "later");
+    let path = transcript(&directory.path().join("claude"), "abc");
+    let output = observe(&root, "stop", &observation("claude-code", &path, &root), &[]);
+    assert_eq!(ack(&output)["queued"], 0);
+}
+
+#[test]
+fn a_queued_observation_keeps_its_project_and_is_given_up_when_old_and_retried() {
+    let directory = workspace();
+    let root = directory.path().join("workspace");
+    let missing = directory.path().join("claude/gone.jsonl");
+    let body = observation("claude-code", &missing, &root);
+
+    observe(&root, "stop", &body, &[]);
+    let queued = std::fs::read_dir(root.join(".folio/spool"))
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.path())
+        .find(|path| path.extension().is_some_and(|extension| extension == "json"))
+        .unwrap();
+    let mut record: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&queued).unwrap()).unwrap();
+    assert_eq!(record["bound_project"], "acme-web");
+    record["queued_at"] = "2026-01-01T00:00:00Z".into();
+    std::fs::write(&queued, record.to_string()).unwrap();
+
+    let path = transcript(&directory.path().join("claude"), "abc");
+    for _ in 0..5 {
+        observe(&root, "stop", &observation("claude-code", &path, &root), &[]);
+    }
+
+    let status = String::from_utf8_lossy(&folio(&root, &["capture", "status"]).stdout).into_owned();
+    assert!(status.contains("queued: 0"), "{status}");
+    assert!(status.contains("failed: 1"), "{status}");
+}
+
+#[test]
+fn the_workspace_is_found_above_the_project_folder() {
+    let directory = workspace();
+    let root = directory.path().join("workspace");
+    let folder = root.join("code");
+    std::fs::create_dir_all(&folder).unwrap();
+    let path = transcript(&directory.path().join("claude"), "abc");
+    let body = observation("claude-code", &path, &folder);
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_folio"))
+        .args(["capture", "hook", "--event", "stop"])
+        .current_dir(directory.path())
+        .env_remove("FOLIO_ROOT")
+        .env_remove("FOLIO_CAPTURE")
+        .env_remove("FOLIO_PROJECT")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::io::Write::write_all(&mut child.stdin.take().unwrap(), body.to_string().as_bytes())
+        .unwrap();
+
+    assert_eq!(ack(&child.wait_with_output().unwrap())["status"], "enqueued");
+}

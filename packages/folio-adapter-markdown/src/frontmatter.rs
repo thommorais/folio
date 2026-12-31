@@ -71,6 +71,8 @@ pub struct Frontmatter {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub superseded_by: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub superseded_at: Option<DateTime<Utc>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decided_at: Option<DateTime<Utc>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub terms: Vec<InterviewTermFile>,
@@ -358,6 +360,7 @@ impl Frontmatter {
             question: String::new(),
             supersedes: None,
             superseded_by: None,
+            superseded_at: None,
             decided_at: None,
             terms: Vec::new(),
             questions: Vec::new(),
@@ -648,6 +651,7 @@ impl Frontmatter {
             question: decision.question_id.clone(),
             supersedes: decision.supersedes.as_ref().map(ToString::to_string),
             superseded_by: decision.superseded_by.as_ref().map(ToString::to_string),
+            superseded_at: decision.superseded_at,
             decided_at: decision.decided_at,
             context: content.context.clone(),
             chosen: content.chosen.clone(),
@@ -1171,6 +1175,7 @@ impl Frontmatter {
             Some(value) => Some(Id::parse(value)?),
             None => None,
         };
+        decision.superseded_at = self.superseded_at;
         decision.updated_at = self.updated_at;
         decision.audit = audit;
         Ok(decision)

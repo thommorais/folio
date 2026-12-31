@@ -404,7 +404,7 @@ impl Folio {
         let mut candidate = base.clone();
         let mut suffix = 2;
         while existing.iter().any(|interview| interview.slug == candidate) {
-            candidate = Slug::parse(&format!("{}-{suffix}", base.as_str()))?;
+            candidate = crate::resolve::numbered_slug(&base, suffix)?;
             suffix += 1;
             if suffix > 1000 {
                 return Err(DomainError::Conflict(

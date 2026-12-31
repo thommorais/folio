@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "integrations": [
+    {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "capabilities": [
+        "context",
+        "search",
+        "write",
+        "auto_capture",
+        "pre_compaction",
+        "handoff"
+      ],
+      "autonomy": {
+        "bootstrap": "automatic",
+        "recall": "guided",
+        "capture": "automatic",
+        "distill": "manual"
+      },
+      "thread_save": "full",
+      "install": {
+        "command": "folio init --path WORKSPACE --project PROJECT --agent claude --hooks",
+        "agent": "claude"
+      },
+      "contract": {
+        "install_surface": "CLAUDE.md block and hooks in the Claude settings",
+        "local_commands": "yes",
+        "lifecycle_events": "SessionStart, Stop, PreCompact, PostToolUse",
+        "session_id": "session_id in the hook payload",
+        "transcript_path": "transcript_path in the hook payload",
+        "flush_timing": "not verified",
+        "delegated_agents": "isSidechain in the transcript",
+        "user_override": "CLAUDE.md for behavior; hooks in the settings, FOLIO_CAPTURE=0 or the project capture policy for capture"
+      }
+    },
+    {
+      "id": "codex",
+      "name": "Codex",
+      "capabilities": [
+        "search",
+        "write",
+        "handoff"
+      ],
+      "autonomy": {
+        "bootstrap": "guided",
+        "recall": "guided",
+        "capture": "manual",
+        "distill": "manual"
+      },
+      "thread_save": "import",
+      "install": {
+        "command": "folio init --path WORKSPACE --project PROJECT --agent codex",
+        "agent": "codex"
+      },
+      "contract": {
+        "install_surface": "AGENTS.md block",
+        "local_commands": "yes",
+        "lifecycle_events": "none used by folio",
+        "session_id": "payload.id of the session_meta line",
+        "transcript_path": "~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl",
+        "flush_timing": "not verified",
+        "delegated_agents": "payload.thread_source is subagent; guardian_review rollouts are skipped",
+        "user_override": "AGENTS.md"
+      }
+    }
+  ]
+}

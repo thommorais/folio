@@ -1,18 +1,24 @@
 mod backfill;
 pub mod capture;
 mod claims;
+mod crystals;
 mod decisions;
+mod distilling;
 mod entries;
 mod feedback;
+mod flagging;
 mod interviews;
 mod knowledge;
 mod live;
 mod locate;
+mod pins;
 mod plans;
 mod projects;
+mod relations;
 mod removal;
 mod resolve;
 mod resume;
+mod rules;
 mod search;
 mod session_summary;
 mod tags;
@@ -40,9 +46,14 @@ pub use crate::input::{
 };
 pub use crate::interviews::{FinishedInterview, PendingInterview};
 pub use crate::locate::Target;
+pub use crate::pins::Pinned;
 pub use crate::ports::WorkspaceInfo;
+pub use crate::crystals::Crystal;
+pub use crate::distilling::{ATTRIBUTIONS, Candidate, CandidateKind, Proposal};
+pub use crate::relations::Linked;
 pub use crate::removal::{PurgeFilter, Purged, Removal};
 pub use crate::resume::Resume;
+pub use crate::rules::Rule;
 pub use crate::tags::TagCount;
 
 pub struct Folio {
