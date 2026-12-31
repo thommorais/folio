@@ -1,5 +1,7 @@
 type SessionStatus = 'live' | 'ended' | 'incomplete'
 
+type CaptureLevel = 'live capture' | 'imported' | 'no transcript'
+
 type Session = {
 	readonly id: string
 	readonly sourceId: string
@@ -12,6 +14,7 @@ type Session = {
 	readonly endedAt: Date | undefined
 	readonly status: SessionStatus
 	readonly eventCount: number
+	readonly capture: CaptureLevel
 }
 
 type SessionEvent = {
@@ -99,4 +102,4 @@ const durationOf = (start: Date, end: Date | undefined, now: Date): string => {
 }
 
 export { durationOf, timelineOf }
-export type { RowType, Session, SessionDetail, SessionEvent, SessionStatus, TimelineGroup, TimelineRow }
+export type { CaptureLevel, RowType, Session, SessionDetail, SessionEvent, SessionStatus, TimelineGroup, TimelineRow }

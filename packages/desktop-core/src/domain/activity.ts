@@ -8,6 +8,7 @@ const ACTIVITY_KINDS = [
 	'interview',
 	'feedback',
 	'verify',
+	'flag',
 ] as const
 
 type ActivityKind = (typeof ACTIVITY_KINDS)[number]

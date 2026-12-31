@@ -34,6 +34,7 @@ const recordsContent = {
 			interview: t({ en: 'Interview' }),
 			feedback: t({ en: 'Feedback' }),
 			verify: t({ en: 'Check' }),
+			flag: t({ en: 'Flag' }),
 		},
 		progress: t({ en: 'children done' }),
 		audit: {

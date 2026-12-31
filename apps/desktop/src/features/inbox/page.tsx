@@ -16,7 +16,7 @@ import { PageHeader } from '_/features/project/page-header'
 
 type GroupBy = 'project' | 'kind'
 
-const KIND_ORDER: readonly ActivityKind[] = ['interview', 'handoff', 'feedback', 'verify']
+const KIND_ORDER: readonly ActivityKind[] = ['interview', 'handoff', 'feedback', 'verify', 'flag']
 
 const groupKey = (item: InboxItem, groupBy: GroupBy): string =>
 	groupBy === 'project' ? item.projectName || 'Workspace' : item.kind
@@ -25,6 +25,7 @@ const kindDescription = (kind: ActivityKind, content: ReturnType<typeof useIntla
 	if (kind === 'interview') return content.interview.value
 	if (kind === 'handoff') return content.handoff.value
 	if (kind === 'feedback') return content.feedback.value
+	if (kind === 'flag') return content.flag.value
 	return content.check.value
 }
 

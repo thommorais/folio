@@ -24,6 +24,7 @@ const GLYPHS: Record<ActivityKind, { readonly svg: string; readonly color: strin
 	interview: { svg: MessagesSquare, color: 'text-amber' },
 	feedback: { svg: MessageSquare, color: 'text-muted' },
 	verify: { svg: ShieldCheck, color: 'text-red' },
+	flag: { svg: ShieldCheck, color: 'text-amber' },
 }
 
 const KindLabel = (props: { readonly kind: ActivityKind; readonly class?: string }) => {

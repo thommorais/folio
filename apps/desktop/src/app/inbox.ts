@@ -1,6 +1,8 @@
 import type { InboxItem } from '@thom/desktop-core/domain/activity'
 import { entryHeadline } from '@thom/desktop-core/domain/entry'
 import { isTerminal } from '@thom/desktop-core/domain/ticket'
+import type { Flag } from '@thom/desktop-core/domain/flag'
+import type { FlagsPort } from '@thom/desktop-core/ports/flags'
 import type { InboxPort } from '@thom/desktop-core/ports/inbox'
 import type { EntriesPort } from '@thom/desktop-core/ports/entries'
 import { openQuestions } from '@thom/desktop-core/domain/interview'
@@ -9,7 +11,7 @@ import type { InterviewsPort } from '@thom/desktop-core/ports/interviews'
 import type { ProjectsPort } from '@thom/desktop-core/ports/projects'
 import type { TicketsPort } from '@thom/desktop-core/ports/tickets'
 import { err, ok, type Safe } from '@thom/safe-return'
-import { interviewPath, projectPath, ticketPath } from './route-paths'
+import { decisionPath, docPath, interviewPath, projectPath, sessionPath, ticketPath } from './route-paths'
 
 type InboxSources = {
 	readonly projects: ProjectsPort
@@ -17,6 +19,14 @@ type InboxSources = {
 	readonly entries: EntriesPort
 	readonly feedback: FeedbackPort
 	readonly interviews: InterviewsPort
+	readonly flags?: FlagsPort
+}
+
+const flagPath = (project: string, flag: Flag): string => {
+	if (flag.record === 'ticket') return ticketPath(project, flag.slug)
+	if (flag.record === 'doc') return docPath(project, flag.slug)
+	if (flag.record === 'session') return sessionPath(project, flag.slug)
+	return decisionPath(project, flag.slug)
 }
 
 const createDerivedInbox = (sources: InboxSources): InboxPort => ({
@@ -80,6 +90,21 @@ const createDerivedInbox = (sources: InboxSources): InboxPort => ({
 					projectSlug: project.slug,
 					href: projectPath(project.slug, 'feedback'),
 					at: item.updatedAt,
+					unread: true,
+				})
+			}
+
+			const flags = await sources.flags?.list(project.slug)
+			for (const flag of flags?.success ? flags.data : []) {
+				items.push({
+					id: `flag:${flag.kind}:${flag.id}:${flag.at.getTime()}`,
+					kind: 'flag',
+					title: flag.title,
+					preview: flag.reason,
+					projectName: project.name,
+					projectSlug: project.slug,
+					href: flagPath(project.slug, flag),
+					at: flag.at,
 					unread: true,
 				})
 			}

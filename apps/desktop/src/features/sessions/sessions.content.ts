@@ -33,6 +33,11 @@ const sessionsContent = {
 			snapshot: t({ en: 'Snapshot' }),
 		},
 		failed: t({ en: 'failed' }),
+		capture: {
+			'live capture': t({ en: 'Live capture' }),
+			imported: t({ en: 'Imported' }),
+			'no transcript': t({ en: 'No transcript' }),
+		},
 	},
 } satisfies Dictionary
 
