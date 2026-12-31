@@ -2,12 +2,14 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
 use folio_application::ports::{SyncReport, SyncStatus, WorkspaceInfo};
-use folio_application::{FinishedInterview, PendingInterview, Removal, Resume, TagCount};
+use folio_application::{
+    CapturedSession, FinishedInterview, PendingInterview, Removal, Resume, TagCount,
+};
 use folio_domain::{
     Claim, Decision, DecisionOption, Entry, Feedback, FeedbackAnchor, FeedbackCorrection,
     FeedbackMessage, Interview, InterviewAction, InterviewAnswer, InterviewEvent, InterviewMessage,
     InterviewOption, InterviewQuestion, InterviewRecommendation, InterviewTerm, Knowledge, Plan,
-    Project, SearchHit, Session, SessionEvent, Ticket, TicketEvent, VerifyRun,
+    Project, SearchHit, SessionEvent, Ticket, TicketEvent, VerifyRun,
 };
 use serde::Serialize;
 
@@ -936,8 +938,9 @@ pub struct SessionView {
     pub updated_at: DateTime<Utc>,
 }
 
-impl From<&Session> for SessionView {
-    fn from(session: &Session) -> Self {
+impl From<&CapturedSession> for SessionView {
+    fn from(captured: &CapturedSession) -> Self {
+        let session = &captured.session;
         Self {
             id: session.id.to_string(),
             project_id: session.project_id.to_string(),
@@ -953,7 +956,7 @@ impl From<&Session> for SessionView {
             ended_at: session.ended_at,
             status: session.status.as_str().to_string(),
             event_count: session.event_count,
-            capture: session.capture_level().as_str(),
+            capture: captured.capture.as_str(),
             meta: session.meta.clone(),
             created_at: session.created_at,
             updated_at: session.updated_at,

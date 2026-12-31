@@ -36,6 +36,7 @@ const sessionsContent = {
 		capture: {
 			live: t({ en: 'Live capture' }),
 			imported: t({ en: 'Imported' }),
+			handoff: t({ en: 'Handoff summary' }),
 			none: t({ en: 'No transcript' }),
 			unknown: t({ en: 'Unknown capture' }),
 		},

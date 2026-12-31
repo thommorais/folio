@@ -76,23 +76,24 @@ pub(super) fn run(
             };
             let mut sessions = Vec::new();
             for project in &projects {
-                sessions.extend(folio.list_sessions(project)?);
+                sessions.extend(folio.with_capture_levels(project, folio.list_sessions(project)?)?);
             }
             if live {
-                sessions.retain(|session| session.status == SessionStatus::Live);
+                sessions.retain(|listed| listed.session.status == SessionStatus::Live);
             }
-            sessions.sort_by_key(|session| std::cmp::Reverse(session.started_at));
+            sessions.sort_by_key(|listed| std::cmp::Reverse(listed.session.started_at));
             output::session_list(&sessions);
         }
         SessionCommand::Show { session } => {
             let project = resolve_project(&folio, &scope::needed(project)?)?;
             let session = folio.session(&project, &session)?;
             let events = folio.events_of(&session)?;
-            output::session_detail(&session, &events);
+            output::session_detail(&folio.with_capture_level(&project, session)?, &events);
         }
         SessionCommand::Attach { session, ticket } => {
             let project = resolve_project(&folio, &scope::needed(project)?)?;
-            output::session(&folio.attach_session(&project, &session, &ticket)?);
+            let session = folio.attach_session(&project, &session, &ticket)?;
+            output::session(&folio.with_capture_level(&project, session)?);
         }
         SessionCommand::Summarize {
             session,
@@ -131,7 +132,7 @@ pub(super) fn run(
                 bail!("session working directory is not a usable git repository");
             }
             let events = folio.events_of(&session)?;
-            output::session_detail(&session, &events);
+            output::session_detail(&folio.with_capture_level(&project, session)?, &events);
         }
     }
     Ok(())

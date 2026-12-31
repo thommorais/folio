@@ -64,7 +64,7 @@ pub use crate::removal::{PurgeFilter, Purged, Removal};
 pub use crate::resume::Resume;
 pub use crate::reviewing::{Finding, ReviewImport};
 pub use crate::rules::Rule;
-pub use crate::sessions::Choice;
+pub use crate::sessions::{CapturedSession, Choice};
 pub use crate::tags::TagCount;
 
 const UNKNOWN_SOURCE: &str = "unknown";

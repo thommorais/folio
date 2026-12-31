@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use chrono::{DateTime, Utc};
 
 use crate::audit::Audit;
-use crate::{DomainError, DomainResult, Id};
+use crate::{DomainError, DomainResult, Entry, Id};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SessionStatus {
@@ -128,6 +128,7 @@ const CAPTURE: &str = "capture";
 pub enum CaptureLevel {
     Live,
     Imported,
+    Handoff,
     None,
     Unknown,
 }
@@ -137,6 +138,7 @@ impl CaptureLevel {
         match self {
             CaptureLevel::Live => "live",
             CaptureLevel::Imported => "imported",
+            CaptureLevel::Handoff => "handoff",
             CaptureLevel::None => "none",
             CaptureLevel::Unknown => "unknown",
         }
@@ -236,6 +238,18 @@ impl Session {
         self.meta
             .get(CAPTURE)
             .map_or(CaptureLevel::Imported, |value| CaptureLevel::read(value))
+    }
+
+    pub fn capture_level_beside(&self, handoffs: &[Entry]) -> CaptureLevel {
+        let wrote_handoff = || {
+            handoffs.iter().any(|handoff| {
+                !handoff.is_draft() && handoff.session() == Some(self.source_session_id.as_str())
+            })
+        };
+        match self.capture_level() {
+            CaptureLevel::None if wrote_handoff() => CaptureLevel::Handoff,
+            level => level,
+        }
     }
 
     pub fn set_capture_level(&mut self, level: CaptureLevel) {
