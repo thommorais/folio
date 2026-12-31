@@ -11,5 +11,24 @@
 		"format": "cargo fmt -p folio-cli",
 		"clean": "cargo clean -p folio-cli",
 		"install:cli": "./scripts/install.sh"
+	},
+	"dependencies": {
+		"@thom/folio-adapter-claude": "workspace:*",
+		"@thom/folio-adapter-codex": "workspace:*",
+		"@thom/folio-adapter-git": "workspace:*",
+		"@thom/folio-adapter-markdown": "workspace:*",
+		"@thom/folio-application": "workspace:*",
+		"@thom/folio-bootstrap": "workspace:*",
+		"@thom/folio-domain": "workspace:*",
+		"@thom/folio-search": "workspace:*"
+	},
+	"nx": {
+		"namedInputs": {
+			"default": [
+				"{projectRoot}/**/*",
+				"{workspaceRoot}/docs/integrations/**/*",
+				"sharedGlobals"
+			]
+		}
 	}
 }
