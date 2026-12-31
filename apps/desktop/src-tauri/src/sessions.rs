@@ -70,7 +70,7 @@ fn view(folio: &Folio, project: &Project, session: &Session) -> SessionDto {
         ended_at: session.ended_at,
         status: session.status.as_str(),
         event_count: session.event_count,
-        capture: session.capture_level(),
+        capture: session.capture_level().as_str(),
     }
 }
 

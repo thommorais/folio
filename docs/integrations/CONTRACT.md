@@ -21,3 +21,9 @@ A skill or an instruction block alone does not give transcript access. Then
 `autonomy` is `automatic` (a hook does it), `guided` (an instruction asks for it)
 or `manual` (only on request). `thread_save` is `full` (captured while the session
 runs), `import` (read later from the transcript), `handoff` or `none`.
+
+`integrations.json` is the only list of hosts. `folio init --connect` finds a host
+through `detect`, writes the block to `install.instructions`, and adds hooks when
+`install.hooks` is true. `folio connect --skill` prints each `install.command`.
+A normalized observation names the host by its `id` in `source_app`, and its
+`session_id` must be the session of the transcript.

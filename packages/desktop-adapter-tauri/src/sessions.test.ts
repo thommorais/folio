@@ -14,7 +14,7 @@ const session = {
 	ended_at: null,
 	status: 'live',
 	event_count: 1,
-	capture: 'live capture',
+	capture: 'live',
 }
 
 const answering = (value: unknown) => vi.fn().mockResolvedValue(value)
@@ -34,7 +34,7 @@ describe('createTauriSessions', () => {
 			endedAt: undefined,
 			status: 'live',
 			eventCount: 1,
-			capture: 'live capture',
+			capture: 'live',
 		})
 	})
 

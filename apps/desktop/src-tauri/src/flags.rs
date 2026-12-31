@@ -1,9 +1,11 @@
 use chrono::{DateTime, Utc};
-use folio_application::Folio;
 use folio_application::ports::SessionStore;
-use folio_domain::DomainResult;
 use folio_domain::flags::{Flag, FlagLimits};
 use serde::Serialize;
+use tauri::State;
+
+use crate::state::AppState;
+use crate::{session_store, with_workspace};
 
 #[derive(Serialize)]
 pub struct FlagDto {
@@ -30,16 +32,14 @@ impl From<Flag> for FlagDto {
     }
 }
 
-pub fn list_flags(
-    folio: &Folio,
-    store: &dyn SessionStore,
-    project: &str,
-) -> DomainResult<Vec<FlagDto>> {
-    let found = folio.project_ref(project)?;
-    let sessions = store.list(&found.id)?;
-    Ok(folio
-        .flags(project, &sessions, FlagLimits::default())?
-        .into_iter()
-        .map(FlagDto::from)
-        .collect())
+#[tauri::command]
+pub fn list_flags(project: String, state: State<'_, AppState>) -> Result<Vec<FlagDto>, String> {
+    with_workspace(&state, |workspace| {
+        let found = workspace.folio.project_ref(&project)?;
+        let sessions = SessionStore::list(&session_store(workspace), &found.id)?;
+        let flags = workspace
+            .folio
+            .flags(&project, &sessions, FlagLimits::default())?;
+        Ok(flags.into_iter().map(FlagDto::from).collect())
+    })
 }

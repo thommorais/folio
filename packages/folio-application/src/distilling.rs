@@ -63,7 +63,8 @@ impl Folio {
         for candidate in candidates {
             let title = candidate.title.trim();
             let exists = proposals.iter().any(|proposal| {
-                proposal.candidate.kind == candidate.kind && proposal.candidate.title.trim() == title
+                proposal.candidate.kind == candidate.kind
+                    && proposal.candidate.title.trim() == title
             }) || match candidate.kind {
                 CandidateKind::Decision => decisions.iter().any(|decision| {
                     decision.content.title == title && decision.content.links.contains(&link)
@@ -154,7 +155,10 @@ fn check(candidate: &Candidate) -> DomainResult<()> {
     let invalid = |field, reason: String| Err(DomainError::Invalid { field, reason });
     let title = candidate.title.trim();
     if title.is_empty() || title.chars().count() > 200 {
-        return invalid("title", "every candidate needs a title of up to 200".to_string());
+        return invalid(
+            "title",
+            "every candidate needs a title of up to 200".to_string(),
+        );
     }
     Slug::from_title(title)?;
     if candidate.body.trim().is_empty() || candidate.body.chars().count() > 19_000 {

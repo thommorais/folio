@@ -1,6 +1,7 @@
 pub mod audit;
 pub mod claim;
 pub mod classification;
+pub mod crystal;
 pub mod decision;
 pub mod entry;
 pub mod error;

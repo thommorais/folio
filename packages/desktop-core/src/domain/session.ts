@@ -1,6 +1,6 @@
 type SessionStatus = 'live' | 'ended' | 'incomplete'
 
-type CaptureLevel = 'live capture' | 'imported' | 'no transcript'
+type CaptureLevel = 'live' | 'imported' | 'none' | 'unknown'
 
 type Session = {
 	readonly id: string

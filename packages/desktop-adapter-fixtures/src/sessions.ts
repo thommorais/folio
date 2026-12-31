@@ -15,7 +15,7 @@ const DEMO_SESSION: Session = {
 	endedAt: hoursBefore(2),
 	status: 'ended',
 	eventCount: 4,
-	capture: 'live capture',
+	capture: 'live',
 }
 
 const demoEvent = (seq: number, kind: string, payload: Record<string, unknown>): SessionEvent => ({

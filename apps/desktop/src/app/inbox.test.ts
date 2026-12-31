@@ -1,6 +1,6 @@
 import { createFixtureContainer } from './container'
 import { createDerivedInbox } from './inbox'
-import { ok } from '@thom/safe-return'
+import { err, ok } from '@thom/safe-return'
 import { describe, expect, it } from 'vitest'
 
 describe('createDerivedInbox flags', () => {
@@ -34,5 +34,16 @@ describe('createDerivedInbox flags', () => {
 			preview: 'session attached to no ticket',
 			href: '/projects/folio/sessions/demo-session',
 		})
+	})
+
+	it('is unavailable when the flags cannot be read', async () => {
+		const inbox = createDerivedInbox({
+			...createFixtureContainer(),
+			flags: { list: async () => err('unavailable' as const) },
+		})
+
+		const result = await inbox.list()
+
+		expect(result.success).toBe(false)
 	})
 })

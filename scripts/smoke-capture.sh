@@ -20,6 +20,6 @@ FOLIO_TICKET=smoke claude -p "Reply with exactly this text and nothing else: $ma
 
 "$folio" --root "$temp/workspace" search "$marker" -p smoke | grep -q "$marker" ||
   { echo "FAIL: the marker is not searchable" >&2; exit 1; }
-"$folio" --root "$temp/workspace" session list -p smoke --json | grep -q '"live capture"' ||
+"$folio" --root "$temp/workspace" session list -p smoke --json | grep -q '"capture": "live"' ||
   { echo "FAIL: no live session was captured" >&2; exit 1; }
 echo "ok: captured and searchable"

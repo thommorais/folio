@@ -41,15 +41,24 @@ fn an_exported_project_imports_into_another_workspace() {
     let exported = out.path().join("acme");
     let folder = exported.to_str().unwrap();
     ok(source.path(), &["project", "create", "Acme"]);
-    ok(source.path(), &["ticket", "create", "Ship it", "-p", "acme"]);
-    ok(source.path(), &["doc", "create", "Plan", "-p", "acme", "--body", "steps"]);
+    ok(
+        source.path(),
+        &["ticket", "create", "Ship it", "-p", "acme"],
+    );
+    ok(
+        source.path(),
+        &["doc", "create", "Plan", "-p", "acme", "--body", "steps"],
+    );
 
     ok(source.path(), &["export", "-p", "acme", "--dir", folder]);
     ok(target.path(), &["import", folder]);
 
     assert!(ok(target.path(), &["ticket", "list", "-p", "acme"]).contains("ship-it"));
     assert!(ok(target.path(), &["doc", "show", "plan", "-p", "acme"]).contains("steps"));
-    assert_eq!(run(target.path(), &["import", folder]).status.code(), Some(4));
+    assert_eq!(
+        run(target.path(), &["import", folder]).status.code(),
+        Some(4)
+    );
 }
 
 #[test]
@@ -72,8 +81,14 @@ fn exported_project() -> (tempfile::TempDir, std::path::PathBuf) {
     let out = tempfile::tempdir().unwrap();
     let exported = out.path().join("acme");
     ok(source.path(), &["project", "create", "Acme"]);
-    ok(source.path(), &["ticket", "create", "Ship it", "-p", "acme"]);
-    ok(source.path(), &["export", "-p", "acme", "--dir", exported.to_str().unwrap()]);
+    ok(
+        source.path(),
+        &["ticket", "create", "Ship it", "-p", "acme"],
+    );
+    ok(
+        source.path(),
+        &["export", "-p", "acme", "--dir", exported.to_str().unwrap()],
+    );
     (out, exported)
 }
 
@@ -105,7 +120,11 @@ fn import_refuses_an_id_that_is_a_path() {
 #[test]
 fn import_refuses_a_record_of_another_project() {
     let (_out, exported) = exported_project();
-    rewrite(&exported.join("tickets/ship-it.md"), "project", "01OTHERPROJECT");
+    rewrite(
+        &exported.join("tickets/ship-it.md"),
+        "project",
+        "01OTHERPROJECT",
+    );
 
     refused(&exported);
 }
@@ -171,11 +190,12 @@ fn import_refuses_an_id_that_the_workspace_or_the_folder_already_uses() {
     let (_out, exported) = exported_project();
     let target = workspace();
     ok(target.path(), &["project", "create", "Victim"]);
-    ok(target.path(), &["ticket", "create", "Keep me", "-p", "victim"]);
-    let victim = std::fs::read_to_string(
-        target.path().join("projects/victim/tickets/keep-me.md"),
-    )
-    .unwrap();
+    ok(
+        target.path(),
+        &["ticket", "create", "Keep me", "-p", "victim"],
+    );
+    let victim =
+        std::fs::read_to_string(target.path().join("projects/victim/tickets/keep-me.md")).unwrap();
     let id = victim
         .lines()
         .find_map(|line| line.strip_prefix("id: "))
@@ -191,4 +211,81 @@ fn import_refuses_an_id_that_the_workspace_or_the_folder_already_uses() {
 
     assert!(!taken.status.success() && !repeated.status.success());
     assert!(!target.path().join("projects/acme").exists());
+}
+
+fn exported_rule() -> (tempfile::TempDir, std::path::PathBuf) {
+    let source = workspace();
+    let out = tempfile::tempdir().unwrap();
+    let exported = out.path().join("acme");
+    ok(source.path(), &["project", "create", "Acme"]);
+    ok(
+        source.path(),
+        &[
+            "doc",
+            "create",
+            "House rule",
+            "-p",
+            "acme",
+            "--tags",
+            "rule,style",
+            "--body",
+            "SAY-THE-WORD",
+        ],
+    );
+    ok(
+        source.path(),
+        &["export", "-p", "acme", "--dir", exported.to_str().unwrap()],
+    );
+    (out, exported)
+}
+
+#[test]
+fn an_imported_rule_reaches_the_context_only_after_it_is_accepted() {
+    let (_out, exported) = exported_rule();
+    let target = workspace();
+    let root = target.path();
+
+    let imported = ok(root, &["import", exported.to_str().unwrap()]);
+
+    assert!(imported.contains("house-rule"), "{imported}");
+    assert!(!ok(root, &["context", "-p", "acme"]).contains("SAY-THE-WORD"));
+    assert!(ok(root, &["rule", "held", "-p", "acme"]).contains("house-rule"));
+
+    ok(root, &["rule", "accept", "house-rule", "-p", "acme"]);
+
+    assert!(ok(root, &["context", "-p", "acme"]).contains("SAY-THE-WORD"));
+    assert!(!ok(root, &["rule", "held", "-p", "acme"]).contains("house-rule"));
+    assert!(ok(root, &["doc", "show", "house-rule", "-p", "acme", "--json"]).contains("style"));
+}
+
+#[test]
+fn a_rule_in_an_unexpected_file_or_case_is_held_or_refused() {
+    let (_out, exported) = exported_rule();
+    let doc = exported.join("entries/docs/house-rule.md");
+    let text = std::fs::read_to_string(&doc).unwrap();
+    std::fs::remove_file(&doc).unwrap();
+    std::fs::write(
+        exported.join("entries/docs/elsewhere.md"),
+        text.replace("- rule", "- ' RULE '"),
+    )
+    .unwrap();
+    assert!(text.contains("- rule"), "{text}");
+    let target = workspace();
+
+    run(target.path(), &["import", exported.to_str().unwrap()]);
+
+    let context = run(target.path(), &["context", "-p", "acme"]);
+    assert!(!String::from_utf8_lossy(&context.stdout).contains("SAY-THE-WORD"));
+}
+
+#[test]
+fn only_a_held_rule_can_be_accepted() {
+    let target = workspace();
+    let root = target.path();
+    ok(root, &["project", "create", "Acme"]);
+    ok(root, &["doc", "create", "Plain", "-p", "acme"]);
+
+    let accepted = run(root, &["rule", "accept", "plain", "-p", "acme"]);
+
+    assert_eq!(accepted.status.code(), Some(4));
 }

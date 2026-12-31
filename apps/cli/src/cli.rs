@@ -197,6 +197,13 @@ pub enum Command {
         #[arg(long, value_parser = ["ticket", "doc", "knowledge"])]
         kind: Option<String>,
     },
+    #[command(about = "Imported rules wait here until a person accepts them")]
+    Rule {
+        #[command(flatten)]
+        scope: Scope,
+        #[command(subcommand)]
+        command: RuleCommand,
+    },
     #[command(about = "Remove a pin")]
     Unpin {
         #[command(flatten)]
@@ -1274,10 +1281,20 @@ pub struct Drafting {
     pub from: Option<PathBuf>,
 }
 
-#[derive(Clone, Copy, clap::ValueEnum)]
+#[derive(Clone, Copy, clap::ValueEnum, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Agent {
     Claude,
     Codex,
+}
+
+impl Agent {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Agent::Claude => "claude",
+            Agent::Codex => "codex",
+        }
+    }
 }
 
 #[derive(Subcommand)]
@@ -1322,7 +1339,10 @@ pub enum CaptureCommand {
     Hook {
         #[arg(required_unless_present = "observed", conflicts_with = "observed")]
         event: Option<String>,
-        #[arg(long = "event", help = "the lifecycle event of a normalized observation")]
+        #[arg(
+            long = "event",
+            help = "the lifecycle event of a normalized observation"
+        )]
         observed: Option<String>,
     },
     Prune {
@@ -1379,7 +1399,11 @@ pub enum CrystalCommand {
         title: String,
         #[arg(long, help = "text, or - for stdin")]
         body: String,
-        #[arg(long = "source", required = true, help = "doc, journal or ADR-n; repeat")]
+        #[arg(
+            long = "source",
+            required = true,
+            help = "doc, journal or ADR-n; repeat"
+        )]
         sources: Vec<String>,
     },
     List,
@@ -1389,6 +1413,14 @@ pub enum CrystalCommand {
     Dismiss {
         crystal: String,
     },
+}
+
+#[derive(Subcommand)]
+pub enum RuleCommand {
+    #[command(about = "List the rules that came with an import and are not in use")]
+    Held,
+    #[command(about = "Put a held rule in use; agents read it from then on")]
+    Accept { doc: String },
 }
 
 #[derive(Subcommand)]

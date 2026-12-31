@@ -11,6 +11,8 @@ use folio_domain::{
 };
 use serde::Serialize;
 
+pub mod memory;
+
 #[derive(Serialize)]
 pub struct AuditView {
     pub updated_by: String,
@@ -951,7 +953,7 @@ impl From<&Session> for SessionView {
             ended_at: session.ended_at,
             status: session.status.as_str().to_string(),
             event_count: session.event_count,
-            capture: session.capture_level(),
+            capture: session.capture_level().as_str(),
             meta: session.meta.clone(),
             created_at: session.created_at,
             updated_at: session.updated_at,

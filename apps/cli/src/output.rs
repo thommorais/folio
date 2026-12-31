@@ -19,6 +19,10 @@ use crate::present::{
 };
 use crate::scope::Selection;
 
+mod memory;
+
+pub use memory::{crystals, exported, flags, imported, links, pins, proposals};
+
 static JSON: AtomicBool = AtomicBool::new(false);
 
 pub fn set_json(enabled: bool) {
@@ -1013,7 +1017,7 @@ pub fn session(session: &Session) {
         session.agent,
         session.git_branch,
         session.event_count,
-        session.capture_level()
+        session.capture_level().as_str()
     );
     if let Some(ticket) = &session.ticket_id {
         println!("  ticket: {ticket}");
@@ -1143,182 +1147,6 @@ pub fn stats(view: &crate::present::StatsView) {
     println!("resumes ({window}): {resumes}  per day: {per_day:.1}  claim conflicts: {conflicts}");
     if let Some(tokens) = view.median_resume_tokens {
         println!("median compact resume ({window}): about {tokens} tokens");
-    }
-}
-
-pub fn flags(found: &[folio_domain::flags::Flag]) {
-    if is_json() {
-        let views: Vec<_> = found
-            .iter()
-            .map(|flag| {
-                serde_json::json!({
-                    "kind": flag.kind.as_str(),
-                    "record": flag.record,
-                    "id": flag.id,
-                    "slug": flag.slug,
-                    "title": flag.title,
-                    "reason": flag.reason,
-                    "at": flag.at,
-                })
-            })
-            .collect();
-        emit(&views);
-        return;
-    }
-    if found.is_empty() {
-        println!("no flags");
-        return;
-    }
-    for flag in found {
-        println!(
-            "{}  {} {}  {}",
-            flag.kind.as_str(),
-            flag.record,
-            flag.slug,
-            flag.reason
-        );
-    }
-}
-
-pub fn links(found: &[folio_application::Linked]) {
-    if is_json() {
-        let views: Vec<_> = found
-            .iter()
-            .map(|link| {
-                serde_json::json!({
-                    "from": link.from,
-                    "to": link.to,
-                    "kind": link.relation.kind.as_str(),
-                    "reason": link.relation.reason,
-                    "created_by": link.relation.created_by,
-                    "created_at": link.relation.created_at,
-                })
-            })
-            .collect();
-        emit(&views);
-        return;
-    }
-    if found.is_empty() {
-        println!("no links");
-        return;
-    }
-    for link in found {
-        println!(
-            "{} {} {}  {}",
-            link.from,
-            link.relation.kind.as_str(),
-            link.to,
-            link.relation.reason
-        );
-    }
-}
-
-pub fn proposals(found: &[folio_application::Proposal], applied: bool) {
-    let state = |exists: bool| match (exists, applied) {
-        (true, _) => "exists",
-        (false, true) => "written",
-        (false, false) => "proposed",
-    };
-    if is_json() {
-        let views: Vec<_> = found
-            .iter()
-            .map(|proposal| {
-                serde_json::json!({
-                    "type": proposal.candidate.kind.as_str(),
-                    "title": proposal.candidate.title,
-                    "attribution": proposal.candidate.attribution,
-                    "state": state(proposal.exists),
-                })
-            })
-            .collect();
-        emit(&views);
-        return;
-    }
-    for proposal in found {
-        println!(
-            "{}  {}  [{}]  {}",
-            state(proposal.exists),
-            proposal.candidate.kind.as_str(),
-            proposal.candidate.attribution,
-            proposal.candidate.title
-        );
-    }
-    if !applied {
-        println!("nothing written; run again with --apply");
-    }
-}
-
-pub fn crystals(found: &[folio_application::Crystal]) {
-    let slug = |crystal: &folio_application::Crystal| {
-        crystal
-            .doc
-            .slug
-            .as_ref()
-            .map(ToString::to_string)
-            .unwrap_or_default()
-    };
-    if is_json() {
-        let views: Vec<_> = found
-            .iter()
-            .map(|crystal| {
-                serde_json::json!({
-                    "slug": slug(crystal),
-                    "title": crystal.doc.title,
-                    "state": crystal.state,
-                    "sources": crystal.sources,
-                    "stale": crystal.stale,
-                })
-            })
-            .collect();
-        emit(&views);
-        return;
-    }
-    if found.is_empty() {
-        println!("no crystals");
-        return;
-    }
-    for crystal in found {
-        let stale = if crystal.stale { ", stale" } else { "" };
-        println!(
-            "{}  {}\n  {}{stale}, {} sources",
-            slug(crystal),
-            crystal.doc.title,
-            crystal.state,
-            crystal.sources
-        );
-    }
-}
-
-pub fn transferred(action: &str, project: &str, files: usize) {
-    if is_json() {
-        emit(&serde_json::json!({ "action": action, "project": project, "files": files }));
-        return;
-    }
-    println!("{action} {project}, {files} files");
-}
-
-pub fn pins(items: &[folio_application::Pinned]) {
-    if is_json() {
-        let views: Vec<_> = items
-            .iter()
-            .map(|item| {
-                serde_json::json!({
-                    "kind": item.kind,
-                    "id": item.id,
-                    "slug": item.slug,
-                    "title": item.title,
-                })
-            })
-            .collect();
-        emit(&views);
-        return;
-    }
-    if items.is_empty() {
-        println!("no pins");
-        return;
-    }
-    for item in items {
-        println!("{}  {}  {}", item.kind, item.slug, item.title);
     }
 }
 

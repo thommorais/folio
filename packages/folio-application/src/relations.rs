@@ -1,10 +1,11 @@
 use std::collections::HashSet;
 
+use chrono::{DateTime, Utc};
 use folio_domain::relation::{Relation, RelationKind};
 use folio_domain::{DomainError, DomainResult, Id, Project};
 
 use crate::Folio;
-use crate::ports::RelationStore;
+use crate::resolve::Source;
 
 #[derive(Clone, Debug)]
 pub struct Linked {
@@ -13,43 +14,7 @@ pub struct Linked {
     pub to: String,
 }
 
-struct Named {
-    id: Id,
-    name: String,
-}
-
 impl Folio {
-    fn linkable(&self, project: &Project, reference: &str) -> DomainResult<Named> {
-        if let Some(number) = reference
-            .strip_prefix("ADR-")
-            .and_then(|number| number.parse().ok())
-        {
-            let decision = self
-                .decisions
-                .by_number(&project.id, number)?
-                .ok_or_else(|| DomainError::NotFound(format!("decision {reference}")))?;
-            return Ok(Named {
-                id: decision.id,
-                name: format!("ADR-{number:04}"),
-            });
-        }
-        let entry = self
-            .entry_by_ref(project, reference)
-            .map_err(|error| match error {
-                DomainError::Invalid { .. } => {
-                    DomainError::NotFound(format!("record {reference}"))
-                }
-                other => other,
-            })?;
-        Ok(Named {
-            name: entry
-                .slug
-                .as_ref()
-                .map_or_else(|| entry.id.to_string(), ToString::to_string),
-            id: entry.id,
-        })
-    }
-
     pub fn link(
         &self,
         project_ref: &str,
@@ -57,20 +22,26 @@ impl Folio {
         kind: RelationKind,
         to: &str,
         reason: &str,
-        store: &dyn RelationStore,
     ) -> DomainResult<Linked> {
         let project = self.project(project_ref)?;
-        let from = self.linkable(&project, from)?;
-        let to = self.linkable(&project, to)?;
-        if from.id == to.id {
+        let from = self.source_by_ref(&project, from)?;
+        let to = self.source_by_ref(&project, to)?;
+        if from.id() == to.id() {
             return Err(DomainError::Invalid {
                 field: "relation",
                 reason: "a record cannot link to itself".to_string(),
             });
         }
         if kind == RelationKind::Replaces {
-            let known = self.recorded_relations(&project, store)?;
-            let mut replaced = vec![from.id.clone()];
+            if let (Source::Decision(_), Source::Decision(_)) = (&from, &to) {
+                return Err(DomainError::Invalid {
+                    field: "relation",
+                    reason: "a decision replaces another through `folio decision supersede`"
+                        .to_string(),
+                });
+            }
+            let known = self.recorded_relations(&project)?;
+            let mut replaced = vec![from.id().clone()];
             let mut next = 0;
             while next < replaced.len() {
                 for relation in &known {
@@ -83,7 +54,7 @@ impl Folio {
                 }
                 next += 1;
             }
-            if replaced.contains(&to.id) {
+            if replaced.contains(to.id()) {
                 return Err(DomainError::Invalid {
                     field: "relation",
                     reason: "that record already replaces this one".to_string(),
@@ -92,27 +63,23 @@ impl Folio {
         }
         let relation = Relation {
             id: self.ids.next(),
-            from: from.id,
-            to: to.id,
+            from: from.id().clone(),
+            to: to.id().clone(),
             kind,
             reason: reason.trim().to_string(),
             created_by: self.actor.clone(),
             created_at: self.clock.now(),
         };
-        store.put(&project.id, &relation)?;
+        self.relations.put(&project.id, &relation)?;
         Ok(Linked {
             relation,
-            from: from.name,
-            to: to.name,
+            from: from.name(),
+            to: to.name(),
         })
     }
 
-    fn recorded_relations(
-        &self,
-        project: &Project,
-        store: &dyn RelationStore,
-    ) -> DomainResult<Vec<Relation>> {
-        let mut relations = store.list(&project.id)?;
+    fn recorded_relations(&self, project: &Project) -> DomainResult<Vec<Relation>> {
+        let mut relations = self.relations.list(&project.id)?;
         let decisions = self.decisions.list(&project.id)?;
         relations.extend(decisions.iter().filter_map(|decision| {
             Some(Relation {
@@ -129,11 +96,7 @@ impl Folio {
         Ok(relations)
     }
 
-    pub fn relations(
-        &self,
-        project_ref: &str,
-        store: &dyn RelationStore,
-    ) -> DomainResult<Vec<Relation>> {
+    fn relations(&self, project_ref: &str) -> DomainResult<Vec<Relation>> {
         let project = self.project(project_ref)?;
         let alive: HashSet<Id> = self
             .entries
@@ -149,21 +112,37 @@ impl Folio {
                     .map(|decision| decision.id),
             )
             .collect();
-        let mut relations = self.recorded_relations(&project, store)?;
-        relations.retain(|relation| {
-            alive.contains(&relation.from) && alive.contains(&relation.to)
-        });
+        let mut relations = self.recorded_relations(&project)?;
+        relations.retain(|relation| alive.contains(&relation.from) && alive.contains(&relation.to));
         Ok(relations)
     }
 
-    pub fn links_of(
+    pub fn replaced_by(
         &self,
-        project_ref: &str,
-        reference: &str,
-        store: &dyn RelationStore,
-    ) -> DomainResult<Vec<Linked>> {
+        project: Option<&str>,
+        at: DateTime<Utc>,
+    ) -> DomainResult<Vec<String>> {
+        let mut replaced = Vec::new();
+        for known in self.projects.list()? {
+            let slug = known.slug.as_str();
+            if project.is_some_and(|wanted| wanted != slug) {
+                continue;
+            }
+            replaced.extend(
+                self.relations(slug)?
+                    .into_iter()
+                    .filter(|relation| {
+                        relation.kind == RelationKind::Replaces && relation.created_at <= at
+                    })
+                    .map(|relation| relation.to.to_string()),
+            );
+        }
+        Ok(replaced)
+    }
+
+    pub fn links_of(&self, project_ref: &str, reference: &str) -> DomainResult<Vec<Linked>> {
         let project = self.project(project_ref)?;
-        let own = self.linkable(&project, reference)?;
+        let own = self.source_by_ref(&project, reference)?;
         let entries = self.entries.list(&project.id)?;
         let decisions = self.decisions.list(&project.id)?;
         let name = |id: &Id| {
@@ -177,9 +156,9 @@ impl Folio {
                 .map_or_else(|| id.to_string(), ToString::to_string)
         };
         Ok(self
-            .relations(project_ref, store)?
+            .relations(project_ref)?
             .into_iter()
-            .filter(|relation| relation.from == own.id || relation.to == own.id)
+            .filter(|relation| relation.from == *own.id() || relation.to == *own.id())
             .map(|relation| Linked {
                 from: name(&relation.from),
                 to: name(&relation.to),

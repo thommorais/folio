@@ -5,12 +5,10 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use folio_application::ports::{
-    RelationStore,
     ClaimStore, DecisionStore, EntryStore, FeedbackStore, InterviewEventStore, InterviewStore,
     KnowledgeStore, PlanStore, ProjectStore, SessionBlobStore, SessionEventStore, SessionStore,
     TicketEventStore, TicketStore, WorkspaceInfo, WorkspaceStore,
 };
-use folio_domain::relation::{Relation, RelationKind};
 use folio_domain::{
     CLAUDE_CODE, Claim, Decision, DomainError, DomainResult, Entry, EntryKind, Feedback, Id,
     Interview, InterviewEvent, Knowledge, Plan, Project, Session, SessionActor, SessionEvent,
@@ -20,6 +18,10 @@ use serde::{Deserialize, Serialize};
 use walkdir::WalkDir;
 
 use crate::frontmatter::{Frontmatter, SCHEMA_VERSION};
+
+mod relations;
+
+use relations::parse_relation;
 
 #[derive(Clone, Debug)]
 pub struct MarkdownStore {
@@ -1091,67 +1093,6 @@ impl TicketEventFile {
             self.meta,
         ))
     }
-}
-
-impl RelationStore for MarkdownStore {
-    fn put(&self, project: &Id, relation: &Relation) -> DomainResult<()> {
-        let path = self
-            .project_dir_by_id(project)?
-            .join("relations")
-            .join(format!("{}.json", relation.id));
-        let record = serde_json::json!({
-            "id": relation.id.to_string(),
-            "from": relation.from.to_string(),
-            "to": relation.to.to_string(),
-            "kind": relation.kind.as_str(),
-            "reason": relation.reason,
-            "created_by": relation.created_by,
-            "created_at": relation.created_at,
-        });
-        write_atomic(&path, &format!("{record:#}\n"))
-    }
-
-    fn list(&self, project: &Id) -> DomainResult<Vec<Relation>> {
-        let folder = self.project_dir_by_id(project)?.join("relations");
-        if !folder.exists() {
-            return Ok(Vec::new());
-        }
-        let mut relations = Vec::new();
-        for entry in fs::read_dir(folder).map_err(io_error)? {
-            let path = entry.map_err(io_error)?.path();
-            if path.extension().and_then(|value| value.to_str()) != Some("json") {
-                continue;
-            }
-            let text = fs::read_to_string(&path).map_err(io_error)?;
-            relations.push(parse_relation(&text).map_err(|error| {
-                DomainError::Storage(format!("{}: {error}", path.display()))
-            })?);
-        }
-        Ok(relations)
-    }
-}
-
-fn parse_relation(text: &str) -> DomainResult<Relation> {
-    let broken = |reason: String| DomainError::Storage(format!("relation record: {reason}"));
-    let value: serde_json::Value =
-        serde_json::from_str(text).map_err(|error| broken(error.to_string()))?;
-    let field = |name: &str| {
-        value[name]
-            .as_str()
-            .map(str::to_string)
-            .ok_or_else(|| broken(format!("no {name}")))
-    };
-    Ok(Relation {
-        id: Id::new(field("id")?),
-        from: Id::new(field("from")?),
-        to: Id::new(field("to")?),
-        kind: RelationKind::parse(&field("kind")?)?,
-        reason: field("reason")?,
-        created_by: field("created_by")?,
-        created_at: field("created_at")?
-            .parse()
-            .map_err(|error: chrono::ParseError| broken(error.to_string()))?,
-    })
 }
 
 impl ClaimStore for MarkdownStore {

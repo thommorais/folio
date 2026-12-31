@@ -128,17 +128,8 @@ impl Folio {
     }
 
     fn unique_knowledge_slug(&self, base: Slug) -> DomainResult<Slug> {
-        let mut candidate = base.clone();
-        let mut suffix = 2;
-        while self.raw.knowledge.by_slug(&candidate)?.is_some() {
-            candidate = crate::resolve::numbered_slug(&base, suffix)?;
-            suffix += 1;
-            if suffix > 1000 {
-                return Err(DomainError::Conflict(
-                    "could not allocate knowledge slug".to_string(),
-                ));
-            }
-        }
-        Ok(candidate)
+        crate::resolve::unique_slug(base, "knowledge", |slug| {
+            Ok(self.raw.knowledge.by_slug(slug)?.is_some())
+        })
     }
 }

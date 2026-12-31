@@ -51,9 +51,31 @@ fn titles(hits: &serde_json::Value) -> Vec<String> {
 fn docs_and_knowledge_carry_a_unit_type_and_an_importance() {
     let directory = workspace();
     let root = directory.path();
-    ok(root, &["doc", "create", "Deploy", "-p", "acme", "--unit-type", "procedure", "--importance", "0.9"]);
+    ok(
+        root,
+        &[
+            "doc",
+            "create",
+            "Deploy",
+            "-p",
+            "acme",
+            "--unit-type",
+            "procedure",
+            "--importance",
+            "0.9",
+        ],
+    );
     ok(root, &["knowledge", "create", "Flaky port"]);
-    ok(root, &["knowledge", "update", "flaky-port", "--unit-type", "learning"]);
+    ok(
+        root,
+        &[
+            "knowledge",
+            "update",
+            "flaky-port",
+            "--unit-type",
+            "learning",
+        ],
+    );
 
     let doc = json(root, &["doc", "show", "deploy", "-p", "acme"]);
     assert_eq!(doc["meta"]["unit_type"], "procedure");
@@ -67,8 +89,15 @@ fn an_unknown_unit_type_or_importance_is_rejected() {
     let directory = workspace();
     let root = directory.path();
 
-    for flags in [["--unit-type", "guess"], ["--importance", "1.5"], ["--importance", "0"]] {
-        let output = run(root, &[&["doc", "create", "Bad", "-p", "acme"][..], &flags].concat());
+    for flags in [
+        ["--unit-type", "guess"],
+        ["--importance", "1.5"],
+        ["--importance", "0"],
+    ] {
+        let output = run(
+            root,
+            &[&["doc", "create", "Bad", "-p", "acme"][..], &flags].concat(),
+        );
         assert_eq!(output.status.code(), Some(4), "{flags:?}");
     }
 }
@@ -78,7 +107,18 @@ fn search_puts_the_more_important_record_first() {
     let directory = workspace();
     let root = directory.path();
     ok(root, &["doc", "create", "Alpha retry", "-p", "acme"]);
-    ok(root, &["doc", "create", "Zulu retry", "-p", "acme", "--importance", "1.0"]);
+    ok(
+        root,
+        &[
+            "doc",
+            "create",
+            "Zulu retry",
+            "-p",
+            "acme",
+            "--importance",
+            "1.0",
+        ],
+    );
 
     let hits = json(root, &["search", "retry", "-p", "acme"]);
 
@@ -107,7 +147,10 @@ fn pin_and_unpin_tickets_docs_and_knowledge() {
     assert_eq!(listed, ["deploy", "flaky-port", "ship-it"]);
 
     ok(root, &["unpin", "deploy", "-p", "acme"]);
-    assert_eq!(json(root, &["pin", "-p", "acme"]).as_array().unwrap().len(), 2);
+    assert_eq!(
+        json(root, &["pin", "-p", "acme"]).as_array().unwrap().len(),
+        2
+    );
 }
 
 #[test]
@@ -148,7 +191,10 @@ fn an_archived_record_can_still_be_unpinned() {
     ok(root, &["unpin", "deploy", "-p", "acme"]);
     ok(root, &["doc", "unarchive", "deploy", "-p", "acme"]);
 
-    assert_eq!(json(root, &["pin", "-p", "acme"]).as_array().unwrap().len(), 0);
+    assert_eq!(
+        json(root, &["pin", "-p", "acme"]).as_array().unwrap().len(),
+        0
+    );
 }
 
 #[test]

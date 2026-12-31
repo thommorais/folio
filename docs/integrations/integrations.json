@@ -20,8 +20,10 @@
       },
       "thread_save": "full",
       "install": {
-        "command": "folio init --path WORKSPACE --project PROJECT --agent claude --hooks",
-        "agent": "claude"
+        "command": "folio init --path \"WORKSPACE\" --project \"PROJECT\" --agent claude --hooks",
+        "agent": "claude",
+        "instructions": "CLAUDE.md",
+        "hooks": true
       },
       "contract": {
         "install_surface": "CLAUDE.md block and hooks in the Claude settings",
@@ -32,6 +34,13 @@
         "flush_timing": "not verified",
         "delegated_agents": "isSidechain in the transcript",
         "user_override": "CLAUDE.md for behavior; hooks in the settings, FOLIO_CAPTURE=0 or the project capture policy for capture"
+      },
+      "detect": {
+        "env": [
+          "CLAUDECODE",
+          "CLAUDE_CONFIG_DIR"
+        ],
+        "home": ".claude"
       }
     },
     {
@@ -50,8 +59,10 @@
       },
       "thread_save": "import",
       "install": {
-        "command": "folio init --path WORKSPACE --project PROJECT --agent codex",
-        "agent": "codex"
+        "command": "folio init --path \"WORKSPACE\" --project \"PROJECT\" --agent codex",
+        "agent": "codex",
+        "instructions": "AGENTS.md",
+        "hooks": false
       },
       "contract": {
         "install_surface": "AGENTS.md block",
@@ -62,6 +73,10 @@
         "flush_timing": "not verified",
         "delegated_agents": "payload.thread_source is subagent; guardian_review rollouts are skipped",
         "user_override": "AGENTS.md"
+      },
+      "detect": {
+        "env": [],
+        "home": ".codex"
       }
     }
   ]

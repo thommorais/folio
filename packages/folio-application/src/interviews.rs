@@ -401,17 +401,8 @@ impl Folio {
         base: Slug,
     ) -> DomainResult<Slug> {
         let existing = self.interviews.list(&project.id)?;
-        let mut candidate = base.clone();
-        let mut suffix = 2;
-        while existing.iter().any(|interview| interview.slug == candidate) {
-            candidate = crate::resolve::numbered_slug(&base, suffix)?;
-            suffix += 1;
-            if suffix > 1000 {
-                return Err(DomainError::Conflict(
-                    "could not allocate interview slug".to_string(),
-                ));
-            }
-        }
-        Ok(candidate)
+        crate::resolve::unique_slug(base, "interview", |slug| {
+            Ok(existing.iter().any(|interview| interview.slug == *slug))
+        })
     }
 }

@@ -1,8 +1,9 @@
-use folio_domain::{DomainResult, EntryFilter, EntryKind, Ticket};
+use folio_domain::classification::{HELD_RULE, RULE};
+use folio_domain::{
+    DomainError, DomainResult, Entry, EntryFilter, EntryKind, Id, Ticket, has_tags,
+};
 
 use crate::{Folio, KnowledgeFilter};
-
-const RULE: &str = "rule";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rule {
@@ -31,7 +32,59 @@ fn apply(rules: &mut Vec<Rule>, level: &'static str, title: String, text: String
     }
 }
 
+fn swapped(tags: &[String], from: &str, to: &str) -> Vec<String> {
+    let mut next: Vec<String> = tags
+        .iter()
+        .filter(|tag| *tag != from && *tag != to)
+        .cloned()
+        .collect();
+    next.push(to.to_string());
+    next
+}
+
 impl Folio {
+    pub fn hold_rules(&self, project: &Id) -> DomainResult<Vec<Entry>> {
+        let rule = [RULE.to_string()];
+        let is_rule = |entry: &Entry| has_tags(&entry.tags, &rule);
+        let mut held = Vec::new();
+        for mut entry in self.raw.entries.list(project)?.into_iter().filter(is_rule) {
+            entry.tags = swapped(&entry.tags, RULE, HELD_RULE);
+            self.raw.entries.put(&entry)?;
+            held.push(entry);
+        }
+        if let Some(entry) = self.raw.entries.list(project)?.into_iter().find(is_rule) {
+            return Err(DomainError::Invalid {
+                field: "import",
+                reason: format!("rule {} is not stored under its own name", entry.title),
+            });
+        }
+        Ok(held)
+    }
+
+    pub fn held_rules(&self, project_ref: &str) -> DomainResult<Vec<Entry>> {
+        self.list_entries(
+            project_ref,
+            &EntryFilter {
+                tags: vec![HELD_RULE.to_string()],
+                ..Default::default()
+            },
+        )
+    }
+
+    pub fn accept_rule(&self, project_ref: &str, reference: &str) -> DomainResult<Entry> {
+        let project = self.project(project_ref)?;
+        let mut doc = self.entry_of_kind(&project, EntryKind::Doc, reference)?;
+        if !doc.tags.iter().any(|tag| tag == HELD_RULE) {
+            return Err(DomainError::Invalid {
+                field: "rule",
+                reason: format!("{reference} is not a held rule"),
+            });
+        }
+        doc.set_tags(swapped(&doc.tags, HELD_RULE, RULE), self.clock.now())?;
+        self.entries.put(self.stamped(&mut doc))?;
+        Ok(doc)
+    }
+
     pub fn standing_rules(
         &self,
         project_ref: &str,

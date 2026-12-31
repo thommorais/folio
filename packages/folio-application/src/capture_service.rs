@@ -1,9 +1,7 @@
 use std::path::Path;
 
 use chrono::{DateTime, Duration, Utc};
-use folio_domain::session::{
-    CAPTURE, CAPTURED_LATER, CAPTURED_LIVE, CAPTURED_NOTHING, LIVE_CAPTURE,
-};
+use folio_domain::session::CaptureLevel;
 use folio_domain::{
     CapturePolicy, DomainResult, Id, Project, Session, SessionActor, SessionEvent,
     SessionEventKind, SessionStatus,
@@ -128,7 +126,7 @@ impl<S: CaptureStore> CaptureService<'_, S> {
     ) -> DomainResult<usize> {
         let mut session = self.session_for(project, &parsed)?;
         let live = is_live(reference);
-        let was_live = session.capture_level() == LIVE_CAPTURE;
+        let was_live = session.capture_level() == CaptureLevel::Live;
         let previous_count = session.event_count as usize;
         session.cwd = parsed.cwd;
         session.git_branch = parsed.git_branch;
@@ -160,14 +158,13 @@ impl<S: CaptureStore> CaptureService<'_, S> {
             }
         }
         let kept_live = was_live && events.len() >= previous_count;
-        let captured = match project.capture {
-            CapturePolicy::Metadata => CAPTURED_NOTHING,
-            _ if (request.live && live) || kept_live => CAPTURED_LIVE,
-            _ => CAPTURED_LATER,
-        };
-        session
-            .meta
-            .insert(CAPTURE.to_string(), captured.to_string());
+        session.set_capture_level(if metadata_only {
+            CaptureLevel::None
+        } else if (request.live && live) || kept_live {
+            CaptureLevel::Live
+        } else {
+            CaptureLevel::Imported
+        });
         session.set_event_count(events.len(), parsed.ended_at.unwrap_or(parsed.started_at));
         if request.dry_run {
             return Ok(events.len());

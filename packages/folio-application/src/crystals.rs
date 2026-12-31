@@ -1,85 +1,76 @@
 use std::collections::BTreeMap;
 
-use folio_domain::{DomainError, DomainResult, Entry, EntryKind, Id, Project};
+use folio_domain::classification::IMPORTANCE;
+use folio_domain::crystal::{CrystalRecord, CrystalSource, CrystalState, MINIMUM_SOURCES};
+use folio_domain::{DomainError, DomainResult, Entry, EntryKind, Project};
 
 use crate::Folio;
 use crate::input::{EntryOrigin, EntryUpdate, NewEntry};
+use crate::resolve::Source;
 
-const IS_CRYSTAL: &str = "is_crystal";
-const SOURCES: &str = "crystal_sources";
-const STATE: &str = "crystal_state";
-const MINIMUM_SOURCES: usize = 3;
 const CONFIRMED_IMPORTANCE: &str = "0.9";
 const DISMISSED_IMPORTANCE: &str = "0.1";
 
 #[derive(Clone, Debug)]
 pub struct Crystal {
     pub doc: Entry,
-    pub state: String,
+    pub state: CrystalState,
     pub sources: usize,
     pub stale: bool,
 }
 
 impl Folio {
-    fn source_stamp(&self, project: &Project, reference: &str) -> DomainResult<(Id, u64)> {
-        if let Some(number) = reference
-            .strip_prefix("ADR-")
-            .and_then(|number| number.parse().ok())
-        {
-            let decision = self
-                .decisions
-                .by_number(&project.id, number)?
-                .ok_or_else(|| DomainError::NotFound(format!("decision {reference}")))?;
-            let content = &decision.content;
-            let text = [
-                decision.status.as_str().to_string(),
-                format!("{content:?}"),
-            ];
-            return Ok((decision.id.clone(), fingerprint(&text)));
-        }
-        let entry = self.entry_by_ref(project, reference)?;
-        Ok((entry.id.clone(), fingerprint(&[&entry.title, &entry.body])))
-    }
-
-    fn stamps(&self, project: &Project, references: &[String]) -> DomainResult<String> {
-        let mut stamps = BTreeMap::new();
+    fn stamped_sources<'a>(
+        &self,
+        project: &Project,
+        references: impl Iterator<Item = &'a str>,
+    ) -> DomainResult<Vec<CrystalSource>> {
+        let mut sources = BTreeMap::new();
         for reference in references {
-            let (id, stamp) = self.source_stamp(project, reference)?;
-            let kept = if reference.starts_with("ADR-") {
-                reference.clone()
-            } else {
-                id.to_string()
-            };
-            stamps.insert(id.to_string(), (kept, stamp));
+            let source = self.source_by_ref(project, reference)?;
+            sources.insert(
+                source.id().to_string(),
+                CrystalSource {
+                    reference: match &source {
+                        Source::Decision(_) => source.name(),
+                        Source::Entry(entry) => entry.id.to_string(),
+                    },
+                    stamp: stamp_of(&source),
+                },
+            );
         }
-        if stamps.len() < MINIMUM_SOURCES {
+        if sources.len() < MINIMUM_SOURCES {
             return Err(DomainError::Invalid {
                 field: "source",
                 reason: format!("a crystal needs {MINIMUM_SOURCES} different records"),
             });
         }
-        Ok(stamps
-            .into_values()
-            .map(|(reference, stamp)| format!("{reference}={stamp:016x}"))
-            .collect::<Vec<_>>()
-            .join(","))
+        Ok(sources.into_values().collect())
     }
 
-    fn crystal_of(&self, project: &Project, doc: Entry) -> Crystal {
-        let recorded = doc.meta.get(SOURCES).cloned().unwrap_or_default();
-        let sources: Vec<&str> = recorded.split(',').filter(|item| !item.is_empty()).collect();
-        let stale = sources.iter().any(|item| {
-            item.split_once('=').is_none_or(|(reference, stamp)| {
-                self.source_stamp(project, reference)
-                    .map_or(true, |(_, current)| format!("{current:016x}") != stamp)
-            })
+    fn crystal_of(&self, project: &Project, doc: Entry) -> DomainResult<Option<Crystal>> {
+        let Some(record) = CrystalRecord::read(&doc.meta)? else {
+            return Ok(None);
+        };
+        let stale = record.sources.iter().any(|source| {
+            self.source_by_ref(project, &source.reference)
+                .map_or(true, |current| stamp_of(&current) != source.stamp)
         });
-        Crystal {
-            state: doc.meta.get(STATE).cloned().unwrap_or_default(),
-            sources: sources.len(),
+        Ok(Some(Crystal {
+            state: record.state,
+            sources: record.sources.len(),
             stale,
             doc,
-        }
+        }))
+    }
+
+    fn crystal(&self, project: &Project, doc: Entry) -> DomainResult<Crystal> {
+        let title = doc.title.clone();
+        self.crystal_of(project, doc)?
+            .ok_or_else(|| DomainError::Invalid {
+                field: "crystal",
+                reason: format!("{title} is not a crystal"),
+            })
     }
 
     pub fn propose_crystal(
@@ -90,11 +81,10 @@ impl Folio {
         sources: &[String],
     ) -> DomainResult<Crystal> {
         let project = self.project(project_ref)?;
-        let meta = BTreeMap::from([
-            (IS_CRYSTAL.to_string(), "true".to_string()),
-            (SOURCES.to_string(), self.stamps(&project, sources)?),
-            (STATE.to_string(), "proposed".to_string()),
-        ]);
+        let record = CrystalRecord {
+            state: CrystalState::Proposed,
+            sources: self.stamped_sources(&project, sources.iter().map(String::as_str))?,
+        };
         let doc = self.write_entry(NewEntry {
             origin: EntryOrigin::default(),
             project: project.slug.to_string(),
@@ -106,57 +96,67 @@ impl Folio {
             body: body.to_string(),
             tags: Vec::new(),
             outcome: None,
-            meta,
+            meta: record.meta(),
         })?;
-        Ok(self.crystal_of(&project, doc))
+        self.crystal(&project, doc)
     }
 
     pub fn crystals(&self, project_ref: &str) -> DomainResult<Vec<Crystal>> {
         let project = self.project(project_ref)?;
         let mut docs = self.entries.list(&project.id)?;
-        docs.retain(|doc| {
-            doc.kind == EntryKind::Doc
-                && !doc.audit.is_deleted()
-                && !doc.audit.archived
-                && doc.meta.get(IS_CRYSTAL).is_some_and(|value| value == "true")
-        });
+        docs.retain(|doc| doc.kind == EntryKind::Doc && !doc.audit.archived);
         docs.sort_by_key(|doc| doc.created_at);
-        Ok(docs
-            .into_iter()
-            .map(|doc| self.crystal_of(&project, doc))
-            .collect())
+        docs.into_iter()
+            .filter_map(|doc| self.crystal_of(&project, doc).transpose())
+            .collect()
     }
 
-    pub fn judge_crystal(
-        &self,
-        project_ref: &str,
-        reference: &str,
-        confirm: bool,
-    ) -> DomainResult<Crystal> {
+    pub fn confirm_crystal(&self, project_ref: &str, reference: &str) -> DomainResult<Crystal> {
         let project = self.project(project_ref)?;
-        let doc = self.entry_by_ref(&project, reference)?;
-        let Some(recorded) = doc.meta.get(SOURCES) else {
-            return Err(DomainError::Invalid {
-                field: "crystal",
-                reason: format!("{reference} is not a crystal"),
-            });
+        let (doc, record) = self.crystal_record(&project, reference)?;
+        let references = record
+            .sources
+            .iter()
+            .map(|source| source.reference.as_str());
+        let judged = CrystalRecord {
+            state: CrystalState::Confirmed,
+            sources: self.stamped_sources(&project, references)?,
         };
-        let mut meta = BTreeMap::new();
-        if confirm {
-            let references: Vec<String> = recorded
-                .split(',')
-                .filter_map(|item| item.split_once('='))
-                .map(|(reference, _)| reference.to_string())
-                .collect();
-            meta.insert(SOURCES.to_string(), self.stamps(&project, &references)?);
-        }
-        let (state, importance) = if confirm {
-            ("confirmed", CONFIRMED_IMPORTANCE)
-        } else {
-            ("dismissed", DISMISSED_IMPORTANCE)
+        self.judge(&project, &doc, &judged, CONFIRMED_IMPORTANCE)
+    }
+
+    pub fn dismiss_crystal(&self, project_ref: &str, reference: &str) -> DomainResult<Crystal> {
+        let project = self.project(project_ref)?;
+        let (doc, record) = self.crystal_record(&project, reference)?;
+        let judged = CrystalRecord {
+            state: CrystalState::Dismissed,
+            ..record
         };
-        meta.insert(STATE.to_string(), state.to_string());
-        meta.insert("importance".to_string(), importance.to_string());
+        self.judge(&project, &doc, &judged, DISMISSED_IMPORTANCE)
+    }
+
+    fn crystal_record(
+        &self,
+        project: &Project,
+        reference: &str,
+    ) -> DomainResult<(Entry, CrystalRecord)> {
+        let doc = self.entry_by_ref(project, reference)?;
+        let record = CrystalRecord::read(&doc.meta)?.ok_or_else(|| DomainError::Invalid {
+            field: "crystal",
+            reason: format!("{reference} is not a crystal"),
+        })?;
+        Ok((doc, record))
+    }
+
+    fn judge(
+        &self,
+        project: &Project,
+        doc: &Entry,
+        record: &CrystalRecord,
+        importance: &str,
+    ) -> DomainResult<Crystal> {
+        let mut meta = record.meta();
+        meta.insert(IMPORTANCE.to_string(), importance.to_string());
         let doc = self.update_entry(
             project.slug.as_str(),
             EntryKind::Doc,
@@ -166,14 +166,23 @@ impl Folio {
                 ..EntryUpdate::default()
             },
         )?;
-        Ok(self.crystal_of(&project, doc))
+        self.crystal(project, doc)
     }
 }
 
-fn fingerprint<T: AsRef<str>>(parts: &[T]) -> u64 {
+fn stamp_of(source: &Source) -> u64 {
+    match source {
+        Source::Decision(decision) => {
+            fingerprint(&[decision.status.as_str(), &format!("{:?}", decision.content)])
+        }
+        Source::Entry(entry) => fingerprint(&[&entry.title, &entry.body]),
+    }
+}
+
+fn fingerprint(parts: &[&str]) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
     for part in parts {
-        for byte in part.as_ref().trim().bytes().chain([0]) {
+        for byte in part.trim().bytes().chain([0]) {
             hash = (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
         }
     }

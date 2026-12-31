@@ -1,7 +1,18 @@
+use std::path::{Path, PathBuf};
+use std::{env, fs};
+
+use folio_adapter_markdown::MarkdownStore;
 use folio_application::{Pinned, Resume, Rule};
-use folio_domain::HandoffOutcome;
+use folio_domain::{HandoffOutcome, Project, Ticket};
 use serde_json::{Value, json};
 
+use crate::commands::{
+    Resolution, checkout_of, hook_project, resolve_project, resolve_session_ticket, workspace_root,
+};
+use crate::failure::Failure;
+use crate::{output, runtime, usage};
+
+const HINTED: usize = 5;
 pub const BUDGET: usize = 4_800;
 const RULE_CHARS: usize = 400;
 const STATE_CHARS: usize = 300;
@@ -9,14 +20,14 @@ const CHILDREN: usize = 5;
 const CUT_NOTE: &str = "(cut to fit: run folio context --json for all rules and pins)";
 const UNREAD_NOTE: &str = "(rules or pins could not be read: run folio doctor)";
 
-pub enum Focus<'a> {
-    Ticket(&'a Resume),
+pub enum Focus {
+    Ticket(Box<Resume>),
     Unbound(String),
 }
 
-pub struct Context<'a> {
-    pub project: &'a str,
-    pub focus: Focus<'a>,
+pub struct Context {
+    pub project: String,
+    pub focus: Focus,
     pub rules: Vec<Rule>,
     pub pinned: Vec<Pinned>,
     pub unread: bool,
@@ -46,7 +57,41 @@ fn first_prose_line(body: &str) -> &str {
         .unwrap_or_default()
 }
 
-impl Context<'_> {
+impl Context {
+    fn build(
+        root: &Path,
+        store: &MarkdownStore,
+        project: &Project,
+        directory: &Path,
+        explicit: Option<String>,
+        flags: &[String],
+    ) -> anyhow::Result<Self> {
+        let folio = runtime::build(root.to_path_buf());
+        let slug = project.slug.as_str();
+        let checkout = checkout_of(directory);
+        let (ticket, focus) =
+            match resolve_session_ticket(root, store, project, &checkout, explicit)? {
+                Resolution::Found(ticket) => {
+                    let resume = folio.resume(slug, ticket.slug.as_str())?;
+                    (Some(ticket), Focus::Ticket(Box::new(resume)))
+                }
+                Resolution::Several(tickets) => (
+                    None,
+                    Focus::Unbound(unbound_hint(root, directory, &tickets)?),
+                ),
+                Resolution::Nothing => (None, Focus::Unbound(unbound_hint(root, directory, &[])?)),
+            };
+        let rules = folio.standing_rules(slug, ticket.as_deref(), flags);
+        let pinned = folio.pinned(slug);
+        Ok(Self {
+            project: slug.to_string(),
+            focus,
+            unread: rules.is_err() || pinned.is_err(),
+            rules: rules.unwrap_or_default(),
+            pinned: pinned.unwrap_or_default(),
+        })
+    }
+
     fn head(&self) -> String {
         let resume = match &self.focus {
             Focus::Unbound(hint) => return hint.clone(),
@@ -176,4 +221,82 @@ impl Context<'_> {
             "text": rendered.text,
         })
     }
+}
+
+pub fn show(
+    root: Option<PathBuf>,
+    project: Option<String>,
+    ticket: Option<String>,
+    rules: Vec<String>,
+) -> anyhow::Result<()> {
+    let root = workspace_root(root)?;
+    let store = MarkdownStore::new(root.clone());
+    let directory = env::current_dir()?;
+    let project = match project {
+        Some(reference) => resolve_project(&store, &reference)?,
+        None => hook_project(&root, &store, &directory)?.ok_or_else(|| {
+            Failure::usage("no project: pass --project, or run `folio use PROJECT --here`")
+        })?,
+    };
+    let context = Context::build(&root, &store, &project, &directory, ticket, &rules)?;
+    if output::is_json() {
+        println!("{}", context.json());
+    } else {
+        println!("{}", context.render().text);
+    }
+    Ok(())
+}
+
+pub fn session_start(root: Option<PathBuf>, payload: &serde_json::Value) -> anyhow::Result<()> {
+    let cwd = payload
+        .get("cwd")
+        .and_then(serde_json::Value::as_str)
+        .map(PathBuf::from);
+    let root = workspace_root(root.or(cwd.clone()))?;
+    let store = MarkdownStore::new(root.clone());
+    let directory = match cwd.clone() {
+        Some(cwd) => cwd,
+        None => env::current_dir()?,
+    };
+    let Some(project) = hook_project(&root, &store, &directory)? else {
+        return Ok(());
+    };
+    let context = Context::build(&root, &store, &project, &directory, None, &[])?;
+    if let Focus::Ticket(resume) = &context.focus {
+        usage::resumed(&root, resume.ticket.id.as_str(), None);
+    }
+    print_session_context(&context.render().text);
+    Ok(())
+}
+
+fn print_session_context(text: &str) {
+    println!(
+        "{}",
+        serde_json::json!({
+            "hookSpecificOutput": {
+                "hookEventName": "SessionStart",
+                "additionalContext": text,
+            }
+        })
+    );
+}
+
+fn unbound_hint(root: &Path, directory: &Path, tickets: &[Ticket]) -> anyhow::Result<String> {
+    let root = fs::canonicalize(root)?;
+    let workspace = if fs::canonicalize(directory)?.starts_with(&root) {
+        String::new()
+    } else {
+        format!(" --root \"{}\"", root.display())
+    };
+    let mut hint =
+        format!("folio: no ticket bound, run `folio{workspace} session start --ticket <slug>`");
+    if !tickets.is_empty() {
+        let slugs: Vec<String> = tickets
+            .iter()
+            .take(HINTED)
+            .map(|ticket| ticket.slug.to_string())
+            .collect();
+        hint.push_str(&format!("; in progress: {}", slugs.join(", ")));
+    }
+    Ok(hint)
 }

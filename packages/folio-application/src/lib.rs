@@ -35,10 +35,12 @@ use folio_domain::{Entry, Id, Knowledge, Plan, Project, Ticket};
 
 use crate::ports::{
     ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore,
-    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, TicketEventStore, TicketStore,
-    WorkspaceStore,
+    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, RelationStore, TicketEventStore,
+    TicketStore, WorkspaceStore,
 };
 
+pub use crate::crystals::Crystal;
+pub use crate::distilling::{ATTRIBUTIONS, Candidate, CandidateKind, Proposal};
 pub use crate::input::{
     DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, InterviewFilter, KnowledgeFilter,
     KnowledgeUpdate, NewAnswer, NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection,
@@ -49,8 +51,6 @@ pub use crate::interviews::{FinishedInterview, PendingInterview};
 pub use crate::locate::Target;
 pub use crate::pins::Pinned;
 pub use crate::ports::WorkspaceInfo;
-pub use crate::crystals::Crystal;
-pub use crate::distilling::{ATTRIBUTIONS, Candidate, CandidateKind, Proposal};
 pub use crate::relations::Linked;
 pub use crate::removal::{PurgeFilter, Purged, Removal};
 pub use crate::resume::Resume;
@@ -69,6 +69,7 @@ pub struct Folio {
     interview_events: Arc<dyn InterviewEventStore>,
     feedback: Arc<dyn FeedbackStore>,
     knowledge: Arc<dyn KnowledgeStore>,
+    relations: Arc<dyn RelationStore>,
     workspace: Arc<dyn WorkspaceStore>,
     clock: Arc<dyn Clock>,
     ids: Arc<dyn IdSource>,
@@ -98,6 +99,7 @@ impl Folio {
         interview_events: Arc<dyn InterviewEventStore>,
         feedback: Arc<dyn FeedbackStore>,
         knowledge: Arc<dyn KnowledgeStore>,
+        relations: Arc<dyn RelationStore>,
         workspace: Arc<dyn WorkspaceStore>,
         clock: Arc<dyn Clock>,
         ids: Arc<dyn IdSource>,
@@ -121,6 +123,7 @@ impl Folio {
             interview_events,
             feedback,
             knowledge: Arc::new(live::Live(knowledge)),
+            relations,
             workspace,
             clock,
             ids,

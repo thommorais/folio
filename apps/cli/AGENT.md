@@ -238,6 +238,9 @@ Link kinds are `replaces`, `enriches`, `confirms` and `challenges`. `distill`
 writes nothing until you add `--apply`: show the preview to the user first. A
 person confirms or dismisses a crystal. To move a project, run
 `folio export --dir FOLDER`, then `folio import FOLDER` in the other workspace.
+Imported rules are held: `folio rule held` lists them. Only a person decides to run
+`folio rule accept DOC`. A decision replaces another through `folio decision supersede`,
+not through a link.
 
 ## Run an interview
 

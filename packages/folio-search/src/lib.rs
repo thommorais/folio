@@ -415,7 +415,9 @@ impl SearchIndex {
                 (filter.project.is_none() || document.project_slug == filter.project)
                     && (filter.kinds.is_empty() || filter.kinds.contains(&document.kind))
                     && has_tags(&document.tags, &filter.tags)
-                    && filter.created_until.is_none_or(|at| document.created_at <= at)
+                    && filter
+                        .created_until
+                        .is_none_or(|at| document.created_at <= at)
                     && !filter.without.contains(&document.id)
             })
             .map(|index| {
@@ -441,7 +443,10 @@ impl SearchIndex {
                         score += 2;
                     }
                 }
-                (index, score * (50 + (document.importance * 100.0).round() as u32))
+                (
+                    index,
+                    score * (50 + (document.importance * 100.0).round() as u32),
+                )
             })
             .collect();
 
@@ -606,7 +611,7 @@ mod tests {
         use folio_application::ports::{
             ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource,
             InterviewEventStore, InterviewStore, KnowledgeStore, PlanStore, ProjectStore,
-            TicketEventStore, TicketStore, WorkspaceStore,
+            RelationStore, TicketEventStore, TicketStore, WorkspaceStore,
         };
 
         struct ClockAt;
@@ -634,6 +639,7 @@ mod tests {
         let interview_events: Arc<dyn InterviewEventStore> = store.clone();
         let feedback: Arc<dyn FeedbackStore> = store.clone();
         let knowledge: Arc<dyn KnowledgeStore> = store.clone();
+        let relations: Arc<dyn RelationStore> = store.clone();
         let workspace: Arc<dyn WorkspaceStore> = store;
         Folio::new(
             projects,
@@ -647,6 +653,7 @@ mod tests {
             interview_events,
             feedback,
             knowledge,
+            relations,
             workspace,
             Arc::new(ClockAt),
             Arc::new(Ids),

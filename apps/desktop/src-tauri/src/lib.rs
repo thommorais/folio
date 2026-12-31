@@ -869,13 +869,6 @@ fn summarize_session(
         .map(|entry| EntryDto::from(&entry))
 }
 
-#[tauri::command]
-fn list_flags(project: String, state: State<'_, AppState>) -> Result<Vec<flags::FlagDto>, String> {
-    with_workspace(&state, |workspace| {
-        flags::list_flags(&workspace.folio, &session_store(workspace), &project)
-    })
-}
-
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
@@ -986,7 +979,7 @@ pub fn run() {
             search,
             list_feedback,
             show_feedback,
-            list_flags,
+            flags::list_flags,
             list_sessions,
             show_session,
             attach_session,

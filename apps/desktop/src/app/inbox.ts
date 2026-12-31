@@ -19,7 +19,7 @@ type InboxSources = {
 	readonly entries: EntriesPort
 	readonly feedback: FeedbackPort
 	readonly interviews: InterviewsPort
-	readonly flags?: FlagsPort
+	readonly flags: FlagsPort
 }
 
 const flagPath = (project: string, flag: Flag): string => {
@@ -37,13 +37,14 @@ const createDerivedInbox = (sources: InboxSources): InboxPort => ({
 		const active = projects.data.filter(project => !project.archived)
 
 		for (const project of active) {
-			const [tickets, entries, feedback, interviews] = await Promise.all([
+			const [tickets, entries, feedback, interviews, flags] = await Promise.all([
 				sources.tickets.list(project.slug, { includeArchived: false }),
 				sources.entries.list(project.slug, {}),
 				sources.feedback.list(project.slug, { status: 'open' }),
 				sources.interviews.list(project.slug),
+				sources.flags.list(project.slug),
 			])
-			if (!tickets.success || !entries.success || !feedback.success || !interviews.success) {
+			if (!tickets.success || !entries.success || !feedback.success || !interviews.success || !flags.success) {
 				return err('unavailable')
 			}
 
@@ -94,8 +95,7 @@ const createDerivedInbox = (sources: InboxSources): InboxPort => ({
 				})
 			}
 
-			const flags = await sources.flags?.list(project.slug)
-			for (const flag of flags?.success ? flags.data : []) {
+			for (const flag of flags.data) {
 				items.push({
 					id: `flag:${flag.kind}:${flag.id}:${flag.at.getTime()}`,
 					kind: 'flag',

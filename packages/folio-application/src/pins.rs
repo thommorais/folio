@@ -1,6 +1,6 @@
 use folio_domain::{
-    DomainError, DomainResult, Entry, EntryFilter, EntryKind, Knowledge, Slug, Ticket, TicketFilter,
-    classification::PINNED,
+    DomainError, DomainResult, Entry, EntryFilter, EntryKind, Knowledge, Project, Slug, Ticket,
+    TicketFilter, classification::PINNED,
 };
 
 use crate::{Folio, KnowledgeFilter};
@@ -46,12 +46,8 @@ impl From<&Knowledge> for Pinned {
     }
 }
 
-fn retagged(tags: &[String], pinned: bool) -> Vec<String> {
-    let mut next: Vec<String> = tags.iter().filter(|tag| *tag != PINNED).cloned().collect();
-    if pinned {
-        next.push(PINNED.to_string());
-    }
-    next
+fn untagged(tags: &[String]) -> Vec<String> {
+    tags.iter().filter(|tag| *tag != PINNED).cloned().collect()
 }
 
 fn found<T>(looked_up: DomainResult<T>) -> DomainResult<Option<T>> {
@@ -69,76 +65,117 @@ enum Record {
 }
 
 impl Record {
-    fn is_pinned(&self) -> bool {
-        let tags = match self {
+    fn tags(&self) -> &[String] {
+        match self {
             Record::Ticket(ticket) => &ticket.tags,
             Record::Doc(doc) => &doc.tags,
             Record::Knowledge(note) => &note.tags,
-        };
-        tags.iter().any(|tag| tag == PINNED)
+        }
+    }
+
+    fn is_pinned(&self) -> bool {
+        self.tags().iter().any(|tag| tag == PINNED)
+    }
+
+    fn is_archived(&self) -> bool {
+        match self {
+            Record::Ticket(ticket) => ticket.audit.archived,
+            Record::Doc(doc) => doc.audit.archived,
+            Record::Knowledge(note) => note.audit.archived,
+        }
     }
 }
 
+fn single(mut records: Vec<Record>, reference: &str) -> DomainResult<Record> {
+    if records.len() > 1 {
+        return Err(DomainError::Conflict(format!(
+            "{reference} names more than one record; add --kind ticket, doc or knowledge"
+        )));
+    }
+    records
+        .pop()
+        .ok_or_else(|| DomainError::NotFound(format!("record {reference}")))
+}
+
 impl Folio {
-    pub fn set_pinned(
+    pub fn pin(
         &self,
         project_ref: &str,
         reference: &str,
         kind: Option<&str>,
-        pinned: bool,
     ) -> DomainResult<Pinned> {
         let project = self.project(project_ref)?;
+        let doc = self.entry_of_kind(&project, EntryKind::Doc, reference);
+        let mut records = self.named(&project, reference, kind, doc)?;
+        records.retain(|record| !record.is_archived());
+        let record = single(records, reference)?;
+        let mut tags = untagged(record.tags());
+        tags.push(PINNED.to_string());
+        self.retag(record, tags)
+    }
+
+    pub fn unpin(
+        &self,
+        project_ref: &str,
+        reference: &str,
+        kind: Option<&str>,
+    ) -> DomainResult<Pinned> {
+        let project = self.project(project_ref)?;
+        let entry = self.entry_by_ref(&project, reference);
+        let mut records = self.named(&project, reference, kind, entry)?;
+        if records.iter().any(Record::is_pinned) {
+            records.retain(Record::is_pinned);
+        }
+        let record = single(records, reference)?;
+        let tags = untagged(record.tags());
+        self.retag(record, tags)
+    }
+
+    fn named(
+        &self,
+        project: &Project,
+        reference: &str,
+        kind: Option<&str>,
+        entry: DomainResult<Entry>,
+    ) -> DomainResult<Vec<Record>> {
+        let ticket = found(self.ticket(project, reference))?;
+        let note = found(self.knowledge_by_ref(reference))?;
+        let records = [
+            (
+                "ticket",
+                ticket.map(|ticket| Record::Ticket(Box::new(ticket))),
+            ),
+            ("doc", found(entry)?.map(|doc| Record::Doc(Box::new(doc)))),
+            (
+                "knowledge",
+                note.map(|note| Record::Knowledge(Box::new(note))),
+            ),
+        ];
+        Ok(records
+            .into_iter()
+            .filter(|(name, _)| kind.is_none_or(|kind| kind == *name))
+            .filter_map(|(_, record)| record)
+            .collect())
+    }
+
+    fn retag(&self, record: Record, tags: Vec<String>) -> DomainResult<Pinned> {
         let now = self.clock.now();
-        let wanted = |name: &str| kind.is_none_or(|kind| kind == name);
-        let eligible = |archived: bool| !pinned || !archived;
-        let mut matches = Vec::new();
-        if wanted("ticket")
-            && let Some(ticket) = found(self.ticket(&project, reference))?
-            && eligible(ticket.audit.archived)
-        {
-            matches.push(Record::Ticket(Box::new(ticket)));
-        }
-        if wanted("doc")
-            && let Some(doc) = found(if pinned {
-                self.entry_of_kind(&project, EntryKind::Doc, reference)
-            } else {
-                self.entry_by_ref(&project, reference)
-            })?
-            && eligible(doc.audit.archived)
-        {
-            matches.push(Record::Doc(Box::new(doc)));
-        }
-        if wanted("knowledge")
-            && let Some(note) = found(self.knowledge_by_ref(reference))?
-            && eligible(note.audit.archived)
-        {
-            matches.push(Record::Knowledge(Box::new(note)));
-        }
-        if !pinned && matches.iter().any(Record::is_pinned) {
-            matches.retain(Record::is_pinned);
-        }
-        if matches.len() > 1 {
-            return Err(DomainError::Conflict(format!(
-                "{reference} names more than one record; add --kind ticket, doc or knowledge"
-            )));
-        }
-        match matches.pop() {
-            Some(Record::Ticket(mut ticket)) => {
-                ticket.set_tags(retagged(&ticket.tags, pinned), now)?;
+        match record {
+            Record::Ticket(mut ticket) => {
+                ticket.set_tags(tags, now)?;
                 self.tickets.put(self.stamped(&mut *ticket))?;
                 Ok(Pinned::from(&*ticket))
             }
-            Some(Record::Doc(mut doc)) => {
-                doc.set_tags(retagged(&doc.tags, pinned), now)?;
+            Record::Doc(mut doc) => {
+                doc.set_tags(tags, now)?;
                 self.entries.put(self.stamped(&mut *doc))?;
                 Ok(Pinned::from(&*doc))
             }
-            Some(Record::Knowledge(mut note)) => {
-                note.set_tags(retagged(&note.tags, pinned), now)?;
+            Record::Knowledge(mut note) => {
+                note.set_tags(tags, now)?;
                 self.knowledge.put(self.stamped(&mut *note))?;
                 Ok(Pinned::from(&*note))
             }
-            None => Err(DomainError::NotFound(format!("record {reference}"))),
         }
     }
 

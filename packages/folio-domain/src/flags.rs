@@ -85,7 +85,11 @@ fn stale(sources: &FlagSources, now: DateTime<Utc>, limits: FlagLimits) -> Vec<F
                 kind: FlagKind::Stale,
                 record: "doc",
                 id: entry.id.to_string(),
-                slug: entry.slug.as_ref().map(ToString::to_string).unwrap_or_default(),
+                slug: entry
+                    .slug
+                    .as_ref()
+                    .map(ToString::to_string)
+                    .unwrap_or_default(),
                 title: entry.title.clone(),
                 reason,
                 at: entry.updated_at,
@@ -116,7 +120,11 @@ fn stale(sources: &FlagSources, now: DateTime<Utc>, limits: FlagLimits) -> Vec<F
 }
 
 fn unverified(sources: &FlagSources, now: DateTime<Utc>, limits: FlagLimits) -> Vec<Flag> {
-    if !sources.entries.iter().any(|entry| entry.verify_run().is_some()) {
+    if !sources
+        .entries
+        .iter()
+        .any(|entry| entry.verify_run().is_some())
+    {
         return Vec::new();
     }
     let since = now - Duration::days(limits.unverified_days);
@@ -156,9 +164,7 @@ fn orphan(sources: &FlagSources, now: DateTime<Utc>, limits: FlagLimits) -> Vec<
         .sessions
         .iter()
         .filter(|session| {
-            session.ticket_id.is_none()
-                && !session.audit.archived
-                && session.started_at <= cutoff
+            session.ticket_id.is_none() && !session.audit.archived && session.started_at <= cutoff
         })
         .map(|session| Flag {
             kind: FlagKind::Orphan,
@@ -218,7 +224,13 @@ mod tests {
         ticket
     }
 
-    fn entry(id: &str, kind: EntryKind, ticket: &str, days_ago: i64, meta: &[(&str, &str)]) -> Entry {
+    fn entry(
+        id: &str,
+        kind: EntryKind,
+        ticket: &str,
+        days_ago: i64,
+        meta: &[(&str, &str)],
+    ) -> Entry {
         let meta: BTreeMap<String, String> = meta
             .iter()
             .map(|(key, value)| (key.to_string(), value.to_string()))
@@ -260,7 +272,10 @@ mod tests {
             entry("touched", EntryKind::Doc, "old", 10, &[]),
         ];
 
-        assert_eq!(found(&tickets, &entries), [(FlagKind::Stale, "forgotten".to_string())]);
+        assert_eq!(
+            found(&tickets, &entries),
+            [(FlagKind::Stale, "forgotten".to_string())]
+        );
     }
 
     #[test]
@@ -275,7 +290,10 @@ mod tests {
 
         assert_eq!(found(&tickets, &[]), []);
         assert_eq!(
-            found(&tickets, &[entry("run", EntryKind::Log, "checked", 4, &run)]),
+            found(
+                &tickets,
+                &[entry("run", EntryKind::Log, "checked", 4, &run)]
+            ),
             [(FlagKind::Unverified, "unchecked".to_string())]
         );
         assert_eq!(Status::Done, tickets[0].status);

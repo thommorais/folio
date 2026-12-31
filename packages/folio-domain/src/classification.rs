@@ -5,6 +5,8 @@ use crate::{DomainError, DomainResult};
 pub const UNIT_TYPE: &str = "unit_type";
 pub const IMPORTANCE: &str = "importance";
 pub const PINNED: &str = "pinned";
+pub const RULE: &str = "rule";
+pub const HELD_RULE: &str = "held-rule";
 
 const UNIT_TYPES: [&str; 8] = [
     "fact",

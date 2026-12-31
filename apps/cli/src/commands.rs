@@ -23,6 +23,7 @@ use folio_application::{
     NewFeedbackMessage, NewInterview, NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate,
     ProjectUpdate, Target, TicketUpdate,
 };
+use folio_domain::classification::classification;
 use folio_domain::{
     CLAUDE_CODE, CapturePolicy, DecisionContent, DecisionOption, DecisionStatus, DomainError,
     EntryFilter, EntryKind, FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id,
@@ -33,28 +34,30 @@ use folio_domain::{
 use folio_search::{SearchFilter, SearchIndex};
 
 use crate::cli::{
-    Agent, Classify, Cli, Command, CrystalCommand, DecisionCommand, Drafting, EntryCommand,
-    Evidence, FeedbackCommand, HandoffCommand, IntegrationsCommand, InterviewCommand,
-    KnowledgeCommand, LinkCommand, LogCommand, Page, PlanCommand, ProjectCommand, ReviewCommand,
-    SessionCommand, SkillsCommand, SyncCommand, TicketCommand, WorklogCommand,
+    Classify, Cli, Command, DecisionCommand, Drafting, EntryCommand, Evidence, FeedbackCommand,
+    HandoffCommand, IntegrationsCommand, InterviewCommand, KnowledgeCommand, LogCommand, Page,
+    PlanCommand, ProjectCommand, ReviewCommand, SessionCommand, SkillsCommand, SyncCommand,
+    TicketCommand, WorklogCommand,
 };
+use crate::context;
 use crate::draft;
 use crate::export;
 use crate::failure::Failure;
+use crate::integrations;
 use crate::marker;
 use crate::output;
 use crate::patch;
 use crate::runtime;
 use crate::scope;
 use crate::usage;
-use crate::context;
-use crate::integrations;
-use crate::observation::{self, Observation};
-use crate::transfer;
-use folio_application::{Candidate, CandidateKind};
-use folio_domain::classification::classification;
-use folio_domain::flags::{Flag, FlagKind, FlagLimits};
-use folio_domain::relation::RelationKind;
+
+mod crystal;
+mod distill;
+mod flags;
+mod link;
+mod pin;
+mod rule;
+mod transfer;
 
 const SEARCH_LIMIT: u32 = 100;
 const PULL_REQUEST_TIMEOUT: Duration = Duration::from_secs(2);
@@ -165,48 +168,41 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
             scope,
             stale_days,
             orphan_days,
-        } => list_flags(cli.root, scope.project, stale_days, orphan_days),
+        } => flags::list(cli.root, scope.project, stale_days, orphan_days),
         Command::Context {
             scope,
             ticket,
             rules,
-        } => context(cli.root, scope.project, ticket, rules),
+        } => context::show(cli.root, scope.project, ticket, rules),
         Command::Distill {
             session,
             scope,
             candidates,
             apply,
-        } => distill(cli.root, scope.project, &session, &candidates, apply),
-        Command::Crystal { scope, command } => crystal(cli.root, scope.project, command),
-        Command::Export { scope, dir } => {
-            let root = workspace_root(cli.root)?;
-            let project = scope::require(&root, scope.project)?;
-            let _lock = runtime::lock(root.clone())?;
-            let found = resolve_project(&MarkdownStore::new(root.clone()), &project)?;
-            let count = transfer::export(&root, found.slug.as_str(), &dir)?;
-            output::transferred("exported", found.slug.as_str(), count);
-            Ok(())
-        }
-        Command::Import { dir } => {
-            let root = workspace_root(cli.root)?;
-            let _lock = runtime::lock(root.clone())?;
-            let (slug, count) = transfer::import(&root, &dir)?;
-            output::transferred("imported", &slug, count);
-            Ok(())
-        }
-        Command::Link { scope, command } => link(cli.root, scope.project, command),
+        } => distill::run(cli.root, scope.project, &session, &candidates, apply),
+        Command::Crystal { scope, command } => crystal::run(cli.root, scope.project, command),
+        Command::Export { scope, dir } => transfer::export(cli.root, scope.project, &dir),
+        Command::Import { dir } => transfer::import(cli.root, &dir),
+        Command::Link { scope, command } => link::run(cli.root, scope.project, command),
         Command::Pin {
             scope,
             reference,
             kind,
-        } => pin(cli.root, scope.project, reference, kind, true),
+        } => pin::pin(cli.root, scope.project, reference, kind),
         Command::Unpin {
             scope,
             reference,
             kind,
-        } => pin(cli.root, scope.project, Some(reference), kind, false),
-        Command::Connect { skill } => {
-            connect(skill);
+        } => pin::unpin(cli.root, scope.project, &reference, kind),
+        Command::Rule { scope, command } => rule::run(cli.root, scope.project, command),
+        Command::Connect { skill: true } => {
+            print!("{}", integrations::skill()?);
+            Ok(())
+        }
+        Command::Connect { skill: false } => {
+            println!(
+                "Run `folio connect --skill` and follow the instructions to set up folio for the AI tool I am using."
+            );
             Ok(())
         }
         Command::Integrations {
@@ -1342,35 +1338,6 @@ struct Init {
     connect: bool,
 }
 
-fn connect(skill: bool) {
-    if skill {
-        print!(
-            "{}",
-            include_str!("../SKILL.md").replace("{{version}}", env!("CARGO_PKG_VERSION"))
-        );
-    } else {
-        println!(
-            "Run `folio connect --skill` and follow the instructions to set up folio for the AI tool I am using."
-        );
-    }
-}
-
-fn detected_agent() -> anyhow::Result<&'static str> {
-    let home = env::var_os("HOME").map(PathBuf::from);
-    let present = |folder: &str| home.as_ref().is_some_and(|home| home.join(folder).is_dir());
-    let claude = env::var_os("CLAUDECODE").is_some()
-        || env::var_os("CLAUDE_CONFIG_DIR").is_some()
-        || present(".claude");
-    match (claude, present(".codex")) {
-        (true, true) => Ok("both"),
-        (true, false) => Ok("claude"),
-        (false, true) => Ok("codex"),
-        (false, false) => bail!(Failure::rejected(
-            "found no AI tool; pass --agent claude, codex or both"
-        )),
-    }
-}
-
 fn init(request: Init) -> anyhow::Result<()> {
     let Init {
         root,
@@ -1383,9 +1350,12 @@ fn init(request: Init) -> anyhow::Result<()> {
         force,
         connect,
     } = request;
-    let detected = connect.then(detected_agent).transpose()?;
-    let agent = agent.or_else(|| detected.map(str::to_string));
-    let hooks = hooks || matches!(detected, Some("claude" | "both"));
+    let hosts = match agent {
+        _ if connect => integrations::detected()?,
+        Some(agent) => integrations::named(&agent)?,
+        None => Vec::new(),
+    };
+    let hooks = hooks || (connect && hosts.iter().any(|host| host.install.hooks));
     let root = path
         .or(root)
         .map(Ok)
@@ -1412,8 +1382,8 @@ fn init(request: Init) -> anyhow::Result<()> {
         bound = Some(slug);
     }
     let target = checkout.as_deref().unwrap_or(&root);
-    if let Some(agent) = agent.as_deref() {
-        report.extend(install_agent_block(target, agent)?);
+    for host in &hosts {
+        report.push(install_agent_block(target, &host.install.instructions)?);
     }
     if hooks {
         report.push(install_claude_hooks(&root, checkout.as_deref())?);
@@ -1628,37 +1598,25 @@ fn is_folio_hook(command: &str, executable: &Path, action: &str) -> bool {
             && command.ends_with(&format!(" hook {action}")))
 }
 
-fn install_agent_block(root: &Path, agent: &str) -> anyhow::Result<Vec<String>> {
+fn install_agent_block(root: &Path, file: &str) -> anyhow::Result<String> {
     let block = "<!-- folio:start -->\n## folio\nBefore your first action, read `folio skills`.\nBefore you finish, write a handoff with `folio handoff write`.\n<!-- folio:end -->";
-    let files: Vec<&str> = match agent {
-        "claude" => vec!["CLAUDE.md"],
-        "codex" => vec!["AGENTS.md"],
-        "both" => vec!["CLAUDE.md", "AGENTS.md"],
-        other => bail!(Failure::rejected(format!(
-            "unknown agent {other}; use claude, codex or both"
-        ))),
+    let path = root.join(file);
+    let existing = fs::read_to_string(&path).unwrap_or_default();
+    let next = if let (Some(start), Some(end)) = (
+        existing.find(BLOCK_START),
+        existing.find("<!-- folio:end -->"),
+    ) {
+        let end = end + "<!-- folio:end -->".len();
+        format!("{}{}{}", &existing[..start], block, &existing[end..])
+    } else {
+        let mut next = existing;
+        if !next.is_empty() && !next.ends_with('\n') {
+            next.push('\n');
+        }
+        next.push_str(&format!("\n{block}\n"));
+        next
     };
-    let mut report = Vec::new();
-    for file in files {
-        let path = root.join(file);
-        let existing = fs::read_to_string(&path).unwrap_or_default();
-        let next = if let (Some(start), Some(end)) = (
-            existing.find(BLOCK_START),
-            existing.find("<!-- folio:end -->"),
-        ) {
-            let end = end + "<!-- folio:end -->".len();
-            format!("{}{}{}", &existing[..start], block, &existing[end..])
-        } else {
-            let mut next = existing;
-            if !next.is_empty() && !next.ends_with('\n') {
-                next.push('\n');
-            }
-            next.push_str(&format!("\n{block}\n"));
-            next
-        };
-        report.push(write_if_changed(&path, &next)?);
-    }
-    Ok(report)
+    write_if_changed(&path, &next)
 }
 
 fn select_project(
@@ -2598,170 +2556,31 @@ fn search(
     let root = workspace_root(root)?;
     let folio = runtime::build(root.clone());
     let index = SearchIndex::build(&folio, &root)?;
+    let project = if all {
+        None
+    } else {
+        scope::optional(&root, project)?
+    };
+    let at = as_of.map(|date| day_or_time(&date, true)).transpose()?;
+    let without = match at {
+        Some(at) => folio.replaced_by(project.as_deref(), at)?,
+        None => Vec::new(),
+    };
     let filter = SearchFilter {
-        project: if all {
-            None
-        } else {
-            scope::optional(&root, project)?
-        },
+        project,
         kinds: kind
             .iter()
             .map(|value| SearchKind::parse(value))
             .collect::<folio_domain::DomainResult<Vec<_>>>()?,
         tags,
-        ..Default::default()
-    };
-    let filter = match as_of {
-        Some(date) => as_of_filter(&root, &folio, filter, &date)?,
-        None => filter,
+        created_until: at.map(|at| at.timestamp()),
+        without,
     };
     let page = Page {
         limit: page.limit.or(Some(SEARCH_LIMIT)),
         offset: page.offset,
     };
     output::search_hits(&paged(index.query(&query, &filter, usize::MAX), &page));
-    Ok(())
-}
-
-#[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct CandidateFile {
-    #[serde(rename = "type")]
-    kind: String,
-    title: String,
-    body: String,
-    #[serde(default)]
-    attribution: String,
-    unit_type: Option<String>,
-    importance: Option<f64>,
-}
-
-fn distill(
-    root: Option<PathBuf>,
-    project: Option<String>,
-    session: &str,
-    candidates: &str,
-    apply: bool,
-) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
-    let project = scope::require(&root, project)?;
-    let text = if candidates == "-" {
-        read_text(candidates)?
-    } else {
-        fs::read_to_string(candidates)
-            .map_err(|error| Failure::rejected(format!("candidates {candidates}: {error}")))?
-    };
-    let parsed: Vec<CandidateFile> = serde_json::from_str(&text)
-        .map_err(|error| Failure::rejected(format!("candidates: {error}")))?;
-    let found = parsed
-        .into_iter()
-        .map(|item| {
-            let kind = match item.kind.as_str() {
-                "decision" => CandidateKind::Decision,
-                "doc" => CandidateKind::Doc,
-                "knowledge" => CandidateKind::Knowledge,
-                other => bail!(Failure::rejected(format!(
-                    "candidates: use type decision, doc or knowledge, got {other}"
-                ))),
-            };
-            let importance = item.importance.map(|value| value.to_string());
-            Ok(Candidate {
-                kind,
-                title: item.title,
-                body: item.body,
-                attribution: item.attribution,
-                meta: classification(item.unit_type.as_deref(), importance.as_deref())?,
-            })
-        })
-        .collect::<anyhow::Result<Vec<_>>>()?;
-    let _lock = runtime::lock(root.clone())?;
-    let store = MarkdownStore::new(root.clone());
-    let folio = runtime::build(root);
-    let bound = resolve_project(&store, &project)?;
-    let session = find_session(SessionStore::list(&store, &bound.id)?, session)?;
-    let proposals = folio.distill(&project, &session.source_session_id, found, apply)?;
-    output::proposals(&proposals, apply);
-    Ok(())
-}
-
-fn crystal(
-    root: Option<PathBuf>,
-    project: Option<String>,
-    command: CrystalCommand,
-) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
-    let project = scope::require(&root, project)?;
-    let _lock = runtime::lock(root.clone())?;
-    let folio = runtime::build(root);
-    let found = match command {
-        CrystalCommand::Propose {
-            title,
-            body,
-            sources,
-        } => vec![folio.propose_crystal(&project, &title, &read_text(&body)?, &sources)?],
-        CrystalCommand::List => folio.crystals(&project)?,
-        CrystalCommand::Confirm { crystal } => {
-            vec![folio.judge_crystal(&project, &crystal, true)?]
-        }
-        CrystalCommand::Dismiss { crystal } => {
-            vec![folio.judge_crystal(&project, &crystal, false)?]
-        }
-    };
-    output::crystals(&found);
-    Ok(())
-}
-
-fn as_of_filter(
-    root: &Path,
-    folio: &folio_application::Folio,
-    mut filter: SearchFilter,
-    date: &str,
-) -> anyhow::Result<SearchFilter> {
-    let at = day_or_time(date, true)?;
-    let store = MarkdownStore::new(root.to_path_buf());
-    for project in live_projects(&store)?.into_iter().filter(|project| {
-        filter
-            .project
-            .as_deref()
-            .is_none_or(|wanted| wanted == project.slug.as_str())
-    }) {
-        let replaced = folio
-            .relations(project.slug.as_str(), &store)?
-            .into_iter()
-            .filter(|relation| {
-                relation.kind == RelationKind::Replaces && relation.created_at <= at
-            })
-            .map(|relation| relation.to.to_string());
-        filter.without.extend(replaced);
-    }
-    filter.created_until = Some(at.timestamp());
-    Ok(filter)
-}
-
-fn link(
-    root: Option<PathBuf>,
-    project: Option<String>,
-    command: LinkCommand,
-) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
-    let project = scope::require(&root, project)?;
-    let _lock = runtime::lock(root.clone())?;
-    let store = MarkdownStore::new(root.clone());
-    let folio = runtime::build(root);
-    match command {
-        LinkCommand::Add {
-            from,
-            kind,
-            to,
-            reason,
-        } => {
-            let kind = RelationKind::parse(&kind)?;
-            output::links(&[folio.link(&project, &from, kind, &to, &reason, &store)?]);
-        }
-        LinkCommand::List { record } => {
-            output::links(&folio.links_of(&project, &record, &store)?);
-        }
-    }
     Ok(())
 }
 
@@ -2774,24 +2593,6 @@ fn classified(
         classify.importance.as_deref(),
     )?);
     Ok(meta)
-}
-
-fn pin(
-    root: Option<PathBuf>,
-    project: Option<String>,
-    reference: Option<String>,
-    kind: Option<String>,
-    pinned: bool,
-) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
-    let project = scope::require(&root, project)?;
-    let _lock = runtime::lock(root.clone())?;
-    let folio = runtime::build(root);
-    match reference {
-        Some(reference) => output::pins(&[folio.set_pinned(&project, &reference, kind.as_deref(), pinned)?]),
-        None => output::pins(&folio.pinned(&project)?),
-    }
-    Ok(())
 }
 
 fn knowledge(root: Option<PathBuf>, command: KnowledgeCommand) -> anyhow::Result<()> {
@@ -3089,97 +2890,6 @@ fn parse_size(value: Option<u8>) -> anyhow::Result<Option<Size>> {
     }
 }
 
-fn answer(reply: serde_json::Value) {
-    println!("{reply}");
-}
-
-pub(crate) fn observe(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
-    let mut bytes = Vec::new();
-    std::io::stdin()
-        .take(observation::MAX_BYTES as u64 + 1)
-        .read_to_end(&mut bytes)?;
-    let body = String::from_utf8_lossy(&bytes);
-    let mut observation = match Observation::parse(&body, event) {
-        Ok(observation) => observation,
-        Err(reason) => {
-            answer(serde_json::json!({"status": "rejected", "reason": reason}));
-            bail!(Failure::rejected(reason));
-        }
-    };
-    let skipped = |reason: &str| {
-        answer(serde_json::json!({"status": "skipped", "reason": reason}));
-        Ok(())
-    };
-    if ["FOLIO_HOOKS", "FOLIO_CAPTURE"]
-        .iter()
-        .any(|name| env::var(name).ok().as_deref() == Some("0"))
-    {
-        return skipped("capture disabled");
-    }
-    let root = match root.or_else(|| {
-        observation
-            .project
-            .ancestors()
-            .find(|folder| folder.join("folio.toml").exists())
-            .map(Path::to_path_buf)
-    }) {
-        Some(root) => root,
-        None => {
-            let reason = "no workspace above project: pass --root";
-            answer(serde_json::json!({"status": "rejected", "reason": reason}));
-            bail!(Failure::rejected(reason));
-        }
-    };
-    let store = MarkdownStore::new(root.clone());
-    let Some(project) = hook_project(&root, &store, &observation.project)? else {
-        return skipped("no project is bound to this folder");
-    };
-    if project.capture == CapturePolicy::Off {
-        return skipped("capture is off for this project");
-    }
-    observation.bound_project = project.slug.to_string();
-    observation.queued_at = Some(chrono::Utc::now());
-    observation::enqueue(&root, &observation)?;
-    observation::drain(&root, |waiting| capture_observation(&root, &store, waiting))?;
-    answer(serde_json::json!({
-        "status": "enqueued",
-        "queued": observation::queued(&root).len(),
-    }));
-    Ok(())
-}
-
-fn capture_observation(
-    root: &Path,
-    store: &MarkdownStore,
-    observation: &Observation,
-) -> anyhow::Result<()> {
-    let prompt = observation.is_prompt();
-    let event = match observation.event.as_str() {
-        "pre_compact" | "turn_end" if prompt => "pre-compact",
-        _ if observation.ends_session() => "stop",
-        _ => POST_TOOL,
-    };
-    let agent = match observation.source_app.as_str() {
-        "codex" => Agent::Codex,
-        _ => Agent::Claude,
-    };
-    if !observation.transcript_path.is_file() {
-        bail!("the transcript is not there yet");
-    }
-    let project = resolve_project(store, &observation.bound_project)?;
-    crate::capture::import_observed(
-        root.to_path_buf(),
-        &project,
-        event,
-        agent,
-        &observation.transcript_path,
-        crate::capture::HookTime {
-            ended_at: observation.queued_at.unwrap_or_else(chrono::Utc::now),
-            snapshot: prompt,
-        },
-    )
-}
-
 fn sessions(
     root: Option<PathBuf>,
     project: Option<String>,
@@ -3319,7 +3029,12 @@ fn sessions(
 
 pub(crate) fn git_output(cwd: &str, args: &[&str]) -> anyhow::Result<String> {
     let output = std::process::Command::new("git")
-        .args(["-c", "safe.bareRepository=explicit", "-c", "core.fsmonitor=false"])
+        .args([
+            "-c",
+            "safe.bareRepository=explicit",
+            "-c",
+            "core.fsmonitor=false",
+        ])
         .arg("-C")
         .arg(cwd)
         .args(args)
@@ -3340,7 +3055,7 @@ pub(crate) fn live_projects(store: &MarkdownStore) -> anyhow::Result<Vec<folio_d
     Ok(projects)
 }
 
-fn resolve_project(
+pub(crate) fn resolve_project(
     store: &MarkdownStore,
     reference: &str,
 ) -> anyhow::Result<folio_domain::Project> {
@@ -3356,14 +3071,14 @@ pub(crate) enum Resolution {
     Nothing,
 }
 
-fn checkout_of(directory: &Path) -> PathBuf {
+pub(crate) fn checkout_of(directory: &Path) -> PathBuf {
     directory
         .to_str()
         .and_then(|directory| git_output(directory, &["rev-parse", "--show-toplevel"]).ok())
         .map_or_else(|| directory.to_path_buf(), PathBuf::from)
 }
 
-fn resolve_session_ticket(
+pub(crate) fn resolve_session_ticket(
     root: &Path,
     store: &MarkdownStore,
     project: &folio_domain::Project,
@@ -3623,11 +3338,14 @@ fn last_written_handoff(
     Ok(latest)
 }
 
-pub(crate) fn run_hook(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
-    let switched_off = ["FOLIO_HOOKS", "FOLIO_CAPTURE"]
+pub(crate) fn hooks_off() -> bool {
+    ["FOLIO_HOOKS", "FOLIO_CAPTURE"]
         .iter()
-        .any(|name| env::var(name).ok().as_deref() == Some("0"));
-    if switched_off {
+        .any(|name| env::var(name).ok().as_deref() == Some("0"))
+}
+
+pub(crate) fn run_hook(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
+    if hooks_off() {
         return Ok(());
     }
     if let Err(error) = hook_inner(root, event)
@@ -3646,7 +3364,7 @@ fn hook_inner(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
     std::io::stdin().read_to_string(&mut input)?;
     let payload: serde_json::Value = serde_json::from_str(&input)?;
     if event == "session-start" {
-        return session_start_context(root, &payload);
+        return context::session_start(root, &payload);
     }
     let tool = payload.get("tool_name").and_then(serde_json::Value::as_str);
     if event == POST_TOOL && !tool.is_some_and(touches_files) {
@@ -3661,7 +3379,7 @@ fn hook_inner(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
     imported
 }
 
-fn hook_project(
+pub(crate) fn hook_project(
     root: &Path,
     store: &MarkdownStore,
     directory: &Path,
@@ -3813,225 +3531,3 @@ fn write_hook_checkpoint(root: Option<PathBuf>, payload: &serde_json::Value) -> 
     })?;
     Ok(())
 }
-
-fn print_session_context(text: &str) {
-    println!(
-        "{}",
-        serde_json::json!({
-            "hookSpecificOutput": {
-                "hookEventName": "SessionStart",
-                "additionalContext": text,
-            }
-        })
-    );
-}
-
-fn unbound_hint(
-    root: &Path,
-    directory: &Path,
-    tickets: &[folio_domain::Ticket],
-) -> anyhow::Result<String> {
-    let root = fs::canonicalize(root)?;
-    let workspace = if fs::canonicalize(directory)?.starts_with(&root) {
-        String::new()
-    } else {
-        format!(" --root \"{}\"", root.display())
-    };
-    let mut hint =
-        format!("folio: no ticket bound, run `folio{workspace} session start --ticket <slug>`");
-    if !tickets.is_empty() {
-        let slugs: Vec<String> = tickets
-            .iter()
-            .take(HINTED)
-            .map(|ticket| ticket.slug.to_string())
-            .collect();
-        hint.push_str(&format!("; in progress: {}", slugs.join(", ")));
-    }
-    Ok(hint)
-}
-
-const HINTED: usize = 5;
-
-fn session_start_context(root: Option<PathBuf>, payload: &serde_json::Value) -> anyhow::Result<()> {
-    let cwd = payload
-        .get("cwd")
-        .and_then(serde_json::Value::as_str)
-        .map(PathBuf::from);
-    let root = workspace_root(root.or(cwd.clone()))?;
-    let store = MarkdownStore::new(root.clone());
-    let directory = match cwd.clone() {
-        Some(cwd) => cwd,
-        None => env::current_dir()?,
-    };
-    let Some(project) = hook_project(&root, &store, &directory)? else {
-        return Ok(());
-    };
-    let (text, resumed) = session_context(&root, &store, &project, &directory, None, &[])?;
-    if let Some(ticket) = resumed {
-        usage::resumed(&root, &ticket, None);
-    }
-    print_session_context(&text.text);
-    Ok(())
-}
-
-fn session_context(
-    root: &Path,
-    store: &MarkdownStore,
-    project: &folio_domain::Project,
-    directory: &Path,
-    explicit: Option<String>,
-    flags: &[String],
-) -> anyhow::Result<(context::Rendered, Option<String>)> {
-    with_session_context(root, store, project, directory, explicit, flags, |bundle| {
-        let resumed = match &bundle.focus {
-            context::Focus::Ticket(resume) => Some(resume.ticket.id.to_string()),
-            context::Focus::Unbound(_) => None,
-        };
-        (bundle.render(), resumed)
-    })
-}
-
-fn with_session_context<T>(
-    root: &Path,
-    store: &MarkdownStore,
-    project: &folio_domain::Project,
-    directory: &Path,
-    explicit: Option<String>,
-    flags: &[String],
-    read: impl FnOnce(&context::Context) -> T,
-) -> anyhow::Result<T> {
-    let folio = runtime::build(root.to_path_buf());
-    let slug = project.slug.as_str();
-    let checkout = checkout_of(directory);
-    let (ticket, hint) =
-        match resolve_session_ticket(root, store, project, &checkout, explicit)? {
-            Resolution::Found(ticket) => (Some(ticket), String::new()),
-            Resolution::Several(tickets) => (None, unbound_hint(root, directory, &tickets)?),
-            Resolution::Nothing => (None, unbound_hint(root, directory, &[])?),
-        };
-    let resume = ticket
-        .as_ref()
-        .map(|ticket| folio.resume(slug, ticket.slug.as_str()))
-        .transpose()?;
-    let bundle = context::Context {
-        project: slug,
-        focus: match &resume {
-            Some(resume) => context::Focus::Ticket(resume),
-            None => context::Focus::Unbound(hint),
-        },
-        rules: Vec::new(),
-        pinned: Vec::new(),
-        unread: false,
-    };
-    let mut bundle = bundle;
-    match folio.standing_rules(slug, ticket.as_deref(), flags) {
-        Ok(rules) => bundle.rules = rules,
-        Err(_) => bundle.unread = true,
-    }
-    match folio.pinned(slug) {
-        Ok(pinned) => bundle.pinned = pinned,
-        Err(_) => bundle.unread = true,
-    }
-    Ok(read(&bundle))
-}
-
-fn list_flags(
-    root: Option<PathBuf>,
-    project: Option<String>,
-    stale_days: i64,
-    orphan_days: i64,
-) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
-    let store = MarkdownStore::new(root.clone());
-    let project = resolve_project(&store, &scope::require(&root, project)?)?;
-    let folio = runtime::build(root.clone());
-    let sessions = SessionStore::list(&store, &project.id)?;
-    let limits = FlagLimits {
-        stale_days,
-        orphan_days,
-        ..Default::default()
-    };
-    let mut found = folio.flags(project.slug.as_str(), &sessions, limits)?;
-    found.extend(drift(&root, &folio, &project)?);
-    output::flags(&found);
-    Ok(())
-}
-
-fn drift(
-    root: &Path,
-    folio: &folio_application::Folio,
-    project: &folio_domain::Project,
-) -> anyhow::Result<Vec<Flag>> {
-    let directory = env::current_dir()?;
-    let bound = scope::select(root, &directory)?
-        .map(|selection| scope::short_name(root, selection.project))
-        .transpose()?
-        .is_some_and(|selected| selected == project.slug.as_str());
-    let checkout = checkout_of(&directory);
-    let workspace = checkout_of(root);
-    let Some(current) = checkout
-        .to_str()
-        .filter(|_| bound && fs::canonicalize(&checkout).ok() != fs::canonicalize(&workspace).ok())
-        .and_then(|path| git_output(path, &["branch", "--show-current"]).ok())
-        .filter(|branch| !branch.is_empty())
-    else {
-        return Ok(Vec::new());
-    };
-    let filter = TicketFilter {
-        statuses: vec![folio_domain::Status::InProgress],
-        ..Default::default()
-    };
-    let mut found = Vec::new();
-    for ticket in folio.list_tickets(project.slug.as_str(), &filter)? {
-        let resume = folio.resume(project.slug.as_str(), ticket.slug.as_str())?;
-        let Some(handoff) = resume.handoff else {
-            continue;
-        };
-        if !handoff.branch.is_empty() && handoff.branch != current {
-            let branch = &handoff.branch;
-            found.push(Flag {
-                kind: FlagKind::Drift,
-                record: "ticket",
-                id: ticket.id.to_string(),
-                slug: ticket.slug.to_string(),
-                title: ticket.title.clone(),
-                reason: format!("handoff was written on {branch}, this checkout is on {current}"),
-                at: handoff.created_at,
-            });
-        }
-    }
-    Ok(found)
-}
-
-fn context(
-    root: Option<PathBuf>,
-    project: Option<String>,
-    ticket: Option<String>,
-    rules: Vec<String>,
-) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
-    let store = MarkdownStore::new(root.clone());
-    let directory = env::current_dir()?;
-    let project = match project {
-        Some(reference) => resolve_project(&store, &reference)?,
-        None => hook_project(&root, &store, &directory)?.ok_or_else(|| {
-            Failure::usage("no project: pass --project, or run `folio use PROJECT --here`")
-        })?,
-    };
-    with_session_context(
-        &root,
-        &store,
-        &project,
-        &directory,
-        ticket,
-        &rules,
-        |bundle| {
-            if output::is_json() {
-                println!("{}", bundle.json());
-            } else {
-                println!("{}", bundle.render().text);
-            }
-        },
-    )
-}
-

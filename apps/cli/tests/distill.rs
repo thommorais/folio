@@ -39,7 +39,16 @@ fn workspace(candidates: &str) -> (tempfile::TempDir, String) {
         r#"{"type":"user","sessionId":"s1","cwd":"/tmp","timestamp":"2026-12-01T00:00:00Z","message":{"role":"user","content":"use a queue"}}"#,
     )
     .unwrap();
-    ok(root, &["capture", "import", "-p", "acme", transcript.to_str().unwrap()]);
+    ok(
+        root,
+        &[
+            "capture",
+            "import",
+            "-p",
+            "acme",
+            transcript.to_str().unwrap(),
+        ],
+    );
     let file = root.join("candidates.json");
     std::fs::write(&file, candidates).unwrap();
     let path = file.to_str().unwrap().to_string();
@@ -56,9 +65,15 @@ fn distill_previews_without_writing() {
     let (directory, file) = workspace(CANDIDATES);
     let root = directory.path();
 
-    let preview = ok(root, &["distill", "s1", "-p", "acme", "--candidates", &file]);
+    let preview = ok(
+        root,
+        &["distill", "s1", "-p", "acme", "--candidates", &file],
+    );
 
-    assert!(preview.contains("Use a queue") && preview.contains("--apply"), "{preview}");
+    assert!(
+        preview.contains("Use a queue") && preview.contains("--apply"),
+        "{preview}"
+    );
     assert!(!ok(root, &["doc", "list", "-p", "acme"]).contains("Queue limits"));
 }
 
@@ -66,7 +81,15 @@ fn distill_previews_without_writing() {
 fn distill_apply_writes_each_record_once_with_its_attribution() {
     let (directory, file) = workspace(CANDIDATES);
     let root = directory.path();
-    let apply = ["distill", "s1", "-p", "acme", "--candidates", &file, "--apply"];
+    let apply = [
+        "distill",
+        "s1",
+        "-p",
+        "acme",
+        "--candidates",
+        &file,
+        "--apply",
+    ];
 
     ok(root, &apply);
     ok(root, &apply);
@@ -90,7 +113,18 @@ fn distill_writes_nothing_when_one_candidate_has_no_attribution() {
     );
     let root = directory.path();
 
-    let output = run(root, &["distill", "s1", "-p", "acme", "--candidates", &file, "--apply"]);
+    let output = run(
+        root,
+        &[
+            "distill",
+            "s1",
+            "-p",
+            "acme",
+            "--candidates",
+            &file,
+            "--apply",
+        ],
+    );
 
     assert_eq!(output.status.code(), Some(4));
     assert!(!ok(root, &["doc", "list", "-p", "acme"]).contains("Good"));

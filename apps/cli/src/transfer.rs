@@ -10,14 +10,12 @@ use folio_application::ports::{
 use folio_domain::DomainError;
 
 use crate::failure::Failure;
+use crate::runtime;
 
 pub fn export(root: &Path, slug: &str, dir: &Path) -> anyhow::Result<usize> {
     let source = root.join("projects").join(slug);
     if dir.exists() && fs::read_dir(dir)?.next().is_some() {
-        bail!(Failure::rejected(format!(
-            "{} is not empty",
-            dir.display()
-        )));
+        bail!(Failure::rejected(format!("{} is not empty", dir.display())));
     }
     let existing = dir
         .ancestors()
@@ -34,7 +32,13 @@ pub fn export(root: &Path, slug: &str, dir: &Path) -> anyhow::Result<usize> {
     copied
 }
 
-pub fn import(root: &Path, dir: &Path) -> anyhow::Result<(String, usize)> {
+pub struct Imported {
+    pub project: String,
+    pub files: usize,
+    pub held_rules: Vec<String>,
+}
+
+pub fn import(root: &Path, dir: &Path) -> anyhow::Result<Imported> {
     if !dir.join("project.md").is_file() {
         bail!(Failure::rejected(format!(
             "{} holds no project.md",
@@ -52,7 +56,7 @@ pub fn import(root: &Path, dir: &Path) -> anyhow::Result<(String, usize)> {
     imported
 }
 
-fn staged(root: &Path, dir: &Path, staging: &Path) -> anyhow::Result<(String, usize)> {
+fn staged(root: &Path, dir: &Path, staging: &Path) -> anyhow::Result<Imported> {
     let held = staging.join("projects").join("incoming");
     let count = copy(dir, &held)?;
     check_project_folder(&held, root)?;
@@ -70,6 +74,15 @@ fn staged(root: &Path, dir: &Path, staging: &Path) -> anyhow::Result<(String, us
     for interview in InterviewStore::list(&incoming, &project.id)? {
         InterviewEventStore::list(&incoming, &project.id, &interview.id)?;
     }
+    let held_rules = runtime::build(staging.to_path_buf())
+        .hold_rules(&project.id)?
+        .iter()
+        .map(|rule| {
+            rule.slug
+                .as_ref()
+                .map_or_else(|| rule.id.to_string(), ToString::to_string)
+        })
+        .collect();
 
     let slug = project.slug.to_string();
     let target = root.join("projects").join(&slug);
@@ -83,7 +96,11 @@ fn staged(root: &Path, dir: &Path, staging: &Path) -> anyhow::Result<(String, us
     }
     fs::create_dir_all(root.join("projects"))?;
     fs::rename(&held, &target)?;
-    Ok((slug, count))
+    Ok(Imported {
+        project: slug,
+        files: count,
+        held_rules,
+    })
 }
 
 fn copy(source: &Path, target: &Path) -> anyhow::Result<usize> {

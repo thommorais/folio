@@ -34,9 +34,10 @@ const sessionsContent = {
 		},
 		failed: t({ en: 'failed' }),
 		capture: {
-			'live capture': t({ en: 'Live capture' }),
+			live: t({ en: 'Live capture' }),
 			imported: t({ en: 'Imported' }),
-			'no transcript': t({ en: 'No transcript' }),
+			none: t({ en: 'No transcript' }),
+			unknown: t({ en: 'Unknown capture' }),
 		},
 	},
 } satisfies Dictionary

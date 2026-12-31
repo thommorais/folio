@@ -1,4 +1,12 @@
+use std::collections::BTreeMap;
+use std::env;
+use std::path::PathBuf;
+
+use anyhow::bail;
 use serde::{Deserialize, Serialize};
+
+use crate::cli::Agent;
+use crate::failure::Failure;
 
 const REGISTRY: &str = include_str!("../../../docs/integrations/integrations.json");
 
@@ -15,7 +23,8 @@ pub struct Integration {
     pub autonomy: Autonomy,
     pub thread_save: ThreadSave,
     pub install: Install,
-    pub contract: std::collections::BTreeMap<String, String>,
+    pub detect: Detect,
+    pub contract: BTreeMap<String, String>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -57,11 +66,66 @@ impl ThreadSave {
 #[derive(Deserialize, Serialize)]
 pub struct Install {
     pub command: String,
-    pub agent: String,
+    pub agent: Agent,
+    pub instructions: String,
+    pub hooks: bool,
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct Detect {
+    pub env: Vec<String>,
+    pub home: String,
+}
+
+impl Integration {
+    fn is_present(&self) -> bool {
+        self.detect
+            .env
+            .iter()
+            .any(|name| env::var_os(name).is_some())
+            || env::var_os("HOME")
+                .is_some_and(|home| PathBuf::from(home).join(&self.detect.home).is_dir())
+    }
 }
 
 pub fn registry() -> anyhow::Result<Vec<Integration>> {
     Ok(serde_json::from_str::<Registry>(REGISTRY)?.integrations)
+}
+
+pub fn host(id: &str) -> anyhow::Result<Option<Integration>> {
+    Ok(registry()?.into_iter().find(|host| host.id == id))
+}
+
+pub fn detected() -> anyhow::Result<Vec<Integration>> {
+    let mut hosts = registry()?;
+    hosts.retain(Integration::is_present);
+    if hosts.is_empty() {
+        bail!(Failure::rejected(
+            "found no AI tool; pass --agent claude, codex or both"
+        ));
+    }
+    Ok(hosts)
+}
+
+pub fn named(agent: &str) -> anyhow::Result<Vec<Integration>> {
+    let mut hosts = registry()?;
+    hosts.retain(|host| agent == "both" || host.install.agent.as_str() == agent);
+    if hosts.is_empty() {
+        bail!(Failure::rejected(format!(
+            "unknown agent {agent}; use claude, codex or both"
+        )));
+    }
+    Ok(hosts)
+}
+
+pub fn skill() -> anyhow::Result<String> {
+    let hosts: Vec<String> = registry()?
+        .iter()
+        .map(|host| format!("   - {}: `{}`", host.name, host.install.command))
+        .collect();
+    Ok(include_str!("../SKILL.md")
+        .replace("{{version}}", env!("CARGO_PKG_VERSION"))
+        .replace("{{hosts}}", &hosts.join("\n")))
 }
 
 #[cfg(test)]
