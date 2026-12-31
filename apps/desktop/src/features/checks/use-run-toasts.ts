@@ -6,6 +6,15 @@ import { checkRunPath } from '_/app/route-paths'
 
 const TOAST_MS = 8000
 
+const TOASTS = {
+	passed: toast.success,
+	failed: toast.error,
+	incomplete: toast.warning,
+	cancelled: toast.message,
+	error: toast.error,
+	lost: toast.error,
+} as const
+
 const useRunToasts = () => {
 	const content = useIntlayer('checks')
 	const navigate = useNavigate()
@@ -27,7 +36,7 @@ const useRunToasts = () => {
 	return (runs: readonly CheckRun[]) => {
 		for (const run of finished(runs)) {
 			if (run.status === 'running') continue
-			const show = run.status === 'passed' ? toast.success : toast.error
+			const show = TOASTS[run.status]
 			show(content.notices[run.status]({ title: run.goal || content.untitled.value }).value, {
 				id: run.id,
 				description: report(run),

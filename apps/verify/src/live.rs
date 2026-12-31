@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use verify_events::{Check, Encoder, Event, EventType, Judgment, Status};
+use verify_events::{Check, Encoder, Event, EventType, Judgment, Outcome, Status};
 
 use crate::check::Observer;
 use crate::report::Report;
@@ -75,9 +75,10 @@ impl Session {
         self.send(event);
     }
 
-    pub fn finish(&self, failed: bool) {
+    pub fn finish(&self, outcome: Outcome) {
         let mut event = self.event(EventType::RunFinished);
-        event.failed = failed;
+        event.failed = !matches!(outcome, Outcome::Passed | Outcome::Incomplete);
+        event.outcome = Some(outcome);
         self.send(event);
         let mut state = self.state.lock().unwrap();
         state.encoder = None;

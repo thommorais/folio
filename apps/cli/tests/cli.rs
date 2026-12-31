@@ -3769,6 +3769,51 @@ fn verify_log(root: &std::path::Path, run_id: &str, failed: &str) {
     );
 }
 
+#[test]
+fn a_verify_run_that_is_sent_late_does_not_replace_a_newer_one() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    let late = |run_id: &str, at: &str| {
+        attempt(
+            root,
+            &[
+                "worklog",
+                "write",
+                "late",
+                "--ticket",
+                "callback-work",
+                "-p",
+                "acme-web",
+                "--run-id",
+                run_id,
+                "--passed",
+                "0",
+                "--failed",
+                "2",
+                "--ran-at",
+                at,
+            ],
+        )
+        .0
+    };
+    let latest = || {
+        let resume = run(
+            root,
+            &["resume", "callback-work", "-p", "acme-web", "--json"],
+        );
+        serde_json::from_str::<serde_json::Value>(&resume).unwrap()["verify_run"].clone()
+    };
+    verify_log(root, "newer", "0");
+
+    assert_eq!(late("older", "2020-01-02T03:04:05Z"), 0);
+    assert_eq!(latest()["run_id"], "newer");
+
+    assert_eq!(late("future", "2999-01-01T00:00:00Z"), 0);
+    assert_eq!(latest()["run_id"], "future");
+    assert!(!latest()["at"].as_str().unwrap().starts_with("2999"));
+    assert_eq!(late("wrong", "yesterday"), 2);
+}
+
 fn import_findings(root: &std::path::Path, findings: serde_json::Value) {
     use std::io::Write;
     use std::process::Stdio;

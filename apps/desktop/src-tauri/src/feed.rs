@@ -136,7 +136,11 @@ impl LiveRun {
         }
         self.judgments.extend(event.judgment.clone());
         if event.event_type == EventType::RunFinished {
-            self.status = if event.failed { "failed" } else { "passed" };
+            self.status = match event.outcome {
+                Some(outcome) => outcome.as_str(),
+                None if event.failed => "failed",
+                None => "passed",
+            };
             self.finished_at = Some(event.at);
         }
     }
@@ -258,7 +262,7 @@ mod tests {
     use std::time::Duration;
 
     use chrono::{DateTime, TimeZone, Utc};
-    use verify_events::{Check, Encoder, Event, EventType, Judgment, Review, Status};
+    use verify_events::{Check, Encoder, Event, EventType, Judgment, Outcome, Review, Status};
 
     use super::{Feed, listen};
 
@@ -355,6 +359,24 @@ mod tests {
         assert_eq!(run.skipped, ["ui (no server)"]);
         assert!(run.not_configured.is_empty());
         assert_eq!(run.judgments, ["web:test: A label is red."]);
+    }
+
+    #[test]
+    fn shows_the_outcome_that_verify_gives() {
+        let feed = Feed::default();
+        for (outcome, status) in [
+            (Some(Outcome::Incomplete), "incomplete"),
+            (Some(Outcome::Cancelled), "cancelled"),
+            (Some(Outcome::Error), "error"),
+            (None, "passed"),
+        ] {
+            feed.apply(&Event::new(EventType::RunStarted, "r1", at(0)));
+            let mut finished = Event::new(EventType::RunFinished, "r1", at(1));
+            finished.outcome = outcome;
+            feed.apply(&finished);
+
+            assert_eq!(feed.runs()[0].status, status);
+        }
     }
 
     #[test]

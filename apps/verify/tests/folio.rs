@@ -29,6 +29,7 @@ fn evidence() -> Evidence {
         passed: 2,
         failed: 0,
         checks: "types=pass,lint=pass".into(),
+        ran_at: None,
     }
 }
 

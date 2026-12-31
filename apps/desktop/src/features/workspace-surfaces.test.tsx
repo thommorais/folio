@@ -1,4 +1,5 @@
 import { createFixtureChecks } from '@thom/adapter-desktop-fixtures/checks'
+import type { CheckRun } from '@thom/desktop-core/domain/check'
 import type { TicketStatus } from '@thom/desktop-core/domain/ticket'
 import type { TicketsPort } from '@thom/desktop-core/ports/tickets'
 import { err, ok } from '@thom/safe-return'
@@ -199,6 +200,50 @@ describe('Checks', () => {
 		expect(body()).toContain('Fixture run one')
 		expect(body()).toContain('Failed')
 		expect(body()).toContain('Passed')
+	})
+
+	it.each([
+		['four', 'Incomplete'],
+		['five', 'Cancelled'],
+		['six', 'Error'],
+	])('names the outcome of run %s in the list and in the report', async (id, label) => {
+		await mountApp(`/checks?run=${id}`)
+
+		const row = [...document.querySelectorAll('main li')].find(item => text(item).includes(`Fixture run ${id}`))
+		expect(text(row ?? null)).toContain(label)
+		const title = [...document.querySelectorAll('main h2')].find(item => text(item) === `Fixture run ${id}`)
+		expect(text(title?.parentElement ?? null)).toContain(label)
+	})
+
+	it.each([
+		['passed', 'success', 'Verify passed: Live run'],
+		['incomplete', 'warning', 'Verify incomplete: Live run'],
+		['cancelled', 'default', 'Verify cancelled: Live run'],
+		['error', 'error', 'Verify could not run a check: Live run'],
+	] as const)('reports a run that ends as %s with a %s toast', async (status, kind, title) => {
+		let runs: readonly CheckRun[] = []
+		let changed = () => {}
+		const checks = {
+			...createFixtureChecks([], []),
+			list: async () => ok(runs),
+			watch: (listener: () => void) => {
+				const previous = changed
+				changed = () => {
+					previous()
+					listener()
+				}
+				return () => {}
+			},
+		}
+		await mountApp('/', { checks })
+
+		runs = [{ id: 'r1', goal: 'Live run', repo: 'acme', status, startedAt: new Date() }]
+		changed()
+		await settle()
+
+		const toasts = [...document.querySelectorAll<HTMLElement>('[data-slot="toast-item"]')]
+		expect(toasts.map(toast => toast.dataset.type)).toEqual([kind])
+		expect(text(toasts[0] ?? null)).toContain(title)
 	})
 
 	it('says so when there is no verify bridge', async () => {

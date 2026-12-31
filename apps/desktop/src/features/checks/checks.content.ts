@@ -30,6 +30,9 @@ const checksContent = {
 		notices: {
 			passed: t({ en: insert('Verify passed: {{title}}') }),
 			failed: t({ en: insert('Verify failed: {{title}}') }),
+			incomplete: t({ en: insert('Verify incomplete: {{title}}') }),
+			cancelled: t({ en: insert('Verify cancelled: {{title}}') }),
+			error: t({ en: insert('Verify could not run a check: {{title}}') }),
 			lost: t({ en: insert('Verify run ended early: {{title}}') }),
 		},
 		counts: {
@@ -44,6 +47,9 @@ const checksContent = {
 			running: t({ en: 'Running' }),
 			passed: t({ en: 'Passed' }),
 			failed: t({ en: 'Failed' }),
+			incomplete: t({ en: 'Incomplete' }),
+			cancelled: t({ en: 'Cancelled' }),
+			error: t({ en: 'Error' }),
 			lost: t({ en: 'Lost' }),
 		},
 	},

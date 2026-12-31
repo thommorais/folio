@@ -15,7 +15,10 @@ const DEMO_CHECK_RUNS: readonly CheckRun[] = [
 	run('one', 'failed', 1),
 	run('two', 'running', 0.1),
 	run('three', 'passed', 3),
-	run('four', 'lost', 30),
+	run('four', 'incomplete', 5),
+	run('five', 'cancelled', 8),
+	run('six', 'error', 12),
+	run('seven', 'lost', 30),
 ]
 
 const DEMO_VERIFY_RUN: CheckRun = {
