@@ -1,12 +1,11 @@
-use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
+use claude_runner::{READ_ONLY_TOOLS, Request, execute};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use serde_json::value::RawValue;
+
+pub use claude_runner::{Call, Error as LlmError};
 
 pub const MAX_LINES: usize = 20;
 pub const DEFAULT_MODEL: &str = "claude-sonnet-5-5";
@@ -14,7 +13,6 @@ pub const DEFAULT_MODEL: &str = "claude-sonnet-5-5";
 const EXCERPT_BUDGET: &str = "0.25";
 const PROPOSE_BUDGET: &str = "0.50";
 const JUDGE_BUDGET: &str = "0.25";
-const READ_ONLY_TOOLS: &str = "Read,Glob,Grep";
 
 const EXCERPT_TIMEOUT: Duration = Duration::from_secs(120);
 const PROPOSE_TIMEOUT: Duration = Duration::from_secs(300);
@@ -72,33 +70,10 @@ pub struct JudgeRequest {
     pub screenshot: PathBuf,
 }
 
-#[derive(Debug, thiserror::Error)]
-pub enum LlmError {
-    #[error("claude: {0}")]
-    Run(String),
-    #[error("claude: {0}")]
-    Json(#[from] serde_json::Error),
-    #[error("claude returned an error: {0}")]
-    Claude(String),
-    #[error("claude returned no structured output")]
-    NoOutput,
-    #[error("claude returned an empty {0}")]
-    Empty(&'static str),
-}
-
 pub trait Backend: Sync {
     fn excerpt(&self, req: &ExcerptRequest) -> Result<Excerpt, LlmError>;
     fn propose(&self, req: &ProposeRequest) -> Result<Vec<Proposal>, LlmError>;
     fn judge(&self, req: &JudgeRequest) -> Result<String, LlmError>;
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Call {
-    pub argv: Vec<String>,
-    pub dir: PathBuf,
-    pub env: Vec<(String, String)>,
-    pub stdin: String,
-    pub timeout: Duration,
 }
 
 pub type Runner = Box<dyn Fn(&Call) -> Result<Vec<u8>, String> + Send + Sync>;
@@ -124,65 +99,15 @@ impl Claude {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn ask<T: DeserializeOwned>(
-        &self,
-        system: &str,
-        schema: &str,
-        tools: &str,
-        budget: &str,
-        timeout: Duration,
-        prompt: String,
-        extra: &[String],
-    ) -> Result<T, LlmError> {
-        let mut argv: Vec<String> = [
-            self.bin.as_str(),
-            "-p",
-            "--model",
-            &self.model,
-            "--output-format",
-            "json",
-            "--json-schema",
-            schema,
-            "--tools",
-            tools,
-            "--permission-mode",
-            "dontAsk",
-            "--no-session-persistence",
-            "--max-budget-usd",
-            budget,
-            "--system-prompt",
-            system,
-        ]
-        .map(String::from)
-        .to_vec();
-        argv.extend_from_slice(extra);
-        let call = Call {
-            argv,
+    fn ask<T: DeserializeOwned>(&self, request: Request) -> Result<T, LlmError> {
+        let request = Request {
+            bin: &self.bin,
+            model: &self.model,
             dir: self.dir.clone(),
-            env: vec![("FOLIO_VERIFY_INNER".into(), "1".into())],
-            stdin: prompt,
-            timeout,
+            env: &["FOLIO_VERIFY_INNER"],
+            ..request
         };
-        let raw = (self.run)(&call).map_err(LlmError::Run)?;
-        #[derive(Deserialize)]
-        struct Reply {
-            #[serde(default)]
-            is_error: bool,
-            #[serde(default)]
-            subtype: String,
-            #[serde(default)]
-            structured_output: Option<Box<RawValue>>,
-        }
-        let reply: Reply = serde_json::from_slice(&raw)?;
-        if reply.is_error {
-            return Err(LlmError::Claude(reply.subtype));
-        }
-        let structured = reply
-            .structured_output
-            .filter(|raw| raw.get() != "null")
-            .ok_or(LlmError::NoOutput)?;
-        Ok(serde_json::from_str(structured.get())?)
+        claude_runner::ask(request, |call| (self.run)(call))
     }
 }
 
@@ -198,15 +123,15 @@ impl Backend for Claude {
             "Check: {}\nCommand: {}\nOutput:\n{}\n",
             req.check, req.command, req.output
         );
-        let out: Out = self.ask(
-            EXCERPT_PROMPT,
-            EXCERPT_SCHEMA,
-            "",
-            EXCERPT_BUDGET,
-            EXCERPT_TIMEOUT,
+        let out: Out = self.ask(Request {
+            system: EXCERPT_PROMPT,
+            schema: EXCERPT_SCHEMA,
+            tools: "",
+            budget: EXCERPT_BUDGET,
+            timeout: EXCERPT_TIMEOUT,
             prompt,
-            &[],
-        )?;
+            ..Request::default()
+        })?;
         let summary = out.summary.trim();
         if summary.is_empty() {
             return Err(LlmError::Empty("summary"));
@@ -228,15 +153,15 @@ impl Backend for Claude {
             req.checks.join(", "),
             req.stacks.join(", ")
         );
-        let out: Out = self.ask(
-            PROPOSE_PROMPT,
-            PROPOSE_SCHEMA,
-            READ_ONLY_TOOLS,
-            PROPOSE_BUDGET,
-            PROPOSE_TIMEOUT,
+        let out: Out = self.ask(Request {
+            system: PROPOSE_PROMPT,
+            schema: PROPOSE_SCHEMA,
+            tools: READ_ONLY_TOOLS,
+            budget: PROPOSE_BUDGET,
+            timeout: PROPOSE_TIMEOUT,
             prompt,
-            &[],
-        )?;
+            ..Request::default()
+        })?;
         Ok(out.proposals)
     }
 
@@ -257,15 +182,16 @@ impl Backend for Claude {
             .unwrap_or(Path::new("."))
             .display()
             .to_string();
-        let out: Out = self.ask(
-            JUDGE_PROMPT,
-            JUDGE_SCHEMA,
-            "Read",
-            JUDGE_BUDGET,
-            JUDGE_TIMEOUT,
+        let out: Out = self.ask(Request {
+            system: JUDGE_PROMPT,
+            schema: JUDGE_SCHEMA,
+            tools: "Read",
+            budget: JUDGE_BUDGET,
+            timeout: JUDGE_TIMEOUT,
             prompt,
-            &["--add-dir".into(), folder],
-        )?;
+            extra: vec!["--add-dir".into(), folder],
+            ..Request::default()
+        })?;
         let verdict = out.verdict.trim();
         if verdict.is_empty() {
             return Err(LlmError::Empty("verdict"));
@@ -282,59 +208,4 @@ fn verbatim(lines: &[String], output: &str) -> Vec<String> {
         .take(MAX_LINES)
         .map(String::from)
         .collect()
-}
-
-fn execute(call: &Call) -> Result<Vec<u8>, String> {
-    let (bin, args) = call.argv.split_first().ok_or("no command to run")?;
-    let mut child = Command::new(bin)
-        .args(args)
-        .current_dir(&call.dir)
-        .envs(call.env.iter().map(|(k, v)| (k, v)))
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|err| err.to_string())?;
-    let mut stdin = child.stdin.take().expect("stdin is piped");
-    let prompt = call.stdin.clone();
-    let writer = thread::spawn(move || stdin.write_all(prompt.as_bytes()));
-    let drain = |mut pipe: Box<dyn Read + Send>| {
-        thread::spawn(move || {
-            let mut buf = Vec::new();
-            let _ = pipe.read_to_end(&mut buf);
-            buf
-        })
-    };
-    let stdout = drain(Box::new(child.stdout.take().expect("stdout is piped")));
-    let stderr = drain(Box::new(child.stderr.take().expect("stderr is piped")));
-    let start = Instant::now();
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break Ok(status),
-            Ok(None) if start.elapsed() >= call.timeout => {
-                let _ = child.kill();
-                let _ = child.wait();
-                break Err(format!(
-                    "no answer within {}",
-                    crate::runner::go_duration(call.timeout)
-                ));
-            }
-            Ok(None) => thread::sleep(Duration::from_millis(50)),
-            Err(err) => break Err(err.to_string()),
-        }
-    };
-    let _ = writer.join();
-    let out = stdout.join().unwrap_or_default();
-    let err = String::from_utf8_lossy(&stderr.join().unwrap_or_default())
-        .trim()
-        .to_string();
-    match status {
-        Ok(status) if !status.success() && out.is_empty() => Err(if err.is_empty() {
-            status.to_string()
-        } else {
-            format!("{status}: {err}")
-        }),
-        Ok(_) => Ok(out),
-        Err(reason) => Err(reason),
-    }
 }

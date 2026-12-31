@@ -1,12 +1,13 @@
 use folio_domain::audit::Archived;
 use folio_domain::classification::importance_of;
 use std::collections::{HashMap, HashSet};
-use std::fs;
-use std::path::Path;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant};
 
 use folio_application::Folio;
+use folio_application::ports::Revision;
 use folio_domain::{DomainResult, SearchHit, SearchKind, has_tags, search_snippet};
+
+mod text;
 
 const KIND_ORDER: [SearchKind; 11] = [
     SearchKind::Ticket,
@@ -52,8 +53,8 @@ pub struct SearchFilter {
 pub struct SearchIndex {
     documents: Vec<Document>,
     inverted: HashMap<String, Vec<(usize, u8)>>,
-    built_at: SystemTime,
-    checked_at: SystemTime,
+    revision: Revision,
+    checked_at: Instant,
 }
 
 fn tokenize(text: &str) -> Vec<String> {
@@ -70,54 +71,9 @@ fn kind_order(kind: SearchKind) -> usize {
         .unwrap_or(99)
 }
 
-fn newest_mtime(root: &Path) -> SystemTime {
-    fn walk(directory: &Path, newest: &mut SystemTime) {
-        let Ok(entries) = fs::read_dir(directory) else {
-            return;
-        };
-        for entry in entries.flatten() {
-            let name = entry.file_name();
-            let name = name.to_string_lossy();
-            if matches!(
-                name.as_ref(),
-                ".git" | ".folio" | "target" | "node_modules" | ".DS_Store"
-            ) {
-                continue;
-            }
-            let Ok(metadata) = entry.metadata() else {
-                continue;
-            };
-            if metadata.is_dir() {
-                walk(&entry.path(), newest);
-            } else if let Ok(modified) = metadata.modified()
-                && modified > *newest
-            {
-                *newest = modified;
-            }
-        }
-    }
-
-    let mut newest = SystemTime::UNIX_EPOCH;
-    let project_root = root.join("projects");
-    if project_root.exists() {
-        walk(&project_root, &mut newest);
-    }
-    let knowledge_root = root.join("knowledge");
-    if knowledge_root.exists() {
-        walk(&knowledge_root, &mut newest);
-    }
-    if let Ok(metadata) = fs::metadata(root.join("folio.toml"))
-        && let Ok(modified) = metadata.modified()
-        && modified > newest
-    {
-        newest = modified;
-    }
-    newest
-}
-
 impl SearchIndex {
-    pub fn build(folio: &Folio, root: &Path) -> DomainResult<Self> {
-        let built_at = newest_mtime(root);
+    pub fn build(folio: &Folio) -> DomainResult<Self> {
+        let revision = folio.revision()?;
         let mut documents = Vec::new();
 
         for project in folio.list_projects()? {
@@ -176,14 +132,7 @@ impl SearchIndex {
                 },
             )? {
                 let content = &decision.content;
-                let mut text = format!(
-                    "{} {} {} {} {}",
-                    content.title, content.context, content.chosen, content.outcome, content.why
-                );
-                for option in &content.options {
-                    text.push(' ');
-                    text.push_str(&option.text);
-                }
+                let body = text::decision(&decision);
                 documents.push(Document {
                     archived: decision.audit.archived,
                     updated_at: decision.updated_at.timestamp(),
@@ -195,12 +144,9 @@ impl SearchIndex {
                     slug: Some(decision.slug.to_string()),
                     title: content.title.clone(),
                     tags: Vec::new(),
-                    text,
+                    text: format!("{} {body}", content.title),
                     title_tokens: tokenize(&content.title),
-                    body_tokens: tokenize(&format!(
-                        "{} {} {} {}",
-                        content.context, content.chosen, content.outcome, content.why
-                    )),
+                    body_tokens: tokenize(&body),
                 });
             }
             for interview in folio.list_interviews(
@@ -210,13 +156,7 @@ impl SearchIndex {
                     ..Default::default()
                 },
             )? {
-                let mut text = interview.topic.clone();
-                for question in &interview.questions {
-                    text.push(' ');
-                    text.push_str(&question.title);
-                    text.push(' ');
-                    text.push_str(&question.body);
-                }
+                let body = text::interview(&interview);
                 documents.push(Document {
                     archived: interview.audit.archived,
                     updated_at: interview.updated_at.timestamp(),
@@ -228,15 +168,9 @@ impl SearchIndex {
                     slug: Some(interview.slug.to_string()),
                     title: interview.topic.clone(),
                     tags: Vec::new(),
-                    text,
+                    text: format!("{} {body}", interview.topic),
                     title_tokens: tokenize(&interview.topic),
-                    body_tokens: interview
-                        .questions
-                        .iter()
-                        .flat_map(|question| {
-                            tokenize(&format!("{} {}", question.title, question.body))
-                        })
-                        .collect(),
+                    body_tokens: tokenize(&body),
                 });
             }
             for item in folio.list_feedback(
@@ -246,6 +180,7 @@ impl SearchIndex {
                     ..Default::default()
                 },
             )? {
+                let body = text::feedback(&item);
                 let title = if item.content.trim().is_empty() {
                     item.page.clone()
                 } else {
@@ -267,12 +202,9 @@ impl SearchIndex {
                     slug: None,
                     title: title.clone(),
                     tags: Vec::new(),
-                    text: format!("{} {} {}", item.page, item.author, item.content),
                     title_tokens: tokenize(&title),
-                    body_tokens: tokenize(&format!(
-                        "{} {} {}",
-                        item.page, item.author, item.content
-                    )),
+                    body_tokens: tokenize(&body),
+                    text: body,
                 });
             }
             for entry in folio.list_entries(
@@ -351,28 +283,25 @@ impl SearchIndex {
         Ok(Self {
             documents,
             inverted,
-            built_at,
-            checked_at: SystemTime::now(),
+            revision,
+            checked_at: Instant::now(),
         })
     }
 
-    pub fn is_stale(&self, root: &Path) -> bool {
-        newest_mtime(root) > self.built_at
+    pub fn is_stale(&self, folio: &Folio) -> DomainResult<bool> {
+        Ok(folio.revision()? != self.revision)
     }
 
-    pub fn needs_rebuild(&mut self, root: &Path) -> bool {
-        self.needs_rebuild_with(root, CHECK_INTERVAL)
+    pub fn needs_rebuild(&mut self, folio: &Folio) -> DomainResult<bool> {
+        self.needs_rebuild_with(folio, CHECK_INTERVAL)
     }
 
-    pub fn needs_rebuild_with(&mut self, root: &Path, interval: Duration) -> bool {
-        let now = SystemTime::now();
-        if let Ok(elapsed) = now.duration_since(self.checked_at)
-            && elapsed < interval
-        {
-            return false;
+    pub fn needs_rebuild_with(&mut self, folio: &Folio, interval: Duration) -> DomainResult<bool> {
+        if self.checked_at.elapsed() < interval {
+            return Ok(false);
         }
-        self.checked_at = now;
-        self.is_stale(root)
+        self.checked_at = Instant::now();
+        self.is_stale(folio)
     }
 
     fn matches(&self, token: &str) -> Vec<(usize, u8)> {
@@ -483,7 +412,7 @@ impl SearchIndex {
 
 #[cfg(test)]
 mod tests {
-    use super::{SearchFilter, SearchIndex, newest_mtime};
+    use super::{SearchFilter, SearchIndex};
     use folio_domain::SearchKind;
 
     fn index() -> SearchIndex {
@@ -548,8 +477,8 @@ mod tests {
         SearchIndex {
             documents,
             inverted,
-            built_at: std::time::SystemTime::now(),
-            checked_at: std::time::SystemTime::now(),
+            revision: Default::default(),
+            checked_at: std::time::Instant::now(),
         }
     }
 
@@ -603,68 +532,15 @@ mod tests {
         );
     }
 
+    fn titled(title: &str) -> folio_application::input::NewTicket {
+        folio_application::input::NewTicket {
+            title: title.to_string(),
+            ..Default::default()
+        }
+    }
+
     fn folio_at(root: &std::path::Path) -> folio_application::Folio {
-        use std::sync::Arc;
-
-        use folio_adapter_markdown::MarkdownStore;
-        use folio_application::Folio;
-        use folio_application::ports::{
-            ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource,
-            InterviewEventStore, InterviewStore, KnowledgeStore, PlanStore, ProjectStore,
-            RelationStore, SessionBlobStore, SessionEventStore, SessionStore, TicketEventStore,
-            TicketStore, WorkspaceStore,
-        };
-
-        struct ClockAt;
-        impl Clock for ClockAt {
-            fn now(&self) -> chrono::DateTime<chrono::Utc> {
-                chrono::Utc::now()
-            }
-        }
-        struct Ids;
-        impl IdSource for Ids {
-            fn next(&self) -> folio_domain::Id {
-                folio_domain::Id::new(ulid::Ulid::new().to_string())
-            }
-        }
-
-        let store = Arc::new(MarkdownStore::new(root));
-        let projects: Arc<dyn ProjectStore> = store.clone();
-        let tickets: Arc<dyn TicketStore> = store.clone();
-        let ticket_events: Arc<dyn TicketEventStore> = store.clone();
-        let claims: Arc<dyn ClaimStore> = store.clone();
-        let plans: Arc<dyn PlanStore> = store.clone();
-        let entries: Arc<dyn EntryStore> = store.clone();
-        let decisions: Arc<dyn DecisionStore> = store.clone();
-        let interviews: Arc<dyn InterviewStore> = store.clone();
-        let interview_events: Arc<dyn InterviewEventStore> = store.clone();
-        let feedback: Arc<dyn FeedbackStore> = store.clone();
-        let knowledge: Arc<dyn KnowledgeStore> = store.clone();
-        let relations: Arc<dyn RelationStore> = store.clone();
-        let sessions: Arc<dyn SessionStore> = store.clone();
-        let session_events: Arc<dyn SessionEventStore> = store.clone();
-        let blobs: Arc<dyn SessionBlobStore> = store.clone();
-        let workspace: Arc<dyn WorkspaceStore> = store;
-        Folio::new(
-            projects,
-            tickets,
-            ticket_events,
-            claims,
-            plans,
-            entries,
-            decisions,
-            interviews,
-            interview_events,
-            feedback,
-            knowledge,
-            relations,
-            sessions,
-            session_events,
-            blobs,
-            workspace,
-            Arc::new(ClockAt),
-            Arc::new(Ids),
-        )
+        folio_bootstrap::open(root.to_path_buf(), "test")
     }
 
     #[test]
@@ -716,7 +592,7 @@ mod tests {
             })
             .unwrap();
 
-        let index = SearchIndex::build(&folio, folder.path()).unwrap();
+        let index = SearchIndex::build(&folio).unwrap();
         let hits = index.query(
             "callback",
             &SearchFilter {
@@ -737,9 +613,8 @@ mod tests {
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].slug.as_deref(), Some("wire-the-oauth-callback"));
         assert_eq!(knowledge.len(), 1);
-        assert!(!index.is_stale(folder.path()));
+        assert!(!index.is_stale(&folio).unwrap());
 
-        std::thread::sleep(std::time::Duration::from_millis(20));
         folio
             .create_ticket(
                 "acme",
@@ -757,7 +632,7 @@ mod tests {
             )
             .unwrap();
 
-        assert!(index.is_stale(folder.path()));
+        assert!(index.is_stale(&folio).unwrap());
     }
 
     #[test]
@@ -842,7 +717,7 @@ mod tests {
             .set_knowledge_archived(note.slug.as_str(), true)
             .unwrap();
 
-        let index = SearchIndex::build(&folio, folder.path()).unwrap();
+        let index = SearchIndex::build(&folio).unwrap();
         let hits = index.query("retired", &SearchFilter::default(), 10);
 
         let archived: Vec<&str> = hits
@@ -856,33 +731,349 @@ mod tests {
     }
 
     #[test]
-    fn throttles_the_staleness_walk() {
+    fn goes_stale_when_a_file_leaves_or_arrives_with_an_old_time() {
         let folder = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(folder.path().join("projects")).unwrap();
-        std::fs::write(folder.path().join("projects").join("ticket.md"), "one").unwrap();
-        let mut index = SearchIndex {
-            documents: Vec::new(),
-            inverted: std::collections::HashMap::new(),
-            built_at: super::newest_mtime(folder.path()),
-            checked_at: std::time::SystemTime::now(),
-        };
-        std::thread::sleep(std::time::Duration::from_millis(10));
-        std::fs::write(folder.path().join("projects").join("ticket.md"), "two").unwrap();
+        let folio = folio_at(folder.path());
+        folio.init_workspace("test").unwrap();
+        folio.create_project("acme", "").unwrap();
+        for title in ["First", "Second"] {
+            folio.create_ticket("acme", titled(title)).unwrap();
+        }
+        let tickets = folder.path().join("projects/acme/tickets");
+        let file = std::fs::read_dir(&tickets)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .find(|path| path.to_string_lossy().contains("first"))
+            .unwrap();
+        let text = std::fs::read(&file).unwrap();
 
-        assert!(!index.needs_rebuild_with(folder.path(), std::time::Duration::from_secs(60)));
-        assert!(index.needs_rebuild_with(folder.path(), std::time::Duration::ZERO));
+        let full = SearchIndex::build(&folio).unwrap();
+        std::fs::remove_file(&file).unwrap();
+        assert!(full.is_stale(&folio).unwrap(), "a file left");
+
+        let short = SearchIndex::build(&folio).unwrap();
+        std::fs::write(&file, text).unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&file)
+            .unwrap()
+            .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000))
+            .unwrap();
+        assert!(short.is_stale(&folio).unwrap(), "a file arrived");
     }
 
     #[test]
-    fn indexes_staleness_from_the_workspace_mtime() {
+    fn waits_for_the_interval_before_it_checks_again() {
         let folder = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(folder.path().join("projects")).unwrap();
-        std::fs::write(folder.path().join("projects").join("ticket.md"), "one").unwrap();
-        let first = newest_mtime(folder.path());
-        std::thread::sleep(std::time::Duration::from_millis(10));
-        std::fs::write(folder.path().join("projects").join("ticket.md"), "two").unwrap();
-        let second = newest_mtime(folder.path());
+        let folio = folio_at(folder.path());
+        folio.init_workspace("test").unwrap();
+        folio.create_project("acme", "").unwrap();
+        let mut index = SearchIndex::build(&folio).unwrap();
+        folio.create_ticket("acme", titled("First")).unwrap();
+        let mut stale = |seconds| {
+            index
+                .needs_rebuild_with(&folio, std::time::Duration::from_secs(seconds))
+                .unwrap()
+        };
 
-        assert!(second > first);
+        assert!(!stale(60));
+        assert!(stale(0));
+    }
+
+    #[test]
+    fn finds_decisions_interviews_and_feedback() {
+        use folio_application::input::{NewDecision, NewFeedback, NewInterview, NewQuestion};
+        use folio_domain::{DecisionContent, FeedbackAnchor, FeedbackKind};
+
+        let folder = tempfile::tempdir().unwrap();
+        let folio = folio_at(folder.path());
+        folio.init_workspace("test").unwrap();
+        folio.create_project("acme", "").unwrap();
+        let content = DecisionContent::create(
+            "Storage",
+            "The portable choice",
+            vec![],
+            vec![],
+            "",
+            "",
+            "",
+            vec![],
+            vec![],
+            vec![],
+        )
+        .unwrap();
+        folio
+            .create_decision(
+                "acme",
+                NewDecision {
+                    content,
+                    issue: None,
+                    interview_id: None,
+                    question_id: String::new(),
+                    supersedes: None,
+                    created_by: "tester".to_string(),
+                    slug: None,
+                },
+            )
+            .unwrap();
+        let interview = folio
+            .create_interview(
+                "acme",
+                NewInterview {
+                    topic: "Files".to_string(),
+                    issue: None,
+                    terms: Vec::new(),
+                    created_by: "tester".to_string(),
+                },
+            )
+            .unwrap();
+        folio
+            .add_question(
+                "acme",
+                interview.slug.as_str(),
+                NewQuestion {
+                    title: "Format".to_string(),
+                    body: "Keep the files portable.".to_string(),
+                    options: Vec::new(),
+                    deps: Vec::new(),
+                    round: None,
+                },
+            )
+            .unwrap();
+        folio
+            .create_feedback(
+                "acme",
+                NewFeedback {
+                    issue: None,
+                    kind: FeedbackKind::Doc,
+                    page: "/".to_string(),
+                    host: "localhost".to_string(),
+                    widget_id: String::new(),
+                    anchor: FeedbackAnchor::default(),
+                    content: "Say what portable means.".to_string(),
+                    author: "tester".to_string(),
+                },
+            )
+            .unwrap();
+
+        let hits =
+            SearchIndex::build(&folio)
+                .unwrap()
+                .query("portable", &SearchFilter::default(), 10);
+
+        let kinds: Vec<SearchKind> = hits.iter().map(|hit| hit.kind).collect();
+        assert_eq!(kinds.len(), 3);
+        for kind in [
+            SearchKind::Decision,
+            SearchKind::Interview,
+            SearchKind::Feedback,
+        ] {
+            assert!(kinds.contains(&kind), "{kinds:?}");
+        }
+    }
+
+    fn assert_each_word_finds(folio: &folio_application::Folio, kind: SearchKind, words: &[&str]) {
+        let index = SearchIndex::build(folio).unwrap();
+        let missed: Vec<&&str> = words
+            .iter()
+            .filter(|word| {
+                let hits = index.query(word, &SearchFilter::default(), 10);
+                !(hits.len() == 1
+                    && hits[0].kind == kind
+                    && hits[0].snippet.to_lowercase().contains(**word))
+            })
+            .collect();
+        assert!(missed.is_empty(), "{missed:?}");
+    }
+
+    #[test]
+    fn finds_every_text_of_a_decision() {
+        use folio_application::input::NewDecision;
+        use folio_domain::{DecisionContent, DecisionOption};
+
+        let folder = tempfile::tempdir().unwrap();
+        let folio = folio_at(folder.path());
+        folio.init_workspace("test").unwrap();
+        folio.create_project("acme", "").unwrap();
+        let list = |text: &str| vec![text.to_string()];
+        let option =
+            DecisionOption::create("walnut", "Maple", list("Birch"), list("Cedar")).unwrap();
+        let content = DecisionContent::create(
+            "Storage",
+            "Aspen",
+            list("Hazel"),
+            vec![option],
+            "walnut",
+            "Willow",
+            "Rowan",
+            list("Linden"),
+            list("Juniper"),
+            list("Cypress"),
+        )
+        .unwrap();
+        folio
+            .create_decision(
+                "acme",
+                NewDecision {
+                    content,
+                    issue: None,
+                    interview_id: None,
+                    question_id: String::new(),
+                    supersedes: None,
+                    created_by: "tester".to_string(),
+                    slug: None,
+                },
+            )
+            .unwrap();
+
+        assert_each_word_finds(
+            &folio,
+            SearchKind::Decision,
+            &[
+                "aspen", "hazel", "walnut", "maple", "birch", "cedar", "willow", "rowan", "linden",
+                "juniper", "cypress",
+            ],
+        );
+    }
+
+    #[test]
+    fn finds_every_text_of_an_interview() {
+        use folio_application::input::{NewAnswer, NewInterview, NewQuestion};
+        use folio_domain::{InterviewOption, InterviewTerm};
+
+        let folder = tempfile::tempdir().unwrap();
+        let folio = folio_at(folder.path());
+        folio.init_workspace("test").unwrap();
+        folio.create_project("acme", "").unwrap();
+        let interview = folio
+            .create_interview(
+                "acme",
+                NewInterview {
+                    topic: "Files".to_string(),
+                    issue: None,
+                    terms: vec![
+                        InterviewTerm::create("Aspen", "Hazel", vec!["Walnut".to_string()])
+                            .unwrap(),
+                    ],
+                    created_by: "tester".to_string(),
+                },
+            )
+            .unwrap();
+        let slug = interview.slug.as_str();
+        folio
+            .add_question(
+                "acme",
+                slug,
+                NewQuestion {
+                    title: "Maple".to_string(),
+                    body: "Birch".to_string(),
+                    options: vec![InterviewOption::create("cedar", "Willow").unwrap()],
+                    deps: Vec::new(),
+                    round: None,
+                },
+            )
+            .unwrap();
+        folio
+            .recommend_question("acme", slug, "q1", "cedar".to_string(), "Rowan".to_string())
+            .unwrap();
+        folio
+            .add_interview_message("acme", slug, "q1", "user".to_string(), "Linden".to_string())
+            .unwrap();
+        folio
+            .answer_question(
+                "acme",
+                slug,
+                "q1",
+                NewAnswer {
+                    option: None,
+                    text: Some("Juniper".to_string()),
+                },
+            )
+            .unwrap();
+
+        assert_each_word_finds(
+            &folio,
+            SearchKind::Interview,
+            &[
+                "aspen", "hazel", "walnut", "maple", "birch", "cedar", "willow", "rowan", "linden",
+                "juniper",
+            ],
+        );
+    }
+
+    #[test]
+    fn finds_every_text_of_feedback() {
+        use folio_application::input::{NewFeedback, NewFeedbackCorrection, NewFeedbackMessage};
+        use folio_domain::{FeedbackAnchor, FeedbackKind};
+
+        let folder = tempfile::tempdir().unwrap();
+        let folio = folio_at(folder.path());
+        folio.init_workspace("test").unwrap();
+        folio.create_project("acme", "").unwrap();
+        let feedback = folio
+            .create_feedback(
+                "acme",
+                NewFeedback {
+                    issue: None,
+                    kind: FeedbackKind::Doc,
+                    page: "/aspen".to_string(),
+                    host: "localhost".to_string(),
+                    widget_id: String::new(),
+                    anchor: FeedbackAnchor::default(),
+                    content: "Shorten this.\nHazel".to_string(),
+                    author: "Walnut".to_string(),
+                },
+            )
+            .unwrap();
+        let id = feedback.id.as_str();
+        folio
+            .add_feedback_message(
+                "acme",
+                id,
+                NewFeedbackMessage {
+                    author: "Maple".to_string(),
+                    content: "Birch".to_string(),
+                },
+            )
+            .unwrap();
+        folio
+            .add_feedback_correction(
+                "acme",
+                id,
+                NewFeedbackCorrection {
+                    author: "Cedar".to_string(),
+                    content: "Willow".to_string(),
+                },
+            )
+            .unwrap();
+
+        assert_each_word_finds(
+            &folio,
+            SearchKind::Feedback,
+            &[
+                "aspen", "hazel", "walnut", "maple", "birch", "cedar", "willow",
+            ],
+        );
+    }
+
+    #[test]
+    fn leaves_deleted_records_out() {
+        let folder = tempfile::tempdir().unwrap();
+        let folio = folio_at(folder.path());
+        folio.init_workspace("test").unwrap();
+        folio.create_project("acme", "").unwrap();
+        for title in ["Work today", "Work later"] {
+            folio.create_ticket("acme", titled(title)).unwrap();
+        }
+        let before = SearchIndex::build(&folio).unwrap();
+        folio.delete_ticket("acme", "work-later").unwrap();
+
+        let hits = SearchIndex::build(&folio)
+            .unwrap()
+            .query("work", &SearchFilter::default(), 10);
+
+        assert!(before.is_stale(&folio).unwrap());
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].slug.as_deref(), Some("work-today"));
     }
 }

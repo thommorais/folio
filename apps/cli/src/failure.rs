@@ -40,6 +40,24 @@ impl fmt::Display for Failure {
 
 impl std::error::Error for Failure {}
 
+pub fn message(error: &anyhow::Error) -> String {
+    let hint = match error.downcast_ref::<DomainError>() {
+        Some(DomainError::Unverified { ticket, .. }) => {
+            format!("run folio-verify --ticket {ticket}, or pass --force <reason>")
+        }
+        Some(DomainError::UncommittedChanges { .. }) => {
+            "commit, then run this again, or pass --allow-dirty".to_string()
+        }
+        Some(DomainError::SeveralProjects { .. }) => "pass --project".to_string(),
+        Some(DomainError::SeveralRecords { .. }) => {
+            "add --kind ticket, doc or knowledge".to_string()
+        }
+        Some(DomainError::DecisionNotSuperseded) => "use `folio decision supersede`".to_string(),
+        _ => return error.to_string(),
+    };
+    format!("{error}; {hint}")
+}
+
 pub fn exit_code(error: &anyhow::Error) -> i32 {
     if let Some(failure) = error.downcast_ref::<Failure>() {
         return match failure {
@@ -55,6 +73,11 @@ pub fn exit_code(error: &anyhow::Error) -> i32 {
             | DomainError::TooLong { .. }
             | DomainError::Invalid { .. }
             | DomainError::Conflict(_)
+            | DomainError::Unverified { .. }
+            | DomainError::UncommittedChanges { .. }
+            | DomainError::SeveralProjects { .. }
+            | DomainError::SeveralRecords { .. }
+            | DomainError::DecisionNotSuperseded
             | DomainError::InvalidTransition { .. },
         ) => REJECTED,
         Some(DomainError::Storage(_) | DomainError::Sync(_)) | None => FAILURE,

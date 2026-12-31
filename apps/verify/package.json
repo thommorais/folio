@@ -11,5 +11,10 @@
 		"format": "cargo fmt -p folio-verify",
 		"clean": "cargo clean -p folio-verify",
 		"install:verify": "./scripts/install.sh"
+	},
+	"dependencies": {
+		"@thom/claude-runner": "workspace:*",
+		"@thom/plugin-setup": "workspace:*",
+		"@thom/verify-events": "workspace:*"
 	}
 }
