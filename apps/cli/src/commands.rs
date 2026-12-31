@@ -10,14 +10,16 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, bail};
 use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
-use folio_adapter_git::{GitSync, git_output};
+use folio_adapter_git::{GitHistory, GitSync, git_output};
 use folio_application::capture::touches_files;
+use folio_application::evidence;
 use folio_application::ports::SyncPort;
 use folio_application::{
-    Choice, DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, Finding, Folio,
-    InterviewFilter, KnowledgeFilter, KnowledgeUpdate, NewAnswer, NewDecision, NewEntry,
-    NewFeedback, NewFeedbackCorrection, NewFeedbackMessage, NewInterview, NewKnowledge, NewPlan,
-    NewQuestion, NewTicket, PlanUpdate, ProjectUpdate, ReviewImport, Target, TicketUpdate,
+    Checkout, Choice, DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, Finding, Folio,
+    HandedOff, HandoffMode, HandoffRequest, InterviewFilter, KnowledgeFilter, KnowledgeUpdate,
+    NewAnswer, NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection, NewFeedbackMessage,
+    NewInterview, NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate, ProjectUpdate,
+    ReviewImport, Target, TicketUpdate,
 };
 use folio_domain::classification::classification;
 use folio_domain::{
@@ -393,8 +395,8 @@ struct Stop {
     root: PathBuf,
     project: String,
     ticket: String,
-    note: Option<String>,
-    drafting: Drafting,
+    mode: HandoffMode,
+    from: Option<PathBuf>,
     outcome: HandoffOutcome,
     allow_dirty: bool,
     hook_session: Option<String>,
@@ -411,73 +413,53 @@ fn stop(
 ) -> anyhow::Result<()> {
     let root = scope::workspace_root(root)?;
     let project = project_of(&root, project, Some((Target::Ticket, &ticket)))?;
+    let mode = match note {
+        Some(note) => HandoffMode::Note(read_text(&note)?),
+        None if drafting.draft => HandoffMode::Preview,
+        None if drafting.auto => HandoffMode::Draft {
+            keep_written: false,
+        },
+        None => HandoffMode::Finished,
+    };
     let request = Stop {
         root,
         project,
         ticket,
-        note,
-        drafting,
+        mode,
+        from: drafting.from,
         outcome: HandoffOutcome::parse(&outcome)?,
         allow_dirty,
         hook_session: None,
     };
     match hand_off(request)? {
-        Handoff::Drafted(body) => print!("{body}"),
-        Handoff::Written(entry) if output::is_json() => output::entry(&entry),
-        Handoff::Written(entry) => println!(
+        HandedOff::Preview(body) => print!("{body}"),
+        HandedOff::Written(entry) if output::is_json() => output::entry(&entry),
+        HandedOff::Written(entry) => println!(
             "{}\nnext: folio resume {}",
             entry.id,
             entry.ticket_id.as_ref().map(Id::as_str).unwrap_or_default()
         ),
-        Handoff::Kept => {}
+        HandedOff::Kept => {}
     }
     Ok(())
 }
 
-enum Handoff {
-    Drafted(String),
-    Written(Box<folio_domain::Entry>),
-    Kept,
-}
-
-fn hand_off(request: Stop) -> anyhow::Result<Handoff> {
+fn hand_off(request: Stop) -> anyhow::Result<HandedOff> {
     let Stop {
         root,
         project,
         ticket,
-        note,
-        drafting,
+        mode,
+        from,
         outcome,
         allow_dirty,
         hook_session,
     } = request;
     let mut provenance = current_provenance();
     let checkout = current_checkout(&root)?;
-    if let Some(checkout) = &checkout {
-        provenance.set_commit(&checkout.head);
-        if !checkout.uncommitted.is_empty() {
-            let changes = checkout.uncommitted.join(", ");
-            if !(allow_dirty || drafting.auto || drafting.draft) {
-                bail!(Failure::rejected(format!(
-                    "uncommitted changes: {changes}; commit, then run this again, or pass --allow-dirty"
-                )));
-            }
-            provenance.set_uncommitted(changes);
-            if drafting.auto {
-                provenance.mark_dirty();
-            }
-        }
-    }
-    let transcript = drafting
-        .from
-        .as_deref()
-        .map(draft::transcript)
-        .transpose()?;
+    let transcript = from.as_deref().map(draft::transcript).transpose()?;
     if let Some(transcript) = &transcript {
         provenance.set_session(&transcript.session);
-    }
-    if drafting.auto {
-        provenance.mark_draft();
     }
     let from_hook = hook_session.is_some();
     if let Some(session) = hook_session {
@@ -485,93 +467,33 @@ fn hand_off(request: Stop) -> anyhow::Result<Handoff> {
         provenance.set_session(session);
     }
     stamp_model(&root, &mut provenance);
-    let written = note.as_deref().map(read_text).transpose()?;
 
     let _lock = runtime::lock(root.clone())?;
-    let folio = runtime::build(root.clone());
-    let ticket = folio.get_ticket(&project, &ticket)?;
-    let handoffs = folio.entries_for_ticket(&project, ticket.id.as_str(), EntryKind::Handoff)?;
-    let session = provenance.session();
-    let (drafts, finished): (Vec<_>, Vec<_>) = handoffs.into_iter().partition(|handoff| {
-        session.is_some() && handoff.session() == session && handoff.is_draft()
-    });
-    let wrote_one =
-        session.is_some() && finished.iter().any(|handoff| handoff.session() == session);
-    if from_hook && wrote_one {
-        return Ok(Handoff::Kept);
-    }
-    let body = match written {
-        Some(body) => body,
-        None => {
-            let previous = finished.iter().max_by_key(|handoff| handoff.created_at);
-            let resume = folio.resume(&project, ticket.id.as_str())?;
-            draft::render(&draft::Evidence {
-                checkout: checkout.as_ref(),
-                previous,
-                open_children: &resume.open_children,
-                verify_run: resume.verify_run.as_ref(),
-                last_message: transcript
-                    .as_ref()
-                    .and_then(|transcript| transcript.last_message.as_deref()),
-            })
-        }
-    };
-    if drafting.draft {
-        return Ok(Handoff::Drafted(body));
-    }
-    let branch = checkout.and_then(|checkout| checkout.branch);
-    let pr = branch
-        .as_ref()
-        .filter(|_| !from_hook)
-        .and_then(|_| open_pull_request())
-        .unwrap_or_default();
-    let branch = branch.unwrap_or_default();
-    provenance.set_outcome(outcome);
-    let meta = provenance.into();
-    let entry = match drafts.first() {
-        Some(existing) if drafting.auto || drafting.yes => {
-            let id = existing.id.as_str();
-            folio.replace_entry(&project, id, body, meta)?;
-            folio.update_entry(
-                &project,
-                EntryKind::Handoff,
-                id,
-                EntryUpdate {
-                    branch: Some(branch),
-                    pr: Some(pr),
-                    ..EntryUpdate::default()
-                },
-            )?
-        }
-        _ => folio.write_entry(NewEntry {
-            origin: EntryOrigin {
-                branch,
-                pr,
-                external_ref: String::new(),
-            },
+    let folio = runtime::build(root);
+    Ok(folio.hand_off(
+        HandoffRequest {
             project,
-            kind: EntryKind::Handoff,
-            ticket: Some(ticket.id.to_string()),
-            plan: None,
-            title: None,
-            slug: None,
-            body,
-            tags: Vec::new(),
-            outcome: Some(outcome),
-            meta,
-        })?,
-    };
-    Ok(Handoff::Written(Box::new(entry)))
+            ticket,
+            mode,
+            outcome,
+            allow_dirty,
+            checkout,
+            last_message: transcript.and_then(|transcript| transcript.last_message),
+            provenance,
+        },
+        &GitHistory::new("."),
+        || (!from_hook).then(open_pull_request).flatten(),
+    )?)
 }
 
-fn current_checkout(workspace: &Path) -> anyhow::Result<Option<draft::Checkout>> {
+fn current_checkout(workspace: &Path) -> anyhow::Result<Option<Checkout>> {
     if !in_other_checkout(workspace) {
         return Ok(None);
     }
     let Ok(head) = git_output(".", &["rev-parse", "HEAD"]) else {
         return Ok(None);
     };
-    Ok(Some(draft::Checkout {
+    Ok(Some(Checkout {
         branch: checkout_branch(workspace),
         head,
         uncommitted: changed_paths()?,
@@ -3244,13 +3166,8 @@ fn draft_hook_handoff(root: Option<PathBuf>, payload: &serde_json::Value) -> any
         root: target.root,
         project: target.project.slug.to_string(),
         ticket: target.ticket.id.to_string(),
-        note: None,
-        drafting: Drafting {
-            draft: false,
-            auto: true,
-            yes: false,
-            from,
-        },
+        mode: HandoffMode::Draft { keep_written: true },
+        from,
         outcome: HandoffOutcome::parse("succeeded")?,
         allow_dirty: false,
         hook_session: Some(target.session),
@@ -3282,8 +3199,8 @@ fn write_hook_checkpoint(root: Option<PathBuf>, payload: &serde_json::Value) -> 
         .handoff
         .as_ref()
         .filter(|handoff| !handoff.is_draft()));
-    let body = draft::checkpoint(
-        &draft::Evidence {
+    let body = evidence::checkpoint(
+        &evidence::Evidence {
             checkout: checkout.as_ref(),
             previous,
             open_children: &resume.open_children,
@@ -3291,6 +3208,7 @@ fn write_hook_checkpoint(root: Option<PathBuf>, payload: &serde_json::Value) -> 
             last_message: None,
         },
         questions,
+        &GitHistory::new("."),
     );
     let last = resume
         .logs

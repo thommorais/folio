@@ -10,28 +10,29 @@ use folio_application::capture_service::{
     WorkTree,
 };
 use folio_application::ports::{
-    ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore,
-    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, RelationStore, Revision,
-    SessionBlobStore, SessionEventStore, SessionStore, TicketEventStore, TicketStore,
-    WorkspaceInfo, WorkspaceStore,
+    ClaimStore, Clock, CommitHistory, DecisionStore, EntryStore, FeedbackStore, FileChange,
+    IdSource, InterviewEventStore, InterviewStore, KnowledgeStore, PlanStore, ProjectStore,
+    RelationStore, Revision, SessionBlobStore, SessionEventStore, SessionStore, TicketEventStore,
+    TicketStore, WorkspaceInfo, WorkspaceStore,
 };
 use folio_application::snapshots::WorkTreeState;
 use folio_application::{
-    DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, Finding, Folio, InterviewFilter,
-    KnowledgeFilter, KnowledgeUpdate, NewAnswer, NewDecision, NewEntry, NewFeedback,
-    NewFeedbackCorrection, NewFeedbackMessage, NewInterview, NewKnowledge, NewPlan, NewQuestion,
-    NewTicket, PlanUpdate, ProjectUpdate, PurgeFilter, ReviewImport, Target, TicketUpdate,
+    Checkout, DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, Finding, Folio, HandedOff,
+    HandoffMode, HandoffRequest, InterviewFilter, KnowledgeFilter, KnowledgeUpdate, NewAnswer,
+    NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection, NewFeedbackMessage, NewInterview,
+    NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate, ProjectUpdate, PurgeFilter,
+    ReviewImport, Target, TicketUpdate,
 };
 use folio_domain::audit::Archived;
 use folio_domain::flags::FlagKind;
 use folio_domain::relation::Relation;
 use folio_domain::{
     Claim, Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError, DomainResult,
-    Entry, EntryKind, Feedback, FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id,
-    Interview, InterviewEvent, InterviewOption, InterviewPatch, InterviewRecommendation,
-    InterviewStatus, InterviewTerm, Knowledge, Plan, PlanStatus, Priority, Project, QuestionPatch,
-    QuestionStatus, Session, SessionEvent, SessionStatus, Size, Slug, Status, Ticket, TicketEvent,
-    TicketFilter, Wayfinder,
+    Entry, EntryKind, EntrySource, Feedback, FeedbackAnchor, FeedbackKind, FeedbackStatus,
+    HandoffOutcome, Id, Interview, InterviewEvent, InterviewOption, InterviewPatch,
+    InterviewRecommendation, InterviewStatus, InterviewTerm, Knowledge, Plan, PlanStatus, Priority,
+    Project, Provenance, QuestionPatch, QuestionStatus, Session, SessionEvent, SessionStatus, Size,
+    Slug, Status, Ticket, TicketEvent, TicketFilter, Wayfinder,
 };
 use folio_domain::{EntryFilter, PlanFilter};
 
@@ -3936,4 +3937,249 @@ fn a_review_import_does_not_repeat_a_finding() {
 
     assert_eq!(import(&folio, findings(), false).len(), 3);
     assert_eq!(import(&folio, findings(), false), Vec::<String>::new());
+}
+
+struct History {
+    commits: Vec<&'static str>,
+    contained: bool,
+}
+
+impl CommitHistory for History {
+    fn has_commit(&self, _commit: &str) -> bool {
+        self.contained
+    }
+
+    fn head_contains(&self, _commit: &str) -> bool {
+        self.contained
+    }
+
+    fn commits_since(&self, base: &str) -> Vec<String> {
+        self.commits
+            .iter()
+            .map(|commit| format!("{commit} since {base}"))
+            .collect()
+    }
+
+    fn changes_since(&self, _base: &str) -> Vec<FileChange> {
+        [("small.rs", 1), ("large.rs", 9)]
+            .map(|(path, lines)| FileChange {
+                path: path.to_string(),
+                lines,
+            })
+            .to_vec()
+    }
+}
+
+const LINEAR: History = History {
+    commits: vec![],
+    contained: true,
+};
+
+fn from_session(session: &str, mode: HandoffMode, uncommitted: &[&str]) -> HandoffRequest {
+    let mut provenance = Provenance::new(EntrySource::Cli);
+    provenance.set_session(session);
+    HandoffRequest {
+        project: "acme-web".to_string(),
+        ticket: "work".to_string(),
+        mode,
+        outcome: HandoffOutcome::Succeeded,
+        allow_dirty: false,
+        checkout: Some(Checkout {
+            branch: Some("feat/nav".to_string()),
+            head: "0123456789".to_string(),
+            uncommitted: uncommitted.iter().map(|path| path.to_string()).collect(),
+        }),
+        last_message: None,
+        provenance,
+    }
+}
+
+fn note(text: &str) -> HandoffMode {
+    HandoffMode::Note(text.to_string())
+}
+
+fn written(result: DomainResult<HandedOff>) -> Entry {
+    match result.unwrap() {
+        HandedOff::Written(entry) => *entry,
+        other => panic!("{other:?}"),
+    }
+}
+
+fn working_folio() -> Folio {
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Work");
+    folio
+}
+
+fn all_handoffs(folio: &Folio) -> Vec<Entry> {
+    folio
+        .entries_for_ticket("acme-web", "work", EntryKind::Handoff)
+        .unwrap()
+}
+
+const DRAFT: HandoffMode = HandoffMode::Draft {
+    keep_written: false,
+};
+const HOOK_DRAFT: HandoffMode = HandoffMode::Draft { keep_written: true };
+
+#[test]
+fn a_handoff_records_the_checkout_and_the_pull_request() {
+    let folio = working_folio();
+
+    let entry = written(folio.hand_off(
+        from_session("s1", note("Half done"), &[]),
+        &LINEAR,
+        || Some("https://example.com/pr/1".to_string()),
+    ));
+
+    assert_eq!(entry.body, "Half done");
+    assert_eq!(entry.branch, "feat/nav");
+    assert_eq!(entry.pr, "https://example.com/pr/1");
+    assert_eq!(entry.commit(), Some("0123456789"));
+    assert_eq!(entry.outcome(), Some(HandoffOutcome::Succeeded));
+    assert!(!entry.is_draft());
+}
+
+#[test]
+fn a_finished_handoff_refuses_uncommitted_changes() {
+    let folio = working_folio();
+    let refused = Err(DomainError::UncommittedChanges {
+        paths: "a.rs, b.rs".to_string(),
+    });
+
+    for mode in [note("Half done"), HandoffMode::Finished] {
+        let request = from_session("s1", mode, &["a.rs", "b.rs"]);
+        let result = folio.hand_off(request, &LINEAR, || None);
+        assert_eq!(result.map(|_| ()), refused);
+    }
+    assert!(all_handoffs(&folio).is_empty());
+
+    let request = HandoffRequest {
+        allow_dirty: true,
+        ..from_session("s1", note("Half done"), &["a.rs", "b.rs"])
+    };
+    let entry = written(folio.hand_off(request, &LINEAR, || None));
+    assert_eq!(entry.meta["uncommitted"], "a.rs, b.rs");
+    assert!(!entry.meta.contains_key("dirty"));
+}
+
+#[test]
+fn a_session_keeps_one_draft_until_it_finishes() {
+    let folio = working_folio();
+    let hand_off = |session: &str, mode: HandoffMode, uncommitted: &[&str]| {
+        written(folio.hand_off(from_session(session, mode, uncommitted), &LINEAR, || None))
+    };
+
+    let first = hand_off("s1", DRAFT, &["a.rs"]);
+    let second = hand_off("s1", DRAFT, &[]);
+    let other = hand_off("s2", DRAFT, &[]);
+
+    assert!(first.is_draft());
+    assert_eq!(first.meta["dirty"], "true");
+    assert_eq!(second.id, first.id);
+    assert!(!second.meta.contains_key("dirty"));
+    assert_ne!(other.id, first.id);
+
+    let finished = hand_off("s1", HandoffMode::Finished, &[]);
+    assert_eq!(finished.id, first.id);
+    assert!(!finished.is_draft());
+    assert_eq!(all_handoffs(&folio).len(), 2);
+}
+
+#[test]
+fn a_note_does_not_replace_the_draft_of_its_session() {
+    let folio = working_folio();
+    let hand_off = |mode: HandoffMode| {
+        written(folio.hand_off(from_session("s1", mode, &[]), &LINEAR, || None))
+    };
+
+    let draft = hand_off(DRAFT);
+    let finished = hand_off(note("Done"));
+
+    assert_ne!(draft.id, finished.id);
+    assert_eq!(all_handoffs(&folio).len(), 2);
+}
+
+#[test]
+fn a_hook_leaves_the_handoff_that_its_session_wrote() {
+    let folio = working_folio();
+    let hand_off = |session: &str, mode: HandoffMode| {
+        folio
+            .hand_off(from_session(session, mode, &[]), &LINEAR, || None)
+            .unwrap()
+    };
+    hand_off("s1", note("Done"));
+
+    assert!(matches!(hand_off("s1", HOOK_DRAFT), HandedOff::Kept));
+    assert_eq!(all_handoffs(&folio).len(), 1);
+    assert!(matches!(hand_off("s2", HOOK_DRAFT), HandedOff::Written(_)));
+}
+
+#[test]
+fn a_preview_shows_the_evidence_and_writes_nothing() {
+    let folio = working_folio();
+    folio
+        .create_ticket(
+            "acme-web",
+            NewTicket {
+                parent: Some("work".to_string()),
+                ..titled("Store state")
+            },
+        )
+        .unwrap();
+    let before = HandoffRequest {
+        checkout: Some(Checkout {
+            branch: Some("main".to_string()),
+            head: "fedcba9876".to_string(),
+            uncommitted: Vec::new(),
+        }),
+        ..from_session("s1", note("## Next\n- add a retry test"), &[])
+    };
+    written(folio.hand_off(before, &LINEAR, || None));
+    let preview = |history: History| {
+        let request = HandoffRequest {
+            last_message: Some("The retry fails".to_string()),
+            ..from_session("s2", HandoffMode::Preview, &["a.rs"])
+        };
+        match folio
+            .hand_off(request, &history, || {
+                panic!("a preview asks for no pull request")
+            })
+            .unwrap()
+        {
+            HandedOff::Preview(body) => body,
+            other => panic!("{other:?}"),
+        }
+    };
+
+    let known = preview(History {
+        commits: vec!["abc retry"],
+        contained: true,
+    });
+    assert_eq!(
+        known,
+        "## State\n\
+         - branch: feat/nav @ 0123456\n\
+         - commit: abc retry since fedcba9876\n\
+         - changed: large.rs (9 lines)\n\
+         - changed: small.rs (1 lines)\n\
+         - last message: The retry fails\n\
+         \n## Next\n\
+         - store-state: Store state\n\
+         - add a retry test\n\
+         \n## Traps\n\
+         - uncommitted: a.rs\n\
+         - drift: the last handoff was on main, this checkout is on feat/nav\n"
+    );
+    let rewritten = preview(History {
+        commits: vec!["abc retry"],
+        contained: false,
+    });
+    assert!(!rewritten.contains("abc retry"), "{rewritten}");
+    assert!(
+        rewritten.contains("drift: HEAD does not contain fedcba9 from the last handoff"),
+        "{rewritten}"
+    );
+    assert_eq!(all_handoffs(&folio).len(), 1);
 }
