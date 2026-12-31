@@ -363,6 +363,8 @@ importers:
 
   apps/verify: {}
 
+  packages/claude-runner: {}
+
   packages/desktop-adapter-fixtures:
     dependencies:
       '@thom/desktop-core':

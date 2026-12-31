@@ -125,6 +125,7 @@ known limits.
 | `packages/folio-adapter-claude`                                                                        | Reads Claude Code transcripts.                               |
 | `packages/folio-search`                                                                                | Search index shared by the CLI and the desktop app.          |
 | `packages/verify-events`                                                                               | Events that the checks and reviews send to the desktop app.  |
+| `packages/claude-runner`                                                                               | Starts `claude` for the checks and reviews, with a timeout.  |
 | `packages/plugin-setup`                                                                                | Installs the Claude Code plugins.                            |
 | `packages/desktop-core`                                                                                | Domain types and ports of the desktop UI.                    |
 | `packages/desktop-adapter-tauri`, `packages/desktop-adapter-fixtures`                                  | Tauri and demo-data implementations of those ports.          |

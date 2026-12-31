@@ -5,6 +5,7 @@ members = [
   "apps/review",
   "apps/verify",
   "apps/desktop/src-tauri",
+  "packages/claude-runner",
   "packages/folio-domain",
   "packages/folio-application",
   "packages/folio-adapter-claude",
