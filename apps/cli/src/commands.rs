@@ -14,10 +14,10 @@ use folio_adapter_git::{GitSync, git_output};
 use folio_application::capture::touches_files;
 use folio_application::ports::SyncPort;
 use folio_application::{
-    Choice, DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, Folio, InterviewFilter,
-    KnowledgeFilter, KnowledgeUpdate, NewAnswer, NewDecision, NewEntry, NewFeedback,
-    NewFeedbackCorrection, NewFeedbackMessage, NewInterview, NewKnowledge, NewPlan, NewQuestion,
-    NewTicket, PlanUpdate, ProjectUpdate, Target, TicketUpdate,
+    Choice, DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, Finding, Folio,
+    InterviewFilter, KnowledgeFilter, KnowledgeUpdate, NewAnswer, NewDecision, NewEntry,
+    NewFeedback, NewFeedbackCorrection, NewFeedbackMessage, NewInterview, NewKnowledge, NewPlan,
+    NewQuestion, NewTicket, PlanUpdate, ProjectUpdate, ReviewImport, Target, TicketUpdate,
 };
 use folio_domain::classification::classification;
 use folio_domain::{
@@ -315,7 +315,6 @@ fn claims(root: Option<PathBuf>, project: Option<String>) -> anyhow::Result<()> 
     Ok(())
 }
 
-#[allow(clippy::too_many_arguments)]
 fn review(
     root: Option<PathBuf>,
     project: Option<String>,
@@ -330,92 +329,44 @@ fn review(
     let project = scope::require(&root, project)?;
     let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root);
-    let parent = folio.get_ticket(&project, &ticket)?;
-    let existing = folio.ticket_children(&project, &ticket, true)?;
     let mut input = String::new();
     std::io::stdin().read_to_string(&mut input)?;
     let findings: Vec<serde_json::Value> = serde_json::from_str(&input)?;
-    let mut created = Vec::new();
-    for finding in findings {
-        let state = finding
-            .get("state")
-            .and_then(serde_json::Value::as_str)
-            .unwrap_or("open");
-        if !all && matches!(state, "fixed" | "dismissed" | "obsolete") {
-            continue;
-        }
-        let claim = finding
-            .get("claim")
-            .and_then(serde_json::Value::as_str)
-            .unwrap_or("");
-        if claim.trim().is_empty() {
-            continue;
-        }
-        let title: String = claim.chars().take(200).collect();
-        if existing.iter().any(|child| child.title == title) {
-            continue;
-        }
-        let severity = finding
-            .get("severity")
-            .and_then(serde_json::Value::as_str)
-            .unwrap_or("medium");
-        let priority = Priority::parse(severity).unwrap_or(Priority::Medium);
-        let id = finding
-            .get("id")
-            .and_then(serde_json::Value::as_str)
-            .unwrap_or("");
-        let mut body = String::new();
-        body.push_str("## Review finding\n");
-        if let Some(review) = review.as_deref() {
-            body.push_str(&format!("- review: {review}\n"));
-        }
-        body.push_str(&format!("- finding: {id}\n"));
-        body.push_str(&format!("- state: {state}\n"));
-        body.push_str(&format!("- severity: {severity}\n"));
-        for key in ["category", "location", "author"] {
-            if let Some(value) = finding.get(key).and_then(serde_json::Value::as_str)
-                && !value.is_empty()
-            {
-                body.push_str(&format!("- {key}: {value}\n"));
-            }
-        }
-        if let Some(stances) = finding
-            .get("stances")
-            .and_then(serde_json::Value::as_object)
-        {
-            body.push_str("- stances:\n");
-            for (actor, stance) in stances {
-                body.push_str(&format!(
-                    "  - {actor}: {}\n",
-                    stance.as_str().unwrap_or_default()
-                ));
-            }
-        }
-        let mut tags = vec!["review".to_string()];
-        if let Some(review) = review.as_deref() {
-            tags.push(format!("review:{review}"));
-        }
-        if !id.is_empty() {
-            tags.push(format!("finding:{id}"));
-        }
-        let child = folio.create_ticket(
-            &project,
-            NewTicket {
-                title,
-                body,
-                priority,
-                size: None,
-                parent: Some(parent.slug.to_string()),
-                plan: None,
-                tags,
-                note: "Imported from folio-review".to_string(),
-                ..Default::default()
-            },
-        )?;
-        created.push(child);
-    }
+    let created = folio.import_review(
+        &project,
+        &ticket,
+        ReviewImport {
+            review,
+            findings: findings.iter().map(finding).collect(),
+            include_closed: all,
+        },
+    )?;
     output::ticket_list(&created);
     Ok(())
+}
+
+fn finding(value: &serde_json::Value) -> Finding {
+    let text = |key: &str| value.get(key)?.as_str().map(str::to_string);
+    let stances = value
+        .get("stances")
+        .and_then(serde_json::Value::as_object)
+        .into_iter()
+        .flatten()
+        .map(|(actor, stance)| {
+            let stance = stance.as_str().unwrap_or_default();
+            (actor.clone(), stance.to_string())
+        })
+        .collect();
+    Finding {
+        id: text("id").unwrap_or_default(),
+        state: text("state"),
+        severity: text("severity"),
+        claim: text("claim").unwrap_or_default(),
+        category: text("category").unwrap_or_default(),
+        location: text("location").unwrap_or_default(),
+        author: text("author").unwrap_or_default(),
+        stances,
+    }
 }
 
 fn ticket_or_plan<'a>(ticket: Option<&'a str>, plan: Option<&'a str>) -> Option<(Target, &'a str)> {

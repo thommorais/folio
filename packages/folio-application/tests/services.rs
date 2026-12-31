@@ -17,10 +17,10 @@ use folio_application::ports::{
 };
 use folio_application::snapshots::WorkTreeState;
 use folio_application::{
-    DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, Folio, InterviewFilter,
+    DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, Finding, Folio, InterviewFilter,
     KnowledgeFilter, KnowledgeUpdate, NewAnswer, NewDecision, NewEntry, NewFeedback,
     NewFeedbackCorrection, NewFeedbackMessage, NewInterview, NewKnowledge, NewPlan, NewQuestion,
-    NewTicket, PlanUpdate, ProjectUpdate, PurgeFilter, Target, TicketUpdate,
+    NewTicket, PlanUpdate, ProjectUpdate, PurgeFilter, ReviewImport, Target, TicketUpdate,
 };
 use folio_domain::audit::Archived;
 use folio_domain::flags::FlagKind;
@@ -3830,4 +3830,110 @@ fn drift_flags_tickets_in_progress_with_a_handoff_from_another_branch() {
         flags[0].reason,
         "handoff was written on feat/nav, this checkout is on main"
     );
+}
+
+fn claimed(claim: &str, state: &str) -> Finding {
+    Finding {
+        claim: claim.to_string(),
+        state: Some(state.to_string()),
+        ..Default::default()
+    }
+}
+
+fn import(folio: &Folio, findings: Vec<Finding>, include_closed: bool) -> Vec<String> {
+    folio
+        .import_review(
+            "acme-web",
+            "work",
+            ReviewImport {
+                review: None,
+                findings,
+                include_closed,
+            },
+        )
+        .unwrap()
+        .into_iter()
+        .map(|ticket| ticket.title)
+        .collect()
+}
+
+#[test]
+fn a_review_finding_becomes_a_child_ticket() {
+    let folio = folio();
+    let project = project(&folio);
+    let parent = ticket(&folio, &project, "Work");
+
+    let created = folio
+        .import_review(
+            "acme-web",
+            "work",
+            ReviewImport {
+                review: Some("rv1".to_string()),
+                findings: vec![Finding {
+                    id: "f1".to_string(),
+                    state: None,
+                    severity: Some("high".to_string()),
+                    claim: "State is not checked".to_string(),
+                    category: "bug".to_string(),
+                    location: "src/callback.rs:10".to_string(),
+                    author: String::new(),
+                    stances: vec![("agent_b".to_string(), "confirmed".to_string())],
+                }],
+                include_closed: false,
+            },
+        )
+        .unwrap();
+
+    assert_eq!(created.len(), 1);
+    let child = &created[0];
+    assert_eq!(child.title, "State is not checked");
+    assert_eq!(child.parent_id, Some(parent.id));
+    assert_eq!(child.priority, Priority::High);
+    assert_eq!(child.tags, ["review", "review:rv1", "finding:f1"]);
+    assert_eq!(child.note, "Imported from folio-review");
+    assert_eq!(
+        child.body,
+        "## Review finding\n- review: rv1\n- finding: f1\n- state: open\n- severity: high\n\
+         - category: bug\n- location: src/callback.rs:10\n- stances:\n  - agent_b: confirmed"
+    );
+}
+
+#[test]
+fn a_review_import_leaves_out_closed_and_empty_findings() {
+    let findings = || {
+        vec![
+            claimed("Open", "open"),
+            claimed("Fixed", "fixed"),
+            claimed("Dismissed", "dismissed"),
+            claimed("Obsolete", "obsolete"),
+            claimed("  ", "open"),
+        ]
+    };
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Work");
+
+    assert_eq!(import(&folio, findings(), false), ["Open"]);
+    assert_eq!(
+        import(&folio, findings(), true),
+        ["Fixed", "Dismissed", "Obsolete"]
+    );
+}
+
+#[test]
+fn a_review_import_does_not_repeat_a_finding() {
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Work");
+    let cut_at_a_space = format!("{} and more", "x".repeat(199));
+    let findings = || {
+        vec![
+            claimed("Plain", "open"),
+            claimed(" Padded ", "open"),
+            claimed(&cut_at_a_space, "open"),
+        ]
+    };
+
+    assert_eq!(import(&folio, findings(), false).len(), 3);
+    assert_eq!(import(&folio, findings(), false), Vec::<String>::new());
 }
