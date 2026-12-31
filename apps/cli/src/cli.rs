@@ -1263,6 +1263,12 @@ pub struct Evidence {
         help = "result of each check that run covered, such as types=pass,test=fail"
     )]
     pub checks: Option<String>,
+    #[arg(
+        long,
+        requires = "run_id",
+        help = "when that run ended, such as 2026-01-31T09:30:00Z, for a log written later"
+    )]
+    pub ran_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 #[derive(Args)]

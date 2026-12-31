@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 
+use chrono::{DateTime, SecondsFormat, Utc};
+
 use crate::{CheckResults, DomainResult, HandoffOutcome, parse_check_results};
 
 const SOURCE: &str = "source";
@@ -17,6 +19,7 @@ const RUN_ID: &str = "run_id";
 const PASSED: &str = "passed";
 const FAILED: &str = "failed";
 const CHECKS: &str = "checks";
+const RAN_AT: &str = "ran_at";
 const TRUE: &str = "true";
 
 type Meta = BTreeMap<String, String>;
@@ -142,6 +145,10 @@ impl Provenance {
         Ok(())
     }
 
+    pub fn set_ran_at(&mut self, at: DateTime<Utc>) {
+        self.set(RAN_AT, at.to_rfc3339_opts(SecondsFormat::AutoSi, true));
+    }
+
     pub fn session(&self) -> Option<&str> {
         session(&self.0)
     }
@@ -187,6 +194,7 @@ pub(crate) struct StoredRun<'a> {
     pub passed: u32,
     pub failed: u32,
     pub checks: Option<CheckResults>,
+    pub ran_at: Option<DateTime<Utc>>,
 }
 
 pub(crate) fn verify_run(meta: &Meta) -> Option<StoredRun<'_>> {
@@ -198,6 +206,7 @@ pub(crate) fn verify_run(meta: &Meta) -> Option<StoredRun<'_>> {
         passed: text(meta, PASSED)?.parse().ok()?,
         failed: text(meta, FAILED)?.parse().ok()?,
         checks: text(meta, CHECKS).map(|text| parse_check_results(text).unwrap_or_default()),
+        ran_at: text(meta, RAN_AT).and_then(|at| at.parse().ok()),
     })
 }
 

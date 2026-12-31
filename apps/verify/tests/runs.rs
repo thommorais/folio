@@ -17,6 +17,7 @@ fn saved(id: &str, minute: i64, dir: &str) -> SavedRun {
         finished_at: at,
         dir: dir.into(),
         report: Report::default(),
+        target: Default::default(),
         files: None,
         tools: BTreeMap::new(),
         details: Vec::new(),

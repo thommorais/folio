@@ -309,7 +309,9 @@ impl Entry {
             passed: run.passed,
             failed: run.failed,
             checks: run.checks,
-            at: self.created_at,
+            at: run
+                .ran_at
+                .map_or(self.created_at, |at| at.min(self.created_at)),
         })
     }
 

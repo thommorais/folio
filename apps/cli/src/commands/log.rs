@@ -129,6 +129,9 @@ fn evidence_provenance(root: &Path, evidence: Evidence) -> anyhow::Result<Proven
         (evidence.run_id, evidence.passed, evidence.failed)
     {
         provenance.set_verify_run(run_id, passed, failed, evidence.checks)?;
+        if let Some(at) = evidence.ran_at {
+            provenance.set_ran_at(at);
+        }
     }
     Ok(provenance)
 }

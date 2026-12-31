@@ -104,6 +104,9 @@ runs of a folder. `folio-verify show <run id>` gives one again, and `--diagnosti
 gives one failure of it. Neither runs a check. `current` says if the files and tool
 versions are still the same as in that run.
 
+When folio was not available, `folio-verify send <run id>` writes the run log later. It keeps
+the time of the run, and it does not write the same run twice.
+
 With `--ticket` or `--plan`, it writes the run to a folio work log and keeps the complete
 output of each failed check beside it, as
 `projects/<project>/entries/logs/<log id>.<check>.log.gz`. Read one with `gzcat`.
