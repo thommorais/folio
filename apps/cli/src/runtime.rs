@@ -6,8 +6,8 @@ use folio_adapter_markdown::{FileLock, MarkdownStore};
 use folio_application::Folio;
 use folio_application::ports::{
     ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore,
-    InterviewStore, KnowledgeStore, LockGuard, PlanStore, ProjectStore, TicketEventStore,
-    TicketStore, WorkspaceLock, WorkspaceStore,
+    InterviewStore, KnowledgeStore, LockGuard, PlanStore, ProjectStore, SessionEventStore,
+    SessionStore, TicketEventStore, TicketStore, WorkspaceLock, WorkspaceStore,
 };
 use folio_domain::Id;
 
@@ -31,6 +31,13 @@ pub fn lock(root: PathBuf) -> folio_domain::DomainResult<Box<dyn LockGuard>> {
     FileLock::new(root).acquire()
 }
 
+pub fn lock_within(
+    root: PathBuf,
+    wait: std::time::Duration,
+) -> folio_domain::DomainResult<Box<dyn LockGuard>> {
+    FileLock::new(root).waiting(wait).acquire()
+}
+
 pub fn build(root: PathBuf) -> Folio {
     let actor = folio_adapter_git::GitSync::new(&root).user();
     let store = Arc::new(MarkdownStore::new(root));
@@ -45,6 +52,8 @@ pub fn build(root: PathBuf) -> Folio {
     let interview_events: Arc<dyn InterviewEventStore> = store.clone();
     let feedback: Arc<dyn FeedbackStore> = store.clone();
     let knowledge: Arc<dyn KnowledgeStore> = store.clone();
+    let sessions: Arc<dyn SessionStore> = store.clone();
+    let session_events: Arc<dyn SessionEventStore> = store.clone();
     let workspace: Arc<dyn WorkspaceStore> = store;
     Folio::new(
         projects,
@@ -58,6 +67,8 @@ pub fn build(root: PathBuf) -> Folio {
         interview_events,
         feedback,
         knowledge,
+        sessions,
+        session_events,
         workspace,
         Arc::new(SystemClock),
         Arc::new(UlidSource),

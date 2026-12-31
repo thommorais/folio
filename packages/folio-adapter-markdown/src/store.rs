@@ -11,7 +11,7 @@ use folio_application::ports::{
 use folio_domain::{
     Claim, Decision, DomainError, DomainResult, Entry, EntryKind, Feedback, Id, Interview,
     InterviewEvent, Knowledge, Plan, Project, Session, SessionActor, SessionEvent,
-    SessionEventKind, Slug, Ticket, TicketEvent, TicketEventKind,
+    SessionEventKind, Slug, Ticket, TicketEvent, TicketEventKind, session_storage_key,
 };
 use serde::{Deserialize, Serialize};
 use walkdir::WalkDir;
@@ -89,7 +89,7 @@ impl MarkdownStore {
 
     fn session_path(&self, project: &Path, session: &Session) -> PathBuf {
         self.sessions_dir(project)
-            .join(format!("{}.md", session_key(session)))
+            .join(format!("{}.md", session.storage_key()))
     }
 
     fn decisions_dir(&self, project: &Path) -> PathBuf {
@@ -687,9 +687,8 @@ impl SessionStore for MarkdownStore {
         source_session_id: &str,
     ) -> DomainResult<Option<Session>> {
         let project = self.project_dir_by_id(project)?;
-        let path = self
-            .sessions_dir(&project)
-            .join(format!("{}.md", sanitize_component(source_session_id)));
+        let name = session_storage_key(agent, source_session_id);
+        let path = self.sessions_dir(&project).join(format!("{name}.md"));
         if !path.exists() {
             return Ok(None);
         }
@@ -698,11 +697,8 @@ impl SessionStore for MarkdownStore {
             return Ok(None);
         }
         let session = frontmatter.into_session()?;
-        if session.agent == agent && session.source_session_id == source_session_id {
-            Ok(Some(session))
-        } else {
-            Ok(None)
-        }
+        let same = session.agent == agent && session.source_session_id == source_session_id;
+        Ok(same.then_some(session))
     }
 
     fn list(&self, project: &Id) -> DomainResult<Vec<Session>> {
@@ -724,7 +720,7 @@ impl SessionBlobStore for MarkdownStore {
         let name = blob_id.strip_prefix("sha256:").unwrap_or(blob_id);
         let path = project
             .join("sessions")
-            .join(session_key(session))
+            .join(session.storage_key())
             .join("blobs")
             .join(name);
         if let Some(parent) = path.parent() {
@@ -738,7 +734,7 @@ impl SessionBlobStore for MarkdownStore {
         let name = blob_id.strip_prefix("sha256:").unwrap_or(blob_id);
         let path = project
             .join("sessions")
-            .join(session_key(session))
+            .join(session.storage_key())
             .join("blobs")
             .join(name);
         fs::read(&path).map_err(|error| {
@@ -748,6 +744,37 @@ impl SessionBlobStore for MarkdownStore {
                 io_error(error)
             }
         })
+    }
+
+    fn retain_blobs(&self, session: &Session, blob_ids: &[&str]) -> DomainResult<()> {
+        let project = self.project_dir_by_id(&session.project_id)?;
+        let path = project
+            .join("sessions")
+            .join(session.storage_key())
+            .join("blobs");
+        let entries = match fs::read_dir(&path) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(error) => return Err(io_error(error)),
+        };
+        if blob_ids.is_empty() {
+            return fs::remove_dir_all(&path).map_err(io_error);
+        }
+        let kept: std::collections::HashSet<&str> = blob_ids
+            .iter()
+            .map(|id| id.strip_prefix("sha256:").unwrap_or(id))
+            .collect();
+        for entry in entries {
+            let entry = entry.map_err(io_error)?;
+            if !entry
+                .file_name()
+                .to_str()
+                .is_some_and(|name| kept.contains(name))
+            {
+                fs::remove_file(entry.path()).map_err(io_error)?;
+            }
+        }
+        Ok(())
     }
 }
 
@@ -854,33 +881,11 @@ impl SessionEventFile {
     }
 }
 
-fn session_key(session: &Session) -> String {
-    sanitize_component(&session.source_session_id)
-}
-
 fn session_events_path(project: &Path, session: &Session) -> PathBuf {
     project
         .join("sessions")
-        .join(session_key(session))
+        .join(session.storage_key())
         .join("events.ndjson")
-}
-
-fn sanitize_component(value: &str) -> String {
-    let sanitized: String = value
-        .chars()
-        .map(|character| {
-            if character.is_ascii_alphanumeric() || character == '-' || character == '_' {
-                character
-            } else {
-                '_'
-            }
-        })
-        .collect();
-    if sanitized.is_empty() {
-        "session".to_string()
-    } else {
-        sanitized
-    }
 }
 
 fn json_error(error: serde_json::Error) -> DomainError {

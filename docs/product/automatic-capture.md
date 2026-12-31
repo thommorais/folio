@@ -4,31 +4,37 @@
 
 Status: proposal · Depends on: [agent-value-and-solutions](agent-value-and-solutions.md) · Related: [UI redesign brief](../ui/redesign-brief.md)
 
-**Implementation status (checked 2026-12-28).** The Rust CLI has
-`folio capture import`, `capture watch`, `capture status`, `capture prune`,
-`capture hook`, `session list`, `session show`, `session attach`,
-`session summarize`, `session snapshot`, `session blob`, `stats` and `doctor`.
-`init --hooks` installs SessionStart, Stop and PreCompact hooks into
-`.claude/settings.json`. SessionStart prints compact ticket context; Stop and
-PreCompact import and snapshot. Snapshots are tied to the last turn and skipped
-when that turn already has one. Write content is stored as content-addressed
-blobs; live sessions reconcile to ended after 60 seconds. Claude transcripts are
-stored as session Markdown plus NDJSON events, with a local gzip raw archive.
-Secret paths are redacted, sidechains are kept and `FOLIO_CAPTURE=0` disables
-the hook. Ticket mapping uses `FOLIO_TICKET`, the branch and the single
-`in_progress` ticket.
+**Implementation status (checked 2026-12-30).** The Rust CLI has
+`folio capture import` (with `--since` and `--source claude|codex`),
+`capture watch`, `capture status`, `capture prune`, `capture hook`,
+`session list`, `session show`, `session attach`, `session summarize`,
+`session snapshot`, `session blob`, `stats` and `doctor`. `init --hooks` installs
+SessionStart, Stop, PreCompact and PostToolUse hooks. The parsers sit behind the
+`CaptureSource` trait. Each project has a capture policy of `off`, `metadata` or
+`full`, and the first import of a directory prints a consent notice. A snapshot
+is taken at the end of each finished turn that used a file-touching tool. The
+desktop app lists and replays sessions.
 
-Not implemented yet (each is a child ticket of `product-gaps-automatic-capture`
-in the `folio` project):
+Not implemented:
 
-- `capture import --since` and a 1 s watch interval (section 7);
-- consent output and `.folio/capture.toml` (sections 7 and 9);
-- per-project policy `off` / `metadata` / `full` (section 9);
-- the `CaptureSource` trait, and the Codex and generic adapters (section 11);
-- a snapshot at each turn end; today only hooks and `watch` take one (section 6);
-- the PostToolUse hook (section 10);
-- the desktop session reader (section 12);
-- the acceptance run (section 13).
+- the generic JSONL adapter (section 11);
+- redaction of token patterns in ordinary text (section 9);
+- file blobs in turn snapshots, which record `git status` lines only (section 6);
+- tool output blobs (section 9).
+
+**Acceptance run (2026-12-30, release build, throwaway workspace).**
+
+| Check | Result |
+| --- | --- |
+| Import | 92 Claude transcripts, 727 MB, in 8.7 s. A second run kept 92 sessions and 26293 events |
+| Watch | A new line was visible in `session show` after 1.1 s |
+| Diffs | `Write` content, `Edit` patch and a `Bash` change in the snapshot were present |
+| Large session | 1004 output lines, `list` and `show` in under 0.1 s |
+| Attach | The ticket was present in a fresh clone after sync, with no `.folio` file committed |
+| Kill and resume | 92 sessions, 92 unique, no duplicate event sequence |
+| `FOLIO_CAPTURE=0` | No workspace file changed |
+| PostToolUse | 1.2 s on a 62 MB transcript, under the 2 s timeout |
+| Codex | 88 sessions, 13089 events, in 4.5 s. 13 `guardian_review` rollouts are skipped |
 
 ---
 
@@ -157,6 +163,9 @@ One Markdown file per source session:
 ```
 projects/<project>/sessions/<source-session-id>.md
 ```
+
+Claude Code sessions use the bare id. Other agents add their name, for example
+`codex.<source-session-id>`. Events, blobs and the raw archive use the same name.
 
 Frontmatter:
 
@@ -341,8 +350,9 @@ Never capture gitignored files. Never read `.env` or common secret paths even
 when tracked; record the path and `redacted: true`.
 
 **Import-time limitation.** Backfill cannot reconstruct the old working tree.
-Do not fabricate a snapshot. Mark `meta.snapshot = "missing"` and rely on
-`Write`/`Edit` events.
+Do not fabricate a snapshot. `capture watch` and the `stop` hook record
+`{"turn_seq": N, "missing": true}` for a turn whose Git state is lost. Rely on
+`Write`/`Edit` events for it.
 
 Diff reconstruction:
 
@@ -414,10 +424,11 @@ read.
 
 Defaults:
 
-- Thinking: off; `--with-thinking` opts in.
+- Thinking: off; `--with-thinking` opts in, and the session stays opted in.
 - Tool outputs: truncated to 8 KB in the event; a full output becomes a blob only
   under 64 KB.
-- Files: never gitignored files; never `.env`, `*.pem`, `*.key`, `id_rsa*`,
+- Files: never gitignored files, judged by the rules in the repository at import
+  time (a file whose repository is gone cannot be judged and is kept); never `.env`, `*.pem`, `*.key`, `id_rsa*`,
   `.npmrc`, `.netrc`; redact obvious token patterns.
 - Absolute paths: keep in local files; strip the home prefix from shared output.
 - Raw archive: local only; `capture prune --before 90d`.
@@ -435,9 +446,9 @@ Never render it as HTML. Keep tool output in code blocks.
 
 ## 10. Hooks (phase 2)
 
-**Status (2026-12-28).** `init --hooks` installs `session-start`, `stop` and
-`pre-compact` through `folio capture hook <event>`. `post-tool` is not
-installed, and `stop` does not record a handoff outcome yet.
+**Status (2026-12-30).** `init --hooks` installs `session-start`, `stop`,
+`pre-compact` and `post-tool` through `folio hook <event>`. `stop` does not
+record a handoff outcome from the turn: it always writes `succeeded`.
 
 Add a folio Claude Code plugin. The repository's verify plugin already proves
 the hook shape:

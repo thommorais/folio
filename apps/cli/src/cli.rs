@@ -359,6 +359,8 @@ pub enum ProjectCommand {
         require_verify: bool,
         #[arg(long, conflicts_with = "require_verify")]
         no_require_verify: bool,
+        #[arg(long, help = "what capture stores: off, metadata or full")]
+        capture: Option<String>,
         #[arg(long)]
         archive: bool,
         #[arg(long)]
@@ -1157,12 +1159,35 @@ pub struct Drafting {
     pub from: Option<PathBuf>,
 }
 
+#[derive(Clone, Copy, clap::ValueEnum)]
+pub enum Agent {
+    Claude,
+    Codex,
+}
+
 #[derive(Subcommand)]
 pub enum CaptureCommand {
+    #[command(flatten)]
+    Action(CaptureAction),
+    Hook {
+        event: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum CaptureAction {
     Import {
         path: Option<PathBuf>,
+        #[arg(
+            long,
+            default_value = "claude",
+            help = "agent whose transcripts to read"
+        )]
+        source: Agent,
         #[arg(short, long)]
         project: Option<String>,
+        #[arg(long, value_parser = days, help = "only transcripts changed in the last days, such as 30d")]
+        since: Option<u32>,
         #[arg(long)]
         dry_run: bool,
         #[arg(long)]
@@ -1172,17 +1197,20 @@ pub enum CaptureCommand {
     },
     Watch {
         path: Option<PathBuf>,
+        #[arg(
+            long,
+            default_value = "claude",
+            help = "agent whose transcripts to read"
+        )]
+        source: Agent,
         #[arg(short, long)]
         project: Option<String>,
-        #[arg(long, default_value_t = 2)]
+        #[arg(long, default_value = "2s", value_parser = seconds)]
         interval: u64,
         #[arg(long)]
         once: bool,
         #[arg(long)]
         with_thinking: bool,
-    },
-    Hook {
-        event: String,
     },
     Prune {
         #[arg(long, default_value_t = 90)]
@@ -1290,4 +1318,14 @@ fn days(value: &str) -> Result<u32, String> {
         .strip_suffix('d')
         .and_then(|number| number.parse().ok())
         .ok_or_else(|| "give a number of days, such as 30d".to_string())
+}
+
+fn seconds(value: &str) -> Result<u64, String> {
+    value
+        .strip_suffix('s')
+        .unwrap_or(value)
+        .parse()
+        .ok()
+        .filter(|seconds| *seconds > 0)
+        .ok_or_else(|| "give a number of seconds above zero, such as 1s".to_string())
 }

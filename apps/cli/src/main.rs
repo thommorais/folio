@@ -1,6 +1,8 @@
+mod capture;
 mod cli;
 mod commands;
 mod compact;
+mod consent;
 mod draft;
 mod export;
 mod failure;

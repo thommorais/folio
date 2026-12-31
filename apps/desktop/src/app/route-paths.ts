@@ -8,6 +8,7 @@ const PROJECT_SECTIONS = [
 	'decisions',
 	'interviews',
 	'feedback',
+	'sessions',
 ] as const
 
 type ProjectSection = (typeof PROJECT_SECTIONS)[number]
@@ -50,6 +51,11 @@ const decisionPath = (project: string, reference?: number | string): string =>
 	reference === undefined
 		? projectPath(project, 'decisions')
 		: `${projectPath(project, 'decisions')}/${encodeURIComponent(String(reference))}`
+
+const sessionPath = (project: string, session?: string): string =>
+	session === undefined
+		? projectPath(project, 'sessions')
+		: `${projectPath(project, 'sessions')}/${encodeURIComponent(session)}`
 
 const settingsPath = (project: string): string => `${projectPath(project)}/settings`
 
@@ -103,6 +109,7 @@ export {
 	PROJECT_SECTIONS,
 	projectPath,
 	searchPath,
+	sessionPath,
 	settingsPath,
 	ticketFullPath,
 	ticketLink,

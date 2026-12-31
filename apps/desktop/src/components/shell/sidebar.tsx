@@ -32,6 +32,7 @@ import {
 	SunThin as Sun,
 	MoonStarsThin as SunMoon,
 	TargetThin as Target,
+	Terminal,
 } from '_/assets/phosphor'
 import logo from '_/assets/logo.svg?raw'
 import { Icon } from '_/components/icon'
@@ -52,6 +53,7 @@ const SECTIONS: readonly { readonly key: ProjectSection; readonly icon: string }
 	{ key: 'decisions', icon: Scale },
 	{ key: 'interviews', icon: MessagesSquare },
 	{ key: 'feedback', icon: MessageSquare },
+	{ key: 'sessions', icon: Terminal },
 ]
 
 const THEME_ICONS: Record<Theme, string> = { system: SunMoon, light: Sun, dark: Moon }

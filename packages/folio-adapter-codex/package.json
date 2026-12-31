@@ -1,0 +1,13 @@
+{
+	"name": "@thom/folio-adapter-codex",
+	"version": "0.0.0",
+	"private": true,
+	"scripts": {
+		"build": "cargo build -p folio-adapter-codex",
+		"typecheck": "cargo check -p folio-adapter-codex",
+		"test": "cargo test -p folio-adapter-codex",
+		"lint": "cargo clippy -p folio-adapter-codex --all-targets -- -D warnings",
+		"format": "cargo fmt -p folio-adapter-codex",
+		"clean": "cargo clean -p folio-adapter-codex"
+	}
+}

@@ -14,7 +14,7 @@ The code is split into seven crates with dependencies pointing inward.
 | `folio-domain` | Entities, value objects, validation and domain errors | `chrono`, `slug`, `thiserror` |
 | `folio-application` | Ports and use cases | `folio-domain` |
 | `folio-adapter-markdown` | Markdown, filesystem and workspace lock implementation of the ports | `folio-domain`, `folio-application` |
-| `folio-adapter-git` | Git status, pull, commit and push implementation of the sync port | `folio-domain`, `folio-application` |
+| `folio-adapter-git` | Git implementation of the sync port, the work tree state for snapshots and the gitignore check | `folio-domain`, `folio-application` |
 | `folio-adapter-claude` | Claude Code transcript discovery, parsing and tailing | `folio-domain` |
 | `folio-cli` | Composition root and terminal interface | all |
 
@@ -303,10 +303,14 @@ default, or a given file/directory. It writes:
   events;
 - `.folio/capture/raw/<source-session-id>.jsonl.gz` — local-only raw archive.
 
+Sessions of other agents have the agent name in front: `codex.<source-session-id>`.
+When two agents share a session id, `session` commands need the folio id.
+
 The parser keeps messages, tool calls, tool results, file changes, system
 messages and optional thinking. Internal Claude line types, `isMeta` lines and
 duplicate `tool_result` blocks are skipped. Tool output is bounded; secret paths
-are redacted. `capture watch` polls and re-imports changed transcripts.
+and gitignored files are redacted. A session captured once with `--with-thinking` keeps its
+thinking on every later import, hooks included. `capture watch` polls and re-imports changed transcripts.
 
 A session resolves its project explicitly (`--project`) or from the only
 project in the workspace. Its ticket is resolved from `FOLIO_TICKET`, a branch
@@ -319,23 +323,41 @@ session commands support `--json`.
 `session summarize` writes a deterministic log or handoff from the session and
 updates the same entry on a second run. `session snapshot` records the current
 Git HEAD/status as a snapshot event. `capture watch` takes a Git snapshot after
-importing a changed session, tied to the last `turn.end` and skipped when that
-turn already has one. Snapshots are preserved across re-imports. `session blob`
+importing a changed session, one for each finished turn that touched files. A turn
+whose Git state is lost, because a later turn changed files, the turn is old or its folder has no repository,
+gets `{"turn_seq", "missing": true}` instead. Snapshots are preserved across re-imports, and
+`turn_seq` follows its turn when the events get new numbers. It is `null` when the turn is
+no longer in the transcript. `session blob`
 prints a stored blob by hash.
 
-`hook` reads a Claude hook payload on stdin. `capture hook` is an alias for it. `stop` also writes or updates a draft handoff keyed by the session id. `session-start` prints
-compact ticket context; `pre-compact` and `stop` import the transcript and take
-a snapshot, and `stop` marks the session ended. It is silent on failure and
-disabled with `FOLIO_HOOKS=0` or `FOLIO_CAPTURE=0`. `folio init --agent claude --hooks` merges
-`SessionStart`, `Stop` and `PreCompact` hooks into `.claude/settings.json`;
-existing settings and unrelated hooks are preserved.
+`hook` reads a Claude hook payload on stdin. `capture hook` is an alias for it.
+`session-start` prints compact ticket context. `pre-compact` and `stop` import the
+transcript and take a snapshot, and `stop` marks the session ended and writes or
+updates a draft handoff keyed by the session id. `post-tool` imports the
+transcript after a file-touching tool, with a 2 s timeout and no snapshot. Hooks
+are silent on failure and disabled with `FOLIO_HOOKS=0` or `FOLIO_CAPTURE=0`.
+`folio init --agent claude --hooks` merges `SessionStart`, `Stop`, `PreCompact`
+and `PostToolUse` hooks into the Claude settings; existing settings and unrelated
+hooks are preserved.
+
+`capture import` and `capture watch` read Claude Code transcripts, or Codex
+sessions with `--source codex`. `import --since 30d` skips older transcripts.
+The first run on a directory prints what is read and what is committed, and
+records that in `.folio/capture.toml`. Consent covers the directories below it.
+`watch` prints the notice again when the policy changes. Hooks return the notice as
+`systemMessage`. Claude Code discards that field for `PreCompact`, so `pre-compact`
+imports nothing until another command or hook has shown the notice. `project update P --capture off|metadata|full`
+sets what a project stores. `metadata` keeps the session record without events,
+blobs or the raw archive.
 
 `capture prune` removes local raw archives older than the cutoff; it does not
 delete sessions or Git-tracked events. `stats` summarizes the workspace and
 `doctor` checks workspace, Git, agent blocks and capture health.
 
-Blobs are not implemented yet; file content is capped inline. Sharing, a web
-reader and realtime are out of scope.
+Calls and results that name a secret path (`.env`, `*.pem`, `*.key`, `id_rsa*`,
+`.npmrc`, `.netrc`) are redacted. Token patterns in ordinary text are not.
+
+Sharing, a web reader and realtime are out of scope.
 
 ## Development
 

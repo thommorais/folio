@@ -646,7 +646,7 @@ fn imports_a_claude_transcript() {
             "cwd": cwd,
             "gitBranch": "feat/callback-work",
             "version": "2.1.326",
-            "message": {"role": "assistant", "content": [
+            "message": {"role": "assistant", "stop_reason": "end_turn", "content": [
                 {"type": "text", "text": "Done"},
                 {"type": "tool_use", "id": "toolu_1", "name": "Write", "input": {"file_path": "/tmp/acme/callback.rs", "content": "fn callback() {}"}}
             ]}
@@ -1070,6 +1070,15 @@ fn installs_an_agent_block() {
     assert!(settings.contains(" hook session-start"));
     assert!(settings.contains(" hook stop"));
     assert!(settings.contains(" hook pre-compact"));
+    let settings: serde_json::Value = serde_json::from_str(&settings).unwrap();
+    let post_tool = &settings["hooks"]["PostToolUse"][0]["hooks"][0];
+    assert!(
+        post_tool["command"]
+            .as_str()
+            .unwrap()
+            .ends_with(" hook post-tool")
+    );
+    assert_eq!(post_tool["timeout"], 2);
     for file in ["CLAUDE.md", "AGENTS.md"] {
         let text = std::fs::read_to_string(root.join(file)).unwrap();
         assert!(text.contains("folio:start"));
@@ -1914,7 +1923,7 @@ fn purging_a_deleted_ticket_detaches_its_sessions() {
     std::fs::write(
         &path,
         format!(
-            "---\nid: s1\nkind: session\nproject: {}\nticket: {id}\nagent: claude\nsource_session_id: s1\nstatus: ended\nstarted_at: 2026-12-03T12:00:00Z\ncreated_at: 2026-12-03T12:00:00Z\nupdated_at: 2026-12-03T12:00:00Z\n---\n",
+            "---\nid: s1\nkind: session\nproject: {}\nticket: {id}\nagent: claude-code\nsource_session_id: s1\nstatus: ended\nstarted_at: 2026-12-03T12:00:00Z\ncreated_at: 2026-12-03T12:00:00Z\nupdated_at: 2026-12-03T12:00:00Z\n---\n",
             project["id"].as_str().unwrap()
         ),
     )
@@ -3572,7 +3581,7 @@ fn stop_hook_keeps_one_draft_handoff_for_a_session() {
         ],
     );
     let checkout = checkout();
-    assert_eq!(stop_hook(root, checkout.path(), "s1"), "");
+    assert!(stop_hook(root, checkout.path(), "s1").contains("folio capture reads:"));
     std::fs::write(checkout.path().join("retry.rs"), "new\n").unwrap();
     assert_eq!(stop_hook(root, checkout.path(), "s1"), "");
 
@@ -3618,7 +3627,7 @@ fn stop_hook_leaves_a_handoff_the_session_wrote() {
         .unwrap();
     assert!(written.status.success());
     let checkout = checkout();
-    assert_eq!(stop_hook(root, checkout.path(), "s1"), "");
+    assert!(stop_hook(root, checkout.path(), "s1").contains("folio capture reads:"));
 
     let written = handoffs(root);
     assert_eq!(written.len(), 1, "{written:?}");
@@ -3626,11 +3635,11 @@ fn stop_hook_leaves_a_handoff_the_session_wrote() {
 }
 
 #[test]
-fn stop_hook_writes_nothing_without_a_ticket() {
+fn stop_hook_writes_no_handoff_without_a_ticket() {
     let directory = hook_workspace();
     let root = directory.path();
     let checkout = tempfile::tempdir().unwrap();
-    assert_eq!(stop_hook(root, checkout.path(), "s1"), "");
+    assert!(stop_hook(root, checkout.path(), "s1").contains("folio capture reads:"));
     assert!(handoffs(root).is_empty());
 }
 
@@ -4405,7 +4414,13 @@ fn doctor_reports_what_is_wired_in_the_current_folder() {
     assert_eq!(wired["project"], "acme-web");
     assert_eq!(
         wired["hooks"],
-        serde_json::json!(["session-start", "stop", "pre-compact", "post-commit"])
+        serde_json::json!([
+            "session-start",
+            "stop",
+            "pre-compact",
+            "post-tool",
+            "post-commit"
+        ])
     );
     assert_eq!(wired["claude_block"], true);
     assert!(wired["last_handoff"].is_string(), "{wired}");

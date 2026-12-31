@@ -28,7 +28,7 @@ const EntryReader = (props: EntryReaderProps) => {
 	const records = useIntlayer('records')
 
 	return (
-		<div class='h-full overflow-y-auto'>
+		<div class='relative h-full overflow-y-auto'>
 			<div class='border-line flex h-11 shrink-0 items-center gap-1.5 border-b pr-3 pl-[calc(var(--shell-inset,0px)+1.5rem)]'>
 				<a href={props.backHref} class='text-muted hover:text-fg text-[13px]'>
 					{props.backLabel}
@@ -38,12 +38,12 @@ const EntryReader = (props: EntryReaderProps) => {
 				<span class='flex-1' />
 				<Show when={props.actions}>{props.actions}</Show>
 			</div>
-			<div class='mx-auto grid w-full max-w-260 grid-cols-1 gap-10 px-[max(1.5rem,var(--shell-inset,0px))] py-8 xl:grid-cols-[minmax(0,1fr)_11rem]'>
-				<article class='max-w-[46rem] min-w-0'>
+			<div class='mx-auto grid w-full max-w-260 grid-cols-1 items-start gap-10 px-[max(1.5rem,var(--shell-inset,0px))] py-8 xl:grid-cols-[minmax(0,1fr)_11rem]'>
+				<article class='max-w-184 min-w-0'>
 					<h1 class='text-strong text-[26px]/8 font-semibold text-pretty'>
 						{props.entry.title || entryHeadline(props.entry)}
 					</h1>
-					<div class='text-muted flex flex-wrap items-center gap-2 pt-3 font-mono text-[11px]'>
+					<div class='text-muted flex flex-wrap items-center gap-2 pt-3 font-mono text-xs'>
 						<Show when={props.entry.slug}>{slug => <span class='border-edge border px-1 py-0.5'>{slug()}</span>}</Show>
 						<span>{props.kindLabel}</span>
 						<Show when={props.entry.createdBy}>
@@ -86,15 +86,15 @@ const EntryReader = (props: EntryReaderProps) => {
 						{cli => (
 							<div class='border-line mt-8 flex flex-col gap-1 border-t pt-4'>
 								<Show when={props.entry.ticketId}>
-									{ticket => <span class='text-faint font-mono text-[11px]'>{props.underTicket(ticket())}</span>}
+									{ticket => <span class='text-faint font-mono text-xs'>{props.underTicket(ticket())}</span>}
 								</Show>
-								<span class='text-faint font-mono text-[11px]'>{cli()}</span>
+								<span class='text-faint font-mono text-xs'>{cli()}</span>
 							</div>
 						)}
 					</Show>
 				</article>
-				<aside class='text-muted hidden text-[11px] xl:block'>
-					<h2 class='text-muted pb-2 text-[11px] font-normal'>{props.onThisPage}</h2>
+				<aside class='text-muted sticky top-0 hidden py-8 text-xs xl:block'>
+					<h2 class='text-muted pb-2 text-xs font-normal'>{props.onThisPage}</h2>
 					<Show
 						when={outline().length > 0}
 						fallback={

@@ -10,29 +10,28 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, bail};
 use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
-use flate2::Compression;
-use flate2::write::GzEncoder;
-use folio_adapter_claude::{ClaudeSessionRef, ClaudeSource, ParseOptions};
-use folio_adapter_git::GitSync;
+use folio_adapter_git::{GitSync, git_output};
 use folio_adapter_markdown::MarkdownStore;
+use folio_application::capture::touches_files;
 use folio_application::ports::{
     DecisionStore, EntryStore, FeedbackStore, InterviewStore, KnowledgeStore, ProjectStore,
-    SessionBlobStore, SessionEventStore, SessionStore, SyncPort, TicketStore, WorkspaceStore,
+    SessionBlobStore, SessionStore, SyncPort, TicketStore, WorkspaceStore,
 };
 use folio_application::{
-    DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, InterviewFilter, KnowledgeFilter,
-    KnowledgeUpdate, NewAnswer, NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection,
-    NewFeedbackMessage, NewInterview, NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate,
-    ProjectUpdate, Target, TicketUpdate,
+    Choice, DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, Folio, InterviewFilter,
+    KnowledgeFilter, KnowledgeUpdate, NewAnswer, NewDecision, NewEntry, NewFeedback,
+    NewFeedbackCorrection, NewFeedbackMessage, NewInterview, NewKnowledge, NewPlan, NewQuestion,
+    NewTicket, PlanUpdate, ProjectUpdate, Target, TicketUpdate,
 };
 use folio_domain::{
-    DecisionContent, DecisionOption, DecisionStatus, DomainError, EntryFilter, EntryKind,
-    FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id, InterviewOption,
-    InterviewStatus, InterviewTerm, PlanFilter, PlanStatus, Priority, QuestionStatus, SearchKind,
-    Session, SessionStatus, Size, Slug, Status, TicketFilter, Wayfinder,
+    CLAUDE_CODE, CapturePolicy, DecisionContent, DecisionOption, DecisionStatus, DomainError,
+    EntryFilter, EntryKind, FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id,
+    InterviewOption, InterviewStatus, InterviewTerm, PlanFilter, PlanStatus, Priority,
+    QuestionStatus, SearchKind, SessionStatus, Size, Slug, Status, TicketFilter, Wayfinder,
 };
 use folio_search::{SearchFilter, SearchIndex};
 
+use crate::capture::POST_TOOL;
 use crate::cli::{
     CaptureCommand, Cli, Command, DecisionCommand, Drafting, EntryCommand, Evidence,
     FeedbackCommand, HandoffCommand, InterviewCommand, KnowledgeCommand, LogCommand, Page,
@@ -144,7 +143,7 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
             page,
         } => search(cli.root, query, scope.project, all, kind, tags, page),
         Command::Tags { scope } => {
-            let root = workspace_root(cli.root)?;
+            let root = scope::workspace_root(cli.root)?;
             let project = scope::require(&root, scope.project)?;
             output::tag_counts(&runtime::build(root).tag_counts(&project)?);
             Ok(())
@@ -192,7 +191,12 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
             outcome,
             resolve,
         ),
-        Command::Capture { command } => capture(cli.root, command),
+        Command::Capture {
+            command: CaptureCommand::Hook { event },
+        } => run_hook(cli.root, &event),
+        Command::Capture {
+            command: CaptureCommand::Action(action),
+        } => crate::capture::run(cli.root, action),
         Command::Hook { event } => run_hook(cli.root, &event),
         Command::Session { scope, command } => sessions(cli.root, scope.project, command),
     }
@@ -207,7 +211,7 @@ fn claim(
     session: Option<String>,
     force: bool,
 ) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
+    let root = scope::workspace_root(root)?;
     let project = project_of(&root, project, Some((Target::Ticket, &ticket)))?;
     let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root.clone());
@@ -225,7 +229,7 @@ fn claim(
 }
 
 fn release(root: Option<PathBuf>, project: Option<String>, ticket: String) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
+    let root = scope::workspace_root(root)?;
     let project = project_of(&root, project, Some((Target::Ticket, &ticket)))?;
     let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root);
@@ -235,7 +239,7 @@ fn release(root: Option<PathBuf>, project: Option<String>, ticket: String) -> an
 }
 
 fn claims(root: Option<PathBuf>, project: Option<String>) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
+    let root = scope::workspace_root(root)?;
     let project = scope::require(&root, project)?;
     let folio = runtime::build(root);
     output::claims(&folio.claims(&project)?);
@@ -253,7 +257,7 @@ fn review(
         review,
         all,
     } = command;
-    let root = workspace_root(root)?;
+    let root = scope::workspace_root(root)?;
     let project = scope::require(&root, project)?;
     let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root);
@@ -385,7 +389,7 @@ fn stop(
     outcome: String,
     allow_dirty: bool,
 ) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
+    let root = scope::workspace_root(root)?;
     let project = project_of(&root, project, Some((Target::Ticket, &ticket)))?;
     let request = Stop {
         root,
@@ -611,7 +615,7 @@ fn worklog(
             return logs(root, project, LogCommand::Delete { log });
         }
     };
-    let root = workspace_root(root)?;
+    let root = scope::workspace_root(root)?;
     let _lock = runtime::lock(root.clone())?;
     if ticket.is_some() && plan.is_some() {
         bail!(Failure::rejected("give --ticket or --plan, not both"));
@@ -687,7 +691,7 @@ fn note(
     outcome: Option<String>,
     resolve: bool,
 ) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
+    let root = scope::workspace_root(root)?;
     let project = scope::require(&root, project)?;
     let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root.clone());
@@ -761,11 +765,11 @@ fn stamp_model(root: &Path, meta: &mut BTreeMap<String, String>) {
 
 fn captured_model(root: &Path, session: &str) -> Option<String> {
     let store = MarkdownStore::new(root.to_path_buf());
-    live_projects(&store)
+    scope::live_projects(&store)
         .ok()?
         .iter()
         .find_map(|project| {
-            SessionStore::by_source(&store, &project.id, "claude-code", session)
+            SessionStore::by_source(&store, &project.id, CLAUDE_CODE, session)
                 .ok()
                 .flatten()
         })
@@ -810,7 +814,7 @@ fn feedback(
     project: Option<String>,
     command: FeedbackCommand,
 ) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
+    let root = scope::workspace_root(root)?;
     let project = scope::require(&root, project)?;
     let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root);
@@ -921,7 +925,7 @@ fn interview(
     project: Option<String>,
     command: InterviewCommand,
 ) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
+    let root = scope::workspace_root(root)?;
     let project = scope::require(&root, project)?;
     let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root);
@@ -1091,7 +1095,7 @@ fn decision(
     project: Option<String>,
     command: DecisionCommand,
 ) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
+    let root = scope::workspace_root(root)?;
     let project = scope::require(&root, project)?;
     let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root);
@@ -1342,7 +1346,7 @@ fn find_or_create_project(root: &Path, reference: &str) -> anyhow::Result<(Strin
         return Ok((project.slug.to_string(), false));
     }
     let wanted = reference.trim().to_lowercase();
-    let mut named: Vec<String> = live_projects(&MarkdownStore::new(root.to_path_buf()))?
+    let mut named: Vec<String> = scope::live_projects(&MarkdownStore::new(root.to_path_buf()))?
         .into_iter()
         .filter(|project| !project.audit.archived && project.name.to_lowercase() == wanted)
         .map(|project| project.slug.to_string())
@@ -1422,20 +1426,18 @@ fn record_commit(root: Option<PathBuf>) -> anyhow::Result<()> {
         return Ok(());
     };
     let directory = fs::canonicalize(env::current_dir()?)?;
-    let root = fs::canonicalize(workspace_root(root)?)?;
+    let root = fs::canonicalize(scope::workspace_root(root)?)?;
     let store = MarkdownStore::new(root.clone());
-    let Some(project) = hook_project(&root, &store, &directory)? else {
+    let Some(project) = scope::hook_project(&root, &store, &directory)? else {
         return Ok(());
     };
-    let _lock = runtime::lock(root)?;
-    let session = SessionStore::list(&store, &project.id)?
-        .into_iter()
-        .find(|session| session.source_session_id == session_id);
-    let Some(mut session) = session else {
+    let _lock = runtime::lock(root.clone())?;
+    let Some(mut session) = SessionStore::by_source(&store, &project.id, CLAUDE_CODE, &session_id)?
+    else {
         return Ok(());
     };
     if fs::canonicalize(&session.cwd).is_ok_and(|cwd| cwd.starts_with(&directory)) {
-        git_snapshot(&store, &mut session)?;
+        crate::capture::snapshot(&root, &runtime::build(root.clone()), &mut session)?;
     }
     Ok(())
 }
@@ -1450,11 +1452,13 @@ fn write_if_changed(path: &Path, text: &str) -> anyhow::Result<String> {
     Ok(format!("{}: {outcome}", path.display()))
 }
 
-const CLAUDE_HOOKS: [(&str, &str); 3] = [
+const CLAUDE_HOOKS: [(&str, &str); 4] = [
     ("SessionStart", "session-start"),
     ("Stop", "stop"),
     ("PreCompact", "pre-compact"),
+    ("PostToolUse", POST_TOOL),
 ];
+const POST_TOOL_SECONDS: u64 = 2;
 const GIT_HOOK: &str = " hook post-commit";
 const BLOCK_START: &str = "<!-- folio:start -->";
 
@@ -1504,9 +1508,11 @@ fn install_claude_hooks(root: &Path, checkout: Option<&Path>) -> anyhow::Result<
                 })
                 .unwrap_or(true)
         });
-        entries.push(serde_json::json!({
-            "hooks": [{"type": "command", "command": command}]
-        }));
+        let mut hook = serde_json::json!({"type": "command", "command": command});
+        if action == POST_TOOL {
+            hook["timeout"] = POST_TOOL_SECONDS.into();
+        }
+        entries.push(serde_json::json!({"hooks": [hook]}));
     }
     write_if_changed(&path, &serde_json::to_string_pretty(&settings)?)
 }
@@ -1562,7 +1568,7 @@ fn select_project(
     clear: bool,
     here: bool,
 ) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
+    let root = scope::workspace_root(root)?;
     let directory = env::current_dir().context("cannot read current directory")?;
     if clear && here {
         let _lock = runtime::lock(root.clone())?;
@@ -1606,7 +1612,7 @@ fn select_project(
 }
 
 fn status(root: Option<PathBuf>) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
+    let root = scope::workspace_root(root)?;
     let folio = runtime::build(root.clone());
     let info = folio.workspace_info()?;
     let projects = folio.list_projects()?;
@@ -1632,7 +1638,7 @@ fn status(root: Option<PathBuf>) -> anyhow::Result<()> {
 }
 
 fn project(root: Option<PathBuf>, command: ProjectCommand) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
+    let root = scope::workspace_root(root)?;
     let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root);
     match command {
@@ -1669,6 +1675,7 @@ fn project(root: Option<PathBuf>, command: ProjectCommand) -> anyhow::Result<()>
             description,
             require_verify,
             no_require_verify,
+            capture,
             archive,
             unarchive,
         } => {
@@ -1676,6 +1683,9 @@ fn project(root: Option<PathBuf>, command: ProjectCommand) -> anyhow::Result<()>
                 name,
                 description,
                 require_verify: (require_verify || no_require_verify).then_some(require_verify),
+                capture: capture
+                    .map(|value| CapturePolicy::parse(&value))
+                    .transpose()?,
                 archived: archived_flag(archive, unarchive)?,
             };
             refuse_empty(&update)?;
@@ -1698,7 +1708,7 @@ fn ticket(
     project: Option<String>,
     command: TicketCommand,
 ) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
+    let root = scope::workspace_root(root)?;
     let reference = match &command {
         TicketCommand::Create { .. }
         | TicketCommand::List { .. }
@@ -1954,7 +1964,7 @@ fn plan(
     project: Option<String>,
     command: PlanCommand,
 ) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
+    let root = scope::workspace_root(root)?;
     let reference = match &command {
         PlanCommand::Create { .. } | PlanCommand::List { .. } | PlanCommand::Restore { .. } => None,
         PlanCommand::Show { plan }
@@ -2048,7 +2058,7 @@ fn entries(
     kind: EntryKind,
     command: EntryCommand,
 ) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
+    let root = scope::workspace_root(root)?;
     let reference = match &command {
         EntryCommand::Create { .. } | EntryCommand::List { .. } | EntryCommand::Restore { .. } => {
             None
@@ -2198,7 +2208,7 @@ fn entries(
 }
 
 fn logs(root: Option<PathBuf>, project: Option<String>, command: LogCommand) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
+    let root = scope::workspace_root(root)?;
     let reference = match &command {
         LogCommand::Write { ticket, plan, .. } | LogCommand::List { ticket, plan, .. } => {
             ticket_or_plan(ticket.as_deref(), plan.as_deref())
@@ -2287,7 +2297,7 @@ fn handoffs(
     project: Option<String>,
     command: HandoffCommand,
 ) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
+    let root = scope::workspace_root(root)?;
     let reference = match &command {
         HandoffCommand::Write { ticket, .. } => Some((Target::Ticket, ticket.as_str())),
         HandoffCommand::List { ticket, .. } => {
@@ -2349,7 +2359,7 @@ fn handoffs(
 }
 
 fn backfill(root: Option<PathBuf>, dry_run: bool) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
+    let root = scope::workspace_root(root)?;
     let _lock = runtime::lock(root.clone())?;
     let tickets = runtime::build(root).backfill_audit(!dry_run)?;
     output::backfilled(tickets, dry_run);
@@ -2367,7 +2377,7 @@ fn purge(
             "refusing to purge deleted records for good without --yes"
         ));
     }
-    let root = workspace_root(root)?;
+    let root = scope::workspace_root(root)?;
     let deleted_before = older_than
         .as_deref()
         .map(age)
@@ -2421,7 +2431,7 @@ fn resume(
     ticket: String,
     compact: bool,
 ) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
+    let root = scope::workspace_root(root)?;
     let project = project_of(&root, project, Some((Target::Ticket, &ticket)))?;
     let folio = runtime::build(root.clone());
     let resume = folio.resume(&project, &ticket)?;
@@ -2478,7 +2488,7 @@ fn search(
     tags: Vec<String>,
     page: Page,
 ) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
+    let root = scope::workspace_root(root)?;
     let folio = runtime::build(root.clone());
     let index = SearchIndex::build(&folio, &root)?;
     let filter = SearchFilter {
@@ -2502,7 +2512,7 @@ fn search(
 }
 
 fn knowledge(root: Option<PathBuf>, command: KnowledgeCommand) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
+    let root = scope::workspace_root(root)?;
     let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root);
     match command {
@@ -2586,7 +2596,7 @@ fn knowledge(root: Option<PathBuf>, command: KnowledgeCommand) -> anyhow::Result
 }
 
 fn sync(root: Option<PathBuf>, command: SyncCommand) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
+    let root = scope::workspace_root(root)?;
     let git = GitSync::new(root.clone());
     match command {
         SyncCommand::Status => {
@@ -2615,22 +2625,6 @@ fn sync(root: Option<PathBuf>, command: SyncCommand) -> anyhow::Result<()> {
         }
     }
     Ok(())
-}
-
-fn workspace_root(root: Option<PathBuf>) -> anyhow::Result<PathBuf> {
-    if let Some(root) = root {
-        return Ok(root);
-    }
-    let mut directory = env::current_dir().context("cannot read current directory")?;
-    loop {
-        if directory.join("folio.toml").exists() {
-            return Ok(directory);
-        }
-        if !directory.pop() {
-            break;
-        }
-    }
-    bail!("no folio.toml found; run `folio init` or pass --root")
 }
 
 fn read_text(value: &str) -> anyhow::Result<String> {
@@ -2793,334 +2787,12 @@ fn parse_size(value: Option<u8>) -> anyhow::Result<Option<Size>> {
     }
 }
 
-fn capture(root: Option<PathBuf>, command: CaptureCommand) -> anyhow::Result<()> {
-    match command {
-        CaptureCommand::Import {
-            path,
-            project,
-            dry_run,
-            with_thinking,
-            force,
-        } => capture_import(root, path, project, dry_run, with_thinking, force),
-        CaptureCommand::Watch {
-            path,
-            project,
-            interval,
-            once,
-            with_thinking,
-        } => capture_watch(root, path, project, interval, once, with_thinking),
-        CaptureCommand::Hook { event } => run_hook(root, &event),
-        CaptureCommand::Prune {
-            before_days,
-            dry_run,
-        } => capture_prune(root, before_days, dry_run),
-        CaptureCommand::Status => capture_status(root),
-    }
-}
-
-fn capture_import(
-    root: Option<PathBuf>,
-    path: Option<PathBuf>,
-    project_ref: Option<String>,
-    dry_run: bool,
-    with_thinking: bool,
-    _force: bool,
-) -> anyhow::Result<()> {
-    let (root, store, project, source, references) = capture_context(root, path, project_ref)?;
-    let _lock = runtime::lock(root.clone())?;
-    let options = ParseOptions { with_thinking };
-    let (imported, event_count) = import_references(
-        &root,
-        &store,
-        &project,
-        &source,
-        options,
-        &references,
-        dry_run,
-    )?;
-    if dry_run {
-        println!(
-            "would import {imported} sessions, {event_count} events into {}",
-            project.slug
-        );
-    } else {
-        println!(
-            "imported {imported} sessions, {event_count} events into {}",
-            project.slug
-        );
-    }
-    Ok(())
-}
-
-fn capture_watch(
-    root: Option<PathBuf>,
-    path: Option<PathBuf>,
-    project_ref: Option<String>,
-    interval: u64,
-    once: bool,
-    with_thinking: bool,
-) -> anyhow::Result<()> {
-    let (root, store, project, source, _) = capture_context(root, path.clone(), project_ref)?;
-    let options = ParseOptions { with_thinking };
-    let mut seen: std::collections::HashMap<PathBuf, (u64, u64)> = std::collections::HashMap::new();
-    loop {
-        let references = discover_sessions(path.clone())?;
-        let mut changed = Vec::new();
-        for reference in &references {
-            let metadata = fs::metadata(&reference.path)?;
-            let modified = metadata
-                .modified()
-                .ok()
-                .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
-                .map(|duration| duration.as_nanos() as u64)
-                .unwrap_or(0);
-            let signature = (metadata.len(), modified);
-            if seen.get(&reference.path).copied() != Some(signature) {
-                changed.push((reference.clone(), signature));
-            }
-        }
-        if !changed.is_empty() {
-            let _lock = runtime::lock(root.clone())?;
-            let refs = changed
-                .iter()
-                .map(|(reference, _)| reference.clone())
-                .collect::<Vec<_>>();
-            match import_references(&root, &store, &project, &source, options, &refs, false) {
-                Ok((imported, events)) => {
-                    for (reference, signature) in &changed {
-                        if let Ok(Some(mut session)) = SessionStore::by_source(
-                            &store,
-                            &project.id,
-                            "claude-code",
-                            &reference.source_session_id,
-                        ) {
-                            let _ = git_snapshot_turn(&store, &mut session);
-                        }
-                        seen.insert(reference.path.clone(), *signature);
-                    }
-                    println!("watched: imported {imported} sessions, {events} events");
-                }
-                Err(error) => eprintln!("capture watch: {error}"),
-            }
-        }
-        reconcile_live_sessions(&store, &project, &references)?;
-        if once {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_secs(interval));
-    }
-    Ok(())
-}
-
-fn reconcile_live_sessions(
-    store: &MarkdownStore,
-    project: &folio_domain::Project,
-    references: &[ClaudeSessionRef],
-) -> anyhow::Result<()> {
-    let sessions = SessionStore::list(store, &project.id)?;
-    for mut session in sessions {
-        if session.status != SessionStatus::Live {
-            continue;
-        }
-        let reference = references
-            .iter()
-            .find(|reference| reference.source_session_id == session.source_session_id);
-        let live = reference
-            .and_then(|reference| fs::metadata(&reference.path).ok())
-            .and_then(|metadata| metadata.modified().ok())
-            .and_then(|modified| modified.elapsed().ok())
-            .map(|elapsed| elapsed.as_secs() < 60)
-            .unwrap_or(false);
-        if !live {
-            let ended = SessionEventStore::list(store, &session)?
-                .last()
-                .map(|event| event.at)
-                .unwrap_or_else(chrono::Utc::now);
-            session.finish(SessionStatus::Ended, ended);
-            SessionStore::put(store, &session)?;
-        }
-    }
-    Ok(())
-}
-
-fn capture_context(
-    root: Option<PathBuf>,
-    path: Option<PathBuf>,
-    project_ref: Option<String>,
-) -> anyhow::Result<(
-    PathBuf,
-    MarkdownStore,
-    folio_domain::Project,
-    ClaudeSource,
-    Vec<ClaudeSessionRef>,
-)> {
-    let root = workspace_root(root)?;
-    let store = MarkdownStore::new(root.clone());
-    let projects = live_projects(&store)?;
-    if projects.is_empty() {
-        bail!("no projects; create one with folio project create");
-    }
-    let project = match scope::optional(&root, project_ref)? {
-        Some(reference) => {
-            let slug = Slug::parse(&reference)?;
-            ProjectStore::by_slug(&store, &slug)?
-                .filter(|project| !project.audit.is_deleted())
-                .ok_or_else(|| Failure::not_found(format!("project {reference} not found")))?
-        }
-        None if projects.len() == 1 => projects[0].clone(),
-        None => bail!(Failure::rejected(
-            "workspace has several projects; pass --project"
-        )),
-    };
-    let references = discover_sessions(path)?;
-    if references.is_empty() {
-        bail!(Failure::not_found("no Claude transcripts found"));
-    }
-    let source = ClaudeSource::new(root.clone());
-    Ok((root, store, project, source, references))
-}
-
-fn import_references(
-    root: &Path,
-    store: &MarkdownStore,
-    project: &folio_domain::Project,
-    source: &ClaudeSource,
-    options: ParseOptions,
-    references: &[ClaudeSessionRef],
-    dry_run: bool,
-) -> anyhow::Result<(usize, usize)> {
-    let mut imported = 0usize;
-    let mut event_count = 0usize;
-    for reference in references {
-        let (events, _) =
-            import_reference(root, store, project, source, options, reference, dry_run)?;
-        imported += 1;
-        event_count += events;
-    }
-    Ok((imported, event_count))
-}
-
-fn import_reference(
-    root: &Path,
-    store: &MarkdownStore,
-    project: &folio_domain::Project,
-    source: &ClaudeSource,
-    options: ParseOptions,
-    reference: &ClaudeSessionRef,
-    dry_run: bool,
-) -> anyhow::Result<(usize, bool)> {
-    let parsed = source.parse(reference, options)?;
-    let existing =
-        SessionStore::by_source(store, &project.id, parsed.agent, &parsed.source_session_id)?;
-    let existed = existing.is_some();
-    let mut session = match existing {
-        Some(session) => session,
-        None => Session::create(
-            Id::new(ulid::Ulid::new().to_string()),
-            project.id.clone(),
-            parsed.agent,
-            parsed.source_session_id.clone(),
-            parsed.title.clone(),
-            parsed.cwd.clone(),
-            parsed.git_branch.clone(),
-            parsed.git_base.clone(),
-            parsed.model.clone(),
-            parsed.started_at,
-            parsed.status,
-            parsed.meta.clone(),
-        )?,
-    };
-    let ticket = match session.ticket_id.clone() {
-        Some(ticket) => Some(ticket),
-        None => imported_ticket(store, project, &parsed.git_branch)?,
-    };
-    session.title = parsed.title.clone();
-    session.cwd = parsed.cwd.clone();
-    session.git_branch = parsed.git_branch.clone();
-    session.git_base = parsed.git_base.clone();
-    session.model = parsed.model.clone();
-    let live = fs::metadata(&reference.path)
-        .and_then(|metadata| metadata.modified())
-        .ok()
-        .and_then(|modified| modified.elapsed().ok())
-        .map(|elapsed| elapsed.as_secs() < 60)
-        .unwrap_or(false);
-    session.started_at = parsed.started_at;
-    session.ended_at = if live { None } else { parsed.ended_at };
-    session.status = if live {
-        SessionStatus::Live
-    } else {
-        parsed.status
-    };
-    session.meta = parsed.meta.clone();
-    if let Some(ticket) = ticket {
-        session.ticket_id = Some(ticket);
-    }
-    let existing_events = SessionEventStore::list(store, &session).unwrap_or_default();
-    let mut snapshots = existing_events
-        .into_iter()
-        .filter(|event| event.kind == folio_domain::SessionEventKind::Snapshot)
-        .collect::<Vec<_>>();
-    for (index, snapshot) in snapshots.iter_mut().enumerate() {
-        snapshot.seq = parsed.events.len() as u32 + index as u32 + 1;
-    }
-    session.set_event_count(
-        parsed.events.len() + snapshots.len(),
-        parsed.ended_at.unwrap_or(parsed.started_at),
-    );
-    if !dry_run {
-        SessionStore::put(store, &session)?;
-        for blob in &parsed.blobs {
-            SessionBlobStore::put_blob(store, &session, &blob.id, &blob.bytes)?;
-        }
-        SessionEventStore::replace(store, &session, &parsed.events)?;
-        if !snapshots.is_empty() {
-            SessionEventStore::append(store, &session, &snapshots)?;
-        }
-        write_raw_archive(root, &parsed.source_session_id, &parsed.raw)?;
-    }
-    Ok((parsed.events.len() + snapshots.len(), existed))
-}
-
-fn capture_status(root: Option<PathBuf>) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
-    let store = MarkdownStore::new(root.clone());
-    let projects = live_projects(&store)?;
-    let mut sessions = 0usize;
-    let mut events = 0usize;
-    for project in &projects {
-        for session in SessionStore::list(&store, &project.id)? {
-            sessions += 1;
-            events += session.event_count as usize;
-        }
-    }
-    let mut raw_files = 0usize;
-    let mut raw_bytes = 0u64;
-    let raw = root.join(".folio/capture/raw");
-    if raw.exists() {
-        for entry in fs::read_dir(&raw).context("read capture archive")? {
-            let entry = entry?;
-            if entry.file_type()?.is_file() {
-                raw_files += 1;
-                raw_bytes += entry.metadata()?.len();
-            }
-        }
-    }
-    output::capture_status(&crate::present::CaptureStatusView {
-        sessions,
-        events,
-        raw_files,
-        raw_bytes,
-    });
-    Ok(())
-}
-
 fn sessions(
     root: Option<PathBuf>,
     project: Option<String>,
     command: SessionCommand,
 ) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
+    let root = scope::workspace_root(root)?;
     let project = scope::optional(&root, project)?;
     let _lock = runtime::lock(root.clone())?;
     let store = MarkdownStore::new(root.clone());
@@ -3129,9 +2801,9 @@ fn sessions(
         SessionCommand::Start { ticket } => {
             let project = resolve_project(&store, &scope::needed(project)?)?;
             let checkout = checkout_of(&env::current_dir()?);
-            let ticket = match resolve_session_ticket(&root, &store, &project, &checkout, ticket)? {
-                Resolution::Found(ticket) => ticket,
-                Resolution::Several(tickets) => bail!(Failure::rejected(format!(
+            let ticket = match resolve_session_ticket(&root, &folio, &project, &checkout, ticket)? {
+                Choice::Found(ticket) => ticket,
+                Choice::Several(tickets) => bail!(Failure::rejected(format!(
                     "several tickets are in progress: {}; pass --ticket",
                     tickets
                         .iter()
@@ -3139,7 +2811,7 @@ fn sessions(
                         .collect::<Vec<_>>()
                         .join(", ")
                 ))),
-                Resolution::Nothing => bail!(Failure::not_found(
+                Choice::Nothing => bail!(Failure::not_found(
                     "no ticket for this checkout; pass --ticket"
                 )),
             };
@@ -3176,7 +2848,7 @@ fn sessions(
                             })?,
                     ]
                 }
-                None => live_projects(&store)?,
+                None => scope::live_projects(&store)?,
             };
             let mut sessions = Vec::new();
             for project in &projects {
@@ -3190,17 +2862,13 @@ fn sessions(
         }
         SessionCommand::Show { session } => {
             let project = resolve_project(&store, &scope::needed(project)?)?;
-            let session = find_session(&store, &project, &session)?;
-            let events = SessionEventStore::list(&store, &session)?;
+            let session = folio.session(&project, &session)?;
+            let events = folio.events_of(&session)?;
             output::session_detail(&session, &events);
         }
         SessionCommand::Attach { session, ticket } => {
             let project = resolve_project(&store, &scope::needed(project)?)?;
-            let mut session = find_session(&store, &project, &session)?;
-            let ticket = resolve_ticket(&store, &project, &ticket)?;
-            session.attach(ticket.id, chrono::Utc::now());
-            SessionStore::put(&store, &session)?;
-            output::session(&session);
+            output::session(&folio.attach_session(&project, &session, &ticket)?);
         }
         SessionCommand::Summarize {
             session,
@@ -3208,13 +2876,6 @@ fn sessions(
             outcome,
         } => {
             let project = resolve_project(&store, &scope::needed(project)?)?;
-            let session = find_session(&store, &project, &session)?;
-            let ticket_id = session.ticket_id.clone().ok_or_else(|| {
-                Failure::rejected("session has no ticket; run folio session attach")
-            })?;
-            let ticket = TicketStore::get(&store, &ticket_id)?;
-            let events = SessionEventStore::list(&store, &session)?;
-            let body = session_summary(&session, &events, &folio, &project, &ticket)?;
             let kind = if handoff {
                 EntryKind::Handoff
             } else {
@@ -3227,257 +2888,33 @@ fn sessions(
             } else {
                 None
             };
-            let mut meta = BTreeMap::new();
-            meta.insert("source".to_string(), "capture".to_string());
-            meta.insert("agent".to_string(), session.agent.clone());
-            meta.insert("session".to_string(), session.source_session_id.clone());
-            meta.insert("draft".to_string(), "true".to_string());
-            if !session.model.is_empty() {
-                meta.insert("model".to_string(), session.model.clone());
-            }
-            let existing = folio
-                .entries_for_ticket(project.slug.as_str(), ticket.slug.as_str(), kind)?
-                .into_iter()
-                .find(|entry| entry.meta.get("session") == Some(&session.source_session_id));
-            let entry = match existing {
-                Some(entry) => {
-                    folio.replace_entry(project.slug.as_str(), entry.id.as_str(), body, meta)?
-                }
-                None => folio.write_entry(NewEntry {
-                    origin: Default::default(),
-                    project: project.slug.to_string(),
-                    kind,
-                    ticket: Some(ticket.slug.to_string()),
-                    plan: None,
-                    title: None,
-                    slug: None,
-                    body,
-                    tags: vec!["capture".to_string()],
-                    outcome,
-                    meta,
-                })?,
-            };
+            let entry = folio.summarize_session(&project, &session, kind, outcome)?;
             output::entry(&entry);
         }
         SessionCommand::Blob { session, blob } => {
             let project = resolve_project(&store, &scope::needed(project)?)?;
-            let session = find_session(&store, &project, &session)?;
+            let session = folio.session(&project, &session)?;
             let bytes = SessionBlobStore::get_blob(&store, &session, &blob)?;
             std::io::stdout().write_all(&bytes)?;
         }
         SessionCommand::Snapshot { session } => {
             let project = resolve_project(&store, &scope::needed(project)?)?;
-            let mut session = find_session(&store, &project, &session)?;
-            if git_snapshot(&store, &mut session)?.is_none() {
+            let mut session = folio.session(&project, &session)?;
+            if project.capture != CapturePolicy::Full {
+                bail!(Failure::rejected("snapshots need the full capture policy"));
+            }
+            if !crate::capture::snapshot(&root, &folio, &mut session)? {
                 bail!("session working directory is not a usable git repository");
             }
-            let events = SessionEventStore::list(&store, &session)?;
+            let events = folio.events_of(&session)?;
             output::session_detail(&session, &events);
         }
     }
     Ok(())
 }
 
-fn git_snapshot(
-    store: &MarkdownStore,
-    session: &mut Session,
-) -> anyhow::Result<Option<folio_domain::SessionEvent>> {
-    if session.cwd.is_empty() {
-        return Ok(None);
-    }
-    let base = git_output(&session.cwd, &["rev-parse", "HEAD"]).unwrap_or_default();
-    let Ok(status) = git_output(&session.cwd, &["status", "--porcelain=v1"]) else {
-        return Ok(None);
-    };
-    let files = status
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .map(ToString::to_string)
-        .collect::<Vec<_>>();
-    let events = SessionEventStore::list(store, session)?;
-    let seq = events.last().map(|event| event.seq).unwrap_or(0) + 1;
-    let turn_seq = events
-        .iter()
-        .rev()
-        .find(|event| event.kind == folio_domain::SessionEventKind::TurnEnd)
-        .map(|event| event.seq);
-    let now = chrono::Utc::now();
-    let payload = serde_json::json!({
-        "base_commit": base,
-        "dirty": !files.is_empty(),
-        "files": files,
-        "turn_seq": turn_seq,
-    });
-    let event = folio_domain::SessionEvent::create(
-        seq,
-        folio_domain::SessionEventKind::Snapshot,
-        folio_domain::SessionActor::Tool,
-        now,
-        payload.to_string(),
-        format!("snapshot:{now}"),
-        0,
-        None,
-        false,
-        "derived",
-        "",
-    )?;
-    SessionEventStore::append(store, session, std::slice::from_ref(&event))?;
-    session.set_event_count(events.len() + 1, now);
-    SessionStore::put(store, session)?;
-    Ok(Some(event))
-}
-
-fn git_snapshot_turn(
-    store: &MarkdownStore,
-    session: &mut Session,
-) -> anyhow::Result<Option<folio_domain::SessionEvent>> {
-    let events = SessionEventStore::list(store, session)?;
-    let Some(turn) = events
-        .iter()
-        .rev()
-        .find(|event| event.kind == folio_domain::SessionEventKind::TurnEnd)
-    else {
-        return Ok(None);
-    };
-    if let Some(last) = events
-        .iter()
-        .rev()
-        .find(|event| event.kind == folio_domain::SessionEventKind::Snapshot)
-        && serde_json::from_str::<serde_json::Value>(&last.payload)
-            .ok()
-            .and_then(|payload| payload.get("turn_seq").and_then(serde_json::Value::as_u64))
-            == Some(turn.seq as u64)
-    {
-        return Ok(None);
-    }
-    git_snapshot(store, session)
-}
-
-fn session_summary(
-    session: &Session,
-    events: &[folio_domain::SessionEvent],
-    folio: &folio_application::Folio,
-    project: &folio_domain::Project,
-    ticket: &folio_domain::Ticket,
-) -> anyhow::Result<String> {
-    let mut tools: BTreeMap<String, usize> = BTreeMap::new();
-    let mut files: Vec<String> = Vec::new();
-    let mut messages: Vec<String> = Vec::new();
-    let mut prompt = String::new();
-    for event in events {
-        let payload: serde_json::Value =
-            serde_json::from_str(&event.payload).unwrap_or(serde_json::Value::Null);
-        match event.kind {
-            folio_domain::SessionEventKind::ToolCall => {
-                if let Some(name) = payload.get("name").and_then(serde_json::Value::as_str) {
-                    *tools.entry(name.to_string()).or_insert(0) += 1;
-                }
-            }
-            folio_domain::SessionEventKind::FileChange => {
-                if let Some(path) = payload.get("path").and_then(serde_json::Value::as_str)
-                    && !files.iter().any(|value| value == path)
-                {
-                    files.push(path.to_string());
-                }
-            }
-            folio_domain::SessionEventKind::Message => {
-                if let Some(text) = payload.get("text").and_then(serde_json::Value::as_str)
-                    && !text.trim().is_empty()
-                {
-                    messages.push(text.to_string());
-                }
-            }
-            folio_domain::SessionEventKind::TurnStart => {
-                if prompt.is_empty()
-                    && let Some(text) = payload.get("prompt").and_then(serde_json::Value::as_str)
-                {
-                    prompt = text.to_string();
-                }
-            }
-            _ => {}
-        }
-    }
-    let resume = folio.resume(project.slug.as_str(), ticket.slug.as_str())?;
-    let mut body = String::new();
-    body.push_str(
-        "## Session
-",
-    );
-    body.push_str(&format!(
-        "- {} · {} · {} events\n",
-        session.source_session_id, session.agent, session.event_count
-    ));
-    if !session.git_branch.is_empty() {
-        body.push_str(&format!("- branch: {}\n", session.git_branch));
-    }
-    if let Some(ended) = session.ended_at {
-        body.push_str(&format!(
-            "- {} → {}\n",
-            session.started_at.format("%Y-%m-%d %H:%M"),
-            ended.format("%H:%M")
-        ));
-    }
-    if !prompt.is_empty() {
-        body.push_str(&format!("- prompt: {}\n", truncate(&prompt, 500)));
-    }
-    body.push_str("\n## Work\n");
-    if !tools.is_empty() {
-        let tools = tools
-            .iter()
-            .map(|(name, count)| format!("{name} ×{count}"))
-            .collect::<Vec<_>>()
-            .join(", ");
-        body.push_str(&format!("- tools: {tools}\n"));
-    }
-    if !files.is_empty() {
-        body.push_str("- files:\n");
-        for file in files.iter().take(10) {
-            body.push_str(&format!("  - {file}\n"));
-        }
-    }
-    for message in messages.iter().rev().take(3).rev() {
-        body.push_str(&format!("- {}\n", truncate(message, 800)));
-    }
-    body.push_str("\n## Next\n");
-    if resume.open_children.is_empty() {
-        body.push_str("- no open children\n");
-    } else {
-        for child in resume.open_children.iter().take(5) {
-            body.push_str(&format!("- {} — {}\n", child.slug, child.status.as_str()));
-        }
-    }
-    body.push_str(&format!(
-        "\n_Session source: {} · draft, edit before relying on it._\n",
-        session.source_session_id
-    ));
-    Ok(body)
-}
-
 fn truncate(text: &str, max: usize) -> String {
     text.chars().take(max).collect()
-}
-
-pub(crate) fn git_output(cwd: &str, args: &[&str]) -> anyhow::Result<String> {
-    let output = std::process::Command::new("git")
-        .arg("-C")
-        .arg(cwd)
-        .args(args)
-        .output()
-        .context("run git")?;
-    if !output.status.success() {
-        bail!(
-            "git failed: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        );
-    }
-    Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
-}
-
-fn live_projects(store: &MarkdownStore) -> anyhow::Result<Vec<folio_domain::Project>> {
-    let mut projects = ProjectStore::list(store)?;
-    projects.retain(|project| !project.audit.is_deleted());
-    Ok(projects)
 }
 
 fn resolve_project(
@@ -3490,24 +2927,6 @@ fn resolve_project(
         .ok_or_else(|| Failure::not_found(format!("project {reference} not found")).into())
 }
 
-fn find_session(
-    store: &MarkdownStore,
-    project: &folio_domain::Project,
-    reference: &str,
-) -> anyhow::Result<Session> {
-    let sessions = SessionStore::list(store, &project.id)?;
-    sessions
-        .into_iter()
-        .find(|session| session.source_session_id == reference || session.id.as_str() == reference)
-        .ok_or_else(|| Failure::not_found(format!("session {reference} not found")).into())
-}
-
-enum Resolution {
-    Found(Box<folio_domain::Ticket>),
-    Several(Vec<folio_domain::Ticket>),
-    Nothing,
-}
-
 fn checkout_of(directory: &Path) -> PathBuf {
     directory
         .to_str()
@@ -3517,156 +2936,30 @@ fn checkout_of(directory: &Path) -> PathBuf {
 
 fn resolve_session_ticket(
     root: &Path,
-    store: &MarkdownStore,
+    folio: &Folio,
     project: &folio_domain::Project,
     checkout: &Path,
     explicit: Option<String>,
-) -> anyhow::Result<Resolution> {
+) -> anyhow::Result<Choice> {
     let explicit = explicit.or_else(|| env::var("FOLIO_TICKET").ok());
-    if let Some(reference) = explicit {
-        let ticket = resolve_ticket(store, project, &reference)?;
-        return Ok(Resolution::Found(Box::new(ticket)));
-    }
-    let tickets = live_tickets(store, project)?;
-    if let Some(id) = marker::get(root, checkout)?
-        && let Some(ticket) = tickets.iter().find(|ticket| {
-            ticket.id.as_str() == id && !matches!(ticket.status, Status::Done | Status::Cancelled)
-        })
+    if explicit.is_none()
+        && let Some(id) = marker::get(root, checkout)?
+        && let Ok(ticket) = folio.ticket_ref(project, &id)
+        && !matches!(ticket.status, Status::Done | Status::Cancelled)
     {
-        return Ok(Resolution::Found(Box::new(ticket.clone())));
+        return Ok(Choice::Found(Box::new(ticket)));
     }
-    let branch = git_output(
-        checkout.to_str().unwrap_or_default(),
-        &["rev-parse", "--abbrev-ref", "HEAD"],
-    )
-    .unwrap_or_default();
-    Ok(guess_ticket(tickets, &branch))
-}
-
-fn imported_ticket(
-    store: &MarkdownStore,
-    project: &folio_domain::Project,
-    branch: &str,
-) -> anyhow::Result<Option<Id>> {
-    if let Ok(reference) = env::var("FOLIO_TICKET") {
-        return Ok(Some(resolve_ticket(store, project, &reference)?.id));
-    }
-    Ok(match guess_ticket(live_tickets(store, project)?, branch) {
-        Resolution::Found(ticket) => Some(ticket.id),
-        Resolution::Several(_) | Resolution::Nothing => None,
-    })
-}
-
-fn live_tickets(
-    store: &MarkdownStore,
-    project: &folio_domain::Project,
-) -> anyhow::Result<Vec<folio_domain::Ticket>> {
-    let mut tickets = TicketStore::list(store, &project.id)?;
-    tickets.retain(|ticket| !ticket.audit.is_deleted());
-    Ok(tickets)
-}
-
-fn guess_ticket(tickets: Vec<folio_domain::Ticket>, branch: &str) -> Resolution {
-    let candidate = branch
-        .strip_prefix("feat/")
-        .or_else(|| branch.split('/').next())
-        .unwrap_or(branch);
-    if let Some(ticket) = tickets
-        .iter()
-        .find(|ticket| ticket.slug.to_string() == candidate)
-    {
-        return Resolution::Found(Box::new(ticket.clone()));
-    }
-    let mut in_progress: Vec<_> = tickets
-        .into_iter()
-        .filter(|ticket| ticket.status == Status::InProgress)
-        .collect();
-    match in_progress.len() {
-        0 => Resolution::Nothing,
-        1 => Resolution::Found(Box::new(in_progress.remove(0))),
-        _ => Resolution::Several(in_progress),
-    }
-}
-
-fn resolve_ticket(
-    store: &MarkdownStore,
-    project: &folio_domain::Project,
-    reference: &str,
-) -> anyhow::Result<folio_domain::Ticket> {
-    if let Ok(slug) = Slug::parse(reference)
-        && let Some(ticket) = TicketStore::by_slug(store, &project.id, &slug)?
-            .filter(|ticket| !ticket.audit.is_deleted())
-    {
-        return Ok(ticket);
-    }
-    let ticket = TicketStore::get(store, &Id::parse(reference)?)?;
-    if ticket.audit.is_deleted() {
-        bail!(Failure::not_found(format!("ticket {reference} not found")));
-    }
-    if ticket.project_id != project.id {
-        bail!(Failure::not_found(format!(
-            "ticket {reference} is not in {}",
-            project.slug
-        )));
-    }
-    Ok(ticket)
-}
-
-fn discover_sessions(path: Option<PathBuf>) -> anyhow::Result<Vec<ClaudeSessionRef>> {
-    let path = match path {
-        Some(path) => path,
-        None => ClaudeSource::default_root()?,
-    };
-    if path.is_file() {
-        let source_session_id = path
-            .file_stem()
-            .and_then(|value| value.to_str())
-            .ok_or_else(|| anyhow::anyhow!("invalid transcript path"))?
-            .to_string();
-        return Ok(vec![ClaudeSessionRef {
-            path,
-            source_session_id,
-        }]);
-    }
-    Ok(ClaudeSource::new(path).discover()?)
-}
-
-fn write_raw_archive(root: &Path, source_id: &str, raw: &[u8]) -> anyhow::Result<()> {
-    let directory = root.join(".folio/capture/raw");
-    fs::create_dir_all(&directory)?;
-    let path = directory.join(format!("{}.jsonl.gz", sanitize_component(source_id)));
-    let file = fs::File::create(path)?;
-    let mut encoder = GzEncoder::new(file, Compression::default());
-    encoder.write_all(raw)?;
-    encoder.finish()?;
-    Ok(())
-}
-
-fn sanitize_component(value: &str) -> String {
-    let sanitized: String = value
-        .chars()
-        .map(|character| {
-            if character.is_ascii_alphanumeric() || character == '-' || character == '_' {
-                character
-            } else {
-                '_'
-            }
-        })
-        .collect();
-    if sanitized.is_empty() {
-        "session".to_string()
-    } else {
-        sanitized
-    }
+    let branch = git_output(checkout, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_default();
+    Ok(folio.choose_ticket(project, explicit.as_deref(), &branch)?)
 }
 
 fn stats(root: Option<PathBuf>, since: Option<u32>) -> anyhow::Result<()> {
     let now = Utc::now();
     let window = since.map(|days| now - chrono::Duration::days(days.into()));
     let mut loops = crate::metrics::Loop::default();
-    let root = workspace_root(root)?;
+    let root = scope::workspace_root(root)?;
     let store = MarkdownStore::new(root.clone());
-    let projects = live_projects(&store)?;
+    let projects = scope::live_projects(&store)?;
     let mut view = crate::present::StatsView {
         projects: projects.len(),
         tickets: 0,
@@ -3736,15 +3029,15 @@ fn stats(root: Option<PathBuf>, since: Option<u32>) -> anyhow::Result<()> {
 }
 
 fn doctor(root: Option<PathBuf>) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
+    let root = scope::workspace_root(root)?;
     let store = MarkdownStore::new(root.clone());
     let info = WorkspaceStore::info(&store)?;
-    let projects = live_projects(&store)?;
+    let projects = scope::live_projects(&store)?;
     let mut sessions = 0usize;
     for project in &projects {
         sessions += SessionStore::list(&store, &project.id)?.len();
     }
-    let (raw_files, raw_bytes) = raw_archive_stats(&root)?;
+    let (raw_files, raw_bytes) = crate::capture::raw_archive_stats(&root)?;
     let sync = GitSync::new(root.clone()).status()?;
     let current = fs::canonicalize(env::current_dir()?)?;
     let folder = if current.starts_with(fs::canonicalize(&root)?) {
@@ -3858,7 +3151,11 @@ fn hook_inner(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
     if event == "session-start" {
         return session_start_context(root, &payload);
     }
-    let imported = import_hook_transcript(root.clone(), event, &payload);
+    let tool = payload.get("tool_name").and_then(serde_json::Value::as_str);
+    if event == POST_TOOL && !tool.is_some_and(touches_files) {
+        return Ok(());
+    }
+    let imported = crate::capture::import_from_hook(root.clone(), event, &payload);
     match event {
         "stop" => draft_hook_handoff(root, &payload)?,
         "pre-compact" => write_hook_checkpoint(root, &payload)?,
@@ -3867,94 +3164,10 @@ fn hook_inner(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
     imported
 }
 
-fn import_hook_transcript(
-    root: Option<PathBuf>,
-    event: &str,
-    payload: &serde_json::Value,
-) -> anyhow::Result<()> {
-    let transcript = payload
-        .get("transcript_path")
-        .and_then(serde_json::Value::as_str)
-        .ok_or_else(|| anyhow::anyhow!("hook payload has no transcript_path"))?;
-    let cwd = payload
-        .get("cwd")
-        .and_then(serde_json::Value::as_str)
-        .map(PathBuf::from);
-    let root = workspace_root(root.or(cwd.clone()))?;
-    let store = MarkdownStore::new(root.clone());
-    let projects = live_projects(&store)?;
-    if projects.is_empty() {
-        bail!("no projects");
-    }
-    let directory = match cwd.clone() {
-        Some(cwd) => cwd,
-        None => env::current_dir()?,
-    };
-    let project = match scope::select(&root, &directory)?.map(|selection| selection.project) {
-        Some(reference) => {
-            let slug = Slug::parse(&reference)?;
-            ProjectStore::by_slug(&store, &slug)?
-                .filter(|project| !project.audit.is_deleted())
-                .ok_or_else(|| Failure::not_found(format!("project {reference} not found")))?
-        }
-        None if projects.len() == 1 => projects[0].clone(),
-        None => bail!(Failure::rejected(
-            "no default project; run `folio use PROJECT --here` in this folder"
-        )),
-    };
-    let (root, store, project, source, references) = capture_context(
-        Some(root),
-        Some(PathBuf::from(transcript)),
-        Some(project.slug.to_string()),
-    )?;
-    let _lock = runtime::lock(root.clone())?;
-    import_references(
-        &root,
-        &store,
-        &project,
-        &source,
-        ParseOptions::default(),
-        &references,
-        false,
-    )?;
-    if let Some(reference) = references.first()
-        && let Some(mut session) = SessionStore::by_source(
-            &store,
-            &project.id,
-            "claude-code",
-            &reference.source_session_id,
-        )?
-    {
-        let _ = git_snapshot(&store, &mut session);
-        if event == "stop" {
-            session.finish(SessionStatus::Ended, chrono::Utc::now());
-            SessionStore::put(&store, &session)?;
-        }
-    }
-    Ok(())
-}
-
 fn first_prose_line(body: &str) -> &str {
     body.lines()
         .find(|line| !line.trim().is_empty() && !line.starts_with('#'))
         .unwrap_or_default()
-}
-
-fn hook_project(
-    root: &Path,
-    store: &MarkdownStore,
-    directory: &Path,
-) -> anyhow::Result<Option<folio_domain::Project>> {
-    let projects = live_projects(store)?;
-    let Some(selection) = scope::select(root, directory)? else {
-        return Ok((projects.len() == 1).then(|| projects[0].clone()));
-    };
-    let reference = selection.project;
-    let slug = Slug::parse(&reference)?;
-    let project = ProjectStore::by_slug(store, &slug)?
-        .filter(|project| !project.audit.is_deleted())
-        .ok_or_else(|| Failure::not_found(format!("project {reference} not found")))?;
-    Ok(Some(project))
 }
 
 struct HookTarget {
@@ -3972,15 +3185,15 @@ fn hook_target(
     let (Some(session), Some(cwd)) = (text("session_id"), text("cwd")) else {
         return Ok(None);
     };
-    let root = fs::canonicalize(workspace_root(root.or_else(|| Some(cwd.into())))?)?;
+    let root = fs::canonicalize(scope::workspace_root(root.or_else(|| Some(cwd.into())))?)?;
     let store = MarkdownStore::new(root.clone());
     let directory = PathBuf::from(cwd);
-    let Some(project) = hook_project(&root, &store, &directory)? else {
+    let Some(project) = scope::hook_project(&root, &store, &directory)? else {
         return Ok(None);
     };
     let checkout = checkout_of(&directory);
-    let Resolution::Found(ticket) =
-        resolve_session_ticket(&root, &store, &project, &checkout, None)?
+    let folio = runtime::build(root.clone());
+    let Choice::Found(ticket) = resolve_session_ticket(&root, &folio, &project, &checkout, None)?
     else {
         return Ok(None);
     };
@@ -3997,11 +3210,12 @@ fn draft_hook_handoff(root: Option<PathBuf>, payload: &serde_json::Value) -> any
     let Some(target) = hook_target(root, payload)? else {
         return Ok(());
     };
+    let quotable = target.project.capture == CapturePolicy::Full;
     let from = payload
         .get("transcript_path")
         .and_then(serde_json::Value::as_str)
         .map(PathBuf::from)
-        .filter(|path| path.is_file());
+        .filter(|path| quotable && path.is_file());
     hand_off(Stop {
         root: target.root,
         project: target.project.slug.to_string(),
@@ -4135,28 +3349,28 @@ fn session_start_context(root: Option<PathBuf>, payload: &serde_json::Value) -> 
         .get("cwd")
         .and_then(serde_json::Value::as_str)
         .map(PathBuf::from);
-    let root = workspace_root(root.or(cwd.clone()))?;
+    let root = scope::workspace_root(root.or(cwd.clone()))?;
     let store = MarkdownStore::new(root.clone());
     let directory = match cwd.clone() {
         Some(cwd) => cwd,
         None => env::current_dir()?,
     };
-    let Some(project) = hook_project(&root, &store, &directory)? else {
+    let Some(project) = scope::hook_project(&root, &store, &directory)? else {
         return Ok(());
     };
     let checkout = checkout_of(&directory);
-    let ticket = match resolve_session_ticket(&root, &store, &project, &checkout, None)? {
-        Resolution::Found(ticket) => ticket,
-        Resolution::Several(tickets) => {
+    let folio = runtime::build(root.clone());
+    let ticket = match resolve_session_ticket(&root, &folio, &project, &checkout, None)? {
+        Choice::Found(ticket) => ticket,
+        Choice::Several(tickets) => {
             print_session_context(&unbound_hint(&root, &directory, &tickets)?);
             return Ok(());
         }
-        Resolution::Nothing => {
+        Choice::Nothing => {
             print_session_context(&unbound_hint(&root, &directory, &[])?);
             return Ok(());
         }
     };
-    let folio = runtime::build(root.clone());
     let resume = folio.resume(project.slug.as_str(), ticket.slug.as_str())?;
     usage::resumed(&root, resume.ticket.id.as_str(), None);
     let mut text = format!(
@@ -4198,59 +3412,4 @@ fn session_start_context(root: Option<PathBuf>, payload: &serde_json::Value) -> 
     ));
     print_session_context(&text);
     Ok(())
-}
-
-fn capture_prune(root: Option<PathBuf>, before_days: u64, dry_run: bool) -> anyhow::Result<()> {
-    let root = workspace_root(root)?;
-    let _lock = runtime::lock(root.clone())?;
-    let directory = root.join(".folio/capture/raw");
-    if !directory.exists() {
-        println!("no raw capture archive");
-        return Ok(());
-    }
-    let cutoff = std::time::SystemTime::now()
-        .checked_sub(std::time::Duration::from_secs(
-            before_days.saturating_mul(86_400),
-        ))
-        .unwrap_or(std::time::UNIX_EPOCH);
-    let mut files = 0usize;
-    let mut bytes = 0u64;
-    for entry in fs::read_dir(&directory)? {
-        let entry = entry?;
-        if !entry.file_type()?.is_file() {
-            continue;
-        }
-        let metadata = entry.metadata()?;
-        if metadata.modified()? >= cutoff {
-            continue;
-        }
-        files += 1;
-        bytes += metadata.len();
-        if !dry_run {
-            fs::remove_file(entry.path())?;
-        }
-    }
-    if dry_run {
-        println!("would prune {files} raw files ({bytes} bytes)");
-    } else {
-        println!("pruned {files} raw files ({bytes} bytes)");
-    }
-    Ok(())
-}
-
-fn raw_archive_stats(root: &Path) -> anyhow::Result<(usize, u64)> {
-    let directory = root.join(".folio/capture/raw");
-    if !directory.exists() {
-        return Ok((0, 0));
-    }
-    let mut files = 0usize;
-    let mut bytes = 0u64;
-    for entry in fs::read_dir(directory)? {
-        let entry = entry?;
-        if entry.file_type()?.is_file() {
-            files += 1;
-            bytes += entry.metadata()?.len();
-        }
-    }
-    Ok((files, bytes))
 }

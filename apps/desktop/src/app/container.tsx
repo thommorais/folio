@@ -15,6 +15,7 @@ import { createFixtureLinks } from '@thom/adapter-desktop-fixtures/links'
 import { createFixturePlans } from '@thom/adapter-desktop-fixtures/plans'
 import { createFixtureProjects } from '@thom/adapter-desktop-fixtures/projects'
 import { createFixtureSearch } from '@thom/adapter-desktop-fixtures/search'
+import { createFixtureSessions } from '@thom/adapter-desktop-fixtures/sessions'
 import { createFixtureSync } from '@thom/adapter-desktop-fixtures/sync'
 import { createFixtureTickets } from '@thom/adapter-desktop-fixtures/tickets'
 import { createFixtureAccount, createFixtureWorkspace } from '@thom/adapter-desktop-fixtures/workspace'
@@ -30,6 +31,7 @@ import { createTauriLinks } from '@thom/adapter-desktop-tauri/links'
 import { createTauriPlans } from '@thom/adapter-desktop-tauri/plans'
 import { createTauriProjects } from '@thom/adapter-desktop-tauri/projects'
 import { createTauriSearch } from '@thom/adapter-desktop-tauri/search'
+import { createTauriSessions } from '@thom/adapter-desktop-tauri/sessions'
 import { createTauriSync } from '@thom/adapter-desktop-tauri/sync'
 import { createTauriTickets } from '@thom/adapter-desktop-tauri/tickets'
 import { createTauriWorkspace } from '@thom/adapter-desktop-tauri/workspace'
@@ -47,6 +49,7 @@ import type { LinksPort } from '@thom/desktop-core/ports/links'
 import type { PlansPort } from '@thom/desktop-core/ports/plans'
 import type { ProjectsPort } from '@thom/desktop-core/ports/projects'
 import type { SearchPort } from '@thom/desktop-core/ports/search'
+import type { SessionsPort } from '@thom/desktop-core/ports/sessions'
 import type { SyncPort } from '@thom/desktop-core/ports/sync'
 import type { TicketsPort } from '@thom/desktop-core/ports/tickets'
 import type { AccountPort, WorkspacePort } from '@thom/desktop-core/ports/workspace'
@@ -71,6 +74,7 @@ type Container = {
 	readonly plans: PlansPort
 	readonly projects: ProjectsPort
 	readonly search: SearchPort
+	readonly sessions: SessionsPort
 	readonly sync: SyncPort
 	readonly tickets: TicketsPort
 	readonly workspace: WorkspacePort
@@ -94,6 +98,7 @@ const createFixtureContainer = (): Container => ({
 	plans: createFixturePlans(),
 	projects: createFixtureProjects(),
 	search: createFixtureSearch(),
+	sessions: createFixtureSessions(),
 	sync: createFixtureSync(),
 	tickets: createFixtureTickets(),
 	workspace: createFixtureWorkspace(),
@@ -122,6 +127,7 @@ const createTauriContainer = (): Container => {
 		plans: createTauriPlans(invoke),
 		projects,
 		search: createTauriSearch(invoke),
+		sessions: createTauriSessions(invoke),
 		sync: createTauriSync(invoke),
 		tickets,
 		workspace: createTauriWorkspace(invoke),

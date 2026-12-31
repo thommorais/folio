@@ -4,8 +4,8 @@ use std::sync::{Arc, Mutex};
 use chrono::{DateTime, TimeZone, Utc};
 use folio_application::ports::{
     ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore,
-    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, TicketEventStore, TicketStore,
-    WorkspaceInfo, WorkspaceStore,
+    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, SessionEventStore, SessionStore,
+    TicketEventStore, TicketStore, WorkspaceInfo, WorkspaceStore,
 };
 use folio_application::{
     DecisionFilter, EntryUpdate, FeedbackFilter, Folio, InterviewFilter, KnowledgeFilter,
@@ -19,7 +19,8 @@ use folio_domain::{
     Entry, EntryKind, Feedback, FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id,
     Interview, InterviewEvent, InterviewOption, InterviewPatch, InterviewRecommendation,
     InterviewStatus, InterviewTerm, Knowledge, Plan, PlanStatus, Priority, Project, QuestionPatch,
-    QuestionStatus, Size, Slug, Status, Ticket, TicketEvent, TicketFilter, Wayfinder,
+    QuestionStatus, Session, SessionEvent, Size, Slug, Status, Ticket, TicketEvent, TicketFilter,
+    Wayfinder,
 };
 use folio_domain::{EntryFilter, PlanFilter};
 
@@ -36,6 +37,8 @@ struct Memory {
     interview_events: Mutex<Vec<InterviewEvent>>,
     feedback: Mutex<Vec<Feedback>>,
     knowledge: Mutex<Vec<Knowledge>>,
+    sessions: Mutex<Vec<Session>>,
+    session_events: Mutex<BTreeMap<String, Vec<SessionEvent>>>,
     workspace: Mutex<WorkspaceInfo>,
 }
 
@@ -48,6 +51,56 @@ impl Memory {
             }),
             ..Self::default()
         }
+    }
+}
+
+impl SessionStore for Memory {
+    fn put(&self, session: &Session) -> DomainResult<()> {
+        let mut sessions = self.sessions.lock().unwrap();
+        sessions.retain(|current| current.id != session.id);
+        sessions.push(session.clone());
+        Ok(())
+    }
+
+    fn get(&self, id: &Id) -> DomainResult<Session> {
+        let sessions = self.sessions.lock().unwrap();
+        let found = sessions.iter().find(|session| &session.id == id);
+        found
+            .cloned()
+            .ok_or_else(|| DomainError::NotFound(format!("session {id}")))
+    }
+
+    fn by_source(&self, project: &Id, agent: &str, id: &str) -> DomainResult<Option<Session>> {
+        let sessions = SessionStore::list(self, project)?;
+        Ok(sessions
+            .into_iter()
+            .find(|session| session.agent == agent && session.source_session_id == id))
+    }
+
+    fn list(&self, project: &Id) -> DomainResult<Vec<Session>> {
+        let mut sessions = self.sessions.lock().unwrap().clone();
+        sessions.retain(|session| &session.project_id == project);
+        Ok(sessions)
+    }
+}
+
+impl SessionEventStore for Memory {
+    fn replace(&self, session: &Session, events: &[SessionEvent]) -> DomainResult<()> {
+        let mut stored = self.session_events.lock().unwrap();
+        stored.insert(session.id.to_string(), events.to_vec());
+        Ok(())
+    }
+
+    fn append(&self, session: &Session, events: &[SessionEvent]) -> DomainResult<()> {
+        let mut stored = self.session_events.lock().unwrap();
+        let known = stored.entry(session.id.to_string()).or_default();
+        known.extend_from_slice(events);
+        Ok(())
+    }
+
+    fn list(&self, session: &Session) -> DomainResult<Vec<SessionEvent>> {
+        let stored = self.session_events.lock().unwrap();
+        Ok(stored.get(session.id.as_str()).cloned().unwrap_or_default())
     }
 }
 
@@ -540,6 +593,8 @@ fn folio_on(memory: Arc<Memory>) -> Folio {
     let interview_events: Arc<dyn InterviewEventStore> = memory.clone();
     let feedback: Arc<dyn FeedbackStore> = memory.clone();
     let knowledge: Arc<dyn KnowledgeStore> = memory.clone();
+    let sessions: Arc<dyn SessionStore> = memory.clone();
+    let session_events: Arc<dyn SessionEventStore> = memory.clone();
     let workspace: Arc<dyn WorkspaceStore> = memory;
     Folio::new(
         projects,
@@ -553,6 +608,8 @@ fn folio_on(memory: Arc<Memory>) -> Folio {
         interview_events,
         feedback,
         knowledge,
+        sessions,
+        session_events,
         workspace,
         Arc::new(FixedClock(now())),
         Arc::new(Sequence(Mutex::new(0))),

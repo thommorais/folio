@@ -71,6 +71,7 @@ pub struct ProjectUpdate {
     pub name: Option<String>,
     pub description: Option<String>,
     pub require_verify: Option<bool>,
+    pub capture: Option<folio_domain::CapturePolicy>,
     pub archived: Option<bool>,
 }
 
