@@ -9,6 +9,9 @@ pub struct WorkspaceInfo {
     pub schema: u32,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Revision(pub u64);
+
 pub trait Clock: Send + Sync {
     fn now(&self) -> chrono::DateTime<chrono::Utc>;
 }
@@ -20,6 +23,7 @@ pub trait IdSource: Send + Sync {
 pub trait WorkspaceStore: Send + Sync {
     fn init(&self, name: &str) -> DomainResult<WorkspaceInfo>;
     fn info(&self) -> DomainResult<WorkspaceInfo>;
+    fn revision(&self) -> DomainResult<Revision>;
 }
 
 pub trait ProjectStore: Send + Sync {

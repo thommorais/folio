@@ -11,15 +11,16 @@ use folio_application::capture_service::{
 };
 use folio_application::ports::{
     ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore,
-    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, RelationStore, SessionBlobStore,
-    SessionEventStore, SessionStore, TicketEventStore, TicketStore, WorkspaceInfo, WorkspaceStore,
+    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, RelationStore, Revision,
+    SessionBlobStore, SessionEventStore, SessionStore, TicketEventStore, TicketStore,
+    WorkspaceInfo, WorkspaceStore,
 };
 use folio_application::snapshots::WorkTreeState;
 use folio_application::{
     DecisionFilter, EntryUpdate, FeedbackFilter, Folio, InterviewFilter, KnowledgeFilter,
     KnowledgeUpdate, NewAnswer, NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection,
     NewFeedbackMessage, NewInterview, NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate,
-    ProjectUpdate, PurgeFilter, SearchQuery, Target, TicketUpdate,
+    ProjectUpdate, PurgeFilter, Target, TicketUpdate,
 };
 use folio_domain::audit::Archived;
 use folio_domain::relation::Relation;
@@ -145,6 +146,10 @@ impl WorkspaceStore for Memory {
 
     fn info(&self) -> DomainResult<WorkspaceInfo> {
         Ok(self.workspace.lock().unwrap().clone())
+    }
+
+    fn revision(&self) -> DomainResult<Revision> {
+        Ok(Revision::default())
     }
 }
 
@@ -859,37 +864,6 @@ fn writes_entries_and_resumes() {
 }
 
 #[test]
-fn searches_across_records() {
-    let folio = folio();
-    let project = project(&folio);
-    let entry = ticket(&folio, &project, "OAuth callback");
-    folio
-        .write_entry(NewEntry {
-            origin: Default::default(),
-            project: project.slug.to_string(),
-            kind: EntryKind::Doc,
-            ticket: Some(entry.slug.to_string()),
-            plan: None,
-            title: Some("Provider quirks".to_string()),
-            slug: None,
-            body: "The provider replays the callback".to_string(),
-            tags: Vec::new(),
-            outcome: None,
-            meta: BTreeMap::new(),
-        })
-        .unwrap();
-    let hits = folio
-        .search(&SearchQuery {
-            text: "replays".to_string(),
-            project: Some(project.slug.to_string()),
-            kind: None,
-        })
-        .unwrap();
-    assert_eq!(hits.len(), 1);
-    assert_eq!(hits[0].kind, folio_domain::SearchKind::Doc);
-}
-
-#[test]
 fn rejects_stale_ticket_update() {
     let folio = folio();
     let project = project(&folio);
@@ -1166,79 +1140,6 @@ fn runs_an_interview() {
 }
 
 #[test]
-fn searches_decisions_and_interviews() {
-    let folio = folio();
-    let project = project(&folio);
-    let content = DecisionContent::create(
-        "Portable storage",
-        "The portable choice",
-        vec![],
-        vec![],
-        "",
-        "",
-        "",
-        vec![],
-        vec![],
-        vec![],
-    )
-    .unwrap();
-    folio
-        .create_decision(
-            project.slug.as_str(),
-            NewDecision {
-                content,
-                issue: None,
-                interview_id: None,
-                question_id: String::new(),
-                supersedes: None,
-                created_by: "tester".to_string(),
-                slug: None,
-            },
-        )
-        .unwrap();
-    let interview = folio
-        .create_interview(
-            project.slug.as_str(),
-            NewInterview {
-                topic: "Portable interview".to_string(),
-                issue: None,
-                terms: Vec::new(),
-                created_by: "tester".to_string(),
-            },
-        )
-        .unwrap();
-    folio
-        .add_question(
-            project.slug.as_str(),
-            interview.slug.as_str(),
-            NewQuestion {
-                title: "Portable question".to_string(),
-                body: "Keep the files portable.".to_string(),
-                options: Vec::new(),
-                deps: Vec::new(),
-                round: None,
-            },
-        )
-        .unwrap();
-    let hits = folio
-        .search(&SearchQuery {
-            text: "portable".to_string(),
-            project: Some(project.slug.to_string()),
-            kind: None,
-        })
-        .unwrap();
-    assert_eq!(hits.len(), 2);
-    assert!(
-        hits.iter()
-            .any(|hit| hit.kind == folio_domain::SearchKind::Decision)
-    );
-    assert!(
-        hits.iter()
-            .any(|hit| hit.kind == folio_domain::SearchKind::Interview)
-    );
-}
-
-#[test]
 fn records_feedback_and_threads() {
     let folio = folio();
     let project = project(&folio);
@@ -1338,36 +1239,6 @@ fn reopens_closed_feedback_only() {
         folio.get_feedback(slug, id).unwrap().status,
         FeedbackStatus::Open
     );
-}
-
-#[test]
-fn searches_feedback() {
-    let folio = folio();
-    let project = project(&folio);
-    folio
-        .create_feedback(
-            project.slug.as_str(),
-            NewFeedback {
-                issue: None,
-                kind: FeedbackKind::Doc,
-                page: "/".to_string(),
-                host: "localhost".to_string(),
-                widget_id: String::new(),
-                anchor: FeedbackAnchor::default(),
-                content: "Shorten this paragraph.".to_string(),
-                author: "tester".to_string(),
-            },
-        )
-        .unwrap();
-    let hits = folio
-        .search(&SearchQuery {
-            text: "paragraph".to_string(),
-            project: Some(project.slug.to_string()),
-            kind: Some(folio_domain::SearchKind::Feedback),
-        })
-        .unwrap();
-    assert_eq!(hits.len(), 1);
-    assert_eq!(hits[0].kind, folio_domain::SearchKind::Feedback);
 }
 
 #[test]
@@ -3198,7 +3069,7 @@ fn delete_all(folio: &Folio) {
 }
 
 #[test]
-fn deleting_hides_records_from_reads_and_search() {
+fn deleting_hides_records_from_reads() {
     let (folio, _) = deleter();
 
     delete_all(&folio);
@@ -3215,13 +3086,6 @@ fn deleting_hides_records_from_reads_and_search() {
         ..TicketFilter::default()
     };
     assert!(folio.list_tickets("acme-web", &all).unwrap().is_empty());
-    let hits = folio
-        .search(&SearchQuery {
-            text: "work".to_string(),
-            ..SearchQuery::default()
-        })
-        .unwrap();
-    assert!(hits.is_empty());
 }
 
 #[test]

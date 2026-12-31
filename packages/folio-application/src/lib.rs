@@ -20,7 +20,6 @@ mod removal;
 mod resolve;
 mod resume;
 mod rules;
-mod search;
 mod sessions;
 mod tags;
 mod tickets;
@@ -48,7 +47,7 @@ pub use crate::input::{
     DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, InterviewFilter, KnowledgeFilter,
     KnowledgeUpdate, NewAnswer, NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection,
     NewFeedbackMessage, NewInterview, NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate,
-    ProjectUpdate, SearchQuery, TicketUpdate,
+    ProjectUpdate, TicketUpdate,
 };
 pub use crate::interviews::{FinishedInterview, PendingInterview};
 pub use crate::locate::Target;

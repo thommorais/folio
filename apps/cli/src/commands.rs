@@ -2538,7 +2538,7 @@ fn search(
 ) -> anyhow::Result<()> {
     let root = scope::workspace_root(root)?;
     let folio = runtime::build(root.clone());
-    let index = SearchIndex::build(&folio, &root)?;
+    let index = SearchIndex::build(&folio)?;
     let project = if all {
         None
     } else {
