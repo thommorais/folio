@@ -3,6 +3,7 @@ import {
 	buildTicketTree,
 	childProgress,
 	isDecisionTicket,
+	isQuestionTicket,
 	isTerminal,
 	relationCandidates,
 	relationEdits,
@@ -262,5 +263,18 @@ describe('relationCandidates', () => {
 		expect(slugs('dependsOn')).toEqual(['two', 'four'])
 		expect(slugs('blocks')).toEqual(['two', 'four'])
 		expect(slugs('relatedTo')).toEqual(['one', 'three', 'four'])
+	})
+})
+
+describe('isQuestionTicket', () => {
+	it.each([
+		['research', true],
+		['prototype', true],
+		['grilling', true],
+		['task', false],
+		['map', false],
+		[undefined, false],
+	] as const)('is %s: %s', (wayfinder, expected) => {
+		expect(isQuestionTicket(ticket('a', wayfinder === undefined ? {} : { wayfinder }))).toBe(expected)
 	})
 })

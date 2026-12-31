@@ -540,6 +540,7 @@ pub struct InterviewDto {
 pub struct FinishedInterviewDto {
     pub interview: InterviewDto,
     pub ticket: String,
+    pub resolved: bool,
     pub decisions: usize,
 }
 
@@ -548,6 +549,7 @@ impl From<&folio_application::FinishedInterview> for FinishedInterviewDto {
         Self {
             interview: InterviewDto::from(&finished.interview),
             ticket: finished.ticket.slug.to_string(),
+            resolved: finished.resolved,
             decisions: finished.decisions.len(),
         }
     }

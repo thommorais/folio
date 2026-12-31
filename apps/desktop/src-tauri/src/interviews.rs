@@ -180,7 +180,7 @@ mod tests {
     }
 
     #[test]
-    fn finishes_an_interview_with_its_ticket_and_decisions() {
+    fn finishes_an_interview_with_its_decisions_and_keeps_a_work_ticket_open() {
         let workspace = workspace();
         let folio = &workspace.folio;
         folio
@@ -227,10 +227,11 @@ mod tests {
             finish_interview(folio, "acme", "storage", "Markdown", "# Design", "sam").unwrap();
 
         assert_eq!(finished.interview.status, folio_domain::InterviewStatus::Completed);
-        assert_eq!(finished.ticket.status, folio_domain::Status::Done);
+        assert_eq!(finished.ticket.status, folio_domain::Status::Open);
         assert_eq!(finished.decisions.len(), 1);
         let dto = crate::dto::FinishedInterviewDto::from(&finished);
         assert_eq!(dto.ticket, "choose-storage");
+        assert!(!dto.resolved);
         assert_eq!(dto.decisions, 1);
         assert!(dto.interview.questions[0].durable);
     }

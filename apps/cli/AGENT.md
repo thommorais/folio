@@ -92,8 +92,8 @@ the last written handoff cover every check and the latest result of each check
 is not a failure. One full run is enough. Scoped runs count when together they
 cover `types`, `lint`, `test`, `ui` and `security`. A check that is not
 configured counts as covered when a run asked for it. `--force "why"` closes it anyway and
-records the reason. `interview finish` closes its ticket without a verify run,
-and the ticket history names the interview.
+records the reason. `interview finish` closes a question ticket without
+a verify run, and the ticket history names the interview.
 `--compact` ends with `## Evidence`: the latest verify run and the open review
 findings.
 
@@ -294,9 +294,11 @@ folio interview finish storage-approach "Files." --doc -
 A patch merges questions by id and terms by name, and writes all of it or nothing. It
 cannot write an answer, and it can only reply to a question that is answered or skipped.
 Never invent an answer. Use `interview answer` only for an answer the user gave in chat.
-`finish` refuses while a question is open. It resolves the ticket with the answer and the
-doc, and proposes a decision for each answered question that you marked `durable`. Mark
-only a choice that later work must respect.
+`finish` refuses while a question is open. It proposes a decision for each answered
+question that you marked `durable`. Mark only a choice that later work must respect.
+On a question ticket (wayfinder `research`, `prototype` or `grilling`) it resolves the
+ticket with the answer and the doc. Every other ticket keeps its status: the answer and
+the doc become a doc on the ticket, and you close the ticket when the work is done.
 
 An interview starts `active`. Add questions, answer or skip each one, then
 complete it. `resume` lists active interviews and their open questions.

@@ -999,10 +999,22 @@ pub fn finished_interview(finished: &FinishedInterview) {
         emit(&FinishedInterviewView::from(finished));
         return;
     }
-    println!(
-        "finished {}; ticket {} resolved: {}",
-        finished.interview.slug, finished.ticket.slug, finished.ticket.resolution
-    );
+    if finished.resolved {
+        println!(
+            "finished {}; ticket {} resolved: {}",
+            finished.interview.slug, finished.ticket.slug, finished.ticket.resolution
+        );
+    } else {
+        println!(
+            "finished {}; ticket {} stays {}",
+            finished.interview.slug,
+            finished.ticket.slug,
+            finished.ticket.status.as_str()
+        );
+    }
+    if let Some(doc) = &finished.doc {
+        println!("doc {}: {}", doc.id, doc.title);
+    }
     for decision in &finished.decisions {
         println!(
             "{} {}: {}",
