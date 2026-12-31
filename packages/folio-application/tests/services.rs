@@ -20,8 +20,8 @@ use folio_domain::{
     Entry, EntryKind, Feedback, FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id,
     Interview, InterviewEvent, InterviewOption, InterviewPatch, InterviewRecommendation,
     InterviewStatus, InterviewTerm, Knowledge, Plan, PlanStatus, Priority, Project, QuestionPatch,
-    QuestionStatus, Session, SessionEvent, Size, Slug, Status, Ticket, TicketEvent, TicketFilter,
-    Wayfinder,
+    QuestionStatus, Session, SessionEvent, SessionStatus, Size, Slug, Status, Ticket, TicketEvent,
+    TicketFilter, Wayfinder,
 };
 use folio_domain::{EntryFilter, PlanFilter};
 
@@ -3414,4 +3414,123 @@ fn picks_the_latest_verify_run_of_each_ticket() {
 
     assert_eq!(runs.len(), 1);
     assert_eq!(runs[&verified.id].id, "newest");
+}
+
+fn attached_session(memory: &Memory, project: &Project, ticket: &Ticket) -> Session {
+    let mut session = Session::create(
+        Id::new("session-1"),
+        project.id.clone(),
+        "claude-code",
+        "abc",
+        "Callback",
+        "/tmp/acme",
+        "main",
+        "",
+        "model",
+        now(),
+        SessionStatus::Ended,
+        BTreeMap::new(),
+    )
+    .unwrap();
+    session.attach(ticket.id.clone(), now());
+    SessionStore::put(memory, &session).unwrap();
+    session
+}
+
+fn session_entry(folio: &Folio, ticket: &Ticket, kind: EntryKind, meta: &[(&str, &str)]) -> Entry {
+    folio
+        .write_entry(NewEntry {
+            origin: Default::default(),
+            project: "acme-web".to_string(),
+            kind,
+            ticket: Some(ticket.slug.to_string()),
+            plan: None,
+            title: None,
+            slug: None,
+            body: "Written by hand".to_string(),
+            tags: Vec::new(),
+            outcome: (kind == EntryKind::Handoff).then_some(HandoffOutcome::Succeeded),
+            meta: meta
+                .iter()
+                .map(|(key, value)| (key.to_string(), value.to_string()))
+                .collect(),
+        })
+        .unwrap()
+}
+
+fn summary_keeps(kind: EntryKind, meta: &[(&str, &str)]) {
+    let memory = Arc::new(Memory::new());
+    let folio = folio_on(memory.clone());
+    let project = project(&folio);
+    let ticket = ticket(&folio, &project, "Callback");
+    let session = attached_session(&memory, &project, &ticket);
+    let written = session_entry(&folio, &ticket, kind, meta);
+    let outcome = written.outcome();
+
+    let summary = folio
+        .summarize_session(&project, session.id.as_str(), kind, outcome)
+        .unwrap();
+    let repeated = folio
+        .summarize_session(&project, session.id.as_str(), kind, outcome)
+        .unwrap();
+
+    assert_ne!(summary.id, written.id);
+    assert_eq!(repeated.id, summary.id);
+    assert_eq!(
+        EntryStore::get(memory.as_ref(), &written.id).unwrap(),
+        written
+    );
+    let entries = folio
+        .entries_for_ticket(project.slug.as_str(), ticket.slug.as_str(), kind)
+        .unwrap();
+    assert_eq!(entries.len(), 2);
+}
+
+#[test]
+fn a_session_summary_keeps_a_hand_written_log() {
+    summary_keeps(
+        EntryKind::Log,
+        &[
+            ("source", "cli"),
+            ("agent", "claude-code"),
+            ("session", "abc"),
+        ],
+    );
+}
+
+#[test]
+fn a_session_summary_keeps_a_hand_written_handoff() {
+    summary_keeps(
+        EntryKind::Handoff,
+        &[
+            ("source", "cli"),
+            ("agent", "claude-code"),
+            ("session", "abc"),
+        ],
+    );
+}
+
+#[test]
+fn a_session_summary_keeps_a_capture_draft_that_was_edited() {
+    summary_keeps(
+        EntryKind::Log,
+        &[
+            ("source", "capture"),
+            ("agent", "claude-code"),
+            ("session", "abc"),
+        ],
+    );
+}
+
+#[test]
+fn a_session_summary_keeps_the_draft_of_another_agent() {
+    summary_keeps(
+        EntryKind::Log,
+        &[
+            ("source", "capture"),
+            ("agent", "codex"),
+            ("session", "abc"),
+            ("draft", "true"),
+        ],
+    );
 }
