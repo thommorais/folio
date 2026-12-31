@@ -94,9 +94,9 @@ const AncestryStrip = (
 	return (
 		<div
 			data-tauri-drag-region
-			class={`border-line flex h-12 shrink-0 items-center gap-1.5 border-b pl-6 ${props.inPanel ? 'pr-11' : 'pr-3'}`}
+			class={`border-line flex h-12 shrink-0 items-center gap-1.5 border-b pl-6 @max-[400px]:gap-0.5 ${props.inPanel ? 'pr-11' : 'pr-3'}`}
 		>
-			<nav aria-label={content.ancestry.value} class='flex min-w-0 items-center gap-1.5'>
+			<nav aria-label={content.ancestry.value} class='flex min-w-0 items-center gap-1.5 @max-[400px]:hidden'>
 				<For each={props.ancestors}>
 					{ancestor => (
 						<a
@@ -113,7 +113,13 @@ const AncestryStrip = (
 			<span class='text-muted shrink-0 font-mono text-[11px]'>
 				{content.depth({ depth: String(props.ancestors.length + 1) }).value}
 			</span>
-			<Show when={props.verify}>{run => <VerifyBadge run={run()} />}</Show>
+			<Show when={props.verify}>
+				{run => (
+					<span class='flex shrink-0 @max-[400px]:hidden'>
+						<VerifyBadge run={run()} />
+					</span>
+				)}
+			</Show>
 			<span data-tauri-drag-region class='h-full flex-1' />
 			<IconButton
 				icon={ChevronUp}

@@ -19,8 +19,9 @@ use folio_domain::{SearchKind, TicketFilter};
 use folio_search::{SearchFilter, SearchIndex};
 use sessions::{SessionDetailDto, SessionDto};
 use state::{AppState, WorkspaceState};
-use tauri::menu::{Menu, PredefinedMenuItem, Submenu};
+use tauri::menu::{Menu, PredefinedMenuItem, Submenu, WINDOW_SUBMENU_ID};
 use tauri::{Emitter, Manager, State};
+use tauri_plugin_window_state::StateFlags;
 
 fn with_workspace<T>(
     state: &State<'_, AppState>,
@@ -789,6 +790,11 @@ fn workspace_dto(workspace: &WorkspaceState) -> folio_domain::DomainResult<Works
     })
 }
 
+const REMEMBERED_WINDOW_STATE: StateFlags = StateFlags::SIZE
+    .union(StateFlags::POSITION)
+    .union(StateFlags::MAXIMIZED)
+    .union(StateFlags::FULLSCREEN);
+
 const SHOW_FALLBACK: std::time::Duration = std::time::Duration::from_secs(3);
 
 fn show_window_eventually(handle: tauri::AppHandle) {
@@ -853,6 +859,11 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(
+            tauri_plugin_window_state::Builder::new()
+                .with_state_flags(REMEMBERED_WINDOW_STATE)
+                .build(),
+        )
         .setup(|app| {
             let handle = app.handle();
             let app_menu = Submenu::with_items(
@@ -882,12 +893,16 @@ pub fn run() {
                     &PredefinedMenuItem::select_all(handle, None)?,
                 ],
             )?;
-            let window_menu = Submenu::with_items(
+            let window_menu = Submenu::with_id_and_items(
                 handle,
+                WINDOW_SUBMENU_ID,
                 "Window",
                 true,
                 &[
                     &PredefinedMenuItem::minimize(handle, None)?,
+                    &PredefinedMenuItem::maximize(handle, None)?,
+                    &PredefinedMenuItem::fullscreen(handle, None)?,
+                    &PredefinedMenuItem::separator(handle)?,
                     &PredefinedMenuItem::close_window(handle, None)?,
                 ],
             )?;

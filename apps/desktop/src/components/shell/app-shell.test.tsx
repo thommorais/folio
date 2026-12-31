@@ -22,6 +22,9 @@ useAppTests()
 
 const sidebar = () => document.querySelector('aside')
 
+const narrowToggle = (root: ParentNode = document) =>
+	[...root.querySelectorAll<HTMLButtonElement>('button[aria-label="Toggle sidebar"]')].at(-1)
+
 const linkSource = () => {
 	let open: ((url: string) => void) | undefined
 	const stop = vi.fn()
@@ -253,6 +256,32 @@ describe('sidebar', () => {
 
 		await click(named('Toggle sidebar'))
 		expect(sidebar()).not.toBeNull()
+	})
+
+	it('opens over a narrow window without changing the saved choice', async () => {
+		window.localStorage.setItem('folio.sidebar', 'hidden')
+		await mountApp('/')
+
+		await click(narrowToggle())
+
+		expect(sidebar()).not.toBeNull()
+		expect(window.localStorage.getItem('folio.sidebar')).toBe('hidden')
+
+		await click(narrowToggle(sidebar()!))
+
+		expect(sidebar()).toBeNull()
+		expect(window.localStorage.getItem('folio.sidebar')).toBe('hidden')
+	})
+
+	it('closes over a narrow window after navigation', async () => {
+		window.localStorage.setItem('folio.sidebar', 'hidden')
+		const { history } = await mountApp('/')
+		await click(narrowToggle())
+
+		await click(linkTo('/inbox', sidebar()!))
+
+		expect(history.get()).toBe('/inbox')
+		expect(sidebar()).toBeNull()
 	})
 })
 
