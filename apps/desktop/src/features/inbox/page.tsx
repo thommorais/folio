@@ -16,18 +16,18 @@ import { PageHeader } from '_/features/project/page-header'
 
 type GroupBy = 'project' | 'kind'
 
-const KIND_ORDER: readonly ActivityKind[] = ['interview', 'handoff', 'feedback', 'verify', 'flag']
-
 const groupKey = (item: InboxItem, groupBy: GroupBy): string =>
 	groupBy === 'project' ? item.projectName || 'Workspace' : item.kind
 
-const kindDescription = (kind: ActivityKind, content: ReturnType<typeof useIntlayer<'inbox'>>): string => {
-	if (kind === 'interview') return content.interview.value
-	if (kind === 'handoff') return content.handoff.value
-	if (kind === 'feedback') return content.feedback.value
-	if (kind === 'flag') return content.flag.value
-	return content.check.value
-}
+const KIND_TEXT = {
+	interview: 'interview',
+	handoff: 'handoff',
+	feedback: 'feedback',
+	verify: 'check',
+	flag: 'flag',
+} as const satisfies Partial<Record<ActivityKind, string>>
+
+const KIND_ORDER: readonly (keyof typeof KIND_TEXT)[] = ['interview', 'handoff', 'feedback', 'verify', 'flag']
 
 const InboxPage = () => {
 	const content = useIntlayer('inbox')
@@ -137,7 +137,7 @@ const InboxPage = () => {
 											{kind => (
 												<li class='text-muted flex items-center gap-3 py-1 text-xs'>
 													<KindLabel kind={kind} />
-													{kindDescription(kind, content)}
+													{content[KIND_TEXT[kind]].value}
 												</li>
 											)}
 										</For>
