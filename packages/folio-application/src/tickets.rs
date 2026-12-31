@@ -2,8 +2,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use chrono::{DateTime, Utc};
 use folio_domain::{
-    DomainError, DomainResult, Entry, EntryKind, Id, Project, Slug, Status, Ticket, TicketEvent,
-    TicketEventKind, TicketFilter, Verification, VerifyRun, startable, verification,
+    DomainError, DomainResult, Entry, EntryKind, Id, Project, Slug, Startable, Status, Ticket,
+    TicketEvent, TicketEventKind, TicketFilter, Verification, VerifyRun, startable, verification,
 };
 
 use crate::{Folio, NewTicket, TicketUpdate};
@@ -536,7 +536,7 @@ impl Folio {
         &self,
         project_ref: &str,
         parent: Option<&str>,
-    ) -> DomainResult<Vec<Ticket>> {
+    ) -> DomainResult<Vec<Startable>> {
         let project = self.project(project_ref)?;
         let parent = parent
             .map(|reference| self.ticket(&project, reference))

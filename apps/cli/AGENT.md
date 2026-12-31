@@ -70,13 +70,22 @@ same checks as `ticket resolve`.
 ## Read before you work
 
 ```
+folio resume
 folio resume TICKET
 folio resume TICKET --compact
 ```
 
-This prints the ticket, the latest handoff (with the last written one beside it
+Without a ticket, `resume` prints the project: its goal, how many tickets are done,
+what is in progress, what is blocked and by what, the open features, and the 3 tickets
+to start next. A feature is a ticket with children. A ticket can start when it is open
+or pending, has no assignee, and has no unfinished blocker or child. The order is
+priority, then how many tickets wait on it, then size, then age. A ticket takes the
+highest priority among the tickets that wait on it, so set `--depends-on` and `--size`.
+
+With a ticket, it prints the ticket, the latest handoff (with the last written one beside it
 when the latest is a draft), accepted decisions, open children,
-plans, docs, and recent logs. Read the handoff outcome first. It is `succeeded` when the previous
+plans, docs, and recent logs. For a ticket with children it also counts the finished
+ones and lists the next 3 to start. Read the handoff outcome first. It is `succeeded` when the previous
 session finished its step and `failed` when it could not.
 A project updated with `--require-verify` refuses `done` until verify runs after
 the last written handoff cover every check and the latest result of each check

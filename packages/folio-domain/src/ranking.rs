@@ -3,7 +3,13 @@ use std::collections::{HashMap, HashSet};
 
 use crate::{Id, Priority, Size, Status, Ticket};
 
-pub fn startable(tickets: &[Ticket], parent: Option<&Id>) -> Vec<Ticket> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Startable {
+    pub ticket: Ticket,
+    pub waiting: usize,
+}
+
+pub fn startable(tickets: &[Ticket], parent: Option<&Id>) -> Vec<Startable> {
     let unfinished: HashMap<&Id, &Ticket> = tickets
         .iter()
         .filter(|ticket| !ticket.audit.archived && !ticket.status.is_terminal())
@@ -31,16 +37,23 @@ pub fn startable(tickets: &[Ticket], parent: Option<&Id>) -> Vec<Ticket> {
                 && parent.is_none_or(|parent| ticket.parent_id.as_ref() == Some(parent))
         })
         .collect();
+    let count = |ticket: &Ticket| waiting.get(&ticket.id).map_or(0, Vec::len);
     ready.sort_by_cached_key(|ticket| {
         (
             Reverse(inherited_priority(ticket, &waiting)),
-            Reverse(waiting.get(&ticket.id).map_or(0, Vec::len)),
+            Reverse(count(ticket)),
             ticket.size.map_or(u8::MAX, Size::points),
             ticket.created_at,
             ticket.id.clone(),
         )
     });
-    ready.into_iter().cloned().collect()
+    ready
+        .into_iter()
+        .map(|ticket| Startable {
+            ticket: ticket.clone(),
+            waiting: count(ticket),
+        })
+        .collect()
 }
 
 fn inherited_priority(ticket: &Ticket, waiting: &HashMap<&Id, Vec<&Ticket>>) -> Priority {
@@ -95,8 +108,8 @@ mod tests {
         slugs(startable(tickets, None))
     }
 
-    fn slugs(tickets: Vec<Ticket>) -> Vec<String> {
-        tickets.iter().map(|t| t.slug.to_string()).collect()
+    fn slugs(ready: Vec<Startable>) -> Vec<String> {
+        ready.iter().map(|r| r.ticket.slug.to_string()).collect()
     }
 
     #[test]
@@ -286,9 +299,8 @@ mod tests {
             ticket("other", 0),
         ];
 
-        assert_eq!(
-            slugs(startable(&tickets, Some(&id("feature")))),
-            ["second", "first"]
-        );
+        let ready = startable(&tickets, Some(&id("feature")));
+        assert_eq!([ready[0].waiting, ready[1].waiting], [1, 0]);
+        assert_eq!(slugs(ready), ["second", "first"]);
     }
 }

@@ -1,9 +1,10 @@
 use folio_domain::{
     Decision, DomainResult, Entry, EntryKind, Feedback, FeedbackStatus, Interview, InterviewStatus,
-    Plan, Ticket, VerifyRun,
+    Plan, Startable, Ticket, VerifyRun, startable,
 };
 
-use crate::Folio;
+use crate::overview::NEXT;
+use crate::{Folio, Progress};
 
 #[derive(Clone, Debug)]
 pub struct Resume {
@@ -12,6 +13,8 @@ pub struct Resume {
     pub written_handoff: Option<Entry>,
     pub logs: Vec<Entry>,
     pub open_children: Vec<Ticket>,
+    pub children: Progress,
+    pub next_children: Vec<Startable>,
     pub plans: Vec<Plan>,
     pub docs: Vec<Entry>,
     pub decisions: Vec<Decision>,
@@ -101,13 +104,15 @@ impl Folio {
                     && (item.issue_id.is_none() || item.issue_id.as_ref() == Some(&ticket.id))
             })
             .collect();
-        let children: Vec<Ticket> = self
-            .tickets
-            .list(&project.id)?
+        let tickets = self.tickets.list(&project.id)?;
+        let mut next_children = startable(&tickets, Some(&ticket.id));
+        next_children.truncate(NEXT);
+        let children: Vec<Ticket> = tickets
             .into_iter()
             .filter(|child| !child.audit.archived && child.parent_id.as_ref() == Some(&ticket.id))
             .collect();
         let reviewed = children.iter().any(is_finding);
+        let progress = Progress::of(&children);
         let open_children = children
             .into_iter()
             .filter(|child| !child.status.is_terminal())
@@ -119,6 +124,8 @@ impl Folio {
             written_handoff,
             logs,
             open_children,
+            children: progress,
+            next_children,
             plans,
             docs,
             decisions,

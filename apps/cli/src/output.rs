@@ -22,8 +22,10 @@ use crate::present::{
 use crate::scope::Selection;
 
 mod memory;
+mod overview;
 
 pub use memory::{crystals, exported, flags, imported, links, pins, proposals};
+pub use overview::overview;
 
 static JSON: AtomicBool = AtomicBool::new(false);
 
@@ -501,7 +503,10 @@ pub fn resume(resume: &Resume) {
     }
     if !resume.open_children.is_empty() {
         println!();
-        println!("open children:");
+        println!(
+            "open children ({} of {} done):",
+            resume.children.done, resume.children.total
+        );
         for child in &resume.open_children {
             println!(
                 "  {:<12} {}  {}",
@@ -510,6 +515,11 @@ pub fn resume(resume: &Resume) {
                 child.title
             );
         }
+    }
+    if !resume.next_children.is_empty() {
+        println!();
+        println!("next children:");
+        overview::startable(&resume.next_children);
     }
     if !resume.plans.is_empty() {
         println!();

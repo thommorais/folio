@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 
-use folio_application::{Choice, Folio, Pinned, Resume, Rule};
+use folio_application::{Choice, Folio, Pinned, Resume, Rule, first_prose_line};
 use folio_domain::{HandoffOutcome, Project, Ticket};
 use serde_json::{Value, json};
 
@@ -47,12 +47,6 @@ fn cut(text: &str, max: usize) -> (String, bool) {
 
 fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-fn first_prose_line(body: &str) -> &str {
-    body.lines()
-        .find(|line| !line.trim().is_empty() && !line.starts_with('#'))
-        .unwrap_or_default()
 }
 
 impl Context {

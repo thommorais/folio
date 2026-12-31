@@ -22,6 +22,7 @@ struct Body {
 struct View {
     header: String,
     handoffs: Vec<Handoff>,
+    children_title: String,
     children: Vec<String>,
     evidence: Vec<String>,
     pointers: Vec<(&'static str, Vec<String>)>,
@@ -52,6 +53,10 @@ impl View {
         Self {
             header: header(resume),
             handoffs,
+            children_title: format!(
+                "Open children ({} of {} done)",
+                resume.children.done, resume.children.total
+            ),
             children: resume
                 .open_work()
                 .take(CHILDREN)
@@ -85,7 +90,7 @@ impl View {
             blocks.push(block.join("\n"));
         }
         let sections = [
-            ("Open children", &self.children),
+            (self.children_title.as_str(), &self.children),
             ("Evidence", &self.evidence),
         ]
         .into_iter()
@@ -240,6 +245,14 @@ fn evidence(resume: &Resume) -> Vec<String> {
     lines
 }
 
+pub(crate) fn waiting(count: usize) -> Option<String> {
+    match count {
+        0 => None,
+        1 => Some("1 ticket waits on it".to_string()),
+        count => Some(format!("{count} tickets wait on it")),
+    }
+}
+
 fn pointers(resume: &Resume) -> Vec<(&'static str, Vec<String>)> {
     let decisions = resume
         .decisions
@@ -258,6 +271,21 @@ fn pointers(resume: &Resume) -> Vec<(&'static str, Vec<String>)> {
         .iter()
         .take(LISTED)
         .map(|item| format!("- {} — {}", item.page, truncate_chars(&item.content, 120)))
+        .collect();
+    let next = resume
+        .next_children
+        .iter()
+        .filter(|child| !child.ticket.tags.iter().any(|tag| tag == "review"))
+        .map(|child| {
+            let waiting = waiting(child.waiting)
+                .map(|text| format!(", {text}"))
+                .unwrap_or_default();
+            format!(
+                "- {} — {}{waiting}",
+                child.ticket.slug,
+                child.ticket.priority.as_str()
+            )
+        })
         .collect();
     let docs = resume
         .docs
@@ -285,6 +313,7 @@ fn pointers(resume: &Resume) -> Vec<(&'static str, Vec<String>)> {
         })
         .collect();
     [
+        ("Next children", next),
         ("Decisions", decisions),
         ("Interviews", interviews),
         ("Feedback", feedback),
@@ -296,7 +325,7 @@ fn pointers(resume: &Resume) -> Vec<(&'static str, Vec<String>)> {
     .collect()
 }
 
-fn truncate_chars(text: &str, max: usize) -> String {
+pub(crate) fn truncate_chars(text: &str, max: usize) -> String {
     let mut out: String = text.chars().take(max).collect();
     if text.chars().count() > max {
         out.push('…');

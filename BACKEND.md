@@ -144,7 +144,7 @@ folio handoff write BODY|- --ticket TICKET
 folio handoff list [--ticket TICKET] [--all]
 folio handoffs [--ticket TICKET] [--all]
 
-folio resume TICKET [--compact]
+folio resume [TICKET] [--compact]
 folio stop TICKET NOTE|- --outcome succeeded|failed [--allow-dirty]
 
 folio search QUERY [--all] [--kind KIND] [--tags a,b]

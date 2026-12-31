@@ -55,6 +55,7 @@ Work on a ticket:
 ```bash
 folio ticket create "OAuth callback" --priority high
 folio claim oauth-callback
+folio resume                       # the project: goal, blockers and next tickets
 folio resume oauth-callback        # the ticket and its last handoff
 folio log write "Connected the callback" --ticket oauth-callback
 folio handoff write "Next: refresh tokens" --ticket oauth-callback --outcome succeeded
