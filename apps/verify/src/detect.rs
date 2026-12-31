@@ -76,7 +76,7 @@ pub fn repo_path(dir: &Path) -> String {
         .unwrap_or_default()
 }
 
-fn depends_on(dir: &Path, name: &str) -> bool {
+pub(crate) fn depends_on(dir: &Path, name: &str) -> bool {
     #[derive(Deserialize, Default)]
     #[serde(default, rename_all = "camelCase")]
     struct Package {

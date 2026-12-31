@@ -1,6 +1,7 @@
 use std::fs;
 use std::io::{self, BufReader, Read, Write};
 use std::net::TcpListener;
+use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -1487,4 +1488,121 @@ fn a_cancelled_run_stops_its_checks() {
     assert!(start.elapsed() < Duration::from_secs(10));
     assert_eq!(code, 1);
     assert_eq!(r["measured"]["checks"][0]["status"], "fail");
+}
+
+const FALLOW_FAIL: &str = r#"{"verdict":"fail","dead_code":{"unused_exports":[{"path":"src/a.ts","export_name":"zz","line":7,"finding_id":"dc1:unused-export:1","introduced":true}]}}"#;
+
+fn fallow_repo(change: &[&str], script: &str) -> TempDir {
+    let dir = repo(
+        &[
+            ("Makefile", "lint:\n\t@true\ntest:\n\t@true\n"),
+            (".fallowrc.json", "{}"),
+            (".gitignore", "node_modules\n"),
+            ("src/a.ts", "export const a = 1\n"),
+        ],
+        change,
+    );
+    let bin = dir.path().join("node_modules/.bin");
+    fs::create_dir_all(&bin).unwrap();
+    let file = bin.join("fallow");
+    fs::write(&file, format!("#!/bin/sh\n{script}\n")).unwrap();
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
+    dir
+}
+
+fn says(output: &str, code: i32) -> String {
+    format!("printf '%s ' \"$@\" > node_modules/args\necho '{output}'\nexit {code}")
+}
+
+#[test]
+fn a_fallow_fail_is_commentary_and_does_not_fail_the_run() {
+    let dir = fallow_repo(&["src/a.ts"], &says(FALLOW_FAIL, 1));
+    let mut h = harness();
+
+    let (code, stdout, stderr) = h.run(&["--repo", path(&dir), "--no-desktop"]);
+
+    assert_eq!(code, 0, "{stderr}");
+    let report: Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(report["failed"], false);
+    assert_eq!(
+        report["commentary"],
+        serde_json::json!({
+            "tool": "fallow",
+            "verdict": "fail",
+            "findings": ["src/a.ts:7 unused-export: zz"]
+        })
+    );
+    let args = fs::read_to_string(dir.path().join("node_modules/args")).unwrap();
+    assert_eq!(args, "audit --base HEAD --format json --quiet ");
+}
+
+#[test]
+fn fallow_runs_only_with_the_lint_check_and_a_file_it_reads() {
+    for (change, args) in [
+        (vec!["src/a.ts"], vec!["--scope", "test"]),
+        (vec!["src/a.ts"], vec!["--skip", "lint"]),
+        (vec!["README.md"], vec![]),
+        (vec![], vec![]),
+    ] {
+        let dir = fallow_repo(&change, &says(FALLOW_FAIL, 1));
+        let mut h = harness();
+
+        let mut argv = vec!["--repo", path(&dir), "--no-desktop"];
+        argv.extend(&args);
+        let (code, report, stderr) = h.full(&argv);
+
+        assert_eq!(code, 0, "{stderr}");
+        assert!(report.get("commentary").is_none(), "{change:?} {args:?}");
+        assert!(!dir.path().join("node_modules/args").exists());
+    }
+}
+
+#[test]
+fn a_fallow_that_cannot_run_is_a_note() {
+    let dir = fallow_repo(&["src/a.ts"], "echo 'bad base ref' >&2\nexit 2");
+    let mut h = harness();
+
+    let (code, report, stderr) = h.full(&["--repo", path(&dir), "--no-desktop"]);
+
+    assert_eq!(code, 0, "{stderr}");
+    assert!(report.get("commentary").is_none());
+    let notes = report["notes"].to_string();
+    assert!(
+        notes.contains("The fallow commentary is not available") && notes.contains("bad base ref"),
+        "{notes}"
+    );
+}
+
+#[test]
+fn fallow_commentary_reaches_the_text_report_and_the_run_log() {
+    let dir = fallow_repo(&["src/a.ts"], &says(FALLOW_FAIL, 1));
+    let mut h = harness();
+    let calls = h.folio(Ran {
+        stdout: "log1\n".into(),
+        ..Ran::default()
+    });
+
+    let (code, stdout, stderr) = h.run(&[
+        "--repo",
+        path(&dir),
+        "--no-desktop",
+        "--format",
+        "text",
+        "--ticket",
+        "t1",
+    ]);
+
+    assert_eq!(code, 0, "{stderr}");
+    assert!(
+        stdout.contains("commentary (fallow, fail):\n      src/a.ts:7 unused-export: zz\n"),
+        "{stdout}"
+    );
+    let calls = calls.lock().unwrap();
+    assert!(
+        calls[0]
+            .1
+            .contains("## Commentary from fallow: fail\n\n- src/a.ts:7 unused-export: zz\n"),
+        "{}",
+        calls[0].1
+    );
 }

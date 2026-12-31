@@ -12,6 +12,7 @@ use verify_events::{Check, Judgment, Status};
 
 use crate::check::{self, Observer};
 use crate::detect;
+use crate::fallow;
 use crate::folio::{self, Evidence, Ran, Target};
 use crate::guard;
 use crate::live::Session;
@@ -93,6 +94,11 @@ check the file already configures.
 package that holds the file. A _test.go file runs go test on its Go package.
 Other files go to the test command of the package when it takes a file: a
 vitest or jest script or config, or a .verify.yaml test check with paths: true.
+
+When the repo declares fallow, by a config file or a package.json dependency,
+and a file that fallow reads changed, a run that includes the lint check also
+runs fallow audit against HEAD. Its new and worsened findings go in commentary.
+They never change the exit code.
 
 --ticket or --plan writes a summary of the run as a work log on that folio
 record, through the installed folio CLI and its login. --folio-project picks
@@ -763,6 +769,9 @@ fn verify(args: VerifyArgs, env: &mut Env, stdout: &mut dyn Write) -> Result<boo
     };
     report.changed_files = changed.clone();
 
+    let lints = args.test_file.is_empty()
+        && (scoped.is_empty() || scoped.contains(&Kind::Lint))
+        && !skipped.contains(&Kind::Lint);
     let all = if args.test_file.is_empty() {
         units(
             &dir,
@@ -840,6 +849,14 @@ fn verify(args: VerifyArgs, env: &mut Env, stdout: &mut dyn Write) -> Result<boo
             }));
     }
     let failed = report.failed();
+    if lints && fallow::applies(&dir, &changed) {
+        match fallow::audit(&dir) {
+            Ok(commentary) => report.commentary = Some(commentary),
+            Err(err) => report
+                .notes
+                .push(format!("The fallow commentary is not available: {err}")),
+        }
+    }
     let judged = |report: &mut Report, judgments: Vec<Judgment>, notes: Vec<String>| {
         for judgment in &judgments {
             session.judged(judgment);

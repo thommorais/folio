@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use verify_events::{Check, Judgment, Status};
 
 use crate::check::FILE_SCOPE;
+use crate::fallow::Commentary;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Measured {
@@ -32,6 +33,8 @@ pub struct Report {
     pub measured: Measured,
     pub judgment: Vec<Judgment>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub commentary: Option<Commentary>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub desktop: Option<Desktop>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
@@ -59,6 +62,8 @@ struct Compact<'a> {
     skipped: Vec<Skip<'a>>,
     #[serde(skip_serializing_if = "<[Judgment]>::is_empty")]
     judgment: &'a [Judgment],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    commentary: Option<&'a Commentary>,
     #[serde(skip_serializing_if = "<[String]>::is_empty")]
     notes: &'a [String],
 }
@@ -81,6 +86,7 @@ impl Report {
             not_configured: Vec::new(),
             skipped: Vec::new(),
             judgment: &self.judgment,
+            commentary: self.commentary.as_ref(),
             notes: &self.notes,
         };
         for check in &self.measured.checks {
@@ -176,6 +182,24 @@ impl Report {
             }
             if !j.evidence.is_empty() {
                 let _ = writeln!(b, "      evidence: {}", j.evidence);
+            }
+        }
+        if let Some(commentary) = &self.commentary {
+            let end = if commentary.findings.is_empty() {
+                ""
+            } else {
+                ":"
+            };
+            let _ = writeln!(
+                b,
+                "\ncommentary ({}, {}){end}",
+                commentary.tool, commentary.verdict
+            );
+            for finding in &commentary.findings {
+                let _ = writeln!(b, "      {finding}");
+            }
+            if commentary.omitted > 0 {
+                let _ = writeln!(b, "      {} more findings", commentary.omitted);
             }
         }
         for note in &self.notes {

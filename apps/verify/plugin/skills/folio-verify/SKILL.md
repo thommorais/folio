@@ -73,6 +73,9 @@ Do not combine `--no-model` with `--interpret`, `--judge-ui`, `--propose`, or `-
   - `kind: failure` tells where the problem is. Read `output` to confirm.
   - `kind: ui` compares the screenshot with `--goal`. Open the screenshot at `evidence` to confirm.
   - `kind: proposal` gives a `.verify.yaml` snippet in `lines`. A proposed command did not run.
+- `commentary`: what `fallow` found in the changed files. It does not fail the run.
+  - `verdict`: `pass`, `warn` or `fail`. A CI job that runs `fallow` can fail on `fail`.
+  - `findings`: the new and worsened findings. `omitted` counts the findings that are not in the list.
 - `notes`: problems that occurred during the run.
 
 ## After a failure

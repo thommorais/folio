@@ -259,5 +259,18 @@ pub fn body(report: &Report) -> String {
             b.push('\n');
         }
     }
+    if let Some(commentary) = &report.commentary {
+        let _ = write!(
+            b,
+            "\n## Commentary from {}: {}\n\n",
+            commentary.tool, commentary.verdict
+        );
+        for finding in &commentary.findings {
+            let _ = writeln!(b, "- {finding}");
+        }
+        if commentary.omitted > 0 {
+            let _ = writeln!(b, "- {} more findings", commentary.omitted);
+        }
+    }
     b
 }

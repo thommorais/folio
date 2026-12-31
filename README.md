@@ -84,7 +84,9 @@ folio-verify --goal "Add the OAuth callback"
 
 `folio-verify` finds the checks in `package.json` scripts, Makefile and justfile
 targets, and tool configs. A `.verify.yaml` file overrides them. A check that the
-repository does not declare is reported as `not_configured`.
+repository does not declare is reported as `not_configured`. In a repository that declares
+`fallow`, the report also has its findings on the changed files as `commentary`.
+They do not fail the run.
 
 `folio-review start --base <commit>` runs `folio-verify` and opens a review. The
 first agent records its findings, and the second agent reviews without seeing

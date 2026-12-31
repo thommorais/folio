@@ -1,6 +1,7 @@
 pub mod check;
 pub mod cli;
 pub mod detect;
+pub mod fallow;
 pub mod folio;
 pub mod guard;
 pub mod live;
