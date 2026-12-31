@@ -17,6 +17,7 @@ folio-adapter-git = { path = "../../../packages/folio-adapter-git" }
 folio-adapter-markdown = { path = "../../../packages/folio-adapter-markdown" }
 folio-search = { path = "../../../packages/folio-search" }
 folio-application = { path = "../../../packages/folio-application" }
+folio-bootstrap = { path = "../../../packages/folio-bootstrap" }
 folio-domain = { path = "../../../packages/folio-domain" }
 serde.workspace = true
 serde_json = "1"
@@ -24,8 +25,8 @@ tauri = { version = "2.13.0", features = [] }
 tauri-plugin-deep-link = "2.6.3"
 tauri-plugin-dialog = "2.9.0"
 tauri-plugin-single-instance = "2.4.0"
-ulid.workspace = true
 verify-events = { path = "../../../packages/verify-events" }
 
 [dev-dependencies]
 tempfile.workspace = true
+ulid.workspace = true

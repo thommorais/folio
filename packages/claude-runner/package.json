@@ -1,0 +1,13 @@
+{
+	"name": "@thom/claude-runner",
+	"version": "0.0.0",
+	"private": true,
+	"scripts": {
+		"build": "cargo build -p claude-runner",
+		"typecheck": "cargo check -p claude-runner",
+		"test": "cargo test -p claude-runner",
+		"lint": "cargo clippy -p claude-runner --all-targets -- -D warnings",
+		"format": "cargo fmt -p claude-runner",
+		"clean": "cargo clean -p claude-runner"
+	}
+}

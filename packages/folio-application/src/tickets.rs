@@ -3,10 +3,16 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use chrono::{DateTime, Utc};
 use folio_domain::{
     DomainError, DomainResult, Entry, EntryKind, Id, Project, Slug, Status, Ticket, TicketEvent,
-    TicketEventKind, TicketFilter, VerifyRun,
+    TicketEventKind, TicketFilter, Verification, VerifyRun, verification,
 };
 
 use crate::{Folio, NewTicket, TicketUpdate};
+
+pub(crate) enum Closing<'a> {
+    Verified,
+    Forced(&'a str),
+    Interview(&'a Slug),
+}
 
 impl Folio {
     pub fn create_ticket(&self, project_ref: &str, input: NewTicket) -> DomainResult<Ticket> {
@@ -33,7 +39,7 @@ impl Folio {
         let now = self.clock.now();
         let mut ticket = Ticket::create(
             self.ids.next(),
-            project.id,
+            project.id.clone(),
             slug,
             input.title,
             input.body,
@@ -50,8 +56,18 @@ impl Folio {
         ticket.set_due_date(input.due_date, now);
         ticket.set_wayfinder(input.wayfinder, now);
         ticket.set_depends_on(depends_on, now);
-        if let Some(status) = input.status {
-            ticket.set_status(status, now)?;
+        match input.status {
+            Some(Status::Done) => {
+                self.finish_ticket(&project, &mut ticket, &Closing::Verified, None, now)
+                    .map_err(|_| {
+                        DomainError::Conflict(
+                            "a new ticket has no verify run, so it cannot start as done"
+                                .to_string(),
+                        )
+                    })?;
+            }
+            Some(status) => ticket.set_status(status, now)?,
+            None => {}
         }
         self.tickets.put(self.stamped(&mut ticket))?;
         self.record_ticket_event(
@@ -194,6 +210,18 @@ impl Folio {
         if let Some(references) = update.related_to {
             ticket.set_related_to(self.ticket_ids(&project, &references)?, now);
         }
+        let closing = update
+            .force
+            .as_deref()
+            .map_or(Closing::Verified, Closing::Forced);
+        let status_meta = match update.status {
+            Some(Status::Done) => self.finish_ticket(&project, &mut ticket, &closing, None, now)?,
+            Some(status) => {
+                ticket.set_status(status, now)?;
+                BTreeMap::new()
+            }
+            None => BTreeMap::new(),
+        };
         self.tickets.put(self.stamped(&mut ticket))?;
         if ticket.slug != before.slug {
             self.tickets.delete(&before)?;
@@ -268,6 +296,15 @@ impl Folio {
             meta.insert("fields".to_string(), changed.join(","));
             self.record_ticket_event(&ticket, TicketEventKind::Updated, "", "", meta)?;
         }
+        if update.status.is_some() {
+            self.record_ticket_event(
+                &ticket,
+                TicketEventKind::Status,
+                before.status.as_str(),
+                ticket.status.as_str(),
+                status_meta,
+            )?;
+        }
         Ok(ticket)
     }
 
@@ -277,47 +314,43 @@ impl Folio {
         reference: &str,
         status: Status,
     ) -> DomainResult<Ticket> {
-        if status == Status::Done {
-            self.check_done_gate(project_ref, reference)?;
+        let update = TicketUpdate {
+            status: Some(status),
+            ..TicketUpdate::default()
+        };
+        self.update_ticket(project_ref, reference, update)
+    }
+
+    fn finish_ticket(
+        &self,
+        project: &Project,
+        ticket: &mut Ticket,
+        closing: &Closing,
+        answer: Option<&str>,
+        now: DateTime<Utc>,
+    ) -> DomainResult<BTreeMap<String, String>> {
+        let mut meta = BTreeMap::new();
+        match closing {
+            Closing::Verified => self.check_done_gate(project, ticket)?,
+            Closing::Forced(reason) => {
+                let reason = reason.trim();
+                if reason.is_empty() {
+                    return Err(DomainError::Required { field: "reason" });
+                }
+                meta.insert("forced".to_string(), reason.to_string());
+            }
+            Closing::Interview(slug) => {
+                meta.insert("interview".to_string(), slug.to_string());
+            }
         }
-        self.put_ticket_status(project_ref, reference, status, BTreeMap::new())
+        match answer {
+            Some(answer) => ticket.resolve(answer, now)?,
+            None => ticket.set_status(Status::Done, now)?,
+        }
+        Ok(meta)
     }
 
-    pub fn force_ticket_done(
-        &self,
-        project_ref: &str,
-        reference: &str,
-        reason: &str,
-    ) -> DomainResult<Ticket> {
-        let meta = forced(reason)?;
-        self.put_ticket_status(project_ref, reference, Status::Done, meta)
-    }
-
-    fn put_ticket_status(
-        &self,
-        project_ref: &str,
-        reference: &str,
-        status: Status,
-        meta: BTreeMap<String, String>,
-    ) -> DomainResult<Ticket> {
-        let project = self.project(project_ref)?;
-        let mut ticket = self.ticket(&project, reference)?;
-        let before = ticket.status;
-        ticket.set_status(status, self.clock.now())?;
-        self.tickets.put(self.stamped(&mut ticket))?;
-        self.record_ticket_event(
-            &ticket,
-            TicketEventKind::Status,
-            before.as_str(),
-            ticket.status.as_str(),
-            meta,
-        )?;
-        Ok(ticket)
-    }
-
-    pub fn check_done_gate(&self, project_ref: &str, reference: &str) -> DomainResult<()> {
-        let project = self.project(project_ref)?;
-        let ticket = self.ticket(&project, reference)?;
+    fn check_done_gate(&self, project: &Project, ticket: &Ticket) -> DomainResult<()> {
         if !project.require_verify || ticket.status == Status::Done {
             return Ok(());
         }
@@ -332,20 +365,23 @@ impl Folio {
             .filter(|entry| entry.kind == EntryKind::Handoff && !entry.is_draft())
             .map(|entry| entry.created_at)
             .max();
-        let run = entries
+        let runs = entries
             .iter()
             .filter_map(Entry::verify_run)
-            .filter(|run| handed_off.is_none_or(|at| run.at > at))
-            .max_by_key(|run| run.at);
-        let reason = match run {
-            Some(run) if run.failed > 0 => format!("verify run {} has failed checks", run.id),
-            Some(run) if run.passed > 0 => return Ok(()),
-            _ => "no passing verify run since the last handoff".to_string(),
+            .filter(|run| handed_off.is_none_or(|at| run.at > at));
+        let reason = match verification(runs) {
+            Verification::Passed => return Ok(()),
+            Verification::Failed { run_id } => format!("verify run {run_id} has failed checks"),
+            Verification::Incomplete { unchecked } => format!(
+                "no verify run since the last handoff covers {}",
+                unchecked.join(", ")
+            ),
+            Verification::Missing => "no passing verify run since the last handoff".to_string(),
         };
-        Err(DomainError::Conflict(format!(
-            "{reason}; run folio-verify --ticket {}, or pass --force <reason>",
-            ticket.slug
-        )))
+        Err(DomainError::Unverified {
+            ticket: ticket.slug.to_string(),
+            reason,
+        })
     }
 
     pub fn resolve_ticket(
@@ -355,8 +391,7 @@ impl Folio {
         answer: &str,
         detail: Option<&str>,
     ) -> DomainResult<Ticket> {
-        self.check_done_gate(project_ref, reference)?;
-        self.answer_ticket(project_ref, reference, answer, detail)
+        self.answer_ticket(project_ref, reference, answer, detail, &Closing::Verified)
     }
 
     pub fn force_resolve_ticket(
@@ -367,11 +402,8 @@ impl Folio {
         detail: Option<&str>,
         reason: &str,
     ) -> DomainResult<Ticket> {
-        let meta = forced(reason)?;
-        let ticket = self.answer_ticket(project_ref, reference, answer, detail)?;
-        let status = ticket.status.as_str();
-        self.record_ticket_event(&ticket, TicketEventKind::Status, status, status, meta)?;
-        Ok(ticket)
+        let closing = Closing::Forced(reason);
+        self.answer_ticket(project_ref, reference, answer, detail, &closing)
     }
 
     pub(crate) fn answer_ticket(
@@ -380,9 +412,10 @@ impl Folio {
         reference: &str,
         answer: &str,
         detail: Option<&str>,
+        closing: &Closing,
     ) -> DomainResult<Ticket> {
-        self.close_ticket(project_ref, reference, detail, |ticket, now| {
-            ticket.resolve(answer, now)
+        self.close_ticket(project_ref, reference, detail, |project, ticket, now| {
+            self.finish_ticket(project, ticket, closing, Some(answer), now)
         })
     }
 
@@ -393,8 +426,9 @@ impl Folio {
         answer: &str,
         detail: Option<&str>,
     ) -> DomainResult<Ticket> {
-        self.close_ticket(project_ref, reference, detail, |ticket, now| {
-            ticket.cancel(answer, now)
+        self.close_ticket(project_ref, reference, detail, |_, ticket, now| {
+            ticket.cancel(answer, now)?;
+            Ok(BTreeMap::new())
         })
     }
 
@@ -403,7 +437,11 @@ impl Folio {
         project_ref: &str,
         reference: &str,
         detail: Option<&str>,
-        close: impl FnOnce(&mut Ticket, DateTime<Utc>) -> DomainResult<()>,
+        close: impl FnOnce(
+            &Project,
+            &mut Ticket,
+            DateTime<Utc>,
+        ) -> DomainResult<BTreeMap<String, String>>,
     ) -> DomainResult<Ticket> {
         let project = self.project(project_ref)?;
         let mut ticket = self.ticket(&project, reference)?;
@@ -414,7 +452,7 @@ impl Folio {
         }
         let now = self.clock.now();
         let before = ticket.status;
-        close(&mut ticket, now)?;
+        let meta = close(&project, &mut ticket, now)?;
         if let Some(detail) = detail {
             let body = detail.trim();
             if !body.is_empty() {
@@ -441,7 +479,7 @@ impl Folio {
             TicketEventKind::Resolved,
             before.as_str(),
             ticket.status.as_str(),
-            BTreeMap::new(),
+            meta,
         )?;
         Ok(ticket)
     }
@@ -568,7 +606,7 @@ impl Folio {
             from,
             to,
             &self.actor,
-            "cli",
+            &self.source,
             "",
             self.clock.now(),
             meta,
@@ -587,12 +625,4 @@ impl Folio {
         events.sort_by_key(|event| event.at);
         Ok(events)
     }
-}
-
-fn forced(reason: &str) -> DomainResult<BTreeMap<String, String>> {
-    let reason = reason.trim();
-    if reason.is_empty() {
-        return Err(DomainError::Required { field: "reason" });
-    }
-    Ok(BTreeMap::from([("forced".to_string(), reason.to_string())]))
 }

@@ -303,7 +303,7 @@ fn a_first_line_without_a_time_takes_the_first_time_of_the_transcript() {
         .unwrap();
 
     let time = |minute| format!("2026-01-02T10:{minute}:00+00:00");
-    assert_eq!(parsed.started_at.to_rfc3339(), time("00"));
+    assert_eq!(parsed.started_at.unwrap().to_rfc3339(), time("00"));
     assert_eq!(parsed.ended_at.unwrap().to_rfc3339(), time("05"));
     assert_eq!(parsed.events[0].at.to_rfc3339(), time("00"));
     assert_eq!(parsed.events.last().unwrap().at.to_rfc3339(), time("05"));

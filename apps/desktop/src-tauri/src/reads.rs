@@ -1,8 +1,8 @@
 use folio_application::Folio;
-use folio_application::input::{DecisionFilter, EntryUpdate, FeedbackFilter, SearchQuery};
+use folio_application::input::{DecisionFilter, EntryUpdate, FeedbackFilter};
 use folio_domain::{
     Decision, DecisionStatus, DomainResult, Entry, EntryFilter, EntryKind, Feedback,
-    FeedbackStatus, Knowledge, Plan, SearchHit, SearchKind, TicketEvent,
+    FeedbackStatus, Knowledge, Plan, TicketEvent,
 };
 
 pub fn list_plans(folio: &Folio, project: &str) -> DomainResult<Vec<Plan>> {
@@ -106,19 +106,6 @@ pub fn show_knowledge(folio: &Folio, reference: &str) -> DomainResult<Knowledge>
     folio.get_knowledge(reference)
 }
 
-pub fn search(
-    folio: &Folio,
-    text: &str,
-    project: Option<&str>,
-    kind: Option<&str>,
-) -> DomainResult<Vec<SearchHit>> {
-    folio.search(&SearchQuery {
-        text: text.to_string(),
-        project: project.map(ToString::to_string),
-        kind: kind.map(SearchKind::parse).transpose()?,
-    })
-}
-
 pub fn list_feedback(
     folio: &Folio,
     project: &str,
@@ -140,7 +127,7 @@ mod tests {
     use super::{
         decision_versions, list_decisions, list_entries, list_feedback, list_knowledge, list_plans,
         resolve_ticket, save_entry,
-        search, show_decision, show_entry, show_knowledge, ticket_events,
+        show_decision, show_entry, show_knowledge, ticket_events,
     };
     use crate::state;
 
@@ -464,42 +451,6 @@ mod tests {
 
         assert_eq!(notes.len(), 1);
         assert_eq!(note.title, "Lock contention");
-    }
-
-    #[test]
-    fn searches_titles_and_bodies() {
-        let workspace = workspace();
-        workspace
-            .folio
-            .write_entry(draft(
-                folio_domain::EntryKind::Doc,
-                "Architecture",
-                "The socket lives here",
-            ))
-            .unwrap();
-
-        let hits = search(&workspace.folio, "socket", None, None).unwrap();
-
-        assert_eq!(hits.len(), 1);
-        assert_eq!(hits[0].kind, folio_domain::SearchKind::Doc);
-        assert_eq!(hits[0].slug.as_deref(), Some("architecture"));
-    }
-
-    #[test]
-    fn search_can_scope_to_one_kind() {
-        let workspace = workspace();
-        workspace
-            .folio
-            .write_entry(draft(
-                folio_domain::EntryKind::Doc,
-                "Architecture",
-                "The socket lives here",
-            ))
-            .unwrap();
-
-        let hits = search(&workspace.folio, "socket", None, Some("ticket")).unwrap();
-
-        assert!(hits.is_empty());
     }
 
     #[test]

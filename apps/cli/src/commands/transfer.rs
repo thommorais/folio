@@ -1,7 +1,5 @@
 use std::path::{Path, PathBuf};
 
-use folio_adapter_markdown::MarkdownStore;
-
 use crate::scope::{resolve_project, workspace_root};
 use crate::{output, runtime, scope, transfer};
 
@@ -13,7 +11,7 @@ pub(super) fn export(
     let root = workspace_root(root)?;
     let project = scope::require(&root, project)?;
     let _lock = runtime::lock(root.clone())?;
-    let found = resolve_project(&MarkdownStore::new(root.clone()), &project)?;
+    let found = resolve_project(&runtime::build(root.clone()), &project)?;
     let count = transfer::export(&root, found.slug.as_str(), dir)?;
     output::exported(found.slug.as_str(), count);
     Ok(())

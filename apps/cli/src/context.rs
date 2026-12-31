@@ -1,8 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 
-use folio_adapter_markdown::MarkdownStore;
-use folio_application::{Choice, Pinned, Resume, Rule};
+use folio_application::{Choice, Folio, Pinned, Resume, Rule};
 use folio_domain::{HandoffOutcome, Project, Ticket};
 use serde_json::{Value, json};
 
@@ -58,17 +57,17 @@ fn first_prose_line(body: &str) -> &str {
 
 impl Context {
     fn build(
+        folio: &Folio,
         root: &Path,
         project: &Project,
         directory: &Path,
         explicit: Option<String>,
         flags: &[String],
     ) -> anyhow::Result<Self> {
-        let folio = runtime::build(root.to_path_buf());
         let slug = project.slug.as_str();
         let checkout = checkout_of(directory);
         let (ticket, focus) =
-            match resolve_session_ticket(root, &folio, project, &checkout, explicit)? {
+            match resolve_session_ticket(root, folio, project, &checkout, explicit)? {
                 Choice::Found(ticket) => {
                     let resume = folio.resume(slug, ticket.slug.as_str())?;
                     (Some(ticket), Focus::Ticket(Box::new(resume)))
@@ -228,15 +227,15 @@ pub fn show(
     rules: Vec<String>,
 ) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
-    let store = MarkdownStore::new(root.clone());
+    let folio = runtime::build(root.clone());
     let directory = env::current_dir()?;
     let project = match project {
-        Some(reference) => resolve_project(&store, &reference)?,
-        None => hook_project(&root, &store, &directory)?.ok_or_else(|| {
+        Some(reference) => resolve_project(&folio, &reference)?,
+        None => hook_project(&root, &folio, &directory)?.ok_or_else(|| {
             Failure::usage("no project: pass --project, or run `folio use PROJECT --here`")
         })?,
     };
-    let context = Context::build(&root, &project, &directory, ticket, &rules)?;
+    let context = Context::build(&folio, &root, &project, &directory, ticket, &rules)?;
     if output::is_json() {
         println!("{}", context.json());
     } else {
@@ -251,15 +250,15 @@ pub fn session_start(root: Option<PathBuf>, payload: &serde_json::Value) -> anyh
         .and_then(serde_json::Value::as_str)
         .map(PathBuf::from);
     let root = workspace_root(root.or(cwd.clone()))?;
-    let store = MarkdownStore::new(root.clone());
+    let folio = runtime::build(root.clone());
     let directory = match cwd.clone() {
         Some(cwd) => cwd,
         None => env::current_dir()?,
     };
-    let Some(project) = hook_project(&root, &store, &directory)? else {
+    let Some(project) = hook_project(&root, &folio, &directory)? else {
         return Ok(());
     };
-    let context = Context::build(&root, &project, &directory, None, &[])?;
+    let context = Context::build(&folio, &root, &project, &directory, None, &[])?;
     if let Focus::Ticket(resume) = &context.focus {
         usage::resumed(&root, resume.ticket.id.as_str(), None);
     }

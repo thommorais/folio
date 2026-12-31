@@ -12,15 +12,13 @@ use flate2::write::GzEncoder;
 use folio_adapter_claude::ClaudeSource;
 use folio_adapter_codex::CodexSource;
 use folio_adapter_git::{GitIgnore, GitWorkTree};
-use folio_adapter_markdown::MarkdownStore;
 use folio_application::Folio;
 use folio_application::capture::{CaptureSource, SessionRef};
 use folio_application::capture_service::{
     CaptureService, Import, ImportRequest, RawArchive, Trigger,
 };
-use folio_application::ports::{ProjectStore, SessionStore};
 use folio_domain::{
-    CapturePolicy, DomainError, DomainResult, Project, Session, Slug, session_storage_key,
+    CapturePolicy, DomainError, DomainResult, Project, Session, session_storage_key,
 };
 
 use crate::cli::{Agent, CaptureAction};
@@ -30,7 +28,7 @@ use crate::integrations;
 use crate::observation::{self, Attempt, Observation};
 use crate::output;
 use crate::runtime;
-use crate::scope::{self, live_projects, workspace_root};
+use crate::scope::{self, resolve_project, workspace_root};
 
 pub const POST_TOOL: &str = "post-tool";
 const RAW: &str = ".folio/capture/raw";
@@ -47,7 +45,9 @@ pub fn run(root: Option<PathBuf>, command: CaptureAction) -> anyhow::Result<()> 
             with_thinking,
             force: _,
         } => {
-            let target = Target::find(root, capture_source(source), path, project)?;
+            let root = workspace_root(root)?;
+            let folio = runtime::build(root.clone());
+            let target = Target::find(&folio, root, capture_source(source), path, project)?;
             import(target, since, dry_run, with_thinking)
         }
         CaptureAction::Watch {
@@ -58,7 +58,9 @@ pub fn run(root: Option<PathBuf>, command: CaptureAction) -> anyhow::Result<()> 
             once,
             with_thinking,
         } => {
-            let target = Target::find(root, capture_source(source), path, project)?;
+            let root = workspace_root(root)?;
+            let folio = runtime::build(root.clone());
+            let target = Target::find(&folio, root, capture_source(source), path, project)?;
             watch(target, interval, once, with_thinking)
         }
         CaptureAction::Prune {
@@ -69,9 +71,9 @@ pub fn run(root: Option<PathBuf>, command: CaptureAction) -> anyhow::Result<()> 
     }
 }
 
-struct Target {
+struct Target<'a> {
+    folio: &'a Folio,
     root: PathBuf,
-    folio: Folio,
     project: Project,
     source: &'static dyn CaptureSource,
     origin: PathBuf,
@@ -79,9 +81,10 @@ struct Target {
     ticket: Option<String>,
 }
 
-impl Target {
+impl<'a> Target<'a> {
     fn find(
-        root: Option<PathBuf>,
+        folio: &'a Folio,
+        root: PathBuf,
         source: &'static dyn CaptureSource,
         path: Option<PathBuf>,
         project: Option<String>,
@@ -94,28 +97,22 @@ impl Target {
                 .next()
                 .context("no capture root")?,
         };
-        let root = workspace_root(root)?;
-        let store = MarkdownStore::new(root.clone());
-        let projects = live_projects(&store)?;
+        let mut projects = folio.list_projects()?;
         if projects.is_empty() {
             bail!("no projects; create one with folio project create");
         }
         let project = match scope::optional(&root, project)? {
-            Some(reference) => {
-                let slug = Slug::parse(&reference)?;
-                ProjectStore::by_slug(&store, &slug)?
-                    .filter(|project| !project.audit.is_deleted())
-                    .ok_or_else(|| Failure::not_found(format!("project {reference} not found")))?
-            }
-            None if projects.len() == 1 => projects[0].clone(),
+            Some(reference) => resolve_project(folio, &reference)?,
+            None if projects.len() == 1 => projects.remove(0),
             None => bail!(Failure::rejected(
                 "workspace has several projects; pass --project"
             )),
         };
-        Self::open(root, project, source, origin)
+        Self::open(folio, root, project, source, origin)
     }
 
     fn open(
+        folio: &'a Folio,
         root: PathBuf,
         project: Project,
         source: &'static dyn CaptureSource,
@@ -129,7 +126,7 @@ impl Target {
             )));
         }
         Ok(Self {
-            folio: runtime::build(root.clone()),
+            folio,
             root,
             project,
             source,
@@ -146,7 +143,7 @@ impl Target {
         channel: Channel,
         trigger: Trigger,
     ) -> anyhow::Result<Import> {
-        let imported = with_service(&self.root, &self.folio, channel, |service| {
+        let imported = with_service(&self.root, self.folio, channel, |service| {
             service.import(&ImportRequest {
                 project: &self.project.id,
                 source: self.source,
@@ -194,7 +191,6 @@ fn with_service<T>(
 ) -> T {
     act(&CaptureService {
         folio,
-        blobs: &MarkdownStore::new(root.to_path_buf()),
         raw: &GzipArchive { root },
         consent: &Notices { root, channel },
         work_tree: &GitWorkTree,
@@ -363,13 +359,19 @@ pub fn import_from_hook(
         Some(cwd) => cwd,
         None => env::current_dir()?,
     };
-    let Some(project) = scope::hook_project(&root, &MarkdownStore::new(root.clone()), &directory)?
-    else {
+    let folio = runtime::build(root.clone());
+    let Some(project) = scope::hook_project(&root, &folio, &directory)? else {
         bail!(Failure::rejected(
             "no default project; run `folio use PROJECT --here` in this folder"
         ));
     };
-    let target = Target::open(root, project, &ClaudeSource, PathBuf::from(transcript))?;
+    let target = Target::open(
+        &folio,
+        root,
+        project,
+        &ClaudeSource,
+        PathBuf::from(transcript),
+    )?;
     let channel = if event == "pre-compact" {
         Channel::Unseen
     } else {
@@ -420,8 +422,8 @@ pub fn observe(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
                 .map(Path::to_path_buf)
         })
         .ok_or_else(|| rejected("no workspace above project: pass --root"))?;
-    let store = MarkdownStore::new(root.clone());
-    let Some(project) = scope::hook_project(&root, &store, &observation.project)? else {
+    let folio = runtime::build(root.clone());
+    let Some(project) = scope::hook_project(&root, &folio, &observation.project)? else {
         return skipped("no project is bound to this folder");
     };
     if project.capture == CapturePolicy::Off {
@@ -433,7 +435,7 @@ pub fn observe(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
     observation.bound_project = project.slug.to_string();
     observation.queued_at = Some(Utc::now());
     observation::enqueue(&root, &observation)?;
-    observation::drain(&root, |waiting| capture_observation(&root, &store, waiting))?;
+    observation::drain(&root, |waiting| capture_observation(&root, &folio, waiting))?;
     answer(serde_json::json!({
         "status": "enqueued",
         "queued": observation::queued(&root),
@@ -450,7 +452,7 @@ fn is_other_session(source: &dyn CaptureSource, observation: &Observation) -> Do
 
 fn capture_observation(
     root: &Path,
-    store: &MarkdownStore,
+    folio: &Folio,
     observation: &Observation,
 ) -> anyhow::Result<Attempt> {
     let Some(host) = integrations::host(&observation.source_app)? else {
@@ -466,11 +468,12 @@ fn capture_observation(
     if is_other_session(source, observation)? {
         return Ok(Attempt::Refused(OTHER_SESSION.to_string()));
     }
-    let project = scope::resolve_project(store, &observation.bound_project)?;
+    let project = resolve_project(folio, &observation.bound_project)?;
     if project.capture == CapturePolicy::Off {
         return Ok(Attempt::Done);
     }
     let target = Target::open(
+        folio,
         root.to_path_buf(),
         project,
         source,
@@ -539,11 +542,11 @@ impl RawArchive for GzipArchive<'_> {
 
 fn status(root: Option<PathBuf>) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
-    let store = MarkdownStore::new(root.clone());
+    let folio = runtime::build(root.clone());
     let mut sessions = 0usize;
     let mut events = 0usize;
-    for project in live_projects(&store)? {
-        for session in SessionStore::list(&store, &project.id)? {
+    for project in folio.list_projects()? {
+        for session in folio.list_sessions(&project)? {
             sessions += 1;
             events += session.event_count as usize;
         }
