@@ -15,6 +15,7 @@ pub mod knowledge;
 pub mod plan;
 pub mod project;
 pub mod provenance;
+pub mod ranking;
 pub mod relation;
 pub mod search;
 pub mod session;
@@ -41,6 +42,7 @@ pub use knowledge::Knowledge;
 pub use plan::{Plan, PlanFilter, PlanStatus};
 pub use project::{CapturePolicy, Project, has_tags};
 pub use provenance::{EntrySource, Provenance};
+pub use ranking::startable;
 pub use search::{SearchHit, SearchKind, search_snippet};
 pub use session::{
     CLAUDE_CODE, Session, SessionActor, SessionEvent, SessionEventKind, SessionStatus,

@@ -1512,6 +1512,43 @@ fn the_frontier_lists_the_children_that_can_start() {
 }
 
 #[test]
+fn startable_tickets_cover_a_project_or_one_parent() {
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Feature");
+    for (title, parent, depends_on, priority) in [
+        ("Part", Some("feature"), vec![], Priority::Low),
+        ("Later part", Some("feature"), vec!["part"], Priority::High),
+        ("Loose", None, vec![], Priority::Medium),
+    ] {
+        folio
+            .create_ticket(
+                "acme-web",
+                NewTicket {
+                    title: title.to_string(),
+                    parent: parent.map(String::from),
+                    depends_on: depends_on.into_iter().map(String::from).collect(),
+                    priority,
+                    ..NewTicket::default()
+                },
+            )
+            .unwrap();
+    }
+    let slugs = |parent| {
+        folio
+            .startable_tickets("acme-web", parent)
+            .unwrap()
+            .iter()
+            .map(|ticket| ticket.slug.to_string())
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(slugs(None), ["part", "loose"]);
+    assert_eq!(slugs(Some("feature")), ["part"]);
+    assert!(folio.startable_tickets("acme-web", Some("nope")).is_err());
+}
+
+#[test]
 fn lists_the_tickets_of_an_assignee() {
     let folio = folio();
     let project = project(&folio);

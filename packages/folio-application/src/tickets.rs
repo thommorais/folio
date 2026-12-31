@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use chrono::{DateTime, Utc};
 use folio_domain::{
     DomainError, DomainResult, Entry, EntryKind, Id, Project, Slug, Status, Ticket, TicketEvent,
-    TicketEventKind, TicketFilter, Verification, VerifyRun, verification,
+    TicketEventKind, TicketFilter, Verification, VerifyRun, startable, verification,
 };
 
 use crate::{Folio, NewTicket, TicketUpdate};
@@ -91,7 +91,7 @@ impl Folio {
         tickets.sort_by(|left, right| {
             status_rank(left.status)
                 .cmp(&status_rank(right.status))
-                .then(priority_rank(right.priority).cmp(&priority_rank(left.priority)))
+                .then(right.priority.cmp(&left.priority))
                 .then(left.title.to_lowercase().cmp(&right.title.to_lowercase()))
         });
         Ok(tickets)
@@ -532,6 +532,22 @@ impl Folio {
         Ok(frontier)
     }
 
+    pub fn startable_tickets(
+        &self,
+        project_ref: &str,
+        parent: Option<&str>,
+    ) -> DomainResult<Vec<Ticket>> {
+        let project = self.project(project_ref)?;
+        let parent = parent
+            .map(|reference| self.ticket(&project, reference))
+            .transpose()?;
+        let tickets = self.tickets.list(&project.id)?;
+        Ok(startable(
+            &tickets,
+            parent.as_ref().map(|ticket| &ticket.id),
+        ))
+    }
+
     fn ticket_ids(&self, project: &Project, references: &[String]) -> DomainResult<Vec<Id>> {
         references
             .iter()
@@ -578,14 +594,6 @@ fn status_rank(status: Status) -> u8 {
         Status::Open => 3,
         Status::Done => 4,
         Status::Cancelled => 5,
-    }
-}
-
-fn priority_rank(priority: folio_domain::Priority) -> u8 {
-    match priority {
-        folio_domain::Priority::High => 3,
-        folio_domain::Priority::Medium => 2,
-        folio_domain::Priority::Low => 1,
     }
 }
 
