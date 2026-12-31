@@ -74,6 +74,12 @@ pub trait EntryStore: Send + Sync {
     ) -> DomainResult<Option<folio_domain::Entry>>;
     fn list(&self, project: &Id) -> DomainResult<Vec<folio_domain::Entry>>;
     fn delete(&self, entry: &folio_domain::Entry) -> DomainResult<()>;
+    fn put_check_log(
+        &self,
+        entry: &folio_domain::Entry,
+        check: &str,
+        log: &str,
+    ) -> DomainResult<()>;
 }
 
 pub trait DecisionStore: Send + Sync {

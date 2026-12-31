@@ -1494,6 +1494,14 @@ pub enum WorklogCommand {
         #[command(flatten)]
         page: Page,
     },
+    #[command(about = "Keep the complete output of a check in a compressed file beside its log")]
+    Attach {
+        log: String,
+        #[arg(help = "the output, or - for stdin")]
+        output: String,
+        #[arg(long, help = "the check, such as test or apps/web:test")]
+        check: String,
+    },
     #[command(about = "Delete a log")]
     Delete { log: String },
 }

@@ -1,6 +1,8 @@
+pub mod capture;
 pub mod check;
 pub mod cli;
 pub mod detect;
+pub mod diagnostics;
 pub mod fallow;
 pub mod folio;
 pub mod guard;

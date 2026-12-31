@@ -5,6 +5,8 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use flate2::Compression;
+use flate2::write::GzEncoder;
 use folio_application::ports::{
     ClaimStore, DecisionStore, EntryStore, FeedbackStore, InterviewEventStore, InterviewStore,
     KnowledgeStore, PlanStore, ProjectStore, Revision, SessionBlobStore, SessionEventStore,
@@ -433,8 +435,54 @@ impl EntryStore for MarkdownStore {
 
     fn delete(&self, entry: &Entry) -> DomainResult<()> {
         let project = self.project_dir_by_id(&entry.project_id)?;
-        remove_record(&self.entry_path(&project, entry))
+        let path = self.entry_path(&project, entry);
+        for log in check_logs(&path, entry)? {
+            remove_record(&log)?;
+        }
+        remove_record(&path)
     }
+
+    fn put_check_log(&self, entry: &Entry, check: &str, log: &str) -> DomainResult<()> {
+        let project = self.project_dir_by_id(&entry.project_id)?;
+        let path = self.entry_path(&project, entry).with_file_name(format!(
+            "{}.{}{CHECK_LOG}",
+            entry.id,
+            file_name(check)
+        ));
+        let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
+        encoder.write_all(log.as_bytes()).map_err(io_error)?;
+        write_atomic(&path, &encoder.finish().map_err(io_error)?)
+    }
+}
+
+const CHECK_LOG: &str = ".log.gz";
+
+fn check_logs(record: &Path, entry: &Entry) -> DomainResult<Vec<PathBuf>> {
+    let Some(folder) = record.parent().filter(|folder| folder.exists()) else {
+        return Ok(Vec::new());
+    };
+    let own = format!("{}.", entry.id);
+    let mut logs = Vec::new();
+    for file in fs::read_dir(folder).map_err(io_error)? {
+        let file = file.map_err(io_error)?;
+        let name = file.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with(&own) && name.ends_with(CHECK_LOG) {
+            logs.push(file.path());
+        }
+    }
+    Ok(logs)
+}
+
+fn file_name(check: &str) -> String {
+    check.bytes().fold(String::new(), |mut name, byte| {
+        if byte.is_ascii_alphanumeric() || b"-_".contains(&byte) {
+            name.push(char::from(byte));
+        } else {
+            name.push_str(&format!("%{byte:02X}"));
+        }
+        name
+    })
 }
 
 impl KnowledgeStore for MarkdownStore {
@@ -578,7 +626,7 @@ fn parse_record(text: &str) -> DomainResult<(Frontmatter, String)> {
     Ok((frontmatter, body.trim_end().to_string()))
 }
 
-fn write_atomic(path: &Path, content: &str) -> DomainResult<()> {
+fn write_atomic(path: &Path, content: impl AsRef<[u8]>) -> DomainResult<()> {
     let parent = path
         .parent()
         .ok_or_else(|| DomainError::Storage("record path has no parent".to_string()))?;

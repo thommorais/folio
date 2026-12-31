@@ -1,6 +1,7 @@
 use std::thread;
 use std::time::{Duration, Instant};
 
+use folio_verify::capture::MAX_CAPTURE;
 use folio_verify::runner::{Cancel, Command, display, go_duration, run, trim};
 
 fn command(argv: &[&str], timeout: Duration) -> (Command, tempfile::TempDir) {
@@ -94,6 +95,30 @@ fn run_stops_when_cancelled() {
     assert!(start.elapsed() < Duration::from_secs(5));
     assert!(!r.timed_out);
     assert_eq!(r.exit_code, -1);
+    assert!(
+        r.output.ends_with("the run was interrupted"),
+        "{}",
+        r.output
+    );
+}
+
+#[test]
+fn run_holds_a_limited_part_of_a_very_long_output() {
+    let (c, _dir) = command(
+        &[
+            "sh",
+            "-c",
+            "echo first; head -c 40000000 /dev/zero | tr '\\0' x; echo; echo last; exit 1",
+        ],
+        Duration::from_secs(30),
+    );
+
+    let r = run(&c, &Cancel::default());
+
+    assert_eq!(r.exit_code, 1);
+    assert!(r.complete.starts_with("first\n") && r.complete.ends_with("\nlast\n"));
+    assert!(r.complete.len() < MAX_CAPTURE + 100, "{}", r.complete.len());
+    assert_eq!(r.left_out, 40_000_000 + 12 - MAX_CAPTURE);
 }
 
 #[test]

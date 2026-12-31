@@ -3,6 +3,7 @@ use std::io::{self, Write};
 use std::process::{Command, Stdio};
 use std::thread;
 
+use serde::Deserialize;
 use verify_events::{Check, Status};
 
 use crate::check::FILE_SCOPE;
@@ -102,12 +103,27 @@ fn covered(checks: &[Check]) -> String {
         .join(",")
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Logged {
+    pub id: String,
+    pub note: String,
+}
+
+impl Logged {
+    fn none(note: impl Into<String>) -> Self {
+        Self {
+            id: String::new(),
+            note: note.into(),
+        }
+    }
+}
+
 pub fn log(
     target: &Target,
     evidence: &Evidence,
     body: &str,
     run: &dyn Fn(&[String], &str) -> io::Result<Ran>,
-) -> String {
+) -> Logged {
     let mut argv: Vec<String> = ["folio", "worklog", "write", "-"]
         .map(String::from)
         .to_vec();
@@ -139,25 +155,143 @@ pub fn log(
     let ran = match ran {
         Ok(ran) => ran,
         Err(err) if err.kind() == io::ErrorKind::NotFound => {
-            return "folio is not installed, so the run log was not written.".into();
+            return Logged::none("folio is not installed, so the run log was not written.");
         }
         Err(err) => {
-            return format!("folio is not available, so the run log was not written: {err}");
+            return Logged::none(format!(
+                "folio is not available, so the run log was not written: {err}"
+            ));
         }
     };
     let stderr = ran.stderr.trim();
     match ran.code {
         0 => {
             let id = ran.stdout.trim().lines().next().unwrap_or_default();
-            format!("Wrote the run log to {} as work log {id}.", target.name())
+            Logged {
+                id: id.into(),
+                note: format!("Wrote the run log to {} as work log {id}.", target.name()),
+            }
         }
-        2 => format!("folio refused the command, so the run log was not written: {stderr}"),
-        3 => format!(
+        2 => Logged::none(format!(
+            "folio refused the command, so the run log was not written: {stderr}"
+        )),
+        3 => Logged::none(format!(
             "folio did not find {}, so the run log was not written.",
             target.name()
-        ),
-        4 => format!("folio refused the run log, so it was not written: {stderr}"),
-        _ => format!("folio is not available, so the run log was not written: {stderr}"),
+        )),
+        4 => Logged::none(format!(
+            "folio refused the run log, so it was not written: {stderr}"
+        )),
+        _ => Logged::none(format!(
+            "folio is not available, so the run log was not written: {stderr}"
+        )),
+    }
+}
+
+#[derive(Deserialize)]
+struct Kept {
+    cut: bool,
+    redacted: usize,
+}
+
+pub fn keep_outputs(
+    target: &Target,
+    log: &str,
+    checks: &[Check],
+    run: &dyn Fn(&[String], &str) -> io::Result<Ran>,
+) -> Vec<String> {
+    let failed: Vec<&Check> = checks
+        .iter()
+        .filter(|check| check.status == Status::Fail)
+        .collect();
+    let counted = |count: usize| match count {
+        1 => "1 failed check".to_string(),
+        n => format!("{n} failed checks"),
+    };
+    if failed.is_empty() {
+        return Vec::new();
+    }
+    if log.is_empty() {
+        return vec![format!(
+            "The complete output of {} was not kept, because there is no work log.",
+            counted(failed.len())
+        )];
+    }
+    let (mut kept, mut redacted) = (0, 0);
+    let mut shortened = Vec::new();
+    let mut lost = Vec::new();
+    for check in failed {
+        let name = if check.package.is_empty() {
+            check.name.clone()
+        } else {
+            format!("{}:{}", check.package, check.name)
+        };
+        let output = if check.log.is_empty() {
+            &check.output
+        } else {
+            &check.log
+        };
+        match keep(target, log, &name, output, run) {
+            Ok(result) => {
+                kept += 1;
+                redacted += result.redacted;
+                if result.cut {
+                    shortened.push(format!(
+                        "The kept output of {name} was cut to 2 MB. Its middle is left out."
+                    ));
+                }
+            }
+            Err(reason) => lost.push(format!(
+                "The complete output of {name} was not kept: {reason}"
+            )),
+        }
+    }
+    let mut notes = Vec::new();
+    if kept > 0 {
+        let complete = if shortened.is_empty() {
+            "complete "
+        } else {
+            ""
+        };
+        notes.push(format!(
+            "Kept the {complete}output of {} with the work log.",
+            counted(kept)
+        ));
+    }
+    notes.extend(shortened);
+    if redacted > 0 {
+        let secrets = if redacted == 1 { "secret" } else { "secrets" };
+        notes.push(format!(
+            "Replaced {redacted} possible {secrets} in the kept output. Other secrets can remain."
+        ));
+    }
+    notes.extend(lost);
+    notes
+}
+
+fn keep(
+    target: &Target,
+    log: &str,
+    name: &str,
+    output: &str,
+    run: &dyn Fn(&[String], &str) -> io::Result<Ran>,
+) -> Result<Kept, String> {
+    let mut argv: Vec<String> = [
+        "folio", "worklog", "attach", log, "-", "--check", name, "--json",
+    ]
+    .map(String::from)
+    .to_vec();
+    if !target.project.is_empty() {
+        argv.extend(["--project".into(), target.project.clone()]);
+    }
+    let ran = run(&argv, output).map_err(|err| err.to_string())?;
+    match ran.code {
+        0 => serde_json::from_str(&ran.stdout)
+            .map_err(|err| format!("folio gave an answer that is not readable: {err}")),
+        2 if ran.stderr.contains("unrecognized subcommand") => {
+            Err("this folio does not support it. Install the current folio.".into())
+        }
+        _ => Err(ran.stderr.trim().to_string()),
     }
 }
 
