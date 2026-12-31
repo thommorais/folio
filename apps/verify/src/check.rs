@@ -164,6 +164,11 @@ fn measure(
             outcome.left_out
         ));
     }
+    let output = extraction
+        .rest
+        .as_ref()
+        .map(|rest| runner::trim(rest, runner::MAX_LINES, runner::MAX_BYTES));
+    let output_cut = output.is_some() || outcome.output != outcome.complete.trim_end_matches('\n');
     let result = Check {
         name: step.check.to_string(),
         status: if outcome.exit_code == 0 {
@@ -176,8 +181,8 @@ fn measure(
         exit_code: Some(outcome.exit_code),
         not_started: outcome.not_started,
         duration_ms: i64::try_from(outcome.duration.as_millis()).unwrap_or(i64::MAX),
-        output_cut: outcome.output != outcome.complete.trim_end_matches('\n'),
-        output: outcome.output,
+        output_cut,
+        output: output.unwrap_or(outcome.output),
         log: if outcome.exit_code == 0 {
             String::new()
         } else {

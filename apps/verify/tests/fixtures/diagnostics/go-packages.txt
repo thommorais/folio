@@ -1,0 +1,38 @@
+noise from a
+--- FAIL: TestSame (0.05s)
+    --- FAIL: TestSame/sub (0.00s)
+        x_test.go:3: got 1
+            want 2
+--- FAIL: TestParA (0.01s)
+    x_test.go:5: par a 0
+    x_test.go:5: par a 1
+    x_test.go:5: par a 2
+    x_test.go:5: a broke
+FAIL
+FAIL	example.com/x/a	0.317s
+noise from b
+--- FAIL: TestSame (0.05s)
+    --- FAIL: TestSame/sub (0.00s)
+        x_test.go:3: got 1
+            want 2
+--- FAIL: TestZ (0.00s)
+panic: assignment to entry in nil map [recovered, repanicked]
+
+goroutine 9 [running]:
+testing.tRunner.func1.2({0x102672860, 0x1026ad120})
+	/opt/homebrew/Cellar/go/1.27.4/libexec/src/testing/testing.go:2125 +0x1a0
+testing.tRunner.func1()
+	/opt/homebrew/Cellar/go/1.27.4/libexec/src/testing/testing.go:2128 +0x2c8
+panic({0x102672860?, 0x1026ad120?})
+	/opt/homebrew/Cellar/go/1.27.4/libexec/src/runtime/panic.go:859 +0x120
+example.com/x/b.TestZ(0x348ee9a8908?)
+	/repo/b/x_test.go:7 +0x34
+testing.tRunner(0x348ee9a8908, 0x10268f7d0)
+	/opt/homebrew/Cellar/go/1.27.4/libexec/src/testing/testing.go:2195 +0xc4
+created by testing.(*T).Run in goroutine 1
+	/opt/homebrew/Cellar/go/1.27.4/libexec/src/testing/testing.go:2260 +0x3b8
+FAIL	example.com/x/b	0.303s
+FAIL	example.com/x/bad [build failed]
+FAIL
+# example.com/x/bad [example.com/x/bad.test]
+bad/b.go:2:23: cannot use "x" (untyped string constant) as int value in return statement

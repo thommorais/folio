@@ -94,14 +94,14 @@ fn go_test_gives_subtests_and_panics() {
     assert_eq!(
         places(&found),
         [
-            ("TestA/sub", "x_test.go", 3, 0),
-            ("TestB", "x_test.go", 4, 0),
-            ("TestZ", "/repo/x_test.go", 5, 0)
+            ("x.TestA/sub", "x_test.go", 3, 0),
+            ("x.TestB", "x_test.go", 4, 0),
+            ("x.TestZ", "/repo/x_test.go", 5, 0)
         ]
     );
-    assert_eq!(only(&found, "TestA/sub").message, "got 1\n    want 2");
+    assert_eq!(only(&found, "x.TestA/sub").message, "got 1\n    want 2");
     assert!(
-        only(&found, "TestZ")
+        only(&found, "x.TestZ")
             .message
             .starts_with("panic: assignment to entry in nil map")
     );
@@ -298,4 +298,216 @@ fn diagnostics_over_the_limit_are_counted() {
         "{}",
         found.note
     );
+}
+
+#[test]
+fn go_test_text_names_the_package_of_each_test() {
+    let found = extract(&sample("go-packages"));
+
+    assert_eq!(
+        places(&found),
+        [
+            ("example.com/x/a.TestSame/sub", "x_test.go", 3, 0),
+            ("example.com/x/a.TestParA", "x_test.go", 5, 0),
+            ("example.com/x/b.TestSame/sub", "x_test.go", 3, 0),
+            ("example.com/x/b.TestZ", "/repo/b/x_test.go", 7, 0),
+            ("", "bad/b.go", 2, 23),
+        ]
+    );
+    assert!(found.diagnostics.iter().all(|d| d.count == 1));
+}
+
+#[test]
+fn go_test_json_gives_each_failed_test_and_build_error() {
+    let found = extract(&sample("go-json"));
+
+    assert_eq!(
+        places(&found),
+        [
+            ("", "bad/b.go", 2, 23),
+            ("example.com/x/a.TestSame/sub", "x_test.go", 3, 0),
+            ("example.com/x/a.TestParA", "x_test.go", 5, 0),
+            ("example.com/x/b.TestSame/sub", "x_test.go", 3, 0),
+            ("example.com/x/b.TestZ", "/repo/b/x_test.go", 7, 0),
+        ]
+    );
+    assert_eq!(
+        only(&found, "example.com/x/a.TestSame/sub").message,
+        "got 1\n    want 2"
+    );
+    assert_eq!(only(&found, "example.com/x/a.TestParA").message, "a broke");
+    assert!(
+        only(&found, "example.com/x/b.TestZ")
+            .message
+            .starts_with("panic: assignment to entry in nil map")
+    );
+    assert_eq!(found.note, "");
+}
+
+#[test]
+fn go_test_json_and_text_give_a_test_the_same_id() {
+    let text = extract(&sample("go-packages"));
+    let json = extract(&sample("go-json"));
+
+    for name in ["example.com/x/a.TestSame/sub", "example.com/x/b.TestZ"] {
+        assert_eq!(only(&text, name).id, only(&json, name).id, "{name}");
+    }
+}
+
+#[test]
+fn go_test_json_gives_a_timeout_and_a_package_that_stops() {
+    let found = extract(&sample("go-json-ends"));
+
+    assert_eq!(
+        places(&found),
+        [
+            ("example.com/x/m", "", 0, 0),
+            ("example.com/x/t.TestSlow", "/repo/t/t_test.go", 3, 0),
+        ]
+    );
+    assert_eq!(only(&found, "example.com/x/m").message, "no database");
+    assert!(
+        only(&found, "example.com/x/t.TestSlow")
+            .message
+            .starts_with("panic: test timed out after 1s")
+    );
+}
+
+#[test]
+fn linter_json_gives_the_errors_and_leaves_out_warnings() {
+    let eslint = extract(&sample("eslint-json"));
+    assert_eq!(
+        places(&eslint),
+        [
+            ("", "/repo/a.js", 4, 1),
+            ("no-unused-vars", "/repo/b.js", 1, 7)
+        ]
+    );
+    assert_eq!(
+        only(&eslint, "no-unused-vars").message,
+        "'x' is assigned a value but never used."
+    );
+    assert!(eslint.diagnostics.iter().all(|d| d.parser == "eslint"));
+
+    let golangci = extract(&sample("golangci-json"));
+    assert_eq!(
+        places(&golangci),
+        [("errcheck", "x.go", 6, 11), ("ineffassign", "x.go", 7, 2)]
+    );
+
+    let biome = extract(&sample("biome-json"));
+    assert_eq!(
+        places(&biome),
+        [
+            ("lint/suspicious/noDebugger", "c.js", 1, 12),
+            ("lint/suspicious/noDoubleEquals", "c.js", 1, 28)
+        ]
+    );
+
+    let oxlint = extract(&sample("oxlint-json"));
+    assert_eq!(places(&oxlint)[0], ("eslint(no-unused-vars)", "t.ts", 1, 7));
+    assert!(oxlint.diagnostics.iter().all(|d| d.parser == "oxlint"));
+}
+
+#[test]
+fn linter_json_gives_the_warnings_when_there_is_no_error() {
+    let found = extract(&sample("eslint-json-warnings"));
+
+    assert_eq!(places(&found), [("no-console", "/repo/b.js", 2, 1)]);
+    assert_eq!(found.note, "the output has no error, so these are warnings");
+}
+
+#[test]
+fn cargo_json_gives_the_code_the_place_and_the_source() {
+    let found = extract(&sample("cargo-json"));
+
+    assert_eq!(
+        places(&found),
+        [
+            ("E0308", "src/lib.rs", 1, 77),
+            ("unused_variables", "src/lib.rs", 2, 14)
+        ]
+    );
+    let message = &only(&found, "E0308").message;
+    assert!(message.starts_with("mismatched types\n"), "{message}");
+    assert!(message.contains("expected `i32`, found `&str`"));
+}
+
+#[test]
+fn jest_and_vitest_json_give_the_test_and_the_place() {
+    let jest = extract(&sample("jest-json"));
+    assert_eq!(
+        places(&jest),
+        [
+            ("", "b.test.js", 1, 1),
+            ("sum > adds", "/repo/a.test.js", 2, 17),
+            ("throws", "/repo/a.test.js", 3, 31)
+        ]
+    );
+    let adds = &only(&jest, "sum > adds").message;
+    assert!(adds.contains("+   \"a\": 1,"), "{adds}");
+    assert!(!adds.contains("    at "), "{adds}");
+    assert!(
+        only(&jest, "")
+            .message
+            .contains("Cannot find module './missing'")
+    );
+
+    let vitest = extract(&sample("vitest-json"));
+    assert_eq!(
+        places(&vitest),
+        [
+            ("sum > adds", "/repo/a.test.ts", 3, 50),
+            ("throws", "/repo/a.test.ts", 5, 30),
+            ("", "/repo/b.test.ts", 0, 0)
+        ]
+    );
+}
+
+#[test]
+fn jest_text_is_used_when_the_output_has_both() {
+    let found = extract(&sample("jest-json-text"));
+
+    assert_eq!(found.diagnostics.len(), 3);
+    assert!(found.diagnostics.iter().all(|d| d.parser == "jest"));
+    assert_eq!(only(&found, "sum › adds").line, 2);
+}
+
+#[test]
+fn json_that_was_read_is_left_out_of_the_rest() {
+    let json = sample("eslint-json");
+    let found = extract(&format!("> lint\n{json}1 file is slow\n"));
+
+    assert_eq!(found.diagnostics.len(), 2);
+    assert_eq!(
+        found.rest.as_deref(),
+        Some("> lint\n… 1 line of JSON is read into the diagnostics\n1 file is slow")
+    );
+    assert_eq!(extract(&sample("eslint")).rest, None);
+    assert_eq!(extract("{\"level\":\"info\"}\nerror: boom\n").rest, None);
+}
+
+#[test]
+fn json_that_stops_early_is_reported() {
+    let json = sample("eslint-json");
+    let found = extract(&json[..json.len() / 2]);
+
+    assert!(
+        found
+            .note
+            .contains("the output has JSON that is not complete, so it was not read"),
+        "{}",
+        found.note
+    );
+    assert_eq!(found.rest, None);
+}
+
+#[test]
+fn a_go_failure_survives_a_long_json_log() {
+    let events = sample("go-json");
+    let noise = "{\"Action\":\"output\",\"Package\":\"example.com/x/c\",\"Test\":\"TestOk\",\"Output\":\"error: not a failure\\n\"}\n".repeat(20_000);
+
+    for log in [format!("{events}{noise}"), format!("{noise}{events}")] {
+        assert_eq!(extract(&log).diagnostics.len(), 5);
+    }
 }

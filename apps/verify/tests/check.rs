@@ -303,3 +303,33 @@ fn a_very_long_failure_has_a_limited_log_and_says_what_was_not_read() {
     assert!(got[0].log.starts_with("a.ts"));
     assert!(got[0].log.len() < MAX_LOG + 100, "{}", got[0].log.len());
 }
+
+#[test]
+fn json_that_was_read_is_left_out_of_the_output_and_kept_in_the_log() {
+    let dir = tempfile::tempdir().unwrap();
+    let json = r#"[{"filePath":"/repo/a.js","messages":[{"ruleId":"no-var","severity":2,"message":"no var","line":3,"column":1}]}]"#;
+    std::fs::write(dir.path().join("out.json"), json).unwrap();
+    let steps = [step(
+        Kind::Lint,
+        Planned::Pending,
+        &["sh", "-c", "cat out.json; echo; echo done; exit 1"],
+    )];
+
+    let got = run(
+        dir.path(),
+        &steps,
+        Duration::from_secs(30),
+        &Cancel::default(),
+        None,
+        None,
+    );
+
+    assert_eq!(got[0].exit_code, Some(1));
+    assert_eq!(got[0].diagnostics[0].name, "no-var");
+    assert_eq!(
+        got[0].output,
+        "… 1 line of JSON is read into the diagnostics\ndone"
+    );
+    assert!(got[0].output_cut);
+    assert!(got[0].log.starts_with(json));
+}
