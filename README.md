@@ -89,6 +89,17 @@ repository does not declare is reported as `not_configured`. In a repository tha
 `fallow`, the report also has its findings on the changed files as `commentary`.
 They do not fail the run.
 
+With `--ticket` or `--plan`, it writes the run to a folio work log and keeps the complete
+output of each failed check beside it, as
+`projects/<project>/entries/logs/<log id>.<check>.log.gz`. Read one with `gzcat`.
+
+- `folio sync` commits these files and pushes them with the rest of the workspace. Known
+  secret formats are replaced first, but other secrets can remain. Use a private repository.
+- An output over 2 MB keeps its first and last 1 MB.
+- `folio purge` removes the files of a deleted work log. They have no other expiry.
+- Compression keeps the outputs out of text searches. It does not stop an agent that has
+  your file permissions and opens the file on purpose.
+
 `folio-review start --base <commit>` runs `folio-verify` and opens a review. The
 first agent records its findings, and the second agent reviews without seeing
 them. Only a person can run `folio-review decide`.

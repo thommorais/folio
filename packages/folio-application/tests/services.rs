@@ -44,6 +44,7 @@ struct Memory {
     claims: Mutex<Vec<Claim>>,
     plans: Mutex<Vec<Plan>>,
     entries: Mutex<Vec<Entry>>,
+    check_logs: Mutex<BTreeMap<(Id, String), String>>,
     decisions: Mutex<Vec<Decision>>,
     decision_versions: Mutex<Vec<Decision>>,
     interviews: Mutex<Vec<Interview>>,
@@ -405,6 +406,14 @@ impl EntryStore for Memory {
             .lock()
             .unwrap()
             .retain(|current| current.id != entry.id || current.slug != entry.slug);
+        Ok(())
+    }
+
+    fn put_check_log(&self, entry: &Entry, check: &str, log: &str) -> DomainResult<()> {
+        self.check_logs
+            .lock()
+            .unwrap()
+            .insert((entry.id.clone(), check.to_string()), log.to_string());
         Ok(())
     }
 }
@@ -4355,4 +4364,57 @@ fn a_checkpoint_is_not_repeated_until_something_changes() {
     assert!(checkpoint(&folio, "s1", &[]).is_none());
     assert!(checkpoint(&folio, "s2", &[]).is_some());
     assert!(checkpoint(&folio, "s1", &["retry.rs"]).is_some());
+}
+
+#[test]
+fn a_check_log_is_kept_without_its_secrets_and_only_on_a_log() {
+    let memory = Arc::new(Memory::new());
+    let folio = folio_on(memory.clone());
+    let project = project(&folio);
+    ticket(&folio, &project, "Work");
+    let write = |kind, title: Option<&str>| {
+        folio
+            .write_entry(NewEntry {
+                origin: EntryOrigin::default(),
+                project: "acme-web".to_string(),
+                kind,
+                ticket: Some("work".to_string()),
+                plan: None,
+                title: title.map(str::to_string),
+                slug: None,
+                body: "Run".to_string(),
+                tags: Vec::new(),
+                outcome: None,
+                meta: BTreeMap::new(),
+            })
+            .unwrap()
+    };
+    let log = write(EntryKind::Log, None);
+    let doc = write(EntryKind::Doc, Some("Doc"));
+
+    let kept = folio
+        .keep_check_log(
+            "acme-web",
+            log.id.as_str(),
+            "apps/cli:test",
+            "one\nDB_PASSWORD=correcthorse",
+        )
+        .unwrap();
+
+    assert_eq!((kept.cut, kept.redacted), (false, 1));
+    assert_eq!(
+        memory.check_logs.lock().unwrap()[&(log.id.clone(), "apps/cli:test".to_string())],
+        "one\nDB_PASSWORD=[redacted]"
+    );
+    assert!(
+        folio
+            .keep_check_log("acme-web", doc.id.as_str(), "test", "x")
+            .is_err()
+    );
+    assert_eq!(
+        folio
+            .keep_check_log("acme-web", log.id.as_str(), " ", "x")
+            .unwrap_err(),
+        DomainError::Required { field: "check" }
+    );
 }

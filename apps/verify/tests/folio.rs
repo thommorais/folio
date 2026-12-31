@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::io;
 
-use folio_verify::folio::{Evidence, Ran, Target, body, log};
+use folio_verify::folio::{Evidence, Logged, Ran, Target, body, keep_outputs, log};
 use folio_verify::report::{Measured, Report};
 use verify_events::{Check, Judgment, Status};
 
@@ -76,7 +76,11 @@ fn log_writes_a_worklog_on_the_ticket() {
         ]
     );
     assert_eq!(call.borrow().1, "body");
-    assert_eq!(note, "Wrote the run log to ticket abc as work log wl123.");
+    assert_eq!(note.id, "wl123");
+    assert_eq!(
+        note.note,
+        "Wrote the run log to ticket abc as work log wl123."
+    );
 }
 
 #[test]
@@ -113,7 +117,8 @@ fn log_writes_on_the_plan_without_a_project() {
             "types=pass,lint=pass"
         ]
     );
-    assert_eq!(note, "Wrote the run log to plan p1 as work log wl9.");
+    assert_eq!(note.id, "wl9");
+    assert_eq!(note.note, "Wrote the run log to plan p1 as work log wl9.");
 }
 
 #[test]
@@ -147,7 +152,10 @@ fn log_says_why_nothing_was_written() {
         let call = Call::default();
         assert_eq!(
             log(&ticket("abc"), &evidence(), "body", &fake(result, &call)),
-            want
+            Logged {
+                id: String::new(),
+                note: want.into()
+            }
         );
     }
 }
@@ -345,4 +353,106 @@ fn evidence_names_the_checks_a_run_covered() {
     };
     assert_eq!(covered(vec![file(Status::Pass)]), "");
     assert_eq!(covered(vec![file(Status::Fail)]), "test=fail");
+}
+
+fn failed(package: &str, name: &str, log: &str) -> Check {
+    Check {
+        package: package.into(),
+        log: log.into(),
+        output: "tail".into(),
+        ..check(name, Status::Fail)
+    }
+}
+
+#[test]
+fn the_complete_output_of_each_failed_check_is_kept_with_the_log() {
+    let calls = RefCell::new(Vec::new());
+    let target = Target {
+        project: "folio".into(),
+        ..ticket("abc")
+    };
+    let checks = [
+        failed("apps/cli", "test", "complete"),
+        failed("", "ui", ""),
+        check("lint", Status::Pass),
+        check("types", Status::Skipped),
+    ];
+
+    let notes = keep_outputs(&target, "wl1", &checks, &|argv, stdin| {
+        calls.borrow_mut().push((argv.to_vec(), stdin.to_string()));
+        ran(r#"{"cut":false,"redacted":0}"#, "", 0)
+    });
+
+    let calls = calls.into_inner();
+    assert_eq!(
+        calls[0].0,
+        [
+            "folio",
+            "worklog",
+            "attach",
+            "wl1",
+            "-",
+            "--check",
+            "apps/cli:test",
+            "--json",
+            "--project",
+            "folio"
+        ]
+    );
+    assert_eq!(calls[0].1, "complete");
+    assert_eq!(
+        (calls[1].0[6].as_str(), calls[1].1.as_str()),
+        ("ui", "tail")
+    );
+    assert_eq!(calls.len(), 2);
+    assert_eq!(
+        notes,
+        ["Kept the complete output of 2 failed checks with the work log."]
+    );
+}
+
+#[test]
+fn the_report_says_when_an_output_was_cut_changed_or_not_kept() {
+    let keep = |result: fn() -> io::Result<Ran>| {
+        keep_outputs(
+            &ticket("abc"),
+            "wl1",
+            &[failed("", "test", "x")],
+            &|_, _| result(),
+        )
+    };
+
+    assert_eq!(
+        keep(|| ran(r#"{"cut":true,"redacted":3}"#, "", 0)),
+        [
+            "Kept the output of 1 failed check with the work log.",
+            "The kept output of test was cut to 2 MB. Its middle is left out.",
+            "Replaced 3 possible secrets in the kept output. Other secrets can remain.",
+        ]
+    );
+    assert_eq!(
+        keep(|| ran("", "error: unrecognized subcommand 'attach'", 2)),
+        [
+            "The complete output of test was not kept: this folio does not support it. Install the current folio."
+        ]
+    );
+    assert_eq!(
+        keep(|| ran("", "storage error: disk full", 1)),
+        ["The complete output of test was not kept: storage error: disk full"]
+    );
+    assert_eq!(
+        keep(|| Err(io::Error::other("signal: killed"))),
+        ["The complete output of test was not kept: signal: killed"]
+    );
+}
+
+#[test]
+fn without_a_work_log_no_output_is_kept() {
+    let refuse = |_: &[String], _: &str| -> io::Result<Ran> { panic!("nothing to attach to") };
+
+    assert_eq!(
+        keep_outputs(&ticket("abc"), "", &[failed("", "test", "x")], &refuse),
+        ["The complete output of 1 failed check was not kept, because there is no work log."]
+    );
+    assert!(keep_outputs(&ticket("abc"), "", &[check("test", Status::Pass)], &refuse).is_empty());
 }

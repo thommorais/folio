@@ -1018,7 +1018,7 @@ fn no_cache_folder_skips_the_ui_check() {
 
 #[test]
 fn a_ticket_gets_the_run_log() {
-    let dir = fixture("test:\n\t@exit 1\n");
+    let dir = fixture("test:\n\t@seq 1 500; exit 1\n");
     let mut h = harness();
     let calls = h.folio(Ran {
         stdout: "wl1\n".into(),
@@ -1043,7 +1043,10 @@ fn a_ticket_gets_the_run_log() {
 
     assert_eq!(code, 1);
     let calls = calls.lock().unwrap();
-    assert_eq!(calls.len(), 1);
+    assert_eq!(calls.len(), 2);
+    assert_eq!(calls[1].0[2..4], ["attach", "wl1"]);
+    assert!(calls[1].1.starts_with("1\n2\n") && calls[1].1.contains("\n500\n"));
+    assert!(!r.to_string().contains("1\\n2\\n3\\n"), "{r}");
     assert_eq!(
         calls[0].0[..8],
         [

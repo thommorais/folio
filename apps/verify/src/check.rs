@@ -167,6 +167,11 @@ fn measure(
         duration_ms: i64::try_from(outcome.duration.as_millis()).unwrap_or(i64::MAX),
         output_cut: outcome.output != outcome.complete.trim_end_matches('\n'),
         output: outcome.output,
+        log: if outcome.exit_code == 0 {
+            String::new()
+        } else {
+            outcome.complete
+        },
         diagnostics: extraction.diagnostics,
         diagnostics_note: extraction.note,
         scope: scope.into(),
