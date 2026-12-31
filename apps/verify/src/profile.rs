@@ -91,6 +91,8 @@ pub struct Profile {
     pub entries: Vec<Entry>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ui: Option<UiServer>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub required: Option<Vec<Check>>,
 }
 
 impl Profile {
@@ -490,6 +492,7 @@ struct UiOverride {
 struct Overrides {
     checks: BTreeMap<String, CheckOverride>,
     ui: Option<UiOverride>,
+    required: Option<Vec<String>>,
 }
 
 pub fn load(dir: &Path) -> Result<Profile, ProfileError> {
@@ -546,6 +549,22 @@ pub fn load(dir: &Path) -> Result<Profile, ProfileError> {
         .find(|name| Check::parse(name).is_none())
     {
         return Err(invalid(format!("unknown check {name:?}")));
+    }
+    if let Some(names) = overrides.required {
+        let mut required = Vec::new();
+        for name in names {
+            let check = Check::parse(&name)
+                .ok_or_else(|| invalid(format!("required: unknown check {name:?}")))?;
+            if overrides.checks.get(&name).is_some_and(|c| c.skip) {
+                return Err(invalid(format!(
+                    "{check}: is required, so it cannot be skipped"
+                )));
+            }
+            if !required.contains(&check) {
+                required.push(check);
+            }
+        }
+        profile.required = Some(required);
     }
     if let Some(ui) = overrides.ui {
         if ui.dev_server.argv.is_empty() || ui.url.is_empty() {

@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -8,21 +9,23 @@ use std::time::Duration;
 use clap::error::ErrorKind;
 use clap::{Args, Parser, Subcommand};
 use serde::Deserialize;
-use verify_events::{Check, Judgment, Status};
+use verify_events::{Check, Judgment, Outcome, Status};
 
 use crate::check::{self, Observer};
 use crate::detect;
 use crate::fallow;
 use crate::folio::{self, Evidence, Ran, Target};
 use crate::guard;
+use crate::identity;
 use crate::live::Session;
 use crate::llm::{Backend, ExcerptRequest, JudgeRequest, ProposeRequest};
 use crate::plan::{self, Options, Step};
 use crate::plugin::FILES;
 use crate::profile::{self, Check as Kind, OVERRIDE_FILE};
 use crate::propose;
-use crate::report::{Desktop, Mode, Report, Selection};
+use crate::report::{Desktop, Mode, Report, Selection, described};
 use crate::runner::Cancel;
+use crate::runs::{self, LATEST, Runs, SavedRun, Since};
 use crate::setup;
 use crate::ui::{self, Browser};
 use crate::workspace::{Pick, Workspace};
@@ -38,12 +41,17 @@ pub struct Env {
     pub backend: BackendFactory,
     pub browser: BrowserFactory,
     pub cache_dir: Option<PathBuf>,
+    pub runs_dir: Option<PathBuf>,
     pub folio: FolioRunner,
     pub socket: Result<PathBuf, String>,
     pub plugin_dir: Option<PathBuf>,
     pub settings: Option<PathBuf>,
     pub cancel: Cancel,
 }
+
+const MAX_NAMED_FILES: usize = 20;
+
+const NO_DATA_DIR: &str = "cannot find the user data folder";
 
 const LONG: &str = "Verify a change with the repo's own tooling and report measured results.
 
@@ -126,7 +134,23 @@ tsc, vitest, jest, eslint and oxlint. For other tools the parser is fallback,
 and diagnostics gives lines that look like errors. diagnostics_note says what
 was shortened, left out or not recognized. It never changes the exit code.
 
-Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.";
+Each run is saved on this computer, up to the last 200. run_id names it.
+folio-verify runs lists the saved runs of the folder, and folio-verify show
+<run> gives one again with the failures found in it. Neither runs a check.
+current is true when the files of the repository, committed or not, and the
+versions of the tools are the same as in that run. changed_files and
+changed_tools name what is different. A commit of the same files keeps a run
+current. Ignored files do not count.
+folio-verify send <run> writes the run log of a saved run on its ticket or
+plan, for when folio was not available. A run is never written there twice.
+
+outcome is passed, failed, incomplete, cancelled or error. required in
+.verify.yaml lists the checks that must run, such as [types, lint, test]. A
+package without its own list uses the list of the root. A run without one of
+them is incomplete, and missing_required names it. A check that is not in the
+list can be left out. Without a list, every requested check must run.
+
+Exit codes: 0 no check failed, 1 a check failed or the run was stopped, 2 verify could not run.";
 
 const PLUGIN_INSTALL_LONG: &str =
     "Write the Claude Code plugin that ships with this binary to the user config
@@ -157,6 +181,12 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    #[command(about = "List the saved runs of a folder, newest first")]
+    Runs(RunsArgs),
+    #[command(about = "Show a saved run again, or one failure of it, without running a check")]
+    Show(ShowArgs),
+    #[command(about = "Write the run log of a saved run on a folio ticket or plan, once")]
+    Send(SendArgs),
     #[command(about = "Manage the folio-verify Claude Code plugin")]
     Plugin {
         #[command(subcommand)]
@@ -185,6 +215,62 @@ enum HookKind {
         long_about = HOOK_LONG
     )]
     PreToolUse,
+}
+
+#[derive(Args)]
+struct RunsArgs {
+    #[arg(long, default_value = ".", help = "the folder that the runs checked")]
+    repo: PathBuf,
+    #[arg(long, default_value_t = 20, help = "the most runs to list")]
+    limit: usize,
+    #[arg(long, value_parser = ["json", "text"], help = "json or text (default text on a terminal, json otherwise)")]
+    format: Option<String>,
+}
+
+#[derive(Args)]
+struct ShowArgs {
+    #[arg(default_value = LATEST, help = "a run id, the start of one, or latest")]
+    run: String,
+    #[arg(long, default_value = ".", help = "the folder that latest looks at")]
+    repo: PathBuf,
+    #[arg(
+        long,
+        value_name = "ID",
+        help = "show only the failure with this diagnostic id, with its longer message"
+    )]
+    diagnostic: Option<String>,
+    #[arg(long, value_parser = ["json", "text"], help = "json or text (default text on a terminal, json otherwise)")]
+    format: Option<String>,
+}
+
+#[derive(Args)]
+struct SendArgs {
+    #[arg(default_value = LATEST, help = "a run id, the start of one, or latest")]
+    run: String,
+    #[arg(long, default_value = ".", help = "the folder that latest looks at")]
+    repo: PathBuf,
+    #[arg(
+        long,
+        default_value = "",
+        hide_default_value = true,
+        conflicts_with = "plan",
+        help = "the folio ticket (default: the one the run was for)"
+    )]
+    ticket: String,
+    #[arg(
+        long,
+        default_value = "",
+        hide_default_value = true,
+        help = "the folio plan (default: the one the run was for)"
+    )]
+    plan: String,
+    #[arg(
+        long,
+        default_value = "",
+        hide_default_value = true,
+        help = "the folio project of the ticket or plan"
+    )]
+    folio_project: String,
 }
 
 #[derive(Args)]
@@ -331,6 +417,9 @@ pub fn run(args: &[String], env: &mut Env, stdout: &mut dyn Write, stderr: &mut 
         Some(Commands::Hook {
             hook: HookKind::PreToolUse,
         }) => hook(env, stdout).map(|()| false),
+        Some(Commands::Runs(args)) => list_runs(&args, env, stdout).map(|()| false),
+        Some(Commands::Show(args)) => show_run(&args, env, stdout).map(|()| false),
+        Some(Commands::Send(args)) => send_run(args, env, stdout).map(|()| false),
         None => verify(cli.verify, env, stdout),
     };
     match result {
@@ -341,6 +430,223 @@ pub fn run(args: &[String], env: &mut Env, stdout: &mut dyn Write, stderr: &mut 
             2
         }
     }
+}
+
+fn saved_runs(env: &Env, repo: &Path) -> Result<(Runs, PathBuf), String> {
+    let folder = env.runs_dir.clone().ok_or(NO_DATA_DIR)?;
+    let dir = repo
+        .canonicalize()
+        .map_err(|err| format!("{}: {err}", repo.display()))?;
+    Ok((Runs::new(folder), dir))
+}
+
+fn wants_text(format: Option<&str>, env: &Env) -> bool {
+    format.map_or(env.tty, |format| format == "text")
+}
+
+fn named_files(files: &[String]) -> String {
+    let shown = files[..files.len().min(MAX_NAMED_FILES)].join(", ");
+    match files.len().saturating_sub(MAX_NAMED_FILES) {
+        0 => shown,
+        more => format!("{shown} and {more} more"),
+    }
+}
+
+fn state_of(run: &SavedRun) -> Since {
+    let now = identity::files(&run.dir).map_err(|err| err.to_string());
+    let programs: Vec<String> = run.tools.keys().cloned().collect();
+    run.since(&now, &identity::tools(&run.dir, &programs))
+}
+
+fn state_lines(since: &Since) -> String {
+    let mut lines = match since.current {
+        Some(true) => "current: the files and tools are the same as in this run\n".to_string(),
+        Some(false) => "not current: this run does not describe the files or tools of now\n".into(),
+        None => "it is not known if this run is current\n".to_string(),
+    };
+    for (what, value) in [
+        ("changed files", named_files(&since.files)),
+        ("changed tools", since.tools.join(", ")),
+        ("reason", since.reason.clone()),
+    ] {
+        if !value.is_empty() {
+            let _ = writeln!(lines, "{what}: {value}");
+        }
+    }
+    lines
+}
+
+fn list_runs(args: &RunsArgs, env: &Env, stdout: &mut dyn Write) -> Result<(), String> {
+    let (runs, dir) = saved_runs(env, &args.repo)?;
+    let mut found = runs.list(&dir).map_err(|err| err.to_string())?;
+    let total = found.len();
+    found.truncate(args.limit);
+    let now = identity::files(&dir).map_err(|err| err.to_string());
+    let programs: Vec<String> = found
+        .iter()
+        .flat_map(|run| run.tools.keys().cloned())
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let tools = identity::tools(&dir, &programs);
+    let current = |run: &SavedRun| run.is_current(&now, &tools);
+    let mut out = String::new();
+    if wants_text(args.format.as_deref(), env) {
+        for run in &found {
+            let _ = writeln!(
+                out,
+                "{}  {}  {:<11}  {:<11}  {}",
+                run.run_id,
+                run.started_at.format("%Y-%m-%d %H:%M:%S"),
+                run.report.outcome,
+                match current(run) {
+                    Some(true) => "current",
+                    Some(false) => "not current",
+                    None => "not known",
+                },
+                run.report.goal
+            );
+        }
+        if total > found.len() {
+            let _ = writeln!(out, "{} more runs", total - found.len());
+        }
+    } else {
+        let listed: Vec<_> = found
+            .iter()
+            .map(|run| {
+                serde_json::json!({
+                    "run_id": run.run_id,
+                    "started_at": run.started_at,
+                    "outcome": run.report.outcome,
+                    "current": current(run),
+                    "goal": run.report.goal,
+                })
+            })
+            .collect();
+        let _ = writeln!(
+            out,
+            "{}",
+            serde_json::json!({"runs": listed, "total": total})
+        );
+    }
+    stdout
+        .write_all(out.as_bytes())
+        .map_err(|err| err.to_string())
+}
+
+fn show_run(args: &ShowArgs, env: &Env, stdout: &mut dyn Write) -> Result<(), String> {
+    let (runs, dir) = saved_runs(env, &args.repo)?;
+    let run = runs.find(&dir, &args.run).map_err(|err| err.to_string())?;
+    let text = wants_text(args.format.as_deref(), env);
+    let mut out = String::new();
+    if let Some(id) = &args.diagnostic {
+        let failures = run.failures(id);
+        if failures.is_empty() {
+            return Err(format!("run {} has no diagnostic {id:?}", run.run_id));
+        }
+        if text {
+            for failure in failures {
+                let _ = writeln!(
+                    out,
+                    "{} ({})\n{}",
+                    label(failure.package, failure.check),
+                    failure.command,
+                    described(failure.diagnostic)
+                );
+            }
+        } else {
+            let shown = serde_json::json!({
+                "run_id": run.run_id,
+                "current": state_of(&run).current,
+                "failures": failures,
+            });
+            let _ = writeln!(out, "{shown}");
+        }
+    } else if text {
+        let _ = writeln!(
+            out,
+            "run {}, {}, {}",
+            run.run_id,
+            run.started_at.format("%Y-%m-%d %H:%M:%S UTC"),
+            run.report.outcome
+        );
+        let _ = writeln!(out, "{}", state_lines(&state_of(&run)));
+        out.push_str(&run.report.text());
+    } else {
+        let mut shown = run.report.compact_with_diagnostics();
+        shown["started_at"] = serde_json::json!(run.started_at);
+        shown["finished_at"] = serde_json::json!(run.finished_at);
+        shown["goal"] = run.report.goal.as_str().into();
+        let since = state_of(&run);
+        shown["current"] = serde_json::json!(since.current);
+        if !since.files.is_empty() {
+            let named = &since.files[..since.files.len().min(MAX_NAMED_FILES)];
+            shown["changed_files"] = serde_json::json!(named);
+            shown["changed_files_total"] = since.files.len().into();
+        }
+        if !since.tools.is_empty() {
+            shown["changed_tools"] = serde_json::json!(since.tools);
+        }
+        if !since.reason.is_empty() {
+            shown["current_reason"] = since.reason.into();
+        }
+        let _ = writeln!(out, "{shown}");
+    }
+    stdout
+        .write_all(out.as_bytes())
+        .map_err(|err| err.to_string())
+}
+
+fn send_run(args: SendArgs, env: &Env, stdout: &mut dyn Write) -> Result<(), String> {
+    let (runs, dir) = saved_runs(env, &args.repo)?;
+    let run = runs.find(&dir, &args.run).map_err(|err| err.to_string())?;
+    let mut target = run.target.clone();
+    if !args.ticket.is_empty() || !args.plan.is_empty() {
+        target.ticket = args.ticket;
+        target.plan = args.plan;
+    }
+    if !args.folio_project.is_empty() {
+        target.project = args.folio_project;
+    }
+    if !target.is_set() {
+        return Err(format!(
+            "run {} was not for a ticket or plan. Give --ticket or --plan",
+            run.run_id
+        ));
+    }
+    let call = |argv: &[String], stdin: &str| (env.folio)(argv, stdin);
+    let mut out = String::new();
+    if let Some(log) = folio::logged_before(&target, &run.run_id, &call)? {
+        let _ = writeln!(
+            out,
+            "The {} already has run {} as work log {log}. Nothing was sent.",
+            target.name(),
+            run.run_id
+        );
+    } else {
+        let evidence = Evidence {
+            ran_at: Some(run.finished_at),
+            ..Evidence::of(&run.report, &run.run_id)
+        };
+        let body = format!(
+            "{}\nThis run ended at {}. It was sent to folio later.\n",
+            folio::body(&run.report),
+            run.finished_at.format("%Y-%m-%d %H:%M:%S UTC")
+        );
+        let logged = folio::log(&target, &evidence, &body, &call);
+        if logged.id.is_empty() {
+            return Err(logged.note);
+        }
+        let _ = writeln!(out, "{}", logged.note);
+        if run.report.failed() {
+            out.push_str(
+                "The complete output of failed checks is not saved, so it was not sent.\n",
+            );
+        }
+    }
+    stdout
+        .write_all(out.as_bytes())
+        .map_err(|err| err.to_string())
 }
 
 fn hook(env: &mut Env, stdout: &mut dyn Write) -> Result<(), String> {
@@ -424,15 +730,17 @@ struct Unit {
     pkg: String,
     dir: PathBuf,
     steps: Vec<Step>,
+    required: Option<Vec<Kind>>,
     page: Mutex<Option<(PathBuf, String)>>,
 }
 
 impl Unit {
-    fn new(pkg: String, dir: PathBuf, steps: Vec<Step>) -> Unit {
+    fn new(pkg: String, dir: PathBuf, steps: Vec<Step>, required: Option<Vec<Kind>>) -> Unit {
         Unit {
             pkg,
             dir,
             steps,
+            required,
             page: Mutex::new(None),
         }
     }
@@ -489,6 +797,7 @@ fn units(
         .filter(|file| dir.join(file).exists())
         .cloned()
         .collect();
+    let shared = profile::load(dir).map_err(|err| err.to_string())?.required;
     std::iter::once(String::new())
         .chain(picks.iter().map(|pick| pick.package.clone()))
         .map(|pkg| {
@@ -499,7 +808,8 @@ fn units(
                 ..options.clone()
             };
             let steps = plan::build(&profile, &options);
-            Ok(Unit::new(pkg, unit_dir, steps))
+            let required = profile.required.or_else(|| shared.clone());
+            Ok(Unit::new(pkg, unit_dir, steps, required))
         })
         .collect()
 }
@@ -527,7 +837,11 @@ fn test_unit(dir: &Path, file: &str) -> Result<Unit, String> {
         .next()
         .unwrap_or(rel);
     let step = plan::test_file(&profile, &unit_dir, &inside).map_err(|err| named(&pkg, err))?;
-    Ok(Unit::new(pkg, unit_dir, vec![step]))
+    let required = match profile.required {
+        Some(required) => Some(required),
+        None => profile::load(dir).map_err(|err| err.to_string())?.required,
+    };
+    Ok(Unit::new(pkg, unit_dir, vec![step], required))
 }
 
 const CLEAN_NOTE: &str = "No file differs from HEAD, so only the root checks ran. Use --base <ref> to cover committed changes, or --all for every package.";
@@ -757,6 +1071,7 @@ fn proposals(
 
 fn verify(args: VerifyArgs, env: &mut Env, stdout: &mut dyn Write) -> Result<bool, String> {
     let env: &Env = env;
+    let started_at = chrono::Utc::now();
     let format = args
         .format
         .clone()
@@ -891,6 +1206,18 @@ fn verify(args: VerifyArgs, env: &mut Env, stdout: &mut dyn Write) -> Result<boo
         .unwrap_or("HEAD")
         .to_string();
 
+    let before = identity::files(&dir);
+    let programs = identity::programs(all.iter().flat_map(|unit| {
+        unit.steps
+            .iter()
+            .filter(|step| step.status == plan::Status::Pending)
+            .map(|step| (unit.dir.as_path(), &step.argv[..]))
+    }));
+    let versions = {
+        let dir = dir.clone();
+        thread::spawn(move || identity::tools(&dir, &programs))
+    };
+
     let initial: Vec<Check> = all
         .iter()
         .flat_map(|unit| {
@@ -952,8 +1279,21 @@ fn verify(args: VerifyArgs, env: &mut Env, stdout: &mut dyn Write) -> Result<boo
                 ..c
             }));
     }
+    if let (Ok(before), Ok(after)) = (&before, identity::files(&dir))
+        && before.tree != after.tree
+    {
+        let files = identity::differences(&dir, before, &after).unwrap_or_default();
+        report.notes.push(format!(
+            "Files changed while the checks ran, so this run is not current: {}",
+            named_files(&files)
+        ));
+    }
     let failed = report.failed();
-    report.complete = report.covers_the_request();
+    let required = all
+        .iter()
+        .filter_map(|unit| Some((unit.pkg.clone(), unit.required.clone()?)))
+        .collect();
+    report.settle(&required, env.cancel.is_cancelled());
     if lints && fallow::applies(&dir, &changed) {
         match fallow::audit(&dir, &audit_base) {
             Ok(commentary) => report.commentary = Some(commentary),
@@ -1037,7 +1377,7 @@ fn verify(args: VerifyArgs, env: &mut Env, stdout: &mut dyn Write) -> Result<boo
             report.notes.push(gap_note(&missing, all.len() > 1));
         }
     }
-    session.finish(failed);
+    session.finish(report.outcome);
     if desktop.reason.is_empty() && !session.connected() {
         desktop.reason = "the desktop stopped receiving during the run".into();
     }
@@ -1046,11 +1386,14 @@ fn verify(args: VerifyArgs, env: &mut Env, stdout: &mut dyn Write) -> Result<boo
         desktop.run_id = session.run_id().to_string();
     }
     report.desktop = Some(desktop);
+    report.run_id = session.run_id().to_string();
+    let mut lost = false;
     if target.is_set() {
         let body = folio::body(&report);
         let evidence = Evidence::of(&report, session.run_id());
         let call = |argv: &[String], stdin: &str| (env.folio)(argv, stdin);
         let logged = folio::log(&target, &evidence, &body, &call);
+        lost = logged.id.is_empty();
         report.notes.push(logged.note);
         report.notes.extend(folio::keep_outputs(
             &target,
@@ -1058,6 +1401,36 @@ fn verify(args: VerifyArgs, env: &mut Env, stdout: &mut dyn Write) -> Result<boo
             &report.measured.checks,
             &call,
         ));
+    }
+
+    let saved = env
+        .runs_dir
+        .as_ref()
+        .ok_or_else(|| NO_DATA_DIR.to_string())
+        .and_then(|folder| {
+            let run = SavedRun {
+                version: runs::VERSION,
+                run_id: report.run_id.clone(),
+                started_at,
+                finished_at: chrono::Utc::now(),
+                dir: dir.canonicalize().map_err(|err| err.to_string())?,
+                target: target.clone(),
+                files: before.ok(),
+                tools: versions.join().unwrap_or_default(),
+                details: runs::details(&report.measured.checks),
+                report: report.clone(),
+            };
+            Runs::new(folder).save(&run).map_err(|err| err.to_string())
+        });
+    match saved {
+        Err(reason) => report
+            .notes
+            .push(format!("This run was not saved: {reason}")),
+        Ok(()) if lost => report.notes.push(format!(
+            "Send it later with folio-verify send {}",
+            report.run_id
+        )),
+        Ok(()) => {}
     }
 
     let out = if format == "text" {
@@ -1070,5 +1443,5 @@ fn verify(args: VerifyArgs, env: &mut Env, stdout: &mut dyn Write) -> Result<boo
     stdout
         .write_all(out.as_bytes())
         .map_err(|err| err.to_string())?;
-    Ok(failed)
+    Ok(failed || report.outcome == Outcome::Cancelled)
 }

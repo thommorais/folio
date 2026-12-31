@@ -94,6 +94,35 @@ impl fmt::Display for Status {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Outcome {
+    Passed,
+    Failed,
+    #[default]
+    Incomplete,
+    Cancelled,
+    Error,
+}
+
+impl Outcome {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Outcome::Passed => "passed",
+            Outcome::Failed => "failed",
+            Outcome::Incomplete => "incomplete",
+            Outcome::Cancelled => "cancelled",
+            Outcome::Error => "error",
+        }
+    }
+}
+
+impl fmt::Display for Outcome {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.pad(self.as_str())
+    }
+}
+
 fn is_zero(value: &u32) -> bool {
     *value == 0
 }
@@ -129,10 +158,14 @@ pub struct Check {
     #[serde(skip_serializing_if = "String::is_empty")]
     pub source: String,
     pub exit_code: Option<i32>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub not_started: bool,
     pub duration_ms: i64,
     pub output: String,
     #[serde(skip)]
     pub log: String,
+    #[serde(skip)]
+    pub details: Vec<Diagnostic>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub output_cut: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -194,6 +227,8 @@ pub struct Event {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub failed: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outcome: Option<Outcome>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub review: Option<Review>,
 }
 
@@ -210,6 +245,7 @@ impl Event {
             check: None,
             judgment: None,
             failed: false,
+            outcome: None,
             review: None,
         }
     }

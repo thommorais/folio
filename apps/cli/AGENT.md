@@ -374,6 +374,8 @@ directly for other tools and prints the new entry id.
 which the log keeps in its metadata with `source = folio-verify`. `--checks`
 gives the result of each check the run covered, such as `types=pass,test=fail`.
 A run without it counts as a run of every check.
+`--ran-at` gives the time of a run whose log is written later. A late log does
+not replace the result of a newer run.
 
 ## Review findings
 

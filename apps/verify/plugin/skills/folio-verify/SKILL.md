@@ -66,15 +66,22 @@ Do not use `--all` with `--base` or `--changed-only`. Do not use `--test` with `
 | Code | Meaning |
 | --- | --- |
 | `0` | No check failed. |
-| `1` | One or more checks failed. |
+| `1` | One or more checks failed, or the run was stopped. |
 | `2` | `folio-verify` could not run. Read the error and tell the user. |
 
 ## Read the report
 
-- `failed`: `true` when a check failed.
+- `outcome`: the result of the run. Only `passed` verifies the change.
+  - `passed`: each check that must run did run, and no check failed.
+  - `failed`: a check failed.
+  - `incomplete`: no check failed, but a check that must run did not run. Tell the user which one.
+  - `cancelled`: the run was stopped.
+  - `error`: the program of a check could not start. Read `failures`.
+- `missing_required`: the checks that `required` in `.verify.yaml` lists and that did not run. `--scope`, `--skip` and `--test` can cause this. Before you say that work is done, run without them.
+- `failed`: `true` when a check failed or could not start.
 - `passed` and `not_configured`: check names. In a workspace, a name is `package:check`.
 - `skipped`: each skipped check, with `reason`.
-- `complete`: `false` when a requested check did not run on part of the selection. `failed: false` with `complete: false` does not verify the full change. Tell the user what did not run.
+- `complete`: `false` when a check that must run did not run on part of the selection. `failed: false` with `complete: false` does not verify the full change. Tell the user what did not run.
 - `selection`: how the packages were selected.
   - `mode`: `worktree`, `base` or `all`. `base_commit` and `head_commit` give the revisions.
   - `packages`: each selected package, with `reason`. `excluded`: the packages that were not selected.
@@ -91,9 +98,24 @@ Do not use `--all` with `--base` or `--changed-only`. Do not use `--test` with `
   - `findings`: the new and worsened findings. `omitted` counts the findings that are not in the list.
 - `notes`: problems that occurred during the run, and what was kept with the run log. The kept outputs are for the user. Do not open them: read `diagnostics` and `output`.
 
+## Read a saved run again
+
+Each run is saved on this computer, up to the last 200. These commands do not run a check:
+
+- `folio-verify show <run_id>`: the report again, with every diagnostic. Without an id it shows the latest run of this folder.
+- `folio-verify show <run_id> --diagnostic <id>`: one failure with a longer message.
+- `folio-verify runs`: the saved runs of this folder.
+- `folio-verify send <run_id>`: write the run log on the ticket or plan of the run. Use it when `notes` says that the run log was not written. It does not write the same run twice. `--ticket` or `--plan` gives another place.
+
+`current` says if the run still describes the repository:
+
+- `true`: the files and the tool versions are the same. A commit of the same files does not change this.
+- `false`: something changed after the run. `changed_files` and `changed_tools` name it. Do not use the run as proof. Run `folio-verify` again.
+- `null`: it is not known. `current_reason` says why.
+
 ## After a failure
 
-1. Read `diagnostics` and `output` of each item in `failures`.
+1. Read `diagnostics` and `output` of each item in `failures`. When a message is cut, use `folio-verify show <run_id> --diagnostic <id>`.
 2. Repair the cause in the code.
 3. Run `folio-verify` again with the same flags.
 4. If you cannot repair it, tell the user which check failed and give the important lines of `output`.

@@ -1,12 +1,14 @@
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::fmt::Write;
 
 use serde::{Deserialize, Serialize};
-use verify_events::{Check, Diagnostic, Judgment, Status};
+use verify_events::{Check, Diagnostic, Judgment, Outcome, Status};
 
 use crate::check::FILE_SCOPE;
 use crate::fallow::Commentary;
 use crate::plan::SKIP_REASON;
+use crate::profile::Check as Kind;
 use crate::workspace::Pick;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -91,6 +93,8 @@ impl Selection {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Report {
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub run_id: String,
     pub repo: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub path: String,
@@ -99,7 +103,10 @@ pub struct Report {
     pub changed_files: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub selection: Option<Selection>,
+    pub outcome: Outcome,
     pub complete: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub missing_required: Vec<String>,
     pub measured: Measured,
     pub judgment: Vec<Judgment>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -121,6 +128,7 @@ struct Skip<'a> {
 struct Compact<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     run_id: Option<&'a str>,
+    outcome: Outcome,
     failed: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     passed: Vec<String>,
@@ -131,6 +139,8 @@ struct Compact<'a> {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     skipped: Vec<Skip<'a>>,
     complete: bool,
+    #[serde(skip_serializing_if = "<[String]>::is_empty")]
+    missing_required: &'a [String],
     #[serde(skip_serializing_if = "Option::is_none")]
     selection: Option<&'a Selection>,
     #[serde(skip_serializing_if = "<[Judgment]>::is_empty")]
@@ -147,32 +157,41 @@ impl Report {
     }
 
     pub fn compact(&self) -> String {
+        serde_json::to_string(&self.compacted(brief)).expect("a report always serializes")
+    }
+
+    pub fn compact_with_diagnostics(&self) -> serde_json::Value {
+        serde_json::to_value(self.compacted(Cow::Borrowed)).expect("a report always serializes")
+    }
+
+    fn compacted<'a>(&'a self, shown: impl Fn(&'a Check) -> Cow<'a, Check>) -> Compact<'a> {
         let mut compact = Compact {
-            run_id: self
-                .desktop
-                .as_ref()
-                .filter(|desktop| desktop.connected)
-                .map(|desktop| desktop.run_id.as_str()),
+            run_id: Some(self.run_id.as_str())
+                .filter(|id| !id.is_empty())
+                .or_else(|| {
+                    self.desktop
+                        .as_ref()
+                        .filter(|desktop| desktop.connected)
+                        .map(|desktop| desktop.run_id.as_str())
+                }),
+            outcome: self.outcome,
             failed: self.failed(),
             passed: Vec::new(),
             failures: Vec::new(),
             not_configured: Vec::new(),
             skipped: Vec::new(),
             complete: self.complete,
+            missing_required: &self.missing_required,
             selection: self.selection.as_ref(),
             judgment: &self.judgment,
             commentary: self.commentary.as_ref(),
             notes: &self.notes,
         };
         for check in &self.measured.checks {
-            let label = if check.package.is_empty() {
-                check.name.clone()
-            } else {
-                format!("{}:{}", check.package, check.name)
-            };
+            let label = labelled(&check.package, &check.name);
             match check.status {
                 Status::Pass => compact.passed.push(label),
-                Status::Fail => compact.failures.push(brief(check)),
+                Status::Fail => compact.failures.push(shown(check)),
                 Status::NotConfigured => compact.not_configured.push(label),
                 _ => compact.skipped.push(Skip {
                     check: label,
@@ -180,7 +199,7 @@ impl Report {
                 }),
             }
         }
-        serde_json::to_string(&compact).expect("a report always serializes")
+        compact
     }
 
     pub fn failed(&self) -> bool {
@@ -190,16 +209,51 @@ impl Report {
             .any(|check| check.status == Status::Fail)
     }
 
-    pub fn covers_the_request(&self) -> bool {
+    pub fn settle(&mut self, required: &BTreeMap<String, Vec<Kind>>, cancelled: bool) {
+        let checks = &self.measured.checks;
+        self.missing_required = required
+            .iter()
+            .flat_map(|(package, kinds)| kinds.iter().map(move |kind| (package, kind.as_str())))
+            .filter(|(package, name)| {
+                !checks.iter().any(|check| {
+                    check.package == **package
+                        && check.name == *name
+                        && ran(check)
+                        && check.scope != FILE_SCOPE
+                })
+            })
+            .map(|(package, name)| labelled(package, name))
+            .collect();
         let known = self
             .selection
             .as_ref()
             .is_none_or(|selection| !selection.unknown_changes);
-        known
-            && self.measured.checks.iter().all(|check| match check.status {
-                Status::Pass | Status::Fail => true,
-                _ => check.reason == SKIP_REASON,
-            })
+        let covered = checks.iter().all(|check| {
+            ran(check)
+                || !check.not_started
+                    && (required.contains_key(&check.package) || check.reason == SKIP_REASON)
+        });
+        self.complete = known
+            && covered
+            && !cancelled
+            && self.missing_required.is_empty()
+            && checks.iter().any(ran);
+        let failed = |not_started| {
+            checks
+                .iter()
+                .any(|check| check.status == Status::Fail && check.not_started == not_started)
+        };
+        self.outcome = if cancelled {
+            Outcome::Cancelled
+        } else if failed(false) {
+            Outcome::Failed
+        } else if failed(true) {
+            Outcome::Error
+        } else if self.complete {
+            Outcome::Passed
+        } else {
+            Outcome::Incomplete
+        };
     }
 
     pub fn coverage(&self) -> Vec<String> {
@@ -210,12 +264,19 @@ impl Report {
             .unwrap_or_default();
         lines.push(
             if self.complete {
-                "coverage: complete, every requested check ran on the selection"
+                "coverage: complete, every check that must run ran on the selection"
             } else {
-                "coverage: incomplete, a requested check did not run on part of the selection"
+                "coverage: incomplete, a check that must run did not run on part of the selection"
             }
             .into(),
         );
+        if !self.missing_required.is_empty() {
+            lines.push(format!(
+                "required checks that did not run: {}",
+                self.missing_required.join(", ")
+            ));
+        }
+        lines.push(format!("outcome: {}", self.outcome));
         lines
     }
 
@@ -336,6 +397,18 @@ impl Report {
     }
 }
 
+fn labelled(package: &str, check: &str) -> String {
+    if package.is_empty() {
+        check.to_string()
+    } else {
+        format!("{package}:{check}")
+    }
+}
+
+fn ran(check: &Check) -> bool {
+    matches!(check.status, Status::Pass | Status::Fail) && !check.not_started
+}
+
 fn brief(check: &Check) -> Cow<'_, Check> {
     if check.output_cut || check.diagnostics.is_empty() && check.diagnostics_note.is_empty() {
         return Cow::Borrowed(check);
@@ -347,7 +420,7 @@ fn brief(check: &Check) -> Cow<'_, Check> {
     })
 }
 
-fn described(d: &Diagnostic) -> String {
+pub(crate) fn described(d: &Diagnostic) -> String {
     let mut place = d.file.clone();
     for part in [d.line, d.column] {
         if part > 0 {

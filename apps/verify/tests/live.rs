@@ -7,7 +7,7 @@ use std::time::Duration;
 use folio_verify::check::Observer;
 use folio_verify::live::Session;
 use folio_verify::report::Report;
-use verify_events::{Check, Decoder, Event, EventType, Status, zero_time};
+use verify_events::{Check, Decoder, Event, EventType, Outcome, Status, zero_time};
 
 fn socket() -> (tempfile::TempDir, std::path::PathBuf, UnixListener) {
     let dir = tempfile::Builder::new()
@@ -67,7 +67,7 @@ fn a_session_streams_a_run() {
         ..check("types", Status::Pending)
     });
     session.check_finished(&check("types", Status::Pass));
-    session.finish(false);
+    session.finish(Outcome::Passed);
     assert!(session.connected());
 
     let run = got
@@ -102,7 +102,7 @@ fn no_desktop_means_not_connected_and_no_errors() {
 
     session.start(&Report::default(), &[]);
     session.check_started(&check("types", Status::Pending));
-    session.finish(true);
+    session.finish(Outcome::Failed);
 
     assert!(!session.connected());
 }
@@ -111,7 +111,7 @@ fn no_desktop_means_not_connected_and_no_errors() {
 fn an_off_session_is_not_connected() {
     let session = Session::off();
 
-    session.finish(false);
+    session.finish(Outcome::Passed);
 
     assert!(!session.connected());
     assert_eq!(session.run_id().len(), 16);
@@ -136,7 +136,7 @@ fn a_desktop_that_goes_away_stops_the_stream() {
                 ..check("test", Status::Pass)
             });
         }
-        session.finish(false);
+        session.finish(Outcome::Passed);
         let _ = done.send(session.connected());
     });
 

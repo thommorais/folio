@@ -1,4 +1,4 @@
-const CHECK_RUN_STATUSES = ['running', 'passed', 'failed', 'lost'] as const
+const CHECK_RUN_STATUSES = ['running', 'passed', 'failed', 'incomplete', 'cancelled', 'error', 'lost'] as const
 const CHECK_RESULT_STATUSES = ['pass', 'fail', 'running', 'pending', 'unfinished', 'skipped', 'not_configured'] as const
 
 type CheckRunStatus = (typeof CHECK_RUN_STATUSES)[number]
@@ -37,11 +37,11 @@ type WaitingReview = {
 const failedRuns = (runs: readonly CheckRun[]): number => {
 	const newest = new Map<string, CheckRun>()
 	for (const run of runs) {
-		if (run.status !== 'failed' && run.status !== 'passed') continue
+		if (run.status === 'running' || run.status === 'cancelled' || run.status === 'lost') continue
 		const known = newest.get(run.repo)
 		if (known === undefined || known.startedAt < run.startedAt) newest.set(run.repo, run)
 	}
-	return [...newest.values()].filter(run => run.status === 'failed').length
+	return [...newest.values()].filter(run => run.status === 'failed' || run.status === 'error').length
 }
 
 const createFinishedRuns = () => {

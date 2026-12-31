@@ -8,6 +8,8 @@ use verify_events::Diagnostic;
 pub const MAX_BYTES: usize = 8 << 10;
 pub const MAX_DIAGNOSTICS: usize = 200;
 
+pub const DETAIL_BYTES: usize = 8 << 10;
+
 const FULL_BYTES: usize = 5 << 10;
 const MESSAGE_LINES: usize = 12;
 const MESSAGE_BYTES: usize = 1000;
@@ -59,6 +61,7 @@ regexes! {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Extraction {
     pub diagnostics: Vec<Diagnostic>,
+    pub details: Vec<Diagnostic>,
     pub note: String,
 }
 
@@ -108,6 +111,7 @@ pub fn extract(output: &str) -> Extraction {
         if log.found.is_empty() {
             return Extraction {
                 diagnostics: Vec::new(),
+                details: Vec::new(),
                 note: format!(
                     "no line looks like a failure in the {} lines of output",
                     log.lines.len()
@@ -121,6 +125,17 @@ pub fn extract(output: &str) -> Extraction {
     }
     log.found.sort_by_key(|d| d.output_line);
     let mut diagnostics = identify(group(log.found));
+    let details = diagnostics
+        .iter()
+        .take(MAX_DIAGNOSTICS)
+        .map(|d| Diagnostic {
+            message: match head(&d.message, DETAIL_BYTES) {
+                all if all.len() == d.message.len() => all.to_string(),
+                start => format!("{start}…"),
+            },
+            ..d.clone()
+        })
+        .collect();
     let shortened = shorten(&mut diagnostics);
     if diagnostics.len() > MAX_DIAGNOSTICS {
         notes.push(format!(
@@ -134,6 +149,7 @@ pub fn extract(output: &str) -> Extraction {
     }
     Extraction {
         diagnostics,
+        details,
         note: notes.join(". "),
     }
 }

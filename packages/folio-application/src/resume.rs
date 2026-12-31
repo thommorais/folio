@@ -117,7 +117,10 @@ impl Folio {
             .into_iter()
             .filter(|child| !child.status.is_terminal())
             .collect();
-        let verify_run = logs.iter().find_map(Entry::verify_run);
+        let verify_run = logs
+            .iter()
+            .filter_map(Entry::verify_run)
+            .min_by_key(|run| std::cmp::Reverse(run.at));
         Ok(Resume {
             ticket,
             handoff,
