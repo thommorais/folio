@@ -16,6 +16,8 @@ pub enum DomainError {
     Conflict(String),
     #[error("conflict: {reason}")]
     Unverified { ticket: String, reason: String },
+    #[error("uncommitted changes: {paths}")]
+    UncommittedChanges { paths: String },
     #[error("conflict: several projects have the {record}")]
     SeveralProjects { record: String },
     #[error("conflict: {reference} names more than one record")]

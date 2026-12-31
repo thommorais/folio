@@ -70,6 +70,7 @@ struct Agent {
     copy: Option<PathBuf>,
     findings: Vec<LlmFinding>,
     verdicts: Vec<Verdict>,
+    error: Option<String>,
 }
 
 struct FakeBackend(Rc<RefCell<Agent>>);
@@ -100,12 +101,18 @@ impl Backend for FakeBackend {
         agent.discover.push(req.clone());
         agent.seen = tree(&req.dir);
         agent.copy = Some(req.dir.clone());
+        if let Some(error) = agent.error.take() {
+            return Err(LlmError::Run(error));
+        }
         Ok((agent.findings.clone(), fake_run("sha256:p")))
     }
 
     fn validate(&mut self, req: &ValidateRequest) -> Result<(Vec<Verdict>, Run), LlmError> {
         let mut agent = self.0.borrow_mut();
         agent.validate.push(req.clone());
+        if let Some(error) = agent.error.take() {
+            return Err(LlmError::Run(error));
+        }
         Ok((agent.verdicts.clone(), fake_run("sha256:v")))
     }
 }
@@ -954,6 +961,26 @@ fn discover_stores_the_findings_of_b_and_the_run() {
         r#""text":"func A() {}""#,
     ] {
         assert!(events.contains(want), "{want} not in {events}");
+    }
+}
+
+#[test]
+fn a_step_that_times_out_says_so_and_can_run_again() {
+    let f = setup(REPORT, 1);
+    let id = f.start();
+    f.submit_a(&id);
+
+    for step in ["discover", "validate"] {
+        f.agent.borrow_mut().error = Some("no answer within 900s".into());
+        let (code, _, err) = f.run(&[step, &id, "--as", "b"]);
+        assert_eq!(code, 2, "{step}");
+        assert!(
+            err.contains("claude: no answer within 900s"),
+            "{step}: {err}"
+        );
+
+        let (code, out, err) = f.run(&[step, &id, "--as", "b"]);
+        assert_eq!(code, 0, "{step}: {out}{err}");
     }
 }
 

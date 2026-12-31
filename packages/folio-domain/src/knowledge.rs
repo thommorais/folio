@@ -4,6 +4,7 @@ use chrono::{DateTime, Utc};
 
 use crate::audit::Audit;
 use crate::project::{normalize_optional, normalize_tags, normalize_text};
+use crate::provenance::{self, EntrySource};
 use crate::{DomainError, DomainResult, Id, Slug};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -27,6 +28,11 @@ pub struct Knowledge {
 }
 
 impl Knowledge {
+    pub fn comes_from(&self, source: EntrySource, session: &str) -> bool {
+        provenance::source(&self.meta) == Some(source)
+            && provenance::session(&self.meta) == Some(session)
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn create(
         id: Id,

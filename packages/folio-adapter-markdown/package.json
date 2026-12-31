@@ -9,5 +9,9 @@
 		"lint": "cargo clippy -p folio-adapter-markdown --all-targets -- -D warnings",
 		"format": "cargo fmt -p folio-adapter-markdown",
 		"clean": "cargo clean -p folio-adapter-markdown"
+	},
+	"dependencies": {
+		"@thom/folio-application": "workspace:*",
+		"@thom/folio-domain": "workspace:*"
 	}
 }

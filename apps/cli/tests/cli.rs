@@ -3717,6 +3717,19 @@ fn worklog_keeps_the_evidence_of_a_verify_run() {
 
     let alone = [&write[..], &["--run-id", "run2"][..]].concat();
     assert_eq!(attempt(root, &alone).0, 2);
+
+    let checked = |checks| [&write[..], &evidence[..], &["--checks", checks][..]].concat();
+    let id = run(root, &checked("types=pass,test=fail"));
+    let logs: serde_json::Value =
+        serde_json::from_str(&run(root, &["log", "list", "-p", "acme-web", "--json"])).unwrap();
+    let log = logs
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|log| log["id"] == id.trim())
+        .unwrap();
+    assert_eq!(log["meta"]["checks"], "types=pass,test=fail");
+    assert_eq!(attempt(root, &checked("deploy=pass")).0, 4);
 }
 
 fn compact_resume(root: &std::path::Path) -> String {

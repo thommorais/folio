@@ -8,6 +8,8 @@ use crate::plan::{Status as Planned, Step};
 use crate::profile::Check as Kind;
 use crate::runner::{self, Cancel, Command, display};
 
+pub const FILE_SCOPE: &str = "file";
+
 pub trait Observer: Sync {
     fn check_started(&self, check: &Check);
     fn check_finished(&self, check: &Check);
@@ -131,7 +133,7 @@ fn measure(
     let scope = if step.changed_only {
         "changed"
     } else if !step.file.is_empty() {
-        "file"
+        FILE_SCOPE
     } else {
         "all"
     };

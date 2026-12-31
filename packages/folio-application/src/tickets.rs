@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use chrono::{DateTime, Utc};
 use folio_domain::{
     DomainError, DomainResult, Entry, EntryKind, Id, Project, Slug, Status, Ticket, TicketEvent,
-    TicketEventKind, TicketFilter, VerifyRun,
+    TicketEventKind, TicketFilter, Verification, VerifyRun, verification,
 };
 
 use crate::{Folio, NewTicket, TicketUpdate};
@@ -365,15 +365,18 @@ impl Folio {
             .filter(|entry| entry.kind == EntryKind::Handoff && !entry.is_draft())
             .map(|entry| entry.created_at)
             .max();
-        let run = entries
+        let runs = entries
             .iter()
             .filter_map(Entry::verify_run)
-            .filter(|run| handed_off.is_none_or(|at| run.at > at))
-            .max_by_key(|run| run.at);
-        let reason = match run {
-            Some(run) if run.failed > 0 => format!("verify run {} has failed checks", run.id),
-            Some(run) if run.passed > 0 => return Ok(()),
-            _ => "no passing verify run since the last handoff".to_string(),
+            .filter(|run| handed_off.is_none_or(|at| run.at > at));
+        let reason = match verification(runs) {
+            Verification::Passed => return Ok(()),
+            Verification::Failed { run_id } => format!("verify run {run_id} has failed checks"),
+            Verification::Incomplete { unchecked } => format!(
+                "no verify run since the last handoff covers {}",
+                unchecked.join(", ")
+            ),
+            Verification::Missing => "no passing verify run since the last handoff".to_string(),
         };
         Err(DomainError::Unverified {
             ticket: ticket.slug.to_string(),

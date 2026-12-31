@@ -75,6 +75,8 @@ You are Agent A, the agent that wrote the change. Agent B is a separate `claude 
 | `assessment_submitted` | `finding`, `snapshot`, `stance` (`confirmed`, `disputed`, `needs_evidence`), `rationale` |
 | `agent_signed_off` | `snapshot`. Refused while a finding is open. |
 
+`discover` stops after 15 minutes without an answer and `validate` after 10. A step that stops exits `2` and records nothing, so you can run it again.
+
 A stale `--expected-revision` exits `2` and records nothing. Read the status again and submit again. The same submission twice records once.
 
 ## Exit codes
