@@ -137,7 +137,7 @@ const renameRootPackage = (tree: Tree, from: string, to: string) => {
 	const raw = tree.read(path, 'utf-8')
 	if (!raw) return
 
-	const json = JSON.parse(raw)
+	const json = JSON.parse(raw) as { name?: string }
 	if (json.name !== from) return
 
 	json.name = to

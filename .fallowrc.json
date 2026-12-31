@@ -4,6 +4,7 @@
 	"ignoreDependencies": ["@thom/workspace-tools"],
 	"ignoreExportsUsedInFile": true,
 	"entry": [
+		"packages/typescript-config/reset.d.ts",
 		"packages/workspace-tools/generators/*/generator.ts",
 		"apps/desktop/intlayer.config.ts",
 		"apps/desktop/src/**/*.content.ts",
