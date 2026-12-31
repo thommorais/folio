@@ -99,7 +99,11 @@ Each run is saved on this computer, up to the last 200. These commands do not ru
 - `folio-verify show <run_id> --diagnostic <id>`: one failure with a longer message.
 - `folio-verify runs`: the saved runs of this folder.
 
-A saved run describes the files at that time. After you change a file, run `folio-verify` again.
+`current` says if the run still describes the repository:
+
+- `true`: the files and the tool versions are the same. A commit of the same files does not change this.
+- `false`: something changed after the run. `changed_files` and `changed_tools` name it. Do not use the run as proof. Run `folio-verify` again.
+- `null`: it is not known. `current_reason` says why.
 
 ## After a failure
 

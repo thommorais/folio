@@ -7,6 +7,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use verify_events::{Check, Diagnostic, Status};
 
+use crate::identity::{self, Files, Tools};
 use crate::report::Report;
 
 pub const VERSION: u32 = 1;
@@ -26,6 +27,10 @@ pub struct SavedRun {
     pub dir: PathBuf,
     pub report: Report,
     #[serde(default)]
+    pub files: Option<Files>,
+    #[serde(default)]
+    pub tools: Tools,
+    #[serde(default)]
     pub details: Vec<Detail>,
 }
 
@@ -35,6 +40,14 @@ pub struct Detail {
     pub package: String,
     pub check: String,
     pub diagnostic: Diagnostic,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Since {
+    pub current: Option<bool>,
+    pub files: Vec<String>,
+    pub tools: Vec<String>,
+    pub reason: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -65,6 +78,49 @@ impl SavedRun {
             }
         }
         found
+    }
+
+    pub fn is_current(&self, now: &Result<Files, String>, tools: &Tools) -> Option<bool> {
+        let (then, now) = (self.files.as_ref()?, now.as_ref().ok()?);
+        Some(then.tree == now.tree && self.changed_tools(tools).is_empty())
+    }
+
+    fn changed_tools(&self, now: &Tools) -> Vec<String> {
+        self.tools
+            .iter()
+            .filter_map(|(tool, then)| {
+                let now = now.get(tool)?;
+                (now != then).then(|| format!("{tool}: {then} is now {now}"))
+            })
+            .collect()
+    }
+
+    pub fn since(&self, now: &Result<Files, String>, tools: &Tools) -> Since {
+        let unknown = |reason: String| Since {
+            reason,
+            ..Since::default()
+        };
+        let Some(then) = &self.files else {
+            return unknown("the run did not save the state of its files".into());
+        };
+        let now = match now {
+            Ok(now) => now,
+            Err(reason) => return unknown(reason.clone()),
+        };
+        let current = self.is_current(&Ok(now.clone()), tools);
+        let (files, reason) = match identity::differences(&self.dir, then, now) {
+            Ok(files) => (files, String::new()),
+            Err(err) => (
+                Vec::new(),
+                format!("the changed files cannot be named: {err}"),
+            ),
+        };
+        Since {
+            current,
+            files,
+            tools: self.changed_tools(tools),
+            reason,
+        }
     }
 
     pub fn outcome(&self) -> &'static str {

@@ -6,6 +6,7 @@ pub mod diagnostics;
 pub mod fallow;
 pub mod folio;
 pub mod guard;
+pub mod identity;
 pub mod live;
 pub mod llm;
 pub mod plan;

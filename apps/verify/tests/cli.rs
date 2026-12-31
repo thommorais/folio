@@ -1972,3 +1972,64 @@ fn an_interrupted_run_is_saved_as_interrupted() {
 
     assert_eq!(json(&shown)["outcome"], "interrupted");
 }
+
+#[test]
+fn a_saved_run_says_if_the_files_changed_after_it() {
+    let dir = repo(
+        &[("Makefile", "test:\n\t@true\n"), ("a.txt", "one")],
+        &["a.txt"],
+    );
+    let mut h = harness();
+    let repo = ["--repo", path(&dir)];
+    h.run(&[&repo[..], &["--no-desktop", "--scope", "test"]].concat());
+    let show = |h: &mut Harness| json(&h.run(&[&["show"], &repo[..]].concat()).1);
+
+    git(dir.path(), &["add", "-A"]);
+    git(dir.path(), &["commit", "-qm", "same files"]);
+    let same = show(&mut h);
+    fs::write(dir.path().join("a.txt"), "after the run").unwrap();
+    let edited = show(&mut h);
+
+    assert_eq!(same["current"], true, "{same}");
+    assert!(same.get("changed_files").is_none());
+    assert_eq!(edited["current"], false);
+    assert_eq!(edited["changed_files"], serde_json::json!(["a.txt"]));
+    let (_, listed, _) = h.run(&[&["runs"], &repo[..]].concat());
+    assert_eq!(json(&listed)["runs"][0]["current"], false);
+    let (_, text, _) = h.run(&[&["show"], &repo[..], &["--format", "text"]].concat());
+    assert!(
+        text.contains("not current") && text.contains("changed files: a.txt"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_file_that_changes_during_the_run_gets_a_note() {
+    let dir = repo(&[("Makefile", "test:\n\t@echo x > made.txt\n")], &[]);
+    let mut h = harness();
+
+    let (code, r, _) = h.full(&["--repo", path(&dir), "--scope", "test", "--no-desktop"]);
+
+    assert_eq!(code, 0);
+    assert!(
+        has_note(
+            &r,
+            "Files changed while the checks ran, so this run is not current: made.txt"
+        ),
+        "{r}"
+    );
+}
+
+#[test]
+fn outside_git_a_saved_run_is_not_called_current() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("Makefile"), "test:\n\t@true\n").unwrap();
+    let mut h = harness();
+    h.run(&["--repo", path(&dir), "--scope", "test", "--no-desktop"]);
+
+    let (_, shown, _) = h.run(&["show", "--repo", path(&dir)]);
+
+    let shown = json(&shown);
+    assert!(shown["current"].is_null());
+    assert!(!shown["current_reason"].as_str().unwrap().is_empty());
+}

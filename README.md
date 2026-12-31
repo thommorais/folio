@@ -91,7 +91,8 @@ They do not fail the run.
 
 Each run is saved on this computer, up to the last 200. `folio-verify runs` lists the
 runs of a folder. `folio-verify show <run id>` gives one again, and `--diagnostic <id>`
-gives one failure of it. Neither runs a check.
+gives one failure of it. Neither runs a check. `current` says if the files and tool
+versions are still the same as in that run.
 
 With `--ticket` or `--plan`, it writes the run to a folio work log and keeps the complete
 output of each failed check beside it, as

@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
@@ -17,6 +18,8 @@ fn saved(id: &str, minute: i64, dir: &str) -> SavedRun {
         interrupted: false,
         dir: dir.into(),
         report: Report::default(),
+        files: None,
+        tools: BTreeMap::new(),
         details: Vec::new(),
     }
 }

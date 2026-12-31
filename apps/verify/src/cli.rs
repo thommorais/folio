@@ -16,6 +16,7 @@ use crate::detect;
 use crate::fallow;
 use crate::folio::{self, Evidence, Ran, Target};
 use crate::guard;
+use crate::identity;
 use crate::live::Session;
 use crate::llm::{Backend, ExcerptRequest, JudgeRequest, ProposeRequest};
 use crate::plan::{self, Options, Step};
@@ -24,7 +25,7 @@ use crate::profile::{self, Check as Kind, OVERRIDE_FILE};
 use crate::propose;
 use crate::report::{Desktop, Mode, Report, Selection, described};
 use crate::runner::Cancel;
-use crate::runs::{self, LATEST, Runs, SavedRun};
+use crate::runs::{self, LATEST, Runs, SavedRun, Since};
 use crate::setup;
 use crate::ui::{self, Browser};
 use crate::workspace::{Pick, Workspace};
@@ -47,6 +48,8 @@ pub struct Env {
     pub settings: Option<PathBuf>,
     pub cancel: Cancel,
 }
+
+const MAX_NAMED_FILES: usize = 20;
 
 const NO_DATA_DIR: &str = "cannot find the user data folder";
 
@@ -134,6 +137,10 @@ was shortened, left out or not recognized. It never changes the exit code.
 Each run is saved on this computer, up to the last 200. run_id names it.
 folio-verify runs lists the saved runs of the folder, and folio-verify show
 <run> gives one again with the failures found in it. Neither runs a check.
+current is true when the files of the repository, committed or not, and the
+versions of the tools are the same as in that run. changed_files and
+changed_tools name what is different. A commit of the same files keeps a run
+current. Ignored files do not count.
 
 Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.";
 
@@ -396,20 +403,66 @@ fn wants_text(format: Option<&str>, env: &Env) -> bool {
     format.map_or(env.tty, |format| format == "text")
 }
 
+fn named_files(files: &[String]) -> String {
+    let shown = files[..files.len().min(MAX_NAMED_FILES)].join(", ");
+    match files.len().saturating_sub(MAX_NAMED_FILES) {
+        0 => shown,
+        more => format!("{shown} and {more} more"),
+    }
+}
+
+fn state_of(run: &SavedRun) -> Since {
+    let now = identity::files(&run.dir).map_err(|err| err.to_string());
+    let programs: Vec<String> = run.tools.keys().cloned().collect();
+    run.since(&now, &identity::tools(&run.dir, &programs))
+}
+
+fn state_lines(since: &Since) -> String {
+    let mut lines = match since.current {
+        Some(true) => "current: the files and tools are the same as in this run\n".to_string(),
+        Some(false) => "not current: this run does not describe the files or tools of now\n".into(),
+        None => "it is not known if this run is current\n".to_string(),
+    };
+    for (what, value) in [
+        ("changed files", named_files(&since.files)),
+        ("changed tools", since.tools.join(", ")),
+        ("reason", since.reason.clone()),
+    ] {
+        if !value.is_empty() {
+            let _ = writeln!(lines, "{what}: {value}");
+        }
+    }
+    lines
+}
+
 fn list_runs(args: &RunsArgs, env: &Env, stdout: &mut dyn Write) -> Result<(), String> {
     let (runs, dir) = saved_runs(env, &args.repo)?;
     let mut found = runs.list(&dir).map_err(|err| err.to_string())?;
     let total = found.len();
     found.truncate(args.limit);
+    let now = identity::files(&dir).map_err(|err| err.to_string());
+    let programs: Vec<String> = found
+        .iter()
+        .flat_map(|run| run.tools.keys().cloned())
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let tools = identity::tools(&dir, &programs);
+    let current = |run: &SavedRun| run.is_current(&now, &tools);
     let mut out = String::new();
     if wants_text(args.format.as_deref(), env) {
         for run in &found {
             let _ = writeln!(
                 out,
-                "{}  {}  {:<11}  {}",
+                "{}  {}  {:<11}  {:<11}  {}",
                 run.run_id,
                 run.started_at.format("%Y-%m-%d %H:%M:%S"),
                 run.outcome(),
+                match current(run) {
+                    Some(true) => "current",
+                    Some(false) => "not current",
+                    None => "not known",
+                },
                 run.report.goal
             );
         }
@@ -424,6 +477,7 @@ fn list_runs(args: &RunsArgs, env: &Env, stdout: &mut dyn Write) -> Result<(), S
                     "run_id": run.run_id,
                     "started_at": run.started_at,
                     "outcome": run.outcome(),
+                    "current": current(run),
                     "goal": run.report.goal,
                 })
             })
@@ -460,17 +514,22 @@ fn show_run(args: &ShowArgs, env: &Env, stdout: &mut dyn Write) -> Result<(), St
                 );
             }
         } else {
-            let shown = serde_json::json!({"run_id": run.run_id, "failures": failures});
+            let shown = serde_json::json!({
+                "run_id": run.run_id,
+                "current": state_of(&run).current,
+                "failures": failures,
+            });
             let _ = writeln!(out, "{shown}");
         }
     } else if text {
         let _ = writeln!(
             out,
-            "run {}, {}, {}\n",
+            "run {}, {}, {}",
             run.run_id,
             run.started_at.format("%Y-%m-%d %H:%M:%S UTC"),
             run.outcome()
         );
+        let _ = writeln!(out, "{}", state_lines(&state_of(&run)));
         out.push_str(&run.report.text());
     } else {
         let mut shown = run.report.compact_with_diagnostics();
@@ -478,6 +537,19 @@ fn show_run(args: &ShowArgs, env: &Env, stdout: &mut dyn Write) -> Result<(), St
         shown["finished_at"] = serde_json::json!(run.finished_at);
         shown["outcome"] = run.outcome().into();
         shown["goal"] = run.report.goal.as_str().into();
+        let since = state_of(&run);
+        shown["current"] = serde_json::json!(since.current);
+        if !since.files.is_empty() {
+            let named = &since.files[..since.files.len().min(MAX_NAMED_FILES)];
+            shown["changed_files"] = serde_json::json!(named);
+            shown["changed_files_total"] = since.files.len().into();
+        }
+        if !since.tools.is_empty() {
+            shown["changed_tools"] = serde_json::json!(since.tools);
+        }
+        if !since.reason.is_empty() {
+            shown["current_reason"] = since.reason.into();
+        }
         let _ = writeln!(out, "{shown}");
     }
     stdout
@@ -1034,6 +1106,18 @@ fn verify(args: VerifyArgs, env: &mut Env, stdout: &mut dyn Write) -> Result<boo
         .unwrap_or("HEAD")
         .to_string();
 
+    let before = identity::files(&dir);
+    let programs = identity::programs(all.iter().flat_map(|unit| {
+        unit.steps
+            .iter()
+            .filter(|step| step.status == plan::Status::Pending)
+            .map(|step| (unit.dir.as_path(), &step.argv[..]))
+    }));
+    let versions = {
+        let dir = dir.clone();
+        thread::spawn(move || identity::tools(&dir, &programs))
+    };
+
     let initial: Vec<Check> = all
         .iter()
         .flat_map(|unit| {
@@ -1094,6 +1178,15 @@ fn verify(args: VerifyArgs, env: &mut Env, stdout: &mut dyn Write) -> Result<boo
                 package: unit.pkg.clone(),
                 ..c
             }));
+    }
+    if let (Ok(before), Ok(after)) = (&before, identity::files(&dir))
+        && before.tree != after.tree
+    {
+        let files = identity::differences(&dir, before, &after).unwrap_or_default();
+        report.notes.push(format!(
+            "Files changed while the checks ran, so this run is not current: {}",
+            named_files(&files)
+        ));
     }
     let failed = report.failed();
     report.complete = report.covers_the_request();
@@ -1216,6 +1309,8 @@ fn verify(args: VerifyArgs, env: &mut Env, stdout: &mut dyn Write) -> Result<boo
                 finished_at: chrono::Utc::now(),
                 interrupted: env.cancel.is_cancelled(),
                 dir: dir.canonicalize().map_err(|err| err.to_string())?,
+                files: before.ok(),
+                tools: versions.join().unwrap_or_default(),
                 details: runs::details(&report.measured.checks),
                 report: report.clone(),
             };
