@@ -5,7 +5,7 @@ use std::path::Path;
 
 use chrono::{Duration, TimeZone, Utc};
 use folio_verify::report::{Measured, Report};
-use folio_verify::runs::{MAX_RUNS, Runs, SavedRun, VERSION, details};
+use folio_verify::runs::{MAX_ALL, MAX_FILE_RUNS, MAX_RUNS, Runs, SavedRun, VERSION, details};
 use verify_events::{Check, Diagnostic, Status};
 
 fn saved(id: &str, minute: i64, dir: &str) -> SavedRun {
@@ -62,6 +62,110 @@ fn a_run_is_found_by_its_id_the_start_of_it_or_as_the_latest_of_a_folder() {
     assert_eq!(listed, ["aaaa2222", "aaaa1111"]);
 }
 
+fn one_file(status: Status, run: SavedRun) -> SavedRun {
+    SavedRun {
+        report: Report {
+            measured: Measured {
+                checks: vec![Check {
+                    name: "test".into(),
+                    status,
+                    scope: "file".into(),
+                    ..Check::default()
+                }],
+            },
+            ..Report::default()
+        },
+        ..run
+    }
+}
+
+fn ids(runs: &Runs, dir: &str) -> Vec<String> {
+    let listed = runs.list(Path::new(dir)).unwrap();
+    listed.into_iter().map(|run| run.run_id).collect()
+}
+
+#[test]
+fn many_runs_of_one_folder_do_not_remove_the_runs_of_another() {
+    let folder = tempfile::tempdir().unwrap();
+    let runs = Runs::new(folder.path());
+    runs.save(&saved("aaaa1111", 0, "/a")).unwrap();
+    for i in 0..MAX_RUNS + 3 {
+        runs.save(&saved(&format!("{i:08}"), i as i64 + 1, "/b"))
+            .unwrap();
+    }
+
+    assert_eq!(ids(&runs, "/a"), ["aaaa1111"]);
+    assert_eq!(ids(&runs, "/b").len(), MAX_RUNS);
+    assert_eq!(
+        runs.find(Path::new("/b"), "aaaa").unwrap().dir,
+        Path::new("/a")
+    );
+}
+
+#[test]
+fn passed_runs_of_one_file_do_not_remove_the_other_runs() {
+    let folder = tempfile::tempdir().unwrap();
+    let runs = Runs::new(folder.path());
+    let target = folio_verify::folio::Target {
+        ticket: "a-ticket".into(),
+        ..Default::default()
+    };
+    runs.save(&one_file(Status::Fail, saved("aaaa1111", 0, "/a")))
+        .unwrap();
+    runs.save(&SavedRun {
+        target,
+        ..one_file(Status::Pass, saved("aaaa2222", 1, "/a"))
+    })
+    .unwrap();
+    runs.save(&saved("aaaa3333", 2, "/a")).unwrap();
+    for i in 0..MAX_RUNS + 3 {
+        let run = saved(&format!("{i:08}"), i as i64 + 3, "/a");
+        runs.save(&one_file(Status::Pass, run)).unwrap();
+    }
+
+    let kept = ids(&runs, "/a");
+
+    assert_eq!(kept.len(), MAX_FILE_RUNS + 3);
+    assert_eq!(kept[0], format!("{:08}", MAX_RUNS + 2));
+    assert_eq!(kept[MAX_FILE_RUNS..], ["aaaa3333", "aaaa2222", "aaaa1111"]);
+}
+
+#[test]
+fn all_folders_together_have_a_limit() {
+    let folder = tempfile::tempdir().unwrap();
+    let runs = Runs::new(folder.path());
+    runs.save(&saved("aaaa1111", 0, "/a")).unwrap();
+    for i in 0..MAX_ALL {
+        let name = format!("20270101T{i:012}-{i:08}.json");
+        fs::write(folder.path().join(name), "{}").unwrap();
+    }
+    let late = saved("bbbb1111", 60 * 24 * 400, "/b");
+    runs.save(&late).unwrap();
+
+    assert!(ids(&runs, "/a").is_empty());
+    assert_eq!(ids(&runs, "/b"), ["bbbb1111"]);
+    assert_eq!(fs::read_dir(folder.path()).unwrap().count(), MAX_ALL);
+    assert!(runs.find(Path::new("/b"), "00000000").is_err());
+}
+
+#[test]
+fn a_run_saved_before_each_folder_had_its_own_limit_is_still_found() {
+    let folder = tempfile::tempdir().unwrap();
+    let runs = Runs::new(folder.path());
+    fs::write(
+        folder.path().join("20261231T080000000000-dddd1111.json"),
+        serde_json::to_vec(&saved("dddd1111", -60, "/a")).unwrap(),
+    )
+    .unwrap();
+    runs.save(&saved("aaaa1111", 1, "/a")).unwrap();
+
+    assert_eq!(ids(&runs, "/a"), ["aaaa1111", "dddd1111"]);
+    assert_eq!(
+        runs.find(Path::new("/a"), "dddd").unwrap().run_id,
+        "dddd1111"
+    );
+}
+
 #[test]
 fn only_the_user_can_read_a_saved_run() {
     let folder = tempfile::tempdir().unwrap();
@@ -69,9 +173,14 @@ fn only_the_user_can_read_a_saved_run() {
     Runs::new(&path).save(&saved("aaaa1111", 1, "/a")).unwrap();
 
     let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
-    let file = fs::read_dir(&path).unwrap().next().unwrap().unwrap().path();
+    let first = |path: &Path| fs::read_dir(path).unwrap().next().unwrap().unwrap().path();
+    let own = first(&path);
+    let file = first(&own);
 
-    assert_eq!((mode(&path), mode(&file)), (0o700, 0o600));
+    assert_eq!(
+        (mode(&path), mode(&own), mode(&file)),
+        (0o700, 0o700, 0o600)
+    );
 }
 
 #[test]

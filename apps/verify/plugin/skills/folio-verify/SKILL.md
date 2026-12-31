@@ -100,7 +100,7 @@ Do not use `--all` with `--base` or `--changed-only`. Do not use `--test` with `
 
 ## Read a saved run again
 
-Each run is saved on this computer, up to the last 200. These commands do not run a check:
+Each run is saved on this computer, up to the last 200 for each repository, and the last 50 `--test` runs that passed. These commands do not run a check:
 
 - `folio-verify show <run_id>`: the report again, with every diagnostic. Without an id it shows the latest run of this folder.
 - `folio-verify show <run_id> --diagnostic <id>`: one failure with a longer message.

@@ -7,16 +7,21 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use verify_events::{Check, Diagnostic, Status};
 
+use crate::check::FILE_SCOPE;
 use crate::folio::Target;
 use crate::identity::{self, Files, Tools};
+use crate::profile::digest;
 use crate::report::Report;
 
 pub const VERSION: u32 = 1;
 pub const MAX_RUNS: usize = 200;
+pub const MAX_FILE_RUNS: usize = 50;
+pub const MAX_ALL: usize = 1000;
 pub const LATEST: &str = "latest";
 
 const MAX_DETAILS: usize = 1 << 20;
 const MIN_PREFIX: usize = 4;
+const FILE_RUN: &str = ".file.json";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedRun {
@@ -62,6 +67,13 @@ pub struct Failure<'a> {
 }
 
 impl SavedRun {
+    fn is_passed_file(&self) -> bool {
+        let checks = &self.report.measured.checks;
+        !self.target.is_set()
+            && checks.iter().any(|check| check.scope == FILE_SCOPE)
+            && checks.iter().all(|check| check.status == Status::Pass)
+    }
+
     pub fn failures(&self, id: &str) -> Vec<Failure<'_>> {
         let mut found = Vec::new();
         for check in &self.report.measured.checks {
@@ -175,16 +187,22 @@ impl Runs {
     }
 
     pub fn save(&self, run: &SavedRun) -> io::Result<()> {
+        let own = self.own(&run.dir);
         fs::DirBuilder::new()
             .recursive(true)
             .mode(0o700)
-            .create(&self.folder)?;
+            .create(&own)?;
         let name = format!(
-            "{}-{}.json",
+            "{}-{}{}",
             run.started_at.format("%Y%m%dT%H%M%S%6f"),
-            run.run_id
+            run.run_id,
+            if run.is_passed_file() {
+                FILE_RUN
+            } else {
+                ".json"
+            }
         );
-        let temporary = self.folder.join(format!(".{name}.tmp"));
+        let temporary = own.join(format!(".{name}.tmp"));
         let written = fs::OpenOptions::new()
             .write(true)
             .create(true)
@@ -192,23 +210,23 @@ impl Runs {
             .mode(0o600)
             .open(&temporary)
             .and_then(|mut file| file.write_all(&serde_json::to_vec(run)?))
-            .and_then(|()| fs::rename(&temporary, self.folder.join(name)));
+            .and_then(|()| fs::rename(&temporary, own.join(name)));
         if written.is_err() {
             let _ = fs::remove_file(&temporary);
         }
         written?;
-        for old in self.files()?.into_iter().skip(MAX_RUNS) {
-            match fs::remove_file(old) {
-                Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(err),
-                _ => {}
-            }
-        }
-        Ok(())
+        let (files, others): (Vec<_>, Vec<_>) = newest(saved_in(&own)?)
+            .into_iter()
+            .partition(|file| is_file_run(file));
+        remove(files.into_iter().skip(MAX_FILE_RUNS))?;
+        remove(others.into_iter().skip(MAX_RUNS))?;
+        remove(self.files()?.into_iter().skip(MAX_ALL))
     }
 
     pub fn list(&self, dir: &Path) -> io::Result<Vec<SavedRun>> {
-        Ok(self
-            .files()?
+        let mut files = saved_in(&self.folder)?;
+        files.extend(saved_in(&self.own(dir))?);
+        Ok(newest(files)
             .iter()
             .filter_map(|file| read(file).ok())
             .filter(|run| run.dir == dir)
@@ -237,18 +255,57 @@ impl Runs {
         }
     }
 
-    fn files(&self) -> io::Result<Vec<PathBuf>> {
-        let entries = match fs::read_dir(&self.folder) {
-            Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-            entries => entries?,
-        };
-        let mut files = entries
-            .map(|entry| entry.map(|entry| entry.path()))
-            .collect::<io::Result<Vec<_>>>()?;
-        files.retain(|file| run_id(file).is_some());
-        files.sort_by(|a, b| b.cmp(a));
-        Ok(files)
+    fn own(&self, dir: &Path) -> PathBuf {
+        let hash = digest(dir.as_os_str().as_encoded_bytes());
+        self.folder.join(&hash[..16])
     }
+
+    fn files(&self) -> io::Result<Vec<PathBuf>> {
+        let mut files = Vec::new();
+        for path in entries(&self.folder)? {
+            if path.is_dir() {
+                files.extend(saved_in(&path)?);
+            } else if run_id(&path).is_some() {
+                files.push(path);
+            }
+        }
+        Ok(newest(files))
+    }
+}
+
+fn entries(folder: &Path) -> io::Result<Vec<PathBuf>> {
+    match fs::read_dir(folder) {
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+        entries => entries?.map(|entry| Ok(entry?.path())).collect(),
+    }
+}
+
+fn saved_in(folder: &Path) -> io::Result<Vec<PathBuf>> {
+    let mut files = entries(folder)?;
+    files.retain(|file| run_id(file).is_some());
+    Ok(files)
+}
+
+fn newest(mut files: Vec<PathBuf>) -> Vec<PathBuf> {
+    files.sort_by(|a, b| b.file_name().cmp(&a.file_name()));
+    files
+}
+
+fn remove(files: impl Iterator<Item = PathBuf>) -> io::Result<()> {
+    for file in files {
+        match fs::remove_file(&file) {
+            Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(err),
+            _ => {}
+        }
+        if let Some(folder) = file.parent() {
+            let _ = fs::remove_dir(folder);
+        }
+    }
+    Ok(())
+}
+
+fn is_file_run(file: &Path) -> bool {
+    file.to_str().is_some_and(|name| name.ends_with(FILE_RUN))
 }
 
 fn run_id(file: &Path) -> Option<&str> {
@@ -256,7 +313,10 @@ fn run_id(file: &Path) -> Option<&str> {
     if name.starts_with('.') {
         return None;
     }
-    let (_, id) = name.strip_suffix(".json")?.split_once('-')?;
+    let name = name
+        .strip_suffix(FILE_RUN)
+        .or_else(|| name.strip_suffix(".json"))?;
+    let (_, id) = name.split_once('-')?;
     Some(id)
 }
 
