@@ -2192,3 +2192,164 @@ fn the_text_report_and_the_run_log_give_the_outcome() {
         }
     }
 }
+
+const DOWN: &str = "storage error: no workspace";
+
+fn folio_with(h: &mut Harness, listed: &str, write: Ran) -> FolioCalls {
+    let calls = FolioCalls::default();
+    let record = Arc::clone(&calls);
+    let listed = listed.to_string();
+    h.env.folio = Box::new(move |argv: &[String], stdin: &str| {
+        record
+            .lock()
+            .unwrap()
+            .push((argv.to_vec(), stdin.to_string()));
+        Ok(match argv[2].as_str() {
+            "list" => Ran {
+                stdout: listed.clone(),
+                ..Ran::default()
+            },
+            _ => write.clone(),
+        })
+    });
+    calls
+}
+
+fn lost_run(h: &mut Harness, dir: &TempDir) -> String {
+    h.folio(Ran {
+        stderr: DOWN.into(),
+        code: 1,
+        ..Ran::default()
+    });
+    let (_, r, _) = h.full(&[
+        "--repo",
+        path(dir),
+        "--scope",
+        "test",
+        "--no-desktop",
+        "--ticket",
+        "t1",
+        "--folio-project",
+        "p1",
+    ]);
+    let id = r["run_id"].as_str().unwrap().to_string();
+    let hint = format!("Send it later with folio-verify send {id}");
+    assert!(r["notes"].to_string().contains(&hint), "{r}");
+    id
+}
+
+fn written() -> Ran {
+    Ran {
+        stdout: "wl7\n".into(),
+        ..Ran::default()
+    }
+}
+
+#[test]
+fn a_run_that_folio_did_not_get_is_sent_later_with_its_own_time() {
+    let dir = fixture("test:\n\t@false\n");
+    let mut h = harness();
+    let id = lost_run(&mut h, &dir);
+    let calls = folio_with(&mut h, "[]", written());
+
+    let (code, stdout, stderr) = h.run(&["send", &id]);
+
+    assert_eq!(code, 0, "{stderr}");
+    assert!(
+        stdout.contains("Wrote the run log to ticket t1 as work log wl7."),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("complete output of failed checks is not saved"),
+        "{stdout}"
+    );
+    let calls = calls.lock().unwrap();
+    let writes: Vec<_> = calls
+        .iter()
+        .filter(|(argv, _)| argv[2] == "write")
+        .collect();
+    assert_eq!((calls.len(), writes.len()), (2, 1));
+    let (argv, body) = writes[0];
+    let value = |flag: &str| {
+        let at = argv.iter().position(|arg| arg == flag).unwrap();
+        argv[at + 1].as_str()
+    };
+    assert_eq!(value("--ticket"), "t1");
+    assert_eq!(value("--project"), "p1");
+    assert_eq!(value("--run-id"), id);
+    assert_eq!(value("--failed"), "1");
+    assert!(chrono::DateTime::parse_from_rfc3339(value("--ran-at")).is_ok());
+    assert!(body.contains(&format!("- Run: `{id}`")), "{body}");
+    assert!(body.contains("sent to folio later"), "{body}");
+}
+
+#[test]
+fn a_run_that_folio_already_has_is_not_sent_again() {
+    let dir = fixture("test:\n\t@true\n");
+    let mut h = harness();
+    let id = lost_run(&mut h, &dir);
+    let listed = format!(
+        r#"[{{"id":"wl1","meta":{{"run_id":"other"}}}},{{"id":"wl2","meta":{{"run_id":"{id}"}}}}]"#
+    );
+    let calls = folio_with(&mut h, &listed, written());
+
+    let (code, stdout, _) = h.run(&["send", "--repo", path(&dir)]);
+
+    assert_eq!(code, 0);
+    assert!(
+        stdout.contains("already has") && stdout.contains("wl2"),
+        "{stdout}"
+    );
+    assert!(
+        calls
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|(argv, _)| argv[2] == "list")
+    );
+}
+
+#[test]
+fn a_run_is_sent_to_another_ticket_or_plan_when_one_is_given() {
+    let dir = fixture("test:\n\t@true\n");
+    let mut h = harness();
+    h.run(&["--repo", path(&dir), "--scope", "test", "--no-desktop"]);
+    let calls = folio_with(&mut h, "[]", written());
+    let repo = path(&dir);
+
+    let (code, _, stderr) = h.run(&["send", "--repo", repo]);
+    assert_eq!(code, 2);
+    assert!(stderr.contains("Give --ticket or --plan"), "{stderr}");
+    assert!(calls.lock().unwrap().is_empty());
+
+    let (code, stdout, _) = h.run(&["send", "--repo", repo, "--plan", "big"]);
+    assert_eq!(code, 0);
+    assert!(stdout.contains("to plan big"), "{stdout}");
+    let (code, _, _) = h.run(&["send", "--repo", repo, "--plan", "big", "--ticket", "t"]);
+    assert_eq!(code, 2);
+}
+
+#[test]
+fn a_run_is_not_sent_when_folio_cannot_list_its_logs_or_store_its_time() {
+    let dir = fixture("test:\n\t@true\n");
+    let mut h = harness();
+    let id = lost_run(&mut h, &dir);
+    let failed = |code, stderr: &str| Ran {
+        stderr: stderr.into(),
+        code,
+        ..Ran::default()
+    };
+
+    let calls = h.folio(failed(1, DOWN));
+    let (code, _, stderr) = h.run(&["send", &id]);
+    assert_eq!(code, 2);
+    assert!(stderr.contains(DOWN), "{stderr}");
+    assert_eq!(calls.lock().unwrap().len(), 1);
+
+    let old = failed(2, "error: unexpected argument '--ran-at' found");
+    let calls = folio_with(&mut h, "[]", old);
+    let (code, _, stderr) = h.run(&["send", &id]);
+    assert_eq!(code, 2);
+    assert!(stderr.contains("Install the current folio"), "{stderr}");
+    assert_eq!(calls.lock().unwrap().len(), 2);
+}

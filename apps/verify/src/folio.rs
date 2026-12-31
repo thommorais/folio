@@ -3,7 +3,9 @@ use std::io::{self, Write};
 use std::process::{Command, Stdio};
 use std::thread;
 
-use serde::Deserialize;
+use chrono::{DateTime, SecondsFormat, Utc};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use verify_events::{Check, Status};
 
 use crate::check::FILE_SCOPE;
@@ -11,7 +13,8 @@ use crate::plan::SKIP_REASON;
 use crate::profile::Check as Kind;
 use crate::report::{Report, duration};
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Target {
     pub ticket: String,
     pub plan: String,
@@ -23,7 +26,19 @@ impl Target {
         !self.ticket.is_empty() || !self.plan.is_empty()
     }
 
-    fn name(&self) -> String {
+    fn args(&self) -> Vec<String> {
+        let mut args: Vec<String> = if self.ticket.is_empty() {
+            vec!["--plan".into(), self.plan.clone()]
+        } else {
+            vec!["--ticket".into(), self.ticket.clone()]
+        };
+        if !self.project.is_empty() {
+            args.extend(["--project".into(), self.project.clone()]);
+        }
+        args
+    }
+
+    pub fn name(&self) -> String {
         if self.ticket.is_empty() {
             format!("plan {}", self.plan)
         } else {
@@ -44,6 +59,7 @@ pub struct Evidence {
     pub passed: usize,
     pub failed: usize,
     pub checks: String,
+    pub ran_at: Option<DateTime<Utc>>,
 }
 
 impl Evidence {
@@ -61,6 +77,7 @@ impl Evidence {
             passed: count(Status::Pass),
             failed: count(Status::Fail),
             checks: covered(&report.measured.checks),
+            ran_at: None,
         }
     }
 
@@ -127,13 +144,12 @@ pub fn log(
     let mut argv: Vec<String> = ["folio", "worklog", "write", "-"]
         .map(String::from)
         .to_vec();
-    if target.ticket.is_empty() {
-        argv.extend(["--plan".into(), target.plan.clone()]);
-    } else {
-        argv.extend(["--ticket".into(), target.ticket.clone()]);
-    }
-    if !target.project.is_empty() {
-        argv.extend(["--project".into(), target.project.clone()]);
+    argv.extend(target.args());
+    if let Some(at) = evidence.ran_at {
+        argv.extend([
+            "--ran-at".into(),
+            at.to_rfc3339_opts(SecondsFormat::Millis, true),
+        ]);
     }
     let counted = [&argv[..], &evidence.args()].concat();
     let checked = [&counted[..], &["--checks".into(), evidence.checks.clone()]].concat();
@@ -163,6 +179,11 @@ pub fn log(
             ));
         }
     };
+    if refused(&ran, "--ran-at") {
+        return Logged::none(
+            "this folio cannot store when the run happened, so the run log was not written. Install the current folio.",
+        );
+    }
     let stderr = ran.stderr.trim();
     match ran.code {
         0 => {
@@ -186,6 +207,29 @@ pub fn log(
             "folio is not available, so the run log was not written: {stderr}"
         )),
     }
+}
+
+pub fn logged_before(
+    target: &Target,
+    run_id: &str,
+    run: &dyn Fn(&[String], &str) -> io::Result<Ran>,
+) -> Result<Option<String>, String> {
+    let mut argv: Vec<String> = ["folio", "worklog", "list", "--all", "--json"]
+        .map(String::from)
+        .to_vec();
+    argv.extend(target.args());
+    let unknown =
+        |reason: &str| format!("cannot read the work logs of {}: {reason}", target.name());
+    let ran = run(&argv, "").map_err(|err| unknown(&err.to_string()))?;
+    if ran.code != 0 {
+        return Err(unknown(ran.stderr.trim()));
+    }
+    let logs: Vec<Value> =
+        serde_json::from_str(&ran.stdout).map_err(|err| unknown(&err.to_string()))?;
+    Ok(logs
+        .iter()
+        .find(|log| log["meta"]["run_id"] == run_id)
+        .map(|log| log["id"].as_str().unwrap_or_default().to_string()))
 }
 
 #[derive(Deserialize)]
@@ -339,6 +383,9 @@ pub fn body(report: &Report) -> String {
         n => {
             let _ = write!(b, "## folio-verify: {n} checks failed\n\n");
         }
+    }
+    if !report.run_id.is_empty() {
+        let _ = writeln!(b, "- Run: `{}`", report.run_id);
     }
     if !report.goal.is_empty() {
         let _ = writeln!(b, "- Goal: {}", report.goal);

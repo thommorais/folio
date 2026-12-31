@@ -7,6 +7,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use verify_events::{Check, Diagnostic, Status};
 
+use crate::folio::Target;
 use crate::identity::{self, Files, Tools};
 use crate::report::Report;
 
@@ -25,6 +26,8 @@ pub struct SavedRun {
     pub finished_at: DateTime<Utc>,
     pub dir: PathBuf,
     pub report: Report,
+    #[serde(default)]
+    pub target: Target,
     #[serde(default)]
     pub files: Option<Files>,
     #[serde(default)]

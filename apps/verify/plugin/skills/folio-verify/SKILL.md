@@ -105,6 +105,7 @@ Each run is saved on this computer, up to the last 200. These commands do not ru
 - `folio-verify show <run_id>`: the report again, with every diagnostic. Without an id it shows the latest run of this folder.
 - `folio-verify show <run_id> --diagnostic <id>`: one failure with a longer message.
 - `folio-verify runs`: the saved runs of this folder.
+- `folio-verify send <run_id>`: write the run log on the ticket or plan of the run. Use it when `notes` says that the run log was not written. It does not write the same run twice. `--ticket` or `--plan` gives another place.
 
 `current` says if the run still describes the repository:
 
