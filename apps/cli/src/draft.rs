@@ -38,6 +38,7 @@ pub fn transcript(path: &Path) -> anyhow::Result<Transcript> {
     let reference = SessionRef {
         path: path.to_path_buf(),
         source_session_id: session,
+        modified_at: None,
     };
     let parsed = ClaudeSource.parse(&reference, ParseOptions::default())?;
     let last_message = parsed

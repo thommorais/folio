@@ -251,7 +251,7 @@ impl Transcript {
             git_branch: source.git_branch,
             git_base: source.git_base,
             model: source.model,
-            started_at: source.started_at.unwrap_or_else(Utc::now),
+            started_at: source.started_at,
             ended_at: source.ended_at,
             events: self.events,
             blobs: self.blobs,

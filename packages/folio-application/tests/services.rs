@@ -1,12 +1,20 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-use chrono::{DateTime, TimeZone, Utc};
+use chrono::{DateTime, Duration, TimeZone, Utc};
+use folio_application::capture::{
+    CaptureSource, IgnoredFiles, ParseOptions, ParsedSession, SessionRef,
+};
+use folio_application::capture_service::{
+    CaptureService, Consent, ConsentNotice, ConsentPort, ImportRequest, RawArchive, Trigger,
+    WorkTree,
+};
 use folio_application::ports::{
     ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore,
     InterviewStore, KnowledgeStore, PlanStore, ProjectStore, RelationStore, SessionBlobStore,
     SessionEventStore, SessionStore, TicketEventStore, TicketStore, WorkspaceInfo, WorkspaceStore,
 };
+use folio_application::snapshots::WorkTreeState;
 use folio_application::{
     DecisionFilter, EntryUpdate, FeedbackFilter, Folio, InterviewFilter, KnowledgeFilter,
     KnowledgeUpdate, NewAnswer, NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection,
@@ -3679,4 +3687,139 @@ fn finds_a_captured_session_and_its_blob() {
         folio.captured_session(&project, "codex", "abc").unwrap(),
         None
     );
+}
+
+struct NoFiles;
+
+impl ConsentPort for NoFiles {
+    fn announce(&self, _notice: &ConsentNotice) -> DomainResult<Consent> {
+        Ok(Consent::Shown)
+    }
+}
+
+impl RawArchive for NoFiles {
+    fn write(&self, _agent: &str, _session: &str, _raw: &[u8]) -> DomainResult<()> {
+        Ok(())
+    }
+
+    fn remove(&self, _agent: &str, _session: &str) -> DomainResult<()> {
+        Ok(())
+    }
+}
+
+impl WorkTree for NoFiles {
+    fn state(&self, _directory: &str) -> Option<WorkTreeState> {
+        None
+    }
+}
+
+impl IgnoredFiles for NoFiles {
+    fn is_ignored(&self, _directory: &str, _path: &str) -> bool {
+        false
+    }
+}
+
+impl CaptureSource for NoFiles {
+    fn name(&self) -> &'static str {
+        "claude-code"
+    }
+
+    fn default_roots(&self) -> DomainResult<Vec<std::path::PathBuf>> {
+        Ok(Vec::new())
+    }
+
+    fn discover(&self, _roots: &[std::path::PathBuf]) -> DomainResult<Vec<SessionRef>> {
+        Ok(Vec::new())
+    }
+
+    fn parse(&self, session: &SessionRef, _options: ParseOptions) -> DomainResult<ParsedSession> {
+        Ok(ParsedSession {
+            source_session_id: session.source_session_id.clone(),
+            agent: "claude-code",
+            title: "Callback".to_string(),
+            cwd: String::new(),
+            git_branch: String::new(),
+            git_base: String::new(),
+            model: String::new(),
+            started_at: None,
+            ended_at: None,
+            events: Vec::new(),
+            blobs: Vec::new(),
+            meta: BTreeMap::new(),
+            raw: Vec::new(),
+        })
+    }
+}
+
+fn changed(seconds_ago: Option<i64>) -> SessionRef {
+    SessionRef {
+        path: "/nowhere/abc.jsonl".into(),
+        source_session_id: "abc".to_string(),
+        modified_at: seconds_ago.map(|seconds| now() - Duration::seconds(seconds)),
+    }
+}
+
+fn capture(folio: &Folio, project: &Project, references: &[SessionRef], trigger: Trigger) {
+    let service = CaptureService {
+        folio,
+        raw: &NoFiles,
+        consent: &NoFiles,
+        work_tree: &NoFiles,
+        ignored: &NoFiles,
+    };
+    service
+        .import(&ImportRequest {
+            project: &project.id,
+            source: &NoFiles,
+            origin: std::path::Path::new("/nowhere"),
+            references,
+            ticket: None,
+            with_thinking: false,
+            trigger,
+        })
+        .unwrap();
+}
+
+#[test]
+fn a_session_is_live_when_its_transcript_changed_in_the_last_minute() {
+    for (seconds_ago, status) in [
+        (Some(0), SessionStatus::Live),
+        (Some(59), SessionStatus::Live),
+        (Some(60), SessionStatus::Ended),
+        (Some(-1), SessionStatus::Ended),
+        (None, SessionStatus::Ended),
+    ] {
+        let folio = folio();
+        let project = project(&folio);
+
+        let trigger = Trigger::Import { dry_run: false };
+        capture(&folio, &project, &[changed(seconds_ago)], trigger);
+
+        let session = folio.session(&project, "abc").unwrap();
+        assert_eq!(session.status, status, "{seconds_ago:?}");
+        assert_eq!(session.started_at, now());
+    }
+}
+
+#[test]
+fn a_watch_ends_a_session_when_its_transcript_is_quiet() {
+    let folio = folio();
+    let project = project(&folio);
+    let trigger = Trigger::Import { dry_run: false };
+    capture(&folio, &project, &[changed(Some(5))], trigger);
+    let watch = |seconds_ago: i64| {
+        let watched = [changed(Some(seconds_ago))];
+        let trigger = Trigger::Watch {
+            interval: Duration::seconds(1),
+            watched: &watched,
+        };
+        capture(&folio, &project, &[], trigger);
+        folio.session(&project, "abc").unwrap()
+    };
+
+    assert_eq!(watch(59).status, SessionStatus::Live);
+    let quiet = watch(90);
+
+    assert_eq!(quiet.status, SessionStatus::Ended);
+    assert_eq!(quiet.ended_at, Some(now() - Duration::seconds(90)));
 }

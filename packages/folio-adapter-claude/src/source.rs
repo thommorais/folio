@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Utc};
 use folio_application::capture::{CaptureSource, ParseOptions, ParsedSession, SessionRef};
@@ -34,6 +34,7 @@ impl CaptureSource for ClaudeSource {
                 sessions.push(SessionRef {
                     path: root.clone(),
                     source_session_id: stem.to_string(),
+                    modified_at: modified_at(root),
                 });
                 continue;
             }
@@ -53,6 +54,7 @@ impl CaptureSource for ClaudeSource {
                 sessions.push(SessionRef {
                     path: entry.path().to_path_buf(),
                     source_session_id: stem.to_string(),
+                    modified_at: modified_at(entry.path()),
                 });
             }
         }
@@ -75,6 +77,10 @@ impl CaptureSource for ClaudeSource {
 }
 
 const PATH_KEYS: [&str; 4] = ["file_path", "notebook_path", "path", "glob"];
+
+fn modified_at(path: &Path) -> Option<DateTime<Utc>> {
+    Some(fs::metadata(path).ok()?.modified().ok()?.into())
+}
 
 struct Reader {
     source: Source,

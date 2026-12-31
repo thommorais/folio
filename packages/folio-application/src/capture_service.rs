@@ -15,7 +15,7 @@ use crate::snapshots::{
 };
 
 const FRESH_SECONDS: i64 = 60;
-const LIVE_SECONDS: u64 = 60;
+const LIVE_SECONDS: i64 = 60;
 const THINKING: &str = "thinking";
 
 pub struct ConsentNotice<'a> {
@@ -112,6 +112,7 @@ impl CaptureService<'_> {
         if project.capture == CapturePolicy::Off {
             return Ok(Import::Off);
         }
+        let now = self.folio.clock.now();
         let mut announced = [false; 2];
         let mut sessions = 0;
         let mut events = 0;
@@ -156,11 +157,11 @@ impl CaptureService<'_> {
             if thinking {
                 parsed.meta.insert(THINKING.to_string(), "true".to_string());
             }
-            events += self.record(&project, reference, known, parsed, request)?;
+            events += self.record(&project, reference, known, parsed, request, now)?;
             sessions += 1;
         }
         if let Trigger::Watch { watched, .. } = request.trigger {
-            self.close_quiet_sessions(&project, request.source.name(), watched)?;
+            self.close_quiet_sessions(&project, request.source.name(), watched, now)?;
         }
         Ok(Import::Done {
             sessions,
@@ -184,6 +185,7 @@ impl CaptureService<'_> {
         known: Known,
         mut parsed: ParsedSession,
         request: &ImportRequest,
+        now: DateTime<Utc>,
     ) -> DomainResult<usize> {
         if project.capture == CapturePolicy::Full {
             carry_snapshots(&known.events, &mut parsed.events);
@@ -199,9 +201,11 @@ impl CaptureService<'_> {
                 session.event_count as usize,
             )
         });
-        let live = is_live(reference);
+        let live = is_live(reference, now);
+        let started_at = parsed.started_at.unwrap_or(now);
         let watched_live = !matches!(request.trigger, Trigger::Import { .. });
-        let mut session = self.session_of(project, known.session, &parsed, request.ticket)?;
+        let mut session =
+            self.session_of(project, known.session, &parsed, request.ticket, started_at)?;
         if live {
             session.ended_at = None;
             session.status = SessionStatus::Live;
@@ -213,7 +217,7 @@ impl CaptureService<'_> {
         } else {
             CaptureLevel::Imported
         });
-        session.set_event_count(count, parsed.ended_at.unwrap_or(parsed.started_at));
+        session.set_event_count(count, parsed.ended_at.unwrap_or(started_at));
         if matches!(request.trigger, Trigger::Import { dry_run: true }) {
             return Ok(count);
         }
@@ -228,6 +232,7 @@ impl CaptureService<'_> {
         known: Option<Session>,
         parsed: &ParsedSession,
         ticket: Option<&str>,
+        started_at: DateTime<Utc>,
     ) -> DomainResult<Session> {
         let mut session = Session::create(
             self.folio.ids.next(),
@@ -239,7 +244,7 @@ impl CaptureService<'_> {
             parsed.git_branch.clone(),
             parsed.git_base.clone(),
             parsed.model.clone(),
-            parsed.started_at,
+            started_at,
             SessionStatus::Ended,
             parsed.meta.clone(),
         )?;
@@ -313,6 +318,7 @@ impl CaptureService<'_> {
         project: &Project,
         agent: &str,
         watched: &[SessionRef],
+        now: DateTime<Utc>,
     ) -> DomainResult<()> {
         for mut session in self.folio.sessions.list(&project.id)? {
             if session.status != SessionStatus::Live || session.agent != agent {
@@ -324,7 +330,7 @@ impl CaptureService<'_> {
             else {
                 continue;
             };
-            if is_live(reference) {
+            if is_live(reference, now) {
                 continue;
             }
             let ended = self
@@ -333,8 +339,8 @@ impl CaptureService<'_> {
                 .list(&session)
                 .ok()
                 .and_then(|events| events.last().map(|event| event.at))
-                .or_else(|| Some(modified(reference)?.into()))
-                .unwrap_or_else(|| self.folio.clock.now());
+                .or(reference.modified_at)
+                .unwrap_or(now);
             session.finish(SessionStatus::Ended, ended);
             self.folio.sessions.put(&session)?;
         }
@@ -408,12 +414,8 @@ impl CaptureService<'_> {
     }
 }
 
-fn modified(reference: &SessionRef) -> Option<std::time::SystemTime> {
-    std::fs::metadata(&reference.path).ok()?.modified().ok()
-}
-
-fn is_live(reference: &SessionRef) -> bool {
-    modified(reference)
-        .and_then(|modified| modified.elapsed().ok())
-        .is_some_and(|elapsed| elapsed.as_secs() < LIVE_SECONDS)
+fn is_live(reference: &SessionRef, now: DateTime<Utc>) -> bool {
+    reference
+        .modified_at
+        .is_some_and(|at| at <= now && now - at < Duration::seconds(LIVE_SECONDS))
 }
