@@ -427,7 +427,8 @@ Defaults:
 - Thinking: off; `--with-thinking` opts in.
 - Tool outputs: truncated to 8 KB in the event; a full output becomes a blob only
   under 64 KB.
-- Files: never gitignored files; never `.env`, `*.pem`, `*.key`, `id_rsa*`,
+- Files: never gitignored files, judged by the rules in the repository at import
+  time (a file whose repository is gone cannot be judged and is kept); never `.env`, `*.pem`, `*.key`, `id_rsa*`,
   `.npmrc`, `.netrc`; redact obvious token patterns.
 - Absolute paths: keep in local files; strip the home prefix from shared output.
 - Raw archive: local only; `capture prune --before 90d`.

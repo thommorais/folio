@@ -67,7 +67,13 @@ fn fixture(with_thinking: bool) -> (tempfile::TempDir, ParsedSession) {
     let source = ClaudeSource;
     let refs = source.discover(std::slice::from_ref(&root)).unwrap();
     let parsed = source
-        .parse(&refs[0], ParseOptions { with_thinking })
+        .parse(
+            &refs[0],
+            ParseOptions {
+                with_thinking,
+                ..Default::default()
+            },
+        )
         .unwrap();
     (directory, parsed)
 }

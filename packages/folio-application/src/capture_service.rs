@@ -7,7 +7,9 @@ use folio_domain::{
 };
 use serde_json::{Value, json};
 
-use crate::capture::{CaptureSource, ParseOptions, ParsedSession, SessionRef, touches_files};
+use crate::capture::{
+    CaptureSource, IgnoredFiles, ParseOptions, ParsedSession, SessionRef, touches_files,
+};
 use crate::ports::{
     Clock, IdSource, ProjectStore, SessionBlobStore, SessionEventStore, SessionStore,
 };
@@ -52,7 +54,7 @@ pub struct ImportRequest<'a> {
     pub source: &'a dyn CaptureSource,
     pub origin: &'a Path,
     pub references: &'a [SessionRef],
-    pub options: ParseOptions,
+    pub with_thinking: bool,
     pub dry_run: bool,
 }
 
@@ -80,6 +82,7 @@ pub struct CaptureService<'a, S> {
     pub consent: &'a dyn ConsentPort,
     pub raw: &'a dyn RawArchive,
     pub work_tree: &'a dyn WorkTree,
+    pub ignored: &'a dyn IgnoredFiles,
     pub tickets: &'a dyn TicketResolver,
     pub clock: &'a dyn Clock,
     pub ids: &'a dyn IdSource,
@@ -94,12 +97,16 @@ impl<S: CaptureStore> CaptureService<'_, S> {
         self.consent.announce(&ConsentNotice {
             source: request.origin,
             policy: project.capture,
-            thinking: request.options.with_thinking,
+            thinking: request.with_thinking,
             dry_run: request.dry_run,
         })?;
+        let options = ParseOptions {
+            with_thinking: request.with_thinking,
+            ignored: Some(self.ignored),
+        };
         let mut events = 0;
         for reference in request.references {
-            let parsed = request.source.parse(reference, request.options)?;
+            let parsed = request.source.parse(reference, options)?;
             events += self.record(&project, reference, parsed, request.dry_run)?;
         }
         Ok(Import::Done {
@@ -153,13 +160,15 @@ impl<S: CaptureStore> CaptureService<'_, S> {
         SessionStore::put(self.store, &session)?;
         if metadata_only {
             SessionEventStore::replace(self.store, &session, &[])?;
-            self.store.clear_blobs(&session)?;
+            self.store.retain_blobs(&session, &[])?;
             self.raw.remove(parsed.agent, &parsed.source_session_id)?;
         } else {
             for blob in &parsed.blobs {
                 self.store.put_blob(&session, &blob.id, &blob.bytes)?;
             }
             SessionEventStore::replace(self.store, &session, &events)?;
+            let kept: Vec<&str> = parsed.blobs.iter().map(|blob| blob.id.as_str()).collect();
+            self.store.retain_blobs(&session, &kept)?;
             self.raw
                 .write(parsed.agent, &parsed.source_session_id, &parsed.raw)?;
         }
@@ -203,16 +212,19 @@ impl<S: CaptureStore> CaptureService<'_, S> {
             if session.status != SessionStatus::Live || session.agent != agent {
                 continue;
             }
-            let reference = references
+            let Some(reference) = references
                 .iter()
-                .find(|reference| reference.source_session_id == session.source_session_id);
-            if reference.is_some_and(is_live) {
+                .find(|reference| reference.source_session_id == session.source_session_id)
+            else {
+                continue;
+            };
+            if is_live(reference) {
                 continue;
             }
             let ended = SessionEventStore::list(self.store, &session)?
                 .last()
                 .map(|event| event.at)
-                .or_else(|| Some(modified(reference?)?.into()))
+                .or_else(|| Some(modified(reference)?.into()))
                 .unwrap_or_else(|| self.clock.now());
             session.finish(SessionStatus::Ended, ended);
             SessionStore::put(self.store, &session)?;
@@ -249,11 +261,16 @@ impl<S: CaptureStore> CaptureService<'_, S> {
         for turn in pending_turns(&events, ends) {
             let just_stopped = ends == TurnEnds::All && turn.last;
             let fresh = self.clock.now() - turn.worked_at <= fresh_for;
-            if turn.overwritten || !(just_stopped || fresh) {
-                self.append_snapshot(session, json!({"turn_seq": turn.end, "missing": true}))?;
-            } else if let Some(state) = self.work_tree.state(&session.cwd) {
-                self.append_snapshot(session, taken(&state, Some(turn.end)))?;
-            }
+            let state = if turn.overwritten || !(just_stopped || fresh) {
+                None
+            } else {
+                self.work_tree.state(&session.cwd)
+            };
+            let payload = match state {
+                Some(state) => taken(&state, Some(turn.end)),
+                None => json!({"turn_seq": turn.end, "missing": true}),
+            };
+            self.append_snapshot(session, payload)?;
         }
         Ok(())
     }

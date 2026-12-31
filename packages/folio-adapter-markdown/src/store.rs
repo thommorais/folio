@@ -750,16 +750,35 @@ impl SessionBlobStore for MarkdownStore {
         })
     }
 
-    fn clear_blobs(&self, session: &Session) -> DomainResult<()> {
+    fn retain_blobs(&self, session: &Session, blob_ids: &[&str]) -> DomainResult<()> {
         let project = self.project_dir_by_id(&session.project_id)?;
         let path = project
             .join("sessions")
             .join(session_name(&project, session))
             .join("blobs");
-        match fs::remove_dir_all(&path) {
-            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(io_error(error)),
-            _ => Ok(()),
+        let entries = match fs::read_dir(&path) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(error) => return Err(io_error(error)),
+        };
+        if blob_ids.is_empty() {
+            return fs::remove_dir_all(&path).map_err(io_error);
         }
+        let kept: std::collections::HashSet<&str> = blob_ids
+            .iter()
+            .map(|id| id.strip_prefix("sha256:").unwrap_or(id))
+            .collect();
+        for entry in entries {
+            let entry = entry.map_err(io_error)?;
+            if !entry
+                .file_name()
+                .to_str()
+                .is_some_and(|name| kept.contains(name))
+            {
+                fs::remove_file(entry.path()).map_err(io_error)?;
+            }
+        }
+        Ok(())
     }
 }
 
