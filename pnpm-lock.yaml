@@ -252,7 +252,29 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
-  apps/cli: {}
+  apps/cli:
+    dependencies:
+      '@thom/folio-adapter-claude':
+        specifier: workspace:*
+        version: link:../../packages/folio-adapter-claude
+      '@thom/folio-adapter-codex':
+        specifier: workspace:*
+        version: link:../../packages/folio-adapter-codex
+      '@thom/folio-adapter-git':
+        specifier: workspace:*
+        version: link:../../packages/folio-adapter-git
+      '@thom/folio-adapter-markdown':
+        specifier: workspace:*
+        version: link:../../packages/folio-adapter-markdown
+      '@thom/folio-application':
+        specifier: workspace:*
+        version: link:../../packages/folio-application
+      '@thom/folio-domain':
+        specifier: workspace:*
+        version: link:../../packages/folio-domain
+      '@thom/folio-search':
+        specifier: workspace:*
+        version: link:../../packages/folio-search
 
   apps/desktop:
     dependencies:
@@ -357,11 +379,50 @@ importers:
         specifier: 'catalog:'
         version: 5.0.3(@types/node@26.6.4)(@vitest/coverage-v8@5.0.3)(happy-dom@20.14.5)(jsdom@30.1.3)(vite@8.3.3(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.0))
 
-  apps/desktop/src-tauri: {}
+  apps/desktop/src-tauri:
+    dependencies:
+      '@thom/folio-adapter-git':
+        specifier: workspace:*
+        version: link:../../../packages/folio-adapter-git
+      '@thom/folio-adapter-markdown':
+        specifier: workspace:*
+        version: link:../../../packages/folio-adapter-markdown
+      '@thom/folio-application':
+        specifier: workspace:*
+        version: link:../../../packages/folio-application
+      '@thom/folio-domain':
+        specifier: workspace:*
+        version: link:../../../packages/folio-domain
+      '@thom/folio-search':
+        specifier: workspace:*
+        version: link:../../../packages/folio-search
+      '@thom/verify-events':
+        specifier: workspace:*
+        version: link:../../../packages/verify-events
 
-  apps/review: {}
+  apps/review:
+    dependencies:
+      '@thom/claude-runner':
+        specifier: workspace:*
+        version: link:../../packages/claude-runner
+      '@thom/plugin-setup':
+        specifier: workspace:*
+        version: link:../../packages/plugin-setup
+      '@thom/verify-events':
+        specifier: workspace:*
+        version: link:../../packages/verify-events
 
-  apps/verify: {}
+  apps/verify:
+    dependencies:
+      '@thom/claude-runner':
+        specifier: workspace:*
+        version: link:../../packages/claude-runner
+      '@thom/plugin-setup':
+        specifier: workspace:*
+        version: link:../../packages/plugin-setup
+      '@thom/verify-events':
+        specifier: workspace:*
+        version: link:../../packages/verify-events
 
   packages/claude-runner: {}
 
@@ -419,17 +480,62 @@ importers:
         specifier: 'catalog:'
         version: 5.0.3(@types/node@26.6.4)(@vitest/coverage-v8@5.0.3)(happy-dom@20.14.5)(jsdom@30.1.3)(vite@8.3.3(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.0))
 
-  packages/folio-adapter-claude: {}
+  packages/folio-adapter-claude:
+    dependencies:
+      '@thom/folio-application':
+        specifier: workspace:*
+        version: link:../folio-application
+      '@thom/folio-domain':
+        specifier: workspace:*
+        version: link:../folio-domain
 
-  packages/folio-adapter-git: {}
+  packages/folio-adapter-codex:
+    dependencies:
+      '@thom/folio-application':
+        specifier: workspace:*
+        version: link:../folio-application
+      '@thom/folio-domain':
+        specifier: workspace:*
+        version: link:../folio-domain
 
-  packages/folio-adapter-markdown: {}
+  packages/folio-adapter-git:
+    dependencies:
+      '@thom/folio-application':
+        specifier: workspace:*
+        version: link:../folio-application
+      '@thom/folio-domain':
+        specifier: workspace:*
+        version: link:../folio-domain
 
-  packages/folio-application: {}
+  packages/folio-adapter-markdown:
+    dependencies:
+      '@thom/folio-application':
+        specifier: workspace:*
+        version: link:../folio-application
+      '@thom/folio-domain':
+        specifier: workspace:*
+        version: link:../folio-domain
+
+  packages/folio-application:
+    dependencies:
+      '@thom/folio-domain':
+        specifier: workspace:*
+        version: link:../folio-domain
 
   packages/folio-domain: {}
 
-  packages/folio-search: {}
+  packages/folio-search:
+    dependencies:
+      '@thom/folio-application':
+        specifier: workspace:*
+        version: link:../folio-application
+      '@thom/folio-domain':
+        specifier: workspace:*
+        version: link:../folio-domain
+    devDependencies:
+      '@thom/folio-adapter-markdown':
+        specifier: workspace:*
+        version: link:../folio-adapter-markdown
 
   packages/idle-queue:
     devDependencies:

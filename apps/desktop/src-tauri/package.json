@@ -9,5 +9,13 @@
 		"lint": "cargo clippy -p folio-desktop --all-targets -- -D warnings",
 		"format": "cargo fmt -p folio-desktop",
 		"clean": "cargo clean -p folio-desktop"
+	},
+	"dependencies": {
+		"@thom/folio-adapter-git": "workspace:*",
+		"@thom/folio-adapter-markdown": "workspace:*",
+		"@thom/folio-application": "workspace:*",
+		"@thom/folio-domain": "workspace:*",
+		"@thom/folio-search": "workspace:*",
+		"@thom/verify-events": "workspace:*"
 	}
 }
