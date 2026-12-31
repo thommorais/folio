@@ -4,7 +4,8 @@ folio stores a project workspace as Markdown in a directory. The CLI is the
 only interface. Every data command accepts `--json` for machine-readable output.
 
 Exit codes: 0 ok, 1 other failure, 2 wrong command usage, 3 not found, 4 rejected
-as invalid or in conflict.
+as invalid or in conflict, 141 the program that reads the output closed it early.
+After 141, a record that folio already wrote stays saved.
 
 ## First run
 

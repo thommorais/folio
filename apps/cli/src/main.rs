@@ -1,3 +1,6 @@
+#[macro_use]
+mod stream;
+
 mod capture;
 mod cli;
 mod commands;
