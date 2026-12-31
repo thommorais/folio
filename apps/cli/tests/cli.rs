@@ -4037,6 +4037,53 @@ fn force_closes_past_the_gate_and_records_why() {
     assert!(history.contains("docs only"), "{history}");
 }
 
+#[test]
+fn an_opted_in_project_refuses_a_new_ticket_that_is_already_done() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    require_verify(root);
+    let create = |title: &str, status: &str| {
+        attempt(
+            root,
+            &[
+                "ticket", "create", title, "-p", "acme-web", "--status", status,
+            ],
+        )
+    };
+
+    assert_eq!(create("Shipped before", "done").0, 4);
+    assert_ne!(
+        attempt(
+            root,
+            &["ticket", "show", "shipped-before", "-p", "acme-web"]
+        )
+        .0,
+        0
+    );
+    assert_eq!(create("Dropped before", "cancelled").0, 0);
+}
+
+#[test]
+fn a_refused_status_saves_nothing_from_the_update() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    require_verify(root);
+    let title = ticket_state(root)["title"].clone();
+
+    let (code, _) = mark_done(root, &["--force", "", "--title", "Changed"]);
+    assert_ne!(code, 0);
+    assert_eq!(ticket_state(root)["title"], title);
+
+    let update = |extra: &[&str]| {
+        let base = ["ticket", "update", "callback-work", "-p", "acme-web"];
+        attempt(root, &[&base[..], extra].concat())
+    };
+    assert_eq!(update(&["--status", "cancelled"]).0, 0);
+    let (code, _) = update(&["--status", "open", "--title", "Changed"]);
+    assert_ne!(code, 0);
+    assert_eq!(ticket_state(root)["title"], title);
+}
+
 fn pre_compact_hook(root: &std::path::Path, directory: &std::path::Path) -> String {
     use std::io::Write;
     use std::process::Stdio;

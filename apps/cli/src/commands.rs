@@ -1917,9 +1917,6 @@ fn ticket(
             force,
         } => {
             let status = status.as_deref().map(Status::parse).transpose()?;
-            if status == Some(Status::Done) && force.is_none() {
-                folio.check_done_gate(&project, &ticket)?;
-            }
             let parent = if clear_parent {
                 Some(None)
             } else {
@@ -1953,22 +1950,15 @@ fn ticket(
                 plan,
                 archived: archived_flag(archive, unarchive)?,
                 related_to: None,
+                status,
+                force,
                 assignee: assignee.map(|name| person(&root, name)),
                 due_date: parse_due(due)?,
                 external_ref,
                 wayfinder: parse_wayfinder(wayfinder)?,
                 depends_on: depends_on.map(references),
             };
-            let updated = folio.update_ticket(&project, &ticket, update)?;
-            match (status, force) {
-                (Some(Status::Done), Some(reason)) => {
-                    output::ticket(&folio.force_ticket_done(&project, &ticket, &reason)?)
-                }
-                (Some(status), _) => {
-                    output::ticket(&folio.set_ticket_status(&project, &ticket, status)?)
-                }
-                (None, _) => output::ticket(&updated),
-            }
+            output::ticket(&folio.update_ticket(&project, &ticket, update)?);
         }
         TicketCommand::Resolve {
             ticket,

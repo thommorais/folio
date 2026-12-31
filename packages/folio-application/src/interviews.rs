@@ -4,6 +4,7 @@ use folio_domain::{
 };
 
 use crate::decisions::interview_decision;
+use crate::tickets::Closing;
 use crate::{Folio, InterviewFilter, NewAnswer, NewInterview, NewQuestion};
 
 #[derive(Clone, Debug)]
@@ -323,7 +324,13 @@ impl Folio {
             .map(|question| interview_decision(&interview, question, created_by))
             .collect::<DomainResult<Vec<_>>>()?;
 
-        let ticket = self.answer_ticket(project_ref, ticket.as_str(), answer, Some(doc))?;
+        let ticket = self.answer_ticket(
+            project_ref,
+            ticket.as_str(),
+            answer,
+            Some(doc),
+            &Closing::Interview(&interview.slug),
+        )?;
         let decisions = proposals
             .into_iter()
             .map(|proposal| self.create_decision(project_ref, proposal))

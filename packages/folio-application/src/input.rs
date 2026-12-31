@@ -46,6 +46,8 @@ pub struct TicketUpdate {
     pub wayfinder: Option<Option<Wayfinder>>,
     pub depends_on: Option<Vec<String>>,
     pub related_to: Option<Vec<String>>,
+    pub status: Option<Status>,
+    pub force: Option<String>,
 }
 
 #[derive(Clone, Debug)]

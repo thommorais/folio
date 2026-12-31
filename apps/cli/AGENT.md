@@ -79,7 +79,8 @@ plans, docs, and recent logs. Read the handoff outcome first. It is `succeeded` 
 session finished its step and `failed` when it could not.
 A project updated with `--require-verify` refuses `done` until a passing verify
 run exists after the last written handoff. `--force "why"` closes it anyway and
-records the reason.
+records the reason. `interview finish` closes its ticket without a verify run,
+and the ticket history names the interview.
 `--compact` ends with `## Evidence`: the latest verify run and the open review
 findings.
 

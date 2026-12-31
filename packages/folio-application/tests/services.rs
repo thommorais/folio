@@ -3568,3 +3568,53 @@ fn a_replaced_entry_is_not_stored_when_it_is_invalid() {
         written
     );
 }
+
+fn gated(folio: &Folio) {
+    folio
+        .update_project(
+            "acme-web",
+            ProjectUpdate {
+                require_verify: Some(true),
+                ..ProjectUpdate::default()
+            },
+        )
+        .unwrap();
+}
+
+#[test]
+fn an_interview_closes_its_ticket_without_a_verify_run_and_the_history_says_so() {
+    let folio = interview_on_a_ticket();
+    gated(&folio);
+    choose(&folio, "q1", "md");
+    folio.skip_question("acme-web", "storage", "q2").unwrap();
+
+    let finished = folio
+        .finish_interview("acme-web", "storage", "Markdown", "# Design", "tester")
+        .unwrap();
+
+    assert_eq!(finished.ticket.status, Status::Done);
+    let events = folio.ticket_events("acme-web", "work").unwrap();
+    let closed = events.last().unwrap();
+    assert_eq!(closed.to, "done");
+    assert_eq!(
+        closed.meta.get("interview").map(String::as_str),
+        Some("storage")
+    );
+}
+
+#[test]
+fn a_forced_answer_is_one_event_with_its_reason() {
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Work");
+    gated(&folio);
+
+    folio
+        .force_resolve_ticket("acme-web", "work", "Shipped", None, "docs only")
+        .unwrap();
+
+    let events = folio.ticket_events("acme-web", "work").unwrap();
+    let closing: Vec<_> = events.iter().filter(|event| event.to == "done").collect();
+    assert_eq!(closing.len(), 1);
+    assert_eq!(closing[0].meta["forced"], "docs only");
+}
