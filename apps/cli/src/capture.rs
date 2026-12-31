@@ -172,9 +172,18 @@ impl Target {
         } else {
             runtime::lock(self.root.clone())?
         };
-        self.import(&self.references, false, channel, trigger)?;
-        Ok(())
+        match self.import(&self.references, false, channel, trigger)? {
+            Import::Done { unreadable, .. } => all_readable(&unreadable),
+            _ => Ok(()),
+        }
     }
+}
+
+fn all_readable(unreadable: &[String]) -> anyhow::Result<()> {
+    if unreadable.is_empty() {
+        return Ok(());
+    }
+    bail!("{}", unreadable.join("\n"))
 }
 
 fn with_service<T>(
@@ -207,9 +216,15 @@ fn import(
     let trigger = Trigger::Import { dry_run };
     let imported = target.import(&references, with_thinking, Channel::Terminal, trigger)?;
     let slug = &target.project.slug;
-    if let Import::Done { sessions, events } = imported {
+    if let Import::Done {
+        sessions,
+        events,
+        unreadable,
+    } = imported
+    {
         let verb = if dry_run { "would import" } else { "imported" };
         println!("{verb} {sessions} sessions, {events} events into {slug}");
+        all_readable(&unreadable)?;
     } else {
         println!("capture is off for {slug}");
     }
@@ -235,7 +250,14 @@ fn watch(mut target: Target, interval: u64, once: bool, with_thinking: bool) -> 
             }
         }
         match import_changed(&target, &watched, &changed, interval, with_thinking) {
-            Ok(Import::Done { sessions, events }) => {
+            Ok(Import::Done {
+                sessions,
+                events,
+                unreadable,
+            }) => {
+                for error in unreadable {
+                    eprintln!("capture watch: {error}");
+                }
                 if !changed.is_empty() {
                     println!("watched: imported {sessions} sessions, {events} events");
                 }

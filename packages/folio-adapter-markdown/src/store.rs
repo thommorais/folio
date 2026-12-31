@@ -902,8 +902,13 @@ impl SessionEventStore for MarkdownStore {
         }
         let text = fs::read_to_string(&path).map_err(io_error)?;
         let mut events = Vec::new();
-        for line in text.lines().filter(|line| !line.trim().is_empty()) {
-            let row: SessionEventFile = serde_json::from_str(line).map_err(json_error)?;
+        for (index, line) in text.lines().enumerate() {
+            if line.trim().is_empty() {
+                continue;
+            }
+            let row: SessionEventFile = serde_json::from_str(line).map_err(|error| {
+                DomainError::Storage(format!("{} line {}: {error}", path.display(), index + 1))
+            })?;
             events.push(row.into_event()?);
         }
         Ok(events)

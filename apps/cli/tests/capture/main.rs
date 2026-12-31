@@ -6,3 +6,4 @@ mod observations;
 mod redaction;
 mod snapshots;
 mod support;
+mod unreadable;

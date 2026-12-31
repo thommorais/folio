@@ -72,11 +72,14 @@ pub struct ImportRequest<'a> {
     pub trigger: Trigger<'a>,
 }
 
-#[derive(Clone, Copy)]
 pub enum Import {
     Off,
     AwaitingConsent,
-    Done { sessions: usize, events: usize },
+    Done {
+        sessions: usize,
+        events: usize,
+        unreadable: Vec<String>,
+    },
 }
 
 pub struct CaptureService<'a> {
@@ -112,9 +115,25 @@ impl CaptureService<'_> {
             return Ok(Import::Off);
         }
         let mut announced = [false; 2];
+        let mut sessions = 0;
         let mut events = 0;
+        let mut unreadable = Vec::new();
         for reference in request.references {
-            let known = self.known(&project, request.source.name(), reference)?;
+            let session = self.folio.sessions.by_source(
+                &project.id,
+                request.source.name(),
+                &reference.source_session_id,
+            )?;
+            let known = match self.known(session) {
+                Ok(known) => known,
+                Err(error) => {
+                    unreadable.push(format!(
+                        "session {} was not imported because its stored events cannot be read: {error}",
+                        reference.source_session_id
+                    ));
+                    continue;
+                }
+            };
             let thinking = request.with_thinking
                 || (project.capture == CapturePolicy::Full && known.has_thinking());
             if !announced[usize::from(thinking)] {
@@ -140,23 +159,21 @@ impl CaptureService<'_> {
                 parsed.meta.insert(THINKING.to_string(), "true".to_string());
             }
             events += self.record(&project, reference, known, parsed, request)?;
+            sessions += 1;
         }
         if let Trigger::Watch { watched, .. } = request.trigger {
             self.close_quiet_sessions(&project, request.source.name(), watched)?;
         }
         Ok(Import::Done {
-            sessions: request.references.len(),
+            sessions,
             events,
+            unreadable,
         })
     }
 
-    fn known(&self, project: &Project, agent: &str, reference: &SessionRef) -> DomainResult<Known> {
-        let session =
-            self.folio
-                .sessions
-                .by_source(&project.id, agent, &reference.source_session_id)?;
+    fn known(&self, session: Option<Session>) -> DomainResult<Known> {
         let events = match &session {
-            Some(session) => self.folio.session_events.list(session).unwrap_or_default(),
+            Some(session) => self.folio.session_events.list(session)?,
             None => Vec::new(),
         };
         Ok(Known { session, events })
@@ -315,9 +332,9 @@ impl CaptureService<'_> {
             let ended = self
                 .folio
                 .session_events
-                .list(&session)?
-                .last()
-                .map(|event| event.at)
+                .list(&session)
+                .ok()
+                .and_then(|events| events.last().map(|event| event.at))
                 .or_else(|| Some(modified(reference)?.into()))
                 .unwrap_or_else(|| self.folio.clock.now());
             session.finish(SessionStatus::Ended, ended);
