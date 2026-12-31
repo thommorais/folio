@@ -23,7 +23,6 @@ pub struct SavedRun {
     pub run_id: String,
     pub started_at: DateTime<Utc>,
     pub finished_at: DateTime<Utc>,
-    pub interrupted: bool,
     pub dir: PathBuf,
     pub report: Report,
     #[serde(default)]
@@ -120,18 +119,6 @@ impl SavedRun {
             files,
             tools: self.changed_tools(tools),
             reason,
-        }
-    }
-
-    pub fn outcome(&self) -> &'static str {
-        if self.interrupted {
-            "interrupted"
-        } else if self.report.failed() {
-            "failed"
-        } else if self.report.complete {
-            "passed"
-        } else {
-            "incomplete"
         }
     }
 }

@@ -1962,7 +1962,7 @@ fn a_run_that_cannot_be_saved_says_so_and_keeps_its_exit_code() {
 }
 
 #[test]
-fn an_interrupted_run_is_saved_as_interrupted() {
+fn a_stopped_run_is_saved_as_cancelled() {
     let dir = fixture("test:\n\t@sleep 5\n");
     let mut h = harness();
     h.env.cancel.cancel();
@@ -1970,7 +1970,7 @@ fn an_interrupted_run_is_saved_as_interrupted() {
     h.run(&["--repo", path(&dir), "--scope", "test", "--no-desktop"]);
     let (_, shown, _) = h.run(&["show", "--repo", path(&dir)]);
 
-    assert_eq!(json(&shown)["outcome"], "interrupted");
+    assert_eq!(json(&shown)["outcome"], "cancelled");
 }
 
 #[test]
@@ -2032,4 +2032,163 @@ fn outside_git_a_saved_run_is_not_called_current() {
     let shown = json(&shown);
     assert!(shown["current"].is_null());
     assert!(!shown["current_reason"].as_str().unwrap().is_empty());
+}
+
+const ALL_PASS: &str = "types:\n\t@true\nlint:\n\t@true\ntest:\n\t@true\n";
+
+fn outcome_of(makefile: &str, config: &str, args: &[&str]) -> (i32, Value) {
+    let dir = fixture(makefile);
+    if !config.is_empty() {
+        fs::write(dir.path().join(".verify.yaml"), config).unwrap();
+    }
+    let argv = [&["--repo", path(&dir), "--no-desktop"], args].concat();
+    let (code, stdout, stderr) = harness().run(&argv);
+    assert!(!stdout.is_empty(), "{stderr}");
+    (code, json(&stdout))
+}
+
+#[test]
+fn a_run_passes_only_when_each_required_check_ran() {
+    let required = "required: [lint, test]\n";
+    let security = "required: [test, security]\n";
+    for (config, args, outcome, missing) in [
+        (required, &[][..], "passed", &[][..]),
+        (required, &["--scope", "test"], "incomplete", &["lint"]),
+        (required, &["--skip", "lint"], "incomplete", &["lint"]),
+        (security, &[], "incomplete", &["security"]),
+        ("", &[], "incomplete", &[]),
+        ("", &["--scope", "test"], "passed", &[]),
+        (
+            "",
+            &["--scope", "test", "--skip", "test"],
+            "incomplete",
+            &[],
+        ),
+        ("required: []\n", &[], "passed", &[]),
+        (
+            "required: []\n",
+            &["--scope", "security"],
+            "incomplete",
+            &[],
+        ),
+    ] {
+        let (code, r) = outcome_of(ALL_PASS, config, args);
+
+        let found: Vec<&str> = r["missing_required"]
+            .as_array()
+            .map(|names| names.iter().filter_map(Value::as_str).collect())
+            .unwrap_or_default();
+        assert_eq!(
+            (code, r["outcome"].as_str(), &found[..]),
+            (0, Some(outcome), missing),
+            "{config:?} {args:?}: {r}"
+        );
+        assert_eq!(r["complete"], outcome == "passed", "{r}");
+    }
+}
+
+#[test]
+fn a_failure_an_error_and_a_missing_check_are_different_outcomes() {
+    let broken = "checks:\n  lint:\n    run: [folio-no-such-tool]\n";
+    let failing = "test:\n\t@false\n";
+    for (makefile, config, scope, outcome) in [
+        (failing, "", "test", "failed"),
+        (failing, "required: [lint]\n", "test", "failed"),
+        ("test:\n\t@true\n", broken, "test,lint", "error"),
+        (failing, broken, "test,lint", "failed"),
+    ] {
+        let (code, r) = outcome_of(makefile, config, &["--scope", scope]);
+
+        assert_eq!((code, r["outcome"].as_str()), (1, Some(outcome)), "{r}");
+        assert_eq!(r["failed"], true);
+    }
+}
+
+#[test]
+fn a_package_uses_the_required_checks_of_the_root_until_it_names_its_own() {
+    let dir = workspace_repo("@true", &["pkgs/a/src.txt"]);
+    fs::write(dir.path().join(".verify.yaml"), "required: [lint]\n").unwrap();
+    let args = ["--repo", path(&dir), "--no-desktop"];
+    let missing = || json(&harness().run(&args).1)["missing_required"].clone();
+
+    assert_eq!(missing(), serde_json::json!(["pkgs/a:lint", "pkgs/b:lint"]));
+    for package in ["a", "b"] {
+        let file = dir.path().join(format!("pkgs/{package}/.verify.yaml"));
+        fs::write(file, "required: [test]\n").unwrap();
+    }
+    assert!(missing().is_null(), "{}", missing());
+}
+
+#[test]
+fn one_test_file_does_not_replace_the_required_checks() {
+    let dir = test_file_repo();
+    fs::write(dir.path().join(".verify.yaml"), "required: [test]\n").unwrap();
+    let file = dir.path().join("pkgs/a/src/x.test.ts");
+
+    let (_, stdout, stderr) = harness().run(&[
+        "--repo",
+        path(&dir),
+        "--no-desktop",
+        "--test",
+        file.to_str().unwrap(),
+    ]);
+
+    assert!(!stdout.is_empty(), "{stderr}");
+    let r = json(&stdout);
+    assert_ne!(r["outcome"], "passed");
+    assert_eq!(r["missing_required"], serde_json::json!(["pkgs/a:test"]));
+}
+
+#[test]
+fn a_wrong_required_list_exits_two() {
+    for (config, want) in [
+        ("required: [format]\n", "unknown check"),
+        (
+            "required: [lint]\nchecks:\n  lint:\n    skip: true\n",
+            "lint: is required, so it cannot be skipped",
+        ),
+    ] {
+        let dir = fixture(ALL_PASS);
+        fs::write(dir.path().join(".verify.yaml"), config).unwrap();
+
+        let (code, _, stderr) = harness().run(&["--repo", path(&dir), "--no-desktop"]);
+
+        assert_eq!(code, 2);
+        assert!(stderr.contains(want), "{stderr}");
+    }
+}
+
+#[test]
+fn the_text_report_and_the_run_log_give_the_outcome() {
+    let dir = fixture(ALL_PASS);
+    fs::write(
+        dir.path().join(".verify.yaml"),
+        "required: [test, security]\n",
+    )
+    .unwrap();
+    let mut h = harness();
+    let calls = h.folio(Ran {
+        stdout: "log1\n".into(),
+        ..Ran::default()
+    });
+
+    let (_, stdout, _) = h.run(&[
+        "--repo",
+        path(&dir),
+        "--no-desktop",
+        "--format",
+        "text",
+        "--ticket",
+        "t1",
+    ]);
+
+    let calls = calls.lock().unwrap();
+    for text in [&stdout, &calls[0].1] {
+        for want in [
+            "outcome: incomplete",
+            "required checks that did not run: security",
+        ] {
+            assert!(text.contains(want), "missing {want:?}:\n{text}");
+        }
+    }
 }

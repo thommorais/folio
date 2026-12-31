@@ -174,6 +174,7 @@ fn measure(
         command: outcome.command,
         source: step.source.clone(),
         exit_code: Some(outcome.exit_code),
+        not_started: outcome.not_started,
         duration_ms: i64::try_from(outcome.duration.as_millis()).unwrap_or(i64::MAX),
         output_cut: outcome.output != outcome.complete.trim_end_matches('\n'),
         output: outcome.output,

@@ -15,7 +15,6 @@ fn saved(id: &str, minute: i64, dir: &str) -> SavedRun {
         run_id: id.into(),
         started_at: at,
         finished_at: at,
-        interrupted: false,
         dir: dir.into(),
         report: Report::default(),
         files: None,
