@@ -1,4 +1,4 @@
-use std::io::{self, Read};
+use std::io;
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{self, Child, Stdio};
@@ -7,6 +7,8 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
+
+use crate::capture::{self, Capture};
 
 pub const MAX_LINES: usize = 80;
 pub const MAX_BYTES: usize = 8 << 10;
@@ -41,6 +43,7 @@ pub struct Outcome {
     pub duration: Duration,
     pub output: String,
     pub complete: String,
+    pub left_out: usize,
     pub timed_out: bool,
 }
 
@@ -52,45 +55,54 @@ pub fn run(c: &Command, cancel: &Cancel) -> Outcome {
         duration: Duration::ZERO,
         output: String::new(),
         complete: String::new(),
+        left_out: 0,
         timed_out: false,
     };
-    let finish = |mut outcome: Outcome, output: &[u8]| {
+    let finish = |mut outcome: Outcome, output: String| {
         outcome.duration = start.elapsed();
-        outcome.complete = String::from_utf8_lossy(output).into_owned();
+        outcome.complete = output;
         outcome.output = trim(&outcome.complete, MAX_LINES, MAX_BYTES);
         outcome
     };
     let Some(program) = c.argv.first() else {
         outcome.exit_code = 126;
-        return finish(outcome, b"no command to run");
+        return finish(outcome, "no command to run".into());
     };
     let (child, reader) = match spawn(program, c) {
         Ok(spawned) => spawned,
         Err(err) if err.kind() == io::ErrorKind::NotFound && c.dir.is_dir() => {
             outcome.exit_code = 127;
-            return finish(outcome, format!("command not found: {program}").as_bytes());
+            return finish(outcome, format!("command not found: {program}"));
         }
         Err(err) => {
             outcome.exit_code = 126;
-            return finish(outcome, err.to_string().as_bytes());
+            return finish(outcome, err.to_string());
         }
     };
     let (buffer, done) = collect(reader);
     let status = wait(child, c.timeout, cancel, &mut outcome.timed_out);
     let _ = done.recv_timeout(WAIT_DELAY);
-    let mut output = std::mem::take(&mut *buffer.lock().unwrap());
+    let captured = std::mem::take(&mut *buffer.lock().unwrap());
+    outcome.left_out = captured.left_out();
+    let mut output = captured.text();
+    drop(captured);
     outcome.exit_code = match status {
         _ if outcome.timed_out => {
-            output.extend(format!("\ntimed out after {}", go_duration(c.timeout)).bytes());
+            output.push_str(&format!("\ntimed out after {}", go_duration(c.timeout)));
             124
         }
-        Ok(status) => status.code().unwrap_or(-1),
+        Ok(status) => status.code().unwrap_or_else(|| {
+            if cancel.is_cancelled() {
+                output.push_str("\nthe run was interrupted");
+            }
+            -1
+        }),
         Err(err) => {
-            output.extend(err.to_string().bytes());
+            output.push_str(&err.to_string());
             126
         }
     };
-    finish(outcome, &output)
+    finish(outcome, output)
 }
 
 fn spawn(program: &str, c: &Command) -> io::Result<(Child, io::PipeReader)> {
@@ -108,18 +120,12 @@ fn spawn(program: &str, c: &Command) -> io::Result<(Child, io::PipeReader)> {
     Ok((child, reader))
 }
 
-pub(crate) fn collect(mut reader: io::PipeReader) -> (Arc<Mutex<Vec<u8>>>, mpsc::Receiver<()>) {
-    let buffer = Arc::new(Mutex::new(Vec::new()));
+pub(crate) fn collect(reader: io::PipeReader) -> (Arc<Mutex<Capture>>, mpsc::Receiver<()>) {
+    let buffer = Arc::new(Mutex::new(Capture::default()));
     let (sender, receiver) = mpsc::channel();
     let shared = Arc::clone(&buffer);
     thread::spawn(move || {
-        let mut chunk = [0u8; 8192];
-        while let Ok(n) = reader.read(&mut chunk) {
-            if n == 0 {
-                break;
-            }
-            shared.lock().unwrap().extend_from_slice(&chunk[..n]);
-        }
+        capture::read(reader, |part| shared.lock().unwrap().push(part));
         let _ = sender.send(());
     });
     (buffer, receiver)

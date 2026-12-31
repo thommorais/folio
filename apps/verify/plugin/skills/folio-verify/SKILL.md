@@ -39,8 +39,8 @@ folio-verify --test <file> --format json
 
 | Flag | Use |
 | --- | --- |
-| `--ticket <id>` | Write the run log on this folio ticket. Use it when you work on a ticket. |
-| `--plan <id>` | Write the run log on this folio plan. |
+| `--ticket <id>` | Write the run log on this folio ticket. Use it when you work on a ticket. It also keeps the complete output of each failed check. |
+| `--plan <id>` | Write the run log on this folio plan, and keep outputs as `--ticket` does. |
 | `--scope types,lint` | Run only these checks: `types`, `lint`, `test`, `ui`, `security`. |
 | `--skip test` | Do not run these checks. |
 | `--changed-only` | Give only the changed files to the tools that take file paths. |
@@ -89,7 +89,7 @@ Do not use `--all` with `--base` or `--changed-only`. Do not use `--test` with `
 - `commentary`: what `fallow` found in the changed files. It does not fail the run.
   - `verdict`: `pass`, `warn` or `fail`. A CI job that runs `fallow` can fail on `fail`.
   - `findings`: the new and worsened findings. `omitted` counts the findings that are not in the list.
-- `notes`: problems that occurred during the run.
+- `notes`: problems that occurred during the run, and what was kept with the run log. The kept outputs are for the user. Do not open them: read `diagnostics` and `output`.
 
 ## After a failure
 

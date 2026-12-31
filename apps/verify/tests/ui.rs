@@ -269,6 +269,28 @@ fn console_errors_are_listed_but_do_not_fail() {
 }
 
 #[test]
+fn many_browser_errors_are_shortened_in_the_report_and_complete_in_the_log() {
+    let f = fixture();
+    let url = serve();
+    let browser = FakeBrowser {
+        page: Page {
+            errors: (0..100).map(|n| format!("error {n}")).collect(),
+            omitted: 7,
+            ..page(200)
+        },
+        ..FakeBrowser::default()
+    };
+
+    let c = run(&options(&f, &url, &browser, &[]), &Cancel::default());
+
+    assert_eq!(c.status, Status::Fail);
+    assert!(c.output_cut);
+    assert!(!c.output.contains("uncaught: error 0\n"));
+    assert!(c.output.contains("7 more browser errors are left out"));
+    assert!(c.log.contains("uncaught: error 0\n") && c.log.contains("uncaught: error 99\n"));
+}
+
+#[test]
 fn a_missing_browser_skips_the_check() {
     let f = fixture();
     let url = serve();
@@ -322,7 +344,7 @@ fn playwright_captures_a_real_page() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = listener.local_addr().unwrap();
     thread::spawn(move || {
-        let body = r#"<title>Fixture</title><h1>Hello</h1><script>console.error("noisy"); setTimeout(() => { throw new Error("boom") })</script>"#;
+        let body = r#"<title>Fixture</title><h1>Hello</h1><script>for (let i = 0; i < 150; i++) console.error("noisy".repeat(1000)); setTimeout(() => { throw new Error("boom") })</script>"#;
         for mut conn in listener.incoming().flatten() {
             let mut buf = [0u8; 2048];
             let _ = conn.read(&mut buf);
@@ -354,6 +376,8 @@ fn playwright_captures_a_real_page() {
     assert_eq!(page.status, 200);
     assert_eq!(page.title, "Fixture");
     assert_eq!(page.errors.len(), 1);
-    assert_eq!(page.console.len(), 1);
+    assert_eq!(page.console.len(), 100);
+    assert_eq!(page.console[0].len(), 2000);
+    assert_eq!(page.omitted, 50);
     assert!(fs::metadata(&shot).is_ok_and(|m| m.len() > 0));
 }

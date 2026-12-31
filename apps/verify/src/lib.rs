@@ -1,3 +1,4 @@
+pub mod capture;
 pub mod check;
 pub mod cli;
 pub mod detect;

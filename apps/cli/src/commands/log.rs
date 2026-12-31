@@ -49,6 +49,9 @@ pub(super) fn worklog(
                 },
             );
         }
+        WorklogCommand::Attach { log, output, check } => {
+            return attach(root, project, &log, &check, &output);
+        }
         WorklogCommand::Delete { log } => {
             return logs(root, project, LogCommand::Delete { log });
         }
@@ -100,6 +103,23 @@ pub(super) fn worklog(
     } else {
         println!("{}", entry.id);
     }
+    Ok(())
+}
+
+fn attach(
+    root: Option<PathBuf>,
+    project: Option<String>,
+    log: &str,
+    check: &str,
+    output: &str,
+) -> anyhow::Result<()> {
+    let text = read_text(output)?;
+    let root = scope::workspace_root(root)?;
+    let reference = Some((Target::Entry(EntryKind::Log), log));
+    let project = project_of(&root, project, reference)?;
+    let _lock = runtime::lock(root.clone())?;
+    let kept = runtime::build(root).keep_check_log(&project, log, check, &text)?;
+    output::kept_log(check, kept);
     Ok(())
 }
 

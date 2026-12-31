@@ -1,6 +1,7 @@
 mod backfill;
 pub mod capture;
 pub mod capture_service;
+pub mod check_logs;
 mod checkpoints;
 mod claims;
 mod crystals;

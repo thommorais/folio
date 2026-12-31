@@ -1049,10 +1049,15 @@ fn verify(args: VerifyArgs, env: &mut Env, stdout: &mut dyn Write) -> Result<boo
     if target.is_set() {
         let body = folio::body(&report);
         let evidence = Evidence::of(&report, session.run_id());
-        let note = folio::log(&target, &evidence, &body, &|argv, stdin| {
-            (env.folio)(argv, stdin)
-        });
-        report.notes.push(note);
+        let call = |argv: &[String], stdin: &str| (env.folio)(argv, stdin);
+        let logged = folio::log(&target, &evidence, &body, &call);
+        report.notes.push(logged.note);
+        report.notes.extend(folio::keep_outputs(
+            &target,
+            &logged.id,
+            &report.measured.checks,
+            &call,
+        ));
     }
 
     let out = if format == "text" {

@@ -131,6 +131,8 @@ pub struct Check {
     pub exit_code: Option<i32>,
     pub duration_ms: i64,
     pub output: String,
+    #[serde(skip)]
+    pub log: String,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub output_cut: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
