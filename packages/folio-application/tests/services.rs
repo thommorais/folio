@@ -17,12 +17,13 @@ use folio_application::ports::{
 };
 use folio_application::snapshots::WorkTreeState;
 use folio_application::{
-    DecisionFilter, EntryUpdate, FeedbackFilter, Folio, InterviewFilter, KnowledgeFilter,
-    KnowledgeUpdate, NewAnswer, NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection,
-    NewFeedbackMessage, NewInterview, NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate,
-    ProjectUpdate, PurgeFilter, Target, TicketUpdate,
+    DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, Folio, InterviewFilter,
+    KnowledgeFilter, KnowledgeUpdate, NewAnswer, NewDecision, NewEntry, NewFeedback,
+    NewFeedbackCorrection, NewFeedbackMessage, NewInterview, NewKnowledge, NewPlan, NewQuestion,
+    NewTicket, PlanUpdate, ProjectUpdate, PurgeFilter, Target, TicketUpdate,
 };
 use folio_domain::audit::Archived;
+use folio_domain::flags::FlagKind;
 use folio_domain::relation::Relation;
 use folio_domain::{
     Claim, Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError, DomainResult,
@@ -3781,4 +3782,52 @@ fn passing_runs_open_the_gate_only_when_they_cover_every_check() {
 fn a_failed_run_that_names_no_check_needs_every_check_again() {
     assert!(closes_after(&[("2", "1", ""), ("1", "0", "test=pass")]).is_err());
     assert!(closes_after(&[("2", "1", ""), ("3", "0", COVERED)]).is_ok());
+}
+
+fn handoff_on(folio: &Folio, ticket: &str, branch: &str) {
+    folio
+        .write_entry(NewEntry {
+            origin: EntryOrigin {
+                branch: branch.to_string(),
+                ..Default::default()
+            },
+            ..linked(EntryKind::Handoff, None, Some(ticket), None)
+        })
+        .unwrap();
+}
+
+#[test]
+fn drift_flags_tickets_in_progress_with_a_handoff_from_another_branch() {
+    let folio = folio();
+    project(&folio);
+    for (title, status, branch) in [
+        ("Elsewhere", Status::InProgress, Some("feat/nav")),
+        ("Here", Status::InProgress, Some("main")),
+        ("No branch", Status::InProgress, Some("")),
+        ("No handoff", Status::InProgress, None),
+        ("Not started", Status::Open, Some("feat/nav")),
+    ] {
+        let ticket = folio
+            .create_ticket(
+                "acme-web",
+                NewTicket {
+                    status: Some(status),
+                    ..titled(title)
+                },
+            )
+            .unwrap();
+        if let Some(branch) = branch {
+            handoff_on(&folio, ticket.slug.as_str(), branch);
+        }
+    }
+
+    let flags = folio.drift_flags("acme-web", "main").unwrap();
+
+    assert_eq!(flags.len(), 1);
+    assert_eq!(flags[0].kind, FlagKind::Drift);
+    assert_eq!(flags[0].slug, "elsewhere");
+    assert_eq!(
+        flags[0].reason,
+        "handoff was written on feat/nav, this checkout is on main"
+    );
 }
