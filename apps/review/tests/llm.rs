@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 use std::fs;
 use std::rc::Rc;
+use std::time::Duration;
 
 use folio_review::llm::{
     Backend, Call, Claim, Claude, DEFAULT_MODEL, DiscoverRequest, MAX_DIFF, SCHEMA_VERSION,
@@ -76,6 +77,7 @@ fn discover_runs_claude_read_only_in_the_copy() {
         assert!(argv.contains(want), "argv missing {want:?}: {argv}");
     }
     assert_eq!(call.dir, dir.path());
+    assert_eq!(call.timeout, Duration::from_secs(900));
     for flag in ["FOLIO_REVIEW_INNER", "FOLIO_VERIFY_INNER"] {
         assert!(
             call.env.iter().any(|(k, v)| k == flag && v == "1"),
@@ -241,5 +243,6 @@ fn validate_sends_both_sets_and_keeps_only_known_verdicts() {
         );
     }
     assert_eq!(call.dir, dir.path());
+    assert_eq!(call.timeout, Duration::from_secs(600));
     assert!(call.argv.join(" ").contains("--tools Read,Glob,Grep"));
 }

@@ -4,10 +4,8 @@ use chrono::{DateTime, Utc};
 
 use crate::audit::{Archived, Audit};
 use crate::project::{has_tags, normalize_optional, normalize_tags, normalize_text};
-use crate::verification::{CheckResults, parse_check_results};
-use crate::{DomainError, DomainResult, Id, Slug};
-
-const DRAFT: &str = "draft";
+use crate::provenance::{self, EntrySource};
+use crate::{CheckResults, DomainError, DomainResult, Id, Slug};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum EntryKind {
@@ -198,9 +196,7 @@ impl Entry {
                 if self.body.is_empty() {
                     return Err(DomainError::Required { field: "body" });
                 }
-                let outcome = self
-                    .meta
-                    .get("outcome")
+                let outcome = provenance::outcome(&self.meta)
                     .ok_or(DomainError::Required { field: "outcome" })?;
                 HandoffOutcome::parse(outcome)?;
             }
@@ -229,7 +225,7 @@ impl Entry {
             self.body.push_str("\n\n");
         }
         self.body.push_str(section);
-        self.meta.remove(DRAFT);
+        provenance::clear_draft(&mut self.meta);
         self.updated_at = now;
         Ok(())
     }
@@ -249,7 +245,7 @@ impl Entry {
             });
         }
         if self.body != body {
-            self.meta.remove(DRAFT);
+            provenance::clear_draft(&mut self.meta);
         }
         self.body = body;
         self.updated_at = now;
@@ -307,29 +303,42 @@ impl Entry {
     }
 
     pub fn verify_run(&self) -> Option<VerifyRun> {
-        if self.meta.get("source")? != "folio-verify" {
-            return None;
-        }
+        let run = provenance::verify_run(&self.meta)?;
         Some(VerifyRun {
-            id: self.meta.get("run_id")?.clone(),
-            passed: self.meta.get("passed")?.parse().ok()?,
-            failed: self.meta.get("failed")?.parse().ok()?,
-            checks: self
-                .meta
-                .get("checks")
-                .map(|text| parse_check_results(text).unwrap_or_default()),
+            id: run.id.to_string(),
+            passed: run.passed,
+            failed: run.failed,
+            checks: run.checks,
             at: self.created_at,
         })
     }
 
+    pub fn source(&self) -> Option<EntrySource> {
+        provenance::source(&self.meta)
+    }
+
+    pub fn agent(&self) -> Option<&str> {
+        provenance::agent(&self.meta)
+    }
+
+    pub fn session(&self) -> Option<&str> {
+        provenance::session(&self.meta)
+    }
+
+    pub fn comes_from(&self, source: EntrySource, session: &str) -> bool {
+        self.source() == Some(source) && self.session() == Some(session)
+    }
+
+    pub fn commit(&self) -> Option<&str> {
+        provenance::commit(&self.meta)
+    }
+
     pub fn is_draft(&self) -> bool {
-        self.meta.get(DRAFT).is_some_and(|value| value == "true")
+        provenance::is_draft(&self.meta)
     }
 
     pub fn outcome(&self) -> Option<HandoffOutcome> {
-        self.meta
-            .get("outcome")
-            .and_then(|value| HandoffOutcome::parse(value).ok())
+        provenance::outcome(&self.meta).and_then(|value| HandoffOutcome::parse(value).ok())
     }
 }
 

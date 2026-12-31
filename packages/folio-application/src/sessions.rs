@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use folio_domain::{
-    DomainError, DomainResult, Entry, EntryKind, HandoffOutcome, Project, Session, SessionEvent,
-    SessionEventKind, Status, Ticket, find_session,
+    DomainError, DomainResult, Entry, EntryKind, EntrySource, HandoffOutcome, Project, Provenance,
+    Session, SessionEvent, SessionEventKind, Status, Ticket, find_session,
 };
 
 use crate::transcript::truncate;
@@ -110,25 +110,24 @@ impl Folio {
         let events = self.events_of(&session)?;
         let resume = self.resume(project.slug.as_str(), ticket.slug.as_str())?;
         let body = summary_of(&session, &events, &resume);
-        let mut meta = BTreeMap::new();
-        meta.insert("source".to_string(), "capture".to_string());
-        meta.insert("agent".to_string(), session.agent.clone());
-        meta.insert("session".to_string(), session.source_session_id.clone());
-        meta.insert("draft".to_string(), "true".to_string());
+        let mut provenance = Provenance::new(EntrySource::Capture);
+        provenance.set_agent(&session.agent);
+        provenance.set_session(&session.source_session_id);
+        provenance.mark_draft();
         if !session.model.is_empty() {
-            meta.insert("model".to_string(), session.model.clone());
+            provenance.set_model(&session.model);
         }
         if let Some(outcome) = outcome {
-            meta.insert("outcome".to_string(), outcome.as_str().to_string());
+            provenance.set_outcome(outcome);
         }
+        let meta = provenance.into();
         let existing = self
             .entries_for_ticket(project.slug.as_str(), ticket.slug.as_str(), kind)?
             .into_iter()
             .find(|entry| {
                 entry.is_draft()
-                    && ["source", "agent", "session"]
-                        .iter()
-                        .all(|key| entry.meta.get(*key) == meta.get(*key))
+                    && entry.agent() == Some(&session.agent)
+                    && entry.comes_from(EntrySource::Capture, &session.source_session_id)
             });
         match existing {
             Some(entry) => self.replace_entry(project.slug.as_str(), entry.id.as_str(), body, meta),
