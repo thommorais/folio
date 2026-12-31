@@ -4,8 +4,8 @@ use std::sync::{Arc, Mutex};
 use chrono::{DateTime, TimeZone, Utc};
 use folio_application::ports::{
     ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore,
-    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, RelationStore, SessionEventStore,
-    SessionStore, TicketEventStore, TicketStore, WorkspaceInfo, WorkspaceStore,
+    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, RelationStore, SessionBlobStore,
+    SessionEventStore, SessionStore, TicketEventStore, TicketStore, WorkspaceInfo, WorkspaceStore,
 };
 use folio_application::{
     DecisionFilter, EntryUpdate, FeedbackFilter, Folio, InterviewFilter, KnowledgeFilter,
@@ -41,6 +41,7 @@ struct Memory {
     relations: Mutex<Vec<(Id, Relation)>>,
     sessions: Mutex<Vec<Session>>,
     session_events: Mutex<BTreeMap<String, Vec<SessionEvent>>>,
+    blobs: Mutex<BTreeMap<(Id, String), Vec<u8>>>,
     workspace: Mutex<WorkspaceInfo>,
 }
 
@@ -83,6 +84,27 @@ impl SessionStore for Memory {
         let mut sessions = self.sessions.lock().unwrap().clone();
         sessions.retain(|session| &session.project_id == project);
         Ok(sessions)
+    }
+}
+
+impl SessionBlobStore for Memory {
+    fn put_blob(&self, session: &Session, blob: &str, bytes: &[u8]) -> DomainResult<()> {
+        let key = (session.id.clone(), blob.to_string());
+        self.blobs.lock().unwrap().insert(key, bytes.to_vec());
+        Ok(())
+    }
+
+    fn get_blob(&self, session: &Session, blob: &str) -> DomainResult<Vec<u8>> {
+        let key = (session.id.clone(), blob.to_string());
+        let blobs = self.blobs.lock().unwrap();
+        let found = blobs.get(&key).cloned();
+        found.ok_or_else(|| DomainError::NotFound(format!("blob {blob}")))
+    }
+
+    fn retain_blobs(&self, session: &Session, kept: &[&str]) -> DomainResult<()> {
+        let mut blobs = self.blobs.lock().unwrap();
+        blobs.retain(|(owner, blob), _| *owner != session.id || kept.contains(&blob.as_str()));
+        Ok(())
     }
 }
 
@@ -619,6 +641,7 @@ fn folio_on(memory: Arc<Memory>) -> Folio {
     let relations: Arc<dyn RelationStore> = memory.clone();
     let sessions: Arc<dyn SessionStore> = memory.clone();
     let session_events: Arc<dyn SessionEventStore> = memory.clone();
+    let blobs: Arc<dyn SessionBlobStore> = memory.clone();
     let workspace: Arc<dyn WorkspaceStore> = memory;
     Folio::new(
         projects,
@@ -635,6 +658,7 @@ fn folio_on(memory: Arc<Memory>) -> Folio {
         relations,
         sessions,
         session_events,
+        blobs,
         workspace,
         Arc::new(FixedClock(now())),
         Arc::new(Sequence(Mutex::new(0))),
@@ -3617,4 +3641,42 @@ fn a_forced_answer_is_one_event_with_its_reason() {
     let closing: Vec<_> = events.iter().filter(|event| event.to == "done").collect();
     assert_eq!(closing.len(), 1);
     assert_eq!(closing[0].meta["forced"], "docs only");
+}
+
+#[test]
+fn a_purge_detaches_the_sessions_of_a_purged_ticket() {
+    let memory = Arc::new(Memory::new());
+    let folio = folio_on(memory.clone());
+    let project = project(&folio);
+    let ticket = ticket(&folio, &project, "Work");
+    let session = attached_session(&memory, &project, &ticket);
+    folio.delete_ticket("acme-web", "work").unwrap();
+
+    let purged = folio.purge(&PurgeFilter::default()).unwrap();
+
+    assert_eq!(purged.detached, 1);
+    let kept = folio.session(&project, session.id.as_str()).unwrap();
+    assert_eq!(kept.ticket_id, None);
+}
+
+#[test]
+fn finds_a_captured_session_and_its_blob() {
+    let memory = Arc::new(Memory::new());
+    let folio = folio_on(memory.clone());
+    let project = project(&folio);
+    let ticket = ticket(&folio, &project, "Work");
+    let session = attached_session(&memory, &project, &ticket);
+    memory.put_blob(&session, "b1", b"text").unwrap();
+
+    let found = folio
+        .captured_session(&project, "claude-code", "abc")
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(found.id, session.id);
+    assert_eq!(folio.session_blob(&found, "b1").unwrap(), b"text");
+    assert_eq!(
+        folio.captured_session(&project, "codex", "abc").unwrap(),
+        None
+    );
 }

@@ -38,8 +38,8 @@ use folio_domain::{Entry, Id, Knowledge, Plan, Project, Ticket};
 
 use crate::ports::{
     ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore,
-    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, RelationStore, SessionEventStore,
-    SessionStore, TicketEventStore, TicketStore, WorkspaceStore,
+    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, RelationStore, SessionBlobStore,
+    SessionEventStore, SessionStore, TicketEventStore, TicketStore, WorkspaceStore,
 };
 
 pub use crate::crystals::Crystal;
@@ -76,6 +76,7 @@ pub struct Folio {
     relations: Arc<dyn RelationStore>,
     sessions: Arc<dyn SessionStore>,
     session_events: Arc<dyn SessionEventStore>,
+    blobs: Arc<dyn SessionBlobStore>,
     workspace: Arc<dyn WorkspaceStore>,
     clock: Arc<dyn Clock>,
     ids: Arc<dyn IdSource>,
@@ -108,6 +109,7 @@ impl Folio {
         relations: Arc<dyn RelationStore>,
         sessions: Arc<dyn SessionStore>,
         session_events: Arc<dyn SessionEventStore>,
+        blobs: Arc<dyn SessionBlobStore>,
         workspace: Arc<dyn WorkspaceStore>,
         clock: Arc<dyn Clock>,
         ids: Arc<dyn IdSource>,
@@ -134,6 +136,7 @@ impl Folio {
             relations,
             sessions,
             session_events,
+            blobs,
             workspace,
             clock,
             ids,

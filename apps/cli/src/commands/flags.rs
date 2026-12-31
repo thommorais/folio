@@ -2,8 +2,6 @@ use std::path::{Path, PathBuf};
 use std::{env, fs};
 
 use folio_adapter_git::git_output;
-use folio_adapter_markdown::MarkdownStore;
-use folio_application::ports::SessionStore;
 use folio_domain::TicketFilter;
 use folio_domain::flags::{Flag, FlagKind, FlagLimits};
 
@@ -20,10 +18,9 @@ pub(super) fn list(
     orphan_days: i64,
 ) -> anyhow::Result<()> {
     let root = workspace_root(root)?;
-    let store = MarkdownStore::new(root.clone());
-    let project = resolve_project(&store, &scope::require(&root, project)?)?;
     let folio = runtime::build(root.clone());
-    let sessions = SessionStore::list(&store, &project.id)?;
+    let project = resolve_project(&folio, &scope::require(&root, project)?)?;
+    let sessions = folio.list_sessions(&project)?;
     let limits = FlagLimits {
         stale_days,
         orphan_days,
@@ -42,8 +39,7 @@ fn drift(
 ) -> anyhow::Result<Vec<Flag>> {
     let directory = env::current_dir()?;
     let bound = scope::select(root, &directory)?
-        .map(|selection| scope::short_name(root, selection.project))
-        .transpose()?
+        .map(|selection| scope::short_name(folio, &selection.project))
         .is_some_and(|selected| selected == project.slug.as_str());
     let checkout = checkout_of(&directory);
     let workspace = checkout_of(root);

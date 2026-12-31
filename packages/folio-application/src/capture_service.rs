@@ -10,7 +10,6 @@ use serde_json::Value;
 
 use crate::Folio;
 use crate::capture::{CaptureSource, IgnoredFiles, ParseOptions, ParsedSession, SessionRef};
-use crate::ports::SessionBlobStore;
 use crate::snapshots::{
     TurnEnds, WorkTreeState, carry_snapshots, missing, pending_turns, snapshot_event, taken,
 };
@@ -84,7 +83,6 @@ pub enum Import {
 
 pub struct CaptureService<'a> {
     pub folio: &'a Folio,
-    pub blobs: &'a dyn SessionBlobStore,
     pub raw: &'a dyn RawArchive,
     pub consent: &'a dyn ConsentPort,
     pub work_tree: &'a dyn WorkTree,
@@ -265,11 +263,11 @@ impl CaptureService<'_> {
     fn store(&self, session: &Session, parsed: &ParsedSession) -> DomainResult<()> {
         self.folio.sessions.put(session)?;
         for blob in &parsed.blobs {
-            self.blobs.put_blob(session, &blob.id, &blob.bytes)?;
+            self.folio.blobs.put_blob(session, &blob.id, &blob.bytes)?;
         }
         self.folio.session_events.replace(session, &parsed.events)?;
         let kept: Vec<&str> = parsed.blobs.iter().map(|blob| blob.id.as_str()).collect();
-        self.blobs.retain_blobs(session, &kept)?;
+        self.folio.blobs.retain_blobs(session, &kept)?;
         if parsed.raw.is_empty() {
             self.raw.remove(parsed.agent, &parsed.source_session_id)
         } else {

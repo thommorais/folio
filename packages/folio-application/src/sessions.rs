@@ -63,6 +63,20 @@ impl Folio {
         find_session(self.sessions.list(&project.id)?, reference)
     }
 
+    pub fn captured_session(
+        &self,
+        project: &Project,
+        agent: &str,
+        source_session_id: &str,
+    ) -> DomainResult<Option<Session>> {
+        self.sessions
+            .by_source(&project.id, agent, source_session_id)
+    }
+
+    pub fn session_blob(&self, session: &Session, blob: &str) -> DomainResult<Vec<u8>> {
+        self.blobs.get_blob(session, blob)
+    }
+
     pub fn events_of(&self, session: &Session) -> DomainResult<Vec<SessionEvent>> {
         self.session_events.list(session)
     }

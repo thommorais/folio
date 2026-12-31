@@ -2,7 +2,6 @@ use std::fs;
 use std::path::PathBuf;
 
 use anyhow::bail;
-use folio_adapter_markdown::MarkdownStore;
 use folio_application::{Candidate, CandidateKind};
 use folio_domain::classification::classification;
 
@@ -65,9 +64,8 @@ pub(super) fn run(
         })
         .collect::<anyhow::Result<Vec<_>>>()?;
     let _lock = runtime::lock(root.clone())?;
-    let store = MarkdownStore::new(root.clone());
     let folio = runtime::build(root);
-    let bound = resolve_project(&store, &project)?;
+    let bound = resolve_project(&folio, &project)?;
     let session = folio.session(&bound, session)?;
     let proposals = folio.distill(&project, &session.source_session_id, found, apply)?;
     output::proposals(&proposals, apply);
