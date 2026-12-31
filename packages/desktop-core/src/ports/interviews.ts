@@ -23,6 +23,7 @@ type InterviewFinishInput = {
 type FinishedInterview = {
 	readonly interview: Interview
 	readonly ticket: string
+	readonly resolved: boolean
 	readonly decisions: number
 }
 

@@ -106,6 +106,13 @@ impl Wayfinder {
         }
     }
 
+    pub fn is_question(self) -> bool {
+        matches!(
+            self,
+            Wayfinder::Research | Wayfinder::Prototype | Wayfinder::Grilling
+        )
+    }
+
     pub fn parse(value: &str) -> DomainResult<Self> {
         match value
             .trim()

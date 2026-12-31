@@ -1135,11 +1135,13 @@ pub enum InterviewCommand {
     Patch {
         interview: String,
     },
-    #[command(about = "Close the interview, resolve its ticket and propose its decisions")]
+    #[command(
+        about = "Close the interview and propose its decisions. Resolves a research, prototype or grilling ticket, and leaves any other ticket open"
+    )]
     Finish {
         interview: String,
         answer: String,
-        #[arg(long, help = "the design doc, kept as the resolution, or - for stdin")]
+        #[arg(long, help = "the design doc, kept on the ticket, or - for stdin")]
         doc: String,
         #[arg(long)]
         created_by: Option<String>,

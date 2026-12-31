@@ -2181,6 +2181,21 @@ fn round(questions: Vec<QuestionPatch>) -> InterviewPatch {
 }
 
 fn interview_on_a_ticket() -> Folio {
+    let folio = interview_on_work();
+    folio
+        .update_ticket(
+            "acme-web",
+            "work",
+            TicketUpdate {
+                wayfinder: Some(Some(Wayfinder::Grilling)),
+                ..TicketUpdate::default()
+            },
+        )
+        .unwrap();
+    folio
+}
+
+fn interview_on_work() -> Folio {
     let folio = folio();
     let project = project(&folio);
     ticket(&folio, &project, "Work");
@@ -2453,6 +2468,7 @@ fn finishing_resolves_the_ticket_and_proposes_decisions() {
         .unwrap();
 
     assert_eq!(finished.interview.status, InterviewStatus::Completed);
+    assert!(finished.resolved);
     assert_eq!(finished.ticket.status, Status::Done);
     assert_eq!(finished.ticket.resolution, "Markdown");
     let entry = finished.ticket.resolution_entry.unwrap();
@@ -2473,6 +2489,62 @@ fn finishing_resolves_the_ticket_and_proposes_decisions() {
         folio.pending_interview("acme-web", "storage"),
         Err(DomainError::Conflict(_))
     ));
+}
+
+#[test]
+fn finishing_keeps_a_work_ticket_open() {
+    for (answer, doc, body) in [
+        ("Markdown", "# Design", Some("Markdown\n\n# Design")),
+        ("Markdown", "", Some("Markdown")),
+        (" ", " ", None),
+    ] {
+        let folio = interview_on_work();
+        gated(&folio);
+        folio
+            .patch_interview(
+                "acme-web",
+                "storage",
+                round(vec![QuestionPatch {
+                    id: "q1".to_string(),
+                    durable: Some(true),
+                    ..QuestionPatch::default()
+                }]),
+            )
+            .unwrap();
+        choose(&folio, "q1", "md");
+        folio.skip_question("acme-web", "storage", "q2").unwrap();
+        let before = folio.get_ticket("acme-web", "work").unwrap();
+
+        let finished = folio
+            .finish_interview("acme-web", "storage", answer, doc, "tester")
+            .unwrap();
+
+        assert_eq!(finished.interview.status, InterviewStatus::Completed);
+        assert!(!finished.resolved);
+        assert_eq!(finished.ticket, before);
+        assert_eq!(folio.get_ticket("acme-web", "work").unwrap(), before);
+        assert_eq!(finished.decisions.len(), 1);
+        let saved = finished.doc.map(|entry| {
+            assert_eq!(entry.kind, EntryKind::Doc);
+            assert_eq!(entry.title, "Storage");
+            assert_eq!(entry.ticket_id.as_ref(), Some(&before.id));
+            entry.body
+        });
+        assert_eq!(saved.as_deref(), body);
+    }
+}
+
+#[test]
+fn only_a_question_ticket_is_resolved_by_its_interview() {
+    for (wayfinder, resolved) in [
+        (Wayfinder::Research, true),
+        (Wayfinder::Prototype, true),
+        (Wayfinder::Grilling, true),
+        (Wayfinder::Task, false),
+        (Wayfinder::Map, false),
+    ] {
+        assert_eq!(wayfinder.is_question(), resolved, "{wayfinder:?}");
+    }
 }
 
 #[test]

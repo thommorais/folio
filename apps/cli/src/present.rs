@@ -916,6 +916,8 @@ impl From<&PendingInterview> for PendingInterviewView {
 pub struct FinishedInterviewView {
     pub interview: InterviewView,
     pub ticket: TicketView,
+    pub resolved: bool,
+    pub doc: Option<String>,
     pub decisions: Vec<DecisionView>,
 }
 
@@ -924,6 +926,8 @@ impl From<&FinishedInterview> for FinishedInterviewView {
         Self {
             interview: InterviewView::from(&finished.interview),
             ticket: TicketView::from(&finished.ticket),
+            resolved: finished.resolved,
+            doc: finished.doc.as_ref().map(|doc| doc.id.to_string()),
             decisions: finished.decisions.iter().map(DecisionView::from).collect(),
         }
     }

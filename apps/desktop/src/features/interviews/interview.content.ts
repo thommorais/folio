@@ -19,6 +19,11 @@ const interviewContent = {
 				'This resolves the ticket. Durable questions answered: {{count}}. Each one becomes a proposed decision.',
 			),
 		}),
+		finishKeeps: t({
+			en: insert(
+				'The ticket stays open. Durable questions answered: {{count}}. Each one becomes a proposed decision. The agent cannot add another round after this.',
+			),
+		}),
 		finishBlocked: t({ en: insert('Answer or skip every question first. Still open: {{count}}.') }),
 		finalAnswer: t({ en: 'Final answer' }),
 		finalAnswerPlaceholder: t({ en: 'The answer that resolves the ticket…' }),
@@ -26,6 +31,13 @@ const interviewContent = {
 		finalDocPlaceholder: t({ en: 'Markdown, kept on the ticket as its resolution…' }),
 		cancel: t({ en: 'Cancel' }),
 		finished: t({ en: insert('The ticket is resolved. Decisions proposed: {{count}}.') }),
+		finishedOpen: t({
+			en: insert('The interview is finished and the ticket stays open. Decisions proposed: {{count}}.'),
+		}),
+		settledTitle: t({ en: 'Every question is settled' }),
+		settledDetail: t({
+			en: 'Your answers are saved. Tell the agent that you are done. It reads them, then adds another round or finishes the interview.',
+		}),
 		openDecisions: t({ en: 'Open decisions' }),
 		finishErrors: {
 			conflict: t({

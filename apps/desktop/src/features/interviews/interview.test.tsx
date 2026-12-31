@@ -119,6 +119,46 @@ describe('Interviews', () => {
 		expect(body()).toContain('Completed')
 	})
 
+	it('says that the answers are saved when every question is settled', async () => {
+		await mountApp('/projects/folio/interviews/how-dense')
+
+		expect(body()).not.toContain('Every question is settled')
+		for (const question of ['Where should the map live?', 'What counts as out of scope?']) {
+			await click(buttonWith(question))
+			await click(named('Skip'))
+		}
+
+		expect(text(document.querySelector('main [role="status"]'))).toContain('Your answers are saved.')
+		await click(named('Finish'))
+		expect(body()).not.toContain('Every question is settled')
+	})
+
+	it('finishes the interview of a work ticket without text and keeps the ticket open', async () => {
+		await mountApp('/projects/folio/interviews/graph-scope')
+
+		await click(named('Finish'))
+		expect(body()).toContain('The ticket stays open.')
+		expect(answerField()).toBeNull()
+		expect(docField()).toBeNull()
+		await click(named('Finish'))
+
+		expect(body()).toContain('Completed')
+		expect(text(document.querySelector('main [role="status"]'))).toContain(
+			'The interview is finished and the ticket stays open. Decisions proposed: 1.',
+		)
+		expect(linkTo('/projects/folio/tickets/plan-the-graph-view')).not.toBeNull()
+	})
+
+	it('shows the finish panel below the questions', async () => {
+		await mountApp('/projects/folio/interviews/graph-scope')
+
+		await click(named('Finish'))
+
+		const panel = document.querySelector('main section[aria-label="Finish this interview"]')
+		const questions = document.querySelector('main nav[aria-label="Interviews"]')
+		expect(questions!.compareDocumentPosition(panel!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+	})
+
 	it('keeps the typed answer when the window regains focus', async () => {
 		await mountApp('/projects/folio/interviews/how-dense', { interviews: createFixtureInterviews([settled()]) })
 		await click(named('Finish'))

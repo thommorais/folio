@@ -1,7 +1,9 @@
 import { durableAnswers, type Interview, openQuestions } from '@thom/desktop-core/domain/interview'
+import { isQuestionTicket } from '@thom/desktop-core/domain/ticket'
 import { InterviewsError, type InterviewsPort } from '@thom/desktop-core/ports/interviews'
 import { err, ok } from '@thom/safe-return'
 import { hoursBefore } from './clock'
+import { DEMO_TICKETS } from './tickets'
 
 const DEMO_INTERVIEWS: readonly Interview[] = [
 	{
@@ -81,6 +83,35 @@ const DEMO_INTERVIEWS: readonly Interview[] = [
 		createdAt: hoursBefore(8),
 		updatedAt: hoursBefore(2),
 	},
+	{
+		id: 'interview-graph-scope',
+		projectId: 'folio',
+		slug: 'graph-scope',
+		topic: 'What the graph view covers first',
+		status: 'active',
+		ticketId: 'plan-the-graph-view',
+		terms: [],
+		questions: [
+			{
+				id: 'q1',
+				round: 1,
+				deps: [],
+				title: 'Which tickets does the first version draw?',
+				body: 'The direct children of a ticket, or the whole tree below it.',
+				options: [
+					{ key: 'children', text: 'The direct children' },
+					{ key: 'tree', text: 'The whole tree' },
+				],
+				status: 'answered',
+				durable: true,
+				answer: { kind: 'option', option: 'children' },
+				thread: [],
+			},
+		],
+		createdBy: 'demo',
+		createdAt: hoursBefore(6),
+		updatedAt: hoursBefore(4),
+	},
 ]
 
 const createFixtureInterviews = (seed: readonly Interview[] = DEMO_INTERVIEWS): InterviewsPort => {
@@ -147,11 +178,14 @@ const createFixtureInterviews = (seed: readonly Interview[] = DEMO_INTERVIEWS): 
 		finish: async (project, reference, input) => {
 			const interview = find(project, reference)
 			if (!interview) return err(InterviewsError.NotFound)
-			if (input.answer.trim() === '' || input.doc.trim() === '') return err(InterviewsError.Invalid)
+			const ticket = interview.ticketId ?? ''
+			const resolved = DEMO_TICKETS.some(item => item.slug === ticket && isQuestionTicket(item))
+			if (resolved && (input.answer.trim() === '' || input.doc.trim() === '')) return err(InterviewsError.Invalid)
 			if (interview.status !== 'active' || openQuestions(interview).length > 0) return err(InterviewsError.Conflict)
 			return ok({
 				interview: save({ ...interview, status: 'completed', finishedAt: new Date(), updatedAt: new Date() }),
-				ticket: interview.ticketId ?? '',
+				ticket,
+				resolved,
 				decisions: durableAnswers(interview),
 			})
 		},

@@ -34,7 +34,12 @@ const interviewDto: InterviewDto = {
 
 describe('createTauriInterviews', () => {
 	it('finishes an interview with its answer and document', async () => {
-		const invoke = vi.fn(async () => ({ interview: interviewDto, ticket: 'choose-storage', decisions: 1 }))
+		const invoke = vi.fn(async () => ({
+			interview: interviewDto,
+			ticket: 'choose-storage',
+			resolved: true,
+			decisions: 1,
+		}))
 
 		const result = await createTauriInterviews(invoke as unknown as Invoke).finish('folio', 'storage', {
 			answer: 'Markdown',
@@ -52,6 +57,7 @@ describe('createTauriInterviews', () => {
 			data: {
 				decisions: 1,
 				ticket: 'choose-storage',
+				resolved: true,
 				interview: { slug: 'storage', status: 'completed', questions: [{ durable: true }] },
 			},
 		})

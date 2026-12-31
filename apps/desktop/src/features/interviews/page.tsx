@@ -7,6 +7,7 @@ import {
 	openQuestions,
 	settledCount,
 } from '@thom/desktop-core/domain/interview'
+import { isQuestionTicket } from '@thom/desktop-core/domain/ticket'
 import type { FinishedInterview, InterviewFinishInput, InterviewsError } from '@thom/desktop-core/ports/interviews'
 import { useParams } from '@solidjs/router'
 import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
@@ -229,6 +230,7 @@ const ThreadRail = (props: { readonly question: InterviewQuestion; readonly term
 
 const FinishForm = (props: {
 	readonly interview: Interview
+	readonly resolves: boolean
 	readonly onFinish: (input: InterviewFinishInput) => Promise<InterviewsError | undefined>
 	readonly onCancel: () => void
 }) => {
@@ -241,7 +243,7 @@ const FinishForm = (props: {
 
 	const submit = async () => {
 		const input = { answer: answer().trim(), doc: doc().trim() }
-		if (input.answer === '' || input.doc === '') {
+		if (props.resolves && (input.answer === '' || input.doc === '')) {
 			setError('invalid')
 			return
 		}
@@ -253,31 +255,35 @@ const FinishForm = (props: {
 	}
 
 	return (
-		<section class='border-line flex shrink-0 flex-col gap-3 border-b px-8 py-5' aria-label={content.finishTitle.value}>
+		<section class='border-line flex shrink-0 flex-col gap-3 border-t px-8 py-5' aria-label={content.finishTitle.value}>
 			<h2 class='text-strong text-[15px] font-semibold'>{content.finishTitle.value}</h2>
 			<p class='text-muted text-xs'>
 				{open() > 0
 					? content.finishBlocked({ count: String(open()) }).value
-					: content.finishEffect({ count: String(durableAnswers(props.interview)) }).value}
+					: (props.resolves ? content.finishEffect : content.finishKeeps)({
+							count: String(durableAnswers(props.interview)),
+						}).value}
 			</p>
-			<label class='text-muted flex flex-col gap-1 text-xs'>
-				{content.finalAnswer.value}
-				<textarea
-					placeholder={content.finalAnswerPlaceholder.value}
-					class='border-field text-fg min-h-16 border bg-transparent p-2 text-[13px]'
-					value={answer()}
-					onInput={event => setAnswer(event.currentTarget.value)}
-				/>
-			</label>
-			<label class='text-muted flex flex-col gap-1 text-xs'>
-				{content.finalDoc.value}
-				<textarea
-					placeholder={content.finalDocPlaceholder.value}
-					class='border-field text-fg min-h-32 border bg-transparent p-2 font-mono text-xs'
-					value={doc()}
-					onInput={event => setDoc(event.currentTarget.value)}
-				/>
-			</label>
+			<Show when={props.resolves}>
+				<label class='text-muted flex flex-col gap-1 text-xs'>
+					{content.finalAnswer.value}
+					<textarea
+						placeholder={content.finalAnswerPlaceholder.value}
+						class='border-field text-fg min-h-16 border bg-transparent p-2 text-[13px]'
+						value={answer()}
+						onInput={event => setAnswer(event.currentTarget.value)}
+					/>
+				</label>
+				<label class='text-muted flex flex-col gap-1 text-xs'>
+					{content.finalDoc.value}
+					<textarea
+						placeholder={content.finalDocPlaceholder.value}
+						class='border-field text-fg min-h-32 border bg-transparent p-2 font-mono text-xs'
+						value={doc()}
+						onInput={event => setDoc(event.currentTarget.value)}
+					/>
+				</label>
+			</Show>
 			<Show when={error()}>
 				{failure => (
 					<p role='alert' class='text-red text-xs'>
@@ -303,7 +309,7 @@ const InterviewRoom = (props: {
 	readonly onReplace: (interview: Interview) => void
 }) => {
 	const content = useIntlayer('interview')
-	const { interviews } = useContainer()
+	const { interviews, tickets } = useContainer()
 	const [selectedId, setSelectedId] = createSignal<string>()
 	const [pending, setPending] = createSignal<'answer' | 'skip' | 'complete'>()
 	const [error, setError] = createSignal<InterviewsError>()
@@ -312,6 +318,20 @@ const InterviewRoom = (props: {
 	const current = () =>
 		props.interview.questions.find(question => question.id === selectedId()) ?? nextQuestion(props.interview)
 	const currentId = createMemo(() => current()?.id)
+	const [resolves, setResolves] = createSignal(true)
+	const settled = () =>
+		props.interview.status === 'active' &&
+		props.interview.questions.length > 0 &&
+		openQuestions(props.interview).length === 0
+	createEffect(
+		() => [props.project, props.interview.ticketId] as const,
+		([project, ticket]) => {
+			if (ticket === undefined) return
+			void tickets.get(project, ticket).then(result => {
+				if (result.success) setResolves(isQuestionTicket(result.data))
+			})
+		},
+	)
 
 	const answer = async (question: InterviewQuestion, input: { option?: string; text?: string }) => {
 		setSelectedId(question.id)
@@ -391,16 +411,18 @@ const InterviewRoom = (props: {
 					{content.count({ count: String(openQuestions(props.interview).length) }).value}
 				</span>
 			</div>
-			<Show when={finishing() && props.interview.status === 'active'}>
-				<FinishForm interview={props.interview} onFinish={finish} onCancel={() => setFinishing(false)} />
-			</Show>
 			<Show when={finished()}>
 				{result => (
 					<div
 						role='status'
 						class='border-line text-fg flex shrink-0 items-center gap-3 border-b px-8 py-3 text-[13px]'
 					>
-						<span>{content.finished({ count: String(result().decisions) }).value}</span>
+						<span>
+							{
+								(result().resolved ? content.finished : content.finishedOpen)({ count: String(result().decisions) })
+									.value
+							}
+						</span>
 						<a class='text-muted hover:text-fg underline' href={ticketPath(props.project, result().ticket)}>
 							{content.ticketLink.value}
 						</a>
@@ -411,6 +433,12 @@ const InterviewRoom = (props: {
 						</Show>
 					</div>
 				)}
+			</Show>
+			<Show when={settled() && !finishing()}>
+				<div role='status' class='border-line flex shrink-0 flex-col gap-1 border-b px-8 py-3'>
+					<span class='text-fg text-[13px]'>{content.settledTitle.value}</span>
+					<span class='text-muted text-xs'>{content.settledDetail.value}</span>
+				</div>
 			</Show>
 			<div class='flex min-h-0 flex-1'>
 				<QuestionNav
@@ -449,6 +477,14 @@ const InterviewRoom = (props: {
 				</div>
 				<Show when={current()}>{question => <ThreadRail question={question()} terms={props.interview.terms} />}</Show>
 			</div>
+			<Show when={finishing() && props.interview.status === 'active'}>
+				<FinishForm
+					interview={props.interview}
+					resolves={resolves()}
+					onFinish={finish}
+					onCancel={() => setFinishing(false)}
+				/>
+			</Show>
 		</div>
 	)
 }

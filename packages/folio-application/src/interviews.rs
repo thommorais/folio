@@ -1,12 +1,13 @@
 use chrono::{DateTime, Utc};
 use folio_domain::{
-    Decision, DomainError, DomainResult, Interview, InterviewAction, InterviewAnswer,
-    InterviewEvent, InterviewPatch, InterviewStatus, InterviewTerm, QuestionStatus, Slug, Ticket,
+    Decision, DomainError, DomainResult, Entry, EntryKind, Interview, InterviewAction,
+    InterviewAnswer, InterviewEvent, InterviewPatch, InterviewStatus, InterviewTerm,
+    QuestionStatus, Slug, Ticket, Wayfinder,
 };
 
 use crate::decisions::interview_decision;
 use crate::tickets::Closing;
-use crate::{Folio, InterviewFilter, NewAnswer, NewInterview, NewQuestion};
+use crate::{EntryOrigin, Folio, InterviewFilter, NewAnswer, NewEntry, NewInterview, NewQuestion};
 
 #[derive(Clone, Debug)]
 pub struct PendingInterview {
@@ -18,6 +19,8 @@ pub struct PendingInterview {
 pub struct FinishedInterview {
     pub interview: Interview,
     pub ticket: Ticket,
+    pub resolved: bool,
+    pub doc: Option<Entry>,
     pub decisions: Vec<Decision>,
 }
 
@@ -275,12 +278,14 @@ impl Folio {
                 question.id
             )));
         }
-        if doc.trim().is_empty() {
-            return Err(DomainError::Required { field: "doc" });
-        }
         let ticket = interview.issue_id.clone().ok_or_else(|| {
             DomainError::Conflict("the interview has no ticket to resolve".to_string())
         })?;
+        let ticket = self.get_ticket(project_ref, ticket.as_str())?;
+        let resolved = ticket.wayfinder.is_some_and(Wayfinder::is_question);
+        if resolved && doc.trim().is_empty() {
+            return Err(DomainError::Required { field: "doc" });
+        }
         let decided = self.decisions.list(&interview.project_id)?;
         let proposals = interview
             .questions
@@ -295,13 +300,19 @@ impl Folio {
             .map(|question| interview_decision(&interview, question, created_by))
             .collect::<DomainResult<Vec<_>>>()?;
 
-        let ticket = self.answer_ticket(
-            project_ref,
-            ticket.as_str(),
-            answer,
-            Some(doc),
-            &Closing::Interview(&interview.slug),
-        )?;
+        let (ticket, saved) = if resolved {
+            let ticket = self.answer_ticket(
+                project_ref,
+                ticket.id.as_str(),
+                answer,
+                Some(doc),
+                &Closing::Interview(&interview.slug),
+            )?;
+            (ticket, None)
+        } else {
+            let doc = self.keep_interview_answer(project_ref, &interview, &ticket, answer, doc)?;
+            (ticket, doc)
+        };
         let decisions = proposals
             .into_iter()
             .map(|proposal| self.create_decision(project_ref, proposal))
@@ -313,8 +324,45 @@ impl Folio {
         Ok(FinishedInterview {
             interview,
             ticket,
+            resolved,
+            doc: saved,
             decisions,
         })
+    }
+
+    fn keep_interview_answer(
+        &self,
+        project_ref: &str,
+        interview: &Interview,
+        ticket: &Ticket,
+        answer: &str,
+        doc: &str,
+    ) -> DomainResult<Option<Entry>> {
+        let body = [answer.trim(), doc.trim()]
+            .into_iter()
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n\n");
+        if body.is_empty() {
+            return Ok(None);
+        }
+        self.write_entry(NewEntry {
+            origin: EntryOrigin::default(),
+            project: project_ref.to_string(),
+            kind: EntryKind::Doc,
+            ticket: Some(ticket.id.to_string()),
+            plan: None,
+            title: Some(interview.topic.clone()),
+            slug: None,
+            body,
+            tags: Vec::new(),
+            outcome: None,
+            meta: std::collections::BTreeMap::from([(
+                "interview".to_string(),
+                interview.slug.to_string(),
+            )]),
+        })
+        .map(Some)
     }
 
     fn active_interview(&self, project_ref: &str, interview_ref: &str) -> DomainResult<Interview> {

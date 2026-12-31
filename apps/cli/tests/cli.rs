@@ -2140,7 +2140,16 @@ fn runs_an_interview_in_rounds_and_finishes_it() {
     assert_eq!(code, 0, "{error}");
     let finished: serde_json::Value = serde_json::from_str(&out).unwrap();
     assert_eq!(finished["interview"]["status"], "completed");
-    assert_eq!(finished["ticket"]["resolution"], "A database.");
+    assert_eq!(finished["resolved"], false);
+    assert_eq!(finished["ticket"]["status"], "open");
+    let doc = json(&[
+        "doc",
+        "show",
+        "--project",
+        "acme-web",
+        finished["doc"].as_str().unwrap(),
+    ]);
+    assert_eq!(doc["body"], "A database.\n\n# Storage");
     assert_eq!(finished["decisions"][0]["status"], "proposed");
     assert_eq!(pipe(root, &patch, r#"{"agent":{"handled":2}}"#).0, 4);
 }

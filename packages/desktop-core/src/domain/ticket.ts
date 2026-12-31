@@ -61,6 +61,10 @@ const isTerminal = (status: TicketStatus): boolean => status === 'done' || statu
 
 const isDecisionTicket = (ticket: Ticket): boolean => ticket.wayfinder !== undefined && ticket.wayfinder !== 'map'
 
+const QUESTION_KINDS: readonly (string | undefined)[] = ['research', 'prototype', 'grilling']
+
+const isQuestionTicket = (ticket: Ticket): boolean => QUESTION_KINDS.includes(ticket.wayfinder)
+
 const buildTicketTree = (tickets: readonly Ticket[]): readonly TicketNode[] => {
 	const known = new Set(tickets.map(ticket => ticket.id))
 	const childrenOf = new Map<string | undefined, Ticket[]>()
@@ -223,6 +227,7 @@ export {
 	buildTicketTree,
 	childProgress,
 	isDecisionTicket,
+	isQuestionTicket,
 	isTerminal,
 	PRIORITIES,
 	RELATION_KINDS,
