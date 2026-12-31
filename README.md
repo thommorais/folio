@@ -95,7 +95,8 @@ output of each failed check beside it, as
 
 - `folio sync` commits these files and pushes them with the rest of the workspace. Known
   secret formats are replaced first, but other secrets can remain. Use a private repository.
-- An output over 2 MB keeps its first and last 1 MB.
+- An output over 2 MB keeps its first and last 1 MB. While a check runs, `folio-verify`
+  holds the first and last 16 MB of its output.
 - `folio purge` removes the files of a deleted work log. They have no other expiry.
 - Compression keeps the outputs out of text searches. It does not stop an agent that has
   your file permissions and opens the file on purpose.

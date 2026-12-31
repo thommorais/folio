@@ -3,6 +3,8 @@ const path = require('node:path')
 
 const [, , repo, url, screenshot, timeoutArg] = process.argv
 const timeout = Number(timeoutArg)
+const MAX_ERRORS = 100
+const MAX_LENGTH = 2000
 const print = value => process.stdout.write(JSON.stringify(value))
 
 const playwright = () => {
@@ -33,12 +35,14 @@ const main = async () => {
 	if (!browser) return print({ browser: reason })
 
 	const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
-	const errors = []
-	const console = []
-	page.on('pageerror', error => errors.push(String(error.message ?? error)))
-	page.on('console', message => message.type() === 'error' && console.push(message.text()))
+	const result = { status: 0, title: '', errors: [], console: [], error: '', omitted: 0 }
+	const keep = (list, text) => {
+		if (list.length < MAX_ERRORS) list.push(text.slice(0, MAX_LENGTH))
+		else result.omitted += 1
+	}
+	page.on('pageerror', error => keep(result.errors, String(error.message ?? error)))
+	page.on('console', message => message.type() === 'error' && keep(result.console, message.text()))
 
-	const result = { status: 0, title: '', errors, console, error: '' }
 	try {
 		const response = await page.goto(url, { waitUntil: 'load', timeout })
 		result.status = response ? response.status() : 0

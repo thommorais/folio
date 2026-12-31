@@ -76,6 +76,6 @@ fn a_long_log_keeps_its_start_and_its_end() {
     assert!(was_cut);
     assert!(kept.len() <= MAX_LOG_BYTES + 100, "{}", kept.len());
     assert!(kept.starts_with("start\n") && kept.ends_with("\nend"));
-    assert!(kept.contains("bytes left out"));
+    assert!(kept.contains("the middle of this output is left out"));
     assert_eq!(cut("short"), ("short".into(), false));
 }

@@ -87,10 +87,9 @@ pub fn cut(text: &str) -> (String, bool) {
     let half = MAX_LOG_BYTES / 2;
     let start = text.floor_char_boundary(half);
     let end = text.ceil_char_boundary(text.len() - half);
-    let left_out = end - start;
     (
         format!(
-            "{}\n… {left_out} bytes left out …\n{}",
+            "{}\n… the middle of this output is left out …\n{}",
             &text[..start],
             &text[end..]
         ),

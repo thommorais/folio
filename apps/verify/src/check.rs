@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use verify_events::{Check, Status};
 
+use crate::capture::{MAX_LOG, shorten};
 use crate::diagnostics::{self, Extraction};
 use crate::plan::{Status as Planned, Step};
 use crate::profile::Check as Kind;
@@ -149,11 +150,20 @@ fn measure(
         },
         cancel,
     );
-    let extraction = if outcome.exit_code == 0 {
+    let mut extraction = if outcome.exit_code == 0 {
         Extraction::default()
     } else {
         diagnostics::extract(&outcome.complete)
     };
+    if outcome.exit_code != 0 && outcome.left_out > 0 {
+        if !extraction.note.is_empty() {
+            extraction.note.push_str(". ");
+        }
+        extraction.note.push_str(&format!(
+            "the output was too long, so {} bytes in its middle were not read",
+            outcome.left_out
+        ));
+    }
     let result = Check {
         name: step.check.to_string(),
         status: if outcome.exit_code == 0 {
@@ -170,7 +180,7 @@ fn measure(
         log: if outcome.exit_code == 0 {
             String::new()
         } else {
-            outcome.complete
+            shorten(outcome.complete, MAX_LOG)
         },
         diagnostics: extraction.diagnostics,
         diagnostics_note: extraction.note,
