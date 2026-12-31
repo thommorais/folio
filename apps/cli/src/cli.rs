@@ -1254,6 +1254,12 @@ pub struct Evidence {
     pub passed: Option<u32>,
     #[arg(long, requires = "run_id", help = "checks that failed in that run")]
     pub failed: Option<u32>,
+    #[arg(
+        long,
+        requires = "run_id",
+        help = "result of each check that run covered, such as types=pass,test=fail"
+    )]
+    pub checks: Option<String>,
 }
 
 #[derive(Args)]

@@ -673,29 +673,24 @@ fn search(
             .lock()
             .map_err(|error| folio_domain::DomainError::Storage(error.to_string()))?;
         let rebuild = match cached.as_mut() {
-            Some(index) => index.needs_rebuild(&workspace.root),
+            Some(index) => index.needs_rebuild(&workspace.folio)?,
             None => true,
         };
-        if rebuild {
-            *cached = Some(SearchIndex::build(&workspace.folio, &workspace.root)?);
-        }
-        match cached.as_ref() {
-            Some(index) => {
-                let filter = SearchFilter {
-                    project: project.clone(),
-                    kinds: kind
-                        .as_deref()
-                        .map(SearchKind::parse)
-                        .transpose()?
-                        .into_iter()
-                        .collect(),
-                    tags: Vec::new(),
-                    ..Default::default()
-                };
-                Ok(index.query(&text, &filter, 50))
-            }
-            None => reads::search(&workspace.folio, &text, project.as_deref(), kind.as_deref()),
-        }
+        let index = match cached.take() {
+            Some(index) if !rebuild => index,
+            _ => SearchIndex::build(&workspace.folio)?,
+        };
+        let filter = SearchFilter {
+            project: project.clone(),
+            kinds: kind
+                .as_deref()
+                .map(SearchKind::parse)
+                .transpose()?
+                .into_iter()
+                .collect(),
+            ..Default::default()
+        };
+        Ok(cached.insert(index).query(&text, &filter, 50))
     })?;
     Ok(hits.iter().map(SearchHitDto::from).collect())
 }

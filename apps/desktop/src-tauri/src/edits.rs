@@ -362,6 +362,16 @@ mod tests {
     }
 
     #[test]
+    fn an_edit_records_the_desktop_app_as_its_source() {
+        let workspace = workspace();
+
+        set_status(&workspace.folio, "acme", "wire-the-callback", "in_progress").unwrap();
+
+        let events = workspace.folio.ticket_events("acme", "wire-the-callback").unwrap();
+        assert_eq!(events.last().unwrap().source, "desktop");
+    }
+
+    #[test]
     fn edits_the_relations_of_a_ticket() {
         let workspace = workspace();
         let draft = TicketDraft {

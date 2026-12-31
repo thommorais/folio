@@ -3,6 +3,8 @@ use std::fmt::Write;
 use serde::{Deserialize, Serialize};
 use verify_events::{Check, Judgment, Status};
 
+use crate::check::FILE_SCOPE;
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Measured {
     #[serde(default)]
@@ -150,7 +152,7 @@ impl Report {
                     );
                     match c.scope.as_str() {
                         "changed" => b.push_str("  changed files only"),
-                        "file" => b.push_str("  one test file"),
+                        FILE_SCOPE => b.push_str("  one test file"),
                         _ => {}
                     }
                 }

@@ -28,7 +28,7 @@ impl Loop {
             self.sessions += 1;
             let mut handoffs = entries.iter().filter(|entry| {
                 entry.kind == EntryKind::Handoff
-                    && entry.meta.get("session") == Some(&session.source_session_id)
+                    && entry.session() == Some(&session.source_session_id)
             });
             let Some(first) = handoffs.next() else {
                 continue;
