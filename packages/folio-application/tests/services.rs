@@ -19,7 +19,7 @@ use folio_application::{
     DecisionFilter, EntryUpdate, FeedbackFilter, Folio, InterviewFilter, KnowledgeFilter,
     KnowledgeUpdate, NewAnswer, NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection,
     NewFeedbackMessage, NewInterview, NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate,
-    ProjectUpdate, PurgeFilter, SearchQuery, TicketUpdate,
+    ProjectUpdate, PurgeFilter, SearchQuery, Target, TicketUpdate,
 };
 use folio_domain::audit::Archived;
 use folio_domain::relation::Relation;
@@ -3822,4 +3822,44 @@ fn a_watch_ends_a_session_when_its_transcript_is_quiet() {
 
     assert_eq!(quiet.status, SessionStatus::Ended);
     assert_eq!(quiet.ended_at, Some(now() - Duration::seconds(90)));
+}
+
+fn names_no_command(error: DomainError) {
+    let text = error.to_string();
+    for detail in ["--", "`folio", "folio-verify"] {
+        assert!(!text.contains(detail), "{text}");
+    }
+}
+
+#[test]
+fn an_error_states_the_problem_without_a_command() {
+    let folio = folio();
+    let project = project(&folio);
+    folio.create_project("Other", "").unwrap();
+    for name in ["acme-web", "other"] {
+        folio.create_ticket(name, titled("Work")).unwrap();
+    }
+    folio
+        .write_entry(linked(EntryKind::Doc, Some("Work"), None, None))
+        .unwrap();
+    gated(&folio);
+
+    names_no_command(
+        folio
+            .set_ticket_status("acme-web", "work", Status::Done)
+            .unwrap_err(),
+    );
+    names_no_command(
+        folio
+            .create_ticket(
+                "acme-web",
+                NewTicket {
+                    status: Some(Status::Done),
+                    ..titled("Shipped")
+                },
+            )
+            .unwrap_err(),
+    );
+    names_no_command(folio.locate(None, Target::Ticket, "work").unwrap_err());
+    names_no_command(folio.pin(project.slug.as_str(), "work", None).unwrap_err());
 }

@@ -61,6 +61,8 @@ pub use crate::rules::Rule;
 pub use crate::sessions::Choice;
 pub use crate::tags::TagCount;
 
+const UNKNOWN_SOURCE: &str = "unknown";
+
 pub struct Folio {
     projects: Arc<dyn ProjectStore>,
     tickets: Arc<dyn TicketStore>,
@@ -81,6 +83,7 @@ pub struct Folio {
     clock: Arc<dyn Clock>,
     ids: Arc<dyn IdSource>,
     actor: String,
+    source: String,
     raw: Raw,
 }
 
@@ -141,12 +144,18 @@ impl Folio {
             clock,
             ids,
             actor: folio_domain::audit::LOCAL_ACTOR.to_string(),
+            source: UNKNOWN_SOURCE.to_string(),
             raw,
         }
     }
 
     pub fn with_actor(mut self, actor: impl Into<String>) -> Self {
         self.actor = folio_domain::audit::pick_actor([Some(actor.into())]);
+        self
+    }
+
+    pub fn with_source(mut self, source: impl Into<String>) -> Self {
+        self.source = source.into();
         self
     }
 

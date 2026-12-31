@@ -79,4 +79,5 @@ pub fn build(root: PathBuf) -> Folio {
         Arc::new(UlidSource),
     )
     .with_actor(actor)
+    .with_source("cli")
 }

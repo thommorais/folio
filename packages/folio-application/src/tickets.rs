@@ -61,7 +61,7 @@ impl Folio {
                 self.finish_ticket(&project, &mut ticket, &Closing::Verified, None, now)
                     .map_err(|_| {
                         DomainError::Conflict(
-                            "a new ticket has no verify run; create it open, then close it after folio-verify passes"
+                            "a new ticket has no verify run, so it cannot start as done"
                                 .to_string(),
                         )
                     })?;
@@ -375,10 +375,10 @@ impl Folio {
             Some(run) if run.passed > 0 => return Ok(()),
             _ => "no passing verify run since the last handoff".to_string(),
         };
-        Err(DomainError::Conflict(format!(
-            "{reason}; run folio-verify --ticket {}, or pass --force <reason>",
-            ticket.slug
-        )))
+        Err(DomainError::Unverified {
+            ticket: ticket.slug.to_string(),
+            reason,
+        })
     }
 
     pub fn resolve_ticket(
@@ -603,7 +603,7 @@ impl Folio {
             from,
             to,
             &self.actor,
-            "cli",
+            &self.source,
             "",
             self.clock.now(),
             meta,

@@ -134,6 +134,7 @@ pub fn build(root: PathBuf) -> Folio {
         Arc::new(UlidSource),
     )
     .with_actor(actor)
+    .with_source("desktop")
 }
 
 pub fn workspace_path(input: &str, home: Option<&Path>) -> PathBuf {
