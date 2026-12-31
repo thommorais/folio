@@ -53,12 +53,7 @@ impl Folio {
         question_id: &str,
         created_by: impl Into<String>,
     ) -> DomainResult<Decision> {
-        let project = self.project(project_ref)?;
-        let slug = Slug::parse(interview_ref)?;
-        let interview = self
-            .interviews
-            .by_slug(&project.id, &slug)?
-            .ok_or_else(|| DomainError::NotFound(format!("interview {interview_ref}")))?;
+        let interview = self.get_interview(project_ref, interview_ref)?;
         let question = interview
             .questions
             .iter()
@@ -70,7 +65,8 @@ impl Folio {
                 question.status.as_str()
             )));
         }
-        if self.decisions.list(&project.id)?.iter().any(|decision| {
+        let decided = self.decisions.list(&interview.project_id)?;
+        if decided.iter().any(|decision| {
             decision.interview_id.as_deref() == Some(interview.id.as_str())
                 && decision.question_id == question_id
         }) {
