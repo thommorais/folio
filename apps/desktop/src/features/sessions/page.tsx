@@ -91,6 +91,9 @@ const SessionsPage = () => {
 													/>
 												</Show>
 												<span class='text-fg min-w-0 flex-1 truncate text-[13px] font-medium'>{session.title}</span>
+												<span class='border-edge text-faint shrink-0 border px-1 font-mono text-[11px] whitespace-nowrap'>
+													{content.capture[session.capture].value}
+												</span>
 												<span class='text-faint font-mono text-[11px]'>
 													{durationOf(session.startedAt, session.endedAt, now())}
 												</span>

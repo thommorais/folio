@@ -12,6 +12,7 @@ const inboxContent = {
 		handoff: t({ en: 'A handoff on a ticket that is not done or cancelled' }),
 		feedback: t({ en: 'An open feedback item' }),
 		check: t({ en: 'A failed verify run (desktop only)' }),
+		flag: t({ en: 'A stale, unverified or unattached record' }),
 		empty: t({ en: 'Nothing waits on you.' }),
 		emptyDetail: t({ en: 'Handoffs and open feedback land here. Read marks are local to this device.' }),
 		readFailed: t({ en: 'Could not save the read status on this device. Try again.' }),

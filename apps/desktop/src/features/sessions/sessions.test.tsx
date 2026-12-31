@@ -25,6 +25,7 @@ describe('Sessions', () => {
 
 		expect(body()).toContain('Demo session')
 		expect(body()).toContain('4 events')
+		expect(body()).toContain('Live capture')
 		expect(body()).toContain('Select a session to read it.')
 	})
 

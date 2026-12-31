@@ -1,6 +1,7 @@
 use std::path::Path;
 
-use chrono::Duration;
+use chrono::{DateTime, Duration, Utc};
+use folio_domain::session::CaptureLevel;
 use folio_domain::{
     CapturePolicy, DomainResult, Id, Project, Session, SessionEvent, SessionEventKind,
     SessionStatus,
@@ -54,7 +55,10 @@ pub enum Trigger<'a> {
         watched: &'a [SessionRef],
     },
     ToolUsed,
-    TurnFinished,
+    TurnFinished {
+        at: DateTime<Utc>,
+        snapshot: bool,
+    },
     Checkpoint,
 }
 
@@ -174,11 +178,26 @@ impl CaptureService<'_> {
             CapturePolicy::Metadata => parsed.without_content(),
             _ => parsed,
         };
+        let (was_live, previous_count) = known.session.as_ref().map_or((false, 0), |session| {
+            (
+                session.capture_level() == CaptureLevel::Live,
+                session.event_count as usize,
+            )
+        });
+        let live = is_live(reference);
+        let watched_live = !matches!(request.trigger, Trigger::Import { .. });
         let mut session = self.session_of(project, known.session, &parsed, request.ticket)?;
-        if is_live(reference) {
+        if live {
             session.ended_at = None;
             session.status = SessionStatus::Live;
         }
+        session.set_capture_level(if project.capture == CapturePolicy::Metadata {
+            CaptureLevel::None
+        } else if (watched_live && live) || (was_live && count >= previous_count) {
+            CaptureLevel::Live
+        } else {
+            CaptureLevel::Imported
+        });
         session.set_event_count(count, parsed.ended_at.unwrap_or(parsed.started_at));
         if matches!(request.trigger, Trigger::Import { dry_run: true }) {
             return Ok(count);
@@ -250,20 +269,26 @@ impl CaptureService<'_> {
         trigger: Trigger,
     ) -> DomainResult<()> {
         let fresh = Duration::seconds(FRESH_SECONDS);
-        if matches!(trigger, Trigger::TurnFinished) {
-            session.finish(SessionStatus::Ended, self.folio.clock.now());
+        if let Trigger::TurnFinished { at, .. } = trigger {
+            session.finish(SessionStatus::Ended, at);
             self.folio.sessions.put(session)?;
         }
         if project.capture != CapturePolicy::Full {
             return Ok(());
         }
         match trigger {
-            Trigger::Import { .. } | Trigger::ToolUsed => Ok(()),
+            Trigger::Import { .. }
+            | Trigger::ToolUsed
+            | Trigger::TurnFinished {
+                snapshot: false, ..
+            } => Ok(()),
             Trigger::Watch { interval, .. } => {
                 let fresh_for = interval.checked_add(&fresh).unwrap_or(Duration::MAX);
                 self.snapshot_turns(session, events, TurnEnds::Confirmed, fresh_for)
             }
-            Trigger::TurnFinished => self.snapshot_turns(session, events, TurnEnds::All, fresh),
+            Trigger::TurnFinished { .. } => {
+                self.snapshot_turns(session, events, TurnEnds::All, fresh)
+            }
             Trigger::Checkpoint => self.snapshot_now(session, events).map(|_| ()),
         }
     }

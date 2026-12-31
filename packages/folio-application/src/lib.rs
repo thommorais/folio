@@ -2,18 +2,24 @@ mod backfill;
 pub mod capture;
 pub mod capture_service;
 mod claims;
+mod crystals;
 mod decisions;
+mod distilling;
 mod entries;
 mod feedback;
+mod flagging;
 mod interviews;
 mod knowledge;
 mod live;
 mod locate;
+mod pins;
 mod plans;
 mod projects;
+mod relations;
 mod removal;
 mod resolve;
 mod resume;
+mod rules;
 mod search;
 mod sessions;
 mod tags;
@@ -32,10 +38,12 @@ use folio_domain::{Entry, Id, Knowledge, Plan, Project, Ticket};
 
 use crate::ports::{
     ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore,
-    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, SessionEventStore, SessionStore,
-    TicketEventStore, TicketStore, WorkspaceStore,
+    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, RelationStore, SessionEventStore,
+    SessionStore, TicketEventStore, TicketStore, WorkspaceStore,
 };
 
+pub use crate::crystals::Crystal;
+pub use crate::distilling::{ATTRIBUTIONS, Candidate, CandidateKind, Proposal};
 pub use crate::input::{
     DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, InterviewFilter, KnowledgeFilter,
     KnowledgeUpdate, NewAnswer, NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection,
@@ -44,9 +52,12 @@ pub use crate::input::{
 };
 pub use crate::interviews::{FinishedInterview, PendingInterview};
 pub use crate::locate::Target;
+pub use crate::pins::Pinned;
 pub use crate::ports::WorkspaceInfo;
+pub use crate::relations::Linked;
 pub use crate::removal::{PurgeFilter, Purged, Removal};
 pub use crate::resume::Resume;
+pub use crate::rules::Rule;
 pub use crate::sessions::Choice;
 pub use crate::tags::TagCount;
 
@@ -62,6 +73,7 @@ pub struct Folio {
     interview_events: Arc<dyn InterviewEventStore>,
     feedback: Arc<dyn FeedbackStore>,
     knowledge: Arc<dyn KnowledgeStore>,
+    relations: Arc<dyn RelationStore>,
     sessions: Arc<dyn SessionStore>,
     session_events: Arc<dyn SessionEventStore>,
     workspace: Arc<dyn WorkspaceStore>,
@@ -93,6 +105,7 @@ impl Folio {
         interview_events: Arc<dyn InterviewEventStore>,
         feedback: Arc<dyn FeedbackStore>,
         knowledge: Arc<dyn KnowledgeStore>,
+        relations: Arc<dyn RelationStore>,
         sessions: Arc<dyn SessionStore>,
         session_events: Arc<dyn SessionEventStore>,
         workspace: Arc<dyn WorkspaceStore>,
@@ -118,6 +131,7 @@ impl Folio {
             interview_events,
             feedback,
             knowledge: Arc::new(live::Live(knowledge)),
+            relations,
             sessions,
             session_events,
             workspace,

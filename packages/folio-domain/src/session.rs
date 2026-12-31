@@ -122,6 +122,36 @@ impl SessionActor {
     }
 }
 
+const CAPTURE: &str = "capture";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CaptureLevel {
+    Live,
+    Imported,
+    None,
+    Unknown,
+}
+
+impl CaptureLevel {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            CaptureLevel::Live => "live",
+            CaptureLevel::Imported => "imported",
+            CaptureLevel::None => "none",
+            CaptureLevel::Unknown => "unknown",
+        }
+    }
+
+    fn read(value: &str) -> Self {
+        match value {
+            "live" => CaptureLevel::Live,
+            "imported" => CaptureLevel::Imported,
+            "none" => CaptureLevel::None,
+            _ => CaptureLevel::Unknown,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Session {
     pub id: Id,
@@ -200,6 +230,17 @@ impl Session {
     pub fn detach(&mut self, now: DateTime<Utc>) {
         self.ticket_id = None;
         self.updated_at = now;
+    }
+
+    pub fn capture_level(&self) -> CaptureLevel {
+        self.meta
+            .get(CAPTURE)
+            .map_or(CaptureLevel::Imported, |value| CaptureLevel::read(value))
+    }
+
+    pub fn set_capture_level(&mut self, level: CaptureLevel) {
+        self.meta
+            .insert(CAPTURE.to_string(), level.as_str().to_string());
     }
 
     pub fn finish(&mut self, status: SessionStatus, ended_at: DateTime<Utc>) {

@@ -9,16 +9,13 @@ Sources: [mem.nowledge.co](https://mem.nowledge.co), [community repo](https://gi
 Based on public docs and the community repo as of 2026-12-02. Behavior behind the
 product may differ from what is documented.
 
-**Implementation status (checked 2026-12-28).** None of the borrow list is
-implemented. Each item is a child ticket of `product-gaps-nowledge-borrow-list`
-in the `folio` project. Two parts of this doc are out of date:
+**Implementation status (checked 2026-12-30).** Sections 3 and 5 are mapped to
+the Rust CLI over Markdown. folio has no server, no MCP and makes no model call:
+the agent writes distill and crystal candidates, and folio validates and applies
+them. Each item is a child ticket of `product-gaps-nowledge-borrow-list`.
 
-- Sections 3, 5 and 7 name Go files (`*_service.go`), PocketBase HTTP routes
-  (`GET /api/folio/context`) and MCP. folio is now a Rust CLI over Markdown, and
-  [agent-value-and-solutions](agent-value-and-solutions.md) section 6 rules out
-  HTTP APIs and MCP. Map each idea to the Rust crates before building it.
-- Section 2 marks threads as planned. Claude Code capture now exists; see
-  [automatic-capture](automatic-capture.md).
+Built on 2026-12-30, with these omissions: OKF export, the contradiction flag,
+domain-level rules and the "handoff summary" capture level.
 
 ---
 
@@ -172,11 +169,11 @@ contract, not a docs page.
 
 **Folio design.**
 
-- Host `https://<folio-host>/SKILL.md` with a host
-  detection table and exact commands.
+- Ship `SKILL.md` inside the CLI, with a host detection table and exact
+  commands. folio has no web host, so there is no URL.
 - `folio connect` prints the same prompt and a local `SKILL.md` path for offline.
 - `folio init` grows a `--connect` mode that performs the detection itself:
-  write `AGENTS.md`/`CLAUDE.md`, register MCP, install hooks, bind the project,
+  write `AGENTS.md`/`CLAUDE.md`, install hooks, bind the project,
   verify with `folio doctor`.
 - Keep the CLI as the fallback for every step.
 - Treat `SKILL.md` as a security surface: serve it over HTTPS from the app's own
@@ -286,7 +283,7 @@ Their release test sends a unique marker through the host, then verifies it
 appears in the store. It uses a temporary space and never passes keys as CLI
 arguments.
 
-**Folio design.** `pnpm test:integration` (or a Go test) that:
+**Folio design.** A Rust test, ignored by default, that:
 
 1. starts a host in a temp repo,
 2. runs a tiny prompt that triggers a capture,
@@ -310,7 +307,7 @@ shows a Preview of exactly what a connected AI will receive.
 
 **Folio design.**
 
-- `GET /api/folio/context?project=…&ticket=…` returns a bounded bundle:
+- `folio context --json` returns a bounded bundle:
 
   ```json
   {
@@ -330,9 +327,9 @@ shows a Preview of exactly what a connected AI will receive.
   }
   ```
 
-- `folio context --compact` prints it; `--json` for hooks/MCP.
-- `folio context preview --ticket <id>` opens the same bundle in the UI, with a
-  "this is what the agent will see" label.
+- `folio context` prints it; `--json` for hooks.
+- `folio context --ticket <slug>` is the preview: it prints what the hook
+  injects. A desktop view is not planned in this pass.
 - Fail open: if folio is down, print nothing and exit 0.
 - A read receipt: the SessionStart hook reports that context was injected.
 
@@ -366,7 +363,7 @@ Mem keeps one canonical document that every plugin aligns to: when to read
 context, when to search, when to save, the quality bar, how to handle spaces,
 and how to be honest about capabilities.
 
-**Folio design.** Add `apps/cli/guide/behavior.md` (served by `folio skills get
+**Folio design.** Add `apps/cli/BEHAVIOR.md` (served by `folio skills get
 --reference behavior`) covering:
 
 - when to run `folio context` / `folio resume`;
@@ -480,8 +477,8 @@ than only "what do we know now?"
 
 **Folio design.**
 
-- A polymorphic `record_relations` table, because entries and decisions are
-  different collections:
+- A Markdown record per edge, because entries and decisions are different
+  records:
 
   ```
   { id, project,
@@ -555,7 +552,7 @@ an OKF bundle.
 - A `Wiki` tab derived from docs, decisions and knowledge — no new store.
   Topic pages are generated groupings; entity pages come from a simple entity
   index over titles/tags.
-- `folio export --format md|okf --project <ref>` writes tickets, docs, ADRs,
+- `folio export --format md --project <ref>` writes tickets, docs, ADRs,
   knowledge and session summaries as a portable folder with frontmatter and
   links.
 - Import the same format back. Export is a snapshot, not a sync target.
@@ -621,26 +618,26 @@ to a project knowledge graph of tickets ↔ docs ↔ ADRs.
 
 ## 5. Mapping to folio's code
 
-| Borrowed idea | Where it lands | Change |
-| --- | --- | --- |
-| Integration registry | `integrations.json` at repo root, `docs/integrations/` | New files; `folio integrations list`; generate docs/UI |
-| Connect prompt | `SKILL.md` on the host, `folio connect` | New CLI command + hosted file |
-| Host contract | `docs/integrations/CONTRACT.md` | PR template |
-| Normalized hook + queue | `apps/cli/internal/capture`, `packages/folio-core/services/session_service.go` | Update [automatic-capture](automatic-capture.md) |
-| Ack states | `folio capture hook`, `capture status` | `enqueued/skipped/rejected` |
-| Capture honesty | `integrations.json`, session UI | `thread_save` badge |
-| Context bundle | `services/context_service.go`, `adapters/httpapi/context.go`, `folio context` | New endpoint + command |
-| Preview | `packages/folio-ui/src/pages/context/` | New page |
-| Working Memory | `services/briefing_service.go` | Rule-based job; optional LLM |
-| Rules | knowledge/docs tagged `rule` + config | Resolver in context service |
-| Behavioral guidance | `apps/cli/guide/behavior.md` | Served by `folio skills get --reference behavior` |
-| Typed knowledge | `Entry.Meta` + knowledge fields | `unit_type`, `importance`, `labels` |
-| Distillation | `services/distill_service.go`, `folio distill` | Candidates + confirm |
-| Evolution edges | `record_relations` collection | New table + as-of search |
-| Crystals | docs with `meta.is_crystal` | Distill job + UI review |
-| Flags | derived service + Inbox | No table in v1 |
-| Wiki + export | `packages/folio-ui/src/pages/wiki/`, `folio export` | Derived views + export |
-| Verification loop | `folio doctor`, docs page | New diagnostics + copy |
+Rules live in `folio-domain`, use cases in `folio-application`, files in
+`folio-adapter-markdown`, commands in `apps/cli`.
+
+| Borrowed idea | Domain and application | Storage | CLI |
+| --- | --- | --- | --- |
+| Integration registry | none | `docs/integrations/integrations.json`, built into the CLI | `integrations list` |
+| Host contract | none | `docs/integrations/CONTRACT.md` | a test checks each entry answers it |
+| Connect | none | `apps/cli/SKILL.md` | `connect`, `init --connect` |
+| Hook observation and acks | capture use case | `.folio/spool/` | `capture hook`, `capture status` |
+| Capture honesty | level derived from the session | none | `session list`, desktop badge |
+| Behavior guide | none | `apps/cli/BEHAVIOR.md` | `skills get --reference behavior` |
+| Typed records | `unit_type`, `importance`, `labels` | `meta` in frontmatter | `--unit-type`, `--importance`, `--tags` |
+| Context bundle and rules | `folio-application` context | rules are docs or knowledge | `context` |
+| Pinning | `pinned` | `meta` in frontmatter | `pin`, `unpin` |
+| Flags | derived, no record | none | `flags`, desktop Inbox |
+| Evolution edges | relation record, as-of query | one file per edge | `link`, `search --as-of` |
+| Distillation | candidate validation and apply | candidates are a JSON file | `distill` |
+| Crystals | doc with 3 or more sources | `meta` in frontmatter | `crystal` |
+| Export and import | project bundle | a folder of Markdown | `export`, `import` |
+| Live smoke test | none | temp workspace | `scripts/smoke-capture.sh` |
 
 ---
 
@@ -664,16 +661,11 @@ records underneath, or they synthesize nothing.
 
 ## 7. Concrete next files
 
-1. `integrations.json` — registry for `claude-code`, `codex`, `mcp`, `dsh`,
-   with the autonomy/capabilities schema above.
-2. `docs/integrations/CONTRACT.md` — the host checklist.
-3. `SKILL.md` — the universal connect contract, plus `folio connect`.
-4. `apps/cli/guide/behavior.md` — the behavioral guidance.
-5. Update [automatic-capture](automatic-capture.md) — normalized observation,
-   ack states, pre-compaction rule, `thread_save` honesty.
-6. `docs/product/context-bundle.md` — the bundle shape and preview surface.
-7. `docs/product/distillation.md` — candidate schema, speaker attribution,
-   confirm flow, type mapping.
+1. `docs/integrations/integrations.json`, for `claude-code` and `codex`.
+2. `docs/integrations/CONTRACT.md`, the host checklist.
+3. `apps/cli/SKILL.md` and `folio connect`.
+4. `apps/cli/BEHAVIOR.md`, the behavior guide.
+5. [automatic-capture](automatic-capture.md): the hook observation and its acks.
 
 ---
 

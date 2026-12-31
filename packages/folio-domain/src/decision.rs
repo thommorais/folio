@@ -157,6 +157,7 @@ pub struct Decision {
     pub question_id: String,
     pub supersedes: Option<Id>,
     pub superseded_by: Option<Id>,
+    pub superseded_at: Option<DateTime<Utc>>,
     pub decided_at: Option<DateTime<Utc>>,
     pub created_by: String,
     pub created_at: DateTime<Utc>,
@@ -199,6 +200,7 @@ impl Decision {
             question_id: question_id.into().trim().to_string(),
             supersedes,
             superseded_by: None,
+            superseded_at: None,
             decided_at: None,
             created_by: created_by.into(),
             created_at: now,
@@ -278,6 +280,7 @@ impl Decision {
         }
         self.status = DecisionStatus::Superseded;
         self.superseded_by = Some(by);
+        self.superseded_at = Some(now);
         self.updated_at = now;
         Ok(())
     }

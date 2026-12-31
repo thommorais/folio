@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::collections::HashSet;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -9,14 +10,18 @@ use folio_application::ports::{
     TicketEventStore, TicketStore, WorkspaceInfo, WorkspaceStore,
 };
 use folio_domain::{
-    Claim, Decision, DomainError, DomainResult, Entry, EntryKind, Feedback, Id, Interview,
-    InterviewEvent, Knowledge, Plan, Project, Session, SessionActor, SessionEvent,
+    CLAUDE_CODE, Claim, Decision, DomainError, DomainResult, Entry, EntryKind, Feedback, Id,
+    Interview, InterviewEvent, Knowledge, Plan, Project, Session, SessionActor, SessionEvent,
     SessionEventKind, Slug, Ticket, TicketEvent, TicketEventKind, session_storage_key,
 };
 use serde::{Deserialize, Serialize};
 use walkdir::WalkDir;
 
 use crate::frontmatter::{Frontmatter, SCHEMA_VERSION};
+
+mod relations;
+
+use relations::parse_relation;
 
 #[derive(Clone, Debug)]
 pub struct MarkdownStore {
@@ -450,6 +455,81 @@ fn remove_record(path: &Path) -> DomainResult<()> {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(io_error(error)),
         _ => Ok(()),
     }
+}
+
+pub fn check_project_folder(folder: &Path, workspace: &Path) -> DomainResult<()> {
+    let manifest = folder.join("project.md");
+    let (project, _) = read_record(&manifest)?;
+    let refuse = |path: &Path, reason: &str| {
+        Err(DomainError::Invalid {
+            field: "import",
+            reason: format!("{}: {reason}", path.display()),
+        })
+    };
+    if project.kind != "project" || !is_plain(&project.id) {
+        return refuse(&manifest, "not a project record");
+    }
+    let mut used = record_ids(&workspace.join("projects"))?;
+    used.extend(record_ids(&workspace.join("knowledge"))?);
+    for entry in WalkDir::new(folder) {
+        let entry = entry.map_err(|error| DomainError::Storage(error.to_string()))?;
+        let path = entry.path();
+        if !entry.file_type().is_file() || path == manifest {
+            continue;
+        }
+        let extension = path.extension().and_then(|value| value.to_str());
+        if extension == Some("json") && path.parent() == Some(&folder.join("relations")) {
+            parse_relation(&fs::read_to_string(path).map_err(io_error)?)?;
+        }
+        if extension != Some("md") {
+            continue;
+        }
+        let text = fs::read_to_string(path).map_err(io_error)?;
+        if !text.starts_with("---") {
+            continue;
+        }
+        let (record, _) = parse_record(&text)?;
+        if record.kind == "project" {
+            return refuse(path, "a second project record");
+        }
+        if !is_plain(&record.id) {
+            return refuse(path, "its id is not a plain name");
+        }
+        let version = path
+            .parent()
+            .and_then(Path::parent)
+            .is_some_and(|folder| folder.ends_with("decisions"));
+        if !version && !used.insert(record.id.clone()) {
+            return refuse(path, "its id is already in use");
+        }
+        if record.project.as_ref().is_some_and(|id| id != &project.id) {
+            return refuse(path, "it belongs to another project");
+        }
+    }
+    Ok(())
+}
+
+fn record_ids(folder: &Path) -> DomainResult<HashSet<String>> {
+    let mut ids = HashSet::new();
+    for entry in WalkDir::new(folder).into_iter().filter_map(Result::ok) {
+        let path = entry.path();
+        if !entry.file_type().is_file()
+            || path.extension().and_then(|value| value.to_str()) != Some("md")
+        {
+            continue;
+        }
+        let text = fs::read_to_string(path).map_err(io_error)?;
+        if text.starts_with("---")
+            && let Ok((record, _)) = parse_record(&text)
+        {
+            ids.insert(record.id);
+        }
+    }
+    Ok(ids)
+}
+
+fn is_plain(id: &str) -> bool {
+    !id.is_empty() && session_storage_key(CLAUDE_CODE, id) == id
 }
 
 fn read_record(path: &Path) -> DomainResult<(Frontmatter, String)> {

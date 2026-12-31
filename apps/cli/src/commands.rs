@@ -23,6 +23,7 @@ use folio_application::{
     NewFeedbackCorrection, NewFeedbackMessage, NewInterview, NewKnowledge, NewPlan, NewQuestion,
     NewTicket, PlanUpdate, ProjectUpdate, Target, TicketUpdate,
 };
+use folio_domain::classification::classification;
 use folio_domain::{
     CLAUDE_CODE, CapturePolicy, DecisionContent, DecisionOption, DecisionStatus, DomainError,
     EntryFilter, EntryKind, FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id,
@@ -31,22 +32,32 @@ use folio_domain::{
 };
 use folio_search::{SearchFilter, SearchIndex};
 
-use crate::capture::POST_TOOL;
+use crate::capture::{POST_TOOL, hooks_off};
 use crate::cli::{
-    CaptureCommand, Cli, Command, DecisionCommand, Drafting, EntryCommand, Evidence,
-    FeedbackCommand, HandoffCommand, InterviewCommand, KnowledgeCommand, LogCommand, Page,
-    PlanCommand, ProjectCommand, ReviewCommand, SessionCommand, SkillsCommand, SyncCommand,
-    TicketCommand, WorklogCommand,
+    CaptureCommand, Classify, Cli, Command, DecisionCommand, Drafting, EntryCommand, Evidence,
+    FeedbackCommand, HandoffCommand, IntegrationsCommand, InterviewCommand, KnowledgeCommand,
+    LogCommand, Page, PlanCommand, ProjectCommand, ReviewCommand, SessionCommand, SkillsCommand,
+    SyncCommand, TicketCommand, WorklogCommand,
 };
+use crate::context;
 use crate::draft;
 use crate::export;
 use crate::failure::Failure;
+use crate::integrations;
 use crate::marker;
 use crate::output;
 use crate::patch;
 use crate::runtime;
-use crate::scope;
+use crate::scope::{self, resolve_project};
 use crate::usage;
+
+mod crystal;
+mod distill;
+mod flags;
+mod link;
+mod pin;
+mod rule;
+mod transfer;
 
 const SEARCH_LIMIT: u32 = 100;
 const PULL_REQUEST_TIMEOUT: Duration = Duration::from_secs(2);
@@ -61,6 +72,7 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
             project,
             git,
             force,
+            connect,
         } => init(Init {
             root: cli.root,
             name,
@@ -70,6 +82,7 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
             project,
             git,
             force,
+            connect,
         }),
         Command::Use {
             project,
@@ -138,10 +151,11 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
             query,
             scope,
             all,
+            as_of,
             kind,
             tags,
             page,
-        } => search(cli.root, query, scope.project, all, kind, tags, page),
+        } => search(cli.root, query, scope.project, all, as_of, kind, tags, page),
         Command::Tags { scope } => {
             let root = scope::workspace_root(cli.root)?;
             let project = scope::require(&root, scope.project)?;
@@ -150,8 +164,59 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
         }
         Command::Knowledge { command } => knowledge(cli.root, command),
         Command::Sync { command } => sync(cli.root, command),
+        Command::Flags {
+            scope,
+            stale_days,
+            orphan_days,
+        } => flags::list(cli.root, scope.project, stale_days, orphan_days),
+        Command::Context {
+            scope,
+            ticket,
+            rules,
+        } => context::show(cli.root, scope.project, ticket, rules),
+        Command::Distill {
+            session,
+            scope,
+            candidates,
+            apply,
+        } => distill::run(cli.root, scope.project, &session, &candidates, apply),
+        Command::Crystal { scope, command } => crystal::run(cli.root, scope.project, command),
+        Command::Export { scope, dir } => transfer::export(cli.root, scope.project, &dir),
+        Command::Import { dir } => transfer::import(cli.root, &dir),
+        Command::Link { scope, command } => link::run(cli.root, scope.project, command),
+        Command::Pin {
+            scope,
+            reference,
+            kind,
+        } => pin::pin(cli.root, scope.project, reference, kind),
+        Command::Unpin {
+            scope,
+            reference,
+            kind,
+        } => pin::unpin(cli.root, scope.project, &reference, kind),
+        Command::Rule { scope, command } => rule::run(cli.root, scope.project, command),
+        Command::Connect { skill: true } => {
+            print!("{}", integrations::skill()?);
+            Ok(())
+        }
+        Command::Connect { skill: false } => {
+            println!(
+                "Run `folio connect --skill` and follow the instructions to set up folio for the AI tool I am using."
+            );
+            Ok(())
+        }
+        Command::Integrations {
+            command: IntegrationsCommand::List,
+        } => {
+            output::integrations(&integrations::registry()?);
+            Ok(())
+        }
         Command::Skills { command } => {
             let reference = command.and_then(|SkillsCommand::Get { reference }| reference);
+            if reference.as_deref() == Some("behavior") {
+                print!("{}", include_str!("../BEHAVIOR.md"));
+                return Ok(());
+            }
             if reference.is_some() {
                 eprintln!("folio: the guide is one page, so this prints all of it");
             }
@@ -192,8 +257,15 @@ pub fn run(cli: Cli) -> anyhow::Result<()> {
             resolve,
         ),
         Command::Capture {
-            command: CaptureCommand::Hook { event },
-        } => run_hook(cli.root, &event),
+            command:
+                CaptureCommand::Hook {
+                    observed: Some(event),
+                    ..
+                },
+        } => crate::capture::observe(cli.root, &event),
+        Command::Capture {
+            command: CaptureCommand::Hook { event, .. },
+        } => run_hook(cli.root, event.as_deref().unwrap_or_default()),
         Command::Capture {
             command: CaptureCommand::Action(action),
         } => crate::capture::run(cli.root, action),
@@ -1275,6 +1347,7 @@ struct Init {
     project: Option<String>,
     git: bool,
     force: bool,
+    connect: bool,
 }
 
 fn init(request: Init) -> anyhow::Result<()> {
@@ -1287,7 +1360,14 @@ fn init(request: Init) -> anyhow::Result<()> {
         project,
         git,
         force,
+        connect,
     } = request;
+    let hosts = match agent {
+        _ if connect => integrations::detected()?,
+        Some(agent) => integrations::named(&agent)?,
+        None => Vec::new(),
+    };
+    let hooks = hooks || (connect && hosts.iter().any(|host| host.install.hooks));
     let root = path
         .or(root)
         .map(Ok)
@@ -1314,8 +1394,8 @@ fn init(request: Init) -> anyhow::Result<()> {
         bound = Some(slug);
     }
     let target = checkout.as_deref().unwrap_or(&root);
-    if let Some(agent) = agent.as_deref() {
-        report.extend(install_agent_block(target, agent)?);
+    for host in &hosts {
+        report.push(install_agent_block(target, &host.install.instructions)?);
     }
     if hooks {
         report.push(install_claude_hooks(&root, checkout.as_deref())?);
@@ -1529,37 +1609,25 @@ fn is_folio_hook(command: &str, executable: &Path, action: &str) -> bool {
             && command.ends_with(&format!(" hook {action}")))
 }
 
-fn install_agent_block(root: &Path, agent: &str) -> anyhow::Result<Vec<String>> {
+fn install_agent_block(root: &Path, file: &str) -> anyhow::Result<String> {
     let block = "<!-- folio:start -->\n## folio\nBefore your first action, read `folio skills`.\nBefore you finish, write a handoff with `folio handoff write`.\n<!-- folio:end -->";
-    let files: Vec<&str> = match agent {
-        "claude" => vec!["CLAUDE.md"],
-        "codex" => vec!["AGENTS.md"],
-        "both" => vec!["CLAUDE.md", "AGENTS.md"],
-        other => bail!(Failure::rejected(format!(
-            "unknown agent {other}; use claude, codex or both"
-        ))),
+    let path = root.join(file);
+    let existing = fs::read_to_string(&path).unwrap_or_default();
+    let next = if let (Some(start), Some(end)) = (
+        existing.find(BLOCK_START),
+        existing.find("<!-- folio:end -->"),
+    ) {
+        let end = end + "<!-- folio:end -->".len();
+        format!("{}{}{}", &existing[..start], block, &existing[end..])
+    } else {
+        let mut next = existing;
+        if !next.is_empty() && !next.ends_with('\n') {
+            next.push('\n');
+        }
+        next.push_str(&format!("\n{block}\n"));
+        next
     };
-    let mut report = Vec::new();
-    for file in files {
-        let path = root.join(file);
-        let existing = fs::read_to_string(&path).unwrap_or_default();
-        let next = if let (Some(start), Some(end)) = (
-            existing.find(BLOCK_START),
-            existing.find("<!-- folio:end -->"),
-        ) {
-            let end = end + "<!-- folio:end -->".len();
-            format!("{}{}{}", &existing[..start], block, &existing[end..])
-        } else {
-            let mut next = existing;
-            if !next.is_empty() && !next.ends_with('\n') {
-                next.push('\n');
-            }
-            next.push_str(&format!("\n{block}\n"));
-            next
-        };
-        report.push(write_if_changed(&path, &next)?);
-    }
-    Ok(report)
+    write_if_changed(&path, &next)
 }
 
 fn select_project(
@@ -2084,6 +2152,7 @@ fn entries(
             branch,
             pr,
             external_ref,
+            classify,
         } => {
             refuse_origin(kind, &[&branch, &pr, &external_ref])?;
             let origin = if kind == EntryKind::Journal {
@@ -2102,7 +2171,7 @@ fn entries(
                 body: read_text(&body)?,
                 tags,
                 outcome: None,
-                meta: stamped_meta(&root),
+                meta: classified(stamped_meta(&root), &classify)?,
             };
             output::entry(&folio.write_entry(input)?);
         }
@@ -2185,9 +2254,11 @@ fn entries(
             branch,
             pr,
             external_ref,
+            classify,
         } => {
             refuse_origin(kind, &[&branch, &pr, &external_ref])?;
             let update = EntryUpdate {
+                meta: classified(BTreeMap::new(), &classify)?,
                 slug,
                 title,
                 body: read_optional(body)?,
@@ -2318,7 +2389,10 @@ fn handoffs(
             tags,
         } => {
             let input = NewEntry {
-                origin: Default::default(),
+                origin: EntryOrigin {
+                    branch: checkout_branch(&root).unwrap_or_default(),
+                    ..Default::default()
+                },
                 project,
                 kind: EntryKind::Handoff,
                 ticket: Some(ticket),
@@ -2479,11 +2553,13 @@ fn day_or_time(value: &str, end_of_day: bool) -> anyhow::Result<DateTime<Utc>> {
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn search(
     root: Option<PathBuf>,
     query: String,
     project: Option<String>,
     all: bool,
+    as_of: Option<String>,
     kind: Vec<String>,
     tags: Vec<String>,
     page: Page,
@@ -2491,17 +2567,25 @@ fn search(
     let root = scope::workspace_root(root)?;
     let folio = runtime::build(root.clone());
     let index = SearchIndex::build(&folio, &root)?;
+    let project = if all {
+        None
+    } else {
+        scope::optional(&root, project)?
+    };
+    let at = as_of.map(|date| day_or_time(&date, true)).transpose()?;
+    let without = match at {
+        Some(at) => folio.replaced_by(project.as_deref(), at)?,
+        None => Vec::new(),
+    };
     let filter = SearchFilter {
-        project: if all {
-            None
-        } else {
-            scope::optional(&root, project)?
-        },
+        project,
         kinds: kind
             .iter()
             .map(|value| SearchKind::parse(value))
             .collect::<folio_domain::DomainResult<Vec<_>>>()?,
         tags,
+        created_until: at.map(|at| at.timestamp()),
+        without,
     };
     let page = Page {
         limit: page.limit.or(Some(SEARCH_LIMIT)),
@@ -2509,6 +2593,17 @@ fn search(
     };
     output::search_hits(&paged(index.query(&query, &filter, usize::MAX), &page));
     Ok(())
+}
+
+fn classified(
+    mut meta: BTreeMap<String, String>,
+    classify: &Classify,
+) -> anyhow::Result<BTreeMap<String, String>> {
+    meta.extend(classification(
+        classify.unit_type.as_deref(),
+        classify.importance.as_deref(),
+    )?);
+    Ok(meta)
 }
 
 fn knowledge(root: Option<PathBuf>, command: KnowledgeCommand) -> anyhow::Result<()> {
@@ -2522,13 +2617,14 @@ fn knowledge(root: Option<PathBuf>, command: KnowledgeCommand) -> anyhow::Result
             body,
             tags,
             fields,
+            classify,
         } => {
             let input = NewKnowledge {
                 title,
                 slug,
                 body: read_text(&body)?,
                 tags,
-                meta: BTreeMap::new(),
+                meta: classified(BTreeMap::new(), &classify)?,
                 symptom: fields.symptom.unwrap_or_default(),
                 errors: fields.errors.unwrap_or_default(),
                 cause: fields.cause.unwrap_or_default(),
@@ -2572,8 +2668,10 @@ fn knowledge(root: Option<PathBuf>, command: KnowledgeCommand) -> anyhow::Result
             body,
             tags,
             fields,
+            classify,
         } => {
             let update = KnowledgeUpdate {
+                meta: classified(BTreeMap::new(), &classify)?,
                 slug,
                 title,
                 body: read_optional(body)?,
@@ -2913,28 +3011,14 @@ fn sessions(
     Ok(())
 }
 
-fn truncate(text: &str, max: usize) -> String {
-    text.chars().take(max).collect()
-}
-
-fn resolve_project(
-    store: &MarkdownStore,
-    reference: &str,
-) -> anyhow::Result<folio_domain::Project> {
-    let slug = Slug::parse(&scope::short_name(store.root(), reference.to_string())?)?;
-    ProjectStore::by_slug(store, &slug)?
-        .filter(|project| !project.audit.is_deleted())
-        .ok_or_else(|| Failure::not_found(format!("project {reference} not found")).into())
-}
-
-fn checkout_of(directory: &Path) -> PathBuf {
+pub(crate) fn checkout_of(directory: &Path) -> PathBuf {
     directory
         .to_str()
         .and_then(|directory| git_output(directory, &["rev-parse", "--show-toplevel"]).ok())
         .map_or_else(|| directory.to_path_buf(), PathBuf::from)
 }
 
-fn resolve_session_ticket(
+pub(crate) fn resolve_session_ticket(
     root: &Path,
     folio: &Folio,
     project: &folio_domain::Project,
@@ -3065,6 +3149,10 @@ fn doctor(root: Option<PathBuf>) -> anyhow::Result<()> {
         sessions,
         raw_files,
         raw_bytes,
+        thread_save: integrations::registry()?
+            .iter()
+            .map(|host| format!("{} {}", host.id, host.thread_save.as_str()))
+            .collect(),
     });
     Ok(())
 }
@@ -3127,10 +3215,7 @@ fn last_written_handoff(
 }
 
 fn run_hook(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
-    let switched_off = ["FOLIO_HOOKS", "FOLIO_CAPTURE"]
-        .iter()
-        .any(|name| env::var(name).ok().as_deref() == Some("0"));
-    if switched_off {
+    if hooks_off() {
         return Ok(());
     }
     if let Err(error) = hook_inner(root, event)
@@ -3149,7 +3234,7 @@ fn hook_inner(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
     std::io::stdin().read_to_string(&mut input)?;
     let payload: serde_json::Value = serde_json::from_str(&input)?;
     if event == "session-start" {
-        return session_start_context(root, &payload);
+        return context::session_start(root, &payload);
     }
     let tool = payload.get("tool_name").and_then(serde_json::Value::as_str);
     if event == POST_TOOL && !tool.is_some_and(touches_files) {
@@ -3162,12 +3247,6 @@ fn hook_inner(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
         _ => {}
     }
     imported
-}
-
-fn first_prose_line(body: &str) -> &str {
-    body.lines()
-        .find(|line| !line.trim().is_empty() && !line.starts_with('#'))
-        .unwrap_or_default()
 }
 
 struct HookTarget {
@@ -3303,113 +3382,5 @@ fn write_hook_checkpoint(root: Option<PathBuf>, payload: &serde_json::Value) -> 
         outcome: None,
         meta,
     })?;
-    Ok(())
-}
-
-fn print_session_context(text: &str) {
-    println!(
-        "{}",
-        serde_json::json!({
-            "hookSpecificOutput": {
-                "hookEventName": "SessionStart",
-                "additionalContext": text,
-            }
-        })
-    );
-}
-
-fn unbound_hint(
-    root: &Path,
-    directory: &Path,
-    tickets: &[folio_domain::Ticket],
-) -> anyhow::Result<String> {
-    let root = fs::canonicalize(root)?;
-    let workspace = if fs::canonicalize(directory)?.starts_with(&root) {
-        String::new()
-    } else {
-        format!(" --root \"{}\"", root.display())
-    };
-    let mut hint =
-        format!("folio: no ticket bound, run `folio{workspace} session start --ticket <slug>`");
-    if !tickets.is_empty() {
-        let slugs: Vec<String> = tickets
-            .iter()
-            .take(HINTED)
-            .map(|ticket| ticket.slug.to_string())
-            .collect();
-        hint.push_str(&format!("; in progress: {}", slugs.join(", ")));
-    }
-    Ok(hint)
-}
-
-const HINTED: usize = 5;
-
-fn session_start_context(root: Option<PathBuf>, payload: &serde_json::Value) -> anyhow::Result<()> {
-    let cwd = payload
-        .get("cwd")
-        .and_then(serde_json::Value::as_str)
-        .map(PathBuf::from);
-    let root = scope::workspace_root(root.or(cwd.clone()))?;
-    let store = MarkdownStore::new(root.clone());
-    let directory = match cwd.clone() {
-        Some(cwd) => cwd,
-        None => env::current_dir()?,
-    };
-    let Some(project) = scope::hook_project(&root, &store, &directory)? else {
-        return Ok(());
-    };
-    let checkout = checkout_of(&directory);
-    let folio = runtime::build(root.clone());
-    let ticket = match resolve_session_ticket(&root, &folio, &project, &checkout, None)? {
-        Choice::Found(ticket) => ticket,
-        Choice::Several(tickets) => {
-            print_session_context(&unbound_hint(&root, &directory, &tickets)?);
-            return Ok(());
-        }
-        Choice::Nothing => {
-            print_session_context(&unbound_hint(&root, &directory, &[])?);
-            return Ok(());
-        }
-    };
-    let resume = folio.resume(project.slug.as_str(), ticket.slug.as_str())?;
-    usage::resumed(&root, resume.ticket.id.as_str(), None);
-    let mut text = format!(
-        "folio ticket: {} — {}\nproject: {}\nstatus: {} · {}\n",
-        ticket.slug,
-        ticket.title,
-        project.slug,
-        ticket.status.as_str(),
-        ticket.priority.as_str()
-    );
-    match &resume.handoff {
-        Some(handoff) => {
-            let outcome = handoff
-                .outcome()
-                .map(folio_domain::HandoffOutcome::as_str)
-                .unwrap_or("unknown");
-            let label = if handoff.is_draft() {
-                "draft handoff"
-            } else {
-                "handoff"
-            };
-            text.push_str(&format!("{label}: {outcome}\n"));
-            text.push_str(&format!(
-                "state: {}\n",
-                truncate(first_prose_line(&handoff.body), 300)
-            ));
-        }
-        None => text.push_str("handoff: none\n"),
-    }
-    if !resume.open_children.is_empty() {
-        text.push_str("open children:\n");
-        for child in resume.open_children.iter().take(5) {
-            text.push_str(&format!("- {} — {}\n", child.slug, child.status.as_str()));
-        }
-    }
-    text.push_str(&format!(
-        "read more: folio resume --project {} {} --compact",
-        project.slug, ticket.slug
-    ));
-    print_session_context(&text);
     Ok(())
 }

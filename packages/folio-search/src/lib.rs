@@ -1,4 +1,5 @@
 use folio_domain::audit::Archived;
+use folio_domain::classification::importance_of;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
@@ -32,6 +33,9 @@ struct Document {
     title_tokens: Vec<String>,
     body_tokens: Vec<String>,
     archived: bool,
+    importance: f64,
+    updated_at: i64,
+    created_at: i64,
 }
 
 const CHECK_INTERVAL: Duration = Duration::from_secs(1);
@@ -41,6 +45,8 @@ pub struct SearchFilter {
     pub project: Option<String>,
     pub kinds: Vec<SearchKind>,
     pub tags: Vec<String>,
+    pub created_until: Option<i64>,
+    pub without: Vec<String>,
 }
 
 pub struct SearchIndex {
@@ -125,6 +131,9 @@ impl SearchIndex {
             )? {
                 documents.push(Document {
                     archived: ticket.audit.archived,
+                    updated_at: ticket.updated_at.timestamp(),
+                    created_at: ticket.created_at.timestamp(),
+                    importance: importance_of(&Default::default()),
                     kind: SearchKind::Ticket,
                     id: ticket.id.to_string(),
                     project_slug: project_slug.clone(),
@@ -145,6 +154,9 @@ impl SearchIndex {
             )? {
                 documents.push(Document {
                     archived: plan.audit.archived,
+                    updated_at: plan.updated_at.timestamp(),
+                    created_at: plan.created_at.timestamp(),
+                    importance: importance_of(&Default::default()),
                     kind: SearchKind::Plan,
                     id: plan.id.to_string(),
                     project_slug: project_slug.clone(),
@@ -174,6 +186,9 @@ impl SearchIndex {
                 }
                 documents.push(Document {
                     archived: decision.audit.archived,
+                    updated_at: decision.updated_at.timestamp(),
+                    created_at: decision.created_at.timestamp(),
+                    importance: importance_of(&Default::default()),
                     kind: SearchKind::Decision,
                     id: decision.id.to_string(),
                     project_slug: project_slug.clone(),
@@ -204,6 +219,9 @@ impl SearchIndex {
                 }
                 documents.push(Document {
                     archived: interview.audit.archived,
+                    updated_at: interview.updated_at.timestamp(),
+                    created_at: interview.created_at.timestamp(),
+                    importance: importance_of(&Default::default()),
                     kind: SearchKind::Interview,
                     id: interview.id.to_string(),
                     project_slug: project_slug.clone(),
@@ -240,6 +258,9 @@ impl SearchIndex {
                 };
                 documents.push(Document {
                     archived: item.audit.archived,
+                    updated_at: item.updated_at.timestamp(),
+                    created_at: item.created_at.timestamp(),
+                    importance: importance_of(&Default::default()),
                     kind: SearchKind::Feedback,
                     id: item.id.to_string(),
                     project_slug: project_slug.clone(),
@@ -275,6 +296,9 @@ impl SearchIndex {
                 };
                 documents.push(Document {
                     archived: entry.audit.archived,
+                    updated_at: entry.updated_at.timestamp(),
+                    created_at: entry.created_at.timestamp(),
+                    importance: importance_of(&entry.meta),
                     kind,
                     id: entry.id.to_string(),
                     project_slug: project_slug.clone(),
@@ -294,6 +318,9 @@ impl SearchIndex {
         })? {
             documents.push(Document {
                 archived: note.audit.archived,
+                updated_at: note.updated_at.timestamp(),
+                created_at: note.created_at.timestamp(),
+                importance: importance_of(&note.meta),
                 kind: SearchKind::Knowledge,
                 id: note.id.to_string(),
                 project_slug: None,
@@ -388,6 +415,10 @@ impl SearchIndex {
                 (filter.project.is_none() || document.project_slug == filter.project)
                     && (filter.kinds.is_empty() || filter.kinds.contains(&document.kind))
                     && has_tags(&document.tags, &filter.tags)
+                    && filter
+                        .created_until
+                        .is_none_or(|at| document.created_at <= at)
+                    && !filter.without.contains(&document.id)
             })
             .map(|index| {
                 let document = &self.documents[index];
@@ -412,7 +443,10 @@ impl SearchIndex {
                         score += 2;
                     }
                 }
-                (index, score)
+                (
+                    index,
+                    score * (50 + (document.importance * 100.0).round() as u32),
+                )
             })
             .collect();
 
@@ -422,6 +456,7 @@ impl SearchIndex {
                 let right = &self.documents[*right];
                 kind_order(left.kind)
                     .cmp(&kind_order(right.kind))
+                    .then_with(|| right.updated_at.cmp(&left.updated_at))
                     .then_with(|| left.title.to_lowercase().cmp(&right.title.to_lowercase()))
             })
         });
@@ -495,6 +530,9 @@ mod tests {
                     .push((index, 1u8));
             }
             documents.push(super::Document {
+                importance: 0.5,
+                updated_at: 0,
+                created_at: 0,
                 kind,
                 id: id.to_string(),
                 project_slug: Some("folio".to_string()),
@@ -573,7 +611,8 @@ mod tests {
         use folio_application::ports::{
             ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource,
             InterviewEventStore, InterviewStore, KnowledgeStore, PlanStore, ProjectStore,
-            SessionEventStore, SessionStore, TicketEventStore, TicketStore, WorkspaceStore,
+            RelationStore, SessionEventStore, SessionStore, TicketEventStore, TicketStore,
+            WorkspaceStore,
         };
 
         struct ClockAt;
@@ -601,6 +640,7 @@ mod tests {
         let interview_events: Arc<dyn InterviewEventStore> = store.clone();
         let feedback: Arc<dyn FeedbackStore> = store.clone();
         let knowledge: Arc<dyn KnowledgeStore> = store.clone();
+        let relations: Arc<dyn RelationStore> = store.clone();
         let sessions: Arc<dyn SessionStore> = store.clone();
         let session_events: Arc<dyn SessionEventStore> = store.clone();
         let workspace: Arc<dyn WorkspaceStore> = store;
@@ -616,6 +656,7 @@ mod tests {
             interview_events,
             feedback,
             knowledge,
+            relations,
             sessions,
             session_events,
             workspace,

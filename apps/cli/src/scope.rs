@@ -120,6 +120,13 @@ pub fn live_projects(store: &MarkdownStore) -> anyhow::Result<Vec<Project>> {
     Ok(projects)
 }
 
+pub fn resolve_project(store: &MarkdownStore, reference: &str) -> anyhow::Result<Project> {
+    let slug = Slug::parse(&short_name(store.root(), reference.to_string())?)?;
+    ProjectStore::by_slug(store, &slug)?
+        .filter(|project| !project.audit.is_deleted())
+        .ok_or_else(|| Failure::not_found(format!("project {reference} not found")).into())
+}
+
 pub fn hook_project(
     root: &Path,
     store: &MarkdownStore,

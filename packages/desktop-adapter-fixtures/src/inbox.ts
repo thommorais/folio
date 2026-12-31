@@ -42,6 +42,17 @@ const DEMO_INBOX: readonly InboxItem[] = [
 		at: hoursBefore(2),
 		unread: false,
 	},
+	{
+		id: 'flag-stale-decision',
+		kind: 'flag',
+		title: 'Decision waiting for an answer',
+		preview: 'proposed for more than 7 days',
+		projectName: 'folio',
+		projectSlug: 'folio',
+		href: '/projects/folio/decisions',
+		at: hoursBefore(1),
+		unread: false,
+	},
 ]
 
 const createFixtureInbox = (items: readonly InboxItem[] = DEMO_INBOX): InboxPort => ({

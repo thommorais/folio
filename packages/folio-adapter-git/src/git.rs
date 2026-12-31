@@ -20,8 +20,15 @@ fn run_git(directory: &Path, args: &[&str]) -> DomainResult<Output> {
         .map_err(|error| DomainError::Sync(format!("cannot run git: {error}")))
 }
 
+const UNTRUSTED: [&str; 4] = [
+    "-c",
+    "safe.bareRepository=explicit",
+    "-c",
+    "core.fsmonitor=false",
+];
+
 pub fn git_output(directory: impl AsRef<Path>, args: &[&str]) -> DomainResult<String> {
-    GitSync::new(directory.as_ref()).output(args, "git failed")
+    GitSync::new(directory.as_ref()).output(&[&UNTRUSTED[..], args].concat(), "git failed")
 }
 
 impl GitSync {

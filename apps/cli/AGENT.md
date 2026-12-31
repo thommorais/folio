@@ -220,6 +220,28 @@ decision and records the interview/question link.
 A decision starts as `proposed`. Accept, reject, deprecate or supersede it
 explicitly. Read accepted decisions before changing direction.
 
+## Link, distill and synthesize
+
+```
+folio link add NEW replaces OLD --reason "why"
+folio link list RECORD
+folio search "term" --as-of 2026-12-01
+folio distill SESSION --candidates candidates.json
+folio crystal propose "Title" --body - --source DOC --source DOC --source ADR-1
+folio crystal list
+folio flags
+folio pin RECORD
+folio context
+```
+
+Link kinds are `replaces`, `enriches`, `confirms` and `challenges`. `distill`
+writes nothing until you add `--apply`: show the preview to the user first. A
+person confirms or dismisses a crystal. To move a project, run
+`folio export --dir FOLDER`, then `folio import FOLDER` in the other workspace.
+Imported rules are held: `folio rule held` lists them. Only a person decides to run
+`folio rule accept DOC`. A decision replaces another through `folio decision supersede`,
+not through a link.
+
 ## Run an interview
 
 ```

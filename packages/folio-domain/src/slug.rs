@@ -53,6 +53,12 @@ impl Slug {
         Self::parse(&value)
     }
 
+    pub fn numbered(&self, number: usize) -> DomainResult<Self> {
+        let suffix = format!("-{number}");
+        let kept: String = self.0.chars().take(MAX_LENGTH - suffix.len()).collect();
+        Self::parse(&format!("{}{suffix}", kept.trim_end_matches('-')))
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }

@@ -116,6 +116,7 @@ const SessionView = (props: {
 					</div>
 					<div class='text-muted flex flex-wrap items-center gap-2 font-mono text-[11px]'>
 						<span>{session().agent}</span>
+						<span>· {content.capture[session().capture].value}</span>
 						<Show when={session().model}>
 							<span>· {session().model}</span>
 						</Show>

@@ -106,6 +106,11 @@ pub trait SessionEventStore: Send + Sync {
     fn list(&self, session: &Session) -> DomainResult<Vec<SessionEvent>>;
 }
 
+pub trait RelationStore: Send + Sync {
+    fn put(&self, project: &Id, relation: &folio_domain::relation::Relation) -> DomainResult<()>;
+    fn list(&self, project: &Id) -> DomainResult<Vec<folio_domain::relation::Relation>>;
+}
+
 pub trait InterviewEventStore: Send + Sync {
     fn put(&self, event: &InterviewEvent) -> DomainResult<()>;
     fn list(&self, project: &Id, interview: &Id) -> DomainResult<Vec<InterviewEvent>>;

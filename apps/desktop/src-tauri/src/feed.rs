@@ -439,6 +439,10 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("verify.sock");
         drop(std::os::unix::net::UnixListener::bind(&path).unwrap());
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        while UnixStream::connect(&path).is_ok() && std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
         listen(&path, Arc::new(Feed::default()), || {}).unwrap();
         let error = listen(&path, Arc::new(Feed::default()), || {}).unwrap_err();
         assert!(error.to_string().contains("another folio desktop"));

@@ -1,6 +1,7 @@
 mod dto;
 mod edits;
 mod feed;
+mod flags;
 mod interviews;
 mod reads;
 mod sessions;
@@ -689,6 +690,7 @@ fn search(
                         .into_iter()
                         .collect(),
                     tags: Vec::new(),
+                    ..Default::default()
                 };
                 Ok(index.query(&text, &filter, 50))
             }
@@ -956,6 +958,7 @@ pub fn run() {
             search,
             list_feedback,
             show_feedback,
+            flags::list_flags,
             list_sessions,
             show_session,
             attach_session,

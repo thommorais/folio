@@ -8,6 +8,7 @@ import { createFixtureDecisions } from '@thom/adapter-desktop-fixtures/decisions
 import { createFixtureEntries } from '@thom/adapter-desktop-fixtures/entries'
 import { createFixtureEvents } from '@thom/adapter-desktop-fixtures/events'
 import { createFixtureFeedback } from '@thom/adapter-desktop-fixtures/feedback'
+import { createTauriFlags } from '@thom/adapter-desktop-tauri/flags'
 import { createFixtureInbox } from '@thom/adapter-desktop-fixtures/inbox'
 import { createFixtureInterviews } from '@thom/adapter-desktop-fixtures/interviews'
 import { createFixtureKnowledge } from '@thom/adapter-desktop-fixtures/knowledge'
@@ -120,7 +121,14 @@ const createTauriContainer = (): Container => {
 		feedback,
 		folders: createTauriFolderPicker(options => open(options)),
 		inboxRead: inboxReadStorage,
-		inbox: createDerivedInbox({ projects, tickets, entries, feedback, interviews }),
+		inbox: createDerivedInbox({
+			projects,
+			tickets,
+			entries,
+			feedback,
+			interviews,
+			flags: createTauriFlags(invoke),
+		}),
 		interviews,
 		knowledge: createTauriKnowledge(invoke),
 		links: createTauriLinks({ getCurrent, onOpenUrl }),

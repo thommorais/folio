@@ -15,6 +15,7 @@ type SessionDto = {
 	readonly ended_at: string | null
 	readonly status: SessionStatus
 	readonly event_count: number
+	readonly capture: Session['capture']
 }
 
 type SessionDetailDto = {
@@ -41,6 +42,7 @@ const toSession = (dto: SessionDto): Session => ({
 	endedAt: dto.ended_at === null ? undefined : new Date(dto.ended_at),
 	status: dto.status,
 	eventCount: dto.event_count,
+	capture: dto.capture,
 })
 
 const toDetail = (dto: SessionDetailDto): SessionDetail => ({

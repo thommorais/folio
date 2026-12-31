@@ -4,8 +4,8 @@ use std::sync::{Arc, Mutex};
 use chrono::{DateTime, TimeZone, Utc};
 use folio_application::ports::{
     ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore,
-    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, SessionEventStore, SessionStore,
-    TicketEventStore, TicketStore, WorkspaceInfo, WorkspaceStore,
+    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, RelationStore, SessionEventStore,
+    SessionStore, TicketEventStore, TicketStore, WorkspaceInfo, WorkspaceStore,
 };
 use folio_application::{
     DecisionFilter, EntryUpdate, FeedbackFilter, Folio, InterviewFilter, KnowledgeFilter,
@@ -14,6 +14,7 @@ use folio_application::{
     ProjectUpdate, PurgeFilter, SearchQuery, TicketUpdate,
 };
 use folio_domain::audit::Archived;
+use folio_domain::relation::Relation;
 use folio_domain::{
     Claim, Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError, DomainResult,
     Entry, EntryKind, Feedback, FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id,
@@ -37,6 +38,7 @@ struct Memory {
     interview_events: Mutex<Vec<InterviewEvent>>,
     feedback: Mutex<Vec<Feedback>>,
     knowledge: Mutex<Vec<Knowledge>>,
+    relations: Mutex<Vec<(Id, Relation)>>,
     sessions: Mutex<Vec<Session>>,
     session_events: Mutex<BTreeMap<String, Vec<SessionEvent>>>,
     workspace: Mutex<WorkspaceInfo>,
@@ -514,6 +516,27 @@ impl InterviewStore for Memory {
     }
 }
 
+impl RelationStore for Memory {
+    fn put(&self, project: &Id, relation: &Relation) -> DomainResult<()> {
+        self.relations
+            .lock()
+            .unwrap()
+            .push((project.clone(), relation.clone()));
+        Ok(())
+    }
+
+    fn list(&self, project: &Id) -> DomainResult<Vec<Relation>> {
+        Ok(self
+            .relations
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(owner, _)| owner == project)
+            .map(|(_, relation)| relation.clone())
+            .collect())
+    }
+}
+
 impl KnowledgeStore for Memory {
     fn put(&self, knowledge: &Knowledge) -> DomainResult<()> {
         let mut notes = self.knowledge.lock().unwrap();
@@ -593,6 +616,7 @@ fn folio_on(memory: Arc<Memory>) -> Folio {
     let interview_events: Arc<dyn InterviewEventStore> = memory.clone();
     let feedback: Arc<dyn FeedbackStore> = memory.clone();
     let knowledge: Arc<dyn KnowledgeStore> = memory.clone();
+    let relations: Arc<dyn RelationStore> = memory.clone();
     let sessions: Arc<dyn SessionStore> = memory.clone();
     let session_events: Arc<dyn SessionEventStore> = memory.clone();
     let workspace: Arc<dyn WorkspaceStore> = memory;
@@ -608,6 +632,7 @@ fn folio_on(memory: Arc<Memory>) -> Folio {
         interview_events,
         feedback,
         knowledge,
+        relations,
         sessions,
         session_events,
         workspace,

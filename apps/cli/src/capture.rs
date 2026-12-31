@@ -1,11 +1,12 @@
 use std::collections::HashMap;
 use std::env;
 use std::fs;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, bail};
+use chrono::Utc;
 use flate2::Compression;
 use flate2::write::GzEncoder;
 use folio_adapter_claude::ClaudeSource;
@@ -18,17 +19,22 @@ use folio_application::capture_service::{
     CaptureService, Import, ImportRequest, RawArchive, Trigger,
 };
 use folio_application::ports::{ProjectStore, SessionStore};
-use folio_domain::{DomainError, DomainResult, Project, Session, Slug, session_storage_key};
+use folio_domain::{
+    CapturePolicy, DomainError, DomainResult, Project, Session, Slug, session_storage_key,
+};
 
 use crate::cli::{Agent, CaptureAction};
 use crate::consent::{Channel, Notices};
 use crate::failure::Failure;
+use crate::integrations;
+use crate::observation::{self, Attempt, Observation};
 use crate::output;
 use crate::runtime;
 use crate::scope::{self, live_projects, workspace_root};
 
 pub const POST_TOOL: &str = "post-tool";
 const RAW: &str = ".folio/capture/raw";
+const OTHER_SESSION: &str = "session_id is not the session of the transcript";
 
 pub fn run(root: Option<PathBuf>, command: CaptureAction) -> anyhow::Result<()> {
     match command {
@@ -158,6 +164,16 @@ impl Target {
             );
         }
         Ok(imported)
+    }
+
+    fn import_live(&self, channel: Channel, trigger: Trigger) -> anyhow::Result<()> {
+        let _lock = if matches!(trigger, Trigger::ToolUsed) {
+            runtime::lock_within(self.root.clone(), Duration::from_secs(1))?
+        } else {
+            runtime::lock(self.root.clone())?
+        };
+        self.import(&self.references, false, channel, trigger)?;
+        Ok(())
     }
 }
 
@@ -305,6 +321,12 @@ fn switched_off() -> bool {
     off
 }
 
+pub fn hooks_off() -> bool {
+    ["FOLIO_HOOKS", "FOLIO_CAPTURE"]
+        .iter()
+        .any(|name| env::var(name).ok().as_deref() == Some("0"))
+}
+
 pub fn import_from_hook(
     root: Option<PathBuf>,
     event: &str,
@@ -326,11 +348,6 @@ pub fn import_from_hook(
         ));
     };
     let target = Target::open(root, project, &ClaudeSource, PathBuf::from(transcript))?;
-    let _lock = if event == POST_TOOL {
-        runtime::lock_within(target.root.clone(), Duration::from_secs(1))?
-    } else {
-        runtime::lock(target.root.clone())?
-    };
     let channel = if event == "pre-compact" {
         Channel::Unseen
     } else {
@@ -338,11 +355,116 @@ pub fn import_from_hook(
     };
     let trigger = match event {
         POST_TOOL => Trigger::ToolUsed,
-        "stop" => Trigger::TurnFinished,
+        "stop" => Trigger::TurnFinished {
+            at: Utc::now(),
+            snapshot: true,
+        },
         _ => Trigger::Checkpoint,
     };
-    target.import(&target.references, false, channel, trigger)?;
+    target.import_live(channel, trigger)
+}
+
+fn answer(reply: serde_json::Value) {
+    println!("{reply}");
+}
+
+fn rejected(reason: &str) -> anyhow::Error {
+    answer(serde_json::json!({"status": "rejected", "reason": reason}));
+    Failure::rejected(reason).into()
+}
+
+pub fn observe(root: Option<PathBuf>, event: &str) -> anyhow::Result<()> {
+    let mut bytes = Vec::new();
+    std::io::stdin()
+        .take(observation::MAX_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)?;
+    let body = String::from_utf8_lossy(&bytes);
+    let mut observation = Observation::parse(&body, event).map_err(|reason| rejected(&reason))?;
+    let host = integrations::host(&observation.source_app)?
+        .ok_or_else(|| rejected(&format!("unknown source_app {}", observation.source_app)))?;
+    let skipped = |reason: &str| {
+        answer(serde_json::json!({"status": "skipped", "reason": reason}));
+        Ok(())
+    };
+    if hooks_off() {
+        return skipped("capture disabled");
+    }
+    let root = root
+        .or_else(|| {
+            observation
+                .project
+                .ancestors()
+                .find(|folder| folder.join("folio.toml").exists())
+                .map(Path::to_path_buf)
+        })
+        .ok_or_else(|| rejected("no workspace above project: pass --root"))?;
+    let store = MarkdownStore::new(root.clone());
+    let Some(project) = scope::hook_project(&root, &store, &observation.project)? else {
+        return skipped("no project is bound to this folder");
+    };
+    if project.capture == CapturePolicy::Off {
+        return skipped("capture is off for this project");
+    }
+    if is_other_session(capture_source(host.install.agent), &observation)? {
+        return Err(rejected(OTHER_SESSION));
+    }
+    observation.bound_project = project.slug.to_string();
+    observation.queued_at = Some(Utc::now());
+    observation::enqueue(&root, &observation)?;
+    observation::drain(&root, |waiting| capture_observation(&root, &store, waiting))?;
+    answer(serde_json::json!({
+        "status": "enqueued",
+        "queued": observation::queued(&root),
+    }));
     Ok(())
+}
+
+fn is_other_session(source: &dyn CaptureSource, observation: &Observation) -> DomainResult<bool> {
+    let found = source.discover(std::slice::from_ref(&observation.transcript_path))?;
+    Ok(found
+        .iter()
+        .any(|reference| reference.source_session_id != observation.session_id))
+}
+
+fn capture_observation(
+    root: &Path,
+    store: &MarkdownStore,
+    observation: &Observation,
+) -> anyhow::Result<Attempt> {
+    let Some(host) = integrations::host(&observation.source_app)? else {
+        return Ok(Attempt::Refused(format!(
+            "unknown source_app {}",
+            observation.source_app
+        )));
+    };
+    if !observation.transcript_path.is_file() {
+        bail!("the transcript is not there yet");
+    }
+    let source = capture_source(host.install.agent);
+    if is_other_session(source, observation)? {
+        return Ok(Attempt::Refused(OTHER_SESSION.to_string()));
+    }
+    let project = scope::resolve_project(store, &observation.bound_project)?;
+    if project.capture == CapturePolicy::Off {
+        return Ok(Attempt::Done);
+    }
+    let target = Target::open(
+        root.to_path_buf(),
+        project,
+        source,
+        observation.transcript_path.clone(),
+    )?;
+    let prompt = observation.is_prompt();
+    let trigger = match observation.event.as_str() {
+        "pre_compact" | "turn_end" if prompt => Trigger::Checkpoint,
+        _ if observation.ends_session() => Trigger::TurnFinished {
+            at: observation.queued_at.unwrap_or_else(Utc::now),
+            snapshot: prompt,
+        },
+        _ => Trigger::ToolUsed,
+    };
+    target.import_live(Channel::Terminal, trigger)?;
+    Ok(Attempt::Done)
 }
 
 pub fn snapshot(root: &Path, folio: &Folio, session: &mut Session) -> DomainResult<bool> {
@@ -406,6 +528,8 @@ fn status(root: Option<PathBuf>) -> anyhow::Result<()> {
     }
     let (raw_files, raw_bytes) = raw_archive_stats(&root)?;
     output::capture_status(&crate::present::CaptureStatusView {
+        queued: observation::queued(&root),
+        failed: observation::given_up(&root),
         sessions,
         events,
         raw_files,

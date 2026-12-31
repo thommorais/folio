@@ -165,3 +165,10 @@ pub fn finished_turn(repo: &Path) -> Vec<serde_json::Value> {
         reply("a3", repo, None, "end_turn"),
     ]
 }
+
+pub fn level(root: &Path, id: &str) -> String {
+    let shown = folio(root, &["session", "show", "-p", "acme-web", id, "--json"]);
+    let value: serde_json::Value = serde_json::from_slice(&shown.stdout).unwrap();
+    let session = value.get("session").unwrap_or(&value);
+    session["capture"].as_str().unwrap().to_string()
+}

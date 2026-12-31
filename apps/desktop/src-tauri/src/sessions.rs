@@ -16,6 +16,7 @@ pub struct SessionDto {
     pub ended_at: Option<DateTime<Utc>>,
     pub status: &'static str,
     pub event_count: u32,
+    pub capture: &'static str,
 }
 
 #[derive(Serialize)]
@@ -66,6 +67,7 @@ fn view(folio: &Folio, project: &Project, session: &Session) -> SessionDto {
         ended_at: session.ended_at,
         status: session.status.as_str(),
         event_count: session.event_count,
+        capture: session.capture_level().as_str(),
     }
 }
 

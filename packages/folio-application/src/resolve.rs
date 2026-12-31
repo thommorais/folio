@@ -1,6 +1,10 @@
-use folio_domain::{DomainError, DomainResult, Entry, EntryKind, Id, Plan, Project, Slug, Ticket};
+use folio_domain::{
+    Decision, DomainError, DomainResult, Entry, EntryKind, Id, Plan, Project, Slug, Ticket,
+};
 
 use crate::Folio;
+
+const LAST_SLUG_NUMBER: usize = 1000;
 
 impl Folio {
     pub(crate) fn project(&self, reference: &str) -> DomainResult<Project> {
@@ -106,49 +110,43 @@ impl Folio {
         self.knowledge.get(&Id::parse(reference)?)
     }
 
-    pub(crate) fn unique_project_slug(&self, base: Slug) -> DomainResult<Slug> {
-        let mut candidate = base.clone();
-        let mut suffix = 2;
-        while self.raw.projects.by_slug(&candidate)?.is_some() {
-            candidate = numbered_slug(&base, suffix)?;
-            suffix += 1;
-            if suffix > 1000 {
-                return Err(DomainError::Conflict(
-                    "could not allocate project slug".to_string(),
-                ));
-            }
+    pub(crate) fn source_by_ref(&self, project: &Project, reference: &str) -> DomainResult<Source> {
+        let number = reference
+            .trim()
+            .strip_prefix("ADR-")
+            .and_then(|number| number.parse().ok());
+        if let Some(number) = number {
+            return self
+                .decisions
+                .by_number(&project.id, number)?
+                .map(|decision| Source::Decision(Box::new(decision)))
+                .ok_or_else(|| DomainError::NotFound(format!("decision {reference}")));
         }
-        Ok(candidate)
+        match self.entry_by_ref(project, reference) {
+            Ok(entry) => Ok(Source::Entry(Box::new(entry))),
+            Err(DomainError::Invalid { .. }) => {
+                Err(DomainError::NotFound(format!("record {reference}")))
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    pub(crate) fn unique_project_slug(&self, base: Slug) -> DomainResult<Slug> {
+        unique_slug(base, "project", |slug| {
+            Ok(self.raw.projects.by_slug(slug)?.is_some())
+        })
     }
 
     pub(crate) fn unique_ticket_slug(&self, project: &Project, base: Slug) -> DomainResult<Slug> {
-        let mut candidate = base.clone();
-        let mut suffix = 2;
-        while self.raw.tickets.by_slug(&project.id, &candidate)?.is_some() {
-            candidate = numbered_slug(&base, suffix)?;
-            suffix += 1;
-            if suffix > 1000 {
-                return Err(DomainError::Conflict(
-                    "could not allocate ticket slug".to_string(),
-                ));
-            }
-        }
-        Ok(candidate)
+        unique_slug(base, "ticket", |slug| {
+            Ok(self.raw.tickets.by_slug(&project.id, slug)?.is_some())
+        })
     }
 
     pub(crate) fn unique_plan_slug(&self, project: &Project, base: Slug) -> DomainResult<Slug> {
-        let mut candidate = base.clone();
-        let mut suffix = 2;
-        while self.raw.plans.by_slug(&project.id, &candidate)?.is_some() {
-            candidate = numbered_slug(&base, suffix)?;
-            suffix += 1;
-            if suffix > 1000 {
-                return Err(DomainError::Conflict(
-                    "could not allocate plan slug".to_string(),
-                ));
-            }
-        }
-        Ok(candidate)
+        unique_slug(base, "plan", |slug| {
+            Ok(self.raw.plans.by_slug(&project.id, slug)?.is_some())
+        })
     }
 
     pub(crate) fn unique_entry_slug(
@@ -157,26 +155,51 @@ impl Folio {
         kind: EntryKind,
         base: Slug,
     ) -> DomainResult<Slug> {
-        let mut candidate = base.clone();
-        let mut suffix = 2;
-        while self
-            .raw
-            .entries
-            .by_slug(&project.id, kind, &candidate)?
-            .is_some()
-        {
-            candidate = numbered_slug(&base, suffix)?;
-            suffix += 1;
-            if suffix > 1000 {
-                return Err(DomainError::Conflict(
-                    "could not allocate entry slug".to_string(),
-                ));
-            }
-        }
-        Ok(candidate)
+        unique_slug(base, "entry", |slug| {
+            Ok(self.raw.entries.by_slug(&project.id, kind, slug)?.is_some())
+        })
     }
 }
 
-fn numbered_slug(base: &Slug, suffix: usize) -> DomainResult<Slug> {
-    Slug::parse(&format!("{}-{suffix}", base.as_str()))
+pub(crate) enum Source {
+    Decision(Box<Decision>),
+    Entry(Box<Entry>),
+}
+
+impl Source {
+    pub(crate) fn id(&self) -> &Id {
+        match self {
+            Source::Decision(decision) => &decision.id,
+            Source::Entry(entry) => &entry.id,
+        }
+    }
+
+    pub(crate) fn name(&self) -> String {
+        match self {
+            Source::Decision(decision) => format!("ADR-{:04}", decision.number),
+            Source::Entry(entry) => entry
+                .slug
+                .as_ref()
+                .map_or_else(|| entry.id.to_string(), ToString::to_string),
+        }
+    }
+}
+
+pub(crate) fn unique_slug(
+    base: Slug,
+    record: &str,
+    mut taken: impl FnMut(&Slug) -> DomainResult<bool>,
+) -> DomainResult<Slug> {
+    if !taken(&base)? {
+        return Ok(base);
+    }
+    for number in 2..=LAST_SLUG_NUMBER {
+        let candidate = base.numbered(number)?;
+        if !taken(&candidate)? {
+            return Ok(candidate);
+        }
+    }
+    Err(DomainError::Conflict(format!(
+        "could not allocate {record} slug"
+    )))
 }

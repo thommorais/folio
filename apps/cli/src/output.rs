@@ -19,6 +19,10 @@ use crate::present::{
 };
 use crate::scope::Selection;
 
+mod memory;
+
+pub use memory::{crystals, exported, flags, imported, links, pins, proposals};
+
 static JSON: AtomicBool = AtomicBool::new(false);
 
 pub fn set_json(enabled: bool) {
@@ -1009,8 +1013,11 @@ pub fn session(session: &Session) {
         session.status.as_str()
     );
     println!(
-        "  agent: {}  branch: {}  events: {}",
-        session.agent, session.git_branch, session.event_count
+        "  agent: {}  branch: {}  events: {}  capture: {}",
+        session.agent,
+        session.git_branch,
+        session.event_count,
+        session.capture_level().as_str()
     );
     if let Some(ticket) = &session.ticket_id {
         println!("  ticket: {ticket}");
@@ -1081,8 +1088,13 @@ pub fn capture_status(status: &CaptureStatusView) {
         return;
     }
     println!(
-        "sessions: {}  events: {}  raw files: {}  raw bytes: {}",
-        status.sessions, status.events, status.raw_files, status.raw_bytes
+        "sessions: {}  events: {}  raw files: {}  raw bytes: {}  queued: {}  failed: {}",
+        status.sessions,
+        status.events,
+        status.raw_files,
+        status.raw_bytes,
+        status.queued,
+        status.failed
     );
 }
 
@@ -1138,6 +1150,22 @@ pub fn stats(view: &crate::present::StatsView) {
     }
 }
 
+pub fn integrations(hosts: &[crate::integrations::Integration]) {
+    if is_json() {
+        emit(&hosts);
+        return;
+    }
+    for host in hosts {
+        println!(
+            "{}  {}  thread save: {}  install: {}",
+            host.id,
+            host.name,
+            host.thread_save.as_str(),
+            host.install.command
+        );
+    }
+}
+
 pub fn doctor(view: &DoctorView) {
     if is_json() {
         emit(view);
@@ -1182,6 +1210,7 @@ pub fn doctor(view: &DoctorView) {
         "capture: {} sessions  {} raw files  {} bytes",
         view.sessions, view.raw_files, view.raw_bytes
     );
+    println!("thread save by host: {}", view.thread_save.join(", "));
 }
 
 pub fn ticket_events(events: &[TicketEvent]) {

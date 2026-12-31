@@ -85,6 +85,7 @@ pub struct EntryUpdate {
     pub branch: Option<String>,
     pub pr: Option<String>,
     pub external_ref: Option<String>,
+    pub meta: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -136,6 +137,7 @@ pub struct KnowledgeUpdate {
     pub fix: Option<String>,
     pub verification: Option<String>,
     pub source: Option<String>,
+    pub meta: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug, Default)]

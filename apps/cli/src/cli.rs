@@ -59,6 +59,12 @@ pub enum Command {
         hooks: bool,
         #[arg(
             long,
+            conflicts_with_all = ["agent", "hooks"],
+            help = "find the AI tools on this machine and set each one up"
+        )]
+        connect: bool,
+        #[arg(
+            long,
             help = "find or create this project and bind the current folder to it"
         )]
         project: Option<String>,
@@ -124,6 +130,98 @@ pub enum Command {
         yes: bool,
     },
     Doctor,
+    #[command(about = "List stale, unverified, orphan and drifted records")]
+    Flags {
+        #[command(flatten)]
+        scope: Scope,
+        #[arg(long, default_value_t = 90)]
+        stale_days: i64,
+        #[arg(long, default_value_t = 7)]
+        orphan_days: i64,
+    },
+    #[command(about = "Print what the session-start hook gives an agent")]
+    Context {
+        #[command(flatten)]
+        scope: Scope,
+        #[arg(long)]
+        ticket: Option<String>,
+        #[arg(long = "rule", help = "a rule for this run only; repeat for more")]
+        rules: Vec<String>,
+    },
+    #[command(
+        about = "Preview records proposed from a session; --apply writes them",
+        long_about = "Preview records proposed from a session; --apply writes them.\nThe candidates are a JSON array you write: type (decision, doc or knowledge), title, body, attribution (human-decision, agent-suggestion or mixed), and, for doc and knowledge only, unit_type and importance."
+    )]
+    Distill {
+        session: String,
+        #[command(flatten)]
+        scope: Scope,
+        #[arg(long, help = "JSON file, or - for stdin")]
+        candidates: String,
+        #[arg(long)]
+        apply: bool,
+    },
+    #[command(about = "Reference pages drawn from three or more records")]
+    Crystal {
+        #[command(flatten)]
+        scope: Scope,
+        #[command(subcommand)]
+        command: CrystalCommand,
+    },
+    #[command(
+        about = "Copy a project, sessions and transcripts included, as files",
+        long_about = "Copy a project, sessions and transcripts included, as files.\nKnowledge notes belong to the workspace and are not copied. Read the sessions before you share the folder."
+    )]
+    Export {
+        #[command(flatten)]
+        scope: Scope,
+        #[arg(long, help = "a new or empty folder")]
+        dir: PathBuf,
+    },
+    #[command(about = "Add an exported project to this workspace")]
+    Import {
+        dir: PathBuf,
+    },
+    #[command(about = "Link docs, journal entries and decisions")]
+    Link {
+        #[command(flatten)]
+        scope: Scope,
+        #[command(subcommand)]
+        command: LinkCommand,
+    },
+    #[command(about = "Pin a ticket, doc or knowledge note, or list the pins")]
+    Pin {
+        #[command(flatten)]
+        scope: Scope,
+        reference: Option<String>,
+        #[arg(long, value_parser = ["ticket", "doc", "knowledge"])]
+        kind: Option<String>,
+    },
+    #[command(about = "Imported rules wait here until a person accepts them")]
+    Rule {
+        #[command(flatten)]
+        scope: Scope,
+        #[command(subcommand)]
+        command: RuleCommand,
+    },
+    #[command(about = "Remove a pin")]
+    Unpin {
+        #[command(flatten)]
+        scope: Scope,
+        reference: String,
+        #[arg(long, value_parser = ["ticket", "doc", "knowledge"])]
+        kind: Option<String>,
+    },
+    #[command(about = "Print the prompt that connects an AI tool to folio")]
+    Connect {
+        #[arg(long, help = "print the instructions the prompt leads to")]
+        skill: bool,
+    },
+    #[command(about = "State what folio does in each AI tool")]
+    Integrations {
+        #[command(subcommand)]
+        command: IntegrationsCommand,
+    },
     #[command(alias = "projects")]
     Project {
         #[command(subcommand)]
@@ -231,6 +329,11 @@ pub enum Command {
         query: String,
         #[arg(long, help = "search every project")]
         all: bool,
+        #[arg(
+            long,
+            help = "only records that existed then and were not replaced; text is current"
+        )]
+        as_of: Option<String>,
         #[arg(long, value_delimiter = ',')]
         kind: Vec<String>,
         #[arg(long, value_delimiter = ',', help = "only rows with all of these tags")]
@@ -629,6 +732,8 @@ pub enum EntryCommand {
         pr: Option<String>,
         #[arg(long, help = "journal only")]
         external_ref: Option<String>,
+        #[command(flatten)]
+        classify: Classify,
     },
     List {
         #[arg(long)]
@@ -682,6 +787,8 @@ pub enum EntryCommand {
         pr: Option<String>,
         #[arg(long, help = "journal only; empty clears it")]
         external_ref: Option<String>,
+        #[command(flatten)]
+        classify: Classify,
     },
     #[command(about = "Delete an entry")]
     Delete { entry: String },
@@ -759,6 +866,17 @@ pub enum HandoffCommand {
 }
 
 #[derive(Args)]
+pub struct Classify {
+    #[arg(
+        long,
+        help = "fact, preference, decision, plan, procedure, learning, context or event"
+    )]
+    pub unit_type: Option<String>,
+    #[arg(long, help = "0.1 to 1.0; search shows higher first")]
+    pub importance: Option<String>,
+}
+
+#[derive(Args)]
 pub struct KnowledgeFields {
     #[arg(long, help = "what was observed")]
     pub symptom: Option<String>,
@@ -787,6 +905,8 @@ pub enum KnowledgeCommand {
         tags: Vec<String>,
         #[command(flatten)]
         fields: KnowledgeFields,
+        #[command(flatten)]
+        classify: Classify,
     },
     List {
         #[arg(long, value_delimiter = ',', help = "only rows with all of these tags")]
@@ -815,6 +935,8 @@ pub enum KnowledgeCommand {
         tags: Option<Vec<String>>,
         #[command(flatten)]
         fields: KnowledgeFields,
+        #[command(flatten)]
+        classify: Classify,
     },
     #[command(about = "Delete a note")]
     Delete { note: String },
@@ -1159,18 +1281,35 @@ pub struct Drafting {
     pub from: Option<PathBuf>,
 }
 
-#[derive(Clone, Copy, clap::ValueEnum)]
+#[derive(Clone, Copy, clap::ValueEnum, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Agent {
     Claude,
     Codex,
+}
+
+impl Agent {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Agent::Claude => "claude",
+            Agent::Codex => "codex",
+        }
+    }
 }
 
 #[derive(Subcommand)]
 pub enum CaptureCommand {
     #[command(flatten)]
     Action(CaptureAction),
+    #[command(about = "Take a hook event: a Claude payload, or a normalized observation")]
     Hook {
-        event: String,
+        #[arg(required_unless_present = "observed", conflicts_with = "observed")]
+        event: Option<String>,
+        #[arg(
+            long = "event",
+            help = "the lifecycle event of a normalized observation"
+        )]
+        observed: Option<String>,
     },
 }
 
@@ -1260,10 +1399,61 @@ pub enum SessionCommand {
 }
 
 #[derive(Subcommand)]
+pub enum CrystalCommand {
+    #[command(about = "Write a crystal as proposed, for a human to confirm or dismiss")]
+    Propose {
+        title: String,
+        #[arg(long, help = "text, or - for stdin")]
+        body: String,
+        #[arg(
+            long = "source",
+            required = true,
+            help = "doc, journal or ADR-n; repeat"
+        )]
+        sources: Vec<String>,
+    },
+    List,
+    Confirm {
+        crystal: String,
+    },
+    Dismiss {
+        crystal: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum RuleCommand {
+    #[command(about = "List the rules that came with an import and are not in use")]
+    Held,
+    #[command(about = "Put a held rule in use; agents read it from then on")]
+    Accept { doc: String },
+}
+
+#[derive(Subcommand)]
+pub enum LinkCommand {
+    #[command(about = "FROM replaces, enriches, confirms or challenges TO")]
+    Add {
+        from: String,
+        kind: String,
+        to: String,
+        #[arg(long, default_value = "")]
+        reason: String,
+    },
+    List {
+        record: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum IntegrationsCommand {
+    List,
+}
+
+#[derive(Subcommand)]
 pub enum SkillsCommand {
     #[command(about = "Print the agent guide")]
     Get {
-        #[arg(long, hide = true)]
+        #[arg(long, help = "behavior prints how an agent should use folio")]
         reference: Option<String>,
     },
 }

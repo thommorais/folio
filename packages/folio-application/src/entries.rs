@@ -142,6 +142,10 @@ impl Folio {
         if let Some(external_ref) = update.external_ref {
             entry.set_external_ref(external_ref, now)?;
         }
+        if !update.meta.is_empty() {
+            entry.meta.extend(update.meta);
+            entry.updated_at = now;
+        }
         entry.validate()?;
         self.entries.put(self.stamped(&mut entry))?;
         if entry.slug != before.slug {
