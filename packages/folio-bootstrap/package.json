@@ -1,0 +1,19 @@
+{
+	"name": "@thom/folio-bootstrap",
+	"version": "0.0.0",
+	"private": true,
+	"scripts": {
+		"build": "cargo build -p folio-bootstrap",
+		"typecheck": "cargo check -p folio-bootstrap",
+		"test": "cargo test -p folio-bootstrap",
+		"lint": "cargo clippy -p folio-bootstrap --all-targets -- -D warnings",
+		"format": "cargo fmt -p folio-bootstrap",
+		"clean": "cargo clean -p folio-bootstrap"
+	},
+	"dependencies": {
+		"@thom/folio-adapter-git": "workspace:*",
+		"@thom/folio-adapter-markdown": "workspace:*",
+		"@thom/folio-application": "workspace:*",
+		"@thom/folio-domain": "workspace:*"
+	}
+}

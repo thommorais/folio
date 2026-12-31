@@ -1,0 +1,16 @@
+[package]
+name = "folio-bootstrap"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+chrono.workspace = true
+folio-adapter-git = { path = "../folio-adapter-git" }
+folio-adapter-markdown = { path = "../folio-adapter-markdown" }
+folio-application = { path = "../folio-application" }
+folio-domain = { path = "../folio-domain" }
+ulid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

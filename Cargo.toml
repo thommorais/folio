@@ -12,6 +12,7 @@ members = [
   "packages/folio-adapter-codex",
   "packages/folio-adapter-git",
   "packages/folio-adapter-markdown",
+  "packages/folio-bootstrap",
   "packages/folio-search",
   "packages/plugin-setup",
   "packages/verify-events",
