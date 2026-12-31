@@ -12,7 +12,7 @@ use flate2::write::GzEncoder;
 use folio_adapter_claude::ClaudeSource;
 use folio_adapter_codex::CodexSource;
 use folio_adapter_markdown::MarkdownStore;
-use folio_application::capture::{CaptureSource, ParseOptions, SessionRef};
+use folio_application::capture::{CaptureSource, SessionRef};
 use folio_application::capture_service::{
     CaptureService, Import, ImportRequest, RawArchive, TicketResolver, TurnEnds, WorkTree,
     WorkTreeState,
@@ -30,6 +30,7 @@ use crate::commands::{
 };
 use crate::consent::{Channel, Notices};
 use crate::failure::Failure;
+use crate::gitignore::GitIgnore;
 use crate::observation;
 use crate::output;
 use crate::runtime::{self, SystemClock, UlidSource};
@@ -50,7 +51,7 @@ pub fn run(root: Option<PathBuf>, command: CaptureCommand) -> anyhow::Result<()>
             force: _,
         } => {
             let target = Target::find(root, capture_source(source), path, project)?;
-            import(target, since, dry_run, ParseOptions { with_thinking })
+            import(target, since, dry_run, with_thinking)
         }
         CaptureCommand::Watch {
             path,
@@ -61,7 +62,7 @@ pub fn run(root: Option<PathBuf>, command: CaptureCommand) -> anyhow::Result<()>
             with_thinking,
         } => {
             let target = Target::find(root, capture_source(source), path, project)?;
-            watch(target, interval, once, ParseOptions { with_thinking })
+            watch(target, interval, once, with_thinking)
         }
         CaptureCommand::Hook {
             observed: Some(event),
@@ -140,7 +141,7 @@ impl Target {
     fn request<'a>(
         &'a self,
         references: &'a [SessionRef],
-        options: ParseOptions,
+        with_thinking: bool,
         dry_run: bool,
         live: bool,
     ) -> ImportRequest<'a> {
@@ -149,7 +150,7 @@ impl Target {
             source: self.source,
             origin: &self.origin,
             references,
-            options,
+            with_thinking,
             dry_run,
             live,
         }
@@ -175,6 +176,7 @@ fn with_service<T>(
         consent: &Notices { root, channel },
         raw: &GzipArchive { root },
         work_tree: &GitWorkTree,
+        ignored: &GitIgnore::default(),
         tickets: &Tickets { store },
         clock: &SystemClock,
         ids: &UlidSource,
@@ -185,7 +187,7 @@ fn import(
     target: Target,
     since: Option<u32>,
     dry_run: bool,
-    options: ParseOptions,
+    with_thinking: bool,
 ) -> anyhow::Result<()> {
     if switched_off() {
         return Ok(());
@@ -193,7 +195,7 @@ fn import(
     let _lock = runtime::lock(target.root.clone())?;
     let references = changed_within(target.references.clone(), since)?;
     let imported = with_service(&target.root, &target.store, Channel::Terminal, |service| {
-        service.import(&target.request(&references, options, dry_run, false))
+        service.import(&target.request(&references, with_thinking, dry_run, false))
     })?;
     let slug = &target.project.slug;
     match imported {
@@ -206,17 +208,17 @@ fn import(
     Ok(())
 }
 
-fn watch(
-    mut target: Target,
-    interval: u64,
-    once: bool,
-    options: ParseOptions,
-) -> anyhow::Result<()> {
+fn watch(mut target: Target, interval: u64, once: bool, with_thinking: bool) -> anyhow::Result<()> {
     if switched_off() {
         return Ok(());
     }
     let mut seen: HashMap<PathBuf, (u64, u64)> = HashMap::new();
+    let mut known: HashMap<PathBuf, SessionRef> = HashMap::new();
     loop {
+        for reference in &target.references {
+            known.insert(reference.path.clone(), reference.clone());
+        }
+        let watched: Vec<SessionRef> = known.values().cloned().collect();
         let mut changed = Vec::new();
         for reference in &target.references {
             let signature = signature_of(&reference.path)?;
@@ -224,7 +226,7 @@ fn watch(
                 changed.push((reference.clone(), signature));
             }
         }
-        match import_changed(&target, &changed, interval, options) {
+        match import_changed(&target, &watched, &changed, interval, with_thinking) {
             Ok(Import::Off) => {
                 println!("capture is off for {}", target.project.slug);
                 return Ok(());
@@ -253,9 +255,10 @@ fn watch(
 
 fn import_changed(
     target: &Target,
+    watched: &[SessionRef],
     changed: &[(SessionRef, (u64, u64))],
     interval: u64,
-    options: ParseOptions,
+    with_thinking: bool,
 ) -> anyhow::Result<Import> {
     let _lock = if changed.is_empty() {
         None
@@ -280,7 +283,7 @@ fn import_changed(
                 },
             }
         } else {
-            service.import(&target.request(&references, options, false, true))?
+            service.import(&target.request(&references, with_thinking, false, true))?
         };
         if matches!(imported, Import::Off) {
             return Ok(imported);
@@ -290,11 +293,7 @@ fn import_changed(
                 service.snapshot_turns(&mut session, TurnEnds::Confirmed, fresh_for)?;
             }
         }
-        service.close_quiet_sessions(
-            &target.project.id,
-            target.source.name(),
-            &target.references,
-        )?;
+        service.close_quiet_sessions(&target.project.id, target.source.name(), watched)?;
         Ok(imported)
     })
 }
@@ -410,7 +409,7 @@ fn import_transcript(
         runtime::lock(target.root.clone())?
     };
     with_service(&target.root, &target.store, channel, |service| {
-        let request = target.request(&target.references, ParseOptions::default(), false, true);
+        let request = target.request(&target.references, false, false, true);
         if matches!(service.import(&request)?, Import::Off) || event == POST_TOOL {
             return Ok(());
         }

@@ -5,8 +5,7 @@ use std::path::{Path, PathBuf};
 use chrono::{DateTime, Utc};
 use folio_application::capture::{
     CaptureSource, ParseOptions, ParsedBlob, ParsedSession, SessionRef,
-    command_mentions_secret_path, first_line, hash_line, is_secret_path, new_blob, truncate,
-    truncate_json,
+    command_mentions_secret_path, first_line, hash_line, new_blob, truncate, truncate_json,
 };
 use folio_domain::{
     DomainError, DomainResult, SessionActor, SessionEvent, SessionEventKind, SessionStatus,
@@ -87,6 +86,7 @@ struct Builder {
     finished: bool,
     start_emitted: bool,
     secret_calls: HashSet<String>,
+    secret_tasks: HashSet<String>,
     current_at: Option<DateTime<Utc>>,
     blobs: Vec<ParsedBlob>,
 }
@@ -108,6 +108,7 @@ impl Builder {
             finished: false,
             start_emitted: false,
             secret_calls: HashSet::new(),
+            secret_tasks: HashSet::new(),
             current_at: None,
             blobs: Vec::new(),
         }
@@ -149,6 +150,11 @@ impl Builder {
             .get("tool_use_id")
             .and_then(Value::as_str)
             .is_some_and(|id| self.secret_calls.contains(id))
+    }
+
+    fn reads_secret_task(&self, input: &Value) -> bool {
+        let input = input.to_string();
+        self.secret_tasks.iter().any(|id| input.contains(id))
     }
 
     fn close_turn(
@@ -304,6 +310,10 @@ fn parse_file(
         if let Some(Value::Array(blocks)) = content.clone() {
             let has_tool_result = value.get("toolUseResult").is_some();
             for block in blocks {
+                if builder.redacts(&block) {
+                    let task = block.get("content").and_then(background_task);
+                    builder.secret_tasks.extend(task);
+                }
                 let kind = block.get("type").and_then(Value::as_str).unwrap_or("");
                 let block_key = format!("{uuid}#{block_index}");
                 match kind {
@@ -379,11 +389,12 @@ fn parse_file(
                         let secret = ["file_path", "notebook_path", "path", "glob"]
                             .iter()
                             .filter_map(|key| input.get(key).and_then(Value::as_str))
-                            .find(|path| is_secret_path(path));
+                            .find(|path| options.is_private(&builder.cwd, path));
                         let command = input
                             .get("command")
                             .and_then(Value::as_str)
-                            .is_some_and(command_mentions_secret_path);
+                            .is_some_and(command_mentions_secret_path)
+                            || builder.reads_secret_task(&input);
                         if (secret.is_some() || command)
                             && let Some(id) = block.get("id").and_then(Value::as_str)
                         {
@@ -412,7 +423,7 @@ fn parse_file(
                             line_type,
                             &raw_hash,
                         )?;
-                        if let Some((change, blob)) = file_change(name, &input) {
+                        if let Some((change, blob)) = file_change(name, &input, secret.is_some()) {
                             if let Some(blob) = blob {
                                 builder.blobs.push(blob);
                             }
@@ -519,6 +530,7 @@ fn parse_file(
             .is_some_and(|blocks| blocks.iter().any(|block| builder.redacts(block)));
         if let Some(result) = value.get("toolUseResult") {
             let result = if redacted {
+                builder.secret_tasks.extend(background_task(result));
                 serde_json::json!({"redacted": true})
             } else {
                 result.clone()
@@ -598,9 +610,9 @@ fn parse_file(
     })
 }
 
-fn file_change(name: &str, input: &Value) -> Option<(Value, Option<ParsedBlob>)> {
+fn file_change(name: &str, input: &Value, private: bool) -> Option<(Value, Option<ParsedBlob>)> {
     let path = input.get("file_path").and_then(Value::as_str)?;
-    if is_secret_path(path) {
+    if private {
         return Some((
             serde_json::json!({
                 "path": path,
@@ -653,6 +665,20 @@ fn file_change(name: &str, input: &Value) -> Option<(Value, Option<ParsedBlob>)>
         )),
         _ => None,
     }
+}
+
+fn background_task(result: &Value) -> Option<String> {
+    let id = match result.get("backgroundTaskId").and_then(Value::as_str) {
+        Some(id) => id.to_string(),
+        None => result
+            .to_string()
+            .split_once("running in background with ID: ")?
+            .1
+            .chars()
+            .take_while(|character| character.is_ascii_alphanumeric() || "-_".contains(*character))
+            .collect(),
+    };
+    (!id.is_empty()).then_some(id)
 }
 
 fn is_ignored_type(kind: &str) -> bool {

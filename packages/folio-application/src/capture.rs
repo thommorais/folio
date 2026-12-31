@@ -12,9 +12,23 @@ pub struct SessionRef {
     pub source_session_id: String,
 }
 
-#[derive(Clone, Copy, Debug, Default)]
-pub struct ParseOptions {
+pub trait IgnoredFiles {
+    fn is_ignored(&self, directory: &str, path: &str) -> bool;
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct ParseOptions<'a> {
     pub with_thinking: bool,
+    pub ignored: Option<&'a dyn IgnoredFiles>,
+}
+
+impl ParseOptions<'_> {
+    pub fn is_private(&self, directory: &str, path: &str) -> bool {
+        is_secret_path(path)
+            || self
+                .ignored
+                .is_some_and(|ignored| ignored.is_ignored(directory, path))
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -118,10 +132,8 @@ fn names_secret_file(text: &str, kind: Text) -> bool {
             if !word.to_ascii_lowercase().ends_with(".key") || word.contains('/') {
                 return true;
             }
-            if word.eq_ignore_ascii_case(".key") {
-                return before.ends_with('}');
-            }
-            kind == Text::Command || !reads_property(before)
+            let expanded = word.eq_ignore_ascii_case(".key") && before.ends_with('}');
+            kind == Text::Command || expanded || !reads_property(before)
         })
 }
 

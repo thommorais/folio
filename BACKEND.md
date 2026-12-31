@@ -309,7 +309,7 @@ When two agents share a session id, `session` commands need the folio id.
 The parser keeps messages, tool calls, tool results, file changes, system
 messages and optional thinking. Internal Claude line types, `isMeta` lines and
 duplicate `tool_result` blocks are skipped. Tool output is bounded; secret paths
-are redacted. `capture watch` polls and re-imports changed transcripts.
+and gitignored files are redacted. `capture watch` polls and re-imports changed transcripts.
 
 A session resolves its project explicitly (`--project`) or from the only
 project in the workspace. Its ticket is resolved from `FOLIO_TICKET`, a branch
@@ -323,7 +323,7 @@ session commands support `--json`.
 updates the same entry on a second run. `session snapshot` records the current
 Git HEAD/status as a snapshot event. `capture watch` takes a Git snapshot after
 importing a changed session, one for each finished turn that touched files. A turn
-whose Git state is lost, because a later turn changed files or the turn is old,
+whose Git state is lost, because a later turn changed files, the turn is old or its folder has no repository,
 gets `{"turn_seq", "missing": true}` instead. Snapshots are preserved across re-imports. `session blob`
 prints a stored blob by hash.
 

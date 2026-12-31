@@ -19,6 +19,8 @@ fn a_command_that_names_a_key_file_is_secret() {
         "FILE=server.key; cat $FILE",
         "cat {ca,server}.key",
         "cat *.key",
+        "cat .key",
+        "head -n 1 .key",
         "cat \\\n server.key",
     ] {
         assert!(command_mentions_secret_path(command), "{command}");
@@ -26,8 +28,7 @@ fn a_command_that_names_a_key_file_is_secret() {
 }
 
 #[test]
-fn a_command_that_filters_on_the_key_field_is_not_secret() {
-    assert!(!command_mentions_secret_path("jq .key data.json"));
+fn a_command_without_a_secret_file_is_not_secret() {
     assert!(!command_mentions_secret_path("cargo test --workspace"));
 }
 
@@ -41,6 +42,8 @@ fn code_that_runs_a_command_on_a_key_file_is_secret() {
         "tools.exec_command({cmd: 'FILE=server.key; cat $FILE'})",
         "tools.exec_command({cmd: 'cat {ca,server}.key'})",
         "read('server.key')",
+        "read('.key')",
+        "tools.exec_command({cmd: 'cat .key'})",
         "tools.apply_patch(`*** Add File: server.key\n+hunter2`)",
         r#"tools.apply_patch("*** Update File: server.key\n+hunter2")"#,
         r#"cmd: "cat \\\n server.key""#,
@@ -61,6 +64,9 @@ fn code_that_reads_a_key_property_is_not_secret() {
         "a + map.key",
         "[map.key, map.value]",
         "first()\nmap.key",
+        "first()\n  .key",
+        "first().key",
+        "list[0].key",
     ] {
         assert!(!mentions_secret_path(code), "{code}");
     }

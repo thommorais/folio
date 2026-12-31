@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use chrono::{DateTime, Utc};
 use folio_application::capture::{
     CaptureSource, MAX_TEXT, ParseOptions, ParsedBlob, ParsedSession, SessionRef,
-    command_mentions_secret_path, first_line, hash_line, is_secret_path, mentions_secret_path,
-    new_blob, truncate, truncate_json,
+    command_mentions_secret_path, first_line, hash_line, mentions_secret_path, new_blob, truncate,
+    truncate_json,
 };
 use folio_domain::{
     DomainError, DomainResult, SessionActor, SessionEvent, SessionEventKind, SessionStatus,
@@ -99,6 +99,7 @@ struct Builder {
     tools: HashSet<String>,
     secret_calls: HashSet<String>,
     secret_cells: HashSet<String>,
+    secret_processes: HashSet<String>,
     in_task: bool,
     sidechain: bool,
     turn_open: bool,
@@ -169,7 +170,7 @@ impl Builder {
                 Ok(())
             }
             "response_item" => self.item(payload, options),
-            "event_msg" => self.notice(payload),
+            "event_msg" => self.notice(payload, options),
             _ => Ok(()),
         }
     }
@@ -210,12 +211,13 @@ impl Builder {
                     json!({"text": truncate(&summary, MAX_TEXT)}),
                 )
             }
-            "custom_tool_call" => self.call(payload, &payload["input"]),
-            "function_call" => self.call(payload, &payload["arguments"]),
+            "custom_tool_call" => self.call(payload, &payload["input"], options),
+            "function_call" => self.call(payload, &payload["arguments"], options),
             "custom_tool_call_output" | "function_call_output" => {
                 let output = &payload["output"];
                 let stored = if self.secret_calls.contains(&text(&payload["call_id"])) {
                     self.secret_cells.extend(yielded_cells(output));
+                    self.secret_processes.extend(process_ids(output));
                     json!({"redacted": true})
                 } else {
                     output.clone()
@@ -263,12 +265,17 @@ impl Builder {
         )
     }
 
-    fn call(&mut self, payload: &Value, input: &Value) -> DomainResult<()> {
+    fn call(&mut self, payload: &Value, input: &Value, options: ParseOptions) -> DomainResult<()> {
         let name = text(&payload["name"]);
         let arguments = serde_json::from_str::<Value>(&text(input)).unwrap_or(Value::Null);
         let waited = self.secret_cells.contains(&text(&arguments["cell_id"]));
-        let secret =
-            waited || runs_on_secret_file(&arguments) || mentions_secret_path(&text(input));
+        let secret = waited
+            || self.continues_secret_process(&arguments, &text(input))
+            || runs_on_secret_file(&arguments)
+            || mentions_secret_path(&text(input))
+            || patched_paths(&text(input))
+                .iter()
+                .any(|path| options.is_private(&self.cwd, path));
         if secret {
             self.secret_calls.insert(text(&payload["call_id"]));
         }
@@ -289,7 +296,15 @@ impl Builder {
         )
     }
 
-    fn notice(&mut self, payload: &Value) -> DomainResult<()> {
+    fn continues_secret_process(&self, arguments: &Value, input: &str) -> bool {
+        let continues = !arguments["session_id"].is_null() || input.contains("write_stdin");
+        continues
+            && input
+                .split(|character: char| !character.is_ascii_alphanumeric())
+                .any(|word| self.secret_processes.contains(word))
+    }
+
+    fn notice(&mut self, payload: &Value, options: ParseOptions) -> DomainResult<()> {
         match payload["type"].as_str().unwrap_or_default() {
             "task_started" => {
                 self.in_task = true;
@@ -304,7 +319,7 @@ impl Builder {
                     return Ok(());
                 };
                 for (path, change) in changes {
-                    let stored = self.file_change(path, change);
+                    let stored = self.file_change(path, change, options);
                     self.event(SessionEventKind::FileChange, SessionActor::Tool, stored)?;
                 }
                 Ok(())
@@ -313,14 +328,16 @@ impl Builder {
         }
     }
 
-    fn file_change(&mut self, path: &str, change: &Value) -> Value {
+    fn file_change(&mut self, path: &str, change: &Value, options: ParseOptions) -> Value {
         let op = match change["type"].as_str() {
             Some("add") => "write",
             Some("delete") => "delete",
             _ => "edit",
         };
         let moved = change["move_path"].as_str();
-        if is_secret_path(path) || moved.is_some_and(is_secret_path) {
+        if options.is_private(&self.cwd, path)
+            || moved.is_some_and(|path| options.is_private(&self.cwd, path))
+        {
             return json!({"path": path, "to": moved, "op": op, "redacted": true});
         }
         if let Some(diff) = change["unified_diff"].as_str() {
@@ -401,8 +418,41 @@ fn yielded_cells(output: &Value) -> Vec<String> {
         .skip(1)
         .map(|rest| {
             rest.chars()
-                .take_while(char::is_ascii_alphanumeric)
+                .take_while(|character| character.is_ascii_alphanumeric() || *character == ':')
                 .collect()
+        })
+        .collect()
+}
+
+fn process_ids(output: &Value) -> Vec<String> {
+    output
+        .to_string()
+        .split("session")
+        .skip(1)
+        .filter_map(|rest| {
+            let rest =
+                rest.trim_start_matches(|character: char| "_ iIdD\"'\\:".contains(character));
+            let id: String = rest.chars().take_while(char::is_ascii_digit).collect();
+            (!id.is_empty()).then_some(id)
+        })
+        .collect()
+}
+
+fn patched_paths(input: &str) -> Vec<String> {
+    let input = input.replace("\\n", "\n");
+    input
+        .lines()
+        .filter_map(|line| {
+            let header = &line[line.find("*** ")?..];
+            ["Add File: ", "Update File: ", "Delete File: ", "Move to: "]
+                .iter()
+                .find_map(|kind| header.strip_prefix("*** ")?.strip_prefix(kind))
+        })
+        .map(|path| {
+            path.trim_end_matches(|character: char| {
+                character.is_whitespace() || "\"'`\\);".contains(character)
+            })
+            .to_string()
         })
         .collect()
 }

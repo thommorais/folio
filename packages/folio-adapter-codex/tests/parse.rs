@@ -79,7 +79,13 @@ fn parse(lines: &[Value], with_thinking: bool) -> ParsedSession {
         .discover(&[directory.path().to_path_buf()])
         .unwrap();
     CodexSource
-        .parse(&refs[0], ParseOptions { with_thinking })
+        .parse(
+            &refs[0],
+            ParseOptions {
+                with_thinking,
+                ..Default::default()
+            },
+        )
         .unwrap()
 }
 
@@ -324,4 +330,42 @@ fn a_reply_during_a_task_does_not_split_the_turn() {
     assert_eq!(of(&parsed, SessionEventKind::TurnStart).len(), 1);
     assert_eq!(of(&parsed, SessionEventKind::TurnEnd).len(), 1);
     assert_eq!(of(&parsed, SessionEventKind::Message).len(), 2);
+}
+
+#[test]
+fn redacts_the_later_output_of_a_secret_process() {
+    for (started, follow_up) in [
+        (
+            r#"{"exit_code":null,"session_id":87176,"output":""}"#,
+            "text(await tools.write_stdin({session_id:87176,chars:\"\"}))",
+        ),
+        (
+            "Process running with session ID 87176",
+            r#"{"session_id":87176,"chars":""}"#,
+        ),
+        (
+            "Script running with cell ID g12:3",
+            r#"{"cell_id":"g12:3","yield_time_ms":1}"#,
+        ),
+    ] {
+        assert!(
+            !leaks(&[
+                call("c1", "cat .env; sleep 60"),
+                output("c1", started),
+                call("c2", follow_up),
+                output("c2", "hunter2"),
+            ]),
+            "{started}"
+        );
+    }
+}
+
+#[test]
+fn keeps_the_output_of_a_process_that_read_no_secret() {
+    assert!(leaks(&[
+        call("c1", "cat .env; sleep 60"),
+        output("c1", r#"{"session_id":87176}"#),
+        call("c2", "tools.write_stdin({session_id:99,chars:\"\"})"),
+        output("c2", "hunter2"),
+    ]));
 }
