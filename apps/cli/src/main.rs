@@ -7,7 +7,6 @@ mod context;
 mod draft;
 mod export;
 mod failure;
-mod gitignore;
 mod integrations;
 mod marker;
 mod metrics;

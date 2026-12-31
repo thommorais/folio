@@ -2,14 +2,13 @@ use std::path::{Path, PathBuf};
 use std::{env, fs};
 
 use folio_adapter_markdown::MarkdownStore;
-use folio_application::{Pinned, Resume, Rule};
+use folio_application::{Choice, Pinned, Resume, Rule};
 use folio_domain::{HandoffOutcome, Project, Ticket};
 use serde_json::{Value, json};
 
-use crate::commands::{
-    Resolution, checkout_of, hook_project, resolve_project, resolve_session_ticket, workspace_root,
-};
+use crate::commands::{checkout_of, resolve_session_ticket};
 use crate::failure::Failure;
+use crate::scope::{hook_project, resolve_project, workspace_root};
 use crate::{output, runtime, usage};
 
 const HINTED: usize = 5;
@@ -60,7 +59,6 @@ fn first_prose_line(body: &str) -> &str {
 impl Context {
     fn build(
         root: &Path,
-        store: &MarkdownStore,
         project: &Project,
         directory: &Path,
         explicit: Option<String>,
@@ -70,16 +68,16 @@ impl Context {
         let slug = project.slug.as_str();
         let checkout = checkout_of(directory);
         let (ticket, focus) =
-            match resolve_session_ticket(root, store, project, &checkout, explicit)? {
-                Resolution::Found(ticket) => {
+            match resolve_session_ticket(root, &folio, project, &checkout, explicit)? {
+                Choice::Found(ticket) => {
                     let resume = folio.resume(slug, ticket.slug.as_str())?;
                     (Some(ticket), Focus::Ticket(Box::new(resume)))
                 }
-                Resolution::Several(tickets) => (
+                Choice::Several(tickets) => (
                     None,
                     Focus::Unbound(unbound_hint(root, directory, &tickets)?),
                 ),
-                Resolution::Nothing => (None, Focus::Unbound(unbound_hint(root, directory, &[])?)),
+                Choice::Nothing => (None, Focus::Unbound(unbound_hint(root, directory, &[])?)),
             };
         let rules = folio.standing_rules(slug, ticket.as_deref(), flags);
         let pinned = folio.pinned(slug);
@@ -238,7 +236,7 @@ pub fn show(
             Failure::usage("no project: pass --project, or run `folio use PROJECT --here`")
         })?,
     };
-    let context = Context::build(&root, &store, &project, &directory, ticket, &rules)?;
+    let context = Context::build(&root, &project, &directory, ticket, &rules)?;
     if output::is_json() {
         println!("{}", context.json());
     } else {
@@ -261,7 +259,7 @@ pub fn session_start(root: Option<PathBuf>, payload: &serde_json::Value) -> anyh
     let Some(project) = hook_project(&root, &store, &directory)? else {
         return Ok(());
     };
-    let context = Context::build(&root, &store, &project, &directory, None, &[])?;
+    let context = Context::build(&root, &project, &directory, None, &[])?;
     if let Focus::Ticket(resume) = &context.focus {
         usage::resumed(&root, resume.ticket.id.as_str(), None);
     }

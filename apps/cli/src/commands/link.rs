@@ -2,8 +2,8 @@ use std::path::PathBuf;
 
 use folio_domain::relation::RelationKind;
 
-use super::workspace_root;
 use crate::cli::LinkCommand;
+use crate::scope::workspace_root;
 use crate::{output, runtime, scope};
 
 pub(super) fn run(

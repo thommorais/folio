@@ -1923,7 +1923,7 @@ fn purging_a_deleted_ticket_detaches_its_sessions() {
     std::fs::write(
         &path,
         format!(
-            "---\nid: s1\nkind: session\nproject: {}\nticket: {id}\nagent: claude\nsource_session_id: s1\nstatus: ended\nstarted_at: 2026-12-03T12:00:00Z\ncreated_at: 2026-12-03T12:00:00Z\nupdated_at: 2026-12-03T12:00:00Z\n---\n",
+            "---\nid: s1\nkind: session\nproject: {}\nticket: {id}\nagent: claude-code\nsource_session_id: s1\nstatus: ended\nstarted_at: 2026-12-03T12:00:00Z\ncreated_at: 2026-12-03T12:00:00Z\nupdated_at: 2026-12-03T12:00:00Z\n---\n",
             project["id"].as_str().unwrap()
         ),
     )

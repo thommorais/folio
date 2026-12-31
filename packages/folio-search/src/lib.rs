@@ -611,7 +611,8 @@ mod tests {
         use folio_application::ports::{
             ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource,
             InterviewEventStore, InterviewStore, KnowledgeStore, PlanStore, ProjectStore,
-            RelationStore, TicketEventStore, TicketStore, WorkspaceStore,
+            RelationStore, SessionEventStore, SessionStore, TicketEventStore, TicketStore,
+            WorkspaceStore,
         };
 
         struct ClockAt;
@@ -640,6 +641,8 @@ mod tests {
         let feedback: Arc<dyn FeedbackStore> = store.clone();
         let knowledge: Arc<dyn KnowledgeStore> = store.clone();
         let relations: Arc<dyn RelationStore> = store.clone();
+        let sessions: Arc<dyn SessionStore> = store.clone();
+        let session_events: Arc<dyn SessionEventStore> = store.clone();
         let workspace: Arc<dyn WorkspaceStore> = store;
         Folio::new(
             projects,
@@ -654,6 +657,8 @@ mod tests {
             feedback,
             knowledge,
             relations,
+            sessions,
+            session_events,
             workspace,
             Arc::new(ClockAt),
             Arc::new(Ids),

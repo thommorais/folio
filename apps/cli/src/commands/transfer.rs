@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use folio_adapter_markdown::MarkdownStore;
 
-use super::{resolve_project, workspace_root};
+use crate::scope::{resolve_project, workspace_root};
 use crate::{output, runtime, scope, transfer};
 
 pub(super) fn export(

@@ -1,13 +1,17 @@
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 
+use folio_adapter_git::git_output;
 use folio_adapter_markdown::MarkdownStore;
 use folio_application::ports::SessionStore;
 use folio_domain::TicketFilter;
 use folio_domain::flags::{Flag, FlagKind, FlagLimits};
 
-use super::{checkout_of, git_output, resolve_project, workspace_root};
-use crate::{output, runtime, scope};
+use super::checkout_of;
+use crate::{
+    output, runtime,
+    scope::{self, resolve_project, workspace_root},
+};
 
 pub(super) fn list(
     root: Option<PathBuf>,

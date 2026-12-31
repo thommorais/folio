@@ -14,7 +14,6 @@ use dto::{
     SearchHitDto, SyncReportDto, SyncStatusDto, TicketDto, TicketEventDto, VerifyRunDto,
     WaitingReviewDto, WorkspaceDto,
 };
-use folio_adapter_markdown::MarkdownStore;
 use folio_application::ports::SyncPort;
 use folio_domain::{SearchKind, TicketFilter};
 use folio_search::{SearchFilter, SearchIndex};
@@ -806,14 +805,10 @@ fn show_window_eventually(handle: tauri::AppHandle) {
     });
 }
 
-fn session_store(workspace: &WorkspaceState) -> MarkdownStore {
-    MarkdownStore::new(workspace.root.clone())
-}
-
 #[tauri::command]
 fn list_sessions(project: String, state: State<'_, AppState>) -> Result<Vec<SessionDto>, String> {
     with_workspace(&state, |workspace| {
-        sessions::list_sessions(&workspace.folio, &session_store(workspace), &project)
+        sessions::list_sessions(&workspace.folio, &project)
     })
 }
 
@@ -824,12 +819,7 @@ fn show_session(
     state: State<'_, AppState>,
 ) -> Result<SessionDetailDto, String> {
     with_workspace(&state, |workspace| {
-        sessions::show_session(
-            &workspace.folio,
-            &session_store(workspace),
-            &project,
-            &reference,
-        )
+        sessions::show_session(&workspace.folio, &project, &reference)
     })
 }
 
@@ -841,13 +831,7 @@ fn attach_session(
     state: State<'_, AppState>,
 ) -> Result<SessionDto, String> {
     state.write(|workspace| {
-        sessions::attach_session(
-            &workspace.folio,
-            &session_store(workspace),
-            &project,
-            &reference,
-            &ticket,
-        )
+        sessions::attach_session(&workspace.folio, &project, &reference, &ticket)
     })
 }
 
@@ -859,12 +843,7 @@ fn summarize_session(
 ) -> Result<EntryDto, String> {
     state
         .write(|workspace| {
-            sessions::summarize_session(
-                &workspace.folio,
-                &session_store(workspace),
-                &project,
-                &reference,
-            )
+            sessions::summarize_session(&workspace.folio, &project, &reference)
         })
         .map(|entry| EntryDto::from(&entry))
 }

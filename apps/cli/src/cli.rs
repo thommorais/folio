@@ -1299,6 +1299,22 @@ impl Agent {
 
 #[derive(Subcommand)]
 pub enum CaptureCommand {
+    #[command(flatten)]
+    Action(CaptureAction),
+    #[command(about = "Take a hook event: a Claude payload, or a normalized observation")]
+    Hook {
+        #[arg(required_unless_present = "observed", conflicts_with = "observed")]
+        event: Option<String>,
+        #[arg(
+            long = "event",
+            help = "the lifecycle event of a normalized observation"
+        )]
+        observed: Option<String>,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum CaptureAction {
     Import {
         path: Option<PathBuf>,
         #[arg(
@@ -1334,16 +1350,6 @@ pub enum CaptureCommand {
         once: bool,
         #[arg(long)]
         with_thinking: bool,
-    },
-    #[command(about = "Take a hook event: a Claude payload, or a normalized observation")]
-    Hook {
-        #[arg(required_unless_present = "observed", conflicts_with = "observed")]
-        event: Option<String>,
-        #[arg(
-            long = "event",
-            help = "the lifecycle event of a normalized observation"
-        )]
-        observed: Option<String>,
     },
     Prune {
         #[arg(long, default_value_t = 90)]

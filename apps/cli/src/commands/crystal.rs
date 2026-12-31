@@ -1,7 +1,8 @@
 use std::path::PathBuf;
 
-use super::{read_text, workspace_root};
+use super::read_text;
 use crate::cli::CrystalCommand;
+use crate::scope::workspace_root;
 use crate::{output, runtime, scope};
 
 pub(super) fn run(

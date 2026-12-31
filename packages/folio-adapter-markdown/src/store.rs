@@ -94,7 +94,7 @@ impl MarkdownStore {
 
     fn session_path(&self, project: &Path, session: &Session) -> PathBuf {
         self.sessions_dir(project)
-            .join(format!("{}.md", session_name(project, session)))
+            .join(format!("{}.md", session.storage_key()))
     }
 
     fn decisions_dir(&self, project: &Path) -> PathBuf {
@@ -767,22 +767,18 @@ impl SessionStore for MarkdownStore {
         source_session_id: &str,
     ) -> DomainResult<Option<Session>> {
         let project = self.project_dir_by_id(project)?;
-        for owner in [agent, CLAUDE_CODE] {
-            let name = session_storage_key(owner, source_session_id);
-            let path = self.sessions_dir(&project).join(format!("{name}.md"));
-            if !path.exists() {
-                continue;
-            }
-            let (frontmatter, _) = read_record(&path)?;
-            if frontmatter.kind != "session" {
-                continue;
-            }
-            let session = frontmatter.into_session()?;
-            if session.agent == agent && session.source_session_id == source_session_id {
-                return Ok(Some(session));
-            }
+        let name = session_storage_key(agent, source_session_id);
+        let path = self.sessions_dir(&project).join(format!("{name}.md"));
+        if !path.exists() {
+            return Ok(None);
         }
-        Ok(None)
+        let (frontmatter, _) = read_record(&path)?;
+        if frontmatter.kind != "session" {
+            return Ok(None);
+        }
+        let session = frontmatter.into_session()?;
+        let same = session.agent == agent && session.source_session_id == source_session_id;
+        Ok(same.then_some(session))
     }
 
     fn list(&self, project: &Id) -> DomainResult<Vec<Session>> {
@@ -804,7 +800,7 @@ impl SessionBlobStore for MarkdownStore {
         let name = blob_id.strip_prefix("sha256:").unwrap_or(blob_id);
         let path = project
             .join("sessions")
-            .join(session_name(&project, session))
+            .join(session.storage_key())
             .join("blobs")
             .join(name);
         if let Some(parent) = path.parent() {
@@ -818,7 +814,7 @@ impl SessionBlobStore for MarkdownStore {
         let name = blob_id.strip_prefix("sha256:").unwrap_or(blob_id);
         let path = project
             .join("sessions")
-            .join(session_name(&project, session))
+            .join(session.storage_key())
             .join("blobs")
             .join(name);
         fs::read(&path).map_err(|error| {
@@ -834,7 +830,7 @@ impl SessionBlobStore for MarkdownStore {
         let project = self.project_dir_by_id(&session.project_id)?;
         let path = project
             .join("sessions")
-            .join(session_name(&project, session))
+            .join(session.storage_key())
             .join("blobs");
         let entries = match fs::read_dir(&path) {
             Ok(entries) => entries,
@@ -965,20 +961,10 @@ impl SessionEventFile {
     }
 }
 
-fn session_name(project: &Path, session: &Session) -> String {
-    let bare = session_storage_key(CLAUDE_CODE, &session.source_session_id);
-    let stored = read_record(&project.join("sessions").join(format!("{bare}.md")));
-    if stored.is_ok_and(|(frontmatter, _)| frontmatter.id == session.id.as_str()) {
-        bare
-    } else {
-        session.storage_key()
-    }
-}
-
 fn session_events_path(project: &Path, session: &Session) -> PathBuf {
     project
         .join("sessions")
-        .join(session_name(project, session))
+        .join(session.storage_key())
         .join("events.ndjson")
 }
 

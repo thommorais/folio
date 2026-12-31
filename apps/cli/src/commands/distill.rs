@@ -3,13 +3,15 @@ use std::path::PathBuf;
 
 use anyhow::bail;
 use folio_adapter_markdown::MarkdownStore;
-use folio_application::ports::SessionStore;
 use folio_application::{Candidate, CandidateKind};
 use folio_domain::classification::classification;
 
-use super::{find_session, read_text, resolve_project, workspace_root};
+use super::read_text;
 use crate::failure::Failure;
-use crate::{output, runtime, scope};
+use crate::{
+    output, runtime,
+    scope::{self, resolve_project, workspace_root},
+};
 
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -66,7 +68,7 @@ pub(super) fn run(
     let store = MarkdownStore::new(root.clone());
     let folio = runtime::build(root);
     let bound = resolve_project(&store, &project)?;
-    let session = find_session(SessionStore::list(&store, &bound.id)?, session)?;
+    let session = folio.session(&bound, session)?;
     let proposals = folio.distill(&project, &session.source_session_id, found, apply)?;
     output::proposals(&proposals, apply);
     Ok(())

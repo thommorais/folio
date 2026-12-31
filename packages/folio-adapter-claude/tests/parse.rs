@@ -11,7 +11,7 @@ fn fixture(with_thinking: bool) -> (tempfile::TempDir, ParsedSession) {
     fs::create_dir_all(root.join("encoded")).unwrap();
     let path = root.join("encoded/abc.jsonl");
     let lines = vec![
-        json!({"type": "session-owner", "sessionId": "abc"}),
+        json!({"type": "mode", "sessionId": "abc"}),
         json!({
             "type": "user",
             "uuid": "u1",
@@ -284,4 +284,27 @@ fn discovers_a_symlinked_transcript() {
     let refs = ClaudeSource.discover(&[link]).unwrap();
 
     assert_eq!(refs[0].source_session_id, "link");
+}
+
+#[test]
+fn a_first_line_without_a_time_takes_the_first_time_of_the_transcript() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("abc.jsonl");
+    let lines = [
+        json!({"type": "mode", "sessionId": "abc"}),
+        json!({"type": "user", "uuid": "u1", "timestamp": "2026-01-02T10:00:00Z", "message": {"role": "user", "content": "hello"}}),
+        json!({"type": "assistant", "uuid": "a1", "timestamp": "2026-01-02T10:05:00Z", "message": {"role": "assistant", "stop_reason": "end_turn", "content": [{"type": "text", "text": "hi"}]}}),
+    ];
+    fs::write(&path, lines.map(|line| line.to_string()).join("\n")).unwrap();
+    let references = ClaudeSource.discover(&[path]).unwrap();
+
+    let parsed = ClaudeSource
+        .parse(&references[0], ParseOptions::default())
+        .unwrap();
+
+    let time = |minute| format!("2026-01-02T10:{minute}:00+00:00");
+    assert_eq!(parsed.started_at.to_rfc3339(), time("00"));
+    assert_eq!(parsed.ended_at.unwrap().to_rfc3339(), time("05"));
+    assert_eq!(parsed.events[0].at.to_rfc3339(), time("00"));
+    assert_eq!(parsed.events.last().unwrap().at.to_rfc3339(), time("05"));
 }

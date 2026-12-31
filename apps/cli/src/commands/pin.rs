@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use super::workspace_root;
+use crate::scope::workspace_root;
 use crate::{output, runtime, scope};
 
 pub(super) fn pin(

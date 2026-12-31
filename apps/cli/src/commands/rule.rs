@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
-use super::workspace_root;
 use crate::cli::RuleCommand;
+use crate::scope::workspace_root;
 use crate::{output, runtime, scope};
 
 pub(super) fn run(

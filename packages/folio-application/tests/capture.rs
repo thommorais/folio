@@ -1,6 +1,6 @@
 use chrono::{DateTime, Duration, TimeZone, Utc};
-use folio_application::capture::{command_mentions_secret_path, mentions_secret_path};
-use folio_application::capture_service::{TurnEnds, pending_turns};
+use folio_application::secrets::{command_mentions_secret_path, mentions_secret_path};
+use folio_application::snapshots::{TurnEnds, carry_snapshots, pending_turns};
 use folio_domain::{SessionActor, SessionEvent, SessionEventKind};
 use serde_json::{Value, json};
 
@@ -167,4 +167,57 @@ fn a_pending_turn_reports_when_its_work_stopped() {
         pending_turns(&events(&rows), TurnEnds::Confirmed)[0].worked_at,
         start()
     );
+}
+
+fn from_lines(rows: &[(SessionEventKind, Value)], lines: &[&str]) -> Vec<SessionEvent> {
+    let mut events = events(rows);
+    for (event, line) in events.iter_mut().zip(lines) {
+        event.raw_hash = (*line).to_string();
+    }
+    events
+}
+
+fn carried(earlier: &[SessionEvent], mut now: Vec<SessionEvent>) -> Value {
+    carry_snapshots(earlier, &mut now);
+    let last = now.last().unwrap();
+    assert_eq!(last.kind, SessionEventKind::Snapshot);
+    assert_eq!(last.seq as usize, now.len());
+    let payload: Value = serde_json::from_str(&last.payload).unwrap();
+    payload["turn_seq"].clone()
+}
+
+#[test]
+fn a_snapshot_moves_with_the_lines_it_covers() {
+    let earlier = from_lines(
+        &[tool("Read"), tool("Write"), end("ended"), snapshot(3)],
+        &["a", "b", "derived", ""],
+    );
+    let now = from_lines(&[tool("Write"), end("ended")], &["b", "derived"]);
+
+    assert_eq!(carried(&earlier, now), 2);
+}
+
+#[test]
+fn a_snapshot_whose_lines_are_gone_covers_no_turn() {
+    let earlier = from_lines(
+        &[tool("Write"), end("ended"), snapshot(2)],
+        &["a", "derived", ""],
+    );
+    let now = from_lines(&[tool("Write"), end("ended")], &["b", "derived"]);
+
+    assert_eq!(carried(&earlier, now), Value::Null);
+}
+
+#[test]
+fn events_without_a_line_hash_do_not_move_a_snapshot() {
+    let earlier = from_lines(
+        &[tool("Write"), end("ended"), snapshot(2)],
+        &["", "derived", ""],
+    );
+    let now = from_lines(
+        &[tool("Write"), end("ended"), tool("Write"), end("ended")],
+        &["", "derived", "", "derived"],
+    );
+
+    assert_eq!(carried(&earlier, now), Value::Null);
 }

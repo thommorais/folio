@@ -7,7 +7,7 @@ use folio_application::Folio;
 use folio_application::ports::{
     ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore,
     InterviewStore, KnowledgeStore, LockGuard, PlanStore, ProjectStore, RelationStore,
-    TicketEventStore, TicketStore, WorkspaceLock, WorkspaceStore,
+    SessionEventStore, SessionStore, TicketEventStore, TicketStore, WorkspaceLock, WorkspaceStore,
 };
 use folio_domain::Id;
 
@@ -53,6 +53,8 @@ pub fn build(root: PathBuf) -> Folio {
     let feedback: Arc<dyn FeedbackStore> = store.clone();
     let knowledge: Arc<dyn KnowledgeStore> = store.clone();
     let relations: Arc<dyn RelationStore> = store.clone();
+    let sessions: Arc<dyn SessionStore> = store.clone();
+    let session_events: Arc<dyn SessionEventStore> = store.clone();
     let workspace: Arc<dyn WorkspaceStore> = store;
     Folio::new(
         projects,
@@ -67,6 +69,8 @@ pub fn build(root: PathBuf) -> Folio {
         feedback,
         knowledge,
         relations,
+        sessions,
+        session_events,
         workspace,
         Arc::new(SystemClock),
         Arc::new(UlidSource),

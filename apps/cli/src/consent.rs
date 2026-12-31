@@ -1,8 +1,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, bail};
-use folio_application::capture_service::{ConsentNotice, ConsentPort};
+use anyhow::Context;
+use folio_application::capture_service::{Consent, ConsentNotice, ConsentPort};
 use folio_domain::{CapturePolicy, DomainError, DomainResult};
 use serde::{Deserialize, Serialize};
 
@@ -11,18 +11,18 @@ const FILE: &str = ".folio/capture.toml";
 #[derive(Default, Serialize, Deserialize)]
 struct Stored {
     #[serde(default)]
-    consents: Vec<Consent>,
+    consents: Vec<Given>,
 }
 
 #[derive(Serialize, Deserialize)]
-struct Consent {
+struct Given {
     directory: String,
     policy: String,
     thinking: bool,
 }
 
-impl Consent {
-    fn covers(&self, asked: &Consent) -> bool {
+impl Given {
+    fn covers(&self, asked: &Given) -> bool {
         Path::new(&asked.directory).starts_with(&self.directory)
             && self.policy == asked.policy
             && self.thinking == asked.thinking
@@ -42,20 +42,20 @@ pub struct Notices<'a> {
 }
 
 impl ConsentPort for Notices<'_> {
-    fn announce(&self, notice: &ConsentNotice) -> DomainResult<()> {
+    fn announce(&self, notice: &ConsentNotice) -> DomainResult<Consent> {
         announce(self.root, self.channel, notice)
             .map_err(|error| DomainError::Storage(format!("{error:#}")))
     }
 }
 
-fn announce(root: &Path, channel: Channel, notice: &ConsentNotice) -> anyhow::Result<()> {
+fn announce(root: &Path, channel: Channel, notice: &ConsentNotice) -> anyhow::Result<Consent> {
     let ConsentNotice {
         source,
         policy,
         thinking,
         dry_run,
     } = *notice;
-    let consent = Consent {
+    let consent = Given {
         directory: directory_of(source)?,
         policy: policy.as_str().to_string(),
         thinking,
@@ -67,13 +67,10 @@ fn announce(root: &Path, channel: Channel, notice: &ConsentNotice) -> anyhow::Re
         Err(error) => return Err(error).with_context(|| format!("read {}", file.display())),
     };
     if stored.consents.iter().any(|given| given.covers(&consent)) {
-        return Ok(());
+        return Ok(Consent::Shown);
     }
     if channel == Channel::Unseen {
-        bail!(
-            "the capture notice for {} was not shown yet",
-            consent.directory
-        );
+        return Ok(Consent::Pending);
     }
     let sessions = root.join("projects/<project>/sessions");
     let committed = match policy {
@@ -99,13 +96,15 @@ fn announce(root: &Path, channel: Channel, notice: &ConsentNotice) -> anyhow::Re
         eprintln!("{text}");
     }
     if dry_run {
-        return Ok(());
+        return Ok(Consent::Shown);
     }
     stored.consents.push(consent);
     if let Some(parent) = file.parent() {
         fs::create_dir_all(parent)?;
     }
-    fs::write(&file, toml::to_string(&stored)?).with_context(|| format!("write {}", file.display()))
+    fs::write(&file, toml::to_string(&stored)?)
+        .with_context(|| format!("write {}", file.display()))?;
+    Ok(Consent::Shown)
 }
 
 fn directory_of(source: &Path) -> anyhow::Result<String> {

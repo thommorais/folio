@@ -21,13 +21,16 @@ mod resolve;
 mod resume;
 mod rules;
 mod search;
-mod session_summary;
+mod sessions;
 mod tags;
 mod tickets;
 mod workspace;
 
 pub mod input;
 pub mod ports;
+pub mod secrets;
+pub mod snapshots;
+pub mod transcript;
 
 use std::sync::Arc;
 
@@ -35,8 +38,8 @@ use folio_domain::{Entry, Id, Knowledge, Plan, Project, Ticket};
 
 use crate::ports::{
     ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore,
-    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, RelationStore, TicketEventStore,
-    TicketStore, WorkspaceStore,
+    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, RelationStore, SessionEventStore,
+    SessionStore, TicketEventStore, TicketStore, WorkspaceStore,
 };
 
 pub use crate::crystals::Crystal;
@@ -55,6 +58,7 @@ pub use crate::relations::Linked;
 pub use crate::removal::{PurgeFilter, Purged, Removal};
 pub use crate::resume::Resume;
 pub use crate::rules::Rule;
+pub use crate::sessions::Choice;
 pub use crate::tags::TagCount;
 
 pub struct Folio {
@@ -70,6 +74,8 @@ pub struct Folio {
     feedback: Arc<dyn FeedbackStore>,
     knowledge: Arc<dyn KnowledgeStore>,
     relations: Arc<dyn RelationStore>,
+    sessions: Arc<dyn SessionStore>,
+    session_events: Arc<dyn SessionEventStore>,
     workspace: Arc<dyn WorkspaceStore>,
     clock: Arc<dyn Clock>,
     ids: Arc<dyn IdSource>,
@@ -100,6 +106,8 @@ impl Folio {
         feedback: Arc<dyn FeedbackStore>,
         knowledge: Arc<dyn KnowledgeStore>,
         relations: Arc<dyn RelationStore>,
+        sessions: Arc<dyn SessionStore>,
+        session_events: Arc<dyn SessionEventStore>,
         workspace: Arc<dyn WorkspaceStore>,
         clock: Arc<dyn Clock>,
         ids: Arc<dyn IdSource>,
@@ -124,6 +132,8 @@ impl Folio {
             feedback,
             knowledge: Arc::new(live::Live(knowledge)),
             relations,
+            sessions,
+            session_events,
             workspace,
             clock,
             ids,
