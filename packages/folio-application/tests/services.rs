@@ -3476,6 +3476,7 @@ fn summary_keeps(kind: EntryKind, meta: &[(&str, &str)]) {
 
     assert_ne!(summary.id, written.id);
     assert_eq!(repeated.id, summary.id);
+    assert_eq!(repeated.outcome(), outcome);
     assert_eq!(
         EntryStore::get(memory.as_ref(), &written.id).unwrap(),
         written
@@ -3532,5 +3533,38 @@ fn a_session_summary_keeps_the_draft_of_another_agent() {
             ("session", "abc"),
             ("draft", "true"),
         ],
+    );
+}
+
+#[test]
+fn a_replaced_entry_is_not_stored_when_it_is_invalid() {
+    let memory = Arc::new(Memory::new());
+    let folio = folio_on(memory.clone());
+    let project = project(&folio);
+    let ticket = ticket(&folio, &project, "Callback");
+    let written = session_entry(&folio, &ticket, EntryKind::Handoff, &[]);
+    let replace = |body: &str, meta: BTreeMap<String, String>| {
+        folio.replace_entry(
+            project.slug.as_str(),
+            written.id.as_str(),
+            body.to_string(),
+            meta,
+        )
+    };
+
+    let without_outcome = replace("New text", BTreeMap::new());
+    let without_body = replace("  ", written.meta.clone());
+
+    assert_eq!(
+        without_outcome.unwrap_err(),
+        DomainError::Required { field: "outcome" }
+    );
+    assert_eq!(
+        without_body.unwrap_err(),
+        DomainError::Required { field: "body" }
+    );
+    assert_eq!(
+        EntryStore::get(memory.as_ref(), &written.id).unwrap(),
+        written
     );
 }

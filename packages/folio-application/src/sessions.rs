@@ -104,6 +104,9 @@ impl Folio {
         if !session.model.is_empty() {
             meta.insert("model".to_string(), session.model.clone());
         }
+        if let Some(outcome) = outcome {
+            meta.insert("outcome".to_string(), outcome.as_str().to_string());
+        }
         let existing = self
             .entries_for_ticket(project.slug.as_str(), ticket.slug.as_str(), kind)?
             .into_iter()

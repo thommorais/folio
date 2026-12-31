@@ -1,5 +1,5 @@
 use folio_application::Folio;
-use folio_application::input::{DecisionFilter, FeedbackFilter, SearchQuery};
+use folio_application::input::{DecisionFilter, EntryUpdate, FeedbackFilter, SearchQuery};
 use folio_domain::{
     Decision, DecisionStatus, DomainResult, Entry, EntryFilter, EntryKind, Feedback,
     FeedbackStatus, Knowledge, Plan, SearchHit, SearchKind, TicketEvent,
@@ -52,7 +52,15 @@ pub fn save_entry(
     body: String,
 ) -> DomainResult<Entry> {
     let current = folio.get_entry(project, reference)?;
-    folio.replace_entry(project, reference, body, current.meta)
+    folio.update_entry(
+        project,
+        current.kind,
+        current.id.as_str(),
+        EntryUpdate {
+            body: Some(body),
+            ..EntryUpdate::default()
+        },
+    )
 }
 
 pub fn ticket_events(folio: &Folio, project: &str, ticket: &str) -> DomainResult<Vec<TicketEvent>> {
@@ -285,6 +293,26 @@ mod tests {
         assert_eq!(saved.id, entry.id);
         assert_eq!(saved.body, "New body");
         assert_eq!(show_entry(&workspace.folio, "acme", "architecture").unwrap().body, "New body");
+    }
+
+    #[test]
+    fn saving_an_edited_draft_ends_the_draft() {
+        let workspace = workspace();
+        let mut entry = draft(folio_domain::EntryKind::Doc, "Architecture", "Body");
+        entry.meta.insert("draft".to_string(), "true".to_string());
+        entry.meta.insert("session".to_string(), "abc".to_string());
+        let entry = workspace.folio.write_entry(entry).unwrap();
+
+        let saved = save_entry(
+            &workspace.folio,
+            "acme",
+            entry.id.as_str(),
+            "New body".to_string(),
+        )
+        .unwrap();
+
+        assert!(!saved.is_draft());
+        assert_eq!(saved.meta["session"], "abc");
     }
 
     #[test]

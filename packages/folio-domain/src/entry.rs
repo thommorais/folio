@@ -254,6 +254,17 @@ impl Entry {
         Ok(())
     }
 
+    pub fn replace(
+        &mut self,
+        body: impl Into<String>,
+        meta: BTreeMap<String, String>,
+        now: DateTime<Utc>,
+    ) -> DomainResult<()> {
+        self.set_body(body, now)?;
+        self.meta = meta;
+        self.validate()
+    }
+
     pub fn set_tags(&mut self, tags: Vec<String>, now: DateTime<Utc>) -> DomainResult<()> {
         self.tags = normalize_tags(tags)?;
         self.updated_at = now;

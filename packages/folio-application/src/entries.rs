@@ -177,9 +177,7 @@ impl Folio {
     ) -> DomainResult<Entry> {
         let project = self.project(project_ref)?;
         let mut entry = self.entry_by_ref(&project, reference)?;
-        entry.body = body;
-        entry.meta = meta;
-        entry.updated_at = self.clock.now();
+        entry.replace(body, meta, self.clock.now())?;
         self.entries.put(self.stamped(&mut entry))?;
         Ok(entry)
     }
