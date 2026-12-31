@@ -186,7 +186,7 @@ fn checkout_traps(evidence: &Evidence) -> Vec<String> {
             previous.branch
         ));
     }
-    if let Some(commit) = previous.meta.get("commit")
+    if let Some(commit) = previous.commit()
         && git_output(".", &["merge-base", "--is-ancestor", commit, "HEAD"]).is_err()
     {
         lines.push(format!(
@@ -198,7 +198,7 @@ fn checkout_traps(evidence: &Evidence) -> Vec<String> {
 }
 
 fn known_commit(handoff: &Entry) -> Option<&str> {
-    let commit = handoff.meta.get("commit")?;
+    let commit = handoff.commit()?;
     let object = format!("{commit}^{{commit}}");
     git_output(".", &["cat-file", "-e", &object]).ok()?;
     Some(commit)

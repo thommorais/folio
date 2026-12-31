@@ -14,6 +14,7 @@ pub mod interview_patch;
 pub mod knowledge;
 pub mod plan;
 pub mod project;
+pub mod provenance;
 pub mod relation;
 pub mod search;
 pub mod session;
@@ -39,6 +40,7 @@ pub use interview_patch::{InterviewPatch, QuestionPatch};
 pub use knowledge::Knowledge;
 pub use plan::{Plan, PlanFilter, PlanStatus};
 pub use project::{CapturePolicy, Project, has_tags};
+pub use provenance::{EntrySource, Provenance};
 pub use search::{SearchHit, SearchKind, search_snippet};
 pub use session::{
     CLAUDE_CODE, Session, SessionActor, SessionEvent, SessionEventKind, SessionStatus,

@@ -22,9 +22,10 @@ use folio_application::{
 use folio_domain::classification::classification;
 use folio_domain::{
     CLAUDE_CODE, CapturePolicy, DecisionContent, DecisionOption, DecisionStatus, DomainError,
-    EntryFilter, EntryKind, FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id,
-    InterviewOption, InterviewStatus, InterviewTerm, PlanFilter, PlanStatus, Priority,
-    QuestionStatus, SearchKind, SessionStatus, Size, Slug, Status, TicketFilter, Wayfinder,
+    EntryFilter, EntryKind, EntrySource, FeedbackAnchor, FeedbackKind, FeedbackStatus,
+    HandoffOutcome, Id, InterviewOption, InterviewStatus, InterviewTerm, PlanFilter, PlanStatus,
+    Priority, Provenance, QuestionStatus, SearchKind, SessionStatus, Size, Slug, Status,
+    TicketFilter, Wayfinder,
 };
 use folio_search::{SearchFilter, SearchIndex};
 
@@ -499,10 +500,10 @@ fn hand_off(request: Stop) -> anyhow::Result<Handoff> {
         allow_dirty,
         hook_session,
     } = request;
-    let mut meta = provenance_meta();
+    let mut provenance = current_provenance();
     let checkout = current_checkout(&root)?;
     if let Some(checkout) = &checkout {
-        meta.insert("commit".to_string(), checkout.head.clone());
+        provenance.set_commit(&checkout.head);
         if !checkout.uncommitted.is_empty() {
             let changes = checkout.uncommitted.join(", ");
             if !(allow_dirty || drafting.auto || drafting.draft) {
@@ -510,9 +511,9 @@ fn hand_off(request: Stop) -> anyhow::Result<Handoff> {
                     "uncommitted changes: {changes}; commit, then run this again, or pass --allow-dirty"
                 )));
             }
-            meta.insert("uncommitted".to_string(), changes);
+            provenance.set_uncommitted(changes);
             if drafting.auto {
-                meta.insert("dirty".to_string(), "true".to_string());
+                provenance.mark_dirty();
             }
         }
     }
@@ -522,33 +523,29 @@ fn hand_off(request: Stop) -> anyhow::Result<Handoff> {
         .map(draft::transcript)
         .transpose()?;
     if let Some(transcript) = &transcript {
-        meta.insert("session".to_string(), transcript.session.clone());
+        provenance.set_session(&transcript.session);
     }
     if drafting.auto {
-        meta.insert("draft".to_string(), "true".to_string());
+        provenance.mark_draft();
     }
     let from_hook = hook_session.is_some();
     if let Some(session) = hook_session {
-        meta.insert("source".to_string(), "hook".to_string());
-        meta.insert("session".to_string(), session);
+        provenance.set_source(EntrySource::Hook);
+        provenance.set_session(session);
     }
-    stamp_model(&root, &mut meta);
+    stamp_model(&root, &mut provenance);
     let written = note.as_deref().map(read_text).transpose()?;
 
     let _lock = runtime::lock(root.clone())?;
     let folio = runtime::build(root.clone());
     let ticket = folio.get_ticket(&project, &ticket)?;
     let handoffs = folio.entries_for_ticket(&project, ticket.id.as_str(), EntryKind::Handoff)?;
-    let session = meta.get("session").cloned();
+    let session = provenance.session();
     let (drafts, finished): (Vec<_>, Vec<_>) = handoffs.into_iter().partition(|handoff| {
-        session.is_some()
-            && handoff.meta.get("session") == session.as_ref()
-            && handoff.meta.contains_key("draft")
+        session.is_some() && handoff.session() == session && handoff.is_draft()
     });
-    let wrote_one = session.is_some()
-        && finished
-            .iter()
-            .any(|handoff| handoff.meta.get("session") == session.as_ref());
+    let wrote_one =
+        session.is_some() && finished.iter().any(|handoff| handoff.session() == session);
     if from_hook && wrote_one {
         return Ok(Handoff::Kept);
     }
@@ -578,7 +575,8 @@ fn hand_off(request: Stop) -> anyhow::Result<Handoff> {
         .and_then(|_| open_pull_request())
         .unwrap_or_default();
     let branch = branch.unwrap_or_default();
-    meta.insert("outcome".to_string(), outcome.as_str().to_string());
+    provenance.set_outcome(outcome);
+    let meta = provenance.into();
     let entry = match drafts.first() {
         Some(existing) if drafting.auto || drafting.yes => {
             let id = existing.id.as_str();
@@ -723,7 +721,7 @@ fn worklog(
         body: read_text(&body)?,
         tags: Vec::new(),
         outcome: None,
-        meta: evidence_meta(&root, evidence)?,
+        meta: evidence_provenance(&root, evidence)?.into(),
     })?;
     if output::is_json() {
         output::entry(&entry);
@@ -733,21 +731,14 @@ fn worklog(
     Ok(())
 }
 
-fn evidence_meta(root: &Path, evidence: Evidence) -> anyhow::Result<BTreeMap<String, String>> {
-    let mut meta = stamped_meta(root);
+fn evidence_provenance(root: &Path, evidence: Evidence) -> anyhow::Result<Provenance> {
+    let mut provenance = stamped_provenance(root);
     if let (Some(run_id), Some(passed), Some(failed)) =
         (evidence.run_id, evidence.passed, evidence.failed)
     {
-        meta.insert("source".to_string(), "folio-verify".to_string());
-        meta.insert("run_id".to_string(), run_id);
-        meta.insert("passed".to_string(), passed.to_string());
-        meta.insert("failed".to_string(), failed.to_string());
-        if let Some(checks) = evidence.checks {
-            folio_domain::parse_check_results(&checks)?;
-            meta.insert("checks".to_string(), checks);
-        }
+        provenance.set_verify_run(run_id, passed, failed, evidence.checks)?;
     }
-    Ok(meta)
+    Ok(provenance)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -813,25 +804,25 @@ fn note(
         body,
         tags,
         outcome,
-        meta: stamped_meta(&root),
+        meta: stamped_provenance(&root).into(),
     })?;
     output::entry(&entry);
     Ok(())
 }
 
-fn stamped_meta(root: &Path) -> BTreeMap<String, String> {
-    let mut meta = provenance_meta();
-    stamp_model(root, &mut meta);
-    meta
+fn stamped_provenance(root: &Path) -> Provenance {
+    let mut provenance = current_provenance();
+    stamp_model(root, &mut provenance);
+    provenance
 }
 
-fn stamp_model(root: &Path, meta: &mut BTreeMap<String, String>) {
+fn stamp_model(root: &Path, provenance: &mut Provenance) {
     let model = env::var("FOLIO_MODEL")
         .ok()
         .filter(|model| !model.is_empty())
-        .or_else(|| captured_model(root, meta.get("session")?));
+        .or_else(|| captured_model(root, provenance.session()?));
     if let Some(model) = model {
-        meta.insert("model".to_string(), model);
+        provenance.set_model(model);
     }
 }
 
@@ -851,9 +842,8 @@ fn captured_model(root: &Path, session: &str) -> Option<String> {
         .filter(|model| !model.is_empty())
 }
 
-fn provenance_meta() -> BTreeMap<String, String> {
-    let mut meta = BTreeMap::new();
-    meta.insert("source".to_string(), "cli".to_string());
+fn current_provenance() -> Provenance {
+    let mut provenance = Provenance::new(EntrySource::Cli);
     let agent = env::var("FOLIO_AGENT").ok().unwrap_or_else(|| {
         if env::var("CLAUDECODE").is_ok() {
             "claude-code".to_string()
@@ -863,7 +853,7 @@ fn provenance_meta() -> BTreeMap<String, String> {
             "human".to_string()
         }
     });
-    meta.insert("agent".to_string(), agent);
+    provenance.set_agent(agent);
     for key in [
         "CLAUDE_CODE_SESSION_ID",
         "CLAUDE_SESSION_ID",
@@ -873,14 +863,14 @@ fn provenance_meta() -> BTreeMap<String, String> {
         if let Ok(value) = env::var(key)
             && !value.is_empty()
         {
-            meta.insert("session".to_string(), value);
+            provenance.set_session(value);
             break;
         }
     }
     if let Ok(cwd) = env::current_dir() {
-        meta.insert("cwd".to_string(), cwd.display().to_string());
+        provenance.set_cwd(cwd.display().to_string());
     }
-    meta
+    provenance
 }
 
 fn feedback(
@@ -2162,7 +2152,7 @@ fn entries(
                 body: read_text(&body)?,
                 tags,
                 outcome: None,
-                meta: classified(stamped_meta(&root), &classify)?,
+                meta: classified(stamped_provenance(&root).into(), &classify)?,
             };
             output::entry(&folio.write_entry(input)?);
         }
@@ -2304,7 +2294,7 @@ fn logs(root: Option<PathBuf>, project: Option<String>, command: LogCommand) -> 
                 body: read_text(&body)?,
                 tags,
                 outcome: None,
-                meta: stamped_meta(&root),
+                meta: stamped_provenance(&root).into(),
             };
             output::entry(&folio.write_entry(input)?);
         }
@@ -2393,7 +2383,7 @@ fn handoffs(
                 body: read_text(&body)?,
                 tags,
                 outcome: Some(HandoffOutcome::parse(&outcome)?),
-                meta: stamped_meta(&root),
+                meta: stamped_provenance(&root).into(),
             };
             output::entry(&folio.write_entry(input)?);
         }
@@ -3351,21 +3341,19 @@ fn write_hook_checkpoint(root: Option<PathBuf>, payload: &serde_json::Value) -> 
         },
         questions,
     );
-    let last = resume.logs.iter().find(|log| {
-        log.meta
-            .get("source")
-            .is_some_and(|source| source == "hook")
-            && log.meta.get("session") == Some(&target.session)
-    });
+    let last = resume
+        .logs
+        .iter()
+        .find(|log| log.comes_from(EntrySource::Hook, &target.session));
     if last.is_some_and(|log| log.body.trim_end() == body.trim_end()) {
         return Ok(());
     }
-    let mut meta = provenance_meta();
-    meta.insert("source".to_string(), "hook".to_string());
-    meta.insert("session".to_string(), target.session);
-    stamp_model(&target.root, &mut meta);
+    let mut provenance = current_provenance();
+    provenance.set_source(EntrySource::Hook);
+    provenance.set_session(target.session);
+    stamp_model(&target.root, &mut provenance);
     if let Some(checkout) = &checkout {
-        meta.insert("commit".to_string(), checkout.head.clone());
+        provenance.set_commit(&checkout.head);
     }
     folio.write_entry(NewEntry {
         origin: EntryOrigin {
@@ -3384,7 +3372,7 @@ fn write_hook_checkpoint(root: Option<PathBuf>, payload: &serde_json::Value) -> 
         body,
         tags: Vec::new(),
         outcome: None,
-        meta,
+        meta: provenance.into(),
     })?;
     Ok(())
 }
