@@ -40,6 +40,24 @@ struct Document {
 }
 
 const CHECK_INTERVAL: Duration = Duration::from_secs(1);
+const SECONDS_PER_DAY: i64 = 86_400;
+const RECENCY_HALF_LIFE_DAYS: f64 = 90.0;
+const OLDEST_RECENCY: f64 = 0.7;
+const WORK_NOTE_WEIGHT: f64 = OLDEST_RECENCY;
+
+fn kind_weight(kind: SearchKind) -> f64 {
+    match kind {
+        SearchKind::Journal | SearchKind::Handoff | SearchKind::Log | SearchKind::Resolution => {
+            WORK_NOTE_WEIGHT
+        }
+        _ => 1.0,
+    }
+}
+
+fn recency(updated_at: i64, newest: i64) -> f64 {
+    let days = (newest - updated_at) / SECONDS_PER_DAY;
+    OLDEST_RECENCY + (1.0 - OLDEST_RECENCY) * 0.5f64.powf(days as f64 / RECENCY_HALF_LIFE_DAYS)
+}
 
 #[derive(Clone, Debug, Default)]
 pub struct SearchFilter {
@@ -336,7 +354,7 @@ impl SearchIndex {
             });
         }
 
-        let mut scored: Vec<(usize, u32)> = candidates
+        let found: Vec<usize> = candidates
             .unwrap_or_default()
             .into_iter()
             .filter(|index| {
@@ -349,6 +367,15 @@ impl SearchIndex {
                         .is_none_or(|at| document.created_at <= at)
                     && !filter.without.contains(&document.id)
             })
+            .collect();
+        let newest = found
+            .iter()
+            .map(|index| self.documents[*index].updated_at)
+            .max()
+            .unwrap_or_default();
+
+        let mut scored: Vec<(usize, u32)> = found
+            .into_iter()
             .map(|index| {
                 let document = &self.documents[index];
                 let mut score = 0u32;
@@ -372,10 +399,10 @@ impl SearchIndex {
                         score += 2;
                     }
                 }
-                (
-                    index,
-                    score * (50 + (document.importance * 100.0).round() as u32),
-                )
+                let weight = (0.5 + document.importance)
+                    * kind_weight(document.kind)
+                    * recency(document.updated_at, newest);
+                (index, (f64::from(score) * weight * 100.0).round() as u32)
             })
             .collect();
 
@@ -488,6 +515,76 @@ mod tests {
 
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].title, "How dense does the graph get");
+    }
+
+    const DAY: i64 = 86_400;
+
+    fn retry_index(ticket_age: i64, doc_age: i64) -> SearchIndex {
+        let mut index = index();
+        for (position, age) in [(0, ticket_age), (2, doc_age)] {
+            let document = &mut index.documents[position];
+            document.title_tokens.push("retry".to_string());
+            document.updated_at = (10_000 - age) * DAY;
+        }
+        index
+            .inverted
+            .insert("retry".to_string(), vec![(0, 2), (2, 2)]);
+        index
+    }
+
+    fn ids(index: &SearchIndex) -> Vec<String> {
+        index
+            .query("retry", &SearchFilter::default(), 10)
+            .into_iter()
+            .map(|hit| hit.id.to_string())
+            .collect()
+    }
+
+    #[test]
+    fn a_newer_record_beats_an_older_one_with_the_same_match() {
+        assert_eq!(ids(&retry_index(400, 0)), ["d1", "t1"]);
+        assert_eq!(ids(&retry_index(0, 400)), ["t1", "d1"]);
+    }
+
+    #[test]
+    fn a_new_body_match_does_not_beat_an_old_title_match() {
+        let mut index = retry_index(5_000, 0);
+        let doc = &mut index.documents[2];
+        doc.title_tokens.pop();
+        doc.body_tokens.push("retry".to_string());
+
+        assert_eq!(ids(&index), ["t1", "d1"]);
+    }
+
+    #[test]
+    fn records_less_than_a_day_apart_keep_the_kind_order() {
+        let mut index = retry_index(0, 0);
+        index.documents[2].updated_at += DAY / 2;
+
+        assert_eq!(ids(&index), ["t1", "d1"]);
+    }
+
+    #[test]
+    fn a_new_work_note_does_not_beat_an_old_ticket_with_the_same_match() {
+        for kind in [
+            SearchKind::Journal,
+            SearchKind::Handoff,
+            SearchKind::Log,
+            SearchKind::Resolution,
+        ] {
+            let mut index = retry_index(5_000, 0);
+            index.documents[2].kind = kind;
+
+            assert_eq!(ids(&index), ["t1", "d1"], "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn importance_can_outweigh_age() {
+        let mut index = retry_index(400, 0);
+        index.documents[0].importance = 1.0;
+
+        assert_eq!(ids(&index), ["t1", "d1"]);
     }
 
     #[test]
