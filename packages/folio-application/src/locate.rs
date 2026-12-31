@@ -58,10 +58,9 @@ impl Folio {
                 "{} {reference} in any project",
                 target.name()
             ))),
-            _ => Err(DomainError::Conflict(format!(
-                "several projects have the {} {reference}; pass --project",
-                target.name()
-            ))),
+            _ => Err(DomainError::SeveralProjects {
+                record: format!("{} {reference}", target.name()),
+            }),
         }
     }
 

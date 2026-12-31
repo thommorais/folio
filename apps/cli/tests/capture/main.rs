@@ -5,4 +5,6 @@ mod levels;
 mod observations;
 mod redaction;
 mod snapshots;
+mod summary;
 mod support;
+mod unreadable;

@@ -7,8 +7,8 @@ use folio_domain::{
     DomainError, DomainResult, Entry, EntryKind, Feedback, FeedbackAnchor, FeedbackCorrection,
     FeedbackKind, FeedbackMessage, FeedbackStatus, Id, Interview, InterviewAction, InterviewAnswer,
     InterviewEvent, InterviewMessage, InterviewOption, InterviewQuestion, InterviewRecommendation,
-    InterviewStatus, InterviewTerm, Knowledge, Plan, PlanStatus, Priority, Project, QuestionStatus,
-    Session, SessionStatus, Size, Slug, Status, Ticket, Wayfinder,
+    InterviewStatus, InterviewTerm, Knowledge, Plan, PlanStatus, Priority, Project, Provenance,
+    QuestionStatus, Session, SessionStatus, Size, Slug, Status, Ticket, Wayfinder,
 };
 use serde::{Deserialize, Serialize};
 
@@ -1066,9 +1066,9 @@ impl Frontmatter {
             Some(value) => Some(Slug::parse(value)?),
             None => None,
         };
-        let mut meta = self.meta;
+        let mut provenance = Provenance::from(self.meta);
         if let Some(outcome) = self.outcome {
-            meta.insert("outcome".to_string(), outcome);
+            provenance.restore_outcome(outcome);
         }
         let mut entry = Entry::create(
             Id::parse(&self.id)?,
@@ -1080,7 +1080,7 @@ impl Frontmatter {
             self.title,
             body,
             self.tags,
-            meta,
+            provenance.into(),
             self.created_at,
         )?;
         entry.branch = self.branch;

@@ -48,6 +48,8 @@ pub struct Options {
     pub changed: Vec<String>,
 }
 
+pub const SKIP_REASON: &str = "--skip";
+
 const PATH_EXTENSIONS: [&str; 8] = ["js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts"];
 
 pub fn build(profile: &Profile, options: &Options) -> Vec<Step> {
@@ -65,7 +67,7 @@ pub fn build(profile: &Profile, options: &Options) -> Vec<Step> {
 fn step_for(profile: &Profile, options: &Options, check: Check) -> Step {
     if options.skip.contains(&check) {
         return Step {
-            reason: "--skip".into(),
+            reason: SKIP_REASON.into(),
             ..Step::new(check, Status::Skipped)
         };
     }

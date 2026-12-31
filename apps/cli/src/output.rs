@@ -1239,6 +1239,11 @@ pub fn ticket_events(events: &[TicketEvent]) {
         if let Some(fields) = event.meta.get("fields") {
             print!("  {fields}");
         }
+        for key in ["forced", "interview"] {
+            if let Some(value) = event.meta.get(key) {
+                print!("  {key}: {value}");
+            }
+        }
         println!();
     }
 }

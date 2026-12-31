@@ -88,9 +88,9 @@ impl Record {
 
 fn single(mut records: Vec<Record>, reference: &str) -> DomainResult<Record> {
     if records.len() > 1 {
-        return Err(DomainError::Conflict(format!(
-            "{reference} names more than one record; add --kind ticket, doc or knowledge"
-        )));
+        return Err(DomainError::SeveralRecords {
+            reference: reference.to_string(),
+        });
     }
     records
         .pop()

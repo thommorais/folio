@@ -1028,7 +1028,10 @@ fn a_ticket_gets_the_run_log() {
     let evidence = &calls[0].0[8..];
     assert_eq!(evidence[0], "--run-id");
     assert!(!evidence[1].is_empty());
-    assert_eq!(evidence[2..], ["--passed", "0", "--failed", "1"]);
+    assert_eq!(
+        evidence[2..],
+        ["--passed", "0", "--failed", "1", "--checks", "test=fail"]
+    );
     assert!(calls[0].1.contains("## folio-verify: 1 check failed"));
     assert!(calls[0].1.contains("- Goal: g"));
     assert!(
@@ -1040,6 +1043,12 @@ fn a_ticket_gets_the_run_log() {
 #[test]
 fn an_older_folio_still_gets_the_run_log() {
     let dir = fixture("test:\n\t@true\n");
+    for (unknown, wanted) in [(&["--checks"][..], 2), (&["--run-id", "--checks"][..], 2)] {
+        older_folio_gets_the_run_log(&dir, unknown, wanted);
+    }
+}
+
+fn older_folio_gets_the_run_log(dir: &TempDir, unknown: &'static [&str], wanted: usize) {
     let mut h = harness();
     let calls = FolioCalls::default();
     let record = Arc::clone(&calls);
@@ -1048,21 +1057,20 @@ fn an_older_folio_still_gets_the_run_log() {
             .lock()
             .unwrap()
             .push((argv.to_vec(), stdin.to_string()));
-        let known = !argv.iter().any(|arg| arg == "--run-id");
+        let refused = argv.iter().find(|arg| unknown.contains(&arg.as_str()));
+        let known = refused.is_none();
         Ok(Ran {
             stdout: if known { "wl1\n".into() } else { String::new() },
-            stderr: if known {
-                String::new()
-            } else {
-                "error: unexpected argument '--run-id' found".into()
-            },
+            stderr: refused.map_or_else(String::new, |flag| {
+                format!("error: unexpected argument '{flag}' found")
+            }),
             code: if known { 0 } else { 2 },
         })
     });
 
     let (_, r, _) = h.full(&[
         "--repo",
-        path(&dir),
+        path(dir),
         "--scope",
         "test",
         "--no-desktop",
@@ -1070,7 +1078,7 @@ fn an_older_folio_still_gets_the_run_log() {
         "abc",
     ]);
 
-    assert_eq!(calls.lock().unwrap().len(), 2);
+    assert_eq!(calls.lock().unwrap().len(), wanted);
     assert!(
         has_note(&r, "Wrote the run log to ticket abc as work log wl1."),
         "{r}"

@@ -64,6 +64,10 @@ impl CaptureSource for CodexSource {
     }
 }
 
+fn modified_at(path: &Path) -> Option<DateTime<Utc>> {
+    Some(fs::metadata(path).ok()?.modified().ok()?.into())
+}
+
 fn session_of(path: &Path) -> DomainResult<Option<SessionRef>> {
     let mut first = String::new();
     BufReader::new(fs::File::open(path).map_err(io_error)?)
@@ -76,6 +80,7 @@ fn session_of(path: &Path) -> DomainResult<Option<SessionRef>> {
     Ok(value["payload"]["id"].as_str().map(|id| SessionRef {
         path: path.to_path_buf(),
         source_session_id: id.to_string(),
+        modified_at: modified_at(path),
     }))
 }
 

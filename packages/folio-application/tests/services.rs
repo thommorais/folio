@@ -1,27 +1,38 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-use chrono::{DateTime, TimeZone, Utc};
-use folio_application::ports::{
-    ClaimStore, Clock, DecisionStore, EntryStore, FeedbackStore, IdSource, InterviewEventStore,
-    InterviewStore, KnowledgeStore, PlanStore, ProjectStore, RelationStore, SessionEventStore,
-    SessionStore, TicketEventStore, TicketStore, WorkspaceInfo, WorkspaceStore,
+use chrono::{DateTime, Duration, TimeZone, Utc};
+use folio_application::capture::{
+    CaptureSource, IgnoredFiles, ParseOptions, ParsedSession, SessionRef,
 };
+use folio_application::capture_service::{
+    CaptureService, Consent, ConsentNotice, ConsentPort, ImportRequest, RawArchive, Trigger,
+    WorkTree,
+};
+use folio_application::ports::{
+    ClaimStore, Clock, CommitHistory, DecisionStore, EntryStore, FeedbackStore, FileChange,
+    IdSource, InterviewEventStore, InterviewStore, KnowledgeStore, PlanStore, ProjectStore,
+    RelationStore, Revision, SessionBlobStore, SessionEventStore, SessionStore, TicketEventStore,
+    TicketStore, WorkspaceInfo, WorkspaceStore,
+};
+use folio_application::snapshots::WorkTreeState;
 use folio_application::{
-    DecisionFilter, EntryUpdate, FeedbackFilter, Folio, InterviewFilter, KnowledgeFilter,
-    KnowledgeUpdate, NewAnswer, NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection,
-    NewFeedbackMessage, NewInterview, NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate,
-    ProjectUpdate, PurgeFilter, SearchQuery, TicketUpdate,
+    Checkout, DecisionFilter, EntryOrigin, EntryUpdate, FeedbackFilter, Finding, Folio, HandedOff,
+    HandoffMode, HandoffRequest, InterviewFilter, KnowledgeFilter, KnowledgeUpdate, NewAnswer,
+    NewDecision, NewEntry, NewFeedback, NewFeedbackCorrection, NewFeedbackMessage, NewInterview,
+    NewKnowledge, NewPlan, NewQuestion, NewTicket, PlanUpdate, ProjectUpdate, PurgeFilter,
+    ReviewImport, Target, TicketUpdate,
 };
 use folio_domain::audit::Archived;
+use folio_domain::flags::FlagKind;
 use folio_domain::relation::Relation;
 use folio_domain::{
     Claim, Decision, DecisionContent, DecisionOption, DecisionStatus, DomainError, DomainResult,
-    Entry, EntryKind, Feedback, FeedbackAnchor, FeedbackKind, FeedbackStatus, HandoffOutcome, Id,
-    Interview, InterviewEvent, InterviewOption, InterviewPatch, InterviewRecommendation,
-    InterviewStatus, InterviewTerm, Knowledge, Plan, PlanStatus, Priority, Project, QuestionPatch,
-    QuestionStatus, Session, SessionEvent, Size, Slug, Status, Ticket, TicketEvent, TicketFilter,
-    Wayfinder,
+    Entry, EntryKind, EntrySource, Feedback, FeedbackAnchor, FeedbackKind, FeedbackStatus,
+    HandoffOutcome, Id, Interview, InterviewEvent, InterviewOption, InterviewPatch,
+    InterviewRecommendation, InterviewStatus, InterviewTerm, Knowledge, Plan, PlanStatus, Priority,
+    Project, Provenance, QuestionPatch, QuestionStatus, Session, SessionEvent, SessionStatus, Size,
+    Slug, Status, Ticket, TicketEvent, TicketFilter, Wayfinder,
 };
 use folio_domain::{EntryFilter, PlanFilter};
 
@@ -34,6 +45,7 @@ struct Memory {
     plans: Mutex<Vec<Plan>>,
     entries: Mutex<Vec<Entry>>,
     decisions: Mutex<Vec<Decision>>,
+    decision_versions: Mutex<Vec<Decision>>,
     interviews: Mutex<Vec<Interview>>,
     interview_events: Mutex<Vec<InterviewEvent>>,
     feedback: Mutex<Vec<Feedback>>,
@@ -41,6 +53,7 @@ struct Memory {
     relations: Mutex<Vec<(Id, Relation)>>,
     sessions: Mutex<Vec<Session>>,
     session_events: Mutex<BTreeMap<String, Vec<SessionEvent>>>,
+    blobs: Mutex<BTreeMap<(Id, String), Vec<u8>>>,
     workspace: Mutex<WorkspaceInfo>,
 }
 
@@ -86,6 +99,27 @@ impl SessionStore for Memory {
     }
 }
 
+impl SessionBlobStore for Memory {
+    fn put_blob(&self, session: &Session, blob: &str, bytes: &[u8]) -> DomainResult<()> {
+        let key = (session.id.clone(), blob.to_string());
+        self.blobs.lock().unwrap().insert(key, bytes.to_vec());
+        Ok(())
+    }
+
+    fn get_blob(&self, session: &Session, blob: &str) -> DomainResult<Vec<u8>> {
+        let key = (session.id.clone(), blob.to_string());
+        let blobs = self.blobs.lock().unwrap();
+        let found = blobs.get(&key).cloned();
+        found.ok_or_else(|| DomainError::NotFound(format!("blob {blob}")))
+    }
+
+    fn retain_blobs(&self, session: &Session, kept: &[&str]) -> DomainResult<()> {
+        let mut blobs = self.blobs.lock().unwrap();
+        blobs.retain(|(owner, blob), _| *owner != session.id || kept.contains(&blob.as_str()));
+        Ok(())
+    }
+}
+
 impl SessionEventStore for Memory {
     fn replace(&self, session: &Session, events: &[SessionEvent]) -> DomainResult<()> {
         let mut stored = self.session_events.lock().unwrap();
@@ -115,6 +149,10 @@ impl WorkspaceStore for Memory {
 
     fn info(&self) -> DomainResult<WorkspaceInfo> {
         Ok(self.workspace.lock().unwrap().clone())
+    }
+
+    fn revision(&self) -> DomainResult<Revision> {
+        Ok(Revision::default())
     }
 }
 
@@ -375,6 +413,12 @@ impl DecisionStore for Memory {
     fn put(&self, decision: &Decision) -> DomainResult<()> {
         let mut decisions = self.decisions.lock().unwrap();
         if let Some(existing) = decisions.iter_mut().find(|item| item.id == decision.id) {
+            if existing.version < decision.version {
+                self.decision_versions
+                    .lock()
+                    .unwrap()
+                    .push(existing.clone());
+            }
             *existing = decision.clone();
         } else {
             decisions.push(decision.clone());
@@ -409,6 +453,17 @@ impl DecisionStore for Memory {
             .unwrap()
             .iter()
             .filter(|decision| &decision.project_id == project)
+            .cloned()
+            .collect())
+    }
+
+    fn versions(&self, project: &Id, number: u32) -> DomainResult<Vec<Decision>> {
+        Ok(self
+            .decision_versions
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|decision| &decision.project_id == project && decision.number == number)
             .cloned()
             .collect())
     }
@@ -605,37 +660,8 @@ fn folio() -> Folio {
 }
 
 fn folio_on(memory: Arc<Memory>) -> Folio {
-    let projects: Arc<dyn ProjectStore> = memory.clone();
-    let tickets: Arc<dyn TicketStore> = memory.clone();
-    let ticket_events: Arc<dyn TicketEventStore> = memory.clone();
-    let claims: Arc<dyn ClaimStore> = memory.clone();
-    let plans: Arc<dyn PlanStore> = memory.clone();
-    let entries: Arc<dyn EntryStore> = memory.clone();
-    let decisions: Arc<dyn DecisionStore> = memory.clone();
-    let interviews: Arc<dyn InterviewStore> = memory.clone();
-    let interview_events: Arc<dyn InterviewEventStore> = memory.clone();
-    let feedback: Arc<dyn FeedbackStore> = memory.clone();
-    let knowledge: Arc<dyn KnowledgeStore> = memory.clone();
-    let relations: Arc<dyn RelationStore> = memory.clone();
-    let sessions: Arc<dyn SessionStore> = memory.clone();
-    let session_events: Arc<dyn SessionEventStore> = memory.clone();
-    let workspace: Arc<dyn WorkspaceStore> = memory;
     Folio::new(
-        projects,
-        tickets,
-        ticket_events,
-        claims,
-        plans,
-        entries,
-        decisions,
-        interviews,
-        interview_events,
-        feedback,
-        knowledge,
-        relations,
-        sessions,
-        session_events,
-        workspace,
+        memory,
         Arc::new(FixedClock(now())),
         Arc::new(Sequence(Mutex::new(0))),
     )
@@ -827,37 +853,6 @@ fn writes_entries_and_resumes() {
 }
 
 #[test]
-fn searches_across_records() {
-    let folio = folio();
-    let project = project(&folio);
-    let entry = ticket(&folio, &project, "OAuth callback");
-    folio
-        .write_entry(NewEntry {
-            origin: Default::default(),
-            project: project.slug.to_string(),
-            kind: EntryKind::Doc,
-            ticket: Some(entry.slug.to_string()),
-            plan: None,
-            title: Some("Provider quirks".to_string()),
-            slug: None,
-            body: "The provider replays the callback".to_string(),
-            tags: Vec::new(),
-            outcome: None,
-            meta: BTreeMap::new(),
-        })
-        .unwrap();
-    let hits = folio
-        .search(&SearchQuery {
-            text: "replays".to_string(),
-            project: Some(project.slug.to_string()),
-            kind: None,
-        })
-        .unwrap();
-    assert_eq!(hits.len(), 1);
-    assert_eq!(hits[0].kind, folio_domain::SearchKind::Doc);
-}
-
-#[test]
 fn rejects_stale_ticket_update() {
     let folio = folio();
     let project = project(&folio);
@@ -943,6 +938,10 @@ fn records_and_supersedes_decisions() {
         .unwrap();
     assert_eq!(revised.version, 2);
     assert_eq!(revised.content.context, "Revised context");
+    let earlier = folio.decision_versions(project.slug.as_str(), 1).unwrap();
+    assert_eq!(earlier.len(), 1);
+    assert_eq!(earlier[0].version, 1);
+    assert_eq!(earlier[0].content.context, "State must survive a database");
     let accepted = folio.accept_decision(project.slug.as_str(), 1).unwrap();
     assert_eq!(accepted.status, DecisionStatus::Accepted);
     let listed = folio
@@ -1134,79 +1133,6 @@ fn runs_an_interview() {
 }
 
 #[test]
-fn searches_decisions_and_interviews() {
-    let folio = folio();
-    let project = project(&folio);
-    let content = DecisionContent::create(
-        "Portable storage",
-        "The portable choice",
-        vec![],
-        vec![],
-        "",
-        "",
-        "",
-        vec![],
-        vec![],
-        vec![],
-    )
-    .unwrap();
-    folio
-        .create_decision(
-            project.slug.as_str(),
-            NewDecision {
-                content,
-                issue: None,
-                interview_id: None,
-                question_id: String::new(),
-                supersedes: None,
-                created_by: "tester".to_string(),
-                slug: None,
-            },
-        )
-        .unwrap();
-    let interview = folio
-        .create_interview(
-            project.slug.as_str(),
-            NewInterview {
-                topic: "Portable interview".to_string(),
-                issue: None,
-                terms: Vec::new(),
-                created_by: "tester".to_string(),
-            },
-        )
-        .unwrap();
-    folio
-        .add_question(
-            project.slug.as_str(),
-            interview.slug.as_str(),
-            NewQuestion {
-                title: "Portable question".to_string(),
-                body: "Keep the files portable.".to_string(),
-                options: Vec::new(),
-                deps: Vec::new(),
-                round: None,
-            },
-        )
-        .unwrap();
-    let hits = folio
-        .search(&SearchQuery {
-            text: "portable".to_string(),
-            project: Some(project.slug.to_string()),
-            kind: None,
-        })
-        .unwrap();
-    assert_eq!(hits.len(), 2);
-    assert!(
-        hits.iter()
-            .any(|hit| hit.kind == folio_domain::SearchKind::Decision)
-    );
-    assert!(
-        hits.iter()
-            .any(|hit| hit.kind == folio_domain::SearchKind::Interview)
-    );
-}
-
-#[test]
 fn records_feedback_and_threads() {
     let folio = folio();
     let project = project(&folio);
@@ -1306,36 +1232,6 @@ fn reopens_closed_feedback_only() {
         folio.get_feedback(slug, id).unwrap().status,
         FeedbackStatus::Open
     );
-}
-
-#[test]
-fn searches_feedback() {
-    let folio = folio();
-    let project = project(&folio);
-    folio
-        .create_feedback(
-            project.slug.as_str(),
-            NewFeedback {
-                issue: None,
-                kind: FeedbackKind::Doc,
-                page: "/".to_string(),
-                host: "localhost".to_string(),
-                widget_id: String::new(),
-                anchor: FeedbackAnchor::default(),
-                content: "Shorten this paragraph.".to_string(),
-                author: "tester".to_string(),
-            },
-        )
-        .unwrap();
-    let hits = folio
-        .search(&SearchQuery {
-            text: "paragraph".to_string(),
-            project: Some(project.slug.to_string()),
-            kind: Some(folio_domain::SearchKind::Feedback),
-        })
-        .unwrap();
-    assert_eq!(hits.len(), 1);
-    assert_eq!(hits[0].kind, folio_domain::SearchKind::Feedback);
 }
 
 #[test]
@@ -3166,7 +3062,7 @@ fn delete_all(folio: &Folio) {
 }
 
 #[test]
-fn deleting_hides_records_from_reads_and_search() {
+fn deleting_hides_records_from_reads() {
     let (folio, _) = deleter();
 
     delete_all(&folio);
@@ -3183,13 +3079,6 @@ fn deleting_hides_records_from_reads_and_search() {
         ..TicketFilter::default()
     };
     assert!(folio.list_tickets("acme-web", &all).unwrap().is_empty());
-    let hits = folio
-        .search(&SearchQuery {
-            text: "work".to_string(),
-            ..SearchQuery::default()
-        })
-        .unwrap();
-    assert!(hits.is_empty());
 }
 
 #[test]
@@ -3414,4 +3303,959 @@ fn picks_the_latest_verify_run_of_each_ticket() {
 
     assert_eq!(runs.len(), 1);
     assert_eq!(runs[&verified.id].id, "newest");
+}
+
+fn attached_session(memory: &Memory, project: &Project, ticket: &Ticket) -> Session {
+    let mut session = Session::create(
+        Id::new("session-1"),
+        project.id.clone(),
+        "claude-code",
+        "abc",
+        "Callback",
+        "/tmp/acme",
+        "main",
+        "",
+        "model",
+        now(),
+        SessionStatus::Ended,
+        BTreeMap::new(),
+    )
+    .unwrap();
+    session.attach(ticket.id.clone(), now());
+    SessionStore::put(memory, &session).unwrap();
+    session
+}
+
+fn session_entry(folio: &Folio, ticket: &Ticket, kind: EntryKind, meta: &[(&str, &str)]) -> Entry {
+    folio
+        .write_entry(NewEntry {
+            origin: Default::default(),
+            project: "acme-web".to_string(),
+            kind,
+            ticket: Some(ticket.slug.to_string()),
+            plan: None,
+            title: None,
+            slug: None,
+            body: "Written by hand".to_string(),
+            tags: Vec::new(),
+            outcome: (kind == EntryKind::Handoff).then_some(HandoffOutcome::Succeeded),
+            meta: meta
+                .iter()
+                .map(|(key, value)| (key.to_string(), value.to_string()))
+                .collect(),
+        })
+        .unwrap()
+}
+
+fn summary_keeps(kind: EntryKind, meta: &[(&str, &str)]) {
+    let memory = Arc::new(Memory::new());
+    let folio = folio_on(memory.clone());
+    let project = project(&folio);
+    let ticket = ticket(&folio, &project, "Callback");
+    let session = attached_session(&memory, &project, &ticket);
+    let written = session_entry(&folio, &ticket, kind, meta);
+    let outcome = written.outcome();
+
+    let summary = folio
+        .summarize_session(&project, session.id.as_str(), kind, outcome)
+        .unwrap();
+    let repeated = folio
+        .summarize_session(&project, session.id.as_str(), kind, outcome)
+        .unwrap();
+
+    assert_ne!(summary.id, written.id);
+    assert_eq!(repeated.id, summary.id);
+    assert_eq!(repeated.outcome(), outcome);
+    assert_eq!(
+        EntryStore::get(memory.as_ref(), &written.id).unwrap(),
+        written
+    );
+    let entries = folio
+        .entries_for_ticket(project.slug.as_str(), ticket.slug.as_str(), kind)
+        .unwrap();
+    assert_eq!(entries.len(), 2);
+}
+
+#[test]
+fn a_session_summary_keeps_a_hand_written_log() {
+    summary_keeps(
+        EntryKind::Log,
+        &[
+            ("source", "cli"),
+            ("agent", "claude-code"),
+            ("session", "abc"),
+        ],
+    );
+}
+
+#[test]
+fn a_session_summary_keeps_a_hand_written_handoff() {
+    summary_keeps(
+        EntryKind::Handoff,
+        &[
+            ("source", "cli"),
+            ("agent", "claude-code"),
+            ("session", "abc"),
+        ],
+    );
+}
+
+#[test]
+fn a_session_summary_keeps_a_capture_draft_that_was_edited() {
+    summary_keeps(
+        EntryKind::Log,
+        &[
+            ("source", "capture"),
+            ("agent", "claude-code"),
+            ("session", "abc"),
+        ],
+    );
+}
+
+#[test]
+fn a_session_summary_keeps_the_draft_of_another_agent() {
+    summary_keeps(
+        EntryKind::Log,
+        &[
+            ("source", "capture"),
+            ("agent", "codex"),
+            ("session", "abc"),
+            ("draft", "true"),
+        ],
+    );
+}
+
+#[test]
+fn a_replaced_entry_is_not_stored_when_it_is_invalid() {
+    let memory = Arc::new(Memory::new());
+    let folio = folio_on(memory.clone());
+    let project = project(&folio);
+    let ticket = ticket(&folio, &project, "Callback");
+    let written = session_entry(&folio, &ticket, EntryKind::Handoff, &[]);
+    let replace = |body: &str, meta: BTreeMap<String, String>| {
+        folio.replace_entry(
+            project.slug.as_str(),
+            written.id.as_str(),
+            body.to_string(),
+            meta,
+        )
+    };
+
+    let without_outcome = replace("New text", BTreeMap::new());
+    let without_body = replace("  ", written.meta.clone());
+
+    assert_eq!(
+        without_outcome.unwrap_err(),
+        DomainError::Required { field: "outcome" }
+    );
+    assert_eq!(
+        without_body.unwrap_err(),
+        DomainError::Required { field: "body" }
+    );
+    assert_eq!(
+        EntryStore::get(memory.as_ref(), &written.id).unwrap(),
+        written
+    );
+}
+
+fn gated(folio: &Folio) {
+    folio
+        .update_project(
+            "acme-web",
+            ProjectUpdate {
+                require_verify: Some(true),
+                ..ProjectUpdate::default()
+            },
+        )
+        .unwrap();
+}
+
+#[test]
+fn an_interview_closes_its_ticket_without_a_verify_run_and_the_history_says_so() {
+    let folio = interview_on_a_ticket();
+    gated(&folio);
+    choose(&folio, "q1", "md");
+    folio.skip_question("acme-web", "storage", "q2").unwrap();
+
+    let finished = folio
+        .finish_interview("acme-web", "storage", "Markdown", "# Design", "tester")
+        .unwrap();
+
+    assert_eq!(finished.ticket.status, Status::Done);
+    let events = folio.ticket_events("acme-web", "work").unwrap();
+    let closed = events.last().unwrap();
+    assert_eq!(closed.to, "done");
+    assert_eq!(
+        closed.meta.get("interview").map(String::as_str),
+        Some("storage")
+    );
+}
+
+#[test]
+fn a_forced_answer_is_one_event_with_its_reason() {
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Work");
+    gated(&folio);
+
+    folio
+        .force_resolve_ticket("acme-web", "work", "Shipped", None, "docs only")
+        .unwrap();
+
+    let events = folio.ticket_events("acme-web", "work").unwrap();
+    let closing: Vec<_> = events.iter().filter(|event| event.to == "done").collect();
+    assert_eq!(closing.len(), 1);
+    assert_eq!(closing[0].meta["forced"], "docs only");
+}
+
+#[test]
+fn a_purge_detaches_the_sessions_of_a_purged_ticket() {
+    let memory = Arc::new(Memory::new());
+    let folio = folio_on(memory.clone());
+    let project = project(&folio);
+    let ticket = ticket(&folio, &project, "Work");
+    let session = attached_session(&memory, &project, &ticket);
+    folio.delete_ticket("acme-web", "work").unwrap();
+
+    let purged = folio.purge(&PurgeFilter::default()).unwrap();
+
+    assert_eq!(purged.detached, 1);
+    let kept = folio.session(&project, session.id.as_str()).unwrap();
+    assert_eq!(kept.ticket_id, None);
+}
+
+#[test]
+fn finds_a_captured_session_and_its_blob() {
+    let memory = Arc::new(Memory::new());
+    let folio = folio_on(memory.clone());
+    let project = project(&folio);
+    let ticket = ticket(&folio, &project, "Work");
+    let session = attached_session(&memory, &project, &ticket);
+    memory.put_blob(&session, "b1", b"text").unwrap();
+
+    let found = folio
+        .captured_session(&project, "claude-code", "abc")
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(found.id, session.id);
+    assert_eq!(folio.session_blob(&found, "b1").unwrap(), b"text");
+    assert_eq!(
+        folio.captured_session(&project, "codex", "abc").unwrap(),
+        None
+    );
+}
+
+struct NoFiles;
+
+impl ConsentPort for NoFiles {
+    fn announce(&self, _notice: &ConsentNotice) -> DomainResult<Consent> {
+        Ok(Consent::Shown)
+    }
+}
+
+impl RawArchive for NoFiles {
+    fn write(&self, _agent: &str, _session: &str, _raw: &[u8]) -> DomainResult<()> {
+        Ok(())
+    }
+
+    fn remove(&self, _agent: &str, _session: &str) -> DomainResult<()> {
+        Ok(())
+    }
+}
+
+impl WorkTree for NoFiles {
+    fn state(&self, _directory: &str) -> Option<WorkTreeState> {
+        None
+    }
+}
+
+impl IgnoredFiles for NoFiles {
+    fn is_ignored(&self, _directory: &str, _path: &str) -> bool {
+        false
+    }
+}
+
+impl CaptureSource for NoFiles {
+    fn name(&self) -> &'static str {
+        "claude-code"
+    }
+
+    fn default_roots(&self) -> DomainResult<Vec<std::path::PathBuf>> {
+        Ok(Vec::new())
+    }
+
+    fn discover(&self, _roots: &[std::path::PathBuf]) -> DomainResult<Vec<SessionRef>> {
+        Ok(Vec::new())
+    }
+
+    fn parse(&self, session: &SessionRef, _options: ParseOptions) -> DomainResult<ParsedSession> {
+        Ok(ParsedSession {
+            source_session_id: session.source_session_id.clone(),
+            agent: "claude-code",
+            title: "Callback".to_string(),
+            cwd: String::new(),
+            git_branch: String::new(),
+            git_base: String::new(),
+            model: String::new(),
+            started_at: None,
+            ended_at: None,
+            events: Vec::new(),
+            blobs: Vec::new(),
+            meta: BTreeMap::new(),
+            raw: Vec::new(),
+        })
+    }
+}
+
+fn changed(seconds_ago: Option<i64>) -> SessionRef {
+    SessionRef {
+        path: "/nowhere/abc.jsonl".into(),
+        source_session_id: "abc".to_string(),
+        modified_at: seconds_ago.map(|seconds| now() - Duration::seconds(seconds)),
+    }
+}
+
+fn capture(folio: &Folio, project: &Project, references: &[SessionRef], trigger: Trigger) {
+    let service = CaptureService {
+        folio,
+        raw: &NoFiles,
+        consent: &NoFiles,
+        work_tree: &NoFiles,
+        ignored: &NoFiles,
+    };
+    service
+        .import(&ImportRequest {
+            project: &project.id,
+            source: &NoFiles,
+            origin: std::path::Path::new("/nowhere"),
+            references,
+            ticket: None,
+            with_thinking: false,
+            trigger,
+        })
+        .unwrap();
+}
+
+#[test]
+fn a_session_is_live_when_its_transcript_changed_in_the_last_minute() {
+    for (seconds_ago, status) in [
+        (Some(0), SessionStatus::Live),
+        (Some(59), SessionStatus::Live),
+        (Some(60), SessionStatus::Ended),
+        (Some(-1), SessionStatus::Ended),
+        (None, SessionStatus::Ended),
+    ] {
+        let folio = folio();
+        let project = project(&folio);
+
+        let trigger = Trigger::Import { dry_run: false };
+        capture(&folio, &project, &[changed(seconds_ago)], trigger);
+
+        let session = folio.session(&project, "abc").unwrap();
+        assert_eq!(session.status, status, "{seconds_ago:?}");
+        assert_eq!(session.started_at, now());
+    }
+}
+
+#[test]
+fn a_watch_ends_a_session_when_its_transcript_is_quiet() {
+    let folio = folio();
+    let project = project(&folio);
+    let trigger = Trigger::Import { dry_run: false };
+    capture(&folio, &project, &[changed(Some(5))], trigger);
+    let watch = |seconds_ago: i64| {
+        let watched = [changed(Some(seconds_ago))];
+        let trigger = Trigger::Watch {
+            interval: Duration::seconds(1),
+            watched: &watched,
+        };
+        capture(&folio, &project, &[], trigger);
+        folio.session(&project, "abc").unwrap()
+    };
+
+    assert_eq!(watch(59).status, SessionStatus::Live);
+    let quiet = watch(90);
+
+    assert_eq!(quiet.status, SessionStatus::Ended);
+    assert_eq!(quiet.ended_at, Some(now() - Duration::seconds(90)));
+}
+
+fn names_no_command(error: DomainError) {
+    let text = error.to_string();
+    for detail in ["--", "`folio", "folio-verify"] {
+        assert!(!text.contains(detail), "{text}");
+    }
+}
+
+#[test]
+fn an_error_states_the_problem_without_a_command() {
+    let folio = folio();
+    let project = project(&folio);
+    folio.create_project("Other", "").unwrap();
+    for name in ["acme-web", "other"] {
+        folio.create_ticket(name, titled("Work")).unwrap();
+    }
+    folio
+        .write_entry(linked(EntryKind::Doc, Some("Work"), None, None))
+        .unwrap();
+    gated(&folio);
+
+    names_no_command(
+        folio
+            .set_ticket_status("acme-web", "work", Status::Done)
+            .unwrap_err(),
+    );
+    names_no_command(
+        folio
+            .create_ticket(
+                "acme-web",
+                NewTicket {
+                    status: Some(Status::Done),
+                    ..titled("Shipped")
+                },
+            )
+            .unwrap_err(),
+    );
+    names_no_command(folio.locate(None, Target::Ticket, "work").unwrap_err());
+    names_no_command(folio.pin(project.slug.as_str(), "work", None).unwrap_err());
+}
+
+const COVERED: &str = "types=pass,lint=pass,test=pass,ui=not_configured,security=not_configured";
+
+fn closes_after(runs: &[(&str, &str, &str)]) -> DomainResult<Ticket> {
+    let memory = Arc::new(Memory::new());
+    let folio = folio_on(memory.clone());
+    let project = project(&folio);
+    let work = ticket(&folio, &project, "Work");
+    gated(&folio);
+    for (minute, (passed, failed, checks)) in (0..).zip(runs) {
+        let mut meta = vec![
+            ("source", "folio-verify"),
+            ("run_id", "run"),
+            ("passed", *passed),
+            ("failed", *failed),
+        ];
+        if !checks.is_empty() {
+            meta.push(("checks", *checks));
+        }
+        let entry = session_entry(&folio, &work, EntryKind::Log, &meta);
+        let mut entries = memory.entries.lock().unwrap();
+        let stored = entries.iter_mut().find(|item| item.id == entry.id).unwrap();
+        stored.created_at = now() + Duration::minutes(minute);
+    }
+    folio.set_ticket_status("acme-web", "work", Status::Done)
+}
+
+#[test]
+fn a_passing_run_of_one_check_does_not_hide_a_failed_run_of_another() {
+    assert!(closes_after(&[("0", "1", "test=fail"), ("1", "0", "lint=pass")]).is_err());
+    assert!(
+        closes_after(&[
+            ("2", "1", "types=pass,lint=pass,test=fail"),
+            ("1", "0", "lint=pass")
+        ])
+        .is_err()
+    );
+    assert!(closes_after(&[("3", "0", COVERED), ("0", "1", "test=fail")]).is_err());
+}
+
+#[test]
+fn a_full_passing_run_opens_the_gate() {
+    assert!(closes_after(&[("3", "0", COVERED)]).is_ok());
+    assert!(closes_after(&[("0", "1", "test=fail"), ("3", "0", COVERED)]).is_ok());
+    assert!(closes_after(&[("3", "0", "")]).is_ok());
+}
+
+#[test]
+fn passing_runs_open_the_gate_only_when_they_cover_every_check() {
+    let lint = ("1", "0", "lint=pass");
+    let types = ("1", "0", "types=pass");
+    let rest = ("1", "0", "test=pass,ui=not_configured,security=skipped");
+
+    assert!(closes_after(&[lint, types, rest]).is_ok());
+    let refused = closes_after(&[lint, rest]).unwrap_err().to_string();
+    assert!(refused.contains("types"), "{refused}");
+    assert!(closes_after(&[("0", "0", "types=not_configured,lint=not_configured,test=not_configured,ui=not_configured,security=not_configured")]).is_err());
+}
+
+#[test]
+fn a_failed_run_that_names_no_check_needs_every_check_again() {
+    assert!(closes_after(&[("2", "1", ""), ("1", "0", "test=pass")]).is_err());
+    assert!(closes_after(&[("2", "1", ""), ("3", "0", COVERED)]).is_ok());
+}
+
+fn handoff_on(folio: &Folio, ticket: &str, branch: &str) {
+    folio
+        .write_entry(NewEntry {
+            origin: EntryOrigin {
+                branch: branch.to_string(),
+                ..Default::default()
+            },
+            ..linked(EntryKind::Handoff, None, Some(ticket), None)
+        })
+        .unwrap();
+}
+
+#[test]
+fn drift_flags_tickets_in_progress_with_a_handoff_from_another_branch() {
+    let folio = folio();
+    project(&folio);
+    for (title, status, branch) in [
+        ("Elsewhere", Status::InProgress, Some("feat/nav")),
+        ("Here", Status::InProgress, Some("main")),
+        ("No branch", Status::InProgress, Some("")),
+        ("No handoff", Status::InProgress, None),
+        ("Not started", Status::Open, Some("feat/nav")),
+    ] {
+        let ticket = folio
+            .create_ticket(
+                "acme-web",
+                NewTicket {
+                    status: Some(status),
+                    ..titled(title)
+                },
+            )
+            .unwrap();
+        if let Some(branch) = branch {
+            handoff_on(&folio, ticket.slug.as_str(), branch);
+        }
+    }
+
+    let flags = folio.drift_flags("acme-web", "main").unwrap();
+
+    assert_eq!(flags.len(), 1);
+    assert_eq!(flags[0].kind, FlagKind::Drift);
+    assert_eq!(flags[0].slug, "elsewhere");
+    assert_eq!(
+        flags[0].reason,
+        "handoff was written on feat/nav, this checkout is on main"
+    );
+}
+
+fn claimed(claim: &str, state: &str) -> Finding {
+    Finding {
+        claim: claim.to_string(),
+        state: Some(state.to_string()),
+        ..Default::default()
+    }
+}
+
+fn import(folio: &Folio, findings: Vec<Finding>, include_closed: bool) -> Vec<String> {
+    folio
+        .import_review(
+            "acme-web",
+            "work",
+            ReviewImport {
+                review: None,
+                findings,
+                include_closed,
+            },
+        )
+        .unwrap()
+        .into_iter()
+        .map(|ticket| ticket.title)
+        .collect()
+}
+
+#[test]
+fn a_review_finding_becomes_a_child_ticket() {
+    let folio = folio();
+    let project = project(&folio);
+    let parent = ticket(&folio, &project, "Work");
+
+    let created = folio
+        .import_review(
+            "acme-web",
+            "work",
+            ReviewImport {
+                review: Some("rv1".to_string()),
+                findings: vec![Finding {
+                    id: "f1".to_string(),
+                    state: None,
+                    severity: Some("high".to_string()),
+                    claim: "State is not checked".to_string(),
+                    category: "bug".to_string(),
+                    location: "src/callback.rs:10".to_string(),
+                    author: String::new(),
+                    stances: vec![("agent_b".to_string(), "confirmed".to_string())],
+                }],
+                include_closed: false,
+            },
+        )
+        .unwrap();
+
+    assert_eq!(created.len(), 1);
+    let child = &created[0];
+    assert_eq!(child.title, "State is not checked");
+    assert_eq!(child.parent_id, Some(parent.id));
+    assert_eq!(child.priority, Priority::High);
+    assert_eq!(child.tags, ["review", "review:rv1", "finding:f1"]);
+    assert_eq!(child.note, "Imported from folio-review");
+    assert_eq!(
+        child.body,
+        "## Review finding\n- review: rv1\n- finding: f1\n- state: open\n- severity: high\n\
+         - category: bug\n- location: src/callback.rs:10\n- stances:\n  - agent_b: confirmed"
+    );
+}
+
+#[test]
+fn a_review_import_leaves_out_closed_and_empty_findings() {
+    let findings = || {
+        vec![
+            claimed("Open", "open"),
+            claimed("Fixed", "fixed"),
+            claimed("Dismissed", "dismissed"),
+            claimed("Obsolete", "obsolete"),
+            claimed("  ", "open"),
+        ]
+    };
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Work");
+
+    assert_eq!(import(&folio, findings(), false), ["Open"]);
+    assert_eq!(
+        import(&folio, findings(), true),
+        ["Fixed", "Dismissed", "Obsolete"]
+    );
+}
+
+#[test]
+fn a_review_import_does_not_repeat_a_finding() {
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Work");
+    let cut_at_a_space = format!("{} and more", "x".repeat(199));
+    let findings = || {
+        vec![
+            claimed("Plain", "open"),
+            claimed(" Padded ", "open"),
+            claimed(&cut_at_a_space, "open"),
+        ]
+    };
+
+    assert_eq!(import(&folio, findings(), false).len(), 3);
+    assert_eq!(import(&folio, findings(), false), Vec::<String>::new());
+}
+
+struct History {
+    commits: Vec<&'static str>,
+    contained: bool,
+}
+
+impl CommitHistory for History {
+    fn has_commit(&self, _commit: &str) -> bool {
+        self.contained
+    }
+
+    fn head_contains(&self, _commit: &str) -> bool {
+        self.contained
+    }
+
+    fn commits_since(&self, base: &str) -> Vec<String> {
+        self.commits
+            .iter()
+            .map(|commit| format!("{commit} since {base}"))
+            .collect()
+    }
+
+    fn changes_since(&self, _base: &str) -> Vec<FileChange> {
+        [("small.rs", 1), ("large.rs", 9)]
+            .map(|(path, lines)| FileChange {
+                path: path.to_string(),
+                lines,
+            })
+            .to_vec()
+    }
+}
+
+const LINEAR: History = History {
+    commits: vec![],
+    contained: true,
+};
+
+fn from_session(session: &str, mode: HandoffMode, uncommitted: &[&str]) -> HandoffRequest {
+    let mut provenance = Provenance::new(EntrySource::Cli);
+    provenance.set_session(session);
+    HandoffRequest {
+        project: "acme-web".to_string(),
+        ticket: "work".to_string(),
+        mode,
+        outcome: HandoffOutcome::Succeeded,
+        allow_dirty: false,
+        checkout: Some(Checkout {
+            branch: Some("feat/nav".to_string()),
+            head: "0123456789".to_string(),
+            uncommitted: uncommitted.iter().map(|path| path.to_string()).collect(),
+        }),
+        last_message: None,
+        provenance,
+    }
+}
+
+fn note(text: &str) -> HandoffMode {
+    HandoffMode::Note(text.to_string())
+}
+
+fn written(result: DomainResult<HandedOff>) -> Entry {
+    match result.unwrap() {
+        HandedOff::Written(entry) => *entry,
+        other => panic!("{other:?}"),
+    }
+}
+
+fn working_folio() -> Folio {
+    let folio = folio();
+    let project = project(&folio);
+    ticket(&folio, &project, "Work");
+    folio
+}
+
+fn all_handoffs(folio: &Folio) -> Vec<Entry> {
+    folio
+        .entries_for_ticket("acme-web", "work", EntryKind::Handoff)
+        .unwrap()
+}
+
+const DRAFT: HandoffMode = HandoffMode::Draft {
+    keep_written: false,
+};
+const HOOK_DRAFT: HandoffMode = HandoffMode::Draft { keep_written: true };
+
+#[test]
+fn a_handoff_records_the_checkout_and_the_pull_request() {
+    let folio = working_folio();
+
+    let entry = written(folio.hand_off(
+        from_session("s1", note("Half done"), &[]),
+        &LINEAR,
+        || Some("https://example.com/pr/1".to_string()),
+    ));
+
+    assert_eq!(entry.body, "Half done");
+    assert_eq!(entry.branch, "feat/nav");
+    assert_eq!(entry.pr, "https://example.com/pr/1");
+    assert_eq!(entry.commit(), Some("0123456789"));
+    assert_eq!(entry.outcome(), Some(HandoffOutcome::Succeeded));
+    assert!(!entry.is_draft());
+}
+
+#[test]
+fn a_finished_handoff_refuses_uncommitted_changes() {
+    let folio = working_folio();
+    let refused = Err(DomainError::UncommittedChanges {
+        paths: "a.rs, b.rs".to_string(),
+    });
+
+    for mode in [note("Half done"), HandoffMode::Finished] {
+        let request = from_session("s1", mode, &["a.rs", "b.rs"]);
+        let result = folio.hand_off(request, &LINEAR, || None);
+        assert_eq!(result.map(|_| ()), refused);
+    }
+    assert!(all_handoffs(&folio).is_empty());
+
+    let request = HandoffRequest {
+        allow_dirty: true,
+        ..from_session("s1", note("Half done"), &["a.rs", "b.rs"])
+    };
+    let entry = written(folio.hand_off(request, &LINEAR, || None));
+    assert_eq!(entry.meta["uncommitted"], "a.rs, b.rs");
+    assert!(!entry.meta.contains_key("dirty"));
+}
+
+#[test]
+fn a_session_keeps_one_draft_until_it_finishes() {
+    let folio = working_folio();
+    let hand_off = |session: &str, mode: HandoffMode, uncommitted: &[&str]| {
+        written(folio.hand_off(from_session(session, mode, uncommitted), &LINEAR, || None))
+    };
+
+    let first = hand_off("s1", DRAFT, &["a.rs"]);
+    let second = hand_off("s1", DRAFT, &[]);
+    let other = hand_off("s2", DRAFT, &[]);
+
+    assert!(first.is_draft());
+    assert_eq!(first.meta["dirty"], "true");
+    assert_eq!(second.id, first.id);
+    assert!(!second.meta.contains_key("dirty"));
+    assert_ne!(other.id, first.id);
+
+    let finished = hand_off("s1", HandoffMode::Finished, &[]);
+    assert_eq!(finished.id, first.id);
+    assert!(!finished.is_draft());
+    assert_eq!(all_handoffs(&folio).len(), 2);
+}
+
+#[test]
+fn a_note_does_not_replace_the_draft_of_its_session() {
+    let folio = working_folio();
+    let hand_off = |mode: HandoffMode| {
+        written(folio.hand_off(from_session("s1", mode, &[]), &LINEAR, || None))
+    };
+
+    let draft = hand_off(DRAFT);
+    let finished = hand_off(note("Done"));
+
+    assert_ne!(draft.id, finished.id);
+    assert_eq!(all_handoffs(&folio).len(), 2);
+}
+
+#[test]
+fn a_hook_leaves_the_handoff_that_its_session_wrote() {
+    let folio = working_folio();
+    let hand_off = |session: &str, mode: HandoffMode| {
+        folio
+            .hand_off(from_session(session, mode, &[]), &LINEAR, || None)
+            .unwrap()
+    };
+    hand_off("s1", note("Done"));
+
+    assert!(matches!(hand_off("s1", HOOK_DRAFT), HandedOff::Kept));
+    assert_eq!(all_handoffs(&folio).len(), 1);
+    assert!(matches!(hand_off("s2", HOOK_DRAFT), HandedOff::Written(_)));
+}
+
+#[test]
+fn a_preview_shows_the_evidence_and_writes_nothing() {
+    let folio = working_folio();
+    folio
+        .create_ticket(
+            "acme-web",
+            NewTicket {
+                parent: Some("work".to_string()),
+                ..titled("Store state")
+            },
+        )
+        .unwrap();
+    let before = HandoffRequest {
+        checkout: Some(Checkout {
+            branch: Some("main".to_string()),
+            head: "fedcba9876".to_string(),
+            uncommitted: Vec::new(),
+        }),
+        ..from_session("s1", note("## Next\n- add a retry test"), &[])
+    };
+    written(folio.hand_off(before, &LINEAR, || None));
+    let preview = |history: History| {
+        let request = HandoffRequest {
+            last_message: Some("The retry fails".to_string()),
+            ..from_session("s2", HandoffMode::Preview, &["a.rs"])
+        };
+        match folio
+            .hand_off(request, &history, || {
+                panic!("a preview asks for no pull request")
+            })
+            .unwrap()
+        {
+            HandedOff::Preview(body) => body,
+            other => panic!("{other:?}"),
+        }
+    };
+
+    let known = preview(History {
+        commits: vec!["abc retry"],
+        contained: true,
+    });
+    assert_eq!(
+        known,
+        "## State\n\
+         - branch: feat/nav @ 0123456\n\
+         - commit: abc retry since fedcba9876\n\
+         - changed: large.rs (9 lines)\n\
+         - changed: small.rs (1 lines)\n\
+         - last message: The retry fails\n\
+         \n## Next\n\
+         - store-state: Store state\n\
+         - add a retry test\n\
+         \n## Traps\n\
+         - uncommitted: a.rs\n\
+         - drift: the last handoff was on main, this checkout is on feat/nav\n"
+    );
+    let rewritten = preview(History {
+        commits: vec!["abc retry"],
+        contained: false,
+    });
+    assert!(!rewritten.contains("abc retry"), "{rewritten}");
+    assert!(
+        rewritten.contains("drift: HEAD does not contain fedcba9 from the last handoff"),
+        "{rewritten}"
+    );
+    assert_eq!(all_handoffs(&folio).len(), 1);
+}
+
+fn checkpoint(folio: &Folio, session: &str, uncommitted: &[&str]) -> Option<Entry> {
+    let mut provenance = Provenance::new(EntrySource::Cli);
+    provenance.set_session(session);
+    let checkout = Checkout {
+        branch: Some("feat/nav".to_string()),
+        head: "0123456789".to_string(),
+        uncommitted: uncommitted.iter().map(|path| path.to_string()).collect(),
+    };
+    folio
+        .write_checkpoint("acme-web", "work", Some(checkout), provenance, &LINEAR)
+        .unwrap()
+}
+
+#[test]
+fn a_checkpoint_records_the_open_questions_and_the_files() {
+    let folio = working_folio();
+    folio
+        .create_interview(
+            "acme-web",
+            NewInterview {
+                topic: "Retry rules".to_string(),
+                issue: Some("work".to_string()),
+                terms: Vec::new(),
+                created_by: "tester".to_string(),
+            },
+        )
+        .unwrap();
+    for title in ["How many retries?", "How long?"] {
+        folio
+            .add_question(
+                "acme-web",
+                "retry-rules",
+                NewQuestion {
+                    title: title.to_string(),
+                    body: String::new(),
+                    options: Vec::new(),
+                    deps: Vec::new(),
+                    round: None,
+                },
+            )
+            .unwrap();
+    }
+    folio
+        .skip_question("acme-web", "retry-rules", "q2")
+        .unwrap();
+
+    let log = checkpoint(&folio, "s1", &["retry.rs"]).unwrap();
+
+    assert_eq!(log.kind, EntryKind::Log);
+    assert_eq!(log.branch, "feat/nav");
+    assert_eq!(log.commit(), Some("0123456789"));
+    assert!(log.comes_from(EntrySource::Hook, "s1"));
+    assert_eq!(
+        log.body,
+        "Checkpoint before compaction: feat/nav @ 0123456\n\
+         \n## Last verified change\n\
+         - no verify run recorded\n\
+         \n## Open questions\n\
+         - retry-rules q1: How many retries?\n\
+         \n## Files touched\n\
+         - changed: large.rs (9 lines)\n\
+         - changed: small.rs (1 lines)\n\
+         - uncommitted: retry.rs"
+    );
+}
+
+#[test]
+fn a_checkpoint_is_not_repeated_until_something_changes() {
+    let folio = working_folio();
+
+    assert!(checkpoint(&folio, "s1", &[]).is_some());
+    assert!(checkpoint(&folio, "s1", &[]).is_none());
+    assert!(checkpoint(&folio, "s2", &[]).is_some());
+    assert!(checkpoint(&folio, "s1", &["retry.rs"]).is_some());
 }

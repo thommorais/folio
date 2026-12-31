@@ -3717,6 +3717,19 @@ fn worklog_keeps_the_evidence_of_a_verify_run() {
 
     let alone = [&write[..], &["--run-id", "run2"][..]].concat();
     assert_eq!(attempt(root, &alone).0, 2);
+
+    let checked = |checks| [&write[..], &evidence[..], &["--checks", checks][..]].concat();
+    let id = run(root, &checked("types=pass,test=fail"));
+    let logs: serde_json::Value =
+        serde_json::from_str(&run(root, &["log", "list", "-p", "acme-web", "--json"])).unwrap();
+    let log = logs
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|log| log["id"] == id.trim())
+        .unwrap();
+    assert_eq!(log["meta"]["checks"], "types=pass,test=fail");
+    assert_eq!(attempt(root, &checked("deploy=pass")).0, 4);
 }
 
 fn compact_resume(root: &std::path::Path) -> String {
@@ -4035,6 +4048,53 @@ fn force_closes_past_the_gate_and_records_why() {
         ],
     );
     assert!(history.contains("docs only"), "{history}");
+}
+
+#[test]
+fn an_opted_in_project_refuses_a_new_ticket_that_is_already_done() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    require_verify(root);
+    let create = |title: &str, status: &str| {
+        attempt(
+            root,
+            &[
+                "ticket", "create", title, "-p", "acme-web", "--status", status,
+            ],
+        )
+    };
+
+    assert_eq!(create("Shipped before", "done").0, 4);
+    assert_ne!(
+        attempt(
+            root,
+            &["ticket", "show", "shipped-before", "-p", "acme-web"]
+        )
+        .0,
+        0
+    );
+    assert_eq!(create("Dropped before", "cancelled").0, 0);
+}
+
+#[test]
+fn a_refused_status_saves_nothing_from_the_update() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    require_verify(root);
+    let title = ticket_state(root)["title"].clone();
+
+    let (code, _) = mark_done(root, &["--force", "", "--title", "Changed"]);
+    assert_ne!(code, 0);
+    assert_eq!(ticket_state(root)["title"], title);
+
+    let update = |extra: &[&str]| {
+        let base = ["ticket", "update", "callback-work", "-p", "acme-web"];
+        attempt(root, &[&base[..], extra].concat())
+    };
+    assert_eq!(update(&["--status", "cancelled"]).0, 0);
+    let (code, _) = update(&["--status", "open", "--title", "Changed"]);
+    assert_ne!(code, 0);
+    assert_eq!(ticket_state(root)["title"], title);
 }
 
 fn pre_compact_hook(root: &std::path::Path, directory: &std::path::Path) -> String {
@@ -4691,4 +4751,54 @@ fn session_start_says_how_to_bind_a_ticket() {
     assert!(hint.contains("first-work"), "{hint}");
     assert!(hint.contains("second-work"), "{hint}");
     assert_eq!(hint.lines().count(), 1, "{hint}");
+}
+
+#[test]
+fn an_error_ends_with_the_flag_that_solves_it() {
+    let directory = hook_workspace();
+    let root = directory.path();
+    require_verify(root);
+    run(root, &["project", "create", "Other"]);
+    run(root, &["ticket", "create", "Callback work", "-p", "other"]);
+    run(root, &["doc", "create", "Callback work", "-p", "acme-web"]);
+    let refused = |args: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_folio"))
+            .current_dir(root)
+            .arg("--root")
+            .arg(root)
+            .args(args)
+            .env_remove("FOLIO_PROJECT")
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(4));
+        String::from_utf8(output.stderr).unwrap()
+    };
+    let done = ["ticket", "update", "callback-work", "--status", "done"];
+
+    let gate = refused(&[&done[..], &["-p", "acme-web"]].concat());
+    assert!(
+        gate.contains("; run folio-verify --ticket callback-work, or pass --force <reason>"),
+        "{gate}"
+    );
+    let projects = refused(&done);
+    assert!(projects.contains("; pass --project"), "{projects}");
+    let records = refused(&["pin", "callback-work", "-p", "acme-web"]);
+    assert!(
+        records.contains("; add --kind ticket, doc or knowledge"),
+        "{records}"
+    );
+
+    let history = run(
+        root,
+        &[
+            "ticket",
+            "history",
+            "callback-work",
+            "-p",
+            "acme-web",
+            "--json",
+        ],
+    );
+    let history: serde_json::Value = serde_json::from_str(&history).unwrap();
+    assert_eq!(history[0]["source"], "cli");
 }

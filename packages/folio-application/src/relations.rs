@@ -34,11 +34,7 @@ impl Folio {
         }
         if kind == RelationKind::Replaces {
             if let (Source::Decision(_), Source::Decision(_)) = (&from, &to) {
-                return Err(DomainError::Invalid {
-                    field: "relation",
-                    reason: "a decision replaces another through `folio decision supersede`"
-                        .to_string(),
-                });
+                return Err(DomainError::DecisionNotSuperseded);
             }
             let known = self.recorded_relations(&project)?;
             let mut replaced = vec![from.id().clone()];

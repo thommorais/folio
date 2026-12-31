@@ -6,12 +6,25 @@
 	"scripts": {
 		"check-types": "tsc --noEmit",
 		"lint": "oxlint ./generators",
-		"format": "oxfmt ./generators"
+		"format": "oxfmt ./generators",
+		"test": "node --test tests/*.test.mjs"
 	},
 	"devDependencies": {
 		"@nx/devkit": "23.1.1",
 		"@thom/typescript-config": "workspace:*",
 		"@types/node": "^20",
 		"typescript": "6.0.3"
+	},
+	"nx": {
+		"targets": {
+			"test": {
+				"inputs": [
+					"default",
+					"{workspaceRoot}/nx.json",
+					"{workspaceRoot}/**/Cargo.toml",
+					"{workspaceRoot}/**/package.json"
+				]
+			}
+		}
 	}
 }

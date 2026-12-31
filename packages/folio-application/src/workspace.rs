@@ -1,7 +1,7 @@
 use folio_domain::DomainResult;
 
 use crate::Folio;
-use crate::ports::WorkspaceInfo;
+use crate::ports::{Revision, WorkspaceInfo};
 
 impl Folio {
     pub fn init_workspace(&self, name: &str) -> DomainResult<WorkspaceInfo> {
@@ -10,5 +10,9 @@ impl Folio {
 
     pub fn workspace_info(&self) -> DomainResult<WorkspaceInfo> {
         self.workspace.info()
+    }
+
+    pub fn revision(&self) -> DomainResult<Revision> {
+        self.workspace.revision()
     }
 }

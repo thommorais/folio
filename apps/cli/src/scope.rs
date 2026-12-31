@@ -5,9 +5,8 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, bail};
-use folio_adapter_markdown::MarkdownStore;
-use folio_application::ports::ProjectStore;
-use folio_domain::{Project, Slug};
+use folio_application::Folio;
+use folio_domain::{DomainError, Project};
 
 use crate::failure::Failure;
 use crate::runtime;
@@ -49,22 +48,27 @@ pub fn optional(root: &Path, flag: Option<String>) -> anyhow::Result<Option<Stri
             select(root, &directory)?.map(|selection| selection.project)
         }
     };
-    reference
-        .map(|reference| short_name(root, reference))
-        .transpose()
+    Ok(reference.map(|reference| match full_name(&reference) {
+        Some(_) => short_name(&runtime::build(root.to_path_buf()), &reference),
+        None => reference,
+    }))
 }
 
-pub fn short_name(root: &Path, reference: String) -> anyhow::Result<String> {
+fn full_name(reference: &str) -> Option<(&str, &str)> {
     let parts: Vec<&str> = reference.trim().split('/').collect();
     let [_, domain, project] = parts[..] else {
-        return Ok(reference);
+        return None;
     };
-    let folio = runtime::build(root.to_path_buf());
-    let with_domain = format!("{project}-{domain}");
-    Ok(match folio.project_ref(&with_domain) {
-        Ok(found) => found.slug.to_string(),
-        Err(_) => project.to_string(),
-    })
+    Some((domain, project))
+}
+
+pub fn short_name(folio: &Folio, reference: &str) -> String {
+    let Some((domain, project)) = full_name(reference) else {
+        return reference.to_string();
+    };
+    folio
+        .project_ref(&format!("{project}-{domain}"))
+        .map_or_else(|_| project.to_string(), |found| found.slug.to_string())
 }
 
 pub fn needed(project: Option<String>) -> anyhow::Result<String> {
@@ -114,34 +118,26 @@ pub fn workspace_root(root: Option<PathBuf>) -> anyhow::Result<PathBuf> {
     bail!("no folio.toml found; run `folio init` or pass --root")
 }
 
-pub fn live_projects(store: &MarkdownStore) -> anyhow::Result<Vec<Project>> {
-    let mut projects = ProjectStore::list(store)?;
-    projects.retain(|project| !project.audit.is_deleted());
-    Ok(projects)
-}
-
-pub fn resolve_project(store: &MarkdownStore, reference: &str) -> anyhow::Result<Project> {
-    let slug = Slug::parse(&short_name(store.root(), reference.to_string())?)?;
-    ProjectStore::by_slug(store, &slug)?
-        .filter(|project| !project.audit.is_deleted())
-        .ok_or_else(|| Failure::not_found(format!("project {reference} not found")).into())
+pub fn resolve_project(folio: &Folio, reference: &str) -> anyhow::Result<Project> {
+    let reference = short_name(folio, reference);
+    match folio.project_ref(&reference) {
+        Err(DomainError::NotFound(_) | DomainError::Invalid { .. }) => {
+            Err(Failure::not_found(format!("project {reference} not found")).into())
+        }
+        found => Ok(found?),
+    }
 }
 
 pub fn hook_project(
     root: &Path,
-    store: &MarkdownStore,
+    folio: &Folio,
     directory: &Path,
 ) -> anyhow::Result<Option<Project>> {
-    let projects = live_projects(store)?;
     let Some(selection) = select(root, directory)? else {
-        return Ok((projects.len() == 1).then(|| projects[0].clone()));
+        let mut projects = folio.list_projects()?;
+        return Ok((projects.len() == 1).then(|| projects.remove(0)));
     };
-    let reference = short_name(root, selection.project)?;
-    let slug = Slug::parse(&reference)?;
-    let project = ProjectStore::by_slug(store, &slug)?
-        .filter(|project| !project.audit.is_deleted())
-        .ok_or_else(|| Failure::not_found(format!("project {reference} not found")))?;
-    Ok(Some(project))
+    resolve_project(folio, &selection.project).map(Some)
 }
 
 fn canonical(directory: &Path) -> anyhow::Result<PathBuf> {
