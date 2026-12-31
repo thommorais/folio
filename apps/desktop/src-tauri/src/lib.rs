@@ -21,6 +21,7 @@ use sessions::{SessionDetailDto, SessionDto};
 use state::{AppState, WorkspaceState};
 use tauri::menu::{Menu, PredefinedMenuItem, Submenu, WINDOW_SUBMENU_ID};
 use tauri::{Emitter, Manager, State};
+use tauri_plugin_window_state::StateFlags;
 
 fn with_workspace<T>(
     state: &State<'_, AppState>,
@@ -789,6 +790,11 @@ fn workspace_dto(workspace: &WorkspaceState) -> folio_domain::DomainResult<Works
     })
 }
 
+const REMEMBERED_WINDOW_STATE: StateFlags = StateFlags::SIZE
+    .union(StateFlags::POSITION)
+    .union(StateFlags::MAXIMIZED)
+    .union(StateFlags::FULLSCREEN);
+
 const SHOW_FALLBACK: std::time::Duration = std::time::Duration::from_secs(3);
 
 fn show_window_eventually(handle: tauri::AppHandle) {
@@ -853,6 +859,11 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(
+            tauri_plugin_window_state::Builder::new()
+                .with_state_flags(REMEMBERED_WINDOW_STATE)
+                .build(),
+        )
         .setup(|app| {
             let handle = app.handle();
             let app_menu = Submenu::with_items(

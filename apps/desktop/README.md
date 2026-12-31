@@ -50,6 +50,7 @@ Checks shows live runs and waiting reviews from the socket. "Run checks" starts
 `folio-verify` when it is on PATH. Every other surface reads the Markdown files.
 
 The app runs as a single instance and focuses its window when launched again.
+It restores the last window size, position and full-screen state.
 The native menu covers the app, edit and window actions. Dock badges and release
 signing are not implemented.
 
