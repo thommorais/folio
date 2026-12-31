@@ -5,7 +5,7 @@ use anyhow::bail;
 use folio_application::{Candidate, CandidateKind};
 use folio_domain::classification::classification;
 
-use super::read_text;
+use super::input::read_text;
 use crate::failure::Failure;
 use crate::{
     output, runtime,
