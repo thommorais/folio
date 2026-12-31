@@ -1,0 +1,11 @@
+t.ts:1:7: error eslint(no-unused-vars): Variable 'n' is declared but never used. Unused variables should start with a '_'. help: Consider removing this declaration.
+t.ts:2:7: error eslint(no-unused-vars): Variable 'o' is declared but never used. Unused variables should start with a '_'. help: Consider removing this declaration.
+t.ts:4:5: error eslint(no-unused-vars): Variable 'unused' is declared but never used. Unused variables should start with a '_'. help: Consider removing this declaration.
+t.ts:2:1: error eslint(one-var): Combine this with the previous 'const' statement. help: Combine variable declarations
+t.ts:1:7: error eslint(id-length): Identifier name is too short (< 2).
+t.ts:2:7: error eslint(id-length): Identifier name is too short (< 2).
+t.ts:2:12: error eslint(id-length): Identifier name is too short (< 2).
+t.ts:2:28: error eslint(id-length): Identifier name is too short (< 2).
+t.ts:2:33: error eslint(id-length): Identifier name is too short (< 2).
+t.ts:3:1: error eslint(no-debugger): `debugger` statement is not allowed help: Remove the debugger statement
+t.ts:4:5: error eslint(prefer-const): `unused` is never reassigned. help: Use `const` instead.

@@ -1,7 +1,8 @@
+use std::borrow::Cow;
 use std::fmt::Write;
 
 use serde::{Deserialize, Serialize};
-use verify_events::{Check, Judgment, Status};
+use verify_events::{Check, Diagnostic, Judgment, Status};
 
 use crate::check::FILE_SCOPE;
 use crate::fallow::Commentary;
@@ -124,7 +125,7 @@ struct Compact<'a> {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     passed: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    failures: Vec<&'a Check>,
+    failures: Vec<Cow<'a, Check>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     not_configured: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -171,7 +172,7 @@ impl Report {
             };
             match check.status {
                 Status::Pass => compact.passed.push(label),
-                Status::Fail => compact.failures.push(check),
+                Status::Fail => compact.failures.push(brief(check)),
                 Status::NotConfigured => compact.not_configured.push(label),
                 _ => compact.skipped.push(Skip {
                     check: label,
@@ -267,6 +268,16 @@ impl Report {
                 }
             }
             b.push('\n');
+            if c.status == Status::Fail && c.output_cut {
+                for d in &c.diagnostics {
+                    for line in described(d).lines() {
+                        let _ = writeln!(b, "      {line}");
+                    }
+                }
+                if !c.diagnostics_note.is_empty() {
+                    let _ = writeln!(b, "      diagnostics: {}", c.diagnostics_note);
+                }
+            }
             if c.status == Status::Fail && !c.output.is_empty() {
                 for line in c.output.split('\n') {
                     let _ = writeln!(b, "      {line}");
@@ -323,6 +334,40 @@ impl Report {
         }
         b
     }
+}
+
+fn brief(check: &Check) -> Cow<'_, Check> {
+    if check.output_cut || check.diagnostics.is_empty() && check.diagnostics_note.is_empty() {
+        return Cow::Borrowed(check);
+    }
+    Cow::Owned(Check {
+        diagnostics: Vec::new(),
+        diagnostics_note: String::new(),
+        ..check.clone()
+    })
+}
+
+fn described(d: &Diagnostic) -> String {
+    let mut place = d.file.clone();
+    for part in [d.line, d.column] {
+        if part > 0 {
+            let _ = write!(place, ":{part}");
+        }
+    }
+    let title = [place.as_str(), d.name.as_str()]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let times = if d.count > 1 {
+        format!(" ({} times)", d.count)
+    } else {
+        String::new()
+    };
+    if title.is_empty() {
+        return format!("{}{times}", d.message);
+    }
+    format!("{title}{times}: {}", d.message)
 }
 
 pub fn duration(ms: i64) -> String {

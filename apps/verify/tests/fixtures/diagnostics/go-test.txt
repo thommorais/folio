@@ -1,0 +1,24 @@
+--- FAIL: TestA (0.00s)
+    --- FAIL: TestA/sub (0.00s)
+        x_test.go:3: got 1
+            want 2
+--- FAIL: TestB (0.00s)
+    x_test.go:4: boom
+--- FAIL: TestZ (0.00s)
+panic: assignment to entry in nil map [recovered, repanicked]
+
+goroutine 6 [running]:
+testing.tRunner.func1.2({0x10457a7e0, 0x1045b5100})
+	/opt/homebrew/Cellar/go/1.27.4/libexec/src/testing/testing.go:2125 +0x1a0
+testing.tRunner.func1()
+	/opt/homebrew/Cellar/go/1.27.4/libexec/src/testing/testing.go:2128 +0x2c8
+panic({0x10457a7e0?, 0x1045b5100?})
+	/opt/homebrew/Cellar/go/1.27.4/libexec/src/runtime/panic.go:859 +0x120
+x.TestZ(0x56a823a36908?)
+	/repo/x_test.go:5 +0x34
+testing.tRunner(0x56a823a36908, 0x104597740)
+	/opt/homebrew/Cellar/go/1.27.4/libexec/src/testing/testing.go:2195 +0xc4
+created by testing.(*T).Run in goroutine 1
+	/opt/homebrew/Cellar/go/1.27.4/libexec/src/testing/testing.go:2260 +0x3b8
+FAIL	x	0.240s
+FAIL

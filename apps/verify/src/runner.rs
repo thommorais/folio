@@ -40,6 +40,7 @@ pub struct Outcome {
     pub exit_code: i32,
     pub duration: Duration,
     pub output: String,
+    pub complete: String,
     pub timed_out: bool,
 }
 
@@ -50,11 +51,13 @@ pub fn run(c: &Command, cancel: &Cancel) -> Outcome {
         exit_code: 0,
         duration: Duration::ZERO,
         output: String::new(),
+        complete: String::new(),
         timed_out: false,
     };
     let finish = |mut outcome: Outcome, output: &[u8]| {
         outcome.duration = start.elapsed();
-        outcome.output = trim(&String::from_utf8_lossy(output), MAX_LINES, MAX_BYTES);
+        outcome.complete = String::from_utf8_lossy(output).into_owned();
+        outcome.output = trim(&outcome.complete, MAX_LINES, MAX_BYTES);
         outcome
     };
     let Some(program) = c.argv.first() else {

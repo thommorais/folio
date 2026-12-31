@@ -79,6 +79,9 @@ Do not use `--all` with `--base` or `--changed-only`. Do not use `--test` with `
   - `mode`: `worktree`, `base` or `all`. `base_commit` and `head_commit` give the revisions.
   - `packages`: each selected package, with `reason`. `excluded`: the packages that were not selected.
 - `failures`: each failed check, with `command`, `source`, `exit_code` and `output`.
+  - `output` holds the last lines. When `output_cut` is `true`, read `diagnostics` first: it comes from the complete output.
+  - `diagnostics`: each failure with `name` (test or rule), `file`, `line`, `message` and `count`. The `id` stays the same when only the line moves. `parser: fallback` means that the format is not known, so these lines are a guess.
+  - `diagnostics_note`: what was shortened, left out or not recognized. Tell the user when it says that diagnostics are left out.
 - `judgment`: text from a model. A judgment is not a fact.
   - `kind: failure` tells where the problem is. Read `output` to confirm.
   - `kind: ui` compares the screenshot with `--goal`. Open the screenshot at `evidence` to confirm.
@@ -90,7 +93,7 @@ Do not use `--all` with `--base` or `--changed-only`. Do not use `--test` with `
 
 ## After a failure
 
-1. Read `output` of each item in `failures`.
+1. Read `diagnostics` and `output` of each item in `failures`.
 2. Repair the cause in the code.
 3. Run `folio-verify` again with the same flags.
 4. If you cannot repair it, tell the user which check failed and give the important lines of `output`.

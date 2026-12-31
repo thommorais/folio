@@ -118,6 +118,14 @@ selection gives the packages, the reason for each one, and the packages that
 were left out. complete is true only when every requested check ran on the
 selection. A run with no failed check can still be incomplete.
 
+output keeps the last lines of a failed check. When output_cut is true,
+diagnostics gives the failures found in the complete output, wherever they
+were: the test or rule, the file and line, the message, and a stable id.
+Known formats are cargo test, rustc, clippy, go test, go vet, golangci-lint,
+tsc, vitest, jest, eslint and oxlint. For other tools the parser is fallback,
+and diagnostics gives lines that look like errors. diagnostics_note says what
+was shortened, left out or not recognized. It never changes the exit code.
+
 Exit codes: 0 no check failed, 1 a check failed, 2 verify could not run.";
 
 const PLUGIN_INSTALL_LONG: &str =

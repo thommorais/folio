@@ -94,6 +94,29 @@ impl fmt::Display for Status {
     }
 }
 
+fn is_zero(value: &u32) -> bool {
+    *value == 0
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Diagnostic {
+    pub id: String,
+    pub parser: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub file: String,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub line: u32,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub column: u32,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub message: String,
+    pub count: u32,
+    pub output_line: u32,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Check {
@@ -108,6 +131,12 @@ pub struct Check {
     pub exit_code: Option<i32>,
     pub duration_ms: i64,
     pub output: String,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub output_cut: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub diagnostics: Vec<Diagnostic>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub diagnostics_note: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub scope: String,
     #[serde(skip_serializing_if = "String::is_empty")]
