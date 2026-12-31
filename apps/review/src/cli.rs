@@ -27,6 +27,9 @@ pub const EXIT_ERROR: i32 = 2;
 
 const LOCAL_NOTE: &str = "Decisions are stored in a local file in this version. An agent with shell access can write to the review file.";
 
+const INCOMPLETE_NOTE: &str =
+    "The folio-verify report is incomplete: a requested check did not run on part of the change.";
+
 #[derive(Debug, thiserror::Error)]
 pub enum VerifyError {
     #[error("folio-verify could not run: {0}")]
@@ -37,7 +40,15 @@ pub enum VerifyError {
 
 pub type EditFn<'a> = Box<dyn FnMut(&Path) -> io::Result<()> + 'a>;
 
-pub type VerifyFn<'a> = Box<dyn FnMut(&Path, &str) -> Result<Vec<u8>, VerifyError> + 'a>;
+pub type VerifyFn<'a> = Box<dyn FnMut(&Path, &str, &str) -> Result<Vec<u8>, VerifyError> + 'a>;
+
+pub fn verify_args(base: &str, goal: &str) -> Vec<String> {
+    let mut args = vec!["--format", "json", "--no-model", "--base", base];
+    if !goal.is_empty() {
+        args.extend(["--goal", goal]);
+    }
+    args.into_iter().map(String::from).collect()
+}
 
 pub struct Env<'a> {
     pub tty: bool,
@@ -364,12 +375,14 @@ struct VerifyReport {
     failures: Vec<Labeled>,
     not_configured: Vec<String>,
     skipped: Vec<Labeled>,
+    complete: Option<bool>,
 }
 
 impl VerifyReport {
     fn verified(&self, snapshot: &str) -> review::VerifiedPayload {
         let mut payload = review::VerifiedPayload {
             snapshot: snapshot.into(),
+            incomplete: self.complete == Some(false),
             ..review::VerifiedPayload::default()
         };
         for name in &self.passed {
@@ -394,7 +407,7 @@ impl VerifyReport {
 fn start(repo: &Path, args: StartArgs, env: &mut Env, out: &mut dyn Write) -> anyhow::Result<()> {
     let location = locate(repo)?;
     let before = snapshot::capture(repo, &args.base, DEFAULT_EXCLUDE)?;
-    let report = (env.verify)(repo, &args.goal)?;
+    let report = (env.verify)(repo, &before.base, &args.goal)?;
     let after = snapshot::capture(repo, &args.base, DEFAULT_EXCLUDE)?;
     if after.id() != before.id() {
         bail!(
@@ -554,6 +567,9 @@ fn status(repo: &Path, args: FormatArgs, out: &mut dyn Write) -> anyhow::Result<
     let live = snapshot::capture(repo, &current.start.base, DEFAULT_EXCLUDE)?.id();
     let (status, reasons) = current.status(&live);
     let mut notes = vec![LOCAL_NOTE.to_string()];
+    if current.verification.as_ref().is_some_and(|v| v.incomplete) {
+        notes.push(INCOMPLETE_NOTE.into());
+    }
     if log.truncated {
         notes.push("The last line of the review file was cut off and is ignored.".into());
     }
