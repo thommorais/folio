@@ -18,7 +18,7 @@ You are Agent A, the agent that wrote the change. Agent B is a separate `claude 
 
 ## Run a review
 
-1. Start the review from the root of the repository. It runs `folio-verify --base` on the same base and prints the review id on the first line.
+1. Start the review from the root of the repository. The review covers the changes since the merge base of `<ref>` and `HEAD`, with uncommitted files. It runs `folio-verify --base` on the same commit and prints the review id on the first line.
 
    ```sh
    folio-review start --base <ref> --goal "<one line: what the change does>" [--ticket <id>]
