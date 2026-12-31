@@ -723,7 +723,7 @@ fn worklog(
         body: read_text(&body)?,
         tags: Vec::new(),
         outcome: None,
-        meta: evidence_meta(&root, evidence),
+        meta: evidence_meta(&root, evidence)?,
     })?;
     if output::is_json() {
         output::entry(&entry);
@@ -733,7 +733,7 @@ fn worklog(
     Ok(())
 }
 
-fn evidence_meta(root: &Path, evidence: Evidence) -> BTreeMap<String, String> {
+fn evidence_meta(root: &Path, evidence: Evidence) -> anyhow::Result<BTreeMap<String, String>> {
     let mut meta = stamped_meta(root);
     if let (Some(run_id), Some(passed), Some(failed)) =
         (evidence.run_id, evidence.passed, evidence.failed)
@@ -742,8 +742,12 @@ fn evidence_meta(root: &Path, evidence: Evidence) -> BTreeMap<String, String> {
         meta.insert("run_id".to_string(), run_id);
         meta.insert("passed".to_string(), passed.to_string());
         meta.insert("failed".to_string(), failed.to_string());
+        if let Some(checks) = evidence.checks {
+            folio_domain::parse_check_results(&checks)?;
+            meta.insert("checks".to_string(), checks);
+        }
     }
-    meta
+    Ok(meta)
 }
 
 #[allow(clippy::too_many_arguments)]

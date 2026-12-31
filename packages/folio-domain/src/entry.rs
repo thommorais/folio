@@ -4,6 +4,7 @@ use chrono::{DateTime, Utc};
 
 use crate::audit::{Archived, Audit};
 use crate::project::{has_tags, normalize_optional, normalize_tags, normalize_text};
+use crate::verification::{CheckResults, parse_check_results};
 use crate::{DomainError, DomainResult, Id, Slug};
 
 const DRAFT: &str = "draft";
@@ -96,6 +97,7 @@ pub struct VerifyRun {
     pub id: String,
     pub passed: u32,
     pub failed: u32,
+    pub checks: Option<CheckResults>,
     pub at: DateTime<Utc>,
 }
 
@@ -312,6 +314,10 @@ impl Entry {
             id: self.meta.get("run_id")?.clone(),
             passed: self.meta.get("passed")?.parse().ok()?,
             failed: self.meta.get("failed")?.parse().ok()?,
+            checks: self
+                .meta
+                .get("checks")
+                .map(|text| parse_check_results(text).unwrap_or_default()),
             at: self.created_at,
         })
     }

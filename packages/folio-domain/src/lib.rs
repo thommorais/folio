@@ -20,6 +20,7 @@ pub mod session;
 pub mod slug;
 pub mod ticket;
 pub mod ticket_event;
+pub mod verification;
 
 pub use claim::Claim;
 pub use decision::{Decision, DecisionContent, DecisionOption, DecisionStatus};
@@ -46,3 +47,6 @@ pub use session::{
 pub use slug::Slug;
 pub use ticket::{Priority, Size, Status, Ticket, TicketFilter, Wayfinder};
 pub use ticket_event::{TicketEvent, TicketEventKind};
+pub use verification::{
+    CheckResult, CheckResults, Verification, parse_check_results, verification,
+};

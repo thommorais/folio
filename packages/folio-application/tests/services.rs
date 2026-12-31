@@ -3727,3 +3727,67 @@ fn an_error_states_the_problem_without_a_command() {
     names_no_command(folio.locate(None, Target::Ticket, "work").unwrap_err());
     names_no_command(folio.pin(project.slug.as_str(), "work", None).unwrap_err());
 }
+
+const COVERED: &str = "types=pass,lint=pass,test=pass,ui=not_configured,security=not_configured";
+
+fn closes_after(runs: &[(&str, &str, &str)]) -> DomainResult<Ticket> {
+    let memory = Arc::new(Memory::new());
+    let folio = folio_on(memory.clone());
+    let project = project(&folio);
+    let work = ticket(&folio, &project, "Work");
+    gated(&folio);
+    for (minute, (passed, failed, checks)) in (0..).zip(runs) {
+        let mut meta = vec![
+            ("source", "folio-verify"),
+            ("run_id", "run"),
+            ("passed", *passed),
+            ("failed", *failed),
+        ];
+        if !checks.is_empty() {
+            meta.push(("checks", *checks));
+        }
+        let entry = session_entry(&folio, &work, EntryKind::Log, &meta);
+        let mut entries = memory.entries.lock().unwrap();
+        let stored = entries.iter_mut().find(|item| item.id == entry.id).unwrap();
+        stored.created_at = now() + Duration::minutes(minute);
+    }
+    folio.set_ticket_status("acme-web", "work", Status::Done)
+}
+
+#[test]
+fn a_passing_run_of_one_check_does_not_hide_a_failed_run_of_another() {
+    assert!(closes_after(&[("0", "1", "test=fail"), ("1", "0", "lint=pass")]).is_err());
+    assert!(
+        closes_after(&[
+            ("2", "1", "types=pass,lint=pass,test=fail"),
+            ("1", "0", "lint=pass")
+        ])
+        .is_err()
+    );
+    assert!(closes_after(&[("3", "0", COVERED), ("0", "1", "test=fail")]).is_err());
+}
+
+#[test]
+fn a_full_passing_run_opens_the_gate() {
+    assert!(closes_after(&[("3", "0", COVERED)]).is_ok());
+    assert!(closes_after(&[("0", "1", "test=fail"), ("3", "0", COVERED)]).is_ok());
+    assert!(closes_after(&[("3", "0", "")]).is_ok());
+}
+
+#[test]
+fn passing_runs_open_the_gate_only_when_they_cover_every_check() {
+    let lint = ("1", "0", "lint=pass");
+    let types = ("1", "0", "types=pass");
+    let rest = ("1", "0", "test=pass,ui=not_configured,security=skipped");
+
+    assert!(closes_after(&[lint, types, rest]).is_ok());
+    let refused = closes_after(&[lint, rest]).unwrap_err().to_string();
+    assert!(refused.contains("types"), "{refused}");
+    assert!(closes_after(&[("0", "0", "types=not_configured,lint=not_configured,test=not_configured,ui=not_configured,security=not_configured")]).is_err());
+}
+
+#[test]
+fn a_failed_run_that_names_no_check_needs_every_check_again() {
+    assert!(closes_after(&[("2", "1", ""), ("1", "0", "test=pass")]).is_err());
+    assert!(closes_after(&[("2", "1", ""), ("3", "0", COVERED)]).is_ok());
+}
