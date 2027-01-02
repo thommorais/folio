@@ -17,6 +17,7 @@ import {
 	useAppTests,
 } from '_/test/render-app'
 import { MARKDOWN_ONLY } from '_/test/test-container'
+import { version } from '../../../src-tauri/tauri.conf.json'
 
 useAppTests()
 
@@ -130,6 +131,12 @@ describe('sidebar', () => {
 		expect(text(linkTo('/checks'))).toBe('Checks')
 		expect(text(sidebar())).not.toContain('Demo User')
 		expect(named('Theme: system. Switch to light')).toBeDefined()
+	})
+
+	it('shows the version of the app without an account', async () => {
+		await mountApp('/', MARKDOWN_ONLY)
+
+		expect(text(sidebar()?.querySelector(`[aria-label="Version ${version}"]`))).toBe(`v${version}`)
 	})
 
 	it('opens the sections of the current project only', async () => {

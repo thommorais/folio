@@ -39,6 +39,7 @@ import { Icon } from '_/components/icon'
 import { Avatar } from '_/components/ui/avatar'
 import { IconButton } from '_/components/ui/icon-button'
 import { createPanelWidth, ResizeHandle } from '_/components/ui/resizer'
+import { version } from '../../../src-tauri/tauri.conf.json'
 import { NavItem } from './nav-item'
 
 const SIDEBAR_PANEL = { key: 'sidebar', min: 200, max: 380 } as const
@@ -322,6 +323,9 @@ const Sidebar = (props: SidebarProps) => {
 							</>
 						)}
 					</Show>
+					<span aria-label={`${content.version.value} ${version}`} role='note' class='text-muted font-mono text-[11px]'>
+						v{version}
+					</span>
 				</span>
 				<IconButton
 					icon={THEME_ICONS[props.theme]}
