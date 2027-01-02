@@ -16,39 +16,105 @@ workspace between machines and shares it with teammates.
 
 ## Install
 
-You need Node 26 (see `.nvmrc`), pnpm 12 and stable Rust.
+You need Node 26 (see `.nvmrc`), pnpm 12, stable Rust and Git. The desktop app also
+needs the [Tauri system dependencies](https://v2.tauri.app/start/prerequisites/).
+The plugins need Claude Code.
 
-```bash
-pnpm install
-pnpm cli:install                                # folio
-pnpm --filter @thom/verify install:verify       # folio-verify
-pnpm --filter @thom/review install:review       # folio-review
-```
+1. Get the code and its dependencies:
 
-The commands go to `~/.local/bin`. Set `PREFIX` to use another folder.
+   ```bash
+   git clone https://github.com/thommorais/folio.git
+   cd folio
+   pnpm install
+   ```
 
-To use the checks and reviews from Claude Code, install the plugins. They load
-in every new session:
+2. Install the three commands:
 
-```bash
-folio-verify plugin install
-folio-review plugin install
-```
+   ```bash
+   pnpm cli:install                                # folio
+   pnpm --filter @thom/verify install:verify       # folio-verify
+   pnpm --filter @thom/review install:review       # folio-review
+   ```
+
+   They go to `~/.local/bin`, which must be on your `PATH`. Set `PREFIX` to use
+   another folder.
+
+3. Install the Claude Code plugins. They load in every new session:
+
+   ```bash
+   folio-verify plugin install
+   folio-review plugin install
+   ```
+
+4. Build the desktop app:
+
+   ```bash
+   pnpm desktop:bundle
+   ```
+
+   On macOS, open the `.dmg` file in `target/release/bundle/dmg` and move folio to
+   Applications.
+
+5. Check the version:
+
+   ```bash
+   folio --version                                 # folio 1.0.0
+   ```
+
+To update, run `git pull` and do steps 1 to 4 again, without the clone. Keep the
+commands, the plugins and the app on the same version.
+
+## Set up
+
+One workspace can hold all your projects. Keep it in its own folder, outside your
+code repositories.
+
+1. Create the workspace:
+
+   ```bash
+   folio init --path ~/folio-data --name "My work"
+   ```
+
+2. Add this line to your shell profile, then open a new terminal:
+
+   ```bash
+   export FOLIO_ROOT="$HOME/folio-data"
+   ```
+
+3. Connect each code repository:
+
+   ```bash
+   cd path/to/repo
+   folio init --project "Acme Web" --agent claude --hooks
+   ```
+
+   This creates the project and makes it the default for the folder. It also adds a
+   block for the agent to `CLAUDE.md`. `--hooks` captures Claude Code sessions. The
+   hooks go in `.claude/settings.local.json`, which holds local paths: do not commit
+   it. For Codex, use `--agent codex` without `--hooks`. It writes `AGENTS.md`.
+
+4. Check the setup from the same folder:
+
+   ```bash
+   folio doctor
+   ```
+
+   It shows the workspace, the project of the folder, the agent blocks and the hooks.
+
+5. Put the workspace in Git:
+
+   ```bash
+   folio sync init
+   folio sync commit -m "workspace: start"
+   git -C ~/folio-data remote add origin <url>     # a private repository
+   git -C ~/folio-data push -u origin HEAD
+   ```
+
+   The first push sets the upstream branch. After it, `folio sync push` works.
+
+6. Open the desktop app and select `~/folio-data`.
 
 ## Quick start
-
-Create a workspace and a project:
-
-```bash
-cd path/to/repo
-folio init --agent claude          # or codex, or both
-folio project create "Acme Web"
-folio use acme-web --here          # default project for this folder
-```
-
-`folio init` writes `folio.toml`, the workspace folders and a block for the
-agent in `CLAUDE.md` or `AGENTS.md`. Add `--hooks` to capture Claude Code
-sessions.
 
 Work on a ticket:
 
