@@ -16,6 +16,38 @@ workspace between machines and shares it with teammates.
 
 ## Install
 
+### From a release
+
+Each [release](https://github.com/thommorais/folio/releases) has the desktop app and
+the three commands for a Mac with Apple silicon.
+
+1. Download `folio-commands_<version>_aarch64.tar.gz` and put the commands on your
+   `PATH`:
+
+   ```bash
+   mkdir -p ~/.local/bin
+   tar -xzf folio-commands_<version>_aarch64.tar.gz -C ~/.local/bin
+   ```
+
+2. Install the Claude Code plugins. They load in every new session:
+
+   ```bash
+   folio-verify plugin install
+   folio-review plugin install
+   ```
+
+3. Open `folio_<version>_aarch64.dmg` and move folio to Applications.
+
+The app is not notarized, so macOS blocks it on the first start. Open System
+Settings, go to Privacy & Security, and select Open Anyway. macOS can also block
+commands that a browser downloaded. To allow them, run
+`xattr -d com.apple.quarantine ~/.local/bin/folio*`.
+
+To check where a file was built, run
+`gh attestation verify <file> --repo thommorais/folio`.
+
+### From the source
+
 You need Node 26 (see `.nvmrc`), pnpm 12, stable Rust and Git. The desktop app also
 needs the [Tauri system dependencies](https://v2.tauri.app/start/prerequisites/).
 The plugins need Claude Code.
@@ -259,6 +291,29 @@ pnpm fallow:audit    # the same, only for what your branch adds to develop
 
 Open pull requests against `develop`. CI runs the fallow audit when a pull
 request is ready for review and changes files that fallow covers.
+
+## Release
+
+Run the [Release workflow](https://github.com/thommorais/folio/actions/workflows/release.yml)
+from `develop`, or use the GitHub CLI:
+
+```bash
+gh workflow run release.yml -f version=minor
+```
+
+`version` is `patch`, `minor`, `major` or an exact version. The workflow:
+
+1. Builds the three commands and the desktop app with the new version.
+2. Commits the version to `develop` and pushes the tag `v<version>`.
+3. Publishes a GitHub release with the files, their checksums and a build attestation.
+
+A failed build leaves no commit and no tag. The publish step fails if `develop` moved
+during the build. Run the workflow again in that case.
+
+With `-f dry-run=true`, the workflow only builds, and the files stay on the run for 7
+days. A dry run also works from another branch.
+
+`pnpm version:set <version>` sets the same version in every file without a release.
 
 ## Docs
 

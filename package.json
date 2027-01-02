@@ -27,6 +27,7 @@
 		"desktop:build": "pnpm --filter @thom/desktop tauri:build",
 		"desktop:bundle": "pnpm --filter @thom/desktop tauri:build",
 		"local:install": "pnpm cli:install && pnpm desktop:bundle",
+		"version:set": "node packages/workspace-tools/release/set-version.mjs",
 		"rename": "nx g @thom/workspace-tools:rename-scope",
 		"new:package": "nx g @thom/workspace-tools:package"
 	},
