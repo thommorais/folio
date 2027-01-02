@@ -13,8 +13,8 @@ describe('Settings', () => {
 
 		expect(heading()).toBe('folio')
 		expect(body()).toContain('General')
-		expect(body()).toContain('Sync')
 		expect(body()).toContain('Danger zone')
+		expect(body()).not.toContain('Sync')
 		expect(body()).not.toContain('Members')
 	})
 
@@ -42,19 +42,6 @@ describe('Settings', () => {
 		expect(rename).toHaveBeenCalledTimes(1)
 		expect(describe).toHaveBeenCalledTimes(2)
 		expect(body()).toContain('Saved')
-	})
-
-	it('shows the git status and commits from the settings', async () => {
-		await mountApp('/projects/folio/settings')
-
-		expect(body()).toContain('Sync')
-		expect(body()).toContain('branch feat/desktop-finish-integration')
-		expect(body()).toContain('clean')
-
-		await type(document.querySelector<HTMLInputElement>('input[aria-label="Commit message"]'), 'docs: sync')
-		await click(named('Commit'))
-
-		expect(body()).toContain('committed: docs: sync')
 	})
 
 	it('archives the project after a confirmation', async () => {

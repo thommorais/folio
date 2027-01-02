@@ -623,29 +623,6 @@ impl From<&folio_domain::Interview> for InterviewDto {
 }
 
 #[derive(Serialize)]
-pub struct SyncStatusDto {
-    pub is_repo: bool,
-    pub branch: Option<String>,
-    pub dirty: bool,
-    pub ahead: usize,
-    pub behind: usize,
-    pub conflicts: Vec<String>,
-}
-
-impl From<&folio_application::ports::SyncStatus> for SyncStatusDto {
-    fn from(status: &folio_application::ports::SyncStatus) -> Self {
-        Self {
-            is_repo: status.is_repo,
-            branch: status.branch.clone(),
-            dirty: status.dirty,
-            ahead: status.ahead,
-            behind: status.behind,
-            conflicts: status.conflicts.clone(),
-        }
-    }
-}
-
-#[derive(Serialize)]
 pub struct SyncReportDto {
     pub message: String,
     pub conflicts: Vec<String>,

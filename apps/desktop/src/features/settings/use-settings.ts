@@ -1,4 +1,3 @@
-import { onSettled } from 'solid-js'
 import type { Project } from '@thom/desktop-core/domain/project'
 import { err, ok } from '@thom/safe-return'
 import { useOperation } from '_/app/actor/use-operation'
@@ -40,28 +39,4 @@ const useArchiveProject = (onArchived: () => void) => {
 	)
 }
 
-type SyncAction = 'init' | 'pull' | 'push' | 'commit'
-const useWorkspaceSync = (onCommit: () => void) => {
-	const { sync } = useContainer()
-	const status = useOperation(() => sync.status(), 'unavailable')
-	const refresh = () => status.run(undefined)
-	const command = useOperation(
-		({ action, message }: { action: SyncAction; message: string }) =>
-			action === 'commit' ? sync.commit(message.trim() || 'folio: sync workspace') : sync[action](),
-		'unavailable',
-		(_, { action }) => {
-			if (action === 'commit') onCommit()
-			refresh()
-		},
-	)
-	onSettled(refresh)
-	return {
-		status: status.value,
-		pending: () => command.pending() || status.pending(),
-		error: () => command.error() ?? status.error(),
-		message: () => (command.done() ? command.value()?.message : undefined),
-		run: (action: SyncAction, message: string) => command.run({ action, message }),
-		refresh,
-	}
-}
-export { useProjectSettings, useArchiveProject, useWorkspaceSync }
+export { useProjectSettings, useArchiveProject }

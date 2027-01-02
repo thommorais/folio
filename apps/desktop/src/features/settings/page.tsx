@@ -7,7 +7,6 @@ import { Gone } from '_/components/states/gone'
 import { PageHeader, PageScroll } from '_/features/project/page-header'
 import { ArchiveSettings } from './archive-settings'
 import { GeneralSettings } from './general-settings'
-import { SyncSettings } from './sync-settings'
 
 const SettingsPage = () => {
 	const content = useIntlayer('settings')
@@ -32,7 +31,6 @@ const SettingsPage = () => {
 					<PageHeader title={project()!.name} hint={content.title.value} />
 					<PageScroll class='max-w-190 pt-6'>
 						<GeneralSettings project={project()!} />
-						<SyncSettings />
 						<ArchiveSettings slug={slug} />
 					</PageScroll>
 				</div>

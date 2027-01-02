@@ -11,10 +11,9 @@ mod verify;
 
 use dto::{
     DecisionDto, EntryDto, FeedbackDto, FinishedInterviewDto, InterviewDto, KnowledgeDto, PlanDto, ProjectDto,
-    SearchHitDto, SyncReportDto, SyncStatusDto, TicketDto, TicketEventDto, VerifyRunDto,
+    SearchHitDto, SyncReportDto, TicketDto, TicketEventDto, VerifyRunDto,
     WaitingReviewDto, WorkspaceDto,
 };
-use folio_application::ports::SyncPort;
 use folio_domain::{SearchKind, TicketFilter};
 use folio_search::{SearchFilter, SearchIndex};
 use sessions::{SessionDetailDto, SessionDto};
@@ -363,64 +362,6 @@ async fn run_verify(
 
 fn locked_sync(state: &State<'_, AppState>) -> Result<state::LockedSync, String> {
     with_workspace(state, |workspace| Ok(workspace.sync()))
-}
-
-fn workspace_git(state: &State<'_, AppState>) -> Result<folio_adapter_git::GitSync, String> {
-    let guard = state.workspace.lock().map_err(|error| error.to_string())?;
-    let workspace = guard
-        .as_ref()
-        .ok_or_else(|| "open a workspace first".to_string())?;
-    Ok(workspace.git.clone())
-}
-
-#[tauri::command]
-async fn sync_status(state: State<'_, AppState>) -> Result<SyncStatusDto, String> {
-    let git = workspace_git(&state)?;
-    tauri::async_runtime::spawn_blocking(move || git.status())
-        .await
-        .map_err(|error| error.to_string())?
-        .map(|status| SyncStatusDto::from(&status))
-        .map_err(|error| error.to_string())
-}
-
-#[tauri::command]
-async fn sync_init(state: State<'_, AppState>) -> Result<SyncReportDto, String> {
-    let git = workspace_git(&state)?;
-    tauri::async_runtime::spawn_blocking(move || git.init())
-        .await
-        .map_err(|error| error.to_string())?
-        .map(SyncReportDto::from)
-        .map_err(|error| error.to_string())
-}
-
-#[tauri::command]
-async fn sync_pull(state: State<'_, AppState>) -> Result<SyncReportDto, String> {
-    let sync = locked_sync(&state)?;
-    tauri::async_runtime::spawn_blocking(move || sync.run(|git| git.pull()))
-        .await
-        .map_err(|error| error.to_string())?
-        .map(SyncReportDto::from)
-        .map_err(|error| error.to_string())
-}
-
-#[tauri::command]
-async fn sync_commit(message: String, state: State<'_, AppState>) -> Result<SyncReportDto, String> {
-    let sync = locked_sync(&state)?;
-    tauri::async_runtime::spawn_blocking(move || sync.run(|git| git.commit(&message)))
-        .await
-        .map_err(|error| error.to_string())?
-        .map(SyncReportDto::from)
-        .map_err(|error| error.to_string())
-}
-
-#[tauri::command]
-async fn sync_push(state: State<'_, AppState>) -> Result<SyncReportDto, String> {
-    let sync = locked_sync(&state)?;
-    tauri::async_runtime::spawn_blocking(move || sync.run(|git| git.push()))
-        .await
-        .map_err(|error| error.to_string())?
-        .map(SyncReportDto::from)
-        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -948,11 +889,6 @@ pub fn run() {
             list_runs,
             waiting_reviews,
             run_verify,
-            sync_status,
-            sync_init,
-            sync_pull,
-            sync_commit,
-            sync_push,
             sync_auto,
             create_plan,
             update_plan,

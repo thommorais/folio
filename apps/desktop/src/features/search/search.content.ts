@@ -16,7 +16,7 @@ const searchContent = {
 		syncing: t({ en: 'Syncing workspace…' }),
 		synced: t({ en: 'Workspace synced' }),
 		syncFailed: t({ en: 'Sync failed' }),
-		syncFailedDetail: t({ en: 'Open Settings to see the Git status.' }),
+		syncFailedDetail: t({ en: 'Run folio sync status in the workspace to see the Git status.' }),
 		close: t({ en: 'Close' }),
 		navigate: t({ en: 'Open' }),
 		viewAll: t({ en: 'View all results' }),
