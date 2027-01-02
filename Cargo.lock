@@ -562,7 +562,7 @@ checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 
 [[package]]
 name = "claude-runner"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -1157,7 +1157,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "folio-adapter-claude"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "chrono",
  "folio-application",
@@ -1170,7 +1170,7 @@ dependencies = [
 
 [[package]]
 name = "folio-adapter-codex"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "chrono",
  "folio-application",
@@ -1182,7 +1182,7 @@ dependencies = [
 
 [[package]]
 name = "folio-adapter-git"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "folio-application",
  "folio-domain",
@@ -1191,7 +1191,7 @@ dependencies = [
 
 [[package]]
 name = "folio-adapter-markdown"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "chrono",
  "flate2",
@@ -1208,7 +1208,7 @@ dependencies = [
 
 [[package]]
 name = "folio-application"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "chrono",
  "folio-domain",
@@ -1220,7 +1220,7 @@ dependencies = [
 
 [[package]]
 name = "folio-bootstrap"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "chrono",
  "folio-adapter-git",
@@ -1233,7 +1233,7 @@ dependencies = [
 
 [[package]]
 name = "folio-cli"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1256,7 +1256,7 @@ dependencies = [
 
 [[package]]
 name = "folio-desktop"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "chrono",
  "folio-adapter-git",
@@ -1280,7 +1280,7 @@ dependencies = [
 
 [[package]]
 name = "folio-domain"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "chrono",
  "slug",
@@ -1289,7 +1289,7 @@ dependencies = [
 
 [[package]]
 name = "folio-review"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1310,7 +1310,7 @@ dependencies = [
 
 [[package]]
 name = "folio-search"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "folio-application",
  "folio-bootstrap",
@@ -1320,7 +1320,7 @@ dependencies = [
 
 [[package]]
 name = "folio-verify"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "chrono",
  "clap",
@@ -2930,7 +2930,7 @@ dependencies = [
 
 [[package]]
 name = "plugin-setup"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "dirs 6.0.0",
  "serde",
@@ -4590,7 +4590,7 @@ dependencies = [
 
 [[package]]
 name = "verify-events"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "chrono",
  "dirs 6.0.0",
